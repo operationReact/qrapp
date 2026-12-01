@@ -79,6 +79,8 @@ def main():
         "WHATSAPP_PHONE_NUMBER_ID": get("whatsapp/phoneNumberId"),
         "WHATSAPP_ACCESS_TOKEN": get("whatsapp/accessToken"),
         "APP_GOOGLE_CLIENT_ID": get("google/clientId") or ("636702789664-a54ekq0bsq8peq3f42fdd7m18clrgn88.apps.googleusercontent.com" if env == "prod" else ""),
+        "APP_APPLE_CLIENT_IDS": get("apple/clientIds"),
+        "APP_APPLE_REDIRECT_URI": get("apple/redirectUri"),
     }
     # Both dev and prod are customer-facing in the new account: refuse to
     # launch payment/OTP paths with Terraform placeholder credentials.
