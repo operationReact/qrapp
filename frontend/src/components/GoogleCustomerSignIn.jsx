@@ -54,7 +54,7 @@ export default function GoogleCustomerSignIn({ onResult, onError }) {
           },
         });
         host.current.replaceChildren();
-        id.renderButton(host.current, { theme: "outline", size: "large", text: "continue_with", shape: "rectangular", width: Math.min(400, Math.max(200, Math.floor(host.current.clientWidth))) });
+        id.renderButton(host.current, { theme: "outline", size: "medium", text: "continue_with", shape: "rectangular", width: Math.min(400, Math.max(200, Math.floor(host.current.clientWidth))) });
       } catch {
         if (!cancelled) setAvailable(false);
       }
