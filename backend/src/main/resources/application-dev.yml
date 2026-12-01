@@ -12,7 +12,7 @@ spring:
   cloud:
     aws:
       region:
-        static: us-east-1
+        static: ${AWS_REGION:ap-south-1}
 
   # ── AWS Parameter Store Configuration ──────────────────────────────────────
   # Reads secrets from AWS Parameter Store (recommended for production)
@@ -20,13 +20,16 @@ spring:
   config:
     import:
       - "optional:aws-parameterstore:/broandbro/backend/dev?prefix=app.parameter-store."
+      - "optional:aws-parameterstore:/broandbro/backend/dev/database?prefix=app.parameter-store.database."
+      - "optional:aws-parameterstore:/broandbro/backend/dev/razorpay?prefix=app.parameter-store.razorpay."
+      - "optional:aws-parameterstore:/broandbro/backend/dev/aws/s3?prefix=app.parameter-store.aws.s3."
       - "optional:aws-parameterstore:/broandbro/backend/dev/whatsapp?prefix=app.parameter-store.whatsapp."
       - "optional:aws-parameterstore:/broandbro/backend/dev/openai?prefix=app.parameter-store.openai."
 
   datasource:
     url: ${SPRING_DATASOURCE_URL:${app.parameter-store.database.url}}
     username: ${SPRING_DATASOURCE_USERNAME:${app.parameter-store.database.username}}
-    password: ${SPRING_DATASOURCE_PASSWORD:${app.parameter-store.database.password}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${app.parameter-store.database.password:}}
 
 # ── AWS Parameter Store Configuration ────────────────────────────────────────
 # SSM values are managed manually in AWS Parameter Store under
@@ -96,14 +99,14 @@ razorpay:
 #   export AWS_ACCESS_KEY_ID=your_key
 #   export AWS_SECRET_ACCESS_KEY=your_secret
 #   export AWS_S3_BUCKET_NAME=qrapp-menu-images   # optional, uses default
-#   export AWS_S3_REGION=us-east-1                # optional, uses default
+#   export AWS_S3_REGION=ap-south-1                # optional, uses default
 #
 aws:
   s3:
     enabled: ${app.parameter-store.aws.s3.enabled:true}
     bucket-name: ${app.parameter-store.aws.s3.bucketName:broandbro-dev-root-bucket}
     location-bucket-name: ${app.parameter-store.aws.s3.locationBucketName:broandbro-location-images-dev}
-    region: ${AWS_S3_REGION:us-east-1}
+    region: ${AWS_S3_REGION:ap-south-1}
     access-key: ${app.parameter-store.aws.s3.accessKey:}
     secret-key: ${app.parameter-store.aws.s3.secretKey:}
 

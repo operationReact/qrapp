@@ -49,3 +49,11 @@ dist/android/
 .idea/
 .env.local
 backend/src/main/resources/local-extra.yml
+
+# iOS build output
+frontend/ios/App/Pods/
+frontend/ios/App/DerivedData/
+frontend/ios/DerivedData/
+frontend/ios/App/build/
+frontend/ios/App/xcuserdata/
+frontend/ios/App/App.xcworkspace/xcuserdata/

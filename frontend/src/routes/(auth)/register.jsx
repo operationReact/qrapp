@@ -204,8 +204,8 @@ export const Route = createFileRoute("/(auth)/register")({
                 {error}
               </div>
             )}
-            {linkWarning && <div role="alert" className="auth-login-error">Your account is verified but Google could not be linked. <button type="button" className="auth-inline-retry" onClick={() => handleOTPVerified(linkWarning)}>Continue with mobile</button></div>}
-            {googleLink && !linkWarning && <p role="status" className="auth-google-link-notice">Your Google account will be connected after WhatsApp verification.</p>}
+            {linkWarning && <div role="alert" className="auth-login-error">Your account is verified but your social account could not be linked. <button type="button" className="auth-inline-retry" onClick={() => handleOTPVerified(linkWarning)}>Continue with mobile</button></div>}
+            {googleLink && !linkWarning && <p role="status" className="auth-google-link-notice">Your {googleLink.provider ?? "Google"} account will be connected after WhatsApp verification.</p>}
             {registrationStep === "location" && (
               <div className="auth-register-location-step">
                 <Field>
@@ -462,7 +462,7 @@ export const Route = createFileRoute("/(auth)/register")({
                       required={!googleLink}
                     />
                   </RegistrationPurposeControl>
-                  <p className="auth-field-hint">{googleLink ? "Optional if signing in with Google. Use at least 8 characters if you set one." : "Use at least 8 characters. No required symbols or numbers."}</p>
+                  <p className="auth-field-hint">{googleLink ? "Optional when using social sign-in. Use at least 8 characters if you set one." : "Use at least 8 characters. No required symbols or numbers."}</p>
                 </FieldContent>
               </Field>
               <div className="flex mt-5 flex-col gap-2">

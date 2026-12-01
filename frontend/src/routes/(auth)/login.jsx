@@ -6,6 +6,7 @@ import { setUserAuth } from "@/services";
 import { loginUser, requestLoginOTP, verifyLoginOTP } from "@/services/auth-service";
 import OTPVerifyDialog from "@/components/OTPVerifyDialog";
 import GoogleCustomerSignIn from "@/components/GoogleCustomerSignIn";
+import AppleCustomerSignIn from "@/components/AppleCustomerSignIn";
 import { normalizeIndianMobileInput } from "@/lib/authRegistrationFlow";
 import { getPendingGoogleLink, rememberGoogleLink, clearPendingGoogleLink } from "@/lib/pendingGoogleLink";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -95,10 +96,10 @@ export const Route = createFileRoute("/(auth)/login")({
       onError: () => setLoginError("Unable to send a verification code. Check your number or try again in a minute."),
     });
     const cancelGoogleLink = () => { clearPendingGoogleLink(); setGoogleLink(null); setLoginError(null); setNoToken(false); };
-    const handleGoogleResult = (result) => {
+    const handleSocialResult = (provider, result) => {
       if (result.status === "signed_in") completeLogin(result.session);
       else if (result.status === "mobile_verification_required") {
-        const pending = { ticket: result.ticket, name: result.name };
+        const pending = { ticket: result.ticket, name: result.name, provider };
         rememberGoogleLink(pending);
         setGoogleLink(pending);
 
@@ -165,10 +166,15 @@ export const Route = createFileRoute("/(auth)/login")({
                   : loginError || "Unable to sign in. Check your details and try again."}
               </div>
             )}
-            {linkWarning && <div role="alert" className="auth-login-error">Google could not be linked. Please sign in with your password or try Google again. <button type="button" onClick={() => {setLinkWarning(null); cancelGoogleLink();}} className="auth-inline-retry">Return to sign-in</button></div>}
-            {googleLink && <div className="auth-google-link-notice" role="status">Verify your WhatsApp number to connect your Google account. New customer? Create an account below.</div>}
-            {!googleLink && <GoogleCustomerSignIn onResult={handleGoogleResult} onError={setLoginError} />}
-            {!googleLink && <p className="auth-login-separator" style={{textAlign:"center",margin:"1rem 0"}}>OR SIGN IN WITH YOUR WHATSAPP NUMBER</p>}
+            {linkWarning && <div role="alert" className="auth-login-error">Your account could not be linked. Try signing in again or use your password. <button type="button" onClick={() => {setLinkWarning(null); cancelGoogleLink();}} className="auth-inline-retry">Return to sign-in</button></div>}
+            {googleLink && <div className="auth-google-link-notice" role="status">Verify your WhatsApp number to connect your {googleLink.provider ?? "Google"} account. New customer? Create an account below.</div>}
+            {!googleLink && (
+              <div className="auth-social-buttons">
+                <GoogleCustomerSignIn onResult={(result) => handleSocialResult("Google", result)} onError={setLoginError} />
+                <AppleCustomerSignIn onResult={(result) => handleSocialResult("Apple", result)} onError={setLoginError} />
+              </div>
+            )}
+            {!googleLink && <p className="auth-login-separator auth-social-divider"><span>or use your WhatsApp number</span></p>}
             {googleLink && <button type="button" className="auth-inline-retry" onClick={cancelGoogleLink}>Back to password sign-in</button>}
             <form onSubmit={submit} className="auth-login-form">
               <Field className="gap-2">
@@ -177,6 +183,10 @@ export const Route = createFileRoute("/(auth)/login")({
                   <InputGroup className="h-[52px] rounded-[14px] border-[#E6E0DB] bg-[#FFFCF9] shadow-none transition-[border-color,box-shadow] focus-within:!border-[#FF2438] focus-within:!ring-2 focus-within:!ring-[#FF2438]/20">
                     <InputGroupInput
                       ref={firstFormField}
+                      type="tel"
+                      inputMode="tel"
+                      autoComplete="tel"
+                      enterKeyHint="next"
                       value={identifier}
                       onChange={(e) => setIdentifier(normalizeIndianMobileInput(e.target.value))}
                       required
@@ -212,6 +222,7 @@ export const Route = createFileRoute("/(auth)/login")({
                       name="password"
                       id="password"
                       autoComplete="current-password"
+                      enterKeyHint="go"
                     />
                   </RegistrationPurposeControl>
                 </FieldContent>
