@@ -1,7 +1,7 @@
 name: Customer authentication backend validation
 on:
   pull_request:
-    branches: [main]
+    branches: [main, dev]
     paths:
       - "backend/**"
       - ".github/workflows/customer-auth-backend-ci.yml"
@@ -23,7 +23,7 @@ jobs:
         with:
           gradle-version: "8.7"
       - name: Compile backend and run authentication tests
-        run: gradle :backend:test --tests '*WhatsAppOtpServiceTest' --tests '*GoogleCustomerAuthServiceTest' :backend:bootJar --no-daemon
+        run: gradle :backend:test --tests '*WhatsAppOtpServiceTest' --tests '*GoogleCustomerAuthServiceTest' --tests '*AppleCustomerAuthServiceTest' :backend:bootJar --no-daemon
       - name: Validate deployment agent
         run: python3 -m py_compile scripts/deploy-backend-from-ssm.py
       - uses: actions/upload-artifact@v4
