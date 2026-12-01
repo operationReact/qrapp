@@ -101,6 +101,12 @@ public class SecurityConfig {
                                 "/auth/register/request-otp",
                                 "/auth/register/verify-otp",
                                 "/auth/login",
+                                "/auth/login/request-otp",
+                                "/auth/login/verify-otp",
+                                "/auth/google/challenge",
+                                "/auth/google/exchange",
+                                "/auth/apple/challenge",
+                                "/auth/apple/exchange",
                                 "/auth/password/forgot/request-otp",
                                 "/auth/password/forgot/verify-otp",
                                 "/auth/password/reset",
@@ -129,6 +135,10 @@ public class SecurityConfig {
                                 "/api/hall-of-happiness",
                                 "/api/hall-of-happiness/config"
                         ).permitAll()
+
+                        // Minimal unauthenticated readiness probe for SSM deploys and Nginx.
+                        // Do not expose other actuator endpoints or privileged APIs.
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/**").permitAll()
 
                         // Swagger / OpenAPI
                         .requestMatchers(

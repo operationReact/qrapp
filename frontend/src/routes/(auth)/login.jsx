@@ -3,13 +3,17 @@ import { useState, useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import { setUserAuth } from "@/services";
-import { loginUser } from "@/services/auth-service";
+import { loginUser, requestLoginOTP, verifyLoginOTP } from "@/services/auth-service";
+import OTPVerifyDialog from "@/components/OTPVerifyDialog";
+import GoogleCustomerSignIn from "@/components/GoogleCustomerSignIn";
+import AppleCustomerSignIn from "@/components/AppleCustomerSignIn";
+import { normalizeIndianMobileInput } from "@/lib/authRegistrationFlow";
+import { getPendingGoogleLink, rememberGoogleLink, clearPendingGoogleLink } from "@/lib/pendingGoogleLink";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Field,
   FieldContent,
   FieldLabel,
-  FieldSeparator,
 } from "@/components/ui/field";
 import { CaretLeftIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -32,6 +36,10 @@ export const Route = createFileRoute("/(auth)/login")({
 
     const [identifier, setIdentifier] = useState("");
     const [password, setPassword] = useState("");
+    
+    const [otpOpen, setOtpOpen] = useState(false);
+    const [googleLink, setGoogleLink] = useState(() => getPendingGoogleLink());
+    const [linkWarning, setLinkWarning] = useState(null);
 
     const firstFormField = useRef(null);
     useEffect(() => {
@@ -41,12 +49,15 @@ export const Route = createFileRoute("/(auth)/login")({
     const [noToken, setNoToken] = useState(false);
     const [loginError, setLoginError] = useState(null);
 
-    const loginMutation = useMutation({
-      mutationFn: loginUser,
-      onError: (error) => {
-        setLoginError(extractApiError(error, "Unable to sign in. Check your details and try again."));
-      },
-      onSuccess: (data) => {
+    const completeLogin = (data) => {
+        if (data.googleLinkFailed) {
+          clearPendingGoogleLink();
+          setGoogleLink(null);
+          setOtpOpen(false);
+          setLinkWarning({ ...data, googleLinkFailed: false });
+          return;
+        }
+        clearPendingGoogleLink();
         if (!data.token) {
           setNoToken(true);
           setLoginError(null);
@@ -73,14 +84,38 @@ export const Route = createFileRoute("/(auth)/login")({
           else if (canAccessAdmin(data.user)) target = "/admin";
           window.location.assign(target);
         }
-      },
+    };
+    const loginMutation = useMutation({
+      mutationFn: loginUser,
+      onError: (error) => setLoginError(extractApiError(error, "Unable to sign in. Check your details and try again.")),
+      onSuccess: completeLogin,
     });
+    const otpMutation = useMutation({
+      mutationFn: () => requestLoginOTP(identifier, googleLink?.ticket),
+      onSuccess: () => setOtpOpen(true),
+      onError: () => setLoginError("Unable to send a verification code. Check your number or try again in a minute."),
+    });
+    const cancelGoogleLink = () => { clearPendingGoogleLink(); setGoogleLink(null); setLoginError(null); setNoToken(false); };
+    const handleSocialResult = (provider, result) => {
+      if (result.status === "signed_in") completeLogin(result.session);
+      else if (result.status === "mobile_verification_required") {
+        const pending = { ticket: result.ticket, name: result.name, provider };
+        rememberGoogleLink(pending);
+        setGoogleLink(pending);
+
+        setLoginError(null);
+        requestAnimationFrame(() => firstFormField.current?.focus());
+      }
+    };
 
     const submit = (e) => {
       e.preventDefault();
       setNoToken(false);
       setLoginError(null);
-      loginMutation.mutate({ phone: identifier, password });
+      if (googleLink) {
+        if (!/^[6-9]\d{9}$/.test(identifier)) { setLoginError("Enter a valid 10-digit Indian mobile number."); return; }
+        otpMutation.mutate();
+      } else loginMutation.mutate({ phone: identifier, password });
     };
 
     return (
@@ -104,10 +139,7 @@ export const Route = createFileRoute("/(auth)/login")({
           <div className="auth-login-card">
             <div className="auth-login-mobile-brand">
               <img src="/bro-logo.png" alt="Bro & Bro" className="auth-login-logo" />
-              <div>
-                <p className="auth-login-kicker">Welcome back</p>
-                <p className="auth-login-mobile-copy">Sign in to your account</p>
-              </div>
+              <p className="auth-login-mobile-copy">FOOD COURT EXPERIENCE</p>
             </div>
             <div className="auth-login-back">
             <Link
@@ -124,25 +156,29 @@ export const Route = createFileRoute("/(auth)/login")({
             </Link>
             </div>
             <div className="auth-login-heading">
-              <p className="auth-login-kicker">Secure access</p>
               <h1>Welcome back</h1>
-              <p>Sign in to continue to your Bro & Bro account.</p>
+              <p>Your favourites are one sign-in away.</p>
             </div>
-            {(loginMutation.isError || noToken) && (
+            {(loginError || noToken) && (
               <div className="auth-login-error" role="alert" aria-live="polite">
                 {noToken
                   ? "Sign in could not be completed because the server did not return a session."
                   : loginError || "Unable to sign in. Check your details and try again."}
               </div>
             )}
+            {linkWarning && <div role="alert" className="auth-login-error">Your account could not be linked. Try signing in again or use your password. <button type="button" onClick={() => {setLinkWarning(null); cancelGoogleLink();}} className="auth-inline-retry">Return to sign-in</button></div>}
+            {googleLink && <div className="auth-google-link-notice" role="status">Verify your WhatsApp number to connect your {googleLink.provider ?? "Google"} account. New customer? Create an account below.</div>}
+            {!googleLink && (
+              <div className="auth-social-buttons">
+                <GoogleCustomerSignIn onResult={(result) => handleSocialResult("Google", result)} onError={setLoginError} />
+                <AppleCustomerSignIn onResult={(result) => handleSocialResult("Apple", result)} onError={setLoginError} />
+              </div>
+            )}
+            {!googleLink && <p className="auth-login-separator auth-social-divider"><span>or use your WhatsApp number</span></p>}
+            {googleLink && <button type="button" className="auth-inline-retry" onClick={cancelGoogleLink}>Back to password sign-in</button>}
             <form onSubmit={submit} className="auth-login-form">
               <Field className="gap-2">
-                <FieldLabel
-                  htmlFor="identifier"
-                  className="text-[13px] font-semibold text-[#2B2928]"
-                >
-                  WhatsApp Number
-                </FieldLabel>
+                <FieldLabel htmlFor="identifier">Mobile / WhatsApp number</FieldLabel>
                 <FieldContent>
                   <InputGroup className="h-[52px] rounded-[14px] border-[#E6E0DB] bg-[#FFFCF9] shadow-none transition-[border-color,box-shadow] focus-within:!border-[#FF2438] focus-within:!ring-2 focus-within:!ring-[#FF2438]/20">
                     <InputGroupInput
@@ -152,34 +188,26 @@ export const Route = createFileRoute("/(auth)/login")({
                       autoComplete="tel"
                       enterKeyHint="next"
                       value={identifier}
-                      onChange={(e) => setIdentifier(e.target.value)}
+                      onChange={(e) => setIdentifier(normalizeIndianMobileInput(e.target.value))}
                       required
-                      placeholder="9123456789"
+                      placeholder="10-digit mobile number"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      type="tel"
                       name="identifier"
                       id="identifier"
                       className="h-full rounded-none border-0 bg-transparent px-3.5 py-0 text-[15px] font-medium text-[#77716D] shadow-none outline-none placeholder:text-[#77716D] placeholder:font-medium focus-visible:border-0 focus-visible:ring-0"
                     />
-                    <InputGroupAddon
-                      align="inline-start"
-                      className="pl-3.5 pr-0 text-[#6E9A85]"
-                    >
-                      <WhatsappLogoIcon
-                        size={18}
-                        weight="duotone"
-                        aria-hidden
-                        className="text-[#6E9A85]"
-                      />
+                    <InputGroupAddon align="inline-start" className="pl-3.5 pr-0 text-[#6E9A85]">
+                      <WhatsappLogoIcon size={18} weight="duotone" aria-hidden />
+                      <span className="auth-phone-prefix">+91</span>
                     </InputGroupAddon>
                   </InputGroup>
                 </FieldContent>
               </Field>
+              {!googleLink && <>
               <Field className="gap-2">
-                <FieldLabel
-                  htmlFor="password"
-                  className="text-[13px] font-semibold text-[#2B2928]"
-                >
-                  Password
-                </FieldLabel>
+                <FieldLabel htmlFor="password">Password</FieldLabel>
                 <FieldContent>
                   <RegistrationPurposeControl
                     type="password"
@@ -210,28 +238,29 @@ export const Route = createFileRoute("/(auth)/login")({
               >
                 Forgot Password?
               </Link>
+              </>}
+              {googleLink && <p className="auth-field-hint">We’ll send a 6-digit code to verify your WhatsApp number and connect your Google account.</p>}
               <div className="auth-login-actions">
                 <Button
                   type="submit"
                   size="lg"
-                  disabled={loginMutation.isPending}
+                  className="auth-primary-action"
+                  disabled={loginMutation.isPending || otpMutation.isPending || !!linkWarning}
                 >
-                  {loginMutation.isPending ? "Signing in..." : "Sign In"}
+                  {googleLink ? (otpMutation.isPending ? "Sending code..." : "Verify WhatsApp number") : (loginMutation.isPending ? "Signing in..." : "Sign In")}
                 </Button>
 
-                <FieldSeparator className="auth-login-separator">OR</FieldSeparator>
-
-                <Link
-                  to="/register"
-                  state={from ? { from } : undefined}
-                  className={`${buttonVariants({ variant: "outline", size: "lg" })} auth-login-create`}
-                >
-                  Create Account
-                </Link>
+                <p className="auth-login-join">
+                  New to Bro & Bro?{" "}
+                  <Link to="/register" state={from ? { from } : undefined} className="auth-login-join-link">
+                    Create an account
+                  </Link>
+                </p>
               </div>
             </form>
           </div>
         </main>
+        <OTPVerifyDialog open={otpOpen} onOpenChange={setOtpOpen} phone={identifier} contactLabel="WhatsApp number" onVerified={completeLogin} verifyOtp={(args) => verifyLoginOTP({ ...args, googleLinkTicket: googleLink?.ticket })} onResend={() => requestLoginOTP(identifier)} />
       </div>
     );
   },

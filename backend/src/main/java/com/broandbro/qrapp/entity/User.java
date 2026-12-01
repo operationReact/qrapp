@@ -25,6 +25,12 @@ public class User {
 
     private String name;
 
+    @Column(name = "google_subject", unique = true, length = 255)
+    private String googleSubject;
+
+    @Column(name = "apple_subject", unique = true, length = 255)
+    private String appleSubject;
+
     private LocalDate dateOfBirth;
 
     private LocalDate specialDate;

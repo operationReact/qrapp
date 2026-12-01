@@ -21,12 +21,14 @@ const entries = [
   ],
 ];
 
+const escapeXml = (value) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
 for (const [key, value] of entries) {
   if (plist.includes(`<key>${key}</key>`)) continue;
-  plist = plist.replace(
-    "</dict>",
-    `\t<key>${key}</key>\n\t<string>${value}</string>\n</dict>`,
-  );
+  const rootEnd = plist.lastIndexOf("</dict>");
+  if (rootEnd < 0) throw new Error(`Expected an XML dictionary in ${plistPath}`);
+  const entry = `\t<key>${key}</key>\n\t<string>${escapeXml(value)}</string>\n`;
+  plist = plist.slice(0, rootEnd) + entry + plist.slice(rootEnd);
 }
 
 fs.writeFileSync(plistPath, plist);

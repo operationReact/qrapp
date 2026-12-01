@@ -43,6 +43,8 @@ public class UserAuthController {
     private final com.broandbro.qrapp.service.LocationAccessService locationAccessService;
     private final UserLocationAccessRepository userLocationAccessRepository;
     private final AccountDeletionService accountDeletionService;
+    private final com.broandbro.qrapp.service.GoogleCustomerAuthService googleAuth;
+    private final com.broandbro.qrapp.service.AppleCustomerAuthService appleAuth;
 
     private static final String GENERIC_RESET_MESSAGE =
             "If the account is eligible, a verification code has been sent to your WhatsApp.";
@@ -50,6 +52,9 @@ public class UserAuthController {
     @PostMapping("/register/request-otp")
     public ResponseEntity<?> requestRegistrationOtp(@Valid @RequestBody RegistrationOtpRequest req) {
         try {
+            if (req.getGoogleLinkTicket() != null) requireAnyLinkTicket(req.getGoogleLinkTicket());
+            if ((req.getPassword() == null || req.getPassword().isBlank()) && req.getGoogleLinkTicket() == null)
+                throw new OtpException("password_required");
             whatsAppOtpService.requestRegistrationOtp(req.getPhoneNumber(), req.getName(), req.getPassword(),
                     req.getDefaultLocationId(), req.getCustomerCompanyId(), req.getDateOfBirth(),
                     req.getSpecialDate(), req.getSpecialDayType(), req.getSpecialDayCustomLabel(),
@@ -68,7 +73,8 @@ public class UserAuthController {
     @PostMapping("/register/verify-otp")
     public ResponseEntity<?> verifyRegistrationOtp(@Valid @RequestBody WhatsAppOtpVerifyRequest req) {
         try {
-            return ResponseEntity.ok(whatsAppOtpService.verifyRegistrationOtp(req.getPhoneNumber(), req.getOtp()));
+            var response = whatsAppOtpService.verifyRegistrationOtp(req.getPhoneNumber(), req.getOtp());
+            return completeSocialLink(response, req.getGoogleLinkTicket());
         } catch (OtpException ex) {
             return ResponseEntity.badRequest().body(new OtpResponse(false, ex.getMessage()));
         }
@@ -118,6 +124,93 @@ public class UserAuthController {
             return ResponseEntity.ok(user);
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(ex.getMessage());
+        }
+    }
+
+    public record GoogleExchangeRequest(String credential, String nonce) {}
+
+    @PostMapping("/google/challenge")
+    public ResponseEntity<?> googleChallenge() {
+        return ResponseEntity.ok().header("Cache-Control", "no-store").body(googleAuth.challenge());
+    }
+
+    @PostMapping("/google/exchange")
+    public ResponseEntity<?> googleExchange(@RequestBody GoogleExchangeRequest req) {
+        try {
+            return ResponseEntity.ok().header("Cache-Control", "no-store")
+                    .body(googleAuth.exchange(req.credential(), req.nonce()));
+        } catch (OtpException ex) {
+            return ResponseEntity.status(401).body(Map.of("error", ex.getMessage()));
+        }
+    }
+
+    public record AppleExchangeRequest(String code, String idToken, String nonce, String state, Object user) {}
+
+    @PostMapping("/apple/challenge")
+    public ResponseEntity<?> appleChallenge() {
+        return ResponseEntity.ok().header("Cache-Control", "no-store").body(appleAuth.challenge());
+    }
+
+    @PostMapping("/apple/exchange")
+    public ResponseEntity<?> appleExchange(@RequestBody AppleExchangeRequest req) {
+        try {
+            return ResponseEntity.ok().header("Cache-Control", "no-store")
+                    .body(appleAuth.exchange(req.idToken(), req.nonce()));
+        } catch (OtpException ex) {
+            return ResponseEntity.status(401).body(Map.of("error", ex.getMessage()));
+        }
+    }
+
+    // A social link ticket may be issued by Google or Apple; both arrive through
+    // the same request field. Require that one of them owns it.
+    private void requireAnyLinkTicket(String ticket) {
+        if (appleAuth.ownsTicket(ticket)) return;
+        googleAuth.requireLinkTicket(ticket);
+    }
+
+    // Consume the ticket against whichever provider issued it.
+    private void linkByProvider(com.broandbro.qrapp.dto.LoginResponse response, String ticket) {
+        if (appleAuth.ownsTicket(ticket)) appleAuth.linkAfterOtp(response, ticket);
+        else googleAuth.linkAfterOtp(response, ticket);
+    }
+
+    private ResponseEntity<?> completeSocialLink(com.broandbro.qrapp.dto.LoginResponse response, String ticket) {
+        if (ticket == null || ticket.isBlank()) return ResponseEntity.ok(response);
+        try {
+            linkByProvider(response, ticket);
+            return ResponseEntity.ok(response);
+        } catch (OtpException | org.springframework.dao.DataIntegrityViolationException ex) {
+            // Mobile verification succeeded; never overwrite a different linked identity.
+            return ResponseEntity.ok(Map.of("token", response.getToken(), "user", response.getUser(),
+                    "mustChangePassword", Boolean.TRUE.equals(response.isMustChangePassword()),
+                    "googleLinkFailed", true));
+        }
+    }
+
+    @PostMapping("/login/request-otp")
+    public ResponseEntity<?> requestLoginOtp(@Valid @RequestBody PhoneNumberRequest req) {
+        try {
+            requireAnyLinkTicket(req.getGoogleLinkTicket());
+            whatsAppOtpService.requestCustomerLoginOtp(req.getPhoneNumber());
+            return ResponseEntity.ok(new OtpResponse(true, GENERIC_RESET_MESSAGE));
+        } catch (OtpException ex) {
+            return ResponseEntity.status("too_many_requests".equals(ex.getMessage())
+                    || "resend_cooldown".equals(ex.getMessage()) ? 429 : 400)
+                    .body(new OtpResponse(false, GENERIC_RESET_MESSAGE));
+        } catch (WhatsAppDeliveryException ex) {
+            return ResponseEntity.status(503).body(new OtpResponse(false, GENERIC_RESET_MESSAGE));
+        }
+    }
+
+    @PostMapping("/login/verify-otp")
+    public ResponseEntity<?> verifyLoginOtp(@Valid @RequestBody WhatsAppOtpVerifyRequest req) {
+        try {
+            requireAnyLinkTicket(req.getGoogleLinkTicket());
+            var response = whatsAppOtpService.verifyCustomerLoginOtp(req.getPhoneNumber(), req.getOtp());
+            linkByProvider(response, req.getGoogleLinkTicket());
+            return ResponseEntity.ok(response);
+        } catch (OtpException ex) {
+            return ResponseEntity.badRequest().body(new OtpResponse(false, "Invalid or expired OTP"));
         }
     }
 
