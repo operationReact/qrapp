@@ -1,5 +1,5 @@
 import { createFileRoute, useLocation } from "@tanstack/react-router";
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import { setUserAuth } from "@/services";
@@ -15,7 +15,7 @@ import {
   FieldContent,
   FieldLabel,
 } from "@/components/ui/field";
-import { CaretLeftIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
+import { CaretLeftIcon } from "@phosphor-icons/react";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   InputGroup,
@@ -40,11 +40,11 @@ export const Route = createFileRoute("/(auth)/login")({
     const [otpOpen, setOtpOpen] = useState(false);
     const [googleLink, setGoogleLink] = useState(() => getPendingGoogleLink());
     const [linkWarning, setLinkWarning] = useState(null);
+    const [googleAvailable, setGoogleAvailable] = useState(false);
+    const [appleAvailable, setAppleAvailable] = useState(false);
+    const [phoneError, setPhoneError] = useState(null);
 
     const firstFormField = useRef(null);
-    useEffect(() => {
-      firstFormField.current?.focus();
-    }, []);
 
     const [noToken, setNoToken] = useState(false);
     const [loginError, setLoginError] = useState(null);
@@ -112,8 +112,12 @@ export const Route = createFileRoute("/(auth)/login")({
       e.preventDefault();
       setNoToken(false);
       setLoginError(null);
+      setPhoneError(null);
       if (googleLink) {
-        if (!/^[6-9]\d{9}$/.test(identifier)) { setLoginError("Enter a valid 10-digit Indian mobile number."); return; }
+        if (!/^[6-9]\d{9}$/.test(identifier)) {
+          setPhoneError("Enter a valid 10-digit Indian mobile number.");
+          return;
+        }
         otpMutation.mutate();
       } else loginMutation.mutate({ phone: identifier, password });
     };
@@ -137,10 +141,18 @@ export const Route = createFileRoute("/(auth)/login")({
         </aside>
         <main className="auth-login-main">
           <div className="auth-login-card">
-            <div className="auth-login-mobile-brand">
+            <header className="auth-login-mobile-header">
               <img src="/bro-logo.png" alt="Bro & Bro" className="auth-login-logo" />
-              <p className="auth-login-mobile-copy">FOOD COURT EXPERIENCE</p>
-            </div>
+              <Link to="/" className="auth-login-mobile-back">
+                <CaretLeftIcon weight="bold" aria-hidden />
+                <span>Back to locations</span>
+              </Link>
+            </header>
+            <img
+              src="/login-food.webp"
+              alt="A freshly prepared meal"
+              className="auth-login-mobile-banner"
+            />
             <div className="auth-login-back">
             <Link
               className={buttonVariants({
@@ -157,7 +169,7 @@ export const Route = createFileRoute("/(auth)/login")({
             </div>
             <div className="auth-login-heading">
               <h1>Welcome back</h1>
-              <p>Your favourites are one sign-in away.</p>
+              <p>Sign in to order from your food court.</p>
             </div>
             {(loginError || noToken) && (
               <div className="auth-login-error" role="alert" aria-live="polite">
@@ -168,27 +180,36 @@ export const Route = createFileRoute("/(auth)/login")({
             )}
             {linkWarning && <div role="alert" className="auth-login-error">Your account could not be linked. Try signing in again or use your password. <button type="button" onClick={() => {setLinkWarning(null); cancelGoogleLink();}} className="auth-inline-retry">Return to sign-in</button></div>}
             {googleLink && <div className="auth-google-link-notice" role="status">Verify your WhatsApp number to connect your {googleLink.provider ?? "Google"} account. New customer? Create an account below.</div>}
-            {!googleLink && (
+            {!googleLink && <>
               <div className="auth-social-buttons">
-                <GoogleCustomerSignIn onResult={(result) => handleSocialResult("Google", result)} onError={setLoginError} />
-                <AppleCustomerSignIn onResult={(result) => handleSocialResult("Apple", result)} onError={setLoginError} />
+                <GoogleCustomerSignIn
+                  onResult={(result) => handleSocialResult("Google", result)}
+                  onError={setLoginError}
+                  onAvailabilityChange={setGoogleAvailable}
+                />
+                <AppleCustomerSignIn
+                  onResult={(result) => handleSocialResult("Apple", result)}
+                  onError={setLoginError}
+                  onAvailabilityChange={setAppleAvailable}
+                />
               </div>
-            )}
-            {!googleLink && <p className="auth-login-separator auth-social-divider"><span>or use your WhatsApp number</span></p>}
+              {(googleAvailable || appleAvailable) && (
+                <p className="auth-login-separator auth-social-divider"><span>or use your WhatsApp number</span></p>
+              )}
+            </>}
             {googleLink && <button type="button" className="auth-inline-retry" onClick={cancelGoogleLink}>Back to password sign-in</button>}
             <form onSubmit={submit} className="auth-login-form">
               <Field className="gap-2">
-                <FieldLabel htmlFor="identifier">Mobile / WhatsApp number</FieldLabel>
+                <FieldLabel htmlFor="identifier">WhatsApp number</FieldLabel>
                 <FieldContent>
-                  <InputGroup className="h-[52px] rounded-[14px] border-[#E6E0DB] bg-[#FFFCF9] shadow-none transition-[border-color,box-shadow] focus-within:!border-[#526A62] focus-within:!ring-2 focus-within:!ring-[#526A62]/25">
+                  <InputGroup className="auth-login-phone-field h-[52px] rounded-[14px] border-[#E6E0DB] bg-[#FFFCF9] shadow-none transition-[border-color,box-shadow] focus-within:!border-[#526A62] focus-within:!ring-2 focus-within:!ring-[#526A62]/25">
                     <InputGroupInput
                       ref={firstFormField}
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      enterKeyHint="next"
                       value={identifier}
-                      onChange={(e) => setIdentifier(normalizeIndianMobileInput(e.target.value))}
+                      onChange={(e) => {
+                        setIdentifier(normalizeIndianMobileInput(e.target.value));
+                        setPhoneError(null);
+                      }}
                       required
                       placeholder="10-digit mobile number"
                       inputMode="numeric"
@@ -196,13 +217,15 @@ export const Route = createFileRoute("/(auth)/login")({
                       type="tel"
                       name="identifier"
                       id="identifier"
+                      aria-invalid={!!phoneError}
+                      aria-describedby={phoneError ? "identifier-error" : undefined}
                       className="h-full rounded-none border-0 bg-transparent px-3.5 py-0 text-[15px] font-medium text-[#77716D] shadow-none outline-none placeholder:text-[#77716D] placeholder:font-medium focus-visible:border-0 focus-visible:ring-0"
                     />
-                    <InputGroupAddon align="inline-start" className="pl-3.5 pr-0 text-[#6E9A85]">
-                      <WhatsappLogoIcon size={18} weight="duotone" aria-hidden />
+                    <InputGroupAddon align="inline-start" className="pl-3.5 pr-0 text-[#302824]">
                       <span className="auth-phone-prefix">+91</span>
                     </InputGroupAddon>
                   </InputGroup>
+                  {phoneError && <p id="identifier-error" role="alert" className="auth-field-error">{phoneError}</p>}
                 </FieldContent>
               </Field>
               {!googleLink && <>
@@ -236,10 +259,10 @@ export const Route = createFileRoute("/(auth)/login")({
                     "-mt-2 mr-0 ml-auto flex! w-fit justify-end text-[13px] font-medium",
                 })}
               >
-                Forgot Password?
+                Forgot password?
               </Link>
               </>}
-              {googleLink && <p className="auth-field-hint">We’ll send a 6-digit code to verify your WhatsApp number and connect your Google account.</p>}
+              {googleLink && <p className="auth-field-hint">We’ll send a 6-digit code to verify your WhatsApp number and connect your {googleLink.provider ?? "Google"} account.</p>}
               <div className="auth-login-actions">
                 <Button
                   type="submit"
@@ -247,7 +270,7 @@ export const Route = createFileRoute("/(auth)/login")({
                   className="auth-primary-action"
                   disabled={loginMutation.isPending || otpMutation.isPending || !!linkWarning}
                 >
-                  {googleLink ? (otpMutation.isPending ? "Sending code..." : "Verify WhatsApp number") : (loginMutation.isPending ? "Signing in..." : "Sign In")}
+                  {googleLink ? (otpMutation.isPending ? "Sending code..." : "Verify WhatsApp number") : (loginMutation.isPending ? "Signing in..." : "Sign in")}
                 </Button>
 
                 <p className="auth-login-join">

@@ -17,13 +17,17 @@ function loadSdk() {
   return sdkPromise;
 }
 
-export default function GoogleCustomerSignIn({ onResult, onError }) {
+export default function GoogleCustomerSignIn({ onResult, onError, onAvailabilityChange }) {
   const host = useRef(null);
-  const callbacks = useRef({ onResult, onError });
-  callbacks.current = { onResult, onError };
+  const callbacks = useRef({ onResult, onError, onAvailabilityChange });
+  callbacks.current = { onResult, onError, onAvailabilityChange };
   const [available, setAvailable] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    callbacks.current.onAvailabilityChange?.(available);
+  }, [available]);
+
   useEffect(() => {
     let cancelled = false;
     async function setup() {
@@ -54,7 +58,10 @@ export default function GoogleCustomerSignIn({ onResult, onError }) {
           },
         });
         host.current.replaceChildren();
-        id.renderButton(host.current, { theme: "outline", size: "medium", text: "continue_with", shape: "rectangular", width: Math.min(400, Math.max(200, Math.floor(host.current.clientWidth))) });
+        const availableWidth = host.current.clientWidth
+          || host.current.closest(".auth-social-buttons")?.clientWidth
+          || 400;
+        id.renderButton(host.current, { theme: "outline", size: "large", text: "continue_with", shape: "rectangular", width: Math.min(400, Math.max(200, Math.floor(availableWidth))) });
       } catch {
         if (!cancelled) setAvailable(false);
       }
