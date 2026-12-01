@@ -6,6 +6,10 @@ on:
     branches: [main]
     paths:
       - 'backend/src/main/resources/db/migration/V167__customer_google_identity.sql'
+      - 'backend/src/main/resources/db/migration/V168__disable_insecure_seeded_logins.sql'
+      - 'backend/src/main/resources/db/migration/V170__customer_apple_identity.sql'
+      - 'backend/src/main/java/com/broandbro/qrapp/service/AppleCustomerAuthService.java'
+      - 'backend/src/test/java/com/broandbro/qrapp/service/AppleCustomerAuthServiceTest.java'
       - 'scripts/audit-prod-ssm.py'
       - 'scripts/deploy-backend-from-ssm.py'
       - '.github/workflows/backend-deploy-prod.yml'
@@ -52,7 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if gradle :backend:test --tests '*WhatsAppOtpServiceTest' --tests '*GoogleCustomerAuthServiceTest' :backend:bootJar --no-daemon 2>&1 | tee "$RUNNER_TEMP/backend-build.log"; then exit 0; fi
+            if gradle :backend:test --tests '*WhatsAppOtpServiceTest' --tests '*GoogleCustomerAuthServiceTest' --tests '*AppleCustomerAuthServiceTest' :backend:bootJar --no-daemon 2>&1 | tee "$RUNNER_TEMP/backend-build.log"; then exit 0; fi
             if ! grep -q "Received status code 429" "$RUNNER_TEMP/backend-build.log" || [[ "$attempt" == 3 ]]; then exit 1; fi
             echo "Maven rate limited; retrying without bypassing tests"
             sleep $((attempt * 30))
