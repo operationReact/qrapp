@@ -372,9 +372,14 @@
   text-underline-offset: 3px;
 }
 
-.auth-login-phone-field:has(input[aria-invalid="true"]) {
+.auth-login-page .auth-login-form [data-slot="input-group"]:focus-within {
+  border-color: #526a62 !important;
+  box-shadow: 0 0 0 2px rgba(82, 106, 98, 0.25) !important;
+}
+
+.auth-login-page .auth-login-form .auth-login-phone-field:has(input[aria-invalid="true"]) {
   border-color: #b53e35 !important;
-  box-shadow: 0 0 0 2px rgba(181, 62, 53, 0.14);
+  box-shadow: 0 0 0 2px rgba(181, 62, 53, 0.14) !important;
 }
 
 .auth-field-error {

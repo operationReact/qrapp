@@ -20,10 +20,14 @@ function loadSdk() {
 export default function GoogleCustomerSignIn({ onResult, onError, onAvailabilityChange }) {
   const host = useRef(null);
   const callbacks = useRef({ onResult, onError, onAvailabilityChange });
-  callbacks.current = { onResult, onError, onAvailabilityChange };
   const [available, setAvailable] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    callbacks.current = { onResult, onError, onAvailabilityChange };
+  }, [onResult, onError, onAvailabilityChange]);
+
   useEffect(() => {
     callbacks.current.onAvailabilityChange?.(available);
   }, [available]);
