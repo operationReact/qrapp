@@ -1,7 +1,7 @@
 import { setUserAuth } from "@/services";
 import { getCurrentUser } from "@/services/auth-service";
+import RequiredWorkplaceSetup from "@/components/RequiredWorkplaceSetup";
 import { canAccessAdmin } from "@/lib/roles";
-import { shouldClearSessionAfterRestoreFailure } from "@/lib/sessionRestore";
 import PropTypes from "prop-types";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
@@ -82,14 +82,8 @@ export const AuthProvider = ({ children }) => {
       .catch((error) => {
         if (!active) return;
         if (readStoredUser()?.token !== storedUser.token) return;
-        // Offline, timeout, or server outage is not a logout. Keep the
-        // remembered session and let the API enforce authorization on requests.
-        // A genuine 401 is handled by the shared API interceptor, too.
-        if (shouldClearSessionAfterRestoreFailure(error)) {
-          setUserState(null);
-        } else {
-          console.warn("Could not verify saved login; keeping it for retry");
-        }
+        console.warn("Unable to restore the authentication session", error);
+        setUserState(null);
       })
       .finally(() => {
         if (active) setAuthInitialized(true);
@@ -108,11 +102,16 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener("auth:logout", handleLogout);
   }, [setUser]);
 
+  const needsWorkplace = authInitialized && user?.token && user.role === "CUSTOMER" &&
+    (!user.defaultLocation?.id || user.defaultLocation.active === false || !user.customerCompany?.id || user.customerCompany.active === false);
+
   return (
     <AuthContext.Provider
       value={{ user, setUser, isAdmin, isSuperUser, authInitialized }}
     >
-      {children}
+      {needsWorkplace ? <RequiredWorkplaceSetup key={user.id} user={user}
+        onComplete={profile => setUser(current => ({ ...current, ...profile, info: profile }))}
+        onSignOut={() => setUser(null)} /> : children}
     </AuthContext.Provider>
   );
 };
