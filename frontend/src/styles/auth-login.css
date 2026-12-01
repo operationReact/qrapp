@@ -642,10 +642,6 @@
 .auth-apple-button svg { flex: 0 0 auto; }
 
 .auth-social-divider {
-  display: none;
-}
-
-.auth-social-buttons:has(.auth-apple-button, .auth-google-sign-in:not([hidden])) + .auth-social-divider {
   display: flex;
   align-items: center;
   gap: .75rem;
