@@ -35,7 +35,7 @@ export const Route = createFileRoute("/(auth)/login")({
     const location = useLocation();
     const from = getSafeRedirect(location.state?.from);
 
-    const [identifier, setIdentifier] = useState("");
+    const [identifier, setIdentifier] = useState(() => location.state?.socialLinkPhone || "");
     const [password, setPassword] = useState("");
     
     const [otpOpen, setOtpOpen] = useState(false);
