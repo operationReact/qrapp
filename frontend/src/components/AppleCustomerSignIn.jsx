@@ -36,15 +36,19 @@ function loadSdk() {
  * Config (client id, redirect URI, nonce, state) comes from the backend
  * challenge, not from VITE_ env vars, matching the Google integration.
  */
-export default function AppleCustomerSignIn({ onResult, onError }) {
-  const callbacks = useRef({ onResult, onError });
+export default function AppleCustomerSignIn({ onResult, onError, onAvailabilityChange }) {
+  const callbacks = useRef({ onResult, onError, onAvailabilityChange });
   const [available, setAvailable] = useState(false);
   const [busy, setBusy] = useState(false);
   const challengeRef = useRef(null);
 
   useEffect(() => {
-    callbacks.current = { onResult, onError };
+    callbacks.current = { onResult, onError, onAvailabilityChange };
   });
+
+  useEffect(() => {
+    callbacks.current.onAvailabilityChange?.(available);
+  }, [available]);
 
   useEffect(() => {
     let cancelled = false;
@@ -111,6 +115,7 @@ export default function AppleCustomerSignIn({ onResult, onError }) {
         onClick={handleClick}
         disabled={busy}
         aria-busy={busy}
+        aria-label={busy ? "Verifying Apple account" : "Continue with Apple"}
         className="auth-apple-button"
       >
         <svg
