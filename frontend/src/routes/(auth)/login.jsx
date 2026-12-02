@@ -159,7 +159,7 @@ export const Route = createFileRoute("/(auth)/login")({
             </div>
             <div className="auth-login-heading">
               <p className="auth-login-kicker">Bro & Bro food court</p>
-              <h1>Welcome <span>back</span></h1>
+              <h1>Welcome back</h1>
               <p>Sign in to order from your food court.</p>
             </div>
             {(loginError || noToken) && (
