@@ -1,5 +1,5 @@
 import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import { setUserAuth } from "@/services";
@@ -40,6 +40,11 @@ export const Route = createFileRoute("/(auth)/login")({
     
     const [otpOpen, setOtpOpen] = useState(false);
     const [googleLink, setGoogleLink] = useState(() => getPendingGoogleLink());
+    const existingAccountLinkPhone = location.state?.socialLinkPhone;
+    useEffect(() => {
+      if (!googleLink || existingAccountLinkPhone) return;
+      navigate({ to: "/register", replace: true, state: from ? { from } : undefined });
+    }, [googleLink, existingAccountLinkPhone, navigate, from]);
     const [linkWarning, setLinkWarning] = useState(null);
     const [googleAvailable, setGoogleAvailable] = useState(false);
     const [appleAvailable, setAppleAvailable] = useState(false);
