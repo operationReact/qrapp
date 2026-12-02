@@ -49,7 +49,7 @@ try {
       }
       await page.goto(origin + "/login");
       await page.getByRole("heading",{name:"Welcome back",exact:true}).waitFor();
-      const passwordButton = page.getByRole("button",{name:"Sign In",exact:true});
+      const passwordButton = page.getByRole("button",{name:/^sign in$/i});
       await passwordButton.waitFor();
       if (process.env.EXPECT_NEW_AUTH === "1") {
         await page.getByRole("button",{name:"Continue with Google",exact:true}).waitFor();
