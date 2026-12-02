@@ -69,6 +69,8 @@ try {
       }
       await passwordButton.waitFor();
       await page.getByPlaceholder("10-digit mobile number").waitFor();
+      await page.getByRole("link",{name:/create an account/i}).waitFor({state:"visible"});
+      await page.waitForTimeout(200);
       await capture("login");
       await page.goto(origin + "/register");
       await page.getByRole("heading",{name:"Find your food court"}).waitFor();

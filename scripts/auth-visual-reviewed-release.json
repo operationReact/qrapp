@@ -1,18 +1,78 @@
 {
-  "reviewedCommit": "9483984a9bcfb4933e147332f4c33f4e4533f477",
-  "reviewedRun": 46946684145,
-  "artifact": 15640534803,
+  "reviewedCommit": "d24d09e83de242435395d75b309f4641be919d7b",
+  "reviewedRun": 46947856578,
+  "artifact": 15642157507,
   "base": "edd77f86a850bd1b7ead9a4fc90fdf2550c260af",
   "frontendTree": "4e0d4d7f6613fa1f18a8b03086fe5e960f0d659f",
   "scriptBlob": "c83f4bc802642ec6b4d8282fe3e13cd3b08c52c2",
-  "reason": "Independently reviewed the 54 screenshots from the customer login redesign run across six viewports. The 30 registration and workplace screenshots are pixel-identical to the base. The 24 login screenshots show the intentional refreshed split-screen desktop layout and compact mobile card, with password sign-in, Google entry, WhatsApp number entry, OTP verification dialog, and Google-link state visible. Reviewed mobile, tablet, and desktop captures; controls remain within the captured layout. The reset-to-login screenshot at 320px is 631px tall in this artifact, so it is recorded exactly. Google is represented by the UI in this visual run; this is not evidence of production OAuth credentials or provider callback configuration.",
+  "reason": "Independently reviewed the 54 screenshots from the customer login redesign run across six viewports. The 30 registration and workplace screenshots are pixel-identical to the base. The 24 login screenshots show the intentional refreshed split-screen desktop layout and compact mobile card, with password sign-in, Google entry, WhatsApp number entry, OTP verification dialog, and Google-link state visible. Reviewed mobile, tablet, and desktop captures; controls remain within the captured layout. The visual check now waits for the create-account link before capturing the reset-to-login state, avoiding a transient partial screenshot. Google is represented by the UI in this visual run; this is not evidence of production OAuth credentials or provider callback configuration.",
   "dimensions": {
-    "1440x900": [900, 900, 900, 900, 1424, 1588, 1424, 1878, 900],
-    "320x568": [701, 701, 711, 631, 1263, 1744, 1269, 2101, 608],
-    "360x800": [800, 800, 800, 800, 1438, 1708, 1438, 2065, 800],
-    "390x844": [844, 844, 844, 844, 1482, 1708, 1482, 2065, 844],
-    "412x915": [915, 915, 915, 915, 1553, 1708, 1553, 2065, 915],
-    "768x1024": [1024, 1024, 1024, 1024, 1780, 1818, 1780, 2107, 1024]
+    "1440x900": [
+      900,
+      900,
+      900,
+      900,
+      1424,
+      1588,
+      1424,
+      1878,
+      900
+    ],
+    "320x568": [
+      701,
+      701,
+      711,
+      711,
+      1263,
+      1744,
+      1269,
+      2101,
+      608
+    ],
+    "360x800": [
+      800,
+      800,
+      800,
+      800,
+      1438,
+      1708,
+      1438,
+      2065,
+      800
+    ],
+    "390x844": [
+      844,
+      844,
+      844,
+      844,
+      1482,
+      1708,
+      1482,
+      2065,
+      844
+    ],
+    "412x915": [
+      915,
+      915,
+      915,
+      915,
+      1553,
+      1708,
+      1553,
+      2065,
+      915
+    ],
+    "768x1024": [
+      1024,
+      1024,
+      1024,
+      1024,
+      1780,
+      1818,
+      1780,
+      2107,
+      1024
+    ]
   },
   "states": [
     "login-google-link",
