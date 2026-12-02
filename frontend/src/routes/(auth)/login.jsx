@@ -132,11 +132,6 @@ export const Route = createFileRoute("/(auth)/login")({
             <p className="auth-login-promo-copy">
               Order delicious meals for your workplace with the Bro & Bro experience.
             </p>
-            <img
-              src="/login-banner.jpg"
-              alt="Delicious meals from Bro & Bro"
-              className="auth-login-promo-image"
-            />
           </div>
         </aside>
         <main className="auth-login-main">
@@ -148,11 +143,6 @@ export const Route = createFileRoute("/(auth)/login")({
                 <span>Back to locations</span>
               </Link>
             </header>
-            <img
-              src="/login-food.webp"
-              alt="A freshly prepared meal"
-              className="auth-login-mobile-banner"
-            />
             <div className="auth-login-back">
             <Link
               className={buttonVariants({
@@ -168,6 +158,7 @@ export const Route = createFileRoute("/(auth)/login")({
             </Link>
             </div>
             <div className="auth-login-heading">
+              <p className="auth-login-kicker">Bro & Bro food court</p>
               <h1>Welcome back</h1>
               <p>Sign in to order from your food court.</p>
             </div>
