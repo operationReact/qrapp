@@ -2,6 +2,8 @@ package com.broandbro.qrapp.service;
 
 import com.broandbro.qrapp.config.WhatsAppOtpProperties;
 import com.broandbro.qrapp.entity.WhatsAppOtp;
+import com.broandbro.qrapp.entity.PasswordResetAuthorization;
+import com.broandbro.qrapp.entity.User;
 import com.broandbro.qrapp.entity.Location;
 import com.broandbro.qrapp.exception.OtpException;
 import com.broandbro.qrapp.otp.OtpPurpose;
@@ -20,6 +22,9 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
@@ -112,6 +117,38 @@ class WhatsAppOtpServiceTest {
         assertThatThrownBy(() -> service.verifyPasswordResetOtp("+919876543210", "123456"))
                 .isInstanceOf(OtpException.class).hasMessage("invalid_or_expired_otp");
         verifyNoInteractions(resetRepository);
+    }
+
+    @Test
+    void verifiedPasswordResetClearsInitialPasswordGateAndRevokesOldSession() throws Exception {
+        String phone = "+919876543210";
+        String resetToken = "verified-reset-token";
+        String tokenHash = HexFormat.of().formatHex(
+                MessageDigest.getInstance("SHA-256").digest(resetToken.getBytes(StandardCharsets.UTF_8)));
+        PasswordResetAuthorization authorization = PasswordResetAuthorization.builder()
+                .phoneNumber(phone)
+                .tokenHash(tokenHash)
+                .expiresAt(Instant.now().plus(5, ChronoUnit.MINUTES))
+                .build();
+        User user = User.builder()
+                .phone(phone)
+                .password(passwordEncoder.encode("old-password"))
+                .token("previous-session")
+                .mustChangePassword(true)
+                .build();
+        when(resetRepository.findFirstByPhoneNumberAndUsedAtIsNullOrderByCreatedAtDesc(phone))
+                .thenReturn(Optional.of(authorization));
+        when(userRepository.findByPhone(phone)).thenReturn(Optional.of(user));
+
+        service.resetPassword(phone, resetToken, "new-secure-password");
+
+        assertThat(passwordEncoder.matches("new-secure-password", user.getPassword())).isTrue();
+        assertThat(user.getMustChangePassword()).isFalse();
+        assertThat(user.getToken()).isNull();
+        assertThat(authorization.getUsedAt()).isNotNull();
+        verify(userService).invalidateToken(user);
+        verify(userRepository).save(user);
+        verify(resetRepository).save(authorization);
     }
 
     @Test
