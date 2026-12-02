@@ -337,7 +337,7 @@ export const Route = createFileRoute("/(auth)/register")({
                 )}
               </FieldContent>
             </Field>
-                <Button type="button" className="auth-primary-action auth-register-continue"
+                <Button type="button" className="auth-primary-action auth-register-continue google-workplace-continue"
                   onClick={handleContinue}
                   disabled={locationsQuery.isLoading || companiesQuery.isLoading || !defaultLocationId || !customerCompanyId}>
                   <span>Continue</span><span className="google-workplace-continue-arrow" aria-hidden="true">→</span>
