@@ -1,4 +1,4 @@
-import { createFileRoute, useLocation } from "@tanstack/react-router";
+import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
@@ -31,10 +31,11 @@ import { getSafeRedirect } from "@/lib/safeRedirect";
 export const Route = createFileRoute("/(auth)/login")({
   component: function UserLogin() {
     const { setUser } = useAuth();
+    const navigate = useNavigate();
     const location = useLocation();
     const from = getSafeRedirect(location.state?.from);
 
-    const [identifier, setIdentifier] = useState("");
+    const [identifier, setIdentifier] = useState(() => location.state?.socialLinkPhone || "");
     const [password, setPassword] = useState("");
     
     const [otpOpen, setOtpOpen] = useState(false);
@@ -99,12 +100,12 @@ export const Route = createFileRoute("/(auth)/login")({
     const handleSocialResult = (provider, result) => {
       if (result.status === "signed_in") completeLogin(result.session);
       else if (result.status === "mobile_verification_required") {
-        const pending = { ticket: result.ticket, name: result.name, provider };
-        rememberGoogleLink(pending);
-        setGoogleLink(pending);
-
+        // A new provider identity is not an app session yet. Start account creation
+        // so the customer selects a workplace and verifies their WhatsApp number
+        // once before we create/link the account and issue the session.
+        rememberGoogleLink({ ticket: result.ticket, name: result.name, provider });
         setLoginError(null);
-        requestAnimationFrame(() => firstFormField.current?.focus());
+        navigate({ to: "/register", state: from ? { from } : undefined });
       }
     };
 
@@ -274,7 +275,7 @@ export const Route = createFileRoute("/(auth)/login")({
             </form>
           </div>
         </main>
-        <OTPVerifyDialog open={otpOpen} onOpenChange={setOtpOpen} phone={identifier} contactLabel="WhatsApp number" onVerified={completeLogin} verifyOtp={(args) => verifyLoginOTP({ ...args, googleLinkTicket: googleLink?.ticket })} onResend={() => requestLoginOTP(identifier)} />
+        <OTPVerifyDialog open={otpOpen} onOpenChange={setOtpOpen} phone={identifier} contactLabel="WhatsApp number" onVerified={completeLogin} verifyOtp={(args) => verifyLoginOTP({ ...args, googleLinkTicket: googleLink?.ticket })} onResend={() => requestLoginOTP(identifier, googleLink?.ticket)} />
       </div>
     );
   },
