@@ -63,6 +63,7 @@ export const Route = createFileRoute("/(auth)/register")({
     const locationComboboxAnchor = useComboboxAnchor();
     const occasionComboboxAnchor = useComboboxAnchor();
     const [error, setError] = useState(null);
+    const [phoneTaken, setPhoneTaken] = useState(false);
     const locationsQuery = useQuery({
       queryKey: ["locations", "registration-selectable"],
       queryFn: async () => {
@@ -100,12 +101,13 @@ export const Route = createFileRoute("/(auth)/register")({
         navigate({ to: "/register", search: { verify: true }, state: from ? { from } : undefined });
       },
       onError: (err) => {
-        const code = err?.response?.data;
+        const code = err?.response?.data?.message ?? err?.response?.data;
         const message = code === "invalid_phone_number"
           ? "Enter a valid WhatsApp Number."
           : code === "phone_taken"
-            ? "This WhatsApp number already has an account. Sign in to link your Google account."
+            ? "This WhatsApp number already has an account."
             : extractApiError(err, "Failed to send WhatsApp OTP");
+        setPhoneTaken(code === "phone_taken");
         setError(message);
       },
     });
@@ -153,6 +155,7 @@ export const Route = createFileRoute("/(auth)/register")({
     const handleGenerateOTP = (e) => {
       e.preventDefault();
       setError(null);
+      setPhoneTaken(false);
       if (!termsAccepted) {
         setError("Please accept the Terms & Conditions and Privacy Policy to create your account.");
         return;
@@ -216,7 +219,16 @@ export const Route = createFileRoute("/(auth)/register")({
             </div>
             {error && (
               <div role="alert" className="mb-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-                {error}
+                <span>{error}</span>
+                {phoneTaken && googleLink && (
+                  <Link
+                    to="/login"
+                    state={{ ...(from ? { from } : {}), socialLinkPhone: phone }}
+                    className="mt-2 block font-semibold underline"
+                  >
+                    Sign in to link your {googleLink.provider ?? "Google"} account
+                  </Link>
+                )}
               </div>
             )}
             {linkWarning && <div role="alert" className="auth-login-error">Your account is verified but your social account could not be linked. <button type="button" className="auth-inline-retry" onClick={() => handleOTPVerified(linkWarning)}>Continue with mobile</button></div>}
