@@ -278,12 +278,12 @@ export const Route = createFileRoute("/(auth)/register")({
                         />
                       </RegistrationPurposeControl>
                     </div>
-                    <ComboboxContent anchor={locationComboboxAnchor}>
+                    <ComboboxContent anchor={locationComboboxAnchor} className="google-workplace-options">
                       <ComboboxEmpty>No matching locations.</ComboboxEmpty>
                       <ComboboxList>
                         {locationsQuery.data.map((location) => {
                           const label = location.name || location.title || `Location ${location.id}`;
-                          return <ComboboxItem key={location.id} value={label}>{label}</ComboboxItem>;
+                          return <ComboboxItem key={location.id} value={label} className="google-workplace-option">{label}</ComboboxItem>;
                         })}
                       </ComboboxList>
                     </ComboboxContent>
@@ -323,11 +323,11 @@ export const Route = createFileRoute("/(auth)/register")({
                         />
                       </RegistrationPurposeControl>
                     </div>
-                    <ComboboxContent anchor={companyComboboxAnchor}>
+                    <ComboboxContent anchor={companyComboboxAnchor} className="google-workplace-options">
                       <ComboboxEmpty>No matching Customer Companies.</ComboboxEmpty>
                       <ComboboxList>
                         {companiesQuery.data.map((company) => (
-                          <ComboboxItem key={company.id} value={company.name}>
+                          <ComboboxItem key={company.id} value={company.name} className="google-workplace-option">
                             {company.name}
                           </ComboboxItem>
                         ))}
@@ -340,7 +340,7 @@ export const Route = createFileRoute("/(auth)/register")({
                 <Button type="button" className="auth-primary-action auth-register-continue"
                   onClick={handleContinue}
                   disabled={locationsQuery.isLoading || companiesQuery.isLoading || !defaultLocationId || !customerCompanyId}>
-                  Continue
+                  <span>Continue</span><span className="google-workplace-continue-arrow" aria-hidden="true">→</span>
                 </Button>
                 <p className="auth-register-footnote">Already have an account?{" "}
                   <Link to="/login" state={from ? { from } : undefined}>Sign in</Link>
