@@ -43,6 +43,7 @@ function AuthenticatedRoot() {
   const targetPath = canAccessAdmin(user) ? "/admin" : "/";
   const isAdminRoute = location.pathname === "/admin" || location.pathname.startsWith("/admin/");
   const isOrdersRoute = location.pathname === "/orders";
+  const isLoginRoute = location.pathname === "/login";
 
   useEffect(() => {
     if (
@@ -82,7 +83,7 @@ function AuthenticatedRoot() {
       <SafeAreaWrapper>
         <HeadContent />
         <Outlet />
-        {!isAdminRoute && !isOrdersRoute && <SiteFooter />}
+        {!isAdminRoute && !isOrdersRoute && !isLoginRoute && <SiteFooter />}
       </SafeAreaWrapper>
       <Toast />
       <Toaster />

@@ -262,11 +262,25 @@
   }
 
   .auth-login-card {
+    position: relative;
     border: 1px solid #f0e5df;
     border-radius: 1.5rem;
     padding: clamp(1rem, 5vw, 1.35rem);
     background: #fffdfb;
-    box-shadow: 0 1rem 2.5rem rgba(67, 32, 26, 0.08);
+    box-shadow:
+      0 1.25rem 3rem rgba(67, 32, 26, 0.1),
+      0 0.25rem 0.75rem rgba(255, 36, 56, 0.04);
+  }
+
+  .auth-login-card::before {
+    position: absolute;
+    top: 0;
+    right: 1.35rem;
+    left: 1.35rem;
+    height: 3px;
+    border-radius: 0 0 999px 999px;
+    background: linear-gradient(90deg, #ff2438, #f8a16c);
+    content: "";
   }
 
   .auth-login-mobile-header {
@@ -283,10 +297,15 @@
 
   .auth-login-heading {
     border-left: 3px solid #ff2438;
+    border-radius: 0 0.9rem 0.9rem 0;
     padding-left: 0.85rem;
+    background: linear-gradient(100deg, rgba(255, 36, 56, 0.08), transparent 92%);
   }
 
   .auth-login-heading .auth-login-kicker {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
     margin: 0 0 0.4rem;
     color: #ad4b3f;
     font-size: 0.62rem;
@@ -296,12 +315,25 @@
     text-transform: uppercase;
   }
 
+  .auth-login-heading .auth-login-kicker::before {
+    width: 0.38rem;
+    height: 0.38rem;
+    border-radius: 50%;
+    background: #ff2438;
+    content: "";
+  }
+
   .auth-login-heading {
     margin-bottom: 1.15rem;
   }
 
   .auth-login-heading h1 {
-    font-size: 1.75rem;
+    font-size: 1.9rem;
+    letter-spacing: -0.045em;
+  }
+
+  .auth-login-heading h1 span {
+    color: #d82c3c;
   }
 
   .auth-login-heading p:last-child {
@@ -623,7 +655,10 @@
 
 @media (max-width: 767px) {
   .auth-login-main {
-    background: #fff8f0;
+    background:
+      radial-gradient(ellipse at 8% 12%, rgba(255, 36, 56, 0.12), transparent 34%),
+      radial-gradient(ellipse at 94% 88%, rgba(226, 145, 95, 0.13), transparent 30%),
+      #fff8f0;
   }
 
   .auth-login-heading {
