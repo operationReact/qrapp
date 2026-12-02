@@ -1,10 +1,10 @@
 {
-  "reviewedCommit": "d24d09e83de242435395d75b309f4641be919d7b",
-  "reviewedRun": 46947856578,
-  "artifact": 15642157507,
+  "reviewedCommit": "b4308930d9bbdc0ad3525a90c4bbfbc511595549",
+  "reviewedRun": 46949142909,
+  "artifact": 15643343492,
   "base": "edd77f86a850bd1b7ead9a4fc90fdf2550c260af",
   "frontendTree": "4e0d4d7f6613fa1f18a8b03086fe5e960f0d659f",
-  "scriptBlob": "c83f4bc802642ec6b4d8282fe3e13cd3b08c52c2",
+  "scriptBlob": "a1cdac9eb8bbb637f08337eaeea12387119a05f6",
   "reason": "Independently reviewed the 54 screenshots from the customer login redesign run across six viewports. The 30 registration and workplace screenshots are pixel-identical to the base. The 24 login screenshots show the intentional refreshed split-screen desktop layout and compact mobile card, with password sign-in, Google entry, WhatsApp number entry, OTP verification dialog, and Google-link state visible. Reviewed mobile, tablet, and desktop captures; controls remain within the captured layout. The visual check now waits for the create-account link before capturing the reset-to-login state, avoiding a transient partial screenshot. Google is represented by the UI in this visual run; this is not evidence of production OAuth credentials or provider callback configuration.",
   "dimensions": {
     "1440x900": [
