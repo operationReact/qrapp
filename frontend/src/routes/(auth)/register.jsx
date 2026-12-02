@@ -198,10 +198,12 @@ export const Route = createFileRoute("/(auth)/register")({
           
           <div className="auth-register-topbar">
             <img src="/bro-logo.png" alt="Bro & Bro" className="auth-register-logo" />
-            <Link className={buttonVariants({ size: "sm", variant: "ghost" })} to={googleLink ? "/login" : "/"} title={googleLink ? "Back to sign in" : "Back to locations"}>
-              <CaretLeftIcon weight="bold" />
-              <span>{googleLink ? "Back to sign in" : "Back"}</span>
-            </Link>
+            {!googleLink && (
+              <Link className={buttonVariants({ size: "sm", variant: "ghost" })} to="/" title="Back to locations">
+                <CaretLeftIcon weight="bold" />
+                <span>Back</span>
+              </Link>
+            )}
           </div>
           <div className="auth-register-panel">
             <div className="auth-register-heading">
@@ -231,7 +233,7 @@ export const Route = createFileRoute("/(auth)/register")({
               </div>
             )}
             {linkWarning && <div role="alert" className="auth-login-error">Your account is verified but your social account could not be linked. <button type="button" className="auth-inline-retry" onClick={() => handleOTPVerified(linkWarning)}>Continue with mobile</button></div>}
-            {googleLink && !linkWarning && <p role="status" className="auth-google-link-notice">Google confirmed. Verify your WhatsApp number once after choosing your workplace.</p>}
+            {googleLink && !linkWarning && <p role="status" className="auth-google-link-notice">Google account confirmed.</p>}
             {registrationStep === "location" && (
               <div className="auth-register-location-step">
                 <Field>
