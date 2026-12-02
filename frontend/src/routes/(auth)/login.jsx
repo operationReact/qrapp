@@ -93,7 +93,12 @@ export const Route = createFileRoute("/(auth)/login")({
     };
     const loginMutation = useMutation({
       mutationFn: loginUser,
-      onError: (error) => setLoginError(extractApiError(error, "Unable to sign in. Check your details and try again.")),
+      onError: (error) => {
+        const code = error?.response?.data?.message ?? error?.response?.data;
+        setLoginError(code === "invalid_credentials"
+          ? "Phone number or password is incorrect. If you were using the original setup password, use Forgot password to verify your WhatsApp number and choose a new one."
+          : extractApiError(error, "Unable to sign in. Check your details and try again."));
+      },
       onSuccess: completeLogin,
     });
     const otpMutation = useMutation({
