@@ -402,7 +402,13 @@ public class WhatsAppOtpService {
                 .orElseThrow(() -> new OtpException("invalid_reset_authorization"));
 
         var user = userRepository.findByPhone(phone).orElseThrow(() -> new OtpException("invalid_reset_authorization"));
+        // A verified WhatsApp reset establishes a fresh credential, so the
+        // initial-password rotation gate is satisfied. Revoke any session
+        // issued before this recovery and preserve the account's existing role.
+        userService.invalidateToken(user);
         user.setPassword(passwordEncoder.encode(newPassword));
+        user.setMustChangePassword(false);
+        user.setToken(null);
         userRepository.save(user);
         authorization.setUsedAt(Instant.now());
         resetAuthorizationRepository.save(authorization);
