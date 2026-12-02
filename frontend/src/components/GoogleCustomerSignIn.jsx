@@ -46,6 +46,8 @@ export default function GoogleCustomerSignIn({ onResult, onError, onAvailability
           client_id: challenge.clientId,
           nonce: challenge.nonce,
           auto_select: false,
+          use_fedcm_for_button: false,
+          button_auto_select: false,
           ux_mode: "popup",
           callback: async ({ credential }) => {
             if (cancelled || !credential) return;
@@ -65,7 +67,7 @@ export default function GoogleCustomerSignIn({ onResult, onError, onAvailability
         const availableWidth = host.current.clientWidth
           || host.current.closest(".auth-social-buttons")?.clientWidth
           || 400;
-        id.renderButton(host.current, { theme: "outline", size: "large", text: "continue_with", shape: "rectangular", width: Math.min(400, Math.max(200, Math.floor(availableWidth))) });
+        id.renderButton(host.current, { theme: "outline", size: "medium", text: "continue_with", shape: "rectangular", width: Math.min(400, Math.max(200, Math.floor(availableWidth))) });
       } catch {
         if (!cancelled) setAvailable(false);
       }
