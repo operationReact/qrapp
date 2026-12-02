@@ -49,7 +49,7 @@ try {
       }
       await page.goto(origin + "/login");
       await page.getByRole("heading",{name:"Welcome back",exact:true}).waitFor();
-      const passwordButton = page.getByRole("button",{name:"Sign In",exact:true});
+      const passwordButton = page.getByRole("button",{name:/^sign in$/i});
       await passwordButton.waitFor();
       if (process.env.EXPECT_NEW_AUTH === "1") {
         await page.getByRole("button",{name:"Continue with Google",exact:true}).waitFor();
@@ -69,6 +69,8 @@ try {
       }
       await passwordButton.waitFor();
       await page.getByPlaceholder("10-digit mobile number").waitFor();
+      await page.getByRole("link",{name:/create an account/i}).waitFor({state:"visible"});
+      await page.waitForTimeout(200);
       await capture("login");
       await page.goto(origin + "/register");
       await page.getByRole("heading",{name:"Find your food court"}).waitFor();

@@ -17,6 +17,7 @@ export function PasswordInput({ className, ...props }) {
       <InputGroupAddon align="inline-end">
         <InputGroupButton
           size="icon-sm"
+          aria-label={passwordHidden ? "Show password" : "Hide password"}
           title={passwordHidden ? "Show password" : "Hide password"}
           onClick={() => setHidden(!passwordHidden)}
         >
