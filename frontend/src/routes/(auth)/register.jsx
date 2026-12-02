@@ -29,6 +29,7 @@ import { getSafeRedirect } from "@/lib/safeRedirect";
 import { SPECIAL_DAY_TYPES } from "@/content/specialDayOptions";
 import { RegistrationPurposeControl } from "@/components/registration-purpose-control";
 import { getPendingGoogleLink, clearPendingGoogleLink } from "@/lib/pendingGoogleLink";
+import "@/styles/google-workplace-onboarding.css";
 import { normalizeIndianMobileInput, validateLocationCompanySelection, validateCustomerDetails } from "@/lib/authRegistrationFlow";
 
 export const Route = createFileRoute("/(auth)/register")({
@@ -103,7 +104,7 @@ export const Route = createFileRoute("/(auth)/register")({
         const message = code === "invalid_phone_number"
           ? "Enter a valid WhatsApp Number."
           : code === "phone_taken"
-            ? "This WhatsApp Number is already registered."
+            ? "This WhatsApp number already has an account. Sign in to link your Google account."
             : extractApiError(err, "Failed to send WhatsApp OTP");
         setError(message);
       },
@@ -177,22 +178,36 @@ export const Route = createFileRoute("/(auth)/register")({
     )?.name || "";
 
     return (
-      <div className="auth-register-page flex w-full min-w-0 flex-1 items-center justify-center overflow-x-hidden py-6 sm:px-4">
-        <div className="w-full min-w-0 max-w-md">
+      <div className={`auth-register-page flex w-full min-w-0 flex-1 items-center justify-center overflow-x-hidden py-6 sm:px-4 ${googleLink ? "google-workplace-page google-workplace-page--signup" : ""}`}>
+        {googleLink && registrationStep === "location" && (
+          <aside className="google-workplace-aside" aria-label="Google account onboarding">
+            <img src="/bro-logo.png" alt="Bro & Bro" />
+            <span className="google-workplace-aside-kicker">GOOGLE SIGN-IN CONFIRMED</span>
+            <h2>Almost ready to order.</h2>
+            <p>Choose your workplace, then verify your WhatsApp number once. We’ll create your Bro & Bro account and take you straight to the menu.</p>
+            <div className="google-workplace-aside-steps">
+              <span><i>1</i> Choose your food court</span>
+              <span><i>2</i> Select your company</span>
+              <span><i>3</i> Verify your number once</span>
+            </div>
+          </aside>
+        )}
+        <div className={`w-full min-w-0 ${googleLink ? "google-workplace-layout google-workplace-card-wrap" : "max-w-md"}`}>
+          {googleLink && registrationStep === "location" && <div className="google-workplace-topbar"><img src="/bro-logo.png" alt="Bro & Bro" className="google-workplace-logo" /><span className="google-workplace-provider"><span className="google-workplace-provider-dot" aria-hidden="true">✓</span>Google sign-in confirmed</span></div>}
           <div className="auth-register-topbar">
             <img src="/bro-logo.png" alt="Bro & Bro" className="auth-register-logo" />
-            <Link className={buttonVariants({ size: "sm", variant: "ghost" })} to="/" title="Back to locations">
+            <Link className={buttonVariants({ size: "sm", variant: "ghost" })} to={googleLink ? "/login" : "/"} title={googleLink ? "Back to sign in" : "Back to locations"}>
               <CaretLeftIcon weight="bold" />
-              <span>Back</span>
+              <span>{googleLink ? "Back to sign in" : "Back"}</span>
             </Link>
           </div>
           <div className="auth-register-panel">
             <div className="auth-register-heading">
-              <span className="auth-register-eyebrow">JOIN BRO & BRO</span>
-              <h1 ref={headingRef} tabIndex={-1}>{registrationStep === "location" ? "Find your food court" : "Create your account"}</h1>
+              <span className="auth-register-eyebrow">{googleLink && registrationStep === "location" ? "BRO & BRO FOOD COURT" : "JOIN BRO & BRO"}</span>
+              <h1 ref={headingRef} tabIndex={-1}>{registrationStep === "location" ? (googleLink ? "Choose your workplace" : "Find your food court") : "Create your account"}</h1>
               <p>{registrationStep === "location"
-                ? "Select your location and company for the right menu and offers."
-                : "Almost there! Verify your mobile number to get started."}</p>
+                ? (googleLink ? "Select your food court and company to continue." : "Select your location and company for the right menu and offers.")
+                : googleLink ? "Add your WhatsApp number and verify it once to finish creating your account." : "Almost there! Verify your mobile number to get started."}</p>
               <div className="auth-step-label" aria-live="polite"><span>Step {registrationStep === "location" ? 1 : 2} of 2</span><span>{registrationStep === "location" ? "Food court & company" : "Your details"}</span></div>
               <div className="auth-register-progress" aria-hidden="true">
                 <span className="is-active" />
@@ -205,7 +220,7 @@ export const Route = createFileRoute("/(auth)/register")({
               </div>
             )}
             {linkWarning && <div role="alert" className="auth-login-error">Your account is verified but your social account could not be linked. <button type="button" className="auth-inline-retry" onClick={() => handleOTPVerified(linkWarning)}>Continue with mobile</button></div>}
-            {googleLink && !linkWarning && <p role="status" className="auth-google-link-notice">Your {googleLink.provider ?? "Google"} account will be connected after WhatsApp verification.</p>}
+            {googleLink && !linkWarning && <p role="status" className="auth-google-link-notice">{googleLink.provider ?? "Google"} sign-in is ready. Your number will be verified once before we link the account.</p>}
             {registrationStep === "location" && (
               <div className="auth-register-location-step">
                 <Field>
@@ -266,7 +281,7 @@ export const Route = createFileRoute("/(auth)/register")({
             <Field>
               <FieldLabel>  Company <span className="text-red-600">*</span></FieldLabel>
               <FieldContent>
-                {!defaultLocationId && <p className="rounded-xl border border-muted px-3 py-3 text-sm text-muted-foreground">Select a Location first.</p>}
+                {!defaultLocationId && <><div className="google-workplace-disabled" aria-disabled="true">Choose your company <span aria-hidden="true">⌄</span></div><p className="google-workplace-hint">Choose a location first.</p></>}
                 {defaultLocationId && companiesQuery.isLoading && <div className="min-h-12 animate-pulse rounded-xl border bg-muted" aria-label="Loading customer companies" />}
                 {defaultLocationId && companiesQuery.isError && (
                   <p className="auth-form-error" role="alert" aria-live="polite">
@@ -311,7 +326,7 @@ export const Route = createFileRoute("/(auth)/register")({
             </Field>
                 <Button type="button" className="auth-primary-action auth-register-continue"
                   onClick={handleContinue}
-                  disabled={locationsQuery.isLoading || companiesQuery.isLoading}>
+                  disabled={locationsQuery.isLoading || companiesQuery.isLoading || !defaultLocationId || !customerCompanyId}>
                   Continue
                 </Button>
                 <p className="auth-register-footnote">Already have an account?{" "}
