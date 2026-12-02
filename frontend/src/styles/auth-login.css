@@ -731,3 +731,35 @@
   background: #e6e0db;
   content: "";
 }
+
+
+/* Keep the identity choices neutral and visually balanced. Medium Google buttons
+   suppress Google's returning-account personalization; the chooser appears on tap. */
+.auth-social-buttons {
+  gap: .65rem;
+}
+.auth-apple-button {
+  height: 40px;
+  min-height: 40px;
+  border: 1px solid #d8cfca;
+  border-radius: 6px;
+  background: #fff;
+  color: #282220;
+  box-shadow: 0 1px 2px rgba(48, 40, 36, .06);
+  font-weight: 600;
+}
+.auth-apple-button:hover {
+  border-color: #b9aaa2;
+  background: #f8f5f3;
+}
+.auth-apple-button:disabled {
+  background: #f8f5f3;
+}
+.auth-apple-button:focus-visible {
+  outline: 2px solid #b33b3d;
+  outline-offset: 3px;
+}
+.auth-apple-button svg {
+  width: 18px;
+  height: 18px;
+}
