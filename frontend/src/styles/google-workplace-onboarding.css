@@ -866,3 +866,16 @@
     transition-duration: .01ms !important;
   }
 }
+
+
+/* Keep the disabled action readable while clearly signaling that a selection is needed. */
+.google-workplace-page--signup .google-workplace-continue:disabled {
+  opacity: 1 !important;
+  border: 1px solid #d4c2b9 !important;
+  background: #e7d9d1 !important;
+  color: #59463f !important;
+}
+.google-workplace-page--signup .google-workplace-continue:disabled .google-workplace-continue-arrow {
+  border-color: #c6afa5;
+  color: #59463f;
+}
