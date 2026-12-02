@@ -252,7 +252,7 @@
     display: block;
     width: 100%;
     height: auto;
-    aspect-ratio: 41 / 25;
+    aspect-ratio: 25 / 12;
     margin-bottom: 1.2rem;
     border-radius: 1rem;
     object-fit: cover;
