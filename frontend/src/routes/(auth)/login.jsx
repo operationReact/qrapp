@@ -15,7 +15,7 @@ import {
   FieldContent,
   FieldLabel,
 } from "@/components/ui/field";
-import { CaretLeftIcon } from "@phosphor-icons/react";
+import { CaretLeftIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   InputGroup,
@@ -191,11 +191,19 @@ export const Route = createFileRoute("/(auth)/login")({
                 />
               </div>
               {(googleAvailable || appleAvailable) && (
-                <p className="auth-login-separator auth-social-divider"><span>or use your WhatsApp number</span></p>
+                <p className="auth-login-separator auth-social-divider"><span>OR</span></p>
               )}
             </>}
             {googleLink && <button type="button" className="auth-inline-retry" onClick={cancelGoogleLink}>Back to password sign-in</button>}
             <form onSubmit={submit} className="auth-login-form">
+              <section className={`auth-whatsapp-signin${googleLink ? " auth-whatsapp-signin--verify" : ""}`} aria-labelledby="auth-whatsapp-signin-title">
+                <header className="auth-whatsapp-signin-heading">
+                  <span className="auth-whatsapp-signin-icon" aria-hidden="true"><WhatsappLogoIcon weight="fill" size={19} /></span>
+                  <div>
+                    <h2 id="auth-whatsapp-signin-title">{googleLink ? "Verify your WhatsApp number" : "Sign in with WhatsApp"}</h2>
+                    <p>{googleLink ? "Confirm your number to connect your account." : "Use your registered WhatsApp number and password."}</p>
+                  </div>
+                </header>
               <Field className="gap-2">
                 <FieldLabel htmlFor="identifier">WhatsApp number</FieldLabel>
                 <FieldContent>
@@ -269,14 +277,14 @@ export const Route = createFileRoute("/(auth)/login")({
                 >
                   {googleLink ? (otpMutation.isPending ? "Sending code..." : "Verify WhatsApp number") : (loginMutation.isPending ? "Signing in..." : "Sign in")}
                 </Button>
-
-                <p className="auth-login-join">
-                  New to Bro & Bro?{" "}
-                  <Link to="/register" state={from ? { from } : undefined} className="auth-login-join-link">
-                    Create an account
-                  </Link>
-                </p>
               </div>
+              </section>
+              <p className="auth-login-join">
+                New to Bro & Bro?{" "}
+                <Link to="/register" state={from ? { from } : undefined} className="auth-login-join-link">
+                  Create an account
+                </Link>
+              </p>
             </form>
           </div>
         </main>
