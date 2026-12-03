@@ -193,13 +193,17 @@ public class UserService {
         random.nextBytes(b);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(b);
         u.setToken(token);
+        if (isSuperAdmin(u)) {
+            // Super admins must never be blocked by a stale forced password-change flag.
+            u.setMustChangePassword(false);
+        }
         userRepository.save(u);
         if (previousToken != null) tokenCache.remove(previousToken);
         cacheUser(u);
         LoginResponse res = new LoginResponse();
         res.setToken(token);
         res.setUser(toResponse(u));
-        res.setMustChangePassword(Boolean.TRUE.equals(u.getMustChangePassword()));
+        res.setMustChangePassword(requiresPasswordChange(u));
         return res;
     }
 
@@ -474,7 +478,7 @@ public class UserService {
         r.setSpecialDayCustomLabel(u.getSpecialDayCustomLabel());
         r.setIsAdmin(u.getIsAdmin());
         r.setIsSuperUser(u.getIsSuperUser());
-        r.setMustChangePassword(Boolean.TRUE.equals(u.getMustChangePassword()));
+        r.setMustChangePassword(requiresPasswordChange(u));
         r.setRole(effectiveRole(u).name());
         r.setDefaultLocation(u.getDefaultLocation() == null ? null :
                 com.broandbro.qrapp.dto.LocationResponse.from(u.getDefaultLocation()));
@@ -488,5 +492,14 @@ public class UserService {
         if (Boolean.TRUE.equals(u.getIsSuperUser())) return UserRole.SUPER_ADMIN;
         if (Boolean.TRUE.equals(u.getIsAdmin())) return UserRole.ADMIN;
         return UserRole.CUSTOMER;
+    }
+
+    private boolean isSuperAdmin(User u) {
+        return u != null && (effectiveRole(u) == UserRole.SUPER_ADMIN
+                || Boolean.TRUE.equals(u.getIsSuperUser()));
+    }
+
+    private boolean requiresPasswordChange(User u) {
+        return !isSuperAdmin(u) && Boolean.TRUE.equals(u.getMustChangePassword());
     }
 }
