@@ -19,6 +19,25 @@ try {
         await route.fulfill({json:data,headers});
       });
       const page = await context.newPage();
+      await page.goto((process.env.TEST_ORIGIN || "http://127.0.0.1:4173") + "/login");
+      await page.locator(".bb-access-premium").waitFor();
+      await page.locator(".bb-access-art img").evaluate(img => img.decode());
+      await page.evaluate(() => document.fonts.ready);
+      const chooser = await page.evaluate(() => {
+        const get = s => document.querySelector(s);
+        const rect = s => get(s).getBoundingClientRect();
+        const style = s => getComputedStyle(get(s));
+        const customer=rect(".bb-access-customer");
+        const [partner,vendor]=[...document.querySelectorAll(".bb-access-business-row")].map(el=>el.getBoundingClientRect());
+        const within = r=>r.left>=-1&&r.right<=innerWidth+1;
+        const img=get(".bb-access-art img");
+        return {overflow:document.documentElement.scrollWidth>innerWidth+1,visible:[customer,partner,vendor].every(within),image:img.naturalWidth>0,customerBg:style(".bb-access-customer").backgroundColor,heroBg:style(".bb-access-hero").backgroundColor,sideBySide:Math.abs(partner.top-vendor.top)<2&&partner.right<=vendor.left,customerPriority:customer.width>partner.width&&customer.bottom<=partner.top,targets:[customer,partner,vendor].every(r=>r.height>=44)};
+      });
+      assert(!chooser.overflow&&chooser.visible&&chooser.image&&chooser.sideBySide&&chooser.customerPriority&&chooser.targets,JSON.stringify(chooser));
+      assert.equal(chooser.customerBg,"rgb(229, 29, 49)");
+      assert.equal(chooser.heroBg,"rgb(28, 28, 32)");
+      await page.screenshot({path:out+"/"+width+"x"+height+"-account-selection.png",fullPage:true,animations:"disabled",caret:"hide"});
+
       for (const [role,title,icon] of [["Customer","Welcome back","utensils-crossed"],["Partner","Partner login","building-2"],["Vendor","Vendor login","truck"]]) {
         await page.goto((process.env.TEST_ORIGIN || "http://127.0.0.1:4173") + "/login");
         await page.getByRole("button",{name:new RegExp("^" + role + " Login")}).click();
