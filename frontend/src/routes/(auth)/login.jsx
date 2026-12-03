@@ -16,6 +16,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { CaretLeftIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
+import { ArrowRight, Building2, ShieldCheck, Sparkles, Store, UtensilsCrossed } from "lucide-react";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   InputGroup,
@@ -37,6 +38,9 @@ export const Route = createFileRoute("/(auth)/login")({
 
     const [identifier, setIdentifier] = useState(() => location.state?.socialLinkPhone || "");
     const [password, setPassword] = useState("");
+    const [selectedPortal, setSelectedPortal] = useState(() =>
+      getPendingGoogleLink() || location.state?.socialLinkPhone ? "customer" : null,
+    );
     
     const [otpOpen, setOtpOpen] = useState(false);
     const [googleLink, setGoogleLink] = useState(() => getPendingGoogleLink());
@@ -51,6 +55,12 @@ export const Route = createFileRoute("/(auth)/login")({
     const [phoneError, setPhoneError] = useState(null);
 
     const firstFormField = useRef(null);
+    useEffect(() => {
+      if (selectedPortal) firstFormField.current?.focus();
+    }, [selectedPortal]);
+    useEffect(() => {
+      if (googleLink || location.state?.socialLinkPhone) setSelectedPortal("customer");
+    }, [googleLink, location.state?.socialLinkPhone]);
 
     const [noToken, setNoToken] = useState(false);
     const [loginError, setLoginError] = useState(null);
@@ -78,17 +88,19 @@ export const Route = createFileRoute("/(auth)/login")({
             localStorage.setItem("active-location", JSON.stringify({ ...defaultLocation, selectedByUser: true }));
           }
         }
+        const role = data.user?.role || "";
         if (data.mustChangePassword || data.user?.mustChangePassword) {
           window.location.assign("/change-password");
+        } else if (role.startsWith("PARTNER_")) {
+          window.location.assign("/partner");
+        } else if (role === "VENDOR") {
+          window.location.assign("/vendor");
+        } else if (canAccessAdmin(data.user)) {
+          window.location.assign("/admin");
         } else if (from) {
           window.location.assign(from);
         } else {
-          const role = data.user?.role || "";
-          let target = "/";
-          if (role.startsWith("PARTNER_")) target = "/partner";
-          else if (role === "VENDOR") target = "/vendor";
-          else if (canAccessAdmin(data.user)) target = "/admin";
-          window.location.assign(target);
+          window.location.assign("/");
         }
     };
     const loginMutation = useMutation({
@@ -107,6 +119,17 @@ export const Route = createFileRoute("/(auth)/login")({
       onError: () => setLoginError("Unable to send a verification code. Check your number or try again in a minute."),
     });
     const cancelGoogleLink = () => { clearPendingGoogleLink(); setGoogleLink(null); setLoginError(null); setNoToken(false); };
+    const choosePortal = (portal) => {
+      setLoginError(null);
+      setNoToken(false);
+      setLinkWarning(null);
+      setSelectedPortal(portal);
+    };
+    const backToAccess = () => {
+      cancelGoogleLink();
+      setSelectedPortal(null);
+      if (existingAccountLinkPhone) navigate({ to: "/login", replace: true });
+    };
     const handleSocialResult = (provider, result) => {
       if (result.status === "signed_in") completeLogin(result.session);
       else if (result.status === "mobile_verification_required") {
@@ -133,6 +156,55 @@ export const Route = createFileRoute("/(auth)/login")({
       } else loginMutation.mutate({ phone: identifier, password });
     };
 
+    if (!selectedPortal) {
+      const accessCard = "group flex w-full items-center gap-4 rounded-[22px] border border-[#f2dfd3] bg-white p-4 text-left shadow-[0_12px_28px_rgba(93,51,39,.07)] transition duration-200 hover:-translate-y-0.5 hover:border-[#f3b7a2] hover:shadow-[0_16px_32px_rgba(93,51,39,.11)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ff3651]/20";
+      return (
+        <main className="min-h-screen overflow-x-hidden bg-[#fff8f2] px-4 py-5 text-[#2b211e] sm:px-6 sm:py-8">
+          <div className="mx-auto flex min-h-[calc(100vh-2.5rem)] w-full max-w-[590px] flex-col">
+            <header className="mb-5 flex items-center gap-3 px-1">
+              <img src="/bro-logo.png" alt="Bro & Bro" className="h-12 w-auto object-contain" />
+              <span className="h-9 w-px bg-[#ead8cc]" />
+              <span className="text-[11px] font-bold uppercase leading-4 tracking-[.2em] text-[#7b493f]">Bro & Bro<br />Food Court</span>
+            </header>
+            <section className="relative mb-5 overflow-hidden rounded-[26px] bg-gradient-to-br from-[#ffe7d6] via-[#ffd9ca] to-[#ffb59f] px-5 py-5 shadow-[0_14px_32px_rgba(189,91,62,.13)] sm:px-7">
+              <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 size-44 rounded-full border-[22px] border-white/25" />
+              <p className="relative text-[10px] font-extrabold uppercase tracking-[.18em] text-[#914a3d]">FOOD COURT EXPERIENCE</p>
+              <h1 className="relative mt-2 text-[30px] font-black leading-[1.05] tracking-[-.045em] text-[#321c1a] sm:text-[34px]">Choose your access</h1>
+              <p className="relative mt-2 text-sm font-medium text-[#754d43]">Sign in to your Bro & Bro account</p>
+            </section>
+            <button type="button" onClick={() => choosePortal("customer")} className="relative mb-5 flex min-h-[185px] w-full flex-col justify-between overflow-hidden rounded-[25px] border border-white/70 bg-gradient-to-br from-[#ff7950] via-[#f43d59] to-[#cf1551] p-5 text-left text-white shadow-[0_18px_38px_rgba(213,37,72,.27)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_22px_44px_rgba(213,37,72,.34)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#cf1551]/25 sm:p-6">
+              <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-8 size-36 rounded-full border-[18px] border-white/10" />
+              <div className="relative flex w-full items-center justify-between">
+                <span className="inline-flex items-center gap-2 rounded-full bg-[#fff4d1] px-3 py-1.5 text-xs font-extrabold text-[#9e321e]"><Sparkles className="size-4" /> Most popular</span>
+                <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" />
+              </div>
+              <div className="relative mt-4 flex items-center gap-4">
+                <span className="grid size-[68px] shrink-0 place-items-center rounded-[20px] bg-white/15 ring-1 ring-white/25"><UtensilsCrossed className="size-9" strokeWidth={1.8} /></span>
+                <span className="min-w-0"><span className="block text-[26px] font-black tracking-[-.03em]">Customer</span><span className="mt-1 block text-sm leading-5 text-white/95">Order from your workplace food court</span></span>
+              </div>
+              <span className="relative mt-4 rounded-full bg-white/15 px-3 py-2 text-xs font-semibold text-white/95">Browse locations, menus and your orders</span>
+            </button>
+            <div className="mb-3 flex items-center gap-3 px-1">
+              <span className="h-px flex-1 bg-[#efc4b2]" />
+              <h2 className="text-sm font-extrabold uppercase tracking-[.12em] text-[#9a403b]">Business access</h2>
+              <span className="h-px flex-1 bg-[#efc4b2]" />
+            </div>
+            <button type="button" onClick={() => choosePortal("partner")} className={accessCard}>
+              <span className="grid size-[54px] shrink-0 place-items-center rounded-[16px] bg-[#fff0e9] text-[#a33a2d]"><Building2 className="size-7" strokeWidth={1.8} /></span>
+              <span className="min-w-0 flex-1"><span className="block text-base font-extrabold sm:text-lg">Corporate partner</span><span className="mt-1 block text-xs leading-4 text-[#72635d] sm:text-sm">Sales, reports and locations</span><span className="mt-2 inline-flex rounded-full bg-[#fff0e9] px-2.5 py-1 text-[10px] font-semibold text-[#923c32] sm:text-xs">Urban Work and workplace partners</span></span>
+              <ArrowRight className="size-5 shrink-0 text-[#ec3650] transition-transform group-hover:translate-x-1" />
+            </button>
+            <button type="button" onClick={() => choosePortal("vendor")} className={accessCard + " mt-3"}>
+              <span className="grid size-[54px] shrink-0 place-items-center rounded-[16px] bg-[#eef7e8] text-[#356541]"><Store className="size-7" strokeWidth={1.8} /></span>
+              <span className="min-w-0 flex-1"><span className="block text-base font-extrabold sm:text-lg">Supplier vendor</span><span className="mt-1 block text-xs leading-4 text-[#72635d] sm:text-sm">Bills and payment updates</span><span className="mt-2 inline-flex rounded-full bg-[#eef7e8] px-2.5 py-1 text-[10px] font-semibold text-[#356541] sm:text-xs">For food court suppliers</span></span>
+              <ArrowRight className="size-5 shrink-0 text-[#ec3650] transition-transform group-hover:translate-x-1" />
+            </button>
+            <p className="mt-auto flex items-center justify-center gap-2 pt-5 text-center text-xs leading-5 text-[#766b66]"><ShieldCheck className="size-5 shrink-0 text-[#ee3150]" />Your access is based on the account created for you.</p>
+          </div>
+        </main>
+      );
+    }
+
     return (
       <div className="auth-login-page">
         <aside className="auth-login-promo" aria-label="Bro & Bro">
@@ -149,29 +221,29 @@ export const Route = createFileRoute("/(auth)/login")({
           <div className="auth-login-card">
             <header className="auth-login-mobile-header">
               <img src="/bro-logo.png" alt="Bro & Bro" className="auth-login-logo" />
-              <Link to="/" className="auth-login-mobile-back">
+              <button type="button" onClick={backToAccess} className="auth-login-mobile-back">
                 <CaretLeftIcon weight="bold" aria-hidden />
-                <span>Back to locations</span>
-              </Link>
+                <span>Change account type</span>
+              </button>
             </header>
             <div className="auth-login-back">
-            <Link
-              className={buttonVariants({
-                size: "xs",
-                variant: "ghost",
-                className: "",
-              })}
-              to="/"
-              title="Back To Locations"
-            >
-              <CaretLeftIcon weight="bold" />
-              <span>Back To Locations</span>
-            </Link>
+              <button type="button" onClick={backToAccess} className={buttonVariants({
+                size: "xs", variant: "ghost", className: "",
+              })}>
+                <CaretLeftIcon weight="bold" />
+                <span>Choose another account type</span>
+              </button>
             </div>
             <div className="auth-login-heading">
-              <p className="auth-login-kicker">Bro & Bro food court</p>
-              <h1>Welcome back</h1>
-              <p>Sign in to order from your food court.</p>
+              <p className="auth-login-kicker">
+                {selectedPortal === "partner" ? "CORPORATE PARTNER ACCESS" : selectedPortal === "vendor" ? "SUPPLIER VENDOR ACCESS" : "CUSTOMER ACCESS"}
+              </p>
+              <h1>{selectedPortal === "partner" ? "Partner sign in" : selectedPortal === "vendor" ? "Supplier sign in" : "Welcome back"}</h1>
+              <p>{selectedPortal === "partner"
+                ? "View your workplace locations, sales and reports."
+                : selectedPortal === "vendor"
+                  ? "Manage the bills and payment updates for your supplies."
+                  : "Sign in to order from your food court."}</p>
             </div>
             {(loginError || noToken) && (
               <div className="auth-login-error" role="alert" aria-live="polite">
@@ -182,7 +254,7 @@ export const Route = createFileRoute("/(auth)/login")({
             )}
             {linkWarning && <div role="alert" className="auth-login-error">Your account could not be linked. Try signing in again or use your password. <button type="button" onClick={() => {setLinkWarning(null); cancelGoogleLink();}} className="auth-inline-retry">Return to sign-in</button></div>}
             {googleLink && <div className="auth-google-link-notice" role="status">Verify your WhatsApp number to connect your {googleLink.provider ?? "Google"} account. New customer? Create an account below.</div>}
-            {!googleLink && <>
+            {selectedPortal === "customer" && !googleLink && <>
               <div className="auth-social-buttons">
                 <GoogleCustomerSignIn
                   onResult={(result) => handleSocialResult("Google", result)}
@@ -284,12 +356,16 @@ export const Route = createFileRoute("/(auth)/login")({
                 </Button>
               </div>
               </section>
-              <p className="auth-login-join">
-                New to Bro & Bro?{" "}
-                <Link to="/register" state={from ? { from } : undefined} className="auth-login-join-link">
-                  Create an account
-                </Link>
-              </p>
+              {selectedPortal === "customer" ? (
+                <p className="auth-login-join">
+                  New to Bro & Bro?{" "}
+                  <Link to="/register" state={from ? { from } : undefined} className="auth-login-join-link">
+                    Create an account
+                  </Link>
+                </p>
+              ) : (
+                <p className="auth-login-join">Business accounts are created by your Bro & Bro administrator.</p>
+              )}
             </form>
           </div>
         </main>
