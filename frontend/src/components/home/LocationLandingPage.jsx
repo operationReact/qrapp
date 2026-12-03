@@ -466,22 +466,22 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
           <li className="loc-feature">
             <ConciergeBell size={24} aria-hidden="true" />
             <p className="loc-feature-title">Multiple cuisines</p>
-            <p className="loc-feature-text">Biryani, South Indian, Burgers, Chaat &amp; more</p>
+            <p className="loc-feature-text">Biryani, snacks &amp; more</p>
           </li>
           <li className="loc-feature">
             <Users size={24} aria-hidden="true" />
             <p className="loc-feature-title">Corporate locations</p>
-            <p className="loc-feature-text">Inside top IT parks &amp; business hubs</p>
+            <p className="loc-feature-text">At your workplace</p>
           </li>
           <li className="loc-feature">
             <Leaf size={24} aria-hidden="true" />
             <p className="loc-feature-title">Hygienic &amp; fresh</p>
-            <p className="loc-feature-text">Quality food, every day</p>
+            <p className="loc-feature-text">Freshly prepared food</p>
           </li>
           <li className="loc-feature">
             <Coffee size={24} aria-hidden="true" />
             <p className="loc-feature-title">Quick &amp; convenient</p>
-            <p className="loc-feature-text">Dine-in, takeaway &amp; delivery</p>
+            <p className="loc-feature-text">Dine in or take away</p>
           </li>
         </ul>
 
@@ -521,7 +521,7 @@ function LocationCard({ location, distanceKm, onSelect }) {
       aria-label={`Explore ${name}`}
       style={{ cursor: "pointer" }}
     >
-      <LocationImage image={image} name={name} />
+      <LocationImage key={image || name} image={image} name={name} />
       <div className="loc-card-body">
         <h3 className="loc-card-name">{name}</h3>
         {distanceKm != null && (
@@ -537,7 +537,7 @@ function LocationCard({ location, distanceKm, onSelect }) {
         )}
         <span className="loc-card-action">View menu &amp; order</span>
       </div>
-      <span className="loc-card-arrow" aria-hidden="true"><ArrowRight size={19} /></span>
+      <span className="loc-card-arrow" aria-hidden="true"><ArrowRight size={18} strokeWidth={1.8} /></span>
     </article>
   );
 }
