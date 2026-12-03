@@ -16,7 +16,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { WhatsappLogoIcon } from "@phosphor-icons/react";
-import { ArrowRight, ArrowLeft, Building2, Store, Truck, UtensilsCrossed, BookOpen, Clock3, CheckCircle2 } from "lucide-react";
+import { ArrowRight, ArrowLeft, Building2, Truck, UtensilsCrossed, BookOpen, Clock3, CheckCircle2, ArrowUpRight, ShieldCheck } from "lucide-react";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   InputGroup,
@@ -168,11 +168,11 @@ export const Route = createFileRoute("/(auth)/login")({
 
     if (!selectedPortal) {
       const businessOptions = [
-        { portal: "partner", title: "Partner Login", description: "Sales, reports and locations", Icon: Building2 },
-        { portal: "vendor", title: "Vendor Login", description: "Invoices and payments", Icon: Store },
+        { portal: "partner", title: "Partner Login", description: "Sales & reports", Icon: Building2 },
+        { portal: "vendor", title: "Vendor Login", description: "Invoices and payments", Icon: Truck },
       ];
       return (
-        <main className="bb-access-page">
+        <main className="bb-access-page bb-access-premium">
           <div className="bb-access-shell">
             <header className="bb-access-brand">
               <img src="/bro-logo.png" alt="" width="58" height="52" />
@@ -183,14 +183,14 @@ export const Route = createFileRoute("/(auth)/login")({
               <div className="bb-access-copy">
                 <p className="bb-access-kicker">Your everyday food court</p>
                 <h1 id="bb-access-title">Good food.<span>Better workdays.</span></h1>
-                <p className="bb-access-description">Your favourite meals, right at your workplace.</p>
-               </div>
+                <p className="bb-access-description">Your workplace. Your favourites.</p>
+              </div>
               <div className="bb-access-art" aria-hidden="true">
                 <img src="/access-food-refined.webp" alt="" width="320" height="440" fetchPriority="high" decoding="async" />
               </div>
             </section>
             <div className="bb-access-benefits" aria-label="Explore menus, order ahead and enjoy">
-              <span><BookOpen size={17} strokeWidth={1.7} aria-hidden="true"/> Explore menus</span>
+              <span><BookOpen size={17} strokeWidth={1.7} aria-hidden="true"/> Explore</span>
               <span><Clock3 size={17} strokeWidth={1.7} aria-hidden="true"/> Order ahead</span>
               <span><CheckCircle2 size={17} strokeWidth={1.7} aria-hidden="true"/> Enjoy</span>
             </div>
@@ -204,13 +204,13 @@ export const Route = createFileRoute("/(auth)/login")({
               <div className="bb-access-business">
                 {businessOptions.map(({ portal, title, description, Icon }) => (
                   <button key={portal} type="button" onClick={() => choosePortal(portal)} className="bb-access-business-row">
-                    <span className="bb-access-business-icon"><Icon size={23} strokeWidth={1.7} aria-hidden="true"/></span>
+                    <span className="bb-access-business-top"><span className="bb-access-business-icon"><Icon size={23} strokeWidth={1.7} aria-hidden="true"/></span><ArrowUpRight size={18} aria-hidden="true" className="bb-access-business-arrow"/></span>
                     <span className="bb-access-business-copy"><strong>{title}</strong><small>{description}</small></span>
-                    <ArrowRight size={18} aria-hidden="true" className="bb-access-business-arrow"/>
                   </button>
                 ))}
               </div>
             </section>
+            <p className="bb-access-signature"><ShieldCheck size={15} strokeWidth={1.7} aria-hidden="true" /> Powered by Bro &amp; Bro</p>
           </div>
         </main>
       );
