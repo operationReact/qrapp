@@ -26,11 +26,35 @@ class PartnerServiceTest {
     @InjectMocks PartnerService service;
 
     @Test
-    void createRejectsDuplicatePartnerCode() {
+    void createGeneratesUniqueCodeWithoutClientInput() {
         CreatePartnerRequest request = validRequest();
-        when(partnerRepository.existsByPartnerCodeIgnoreCase("URBANWRK")).thenReturn(true);
-        assertThrows(DataIntegrityViolationException.class, () -> service.create(request, "admin"));
-        verify(partnerRepository, never()).save(any());
+        request.setPartnerCode(null);
+        when(partnerRepository.save(any(Partner.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        String first = service.create(request, "admin").getPartnerCode();
+        request.setPartnerCode("CLIENT-SUPPLIED");
+        String second = service.create(request, "admin").getPartnerCode();
+        assertTrue(first.matches("URBANWORK-[A-F0-9]{20}"));
+        assertTrue(second.matches("URBANWORK-[A-F0-9]{20}"));
+        assertNotEquals(first, second);
+    }
+
+    @Test
+    void createRetriesWhenGeneratedCodeAlreadyExists() {
+        when(partnerRepository.existsByPartnerCodeIgnoreCase(anyString())).thenReturn(true, false);
+        when(partnerRepository.save(any(Partner.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        assertNotNull(service.create(validRequest(), "admin").getPartnerCode());
+        verify(partnerRepository, times(2)).existsByPartnerCodeIgnoreCase(anyString());
+    }
+
+    @Test
+    void updateKeepsOriginalCodeWhenNameChanges() {
+        Partner partner = Partner.builder().id(1L).partnerCode("LEGACY").status(PartnerStatus.ACTIVE).build();
+        when(partnerRepository.findById(1L)).thenReturn(Optional.of(partner));
+        when(partnerRepository.save(any(Partner.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        UpdatePartnerRequest request = new UpdatePartnerRequest();
+        request.setDisplayName("Renamed company");
+        request.setPartnerCode("ATTEMPTED-CHANGE");
+        assertEquals("LEGACY", service.update(1L, request, "admin").getPartnerCode());
     }
 
     @Test
@@ -79,7 +103,6 @@ class PartnerServiceTest {
                 .primaryContactEmail("dev@example.test").primaryContactPhone("9876543210")
                 .accountNumber("123456789012").status(PartnerStatus.ACTIVE).build();
         when(partnerRepository.findById(1L)).thenReturn(Optional.of(partner));
-        when(partnerRepository.existsByPartnerCodeIgnoreCaseAndIdNot("URBANWRK", 1L)).thenReturn(false);
         when(partnerRepository.save(any(Partner.class))).thenAnswer(invocation -> invocation.getArgument(0));
         UpdatePartnerRequest request = new UpdatePartnerRequest();
         request.setPartnerCode("URBANWRK");

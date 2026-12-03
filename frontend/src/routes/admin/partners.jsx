@@ -24,7 +24,7 @@ export const Route = createFileRoute("/admin/partners")({
 });
 
 const emptyForm = {
-  partnerCode: "", legalName: "", displayName: "", primaryContactName: "",
+  legalName: "", displayName: "", primaryContactName: "",
   primaryContactEmail: "", primaryContactPhone: "", alternateContactPhone: "",
   businessType: "", registeredAddress: "", city: "", state: "", pincode: "",
   gstRegistered: false, gstin: "", pan: "", tan: "", fssai: "",
@@ -60,7 +60,7 @@ function PartnersPage() {
       setSelectedId(partner.id); setFormOpen(false); setEditing(null);
       toast.success(editing ? "Partner updated." : "Partner created.");
     },
-    onError: (error) => toast.error(error?.response?.status === 409 ? "Partner code is already in use." : apiErrorMessage(error, "Unable to save partner.")),
+    onError: (error) => toast.error(error?.response?.status === 409 ? "Unable to save due to a conflict. Please refresh and retry." : apiErrorMessage(error, "Unable to save partner.")),
   });
   const status = useMutation({
     mutationFn: ({ id, value }) => setPartnerStatus(id, value),
@@ -173,7 +173,7 @@ function PartnerDetail({ partner, locations, users, locationsLoading, onBack, on
 
 const partnerFormSections = [
   { title: "Basic", description: "Company identity and branding.", fields: [
-    ["partnerCode","Partner code",true,"text",40], ["displayName","Display name",true,"text",200], ["legalName","Legal name",true,"text",200], ["businessType","Business type"],
+    ["displayName","Display name",true,"text",200], ["legalName","Legal name",true,"text",200], ["businessType","Business type"],
   ] },
   { title: "Contact", description: "Primary contact and registered office address.", fields: [
     ["primaryContactName","Contact name",true,"text",160], ["primaryContactEmail","Contact email",true,"email",254], ["primaryContactPhone","Contact phone",true,"tel",21], ["alternateContactPhone","Alternate phone",false,"tel",21],
@@ -195,7 +195,6 @@ function validatePartnerForm(form) {
     else if (value && type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) errors[key] = "Enter a valid email address.";
   }
   const rules = {
-    partnerCode: [/^[A-Za-z0-9_-]+$/, "Use letters, numbers, hyphens or underscores."],
     primaryContactPhone: [/^\+?[0-9 ()-]{10,20}$/, "Enter a valid contact phone."],
     alternateContactPhone: [/^\+?[0-9 ()-]{10,20}$/, "Enter a valid alternate phone."],
     pincode: [/^\d{6}$/, "Enter a six-digit pincode."],
@@ -239,7 +238,7 @@ function PartnerForm({ initial, pending, onClose, onSubmit }) {
   }, []);
   const set = key => event => {
     let value = event.target.value;
-    if (["gstin","pan","ifsc","tan","partnerCode"].includes(key)) value = value.toUpperCase();
+    if (["gstin","pan","ifsc","tan"].includes(key)) value = value.toUpperCase();
     setForm(current => ({ ...current, [key]: value }));
     setErrors(current => ({ ...current, [key]: undefined }));
   };
@@ -270,14 +269,14 @@ function PartnerForm({ initial, pending, onClose, onSubmit }) {
         </div>
         <div className="bb-partner-form-scroll" key={section}>
           <p className="bb-partner-section-description">{partnerFormSections[section].description}</p>
-          {section === 0 && <div className="bb-partner-logo-upload"><div className="bb-partner-logo-preview">{logoPreview || initial?.logoUrl ? <img src={logoPreview || initial.logoUrl} alt="Partner logo preview" /> : <Building2 size={26} aria-hidden="true" />}</div><div className="bb-partner-logo-info"><strong>Company logo</strong><p>PNG or JPG · up to 2 MB</p><label className="bb-partner-logo-picker">{logo || initial?.logoUrl ? "Replace logo" : "Upload logo"}<input type="file" aria-label="Upload partner logo" accept="image/png,image/jpeg" disabled={pending} onChange={chooseLogo} /></label>{logo && <button type="button" disabled={pending} onClick={() => {setLogo(null);setLogoError("");}}>Undo selection</button>}{logoError && <p role="alert" className="bb-partner-field-error">{logoError} <button type="button" onClick={() => setLogoError("")}>Dismiss</button></p>}</div></div>}
           {section === 2 && <label className="bb-partner-gst"><input type="checkbox" checked={form.gstRegistered} disabled={pending} onChange={event => setForm(current => ({...current,gstRegistered:event.target.checked}))} /> GST registered</label>}
           <div className="bb-partner-field-grid">
-            {partnerFormSections[section].fields.map(([key,label,required,type="text",max]) => <label key={key} className={`bb-partner-field ${["registeredAddress","legalName","displayName","accountHolderName","bankName","upiId"].includes(key) ? "bb-partner-field-wide" : ""}`}><span>{label}{required && <span className="bb-partner-required"> *</span>}</span>
+            {partnerFormSections[section].fields.map(([key,label,required,type="text",max]) => <label key={key} className={`bb-partner-field ${["registeredAddress","legalName","displayName","businessType","accountHolderName","bankName","upiId"].includes(key) ? "bb-partner-field-wide" : ""}`}><span>{label}{required && <span className="bb-partner-required"> *</span>}</span>
               <Input type={type} required={required} value={form[key] ?? ""} onChange={set(key)} maxLength={max} disabled={pending} inputMode={key === "pincode" || key === "accountNumber" ? "numeric" : undefined} autoComplete={key === "accountNumber" ? "off" : undefined} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? "partner-error-"+key : undefined} placeholder={key === "accountNumber" && initial?.maskedAccountNumber ? initial.maskedAccountNumber : undefined} />
               {errors[key] && <span className="bb-partner-field-error" id={"partner-error-"+key}>{errors[key]}</span>}
             </label>)}
           </div>
+          {section === 0 && <div className="bb-partner-logo-upload"><div className="bb-partner-logo-preview">{logoPreview || initial?.logoUrl ? <img src={logoPreview || initial.logoUrl} alt="Partner logo preview" /> : <Building2 size={26} aria-hidden="true" />}</div><div className="bb-partner-logo-info"><strong>Company logo</strong><p>PNG or JPG · up to 2 MB</p><label className="bb-partner-logo-picker">{logo || initial?.logoUrl ? "Replace logo" : "Upload logo"}<input type="file" aria-label="Upload partner logo" accept="image/png,image/jpeg" disabled={pending} onChange={chooseLogo} /></label>{logo && <button type="button" disabled={pending} onClick={() => {setLogo(null);setLogoError("");}}>Undo selection</button>}{logoError && <p role="alert" className="bb-partner-field-error">{logoError} <button type="button" onClick={() => setLogoError("")}>Dismiss</button></p>}</div></div>}
           {section === 3 && <p className="bb-partner-section-description">{initial ? "Leave the account number blank to retain the saved number. Account numbers are masked in the directory." : "Bank account numbers are masked in the directory."}</p>}
         </div>
         <div className="bb-partner-form-footer">
