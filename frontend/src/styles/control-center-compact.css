@@ -85,3 +85,40 @@
 .cc-company-error { color:#9c2334; font-size:12px; line-height:1.4; }
 .cc-company-dialog .cc-company-submit { min-height:42px; }
 .cc-company-dialog .cc-company-submit:disabled { color:#645e59!important; background:#eee8e5!important; }
+
+/* Partner directory and mobile-friendly onboarding; isolated from other dialogs. */
+.partner-admin-page.admin-control-center { padding:12px 12px 24px; background:#faf8f5!important; }
+.bb-partner-directory-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+.bb-partner-directory-heading h1 { font-size:23px; line-height:1.2; font-weight:750; margin:0; }
+.bb-partner-directory-heading p { font-size:12px; color:#645e59; margin:4px 0 0; }
+.bb-partner-directory[data-slot="card"] { padding:12px; gap:0; border-radius:12px; box-shadow:none; }
+.bb-partner-directory-content[data-slot="card-content"] { padding:0; display:grid; gap:8px; }
+.bb-partner-search input { height:40px; padding-left:34px; font-size:14px; }
+.bb-partner-status-filter { height:40px; border-color:#e6dfda; background:white; font-size:13px; }
+.bb-partner-empty { display:grid; justify-items:center; gap:6px; text-align:center; color:#645e59; padding:20px 8px; font-size:13px; }
+.bb-partner-empty strong { color:#292422; font-weight:650; }
+.bb-partner-empty svg,.bb-partner-empty button { color:#b42338; }
+.bb-partner-form-dialog[data-slot="dialog-content"] { display:flex; flex-direction:column; top:var(--cc-visible-center,50%); width:min(620px,calc(100vw - 24px)); max-width:none; max-height:calc(var(--cc-visible-height,100dvh) - 24px); gap:12px; padding:16px; overflow:hidden; border-radius:14px; background:white; color:#292422; box-shadow:0 8px 28px #29242220; }
+.bb-partner-form-dialog [data-slot="dialog-header"] { flex:none; padding-right:30px; gap:4px; }
+.bb-partner-form-dialog [data-slot="dialog-title"] { font-size:19px; font-weight:750; line-height:1.3; }
+.bb-partner-form-dialog [data-slot="dialog-description"] { font-size:12px; line-height:1.4; color:#645e59; }
+.bb-partner-form { display:flex; flex-direction:column; gap:10px; min-height:0; }
+.bb-partner-form-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px; border:1px solid #e6dfda; padding:3px; border-radius:9px; flex:none; }
+.bb-partner-form-tabs button { min-width:0; min-height:36px; padding:2px; font-size:12px; font-weight:650; border-radius:6px; color:#645e59; }
+.bb-partner-form-tabs button[aria-pressed="true"] { background:#f9ecee; color:#a62638; }
+.bb-partner-form-scroll { min-height:0; overflow:auto; overscroll-behavior:contain; display:flex; flex-direction:column; gap:10px; padding:2px 3px 4px; }
+.bb-partner-section-description { font-size:12px; line-height:1.4; color:#645e59; margin:0; }
+.bb-partner-field-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+.bb-partner-field { display:grid; align-content:start; min-width:0; gap:4px; font-size:12px; font-weight:650; }
+.bb-partner-field:has(input[type="email"]), .bb-partner-field:has(input[type="password"]) { grid-column:1/-1; }
+.bb-partner-field input { height:42px; min-width:0; width:100%; border:1px solid #e6dfda; border-radius:8px; background:white; padding:0 8px; font-size:16px; font-weight:400; box-shadow:none!important; }
+.bb-partner-field input:focus { outline:none!important; border-color:#b42338!important; box-shadow:0 0 0 1px #b42338!important; }
+.bb-partner-field input[aria-invalid="true"] { border-color:#b42338; }
+.bb-partner-required,.bb-partner-field-error { color:#a62638; }
+.bb-partner-field-error { font-size:11px; font-weight:500; line-height:1.35; }
+.bb-partner-gst { display:flex; align-items:center; gap:8px; font-size:13px; min-height:36px; }
+.bb-partner-gst input { accent-color:#b42338; width:16px; height:16px; }
+.bb-partner-form-footer { display:flex; flex:none; justify-content:flex-end; gap:8px; border-top:1px solid #ece7e2; padding-top:10px; background:white; }
+.bb-partner-form-footer button { min-height:42px; }
+.bb-partner-form-dialog button:focus-visible { outline:2px solid #b42338; outline-offset:2px; }
+@media(max-width:350px) { .bb-partner-field-grid { grid-template-columns:minmax(0,1fr); } .bb-partner-form-dialog[data-slot="dialog-content"] { padding:12px; } .bb-partner-form-tabs button { font-size:11px; } }
