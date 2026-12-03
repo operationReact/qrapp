@@ -24,7 +24,7 @@ import { partyOrdersOptions } from "@/query/options/party-orders";
 import { adminHallOfHappinessOptions } from "@/query/options/admin-hall-of-happiness";
 import { adminCreateUserOptions, adminCustomerCompaniesOptions, adminLocationsOptions, adminLocationsPageOptions, adminPartnersOptions, adminUsersOptions, adminVendorsOptions, assignCustomerCompany, createAdminLocation, createAdminUser, createManagementResource, deleteAdminLocation, grantUserLocation, resetAdminUserPassword, revokeUserLocation, setAdminLocationActive, updateAdminLocation, updateCustomerCompany, userLocationsOptions } from "@/query/options/management";
 import { baseURL } from "@/services";
-import { ControlCenterThumbnail } from "@/components/admin/ControlCenterThumbnail";
+import "@/styles/control-center-compact.css";
 
 const primaryNavigation = [
   { to: "/admin/control-center", label: "Overview", roles: [ROLE.SUPER_ADMIN] },
@@ -34,14 +34,10 @@ const primaryNavigation = [
 
 const moreNavigation = [
   { to: "/admin/control-center/customer-companies", label: "Customer Companies", roles: [ROLE.SUPER_ADMIN] },
-  { to: "/admin/partners", label: "Partners", roles: [ROLE.SUPER_ADMIN] },
-  { to: "/admin/vendors", label: "Vendors", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
   { to: "/admin/control-center/access", label: "Access Management", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/control-center/payments", label: "Payment Management", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/control-center/wallet", label: "Wallet Management", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/control-center/invoice-management", label: "Invoice Management", roles: [ROLE.SUPER_ADMIN] },
-  { to: "/admin/hall-of-happiness", label: "Hall of Happiness", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
-  { to: "/admin/party-orders", label: "Party Orders", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
 ];
 
 // Compact 64px header: hamburger (opens the same admin sidebar), page title,
@@ -52,14 +48,14 @@ function ControlCenterHeader() {
   const { dashboard } = useAdminDashboard();
   const notifCount = Math.min((dashboard?.delayedOrders ?? 0) + (dashboard?.placedOrders ?? 0), 9);
   return (
-    <header className="control-center-header sticky top-0 z-40 w-full border-b border-[var(--cc-divider)] bg-white">
-      <div className="mx-auto grid h-14 w-full max-w-[1280px] grid-cols-[44px_minmax(0,1fr)_44px] items-center px-3 min-[360px]:px-3.5 min-[390px]:px-4 md:h-16 md:px-6">
+    <header className="control-center-header">
+      <div className="cc-header-inner">
         <button type="button" onClick={toggleSidebar} aria-label="Open menu" className="grid size-11 shrink-0 place-items-center rounded-[10px] text-[var(--cc-text)] transition-colors hover:bg-[var(--cc-primary-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-primary)]/30">
           <Menu className="size-5" strokeWidth={1.9} aria-hidden="true" />
         </button>
         <div className="control-center-title min-w-0 text-center">
-          <span className="control-center-eyebrow">Admin workspace</span>
-          <h1 className="text-[17px] font-semibold leading-5 tracking-[-0.02em] text-[var(--cc-text)]">Bro &amp; Bro</h1>
+          <span className="control-center-eyebrow">BRO &amp; BRO</span>
+          <p className="cc-header-title">Control Center</p>
         </div>
         <button type="button" aria-label="Notifications" className="relative grid size-11 shrink-0 place-items-center rounded-[10px] text-[var(--cc-text)] transition-colors hover:bg-[var(--cc-primary-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-primary)]/30">
           <Bell className="size-5" strokeWidth={1.9} aria-hidden="true" />
@@ -99,7 +95,7 @@ function ControlCenterNavigation() {
     <nav aria-label="Control Center navigation" className="control-center-nav relative z-30 mx-auto w-full min-w-0 max-w-[1200px] box-border px-3 py-3 min-[360px]:px-3.5 min-[390px]:px-4 md:px-6">
       <div className="flex min-h-11 w-full min-w-0 items-center gap-0.5 rounded-full border border-[var(--cc-border)] bg-white p-1 min-[360px]:gap-1">
         {visiblePrimary.map(({ to, label }) => {
-          const active = pathname === to;
+          const active = pathname.replace(/\/$/, "") === to;
           return <Link key={to} to={to} className={`flex min-h-10 min-w-0 flex-1 items-center justify-center rounded-full px-1 text-[11px] font-semibold transition-colors min-[360px]:px-2 min-[360px]:text-xs sm:px-3 sm:text-[13px] ${active ? "bg-[#24211F] text-white" : "text-[#24211F] hover:bg-[var(--cc-primary-light)]"}`}>{label}</Link>;
         })}
         {visibleMore.length > 0 && (
@@ -170,10 +166,10 @@ function Shell({ title, description, children, showLocationContext = true }) {
       <ControlCenterHeader />
       {showLocationContext && <ControlCenterLocationContext />}
       <ControlCenterNavigation />
-      <div className="mx-auto w-full min-w-0 max-w-[100vw] space-y-5 px-3 min-[360px]:px-3.5 min-[390px]:px-4 md:max-w-[1200px] md:px-6">
+      <div className="cc-content">
         {title && (
-          <div>
-            <h2 className="text-[22px] font-bold leading-7 text-[var(--cc-text)]">{title}</h2>
+          <div className="cc-page-heading">
+            <h2>{title === "Control Center" ? "Overview" : title}</h2>
             {description && <p className="mt-1 text-[13px] leading-[18px] text-[var(--cc-secondary-text)]">{description}</p>}
           </div>
         )}
@@ -185,29 +181,14 @@ function Shell({ title, description, children, showLocationContext = true }) {
 
 function ErrorState({ error }) { return error ? <p className="rounded-[10px] border border-[var(--cc-error)]/20 bg-[var(--cc-error-bg)] p-4 text-sm text-[var(--cc-error)]">Unable to load this data. {error.message}</p> : null; }
 
+const managementIcons = { users: UserRound, locations: MapPin, customerCompanies: Building2, vendors: Building2, access: ShieldCheck, payments: IndianRupee, partyOrders: Bell, hallOfHappiness: Check };
 function ManagementCard({ to, title, count, description, theme }) {
-  const isBadge = typeof count === "string";
-  return (
-    <Link to={to} className="management-card flex min-h-[92px] items-start gap-2.5 rounded-[14px] border border-[var(--cc-border)] bg-[var(--cc-card)] p-2.5 shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition duration-150 hover:-translate-y-px hover:border-[var(--cc-primary)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-primary)]/30 min-[360px]:min-h-[100px] min-[360px]:gap-3 min-[360px]:p-3 md:min-h-[96px] md:max-h-[108px]">
-      <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] overflow-hidden bg-[#F8F8FA] min-[360px]:size-11 min-[390px]:size-12">
-        <ControlCenterThumbnail theme={theme} className="size-full" />
-      </div>
-      <div className="min-w-0 flex-1">
-        {isBadge ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <p className="min-w-0 text-[13px] font-semibold leading-[16px] text-[var(--cc-text)]">{title}</p>
-            <span className="shrink-0 rounded-full bg-[var(--cc-primary-light)] px-2 py-0.5 text-[10px] font-semibold leading-3 text-[var(--cc-primary-dark)]">{count}</span>
-          </div>
-        ) : (
-          <div className="flex min-w-0 items-start justify-between gap-1.5">
-            <p className="min-w-0 flex-1 text-[13px] font-semibold leading-[16px] text-[var(--cc-text)] [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] [overflow-wrap:break-word] [overflow:hidden]">{title}</p>
-            <p className="shrink-0 text-xl font-bold leading-6 text-[var(--cc-text)]">{count ?? 0}</p>
-          </div>
-        )}
-        <p className="mt-1.5 line-clamp-3 min-w-0 text-[10px] leading-[14px] text-[var(--cc-muted-text)] [overflow-wrap:anywhere]">{description} <span aria-hidden="true">→</span></p>
-      </div>
-    </Link>
-  );
+  const Icon = managementIcons[theme] || Wallet;
+  return <Link to={to} className="management-card cc-metric">
+    <div className="cc-metric-top"><span className="cc-metric-icon"><Icon size={19} strokeWidth={1.8} aria-hidden="true" /></span><span className={typeof count === "string" ? "cc-metric-status" : "cc-metric-count"}>{count ?? 0}</span></div>
+    <p className="cc-metric-title">{title}</p>
+    <p className="cc-metric-description">{description}</p>
+  </Link>;
 }
 
 export function ControlCenterOverview() {
@@ -229,23 +210,23 @@ export function ControlCenterOverview() {
     {
       label: "Organization",
       cards: [
-        { to: "/admin/control-center/users", title: "Users", count: users.length, theme: "users", description: "Manage internal accounts and access" },
-        { to: "/admin/control-center/locations", title: "Locations", count: locations.length, theme: "locations", description: "Configure operating locations" },
-        { to: "/admin/control-center/customer-companies", title: "Customer Companies", count: companies.length, theme: "customerCompanies", description: "Manage company assignments" },
-        { to: "/admin/vendors", title: "Vendors", count: vendors.length, theme: "vendors", description: "Manage vendors and costs" },
+        { to: "/admin/control-center/users", title: "Users", count: users.length, theme: "users", description: "Manage accounts" },
+        { to: "/admin/control-center/locations", title: "Locations", count: locations.length, theme: "locations", description: "Operating locations" },
+        { to: "/admin/control-center/customer-companies", title: "Customer Companies", count: companies.length, theme: "customerCompanies", description: "Company assignments" },
+        { to: "/admin/vendors", title: "Vendors", count: vendors.length, theme: "vendors", description: "Vendors and costs" },
       ],
     },
     {
       label: "Security & Configuration",
       cards: [
         { to: "/admin/control-center/access", title: "Access", count: "Configured", theme: "access", description: "Manage roles" },
-        { to: "/admin/control-center/payments", title: "Payment Management", count: enabledPayments, theme: "payments", description: "Configure payment methods" },
+        { to: "/admin/control-center/payments", title: "Payment Management", count: enabledPayments, theme: "payments", description: "Payment methods" },
       ],
     },
     {
       label: "Operations",
       cards: [
-        { to: "/admin/party-orders", title: "Party Orders", count: partyOrders.filter((order) => !["COMPLETED", "CANCELLED"].includes(order.status)).length, theme: "partyOrders", description: "Review Party/Event orders" },
+        { to: "/admin/party-orders", title: "Party Orders", count: partyOrders.filter((order) => !["COMPLETED", "CANCELLED"].includes(order.status)).length, theme: "partyOrders", description: "Review event orders" },
         { to: "/admin/hall-of-happiness", title: "Hall of Happiness", count: pendingHall, theme: "hallOfHappiness", description: pendingHall ? "Pending review" : "No pending reviews" },
       ],
     },
@@ -397,11 +378,13 @@ function UserPasswordResetDialog({ user, open, onOpenChange, mutation }) {
 }
 
 function UserCard({ user, onViewAccess, onResetPassword }) {
-  const active = user.active ?? user.enabled ?? true;
-  return <div className="flex min-h-[76px] items-center gap-3 rounded-[16px] border border-[var(--cc-border)] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-    <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--cc-primary-light)] text-[var(--cc-primary)]"><UserRound className="size-5" /></div>
+  const active = user.active ?? user.enabled;
+  const displayName = user.name || user.fullName || user.username || "Unnamed user";
+  const initials = displayName.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join("");
+  return <div className="cc-user-row flex min-h-[76px] items-center gap-3 rounded-[16px] border border-[var(--cc-border)] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
+    <div className="cc-initials" aria-hidden="true">{initials}</div>
     <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-semibold text-[var(--cc-text)]">{user.name || user.fullName || user.username || "Unnamed user"}</p><p className="truncate text-xs text-[var(--cc-secondary-text)]">{user.phone || user.whatsappNumber || user.email || "No phone number"}</p></div>
-    <div className="hidden items-end gap-1.5 sm:flex sm:flex-col"><span className="rounded-full bg-[var(--cc-primary-light)] px-2.5 py-1 text-xs font-semibold text-[var(--cc-primary-dark)]">{humanRole(user.role || user.roles?.[0])}</span><span className={`text-xs ${active ? "text-[var(--cc-success)]" : "text-[var(--cc-muted-text)]"}`}>{active ? "Active" : "Inactive"}</span></div>
+    <div className="cc-user-meta"><span className="rounded-full bg-[var(--cc-primary-light)] px-2.5 py-1 text-xs font-semibold text-[var(--cc-primary-dark)]">{humanRole(user.role || user.roles?.[0])}</span><span className={`text-xs ${active ? "text-[var(--cc-success)]" : "text-[var(--cc-muted-text)]"}`}>{active == null ? "Status unknown" : active ? "Active" : "Inactive"}</span></div>
     <DropdownMenu><DropdownMenuTrigger className="grid size-11 shrink-0 place-items-center rounded-[10px] text-[var(--cc-muted-text)] hover:bg-[var(--cc-primary-light)]" aria-label={`Actions for ${user.name || "user"}`}><MoreVertical className="size-5" /></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-44 max-w-[calc(100vw-1rem)]"><DropdownMenuItem onClick={() => onViewAccess(user)}>View access</DropdownMenuItem><DropdownMenuItem onClick={() => onResetPassword(user)}>Reset password</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
   </div>;
 }
@@ -418,6 +401,7 @@ export function ControlCenterUsers() {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [userFiltersOpen, setUserFiltersOpen] = useState(false);
   const [accessUser, setAccessUser] = useState(null);
   const [passwordUser, setPasswordUser] = useState(null);
   const accessQuery = useQuery(userLocationsOptions(accessUser?.id, Boolean(accessUser)));
@@ -462,9 +446,10 @@ export function ControlCenterUsers() {
     return (!query || name.includes(query) || phone.includes(query)) && (roleFilter === "ALL" || String(user.role || user.roles?.[0]) === roleFilter) && (statusFilter === "ALL" || (statusFilter === "ACTIVE" ? active : !active));
   });
   return <Shell title="Users" description="Create and manage internal users." showLocationContext={false}>
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="relative w-full sm:max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--cc-muted-text)]" /><Input className="h-11 rounded-[10px] border-[var(--cc-border)] bg-white pl-10" placeholder="Search name or WhatsApp number" value={search} onChange={(event) => setSearch(event.target.value)} /></div><Button className="h-11 w-full rounded-[10px] bg-[var(--cc-primary)] text-sm font-semibold text-white hover:bg-[var(--cc-primary-dark)] sm:w-auto" onClick={() => setCreateOpen(true)}><Plus className="size-[18px]" /> Create User</Button></div>
-    <div className="grid grid-cols-1 gap-2 sm:max-w-2xl sm:grid-cols-3"><select aria-label="Filter users by location" className="h-11 rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-sm" value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)}><option value="ALL">All Locations</option>{locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select><select className="h-11 rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-sm" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}><option value="ALL">All Roles</option>{[...new Set(data.map((user) => user.role || user.roles?.[0]).filter(Boolean))].map((role) => <option key={role} value={role}>{humanRole(role)}</option>)}</select><select className="h-11 rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-sm" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="ALL">All Status</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select></div>
-    {isLoading ? <p className="text-sm text-[var(--cc-muted-text)]">Loading users...</p> : <div className="grid gap-3 lg:grid-cols-2">{filteredUsers.map((user) => <UserCard key={user.id} user={user} onViewAccess={setAccessUser} onResetPassword={setPasswordUser} />)}{!filteredUsers.length && <p className="rounded-[16px] border border-[var(--cc-border)] bg-white p-8 text-center text-sm text-[var(--cc-muted-text)] lg:col-span-2">No users match these filters.</p>}</div>}
+    <div className="cc-user-toolbar"><div className="cc-search-field relative w-full sm:max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--cc-muted-text)]" /><Input className="h-11 rounded-[10px] border-[var(--cc-border)] bg-white pl-10" aria-label="Search users" placeholder="Search users" value={search} onChange={(event) => setSearch(event.target.value)} /></div><Button variant="outline" className="cc-filter-action" aria-expanded={userFiltersOpen} onClick={() => setUserFiltersOpen(open => !open)}><Filter size={16} /> Filters{[locationFilter, roleFilter, statusFilter].filter(value => value !== "ALL").length ? " •" : ""}</Button><Button className="cc-primary-action" onClick={() => setCreateOpen(true)}><Plus size={16} /> Create User</Button></div>
+    {userFiltersOpen && <div className="cc-user-filters"><select aria-label="Filter users by location" className="h-11 rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-sm" value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)}><option value="ALL">All Locations</option>{locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select><select aria-label="Filter users by role" className="h-11 rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-sm" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}><option value="ALL">All Roles</option>{[...new Set(data.map((user) => user.role || user.roles?.[0]).filter(Boolean))].map((role) => <option key={role} value={role}>{humanRole(role)}</option>)}</select><select aria-label="Filter users by status" className="h-11 rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-sm" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="ALL">All Status</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select></div>}
+    <p className="cc-record-count">{isLoading ? "Loading users…" : `${filteredUsers.length} users`}</p>
+    {isLoading ? <p className="text-sm text-[var(--cc-muted-text)]">Loading users...</p> : <div className="cc-record-list">{filteredUsers.map((user) => <UserCard key={user.id} user={user} onViewAccess={setAccessUser} onResetPassword={setPasswordUser} />)}{!filteredUsers.length && <p className="rounded-[16px] border border-[var(--cc-border)] bg-white p-8 text-center text-sm text-[var(--cc-muted-text)] lg:col-span-2">No users match these filters.</p>}</div>}
     <ErrorState error={error} />
     <UserCreateDialog open={createOpen} onOpenChange={setCreateOpen} form={form} setForm={setForm} roles={roles} locations={locations} optionsLoading={optionsLoading} mutation={mutation} apiError={apiError} optionsError={optionsError} />
     <UserAccessDialog user={accessUser} open={Boolean(accessUser)} onOpenChange={(open) => { if (!open) setAccessUser(null); }} query={accessQuery} />
@@ -474,9 +459,9 @@ export function ControlCenterUsers() {
 
 function LocationCard({ location, onEdit, onDelete, onToggleActive }) {
   const active = location.active ?? true;
-  return <div className="group relative flex items-center gap-3 rounded-[18px] border border-[#EDE7E2] bg-gradient-to-br from-white via-white to-[#FFFAF8] p-3.5 shadow-[0_4px_18px_rgba(53,38,28,0.06)] transition duration-200 hover:-translate-y-0.5 hover:border-[#F4C9C0] hover:shadow-[0_10px_28px_rgba(53,38,28,0.1)]">
+  return <div className="cc-location-row group relative flex items-center gap-3 rounded-[18px] border border-[#EDE7E2] bg-gradient-to-br from-white via-white to-[#FFFAF8] p-3.5 shadow-[0_4px_18px_rgba(53,38,28,0.06)] transition duration-200 hover:-translate-y-0.5 hover:border-[#F4C9C0] hover:shadow-[0_10px_28px_rgba(53,38,28,0.1)]">
     <LocationThumbnail key={location.locationPhotoUrl || "location-pin"} url={location.locationPhotoUrl} locationId={location.id} name={location.name} />
-    <div className="min-w-0 flex-1 self-stretch py-0.5"><div className="flex min-w-0 items-start gap-2"><p className="min-w-0 flex-1 break-words text-[15px] font-bold leading-5 tracking-[-0.01em] text-[var(--cc-text)]">{location.name}</p><span className={`mt-0.5 shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-[0.08em] ${active ? "bg-[#E9FAF1] text-[#16834D]" : "bg-[#F3F0EE] text-[var(--cc-muted-text)]"}`}>{active ? "Active" : "Inactive"}</span></div><p className="mt-1 font-mono text-[10px] font-semibold tracking-[0.04em] text-[#A29A93]">{location.code || location.locationCode || "CODE PENDING"}</p><p className="mt-1 break-words text-[12px] leading-[16px] text-[var(--cc-secondary-text)]">{[location.addressLine1, location.city, location.stateUt, location.pinCode].filter(Boolean).join(", ") || location.address || "No address provided"}</p>{location.latitude != null && location.longitude != null ? <p className="mt-1 font-mono text-[10px] font-semibold tracking-[0.02em] text-[#A29A93]">{Number(location.latitude).toFixed(5)}, {Number(location.longitude).toFixed(5)}</p> : <p className="mt-1 text-[10px] font-semibold text-[#B7791F]">Coordinates missing · hidden from Nearby</p>}{location.partnerId && <Link to="/admin/partners" className="mt-1 inline-block max-w-full break-words text-[11px] font-semibold leading-4 text-[var(--cc-primary)] hover:underline">Primary Partner: {location.partnerName || "View partner"}{location.secondaryPartnerCount ? ` · Secondary: ${location.secondaryPartnerCount}` : ""} · {location.partnerEffectiveFrom || "Date unavailable"} to {location.partnerEffectiveTo || "ongoing"}</Link>}</div>
+    <div className="min-w-0 flex-1 self-stretch py-0.5"><div className="flex min-w-0 items-start gap-2"><p className="min-w-0 flex-1 break-words text-[15px] font-bold leading-5 tracking-[-0.01em] text-[var(--cc-text)]">{location.name}</p><span className={`cc-location-status mt-0.5 shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-[0.08em] ${active ? "bg-[#E9FAF1] text-[#16834D]" : "bg-[#F3F0EE] text-[var(--cc-muted-text)]"}`}>{active ? "Active" : "Inactive"}</span></div><p className="mt-1 font-mono text-[10px] font-semibold tracking-[0.04em] text-[#A29A93]">{location.code || location.locationCode || "CODE PENDING"}</p><p className="mt-1 break-words text-[12px] leading-[16px] text-[var(--cc-secondary-text)]">{[location.addressLine1, location.city, location.stateUt, location.pinCode].filter(Boolean).join(", ") || location.address || "No address provided"}</p>{location.latitude != null && location.longitude != null ? <p className="mt-1 font-mono text-[10px] font-semibold tracking-[0.02em] text-[#A29A93]">{Number(location.latitude).toFixed(5)}, {Number(location.longitude).toFixed(5)}</p> : <p className="cc-location-warning">Coordinates missing · hidden from Nearby</p>}{location.partnerId && <Link to="/admin/partners" className="mt-1 inline-block max-w-full break-words text-[11px] font-semibold leading-4 text-[var(--cc-primary)] hover:underline">Primary Partner: {location.partnerName || "View partner"}{location.secondaryPartnerCount ? ` · Secondary: ${location.secondaryPartnerCount}` : ""} · {location.partnerEffectiveFrom || "Date unavailable"} to {location.partnerEffectiveTo || "ongoing"}</Link>}</div>
     <DropdownMenu><DropdownMenuTrigger className="grid size-10 shrink-0 place-items-center self-start rounded-xl text-[var(--cc-muted-text)] transition hover:bg-[#FFF0EC] hover:text-[var(--cc-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-primary)]/25" aria-label={`Actions for ${location.name}`}><MoreVertical className="size-[18px]" /></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-44 max-w-[calc(100vw-1rem)]"><DropdownMenuItem onClick={() => onEdit(location)}>Edit location</DropdownMenuItem><DropdownMenuItem onClick={() => onToggleActive(location)}>{active ? "Deactivate location" : "Activate location"}</DropdownMenuItem><DropdownMenuItem onClick={() => onDelete(location)} className="text-[var(--cc-error)]">Delete location</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
   </div>;
 }
@@ -783,18 +768,18 @@ export function ControlCenterLocations() {
       : mutation.error?.response?.data?.message || mutation.error?.response?.data || mutation.error?.message;
   return <Shell title="Locations" description="Create and manage operating locations." showLocationContext={false}>
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex items-center justify-between rounded-[14px] border border-[#F0E9E4] bg-[#FFFDFC] px-3.5 py-3 shadow-[0_2px_10px_rgba(53,38,28,0.03)]">
-        <div><p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#A29A93]">Workspace</p><p className="mt-0.5 text-sm font-semibold text-[var(--cc-text)]">{pageData?.totalElements ?? data.length} operating locations</p></div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E9FAF1] px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#16834D]"><span className="size-1.5 rounded-full bg-[#28B66B]" /> Live</span>
+      <div className="cc-location-summary">
+        <div><p className="mt-0.5 text-sm font-semibold text-[var(--cc-text)]">{pageData?.totalElements ?? data.length} operating locations</p></div>
+        
       </div>
       <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-between">
         <Button variant="outline" className="h-11 w-full rounded-xl border-[#E8E0DB] bg-white text-[13px] font-semibold text-[var(--cc-text)] shadow-sm hover:bg-[#FFF8F5] sm:hidden" onClick={() => { setFilterDraft(filters); setFilterOpen(true); }}><Filter className="size-4 text-[var(--cc-primary)]" /> Filters{filterCount ? ` · ${filterCount}` : ""}</Button>
-        <Button className="h-11 w-full rounded-xl bg-gradient-to-r from-[var(--cc-primary)] to-[#FF4C5C] font-semibold text-white shadow-[0_6px_16px_rgba(255,36,56,0.2)] transition hover:-translate-y-px hover:shadow-[0_8px_20px_rgba(255,36,56,0.28)] sm:ml-auto sm:w-auto sm:px-5" onClick={() => { setGeneratedCode(""); setEditingLocation(null); setLocationDialogOpen(true); }}><Plus className="size-[18px]" /> Add Location</Button>
+        <Button className="cc-primary-action" onClick={() => { setGeneratedCode(""); setEditingLocation(null); setLocationDialogOpen(true); }}><Plus className="size-[18px]" /> Add Location</Button>
       </div>
       <div className="hidden min-w-0 sm:block"><LocationFilterFields filters={filters} locations={filterLocations} companies={companies} onChange={changeFilter} />{filterCount > 0 && <Button type="button" variant="outline" className="mt-3 h-9" onClick={clearFilters}>Clear filters</Button>}</div>
     </div>
     <Dialog open={filterOpen} onOpenChange={setFilterOpen}><DialogContent className="max-h-[90vh] w-[calc(100vw-32px)] max-w-[calc(100vw-32px)] overflow-y-auto rounded-[20px] p-5 sm:max-w-lg"><DialogHeader><DialogTitle>Filters</DialogTitle><DialogDescription>Filter authorized operating locations.</DialogDescription></DialogHeader><LocationFilterFields filters={filterDraft} locations={filterLocations} companies={companies} onChange={(patch) => setFilterDraft((current) => ({ ...current, ...patch, ...(patch.state && !filterLocations.some((location) => location.stateUt === patch.state && location.city === current.city) ? { city: "" } : {}) }))} /><div className="flex flex-col gap-2 sm:flex-row sm:justify-end"><Button type="button" variant="outline" className="h-11" onClick={clearFilters}>Clear</Button><Button type="button" className="h-11 bg-[var(--cc-primary)] text-white hover:bg-[var(--cc-primary-dark)]" onClick={() => { const next = { ...filterDraft, page: 0 }; setFilterDraft(next); commitFilters(next); setFilterOpen(false); }}>Apply Filters</Button></div></DialogContent></Dialog>
-    {isLoading ? <p className="text-sm text-[var(--cc-muted-text)]">Loading locations...</p> : <><div className="grid gap-3.5 lg:grid-cols-2">{data.map((location) => <LocationCard key={location.id} location={location} onEdit={(item) => { setEditingLocation(item); setLocationDialogOpen(true); }} onToggleActive={(item) => activeMutation.mutate(item)} onDelete={(item) => { setLocationToDelete(item); setDeleteConfirmOpen(true); }} />)}{!data.length && <div className="rounded-[18px] border border-dashed border-[#E5DCD6] bg-white p-8 text-center shadow-sm lg:col-span-2"><p className="text-sm text-[var(--cc-muted-text)]">{filters.search ? `No locations found for "${filters.search}".` : filterCount ? "No locations match your filters." : filters.status === "ACTIVE" ? "No active locations found." : "No locations found."}</p><Button type="button" variant="outline" className="mt-3 h-10 rounded-xl" onClick={clearFilters}>Clear Filters</Button></div>}</div>{totalPages > 1 && <div className="flex items-center justify-center gap-3 pt-2"><Button type="button" variant="outline" className="h-10 rounded-xl" disabled={filters.page === 0} onClick={() => changeFilter({ page: filters.page - 1 })}>Previous</Button><span className="text-xs text-[var(--cc-muted-text)]">Page {filters.page + 1} of {totalPages}</span><Button type="button" variant="outline" className="h-10 rounded-xl" disabled={filters.page + 1 >= totalPages} onClick={() => changeFilter({ page: filters.page + 1 })}>Next</Button></div>}</>}
+    {isLoading ? <p className="text-sm text-[var(--cc-muted-text)]">Loading locations...</p> : <><div className="cc-record-list">{data.map((location) => <LocationCard key={location.id} location={location} onEdit={(item) => { setEditingLocation(item); setLocationDialogOpen(true); }} onToggleActive={(item) => activeMutation.mutate(item)} onDelete={(item) => { setLocationToDelete(item); setDeleteConfirmOpen(true); }} />)}{!data.length && <div className="rounded-[18px] border border-dashed border-[#E5DCD6] bg-white p-8 text-center shadow-sm lg:col-span-2"><p className="text-sm text-[var(--cc-muted-text)]">{filters.search ? `No locations found for "${filters.search}".` : filterCount ? "No locations match your filters." : filters.status === "ACTIVE" ? "No active locations found." : "No locations found."}</p><Button type="button" variant="outline" className="mt-3 h-10 rounded-xl" onClick={clearFilters}>Clear Filters</Button></div>}</div>{totalPages > 1 && <div className="flex items-center justify-center gap-3 pt-2"><Button type="button" variant="outline" className="h-10 rounded-xl" disabled={filters.page === 0} onClick={() => changeFilter({ page: filters.page - 1 })}>Previous</Button><span className="text-xs text-[var(--cc-muted-text)]">Page {filters.page + 1} of {totalPages}</span><Button type="button" variant="outline" className="h-10 rounded-xl" disabled={filters.page + 1 >= totalPages} onClick={() => changeFilter({ page: filters.page + 1 })}>Next</Button></div>}</>}
     <ErrorState error={error} />
     <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
       <DialogContent className="rounded-[20px] border border-[var(--cc-border)] bg-white p-5 shadow-[0_12px_40px_rgba(0,0,0,0.16)] sm:max-w-md">
@@ -850,6 +835,7 @@ export function CustomerCompanies() {
   const { data: companies = [], isLoading: companiesLoading, error: companiesError } = useQuery(adminCustomerCompaniesOptions());
   const { data: locations = [], isLoading: locationsLoading, error: locationsError } = useQuery(adminLocationsOptions());
   const [name, setName] = useState("");
+  const [companyCreateOpen, setCompanyCreateOpen] = useState(false);
   const [createLocationId, setCreateLocationId] = useState("");
   const [editingId, setEditingId] = useState(null);
   const [editingName, setEditingName] = useState("");
@@ -898,6 +884,7 @@ export function CustomerCompanies() {
     onSuccess: () => {
       setName("");
       setCreateLocationId("");
+      setCompanyCreateOpen(false);
       toast.success(`Customer Company added to ${selectedLocation?.name || "location"}.`);
       refresh();
     },
@@ -929,8 +916,9 @@ export function CustomerCompanies() {
   };
 
   return <Shell title="Customer Companies" description="Manage customer companies and their operating locations." showLocationContext={false}>
-    <form onSubmit={handleSubmit} className="space-y-3 rounded-[16px] border border-[var(--cc-border)] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-      <p className="text-[15px] font-semibold text-[var(--cc-text)]">Add Customer Company</p>
+    <div className="cc-company-toolbar"><p className="cc-record-count">{visibleCount} companies</p><Button className="cc-primary-action" onClick={() => setCompanyCreateOpen(true)}><Plus size={16} /> Add Company</Button></div>
+    <Dialog open={companyCreateOpen} onOpenChange={setCompanyCreateOpen}><DialogContent className="cc-company-dialog"><DialogHeader><DialogTitle>Add Customer Company</DialogTitle><DialogDescription>Enter the company name and operating location.</DialogDescription></DialogHeader>
+    <form onSubmit={handleSubmit} className="cc-company-form">
       <Input
         ref={nameInputRef}
         className="h-11 rounded-[10px] border-[var(--cc-border)]"
@@ -986,16 +974,15 @@ export function CustomerCompanies() {
           </DropdownMenuContent>
         </DropdownMenu>
       </label>
-      <Button type="submit" disabled={!canSubmit} className="h-11 w-full rounded-[10px] bg-[var(--cc-primary)] text-sm font-semibold text-white hover:bg-[var(--cc-primary-dark)] disabled:bg-[#F9A0A8]">
+      <Button type="submit" disabled={!canSubmit} className="cc-primary-action cc-company-submit">
         {createMutation.isPending ? "Adding…" : "Add Customer Company"}
       </Button>
-    </form>
+    </form></DialogContent></Dialog>
 
     <div>
-      <div className="mb-2 flex flex-wrap items-center gap-2">
+      <div className="cc-company-filters mb-2 flex flex-wrap items-center gap-2">
         <div className="order-1 flex min-w-0 flex-1 items-center gap-2">
-          <h3 className="text-[15px] font-semibold text-[var(--cc-text)]">Customer Companies</h3>
-          <span className="rounded-full bg-[var(--cc-primary-light)] px-2.5 py-1 text-xs font-semibold text-[var(--cc-primary-dark)]">{visibleCount}</span>
+          <h3 className="text-[13px] font-semibold text-[var(--cc-text)]">Filter companies</h3>
         </div>
         <div className="order-2 shrink-0">
           <DropdownMenu>
@@ -1057,8 +1044,7 @@ export function CustomerCompanies() {
         {!companiesLoading && !visibleCompanies.length && (
           <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
             <p className="text-sm font-semibold text-[var(--cc-text)]">No customer companies</p>
-            <p className="text-xs text-[var(--cc-secondary-text)]">No Customer Companies have been created yet.</p>
-            <Button type="button" className="h-11 rounded-[10px] bg-[var(--cc-primary)] text-white hover:bg-[var(--cc-primary-dark)]" onClick={() => nameInputRef.current?.focus()}>Add Customer Company</Button>
+            <p className="text-xs text-[var(--cc-secondary-text)]">{companies.length ? "No companies match the selected filters." : "Add a company to get started."}</p>
           </div>
         )}
         {visibleCompanies.map((company) => (

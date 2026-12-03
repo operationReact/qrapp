@@ -56,14 +56,15 @@ function AdminLayoutContent() {
   useEffect(() => { setOpenMobile(false); }, [pathname, setOpenMobile]);
   const isDashboard = pathname === "/admin" || pathname === "/admin/";
   const isControlCenterHome = pathname === "/admin/control-center" || pathname === "/admin/control-center/";
+  const hasControlCenterShell = isControlCenterHome || (pathname.startsWith("/admin/control-center/") && !pathname.startsWith("/admin/control-center/invoice-management"));
   const isInvoiceManagement = pathname.startsWith("/admin/control-center/invoice-management");
   const isMrpProduct = pathname.startsWith("/admin/mrp-product") || pathname.startsWith("/admin/global-products");
   const isKitchenQueue = pathname.startsWith("/admin/kitchen-queue");
   const isFoodCourt = pathname.startsWith("/admin/food-court");
-  const hideGenericHeader = isDashboard || isControlCenterHome || isMrpProduct;
+  const hideGenericHeader = isDashboard || hasControlCenterShell || isMrpProduct;
   const pageTitle = isKitchenQueue ? "Kitchen Queue" : isFoodCourt ? "Food Court Management" : undefined;
   const { user } = useAuth();
-  const showTopBar = canAccessAdmin(user) && !isDashboard && !isControlCenterHome && !isInvoiceManagement && !pageTitle;
+  const showTopBar = canAccessAdmin(user) && !isDashboard && !hasControlCenterShell && !isInvoiceManagement && !pageTitle;
   const trail = showTopBar ? findNavTrail(pathname) : null;
   return (
       <>
