@@ -41,7 +41,7 @@ jobs:
           npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in {1..30}; do curl -fsS http://127.0.0.1:4173/login >/dev/null && break; sleep 1; done
-          EXPECT_NEW_AUTH=1 SCREENSHOT_DIR="$RUNNER_TEMP/visual/current" node "$RUNNER_TEMP/auth-browser/auth-visual-check.mjs"
+          EXPECT_NEW_AUTH=1 EXPECT_FIXED_REGISTRATION=1 SCREENSHOT_DIR="$RUNNER_TEMP/visual/current" node "$RUNNER_TEMP/auth-browser/auth-visual-check.mjs"
       - name: Capture pull request base frontend for comparison
         if: github.event_name == 'pull_request'
         env:

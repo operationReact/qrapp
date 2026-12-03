@@ -552,21 +552,53 @@
   min-width: 0;
 }
 
-.auth-register-location-step input,
-.auth-register-form input,
-.auth-register-location-step [role="combobox"] {
-  min-height: 3rem;
-  border-radius: 0.9rem;
-  border-color: #e6e0db;
-  background: #fffcf9;
-  font-size: 0.95rem;
+/* A grouped field owns its border and surface; its inner input must not
+   paint over the outer border, including comboboxes, phone and password. */
+.auth-register-page :is(input[data-slot="input"], [data-slot="input-group"]) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  min-height: 48px;
+  border: 1px solid #dedbd8;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 1rem;
+  box-shadow: none;
 }
-
-.auth-register-location-step input:focus-visible,
-.auth-register-form input:focus-visible {
+.auth-register-page [data-slot="input-group"] > input {
+  flex: 1 1 0%;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  font-size: 1rem;
+}
+.auth-register-page [data-slot="input-group-addon"] { flex-shrink: 0; }
+.auth-register-page :is(input[data-slot="input"], [data-slot="input-group"]):focus-within {
   border-color: #ff2438;
-  outline-color: rgba(255, 36, 56, 0.17);
+  box-shadow: 0 0 0 2px #ff243829;
 }
+.auth-register-page [data-slot="input-group"] > input:focus-visible {
+  border: 0;
+  box-shadow: none;
+}
+.auth-register-page [data-slot="input-group"]:has(input[aria-invalid="true"]),
+.auth-register-page input[data-slot="input"][aria-invalid="true"] {
+  border-color: #c51e30;
+}
+.auth-register-page [data-slot="input-group"]:has(input:disabled) {
+  background: #f3f3f3;
+}
+.auth-register-page [data-slot="input-group"] > input:disabled { background: transparent; }
+.auth-register-page input::placeholder { color: #717171; opacity: 1; }
+.auth-register-page [data-slot="field"] { gap: .4rem; }
+.auth-register-page [data-slot="field-content"] { gap: .4rem; min-width: 0; }
 
 .auth-register-continue {
   margin-top: 0.25rem;
@@ -1422,3 +1454,29 @@
 @media(min-width:600px) and (max-width:899px){.bb-access-shell{gap:18px}.bb-access-copy h1{font-size:34px}.bb-access-description{font-size:16px}.bb-access-benefits{font-size:12px}}
 @media(min-width:900px){.bb-access-page{display:grid;align-items:center;padding:clamp(32px,5vw,72px)}.bb-access-shell{max-width:1160px;width:100%;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);column-gap:clamp(28px,4vw,60px);row-gap:20px;align-items:center}.bb-access-brand{grid-column:1/-1}.bb-access-brand img{width:63px;height:57px}.bb-access-brand strong{font-size:17px}.bb-access-brand small{font-size:11px}.bb-access-hero{grid-column:1;grid-row:2;min-height:280px}.bb-access-copy h1{font-size:clamp(25px,3vw,44px)}.bb-access-kicker{font-size:11px}.bb-access-description{font-size:16px}.bb-access-art img{max-width:245px}.bb-access-benefits{grid-column:1;grid-row:3;font-size:12px}.bb-access-actions{grid-column:2;grid-row:2/4;gap:16px}.bb-access-customer{min-height:82px}.bb-access-business-row{min-height:70px}.bb-access-business-copy strong{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.bb-access-page button{transition:none}}
+
+/* Compact registration, using the established Bro & Bro CTA red. */
+.auth-register-page { --bb-auth-red: #ff2438; --bb-auth-link: #c51e30; background: #faf8f5; padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+.auth-register-page .auth-register-topbar { padding: 0 4px 12px; }
+.auth-register-page .auth-register-panel { padding: clamp(16px, 4vw, 24px); border-radius: 16px; background: #fff; border-color: #e8e4e1; }
+.auth-register-page .auth-register-heading { margin-bottom: 16px; }
+.auth-register-page .auth-register-heading h1 { font-size: clamp(1.5rem, 6vw, 1.85rem); }
+.auth-register-page .auth-register-heading p { margin-top: 6px; line-height: 1.45; }
+.auth-register-page .auth-register-eyebrow { margin-bottom: 6px; }
+.auth-register-page .auth-step-label { margin-top: 12px; }
+.auth-register-page :is(.auth-register-location-step, .auth-register-form) { gap: 12px; }
+.auth-register-page :is(.auth-register-summary, .auth-celebration-toggle) { border-radius: 12px; padding: 10px 12px; background: #fff4f5; border-color: #f1dfe1; }
+.auth-register-page .auth-register-summary { margin-bottom: 12px; }
+.auth-register-page .auth-register-summary div { gap: 2px; }
+.auth-register-page .auth-celebration-toggle span:first-child { gap: 2px; }
+.auth-register-page :is(.auth-register-eyebrow, .auth-step-label span:first-child, .auth-summary-label, .auth-register-summary button, .auth-celebration-toggle strong, .auth-celebration-toggle span:last-child, .auth-register-footnote a, .auth-inline-retry) { color: var(--bb-auth-link); }
+.auth-register-page .auth-register-footnote { margin-top: 8px; }
+.auth-register-page .auth-primary-action { min-height: 48px; border-radius: 12px; background: var(--bb-auth-red); }
+.auth-register-page .auth-primary-action:hover:not(:disabled) { background: #e51d31; }
+.auth-register-page .auth-register-purpose-icon { color: var(--bb-auth-red); }
+.auth-register-page .auth-register-purpose-control > [data-slot="input-group"] > input { padding-left: 2.5rem; }
+.auth-register-dropdown[data-slot="combobox-content"] { min-width: 0; border-radius: 12px; background: #fff; color: #302824; }
+.auth-register-dropdown [data-slot="combobox-item"] { min-height: 44px; padding-left: 12px; }
+.auth-register-dropdown [data-slot="combobox-item"][data-highlighted] { background: #fff0f2; color: #302824; }
+.auth-register-dropdown [data-slot="combobox-item"][aria-selected="true"] { color: #c51e30; font-weight: 700; }
+@media (max-width: 767px) { .auth-register-page { align-items: flex-start; } }

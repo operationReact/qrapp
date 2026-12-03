@@ -321,7 +321,7 @@ export const Route = createFileRoute("/(auth)/register")({
                         />
                       </RegistrationPurposeControl>
                     </div>
-                    <ComboboxContent anchor={locationComboboxAnchor} className="google-workplace-options">
+                    <ComboboxContent className="auth-register-dropdown" anchor={locationComboboxAnchor} className="google-workplace-options">
                       <ComboboxEmpty>No matching locations.</ComboboxEmpty>
                       <ComboboxList>
                         {locationsQuery.data.map((location) => {
@@ -366,7 +366,7 @@ export const Route = createFileRoute("/(auth)/register")({
                         />
                       </RegistrationPurposeControl>
                     </div>
-                    <ComboboxContent anchor={companyComboboxAnchor} className="google-workplace-options">
+                    <ComboboxContent className="auth-register-dropdown" anchor={companyComboboxAnchor} className="google-workplace-options">
                       <ComboboxEmpty>No matching Customer Companies.</ComboboxEmpty>
                       <ComboboxList>
                         {companiesQuery.data.map((company) => (
@@ -420,12 +420,48 @@ export const Route = createFileRoute("/(auth)/register")({
                   </RegistrationPurposeControl>
                 </FieldContent>
               </Field>
+              <Field>
+                <FieldLabel htmlFor="registration-mobile">WhatsApp number <span className="text-red-600">*</span></FieldLabel>
+                <FieldContent>
+                  <PhoneInput
+                    icon={WhatsappLogoIcon}
+                    value={phone}
+                    onChange={(e) => setPhone(normalizeIndianMobileInput(e.target.value))}
+                    id="registration-mobile"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
+                    required
+                    placeholder="Enter mobile number"
+                    aria-label="WhatsApp Number"
+                    className="h-10"
+                  />
+                  <p className="auth-field-hint">We will send a 6-digit code to verify your number.</p>
+                </FieldContent>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="registration-password">Password {googleLink ? "(optional)" : <span className="text-red-600">*</span>}</FieldLabel>
+                <FieldContent>
+                  <RegistrationPurposeControl type="password" label="Password">
+                    <PasswordInput
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="h-10 [&>input]:!pl-10"
+                      id="registration-password"
+                      placeholder="Create your password"
+                      autoComplete="new-password"
+                      required={!googleLink}
+                    />
+                  </RegistrationPurposeControl>
+                  <p className="auth-field-hint">{googleLink ? "Optional when using social sign-in. Use at least 8 characters if you set one." : "Use at least 8 characters. No required symbols or numbers."}</p>
+                </FieldContent>
+              </Field>
               <button type="button" className="auth-celebration-toggle"
-                aria-expanded={showCelebrations} onClick={() => setShowCelebrations((open) => !open)}>
+                aria-expanded={showCelebrations} aria-controls="registration-celebration-fields" onClick={() => setShowCelebrations((open) => !open)}>
                 <span><strong>Celebrate with Bro & Bro</strong><small>Birthday and special-day offers (optional)</small></span>
                 <span aria-hidden="true">{showCelebrations ? "−" : "+"}</span>
               </button>
-              {showCelebrations && <div className="auth-celebration-fields">
+              {showCelebrations && <div id="registration-celebration-fields" className="auth-celebration-fields">
                 <Field>
                 <FieldLabel>Birth Date</FieldLabel>
                 <p className="-mt-1 mb-2 text-xs leading-relaxed text-muted-foreground">
@@ -476,7 +512,7 @@ export const Route = createFileRoute("/(auth)/register")({
                           />
                         </RegistrationPurposeControl>
                       </div>
-                      <ComboboxContent anchor={occasionComboboxAnchor}>
+                      <ComboboxContent className="auth-register-dropdown" anchor={occasionComboboxAnchor}>
                         <ComboboxEmpty>No matching occasions.</ComboboxEmpty>
                         <ComboboxList>
                           {SPECIAL_DAY_TYPES.map((type) => (
@@ -501,42 +537,7 @@ export const Route = createFileRoute("/(auth)/register")({
                 </FieldContent>
               </Field>
               </div>}
-              <Field>
-                <FieldLabel htmlFor="registration-mobile">WhatsApp number <span className="text-red-600">*</span></FieldLabel>
-                <FieldContent>
-                  <PhoneInput
-                    icon={WhatsappLogoIcon}
-                    value={phone}
-                    onChange={(e) => setPhone(normalizeIndianMobileInput(e.target.value))}
-                    id="registration-mobile"
-                    type="tel"
-                    inputMode="numeric"
-                    autoComplete="tel-national"
-                    required
-                    placeholder="Enter your WhatsApp number"
-                    aria-label="WhatsApp Number"
-                    className="h-10"
-                  />
-                  <p className="auth-field-hint">We will send a 6-digit code to verify your number.</p>
-                </FieldContent>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="registration-password">Password {googleLink ? "(optional)" : <span className="text-red-600">*</span>}</FieldLabel>
-                <FieldContent>
-                  <RegistrationPurposeControl type="password" label="Password">
-                    <PasswordInput
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="h-10 [&>input]:!pl-10"
-                      id="registration-password"
-                      autoComplete="new-password"
-                      required={!googleLink}
-                    />
-                  </RegistrationPurposeControl>
-                  <p className="auth-field-hint">{googleLink ? "Optional when using social sign-in. Use at least 8 characters if you set one." : "Use at least 8 characters. No required symbols or numbers."}</p>
-                </FieldContent>
-              </Field>
-              <div className="flex mt-5 flex-col gap-2">
+              <div className="flex mt-1 flex-col gap-2">
                 <div className="flex items-start gap-3 rounded-xl border border-muted bg-muted/20 p-3 text-sm">
                   <Checkbox
                     id="terms-accepted"
