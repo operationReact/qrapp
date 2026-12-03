@@ -22,6 +22,9 @@ on:
       - 'backend/src/test/java/com/broandbro/qrapp/controller/SuperAdminLocationControllerTest.java'
       - 'backend/src/main/java/com/broandbro/qrapp/service/PartnerService.java'
       - 'backend/src/main/java/com/broandbro/qrapp/dto/CreatePartnerRequest.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/dto/PartnerResponse.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/dto/PartnerSummaryResponse.java'
+      - 'backend/src/test/java/com/broandbro/qrapp/dto/PartnerReferenceTest.java'
       - 'backend/src/test/java/com/broandbro/qrapp/service/PartnerServiceTest.java'
       - 'backend/src/main/java/com/broandbro/qrapp/controller/PartnerLogoController.java'
       - 'backend/src/main/java/com/broandbro/qrapp/service/PartnerLogoImage.java'
@@ -75,7 +78,7 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if gradle :backend:test --tests '*WhatsAppOtpServiceTest' --tests '*GoogleCustomerAuthServiceTest' --tests '*AppleCustomerAuthServiceTest' --tests '*PartnerLogoImageTest' --tests '*PartnerServiceTest' --tests '*SuperAdminLocationControllerTest' --tests '*LocationCodeServiceTest' --tests '*VendorResponseTest' :backend:bootJar --no-daemon 2>&1 | tee "$RUNNER_TEMP/backend-build.log"; then exit 0; fi
+            if gradle :backend:test --tests '*WhatsAppOtpServiceTest' --tests '*GoogleCustomerAuthServiceTest' --tests '*AppleCustomerAuthServiceTest' --tests '*PartnerLogoImageTest' --tests '*PartnerServiceTest' --tests '*SuperAdminLocationControllerTest' --tests '*LocationCodeServiceTest' --tests '*VendorResponseTest' --tests '*PartnerReferenceTest' :backend:bootJar --no-daemon 2>&1 | tee "$RUNNER_TEMP/backend-build.log"; then exit 0; fi
             if ! grep -q "Received status code 429" "$RUNNER_TEMP/backend-build.log" || [[ "$attempt" == 3 ]]; then exit 1; fi
             echo "Maven rate limited; retrying without bypassing tests"
             sleep $((attempt * 30))

@@ -353,3 +353,22 @@
 .bb-partner-form-dialog .bb-partner-logo-preview .bb-partner-identity-logo{width:100%;height:100%;border:0}
 @media(min-width:1024px){.bb-partner-workspace.has-selection{grid-template-columns:minmax(240px,.8fr) minmax(0,1.7fr)}.bb-partner-overview-sections{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:370px){.bb-partner-dates{grid-template-columns:1fr}.bb-partner-profile-identity .bb-partner-identity-logo{width:76px}}
+
+/* Global partner management: no repeated location filter or redundant mobile title. */
+.partner-admin-page .bb-partner-profile-name .bb-partner-code{font-size:12px;font-weight:600;white-space:nowrap}
+.partner-admin-page .bb-partner-profile-name h2{font-size:18px}
+.partner-admin-page .bb-partner-profile-identity{align-items:center;gap:8px}
+.partner-admin-page .bb-partner-profile-identity .bb-partner-identity-logo{width:78px;height:46px}
+.partner-admin-page .bb-partner-metric{padding:7px;gap:3px}
+.bb-partner-date-options{border:1px solid #e6dfda;border-radius:8px;padding:0 9px}
+.bb-partner-date-options summary{min-height:40px;display:list-item;align-content:center;font-size:13px;font-weight:650;color:#514c47;cursor:pointer}
+.bb-partner-date-options[open] .bb-partner-dates{padding:0 0 9px}
+.partner-admin-page .bb-partner-control select:focus-visible{outline:2px solid #b42338!important;outline-offset:2px!important;box-shadow:none!important}
+.partner-admin-page .bb-partner-control select:focus:not(:focus-visible){outline:none!important;box-shadow:none!important}
+@media(max-width:1023px){
+  .partner-admin-page.partner-selected .bb-partner-directory-only{display:none}
+  .partner-admin-page.partner-selected .bb-partner-workspace{margin-top:0!important}
+}
+@media(min-width:1024px){
+  .partner-admin-page .bb-partner-profile-identity .bb-partner-identity-logo{width:96px;height:54px}
+}

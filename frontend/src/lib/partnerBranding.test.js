@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getPartnerGreeting, getPartnerLogoUrl } from "./partnerBranding.js";
+import { getPartnerGreeting, getPartnerLogoUrl, getPartnerReference, hasDistinctPartnerLegalName } from "./partnerBranding.js";
 
 const kolkataDate = (value) => new Date(`${value}+05:30`);
 
@@ -40,4 +40,17 @@ test("generated UrbanWrk codes use the existing logo without matching unrelated 
  const url="https://media.example.test/locations/partner-logos/new.png";
  assert.equal(getPartnerLogoUrl({partnerCode:code,logoUrl:url}),url);
  assert.equal(getPartnerLogoUrl({partnerCode:"URBANWRKOTHER-0123456789ABCDEF0123"}),null);
+});
+
+test("short partner reference is stable for existing partners and new records",()=>{
+ const partner={id:2,partnerCode:"CYBERTOWERS-7BE4EA46057B4751823B",displayName:"CYBER TOWERS"};
+ assert.equal(getPartnerReference(partner),"PRT-0002");
+ assert.equal(getPartnerReference({...partner,displayName:"Renamed"}),"PRT-0002");
+ assert.equal(getPartnerReference({id:12345}),"PRT-12345");
+ assert.equal(getPartnerReference({id:2,partnerReference:"PRT-0002"}),"PRT-0002");
+ assert.equal(getPartnerReference({}),"—");
+});
+test("legal name is only repeated in profile heading when distinct",()=>{
+ assert.equal(hasDistinctPartnerLegalName({displayName:"Cyber Towers",legalName:" CYBER   TOWERS "}),false);
+ assert.equal(hasDistinctPartnerLegalName({displayName:"Cyber Towers",legalName:"Cyber Towers Private Limited"}),true);
 });

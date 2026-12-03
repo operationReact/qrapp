@@ -39,6 +39,15 @@ public class PartnerResponse {
     private String createdBy;
     private String updatedBy;
 
+    /** Stable business-facing reference, independent of the legacy internal code. */
+    public String getPartnerReference() {
+        return formatReference(id);
+    }
+
+    static String formatReference(Long id) {
+        return id == null ? null : String.format(java.util.Locale.ROOT, "PRT-%04d", id);
+    }
+
     public static PartnerResponse from(Partner p) {
         PartnerResponse r = new PartnerResponse();
         r.id = p.getId(); r.partnerCode = p.getPartnerCode(); r.legalName = p.getLegalName();
