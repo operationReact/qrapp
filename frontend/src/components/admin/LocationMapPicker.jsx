@@ -1,34 +1,90 @@
-import { useState } from "react";
-import { MapPin } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { MapPin, Search, LocateFixed, Plus, Minus, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-const project=(lat,lon,z)=>{const n=2**z,r=clamp(lat,-85.05112878,85.05112878)*Math.PI/180;return [(lon+180)/360*n,(1-Math.asinh(Math.tan(r))/Math.PI)/2*n];};
-const unproject=(x,y,z)=>{const n=2**z;return [Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI,((x/n*360+180)%360+360)%360-180];};
-const valid=(lat,lon)=>String(lat??"").trim()!==""&&String(lon??"").trim()!==""&&Number.isFinite(Number(lat))&&Number.isFinite(Number(lon))&&Math.abs(Number(lat))<=90&&Math.abs(Number(lon))<=180;
-export default function LocationMapPicker({latitude,longitude,onChange,disabled}){
-  const selected=valid(latitude,longitude);
+import { Input } from "@/components/ui/input";
+import { apiClient } from "@/services";
+import { clamp, project, unproject, validCoordinates, gpsError, addressFromResult } from "@/lib/locationMap";
+export default function LocationMapPicker({latitude,longitude,onChange,onAddress,disabled}){
+  const selected=validCoordinates(latitude,longitude);
   const [center,setCenter]=useState(()=>selected?[Number(latitude),Number(longitude)]:[22.5,79]);
   const [zoom,setZoom]=useState(selected?16:5);
-  const [loaded,setLoaded]=useState(false);
-  const [error,setError]=useState("");
+  const [query,setQuery]=useState("");
+  const [results,setResults]=useState([]);
+  const [chosen,setChosen]=useState(null);
+  const [searching,setSearching]=useState(false);
+  const [searchError,setSearchError]=useState("");
+  const [gpsMessage,setGpsMessage]=useState("");
+  const [tileError,setTileError]=useState(false);
   const [locating,setLocating]=useState(false);
+  const [moving,setMoving]=useState(false);
+  const alive=useRef(true),request=useRef(null),pointers=useRef(new Map()),gesture=useRef(null),view=useRef(null);
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;request.current?.abort();};},[]);
   const [cx,cy]=project(center[0],center[1],zoom);
-  const n=2**zoom, left=cx-.75,top=cy-.75/1.45;
-  const height=1.5/1.45;
+  const n=2**zoom, left=cx-.75, height=1.5/1.45,top=cy-height/2;
   const tiles=[];
   for(let x=Math.floor(left);x<=Math.floor(left+1.5);x++)for(let y=Math.floor(top);y<=Math.floor(top+height);y++)if(y>=0&&y<n)tiles.push({x,y,wrapped:((x%n)+n)%n});
-  const move=(dx,dy)=>{setError("");setCenter(unproject(cx+dx,clamp(cy+dy,.001,n-.001),zoom));};
-  const pick=e=>{if(disabled||error)return;const r=e.currentTarget.getBoundingClientRect();const x=left+(e.clientX-r.left)/r.width*1.5,y=clamp(top+(e.clientY-r.top)/r.height*height,0,n);const [lat,lon]=unproject(x,y,zoom);onChange(lat.toFixed(7),lon.toFixed(7));};
-  const [mx,my]=selected?project(Number(latitude),Number(longitude),zoom):[NaN,NaN];
-  const markerX=(((mx-cx+n/2)%n+n)%n-n/2+.75)/1.5*100,markerY=(my-top)/height*100;
-  const locate=()=>{if(!navigator.geolocation){setError("Device location is unavailable. Enter coordinates manually.");return;}setLocating(true);setError("");navigator.geolocation.getCurrentPosition(({coords})=>{setLocating(false);setCenter([coords.latitude,coords.longitude]);setZoom(17);onChange(coords.latitude.toFixed(7),coords.longitude.toFixed(7));},()=>{setLocating(false);setError("Location permission denied or unavailable. Select on the map or enter coordinates.");},{enableHighAccuracy:true,timeout:15000,maximumAge:0});};
+  const select=(lat,lon,z=zoom)=>{if(!validCoordinates(lat,lon))return;const p=[Number(lat),Number(lon)];setCenter(p);setZoom(z);setTileError(false);onChange(p[0].toFixed(7),p[1].toFixed(7));};
+  const search=async()=>{
+    const q=query.trim();if(disabled||searching||locating)return;
+    if(q.length<3){setSearchError("Enter at least 3 characters.");return;}
+    const controller=new AbortController();request.current=controller;setSearching(true);setSearchError("");setResults([]);setChosen(null);
+    try{const response=await apiClient.get("/api/admin/location-search",{params:{q},signal:controller.signal,timeout:15000});if(!alive.current)return;
+      const items=Array.isArray(response.data)?response.data.filter(item=>validCoordinates(item.lat,item.lon)):[];setResults(items);if(!items.length)setSearchError("No matching locations. Try the building name with city or PIN code.");
+    }catch(e){if(alive.current&&!controller.signal.aborted)setSearchError(e.response?.status===429?"Search is temporarily rate limited. Try again shortly.":"Location search is unavailable. Try again, use GPS or enter coordinates.");}
+    finally{if(alive.current)setSearching(false);}
+  };
+  const locate=()=>{
+    if(disabled||locating||searching)return;
+    if(!navigator.geolocation){setGpsMessage(gpsError());return;}
+    setLocating(true);setGpsMessage("");setSearchError("");setResults([]);
+    navigator.geolocation.getCurrentPosition(({coords})=>{if(!alive.current)return;setLocating(false);setChosen(null);select(coords.latitude,coords.longitude,17);setGpsMessage("Current location selected"+(Number.isFinite(coords.accuracy)?" · Accuracy ±"+Math.round(coords.accuracy)+" m":"")+". Adjust the pin if needed.");},error=>{if(!alive.current)return;setLocating(false);setGpsMessage(gpsError(error.code));},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+  };
+  const point=e=>({x:e.clientX,y:e.clientY});
+  const metrics=()=>{const p=[...pointers.current.values()];return p.length===1?{x:p[0].x,y:p[0].y,d:0}:{x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2,d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)};};
+  const down=e=>{
+    if(disabled||locating||searching||e.button>0||pointers.current.size>=2)return;
+    e.currentTarget.setPointerCapture(e.pointerId);pointers.current.set(e.pointerId,point(e));
+    const m=metrics(),prev=gesture.current;
+    gesture.current={...m,center:prev?.latestCenter||center,zoom:prev?.latestZoom??zoom,latestCenter:prev?.latestCenter||center,latestZoom:prev?.latestZoom??zoom,dragged:!!prev?.dragged||pointers.current.size===2};
+  };
+  const move=e=>{
+    if(!pointers.current.has(e.pointerId)||!gesture.current)return;
+    pointers.current.set(e.pointerId,point(e));const g=gesture.current,m=metrics(),r=e.currentTarget.getBoundingClientRect();
+    if(!g.dragged&&Math.hypot(m.x-g.x,m.y-g.y)<5)return;
+    g.dragged=true;setMoving(true);
+    const nextZoom=g.d&&m.d?clamp(g.zoom+Math.round(Math.log2(m.d/g.d)),3,19):g.zoom;
+    const [x,y]=project(g.center[0],g.center[1],nextZoom);
+    const p=unproject(x-(m.x-g.x)/r.width*1.5,y-(m.y-g.y)/r.height*height,nextZoom);
+    g.latestCenter=p;g.latestZoom=nextZoom;setCenter(p);setZoom(nextZoom);
+  };
+  const finish=(e,cancelled=false)=>{
+    if(!pointers.current.has(e.pointerId))return;
+    const g=gesture.current;pointers.current.delete(e.pointerId);
+    if(pointers.current.size){const m=metrics();gesture.current={...m,center:g.latestCenter,zoom:g.latestZoom,latestCenter:g.latestCenter,latestZoom:g.latestZoom,dragged:true};return;}
+    gesture.current=null;setMoving(false);
+    if(cancelled||disabled||!g)return;
+    if(g.dragged){setChosen(null);select(...g.latestCenter,g.latestZoom);}
+    else if(!tileError){const r=e.currentTarget.getBoundingClientRect();setChosen(null);select(...unproject(left+(e.clientX-r.left)/r.width*1.5,top+(e.clientY-r.top)/r.height*height,zoom));}
+  };
+  const zoomBy=amount=>{setTileError(false);setZoom(z=>clamp(z+amount,3,19));};
+  const busy=disabled||locating||searching;
   return <div className="bb-location-map">
-    <p className="bb-settings-note">Select the food court entrance. Zoom in before choosing a point, or enter coordinates manually.</p>
-    <div className="bb-location-map-controls"><Button type="button" variant="outline" disabled={disabled||locating} onClick={locate}>{locating?"Locating…":"Use current location"}</Button>{!loaded&&<Button type="button" variant="outline" disabled={disabled} onClick={()=>{setError("");setLoaded(true);}}>Open map</Button>}</div>
-    {loaded&&<><div className="bb-location-map-controls">{[["−",()=>setZoom(z=>Math.max(3,z-1)),zoom<=3],["+",()=>setZoom(z=>Math.min(19,z+1)),zoom>=19],["←",()=>move(-.6,0)],["↑",()=>move(0,-.45)],["↓",()=>move(0,.45)],["→",()=>move(.6,0)]].map(([label,fn,limit])=><button type="button" key={label} disabled={disabled||limit} onClick={()=>{setError("");fn();}} aria-label={({ "−":"Zoom out","+":"Zoom in","←":"Pan west","↑":"Pan north","↓":"Pan south","→":"Pan east"})[label]}>{label}</button>)}<button type="button" disabled={disabled||!selected} onClick={()=>{setCenter([Number(latitude),Number(longitude)]);setZoom(16);setError("");}}>Center pin</button></div>
-      <div className="bb-location-map-view" onClick={pick} aria-label="Map selection; manual coordinate fields are available below">{tiles.map(tile=><img key={zoom+"/"+tile.x+"/"+tile.y} src={"https://tile.openstreetmap.org/"+zoom+"/"+tile.wrapped+"/"+tile.y+".png"} style={{left:(tile.x-left)/1.5*100+"%",top:(tile.y-top)/height*100+"%"}} alt="" draggable={false} referrerPolicy="strict-origin-when-cross-origin" onError={()=>setError("Map tiles unavailable. Use manual coordinates or try another zoom level.")}/>)}{selected&&markerX>=0&&markerX<=100&&markerY>=0&&markerY<=100&&<MapPin className="bb-location-map-marker" size={25} style={{left:markerX+"%",top:markerY+"%"}}/>}</div>
-      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></>}
-    {error&&<p role="status" className="bb-partner-field-error">{error}</p>}
-    {selected&&<p className="bb-settings-note">Selected: {Number(latitude).toFixed(6)}, {Number(longitude).toFixed(6)}</p>}
+    <div className="bb-map-search"><Input aria-label="Search building, area or address" placeholder="Search building, area or address" value={query} disabled={busy} maxLength={200} onChange={e=>{setQuery(e.target.value);setResults([]);setSearchError("");}} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();search();}}}/><Button type="button" className="cc-primary-action" disabled={busy||query.trim().length<3} aria-label="Search location" onClick={search}>{searching?<Loader2 size={18} className="animate-spin"/>:<Search size={18}/>}</Button></div>
+    {searchError&&<p role="status" className="bb-partner-field-error">{searchError}</p>}
+    {results.length>0&&<div className="bb-map-results" aria-label="Search results">{results.map((item,i)=><button key={item.place_id||i} type="button" disabled={busy} onClick={()=>{setChosen(item);setResults([]);setGpsMessage("");select(item.lat,item.lon,17);}}><MapPin size={17}/><span>{item.display_name}</span></button>)}</div>}
+    <p className="bb-settings-note">Drag the map or tap to position the pin. Pinch or use + / − to zoom.</p>
+    <div className="bb-map-frame">
+      <div ref={view} className="bb-location-map-view bb-map-gesture" onPointerDown={down} onPointerMove={move} onPointerUp={finish} onPointerCancel={e=>finish(e,true)} aria-label="Map. Use search, GPS, or advanced coordinates as keyboard alternatives.">
+        {tiles.map(tile=><img key={zoom+"/"+tile.x+"/"+tile.y} src={"https://tile.openstreetmap.org/"+zoom+"/"+tile.wrapped+"/"+tile.y+".png"} style={{left:(tile.x-left)/1.5*100+"%",top:(tile.y-top)/height*100+"%"}} alt="" draggable={false} referrerPolicy="strict-origin-when-cross-origin" onError={()=>setTileError(true)}/>)}
+        {(selected||moving)&&<MapPin className="bb-location-map-marker" size={30} style={{left:"50%",top:"50%"}}/>}
+      </div>
+      <div className="bb-map-zoom"><button type="button" aria-label="Zoom in" disabled={busy||zoom>=19} onClick={()=>zoomBy(1)}><Plus size={19}/></button><button type="button" aria-label="Zoom out" disabled={busy||zoom<=3} onClick={()=>zoomBy(-1)}><Minus size={19}/></button></div>
+      <button type="button" className="bb-map-gps" aria-label="Use current location" title="Use current location" disabled={busy} onClick={locate}>{locating?<Loader2 className="animate-spin" size={21}/>:<LocateFixed size={21}/>}</button>
+      <a className="bb-map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>
+    </div>
+    {tileError&&<p role="status" className="bb-partner-field-error">Map tiles are unavailable. Search, GPS and manual coordinates still work.</p>}
+    {gpsMessage&&<p role="status" className="bb-map-gps-message">{gpsMessage}</p>}
+    <div className="bb-map-selection"><MapPin size={18}/><div><strong>{chosen?.display_name|| (selected?"Location selected":"No location selected")}</strong><p>{selected?Number(latitude).toFixed(6)+", "+Number(longitude).toFixed(6):"Search, tap the map or use GPS."}</p></div></div>
+    {chosen&&<Button type="button" variant="outline" disabled={busy} onClick={()=>onAddress?.(addressFromResult(chosen))}>Use search result address</Button>}
   </div>;
 }

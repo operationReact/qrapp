@@ -14,6 +14,7 @@ on:
       - 'backend/src/main/java/com/broandbro/qrapp/service/UserService.java'
       - 'backend/src/main/java/com/broandbro/qrapp/dto/UserResponse.java'
       - 'backend/src/main/java/com/broandbro/qrapp/controller/SuperAdminLocationController.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/controller/AdminLocationSearchController.java'
       - 'backend/src/main/java/com/broandbro/qrapp/service/LocationCodeService.java'
       - 'backend/src/test/java/com/broandbro/qrapp/service/LocationCodeServiceTest.java'
       - 'backend/src/test/java/com/broandbro/qrapp/controller/SuperAdminLocationControllerTest.java'

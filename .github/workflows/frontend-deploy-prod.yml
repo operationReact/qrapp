@@ -20,6 +20,9 @@ on:
       - "frontend/src/styles/admin-sidebar-compact.css"
       - "frontend/src/lib/adminNavigation.js"
       - "frontend/src/components/admin/ControlCenter.jsx"
+      - "frontend/src/components/admin/LocationMapPicker.jsx"
+      - "frontend/src/lib/locationMap.js"
+      - "frontend/src/lib/locationMap.test.js"
       - "frontend/src/styles/control-center-compact.css"
       - "frontend/src/routes/admin.jsx"
       - "frontend/src/routes/admin/control-center/invoice-management.jsx"
@@ -75,6 +78,10 @@ jobs:
       - name: Install locked dependencies (reproducible)
         working-directory: frontend
         run: npm ci --no-audit --no-fund
+
+      - name: Test location map helpers
+        working-directory: frontend
+        run: node --test src/lib/locationMap.test.js
 
       - name: Build Vite app
         working-directory: frontend

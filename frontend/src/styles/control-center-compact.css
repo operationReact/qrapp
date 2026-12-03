@@ -268,3 +268,29 @@
 .bb-location-map-controls{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
 .bb-location-map-controls button{border:1px solid #e6dfda;border-radius:6px;min-width:36px;min-height:36px;background:#fff;padding:4px;color:#292422}
 .bb-location-map a{color:#645e59;text-decoration:underline}
+
+.bb-location-map{gap:8px}
+.bb-map-search{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px}
+.bb-map-search input{height:44px;min-width:0;font-size:16px;border-radius:8px}
+.bb-map-search button{height:44px;padding:0;min-width:44px}
+.bb-map-results{display:grid;max-height:150px;overflow:auto;border:1px solid #e6dfda;border-radius:8px}
+.bb-map-results button{display:flex;align-items:center;gap:7px;text-align:left;padding:9px;border-bottom:1px solid #ece7e2;font-size:12px;line-height:1.4}
+.bb-map-results svg,.bb-map-selection svg{color:#b42338;flex:none}
+.bb-map-results button:last-child{border-bottom:0}
+.bb-map-frame{position:relative;min-width:0}
+.bb-map-gesture{touch-action:none;cursor:grab}
+.bb-map-gesture:active{cursor:grabbing}
+.bb-map-zoom,.bb-map-gps{position:absolute;right:9px;display:grid;background:white;border:1px solid #ded8d1;border-radius:9px;box-shadow:0 2px 6px #29242222;overflow:hidden;color:#292422}
+.bb-map-zoom{top:9px}
+.bb-map-zoom button,.bb-map-gps{width:44px;height:44px;display:grid;place-items:center}
+.bb-map-zoom button+button{border-top:1px solid #ece7e2}
+.bb-map-gps{bottom:23px;color:#b42338}
+.bb-map-zoom button:disabled,.bb-map-gps:disabled{opacity:.55}
+.bb-map-frame .bb-map-attribution{position:absolute;bottom:2px;left:3px;font-size:9px;line-height:1.4;background:#fffffff0;padding:1px 3px;border-radius:3px}
+.bb-map-selection{display:flex;align-items:flex-start;gap:7px;padding:7px 0;font-size:12px}
+.bb-map-selection div{min-width:0}
+.bb-map-selection p{color:#645e59;margin:3px 0 0;font-variant-numeric:tabular-nums}
+.bb-map-gps-message{font-size:12px;line-height:1.45;background:#faf5ed;border:1px solid #e6dfda;border-radius:8px;padding:8px;color:#514239}
+.bb-location-advanced{border-top:1px solid #ece7e2;padding:6px 0}
+.bb-location-advanced summary{font-size:13px;color:#645e59;cursor:pointer;min-height:32px}
+.bb-location-advanced[open] summary{margin-bottom:6px}

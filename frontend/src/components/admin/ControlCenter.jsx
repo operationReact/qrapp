@@ -582,9 +582,9 @@ function LocationDialog({ open, onOpenChange, initial, partners = [], partnersRe
             <label className="bb-invoice-field bb-invoice-wide"><span>State / UT *</span><select disabled={pending} value={form.stateUt} onChange={e=>change("stateUt",e.target.value)}><option value="">Select State / UT</option>{INDIA_STATES_AND_UTS.map(state=><option key={state} value={state}>{state}</option>)}</select></label>
             {field("pinCode","PIN code *",false,{inputMode:"numeric",maxLength:6,onChange:e=>change("pinCode",e.target.value.replace(/\D/g,"").slice(0,6))})}{field("country","Country",false,{readOnly:true})}
           </div>}
-          {tab==="Map"&&<><LocationMapPicker latitude={form.latitude} longitude={form.longitude} onChange={setCoords} disabled={pending}/>
-            <div className="bb-invoice-grid">{field("latitude","Latitude (optional)",false,{inputMode:"decimal"})}{field("longitude","Longitude (optional)",false,{inputMode:"decimal"})}</div>
-            <button type="button" className="bb-invoice-back" disabled={pending} onClick={()=>setCoords("","")}>Clear coordinates</button>
+          {tab==="Map"&&<><LocationMapPicker latitude={form.latitude} longitude={form.longitude} onChange={setCoords} disabled={pending} onAddress={address=>{setForm(current=>({...current,...Object.fromEntries(Object.entries(address).filter(([key,value])=>value && (key!=="stateUt"||INDIA_STATES_AND_UTS.includes(value))))}));setTab("Address");}}/>
+            <details className="bb-location-advanced"><summary>Advanced coordinates</summary><div className="bb-invoice-grid">{field("latitude","Latitude (optional)",false,{inputMode:"decimal"})}{field("longitude","Longitude (optional)",false,{inputMode:"decimal"})}</div>
+            <button type="button" className="bb-invoice-back" disabled={pending} onClick={()=>setCoords("","")}>Clear coordinates</button></details>
             <p className="bb-settings-note">Both coordinates are optional. Without them, this location will not appear in Nearby.</p>
           </>}
         </div>
