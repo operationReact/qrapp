@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { ArrowRight, Bell, Building2, Check, ChevronDown, Eye, EyeOff, FileText, Filter, Handshake, IndianRupee, KeyRound, MapPin, Menu, MoreHorizontal, MoreVertical, Plus, Search, ShieldCheck, UserRound, Wallet } from "lucide-react";
+import { ArrowRight, Bell, Building2, CalendarDays, Check, ChevronDown, Eye, EyeOff, FileText, Filter, Handshake, Heart, IndianRupee, KeyRound, MapPin, Menu, MoreHorizontal, MoreVertical, Plus, Search, ShieldCheck, Truck, UserRound, Users, Wallet } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -185,13 +185,12 @@ function Shell({ title, description, children, showLocationContext = true }) {
 
 function ErrorState({ error }) { return error ? <p className="rounded-[10px] border border-[var(--cc-error)]/20 bg-[var(--cc-error-bg)] p-4 text-sm text-[var(--cc-error)]">Unable to load this data. {error.message}</p> : null; }
 
-const managementIcons = { users: UserRound, locations: MapPin, customerCompanies: Building2, vendors: Building2, access: ShieldCheck, payments: IndianRupee, partyOrders: Bell, hallOfHappiness: Check, partners: Handshake, wallet: Wallet, invoices: FileText };
-function ManagementCard({ to, title, count, description, theme }) {
+const managementIcons = { users: Users, locations: MapPin, customerCompanies: Building2, vendors: Truck, access: ShieldCheck, payments: IndianRupee, partyOrders: CalendarDays, hallOfHappiness: Heart, partners: Handshake, wallet: Wallet, invoices: FileText };
+function ManagementCard({ to, title, count, description, theme, wide = false }) {
   const Icon = managementIcons[theme] || Wallet;
-  return <Link to={to} className="management-card cc-metric">
+  return <Link to={to} className={`management-card cc-metric${wide ? " cc-metric-wide" : ""}`}>
     <div className="cc-metric-top"><span className="cc-metric-icon"><Icon size={19} strokeWidth={1.8} aria-hidden="true" /></span>{count == null ? <ArrowRight size={16} aria-hidden="true" style={{color:"var(--cc-muted-text)"}} /> : <span className={typeof count === "string" ? "cc-metric-status" : "cc-metric-count"}>{count}</span>}</div>
-    <p className="cc-metric-title">{title}</p>
-    <p className="cc-metric-description">{description}</p>
+    <div className="cc-metric-copy"><p className="cc-metric-title">{title}</p>{description && <p className="cc-metric-description">{description}</p>}</div>
   </Link>;
 }
 
@@ -213,46 +212,51 @@ export function ControlCenterOverview() {
 
   const groups = [
     {
-      label: "Organization",
+      key: "organization", label: "Organization",
       cards: [
-        { to: "/admin/control-center/users", title: "Users", count: users.length, theme: "users", description: "Manage accounts" },
-        { to: "/admin/control-center/locations", title: "Locations", count: locations.length, theme: "locations", description: "Operating locations" },
-        { to: "/admin/control-center/customer-companies", title: "Customer Companies", count: companies.length, theme: "customerCompanies", description: "Company assignments" },
-        { to: "/admin/partners", title: "Partner Management", count: Array.isArray(overviewPartners) ? overviewPartners.length : undefined, theme: "partners", description: "Workplace partners" },
-        { to: "/admin/vendors", title: "Vendors", count: vendors.length, theme: "vendors", description: "Vendors and costs" },
+        { to: "/admin/control-center/users", title: "Users", count: usersError ? undefined : users.length, theme: "users" },
+        { to: "/admin/control-center/locations", title: "Locations", count: locationsError ? undefined : locations.length, theme: "locations" },
+        { to: "/admin/control-center/customer-companies", title: "Customer Companies", count: companiesError ? undefined : companies.length, theme: "customerCompanies" },
+        { to: "/admin/partners", title: "Partners", count: !partnersError && Array.isArray(overviewPartners) ? overviewPartners.length : undefined, theme: "partners" },
       ],
     },
     {
-      label: "Security & Configuration",
+      key: "finance", label: "Finance & Procurement",
       cards: [
-        { to: "/admin/control-center/access", title: "Access", count: "Configured", theme: "access", description: "Manage roles" },
-        { to: "/admin/control-center/payments", title: "Payment Management", count: enabledPayments, theme: "payments", description: "Payment methods" },
-        { to: "/admin/control-center/wallet", title: "Wallet Management", theme: "wallet", description: "Wallet settings" },
-        { to: "/admin/control-center/invoice-management", title: "Invoice Management", theme: "invoices", description: "Invoice configuration" },
+        { to: "/admin/vendors", title: "Vendors", count: vendorsError ? undefined : vendors.length, theme: "vendors" },
+        { to: "/admin/control-center/payments", title: "Payments", count: paymentError || !paymentConfig ? undefined : enabledPayments, theme: "payments", description: "Enabled methods" },
+        { to: "/admin/control-center/wallet", title: "Wallets", theme: "wallet" },
+        { to: "/admin/control-center/invoice-management", title: "Invoices", theme: "invoices" },
       ],
     },
     {
-      label: "Operations",
+      key: "operations", label: "Operations",
       cards: [
-        { to: "/admin/party-orders", title: "Party Orders", count: partyOrders.filter((order) => !["COMPLETED", "CANCELLED"].includes(order.status)).length, theme: "partyOrders", description: "Review event orders" },
-        { to: "/admin/hall-of-happiness", title: "Hall of Happiness", count: pendingHall, theme: "hallOfHappiness", description: pendingHall ? "Pending review" : "No pending reviews" },
+        { to: "/admin/party-orders", title: "Party Orders", count: partyOrdersError ? undefined : partyOrders.filter((order) => !["COMPLETED", "CANCELLED"].includes(order.status)).length, theme: "partyOrders", description: "Open orders" },
+        { to: "/admin/hall-of-happiness", title: "Hall of Happiness", count: hallError || !hallData ? undefined : pendingHall, theme: "hallOfHappiness", description: "Pending reviews" },
+      ],
+    },
+    {
+      key: "security", label: "Security & Access",
+      cards: [
+        { to: "/admin/control-center/access", title: "Access Management", theme: "access", description: "Roles and permissions", wide: true },
       ],
     },
   ];
 
   const errors = [usersError, locationsError, companiesError, vendorsError, partnersError, partyOrdersError, hallError, paymentError].filter(Boolean);
 
-  return <Shell title="Control Center" description="Manage your Bro & Bro operations." showLocationContext={false}>
+  return <Shell title="Control Center" showLocationContext={false}>
    {errors.length > 0 && (
      <div className="rounded-[10px] border border-[var(--cc-error)]/20 bg-[var(--cc-error-bg)] p-4 text-sm text-[var(--cc-error)]">
        ⚠️ Some dashboard data failed to load. Please refresh the page if counts are missing.
      </div>
    )}
-   <div className="control-center-overview space-y-6">
+   <div className="control-center-overview cc-overview-balanced">
      {groups.map((group) => (
-       <section key={group.label} className="control-center-group space-y-2.5" aria-labelledby={`control-center-${group.label}`}>
-           <h3 id={`control-center-${group.label}`} className="text-[10px] font-bold leading-[14px] uppercase tracking-[0.08em] text-[var(--cc-muted-text)]">{group.label}</h3>
-           <div className={`grid grid-cols-2 gap-2.5 ${group.label === "Organization" ? "lg:grid-cols-4" : "lg:grid-cols-2 xl:grid-cols-4"}`}>
+       <section key={group.key} className="control-center-group" data-cc-category={group.key} aria-labelledby={`control-center-${group.key}`}>
+           <h3 id={`control-center-${group.key}`}>{group.label}</h3>
+           <div className="cc-overview-grid">
            {group.cards.map((card) => <ManagementCard key={card.to} {...card} />)}
          </div>
        </section>
