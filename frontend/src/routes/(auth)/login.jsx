@@ -15,7 +15,7 @@ import {
   FieldContent,
   FieldLabel,
 } from "@/components/ui/field";
-import { CaretLeftIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
+import { WhatsappLogoIcon } from "@phosphor-icons/react";
 import { ArrowRight, ArrowLeft, Building2, Store, Truck, UtensilsCrossed, BookOpen, Clock3, CheckCircle2 } from "lucide-react";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
