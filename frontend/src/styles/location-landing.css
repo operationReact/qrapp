@@ -1449,3 +1449,16 @@
   .loc-landing .loc-features { grid-template-columns: repeat(4,minmax(0,1fr)); padding: 14px; }
   .loc-landing .loc-feature + .loc-feature { border: 0; }
 }
+
+
+/* The public location landing has no bottom tab bar. Keep all footer links and
+   FSSAI information while removing the reserved navigation gap on this page only. */
+body:has(.loc-landing) .loc-landing-footer-mobile footer { padding-bottom: env(safe-area-inset-bottom, 0px); }
+body:has(.loc-landing) .loc-landing-footer-mobile footer > div { padding: 14px 16px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer > div > section:first-child > div { gap: 8px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer > div > section:first-child img { width: 36px; height: 36px; object-fit: contain; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer > div > section:first-child > p { max-width: none; margin-top: 6px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer > div > section[aria-label="Contact information"] { margin-top: 10px; padding-block: 8px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer nav { margin-top: 4px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer section[aria-label="Food safety trust information"] { margin-top: 8px; padding: 8px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer > div > div:last-child { margin-top: 10px; padding-top: 8px; }
