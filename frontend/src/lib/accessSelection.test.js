@@ -15,13 +15,13 @@ test("access picker retains all three portal actions and customer priority",()=>
 });
 test("access screen uses a single dedicated food composition, not circular banner crops",()=>{
  assert.match(view,/<h1 id="bb-access-title">/);
- assert.match(view,/<img src="\/access-food.webp" alt=""/);
+ assert.match(view,/<img src="\/access-food-refined.webp" alt=""/);
  assert.doesNotMatch(view,/bb-access-food|login-banner/);
  assert.doesNotMatch(accessCss,/bb-access-food|login-banner|bb-access-art-arch/);
- const asset=readFileSync(new URL("../../public/access-food.webp",import.meta.url));
- assert.equal(asset.length,5788);
+ const asset=readFileSync(new URL("../../public/access-food-refined.webp",import.meta.url));
+ assert.equal(asset.length,9382);
  assert.equal(asset.subarray(0,4).toString(),"RIFF");
- assert.equal(createHash("sha1").update("blob "+asset.length+"\0").update(asset).digest("hex"),"bdf8fd45b03f55d145ca7c8945354c1156c3c53f");
+ assert.equal(createHash("sha1").update("blob "+asset.length+"\0").update(asset).digest("hex"),"cbea9fc7c9683f4cf6a4ba494d5e4745fcbfc780");
  assert.match(accessCss,/\.bb-access-hero\{display:grid;grid-template-columns:minmax\(0,1\.27fr\) minmax\(0,1fr\)/);
  assert.doesNotMatch(accessCss,/\.bb-access-art\{[^}]*position:absolute/);
  assert.match(accessCss,/prefers-reduced-motion:reduce/);
@@ -38,9 +38,14 @@ test("access picker displays the requested login labels",()=>{
 test("primary customer card uses a quiet surface and confines bright brand red to its action",()=>{
  const card=accessCss.match(/\.bb-access-customer\{([^}]+)\}/)[1];
  const arrow=accessCss.match(/\.bb-access-arrow\{([^}]+)\}/)[1];
- assert.match(card,/background:linear-gradient\(115deg,#fffdfb/);
+ assert.match(card,/background:#fff;/);
  assert.match(card,/color:var\(--bb-ink\)/);
  assert.doesNotMatch(card,/background:#fb2c37|#861c30|#791b2c/);
- assert.match(arrow,/background:#fb2c37;color:#fff/);
+ assert.match(arrow,/background:#fff;color:var\(--bb-brand-red\)/);
+ assert.match(accessCss,/\.bb-access-customer::before\{[^}]*background:#fb2c37/);
+ assert.match(view,/<BookOpen size=/);
+ assert.match(view,/<Clock3 size=/);
+ assert.match(view,/<CheckCircle2 size=/);
+ assert.match(accessCss,/aspect-ratio:320\/440/);
  assert.match(view,/<strong>Customer Login<\/strong>/);
 });

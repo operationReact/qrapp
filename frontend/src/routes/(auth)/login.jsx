@@ -16,7 +16,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { CaretLeftIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
-import { ArrowRight, Building2, Store, UtensilsCrossed } from "lucide-react";
+import { ArrowRight, Building2, Store, UtensilsCrossed, BookOpen, Clock3, CheckCircle2 } from "lucide-react";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   InputGroup,
@@ -184,17 +184,19 @@ export const Route = createFileRoute("/(auth)/login")({
                 <p className="bb-access-kicker">Your everyday food court</p>
                 <h1 id="bb-access-title">Good food.<span>Better workdays.</span></h1>
                 <p className="bb-access-description">Your favourite meals, right at your workplace.</p>
-                <div className="bb-access-benefits" aria-label="Explore menus, order ahead and skip the queue">
-                  <span>Explore</span><i aria-hidden="true"/><span>Order ahead</span><i aria-hidden="true"/><span>Enjoy</span>
-                </div>
-              </div>
+               </div>
               <div className="bb-access-art" aria-hidden="true">
-                <img src="/access-food.webp" alt="" width="220" height="278" fetchPriority="high" decoding="async" />
+                <img src="/access-food-refined.webp" alt="" width="320" height="440" fetchPriority="high" decoding="async" />
               </div>
             </section>
+            <div className="bb-access-benefits" aria-label="Explore menus, order ahead and enjoy">
+              <span><BookOpen size={17} strokeWidth={1.7} aria-hidden="true"/> Explore menus</span>
+              <span><Clock3 size={17} strokeWidth={1.7} aria-hidden="true"/> Order ahead</span>
+              <span><CheckCircle2 size={17} strokeWidth={1.7} aria-hidden="true"/> Enjoy</span>
+            </div>
             <section className="bb-access-actions" aria-label="Choose account type">
               <button type="button" onClick={() => choosePortal("customer")} className="bb-access-customer">
-                <span className="bb-access-customer-icon"><UtensilsCrossed size={24} strokeWidth={1.7} aria-hidden="true"/></span>
+                <span className="bb-access-customer-icon"><UtensilsCrossed size={23} strokeWidth={1.7} aria-hidden="true"/></span>
                 <span className="bb-access-customer-copy"><strong>Customer Login</strong><small>Explore menus and order food</small></span>
                 <span className="bb-access-arrow"><ArrowRight size={21} aria-hidden="true"/></span>
               </button>
