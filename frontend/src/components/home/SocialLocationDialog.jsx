@@ -3,9 +3,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { useAuth } from "@/context/AuthContext";
 import { useLocation } from "@/context/LocationContext";
 import { clearPendingGoogleLink, confirmSocialLocation } from "@/lib/pendingGoogleLink";
-import { nearbyRows, formatDistance } from "@/lib/locationDiscovery";
-import { MapPin, LocateFixed, Check, ShieldCheck, ArrowRight, Store, Search, X } from "lucide-react";
-import { matchesLocationQuery } from "@/lib/locationDiscovery";
+import { nearbyRows, formatDistance, matchesLocationQuery } from "@/lib/locationDiscovery";
+import { LocateFixed, Check, ShieldCheck, ArrowRight, Store, Search, X } from "lucide-react";
 import "../../styles/social-location-dialog.css";
 
 export default function SocialLocationDialog({ onSelect }) {
