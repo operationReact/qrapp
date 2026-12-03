@@ -1,10 +1,13 @@
 import { Link } from "@tanstack/react-router";
+import { getPendingGoogleLink } from "@/lib/pendingGoogleLink";
 import { MapPinIcon, ArrowRightIcon } from "@phosphor-icons/react";
 import "../../styles/guest-order-notice.css";
 import "../../styles/home-desktop-align.css";
 
 export default function GuestOrderNotice({ locationId, locationName }) {
   const name = locationName || "this food court";
+  const social = getPendingGoogleLink();
+  if (social) return <div className="home-desktop-align px-3 py-2 text-sm text-emerald-800 bg-emerald-50 rounded-lg">{social.provider || "Google"} confirmed. Browse the menu; verify your WhatsApp number at your first checkout.</div>;
 
   return (
     <section className="guest-notice home-desktop-align" aria-label="Sign in to place your order">

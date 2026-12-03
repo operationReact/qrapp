@@ -47,7 +47,8 @@ export const Route = createFileRoute("/(auth)/login")({
     const existingAccountLinkPhone = location.state?.socialLinkPhone;
     useEffect(() => {
       if (!googleLink || existingAccountLinkPhone) return;
-      navigate({ to: "/register", replace: true, state: from ? { from } : undefined });
+      navigate({ to: from === "/cart" ? "/register" : "/", replace: true,
+        state: from === "/cart" ? { from: "/cart" } : undefined });
     }, [googleLink, existingAccountLinkPhone, navigate, from]);
     const [linkWarning, setLinkWarning] = useState(null);
     const [googleAvailable, setGoogleAvailable] = useState(false);
@@ -143,12 +144,11 @@ export const Route = createFileRoute("/(auth)/login")({
     const handleSocialResult = (provider, result) => {
       if (result.status === "signed_in") completeLogin(result.session);
       else if (result.status === "mobile_verification_required") {
-        // A new provider identity is not an app session yet. Start account creation
-        // so the customer selects a workplace and verifies their WhatsApp number
-        // once before we create/link the account and issue the session.
+        // Browse and build a cart without issuing a full customer session.
         rememberGoogleLink({ ticket: result.ticket, name: result.name, provider });
         setLoginError(null);
-        navigate({ to: "/register", state: from ? { from } : undefined });
+        navigate({ to: from === "/cart" ? "/register" : "/", replace: true,
+          state: from === "/cart" ? { from: "/cart" } : undefined });
       }
     };
 

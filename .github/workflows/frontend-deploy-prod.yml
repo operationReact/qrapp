@@ -13,6 +13,11 @@ on:
     branches: [main]
     paths:
       - "frontend/src/routes/(auth)/login.jsx"
+      - "frontend/src/routes/cart.jsx"
+      - "frontend/src/components/home/GuestOrderNotice.jsx"
+      - "frontend/src/context/LocationContext.jsx"
+      - "frontend/src/lib/pendingGoogleLink.js"
+      - "frontend/src/lib/progressiveOnboarding.test.js"
       - "frontend/src/lib/portalLoginErrors.js"
       - "frontend/src/lib/portalLoginErrors.test.js"
       - "frontend/src/services/index.js"
@@ -96,7 +101,7 @@ jobs:
 
       - name: Test location map helpers
         working-directory: frontend
-        run: node --test src/lib/locationMap.test.js src/lib/partnerBranding.test.js src/lib/partnerReports.test.js src/lib/partnerFinance.test.js src/lib/partnerNotifications.test.js src/lib/partnerShellLogoStructure.test.js src/lib/portalLoginErrors.test.js
+        run: node --test src/lib/locationMap.test.js src/lib/partnerBranding.test.js src/lib/partnerReports.test.js src/lib/partnerFinance.test.js src/lib/partnerNotifications.test.js src/lib/partnerShellLogoStructure.test.js src/lib/portalLoginErrors.test.js src/lib/authRegistrationFlow.test.js src/lib/progressiveOnboarding.test.js
 
       - name: Build Vite app
         working-directory: frontend

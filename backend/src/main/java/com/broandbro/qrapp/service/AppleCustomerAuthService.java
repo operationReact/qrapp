@@ -46,7 +46,7 @@ public class AppleCustomerAuthService {
     private final Cache<String, Boolean> nonces = Caffeine.newBuilder().maximumSize(10000)
             .expireAfterWrite(Duration.ofMinutes(5)).build();
     private final Cache<String, String> tickets = Caffeine.newBuilder().maximumSize(10000)
-            .expireAfterWrite(Duration.ofMinutes(15)).build();
+            .expireAfterWrite(Duration.ofMinutes(60)).build();
 
     public AppleCustomerAuthService(@Value("${app.apple.client-ids:}") String clientIdsCsv,
                                     @Value("${app.apple.redirect-uri:}") String redirectUri,

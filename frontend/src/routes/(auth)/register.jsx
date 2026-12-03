@@ -24,6 +24,7 @@ import {
   useComboboxAnchor,
 } from "@/components/ui/combobox";
 import { useAuth } from "@/context/AuthContext";
+import { useLocation as useFoodCourt } from "@/context/LocationContext";
 import { extractApiError } from "@/lib/apiError";
 import { getSafeRedirect } from "@/lib/safeRedirect";
 import { SPECIAL_DAY_TYPES } from "@/content/specialDayOptions";
@@ -36,6 +37,7 @@ export const Route = createFileRoute("/(auth)/register")({
   component: function Register() {
     const navigate = useNavigate();
     const { setUser } = useAuth();
+    const { activeLocationId, setActiveLocation } = useFoodCourt();
     const search = useSearch({ strict: false });
     const location = useLocation();
     const from = getSafeRedirect(location.state?.from);
@@ -54,7 +56,7 @@ export const Route = createFileRoute("/(auth)/register")({
     const [specialDayCustomLabel, setSpecialDayCustomLabel] = useState("");
     const [password, setPassword] = useState("");
     const [defaultLocationId, setDefaultLocationId] = useState(() =>
-      search?.location ? String(search.location) : "",
+      search?.location ? String(search.location) : String(activeLocationId ?? ""),
     );
     const [customerCompanyId, setCustomerCompanyId] = useState("");
     const [termsAccepted, setTermsAccepted] = useState(false);
@@ -102,11 +104,17 @@ export const Route = createFileRoute("/(auth)/register")({
       },
       onError: (err) => {
         const code = err?.response?.data?.message ?? err?.response?.data;
-        const message = code === "invalid_phone_number"
-          ? "Enter a valid WhatsApp Number."
-          : code === "phone_taken"
-            ? "This WhatsApp number already has an account."
-            : extractApiError(err, "Failed to send WhatsApp OTP");
+        const messages = {
+          invalid_phone_number: "Enter a valid WhatsApp number.",
+          phone_taken: "This number already has an account. Verify it to link your social sign-in.",
+          google_link_expired: "Your sign-in has expired. Sign in again to continue. Your cart is saved.",
+          apple_link_expired: "Your sign-in has expired. Sign in again to continue. Your cart is saved.",
+          too_many_requests: "Too many verification attempts. Please try again later.",
+          resend_cooldown: "Please wait before requesting another code.",
+          customer_company_required: "Choose your company.",
+          "OTP delivery unavailable": "WhatsApp verification is temporarily unavailable. Your cart is saved. Try again."
+        };
+        const message = messages[code] || extractApiError(err, "Unable to send verification code. Please try again.");
         setPhoneTaken(code === "phone_taken");
         setError(message);
       },
@@ -131,6 +139,7 @@ export const Route = createFileRoute("/(auth)/register")({
       const selected = locationsQuery.data?.find((item) => String(item.id) === String(defaultLocationId));
       if (selected) {
         localStorage.setItem("active-location", JSON.stringify({ ...selected, selectedByUser: true }));
+        setActiveLocation(selected);
       }
       if (from) window.location.assign(from);
       else navigate({ to: "/" });
@@ -179,6 +188,40 @@ export const Route = createFileRoute("/(auth)/register")({
     const selectedCompanyName = companiesQuery.data?.find(
       (company) => String(company.id) === customerCompanyId,
     )?.name || "";
+
+    if (googleLink) return (
+      <main className="mx-auto w-full max-w-lg min-w-0 px-4 py-5 sm:py-10">
+        <Link to={from || "/"} className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-[#ad233b]"><CaretLeftIcon/> Back {from === "/cart" ? "to checkout" : "to menu"}</Link>
+        <section className="space-y-4 rounded-2xl border border-[#e6dfda] bg-card p-4 sm:p-6">
+          <div className="flex items-center gap-3"><img src="/bro-logo.png" alt="Bro & Bro" className="h-9 w-10 object-contain"/><div><h1 className="text-xl font-bold">Complete your profile</h1><p className="text-sm text-muted-foreground">One-time setup for your first order.</p></div></div>
+          {!linkWarning && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{googleLink.provider || "Google"} account confirmed</p>}
+          {error && <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}
+            {phoneTaken && <div className="mt-2"><Link to="/login" state={{ from: from || "/cart", socialLinkPhone: phone }} className="font-semibold underline">Verify existing account</Link></div>}
+            {/expired/i.test(error) && <div className="mt-2"><Link to="/login" state={{from: from || "/cart"}} onClick={clearPendingGoogleLink} className="font-semibold underline">Sign in again</Link></div>}
+          </div>}
+          {linkWarning && <div role="alert" className="rounded-lg bg-amber-50 p-3 text-sm">Your mobile is verified, but social account linking failed. <button type="button" className="underline" onClick={()=>handleOTPVerified(linkWarning)}>Continue with mobile</button></div>}
+          <form onSubmit={handleGenerateOTP} className="space-y-4">
+            <div className="space-y-1.5"><label htmlFor="social-location" className="text-sm font-semibold">Default food court</label>
+            <select id="social-location" value={defaultLocationId} onChange={e=>{setDefaultLocationId(e.target.value);setCustomerCompanyId("");setError(null);}} required className="h-11 w-full rounded-lg border bg-background px-3 text-sm" disabled={locationsQuery.isLoading || (from === "/cart" && !!activeLocationId)}>
+              <option value="">Choose a food court</option>{(locationsQuery.data || []).map(l=><option key={l.id} value={String(l.id)}>{l.name || l.title}</option>)}
+            </select>
+            {locationsQuery.isError && <button type="button" onClick={()=>locationsQuery.refetch()} className="text-sm text-[#ad233b] underline">Locations unavailable. Retry</button>}</div>
+            <div className="space-y-1.5"><label htmlFor="social-company" className="text-sm font-semibold">Company</label>
+            <select id="social-company" value={customerCompanyId} onChange={e=>{setCustomerCompanyId(e.target.value);setError(null);}} required disabled={!defaultLocationId || companiesQuery.isLoading || companiesQuery.isError} className="h-11 w-full rounded-lg border bg-background px-3 text-sm">
+              <option value="">{companiesQuery.isLoading ? "Loading companies…" : "Choose your company"}</option>{(companiesQuery.data || []).map(c=><option key={c.id} value={String(c.id)}>{c.name}</option>)}
+            </select>
+            {companiesQuery.isError && <button type="button" onClick={()=>companiesQuery.refetch()} className="text-sm text-[#ad233b] underline">Companies unavailable. Retry</button>}
+            {companiesQuery.isSuccess && !companiesQuery.data.length && <p className="text-sm text-muted-foreground">No companies are configured for this food court. Contact the food court team.</p>}</div>
+            <div className="space-y-1.5"><label htmlFor="social-name" className="text-sm font-semibold">Full name</label><Input id="social-name" value={name} onChange={e=>setName(e.target.value)} autoComplete="name" maxLength={120} required className="h-11"/></div>
+            <div className="space-y-1.5"><label htmlFor="social-mobile" className="text-sm font-semibold">WhatsApp number</label><PhoneInput icon={WhatsappLogoIcon} id="social-mobile" value={phone} onChange={e=>{setPhone(normalizeIndianMobileInput(e.target.value));setError(null);setPhoneTaken(false);}} type="tel" inputMode="numeric" autoComplete="tel-national" required placeholder="10-digit number" className="h-11"/><p className="text-xs text-muted-foreground">We'll send a one-time verification code.</p></div>
+            <div className="flex items-start gap-2"><Checkbox id="social-terms" checked={termsAccepted} onCheckedChange={v=>setTermsAccepted(v===true)}/><label htmlFor="social-terms" className="text-sm">I agree to the <a href="/terms-and-conditions" target="_blank" rel="noreferrer" className="underline">Terms &amp; Conditions</a> and <a href="/privacy-policy" target="_blank" rel="noreferrer" className="underline">Privacy Policy</a>.</label></div>
+            <Button type="submit" disabled={otpMutation.isPending || !!linkWarning || !termsAccepted || !name.trim() || !/^[6-9]\d{9}$/.test(phone) || !defaultLocationId || !customerCompanyId || !companiesQuery.isSuccess} className="h-11 w-full rounded-lg bg-[#ad233b] text-white">{otpMutation.isPending ? "Sending code…" : "Verify & continue"}</Button>
+            <p className="text-center text-xs text-muted-foreground">Your cart stays saved. No password required.</p>
+          </form>
+        </section>
+        <OTPVerifyDialog open={"verify" in search && !!phone} onOpenChange={next=>{if(!next)navigate({to:"/register",search:{},state:from?{from}:undefined});}} phone={phone} contactLabel="WhatsApp number" onVerified={handleOTPVerified} verifyOtp={args=>verifyRegistrationOTP({...args,googleLinkTicket:googleLink.ticket})} onResend={handleResendOTP}/>
+      </main>
+    );
 
     return (
       <div className={`auth-register-page flex w-full min-w-0 flex-1 items-center justify-center overflow-x-hidden py-6 sm:px-4 ${googleLink ? "google-workplace-page google-workplace-page--signup" : ""}`}>

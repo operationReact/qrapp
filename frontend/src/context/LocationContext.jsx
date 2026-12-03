@@ -112,9 +112,9 @@ export function LocationProvider({ children }) {
 
   useEffect(() => {
     // Only clear the saved choice once locations have loaded; before that, baseLocation is null by necessity.
-    if (baseLocation) localStorage.setItem(STORAGE_KEY, JSON.stringify(baseLocation));
+    if (baseLocation) localStorage.setItem(STORAGE_KEY, JSON.stringify(usePublicLocations ? { ...baseLocation, selectedByUser: true } : baseLocation));
     else if (locationQuerySuccess) localStorage.removeItem(STORAGE_KEY);
-  }, [baseLocation, locationQuerySuccess]);
+  }, [baseLocation, locationQuerySuccess, usePublicLocations]);
 
   useEffect(() => {
     if (allLocationsSelected) return;

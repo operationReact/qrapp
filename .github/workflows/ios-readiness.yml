@@ -6,6 +6,11 @@ on:
     paths:
       - "frontend/src/routes/admin/partners.jsx"
       - "frontend/src/routes/(auth)/login.jsx"
+      - "frontend/src/routes/cart.jsx"
+      - "frontend/src/components/home/GuestOrderNotice.jsx"
+      - "frontend/src/context/LocationContext.jsx"
+      - "frontend/src/lib/pendingGoogleLink.js"
+      - "frontend/src/lib/progressiveOnboarding.test.js"
       - "frontend/src/lib/portalLoginErrors.js"
       - "frontend/src/services/index.js"
       - "frontend/src/routes/partner.jsx"

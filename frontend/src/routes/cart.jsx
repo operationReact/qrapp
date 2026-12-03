@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/field";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/context/AuthContext";
+import { getPendingGoogleLink } from "@/lib/pendingGoogleLink";
 import { useLocation } from "@/context/LocationContext";
 import {
   Empty,
@@ -97,6 +98,7 @@ function CartPage() {
     removeByocDiscount,
   } = useCart();
   const { user } = useAuth();
+  const pendingSocial = !user?.token && getPendingGoogleLink();
   const { activeLocationId } = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -361,7 +363,7 @@ function CartPage() {
 
   const handleCheckout = async () => {
     if (!user || !user.token) {
-      navigate({ to: "/login", state: { from: "/cart" } });
+      navigate({ to: getPendingGoogleLink() ? "/register" : "/login", state: { from: "/cart" } });
       return;
     }
 
@@ -724,7 +726,7 @@ function CartPage() {
                 </div>
 
                 <div className="flex gap-4 box-content h-[72px]! justify-between items-center py-2">
-                  <Drawer>
+                  {user?.token && <Drawer>
                     <DrawerTrigger
                       className={buttonVariants({
                         variant: "outline",
@@ -898,17 +900,14 @@ function CartPage() {
                         </DrawerClose>
                       </DrawerFooter>
                     </DrawerContent>
-                  </Drawer>
+                  </Drawer>}
                   <Button
                     size="lg"
                     onClick={handleCheckout}
-                    disabled={submitting || paymentConfigLoading || !selectedPaymentMethod}
+                    disabled={submitting || (!!user?.token && (paymentConfigLoading || !selectedPaymentMethod))}
                     className="sm:w-1/2 h-full max-w-2xs font-medium!"
                   >
-                    Place Order{" "}
-                    {discount > 0
-                      ? formatCurrency(totalAfterDiscount)
-                      : formatCurrency(total)}
+                    {!user?.token ? (pendingSocial ? "Verify & continue" : "Sign in to continue") : <>Place Order{" "}{formatCurrency(discount > 0 ? totalAfterDiscount : total)}</>}
                     <ChevronRight className="size-5" />
                   </Button>
                 </div>

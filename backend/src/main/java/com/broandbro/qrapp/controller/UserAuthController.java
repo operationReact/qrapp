@@ -73,6 +73,7 @@ public class UserAuthController {
     @PostMapping("/register/verify-otp")
     public ResponseEntity<?> verifyRegistrationOtp(@Valid @RequestBody WhatsAppOtpVerifyRequest req) {
         try {
+            if (req.getGoogleLinkTicket() != null) requireAnyLinkTicket(req.getGoogleLinkTicket());
             var response = whatsAppOtpService.verifyRegistrationOtp(req.getPhoneNumber(), req.getOtp());
             return completeSocialLink(response, req.getGoogleLinkTicket());
         } catch (OtpException ex) {

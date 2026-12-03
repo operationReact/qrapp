@@ -11,6 +11,7 @@ on:
       - 'backend/src/main/java/com/broandbro/qrapp/service/WhatsAppOtpService.java'
       - 'backend/src/test/java/com/broandbro/qrapp/service/WhatsAppOtpServiceTest.java'
       - 'backend/src/main/java/com/broandbro/qrapp/service/AppleCustomerAuthService.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/service/GoogleCustomerAuthService.java'
       - 'backend/src/main/java/com/broandbro/qrapp/service/UserService.java'
       - 'backend/src/main/java/com/broandbro/qrapp/controller/UserAuthController.java'
       - 'backend/src/test/java/com/broandbro/qrapp/service/UserServiceLoginTest.java'

@@ -26,7 +26,7 @@ public class GoogleCustomerAuthService {
     private final Cache<String, Boolean> nonces = Caffeine.newBuilder().maximumSize(10000)
             .expireAfterWrite(Duration.ofMinutes(5)).build();
     private final Cache<String, String> tickets = Caffeine.newBuilder().maximumSize(10000)
-            .expireAfterWrite(Duration.ofMinutes(15)).build();
+            .expireAfterWrite(Duration.ofMinutes(60)).build();
 
     public GoogleCustomerAuthService(@Value("${app.google.client-id:}") String clientId,
                                      UserRepository users, UserService userService) {
