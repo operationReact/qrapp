@@ -180,12 +180,6 @@ export const Route = createFileRoute("/(auth)/login")({
               <span><strong>Bro &amp; Bro</strong><small>Food court</small></span>
             </header>
             <section className="bb-access-hero" aria-labelledby="bb-access-title">
-              <div className="bb-access-art" aria-hidden="true">
-                <div className="bb-access-art-arch" />
-                <div className="bb-access-food bb-access-food-drink" />
-                <div className="bb-access-food bb-access-food-side" />
-                <div className="bb-access-food bb-access-food-main" />
-              </div>
               <div className="bb-access-copy">
                 <p className="bb-access-kicker">Your everyday food court</p>
                 <h1 id="bb-access-title">Good food.<span>Better workdays.</span></h1>
@@ -193,6 +187,9 @@ export const Route = createFileRoute("/(auth)/login")({
                 <div className="bb-access-benefits" aria-label="Explore menus, order ahead and skip the queue">
                   <span>Explore</span><i aria-hidden="true"/><span>Order ahead</span><i aria-hidden="true"/><span>Enjoy</span>
                 </div>
+              </div>
+              <div className="bb-access-art" aria-hidden="true">
+                <img src="/access-food.webp" alt="" width="220" height="278" fetchPriority="high" decoding="async" />
               </div>
             </section>
             <section className="bb-access-actions" aria-label="Choose account type">
