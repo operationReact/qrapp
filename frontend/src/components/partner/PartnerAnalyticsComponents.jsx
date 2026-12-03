@@ -15,7 +15,7 @@ export function PartnerSalesKpiGrid({ summary }) {
   const metrics = [
     ["Gross sales", formatCurrency(summary?.grossSales), "Completed order value"],
     ["Orders", summary?.orders ?? "--", "Completed orders"],
-    ["Average order value", formatCurrency(summary?.averageOrderValue), "Eligible order revenue"],
+    ["Average order value", summary?.orders ? formatCurrency(summary.averageOrderValue) : "—", "Eligible order revenue"],
     ["Active locations", summary?.activeLocations ?? "--", "Accessible locations"],
   ];
   return <div className="partner-analytics-kpi-grid">{metrics.map(([label, value, detail]) => <article className="partner-analytics-kpi" key={label}><p>{label}</p><strong>{value}</strong><span>{detail}</span></article>)}</div>;
@@ -41,7 +41,7 @@ export function PartnerOrderStatusChart({ statuses }) {
 
 export function PartnerLocationPerformance({ locations }) {
   if (!locations?.length) return <AnalyticsEmpty title="Location performance" description="No location sales data for this period." />;
-  return <section className="partner-analytics-wide-card"><div className="partner-analytics-card-head"><div><p className="partner-eyebrow">Locations</p><h2>Location performance</h2></div></div><div className="partner-location-performance-list">{locations.map((location) => <div className="partner-location-performance-row" key={location.locationId}><div><strong>{location.locationName}</strong><span>{location.locationCode} · {location.relationshipType} · {location.status}</span></div><b>{formatCurrency(location.sales)}</b><span>{location.orders} orders · {formatCurrency(location.averageOrderValue)} AOV</span><PartnerComparisonIndicator label="growth" value={location.growthPercent} /></div>)}</div></section>;
+  return <section className="partner-analytics-wide-card"><div className="partner-analytics-card-head"><div><p className="partner-eyebrow">Locations</p><h2>Location performance</h2></div></div><div className="partner-location-performance-list">{locations.map((location) => <div className="partner-location-performance-row" key={location.locationId}><div><strong>{location.locationName}</strong><span>{location.relationshipType} · {location.status}</span></div><b>{formatCurrency(location.sales)}</b><span>{location.orders} orders · {formatCurrency(location.averageOrderValue)} AOV</span><PartnerComparisonIndicator label="growth" value={location.growthPercent} /></div>)}</div></section>;
 }
 
 export function PartnerTopItems({ items }) {

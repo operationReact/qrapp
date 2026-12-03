@@ -217,7 +217,7 @@ function PartnerHeaderBranding({ name, logo }) {
           </span>
           <span className="partner-sidebar-divider" aria-hidden="true" />
           <span className="partner-header-logo-frame">
-            {logo && <img src={logo} alt={`${name} logo`} className="partner-header-partner-logo" />}
+            {logo ? <img src={logo} alt={`${name} logo`} className="partner-header-partner-logo" onError={e=>{e.currentTarget.hidden=true;}} /> : <strong className="bb-partner-logo-text">{name}</strong>}
           </span>
         </div>
       </div>

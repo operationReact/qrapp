@@ -207,7 +207,7 @@ export function ExecutiveOverview() {
       ) : (
         <>
           <dl className="partner-rpt-metrics">
-            {metrics.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{formatTotal(findTotal(query.data, key))}</dd></div>)}
+            {metrics.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{key==="average_order_value"&&Number(findTotal(query.data,"orders")?.value)===0?"—":key==="sales_change_percent"&&(analytics.isError||analytics.isLoading||!analytics.data?.comparison?.previousSales||Number(analytics.data.comparison.previousSales)===0)?"—":formatTotal(findTotal(query.data, key))}</dd></div>)}
           </dl>
           <p className="partner-rpt-muted">{formatRangeLabel(range)} · {scopeName}</p>
         </>

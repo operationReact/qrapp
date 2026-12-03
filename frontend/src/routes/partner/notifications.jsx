@@ -41,13 +41,13 @@ function PartnerNotifications() {
   return (
     <section className="partner-analytics-page partner-notif-page">
       <div className="partner-analytics-heading">
-        <div><p className="partner-eyebrow">Notifications</p><h1>Notification center</h1><p>{unread ? `${unread} unread` : "You're all caught up"}</p></div>
+        <div><p className="partner-eyebrow">Notifications</p><h1>Notification center</h1><p>{count.isError ? "Unread count unavailable" : count.isLoading ? "Checking unread notifications…" : unread ? `${unread} unread` : "You’re all caught up"}</p></div>
         <div className="partner-notif-toolbar">
           <div className="partner-notif-filter" role="group" aria-label="Filter notifications">
             <button type="button" aria-pressed={!unreadOnly} className={!unreadOnly ? "is-active" : ""} onClick={() => chooseFilter(false)}>All</button>
             <button type="button" aria-pressed={unreadOnly} className={unreadOnly ? "is-active" : ""} onClick={() => chooseFilter(true)}>Unread</button>
           </div>
-          <Button type="button" variant="outline" onClick={() => markAll.mutate()} disabled={!unread || markAll.isPending}>
+          <Button type="button" variant="outline" onClick={() => markAll.mutate()} disabled={count.isError||count.isLoading||!unread || markAll.isPending}>
             {markAll.isPending ? <Loader2 className="size-4 animate-spin" /> : <CheckCheck className="size-4" />}Mark all as read
           </Button>
         </div>

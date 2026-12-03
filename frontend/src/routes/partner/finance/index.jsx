@@ -90,9 +90,9 @@ function FinanceOverview() {
         <FinanceKpiCard label="Eligible Sales" value={previewValue("eligibleSales")} detail={previewData ? `${formatCount(previewData.eligibleOrderCount)} eligible orders` : "Commissionable sales"} icon={Banknote} tone="blue" />
         <FinanceKpiCard
           label="Refunds"
-          value={previewValue("refundTotal")}
+          value={previewData&&!previewData.refundDataAvailable?"—":previewValue("refundTotal")}
           detail={previewData && !previewData.refundDataAvailable ? "Refund source unavailable" : "Deducted from eligible sales"}
-          badge={previewData && !previewData.refundDataAvailable ? "Zero" : undefined}
+          badge={previewData && !previewData.refundDataAvailable ? "Unavailable" : undefined}
           icon={Undo2}
           tone="gold"
         />
@@ -100,7 +100,7 @@ function FinanceOverview() {
         <FinanceKpiCard
           label="Net Settlement"
           value={periodSettlement ? formatInr(periodSettlement.netPayable) : recent.isLoading ? LOADING : "\u2014"}
-          detail={periodSettlement ? `Settlement #${periodSettlement.id} · ${periodSettlement.status.toLowerCase()}` : "Not generated for this period"}
+          detail={periodSettlement ? `Settlement #${periodSettlement.id} · ${periodSettlement.status.toLowerCase()}` : recent.isError?"Settlement data unavailable":"Not generated for this period"}
           icon={Scale}
           tone="green"
         />
