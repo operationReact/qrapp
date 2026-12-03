@@ -5,6 +5,12 @@ on:
     branches: [main]
     paths:
       - "frontend/src/routes/admin/partners.jsx"
+      - "frontend/src/routes/partner.jsx"
+      - "frontend/src/routes/partner/**"
+      - "frontend/src/components/partner/**"
+      - "frontend/src/context/PartnerContext.jsx"
+      - "frontend/src/routes/__root.jsx"
+      - "frontend/src/styles/partner-portal-revamp.css"
       - "frontend/src/lib/partnerBranding.js"
       - "frontend/src/services/partner-service.js"
       - "frontend/src/styles/control-center-compact.css"

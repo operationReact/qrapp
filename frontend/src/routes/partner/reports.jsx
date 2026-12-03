@@ -12,11 +12,11 @@ import { partnerReportCatalogOptions, partnerReportSummaryOptions } from "@/quer
 export const Route = createFileRoute("/partner/reports")({ component: PartnerReports });
 
 function PartnerReports() {
-  const { selectedLocationId, locations } = usePartner();
+  const {analyticsLocationId}=usePartner();
   const today = businessToday();
   const [preset, setPreset] = useState("last7");
   const [custom, setCustom] = useState(() => resolveRange("last7", today));
-  const [location, setLocation] = useState(selectedLocationId ? String(selectedLocationId) : "");
+  const location=analyticsLocationId;
   const range = useMemo(() => resolveRange(preset, today, custom), [preset, today, custom]);
   const catalog = useQuery(partnerReportCatalogOptions());
   const rangeError = validateRange(range, today, catalog.data?.maxRangeDays || REPORT_MAX_RANGE_DAYS);
@@ -37,7 +37,7 @@ function PartnerReports() {
         <div><p className="partner-eyebrow">Reports</p><h1>Reports center</h1><p>Preview, export and share business reports for your accessible locations.</p></div>
         <div className="partner-rpt-heading-actions"><ExecutivePdfButton exports={exports} disabled={Boolean(rangeError) || catalog.isLoading || catalog.isError} /></div>
       </div>
-      <ReportFilters locations={locations} location={location} setLocation={setLocation} preset={preset} setPreset={setPreset} custom={custom} setCustom={setCustom} today={today} range={range} error={rangeError} />
+      <ReportFilters preset={preset} setPreset={setPreset} custom={custom} setCustom={setCustom} today={today} range={range} error={rangeError} />
       {catalog.isLoading ? <InsightLoading /> : catalog.isError ? (
         <div className="partner-inline-error partner-rpt-error" role="alert">
           <p><CircleAlert className="size-4 shrink-0" />{reportErrorMessage(catalog.error, "Reports are temporarily unavailable. Please retry.")}</p>

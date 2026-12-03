@@ -15,13 +15,17 @@ export function PartnerProvider({ children }) {
   });
   const locations = useMemo(() => query.data?.locations || [], [query.data?.locations]);
   const primary = locations.find((location) => location.relationshipType === "PRIMARY");
-  const [stored, setStored] = useState(() => sessionStorage.getItem("partner-location-id") || "");
+  const [stored, setStored] = useState("");
   const selectedLocationId = locations.some((location) => String(location.locationId) === stored)
     ? Number(stored) : (primary?.locationId || locations[0]?.locationId || null);
+  const [analyticsScope,setAnalyticsScope]=useState(null);
+  const analyticsLocationId=locations.length===1?String(locations[0].locationId):analyticsScope===""?"":locations.some(l=>String(l.locationId)===analyticsScope)?analyticsScope:String(selectedLocationId??"");
   const value = useMemo(() => ({
     ...query, portal: query.data, locations, selectedLocationId,
-    setSelectedLocationId: (id) => { sessionStorage.setItem("partner-location-id", String(id)); setStored(String(id)); },
-  }), [query, locations, selectedLocationId]);
+    analyticsLocationId,
+    setSelectedLocationId: (id) => { setStored(String(id)); setAnalyticsScope(String(id)); },
+    setAnalyticsLocationId: (id) => { setAnalyticsScope(String(id)); if(id) setStored(String(id)); },
+  }), [query, locations, selectedLocationId, analyticsLocationId]);
   return <PartnerContext.Provider value={value}>{children}</PartnerContext.Provider>;
 }
 

@@ -9,17 +9,17 @@ export function InsightFilter({ icon, value, options, onChange, label }) {
 
 export function InsightFilters({ locations, location, setLocation, preset, setPreset, custom, setCustom, today, presets, range }) {
   const selectPreset = (value) => { setPreset(value); if (value === "custom") setCustom(range); };
-  return <div className="partner-analytics-filters"><InsightFilter icon={MapPin} label="Location" value={location} options={[["", "All accessible locations"], ...locations.map((item) => [String(item.locationId), item.locationName])]} onChange={setLocation} /><InsightFilter icon={CalendarDays} label="Date range" value={preset} options={[...presets, ["custom", "Custom range"]]} onChange={selectPreset} />{preset === "custom" && <div className="partner-custom-dates"><input type="date" value={custom.startDate} max={custom.endDate} onChange={(event) => setCustom({ ...custom, startDate: event.target.value })} /><span>to</span><input type="date" value={custom.endDate} min={custom.startDate} max={today} onChange={(event) => setCustom({ ...custom, endDate: event.target.value })} /></div>}</div>;
+  return <div className="partner-analytics-filters"><InsightFilter icon={CalendarDays} label="Date range" value={preset} options={[...presets, ["custom", "Custom range"]]} onChange={selectPreset} />{preset === "custom" && <div className="partner-custom-dates"><input type="date" value={custom.startDate} max={custom.endDate} onChange={(event) => setCustom({ ...custom, startDate: event.target.value })} /><span>to</span><input type="date" value={custom.endDate} min={custom.startDate} max={today} onChange={(event) => setCustom({ ...custom, endDate: event.target.value })} /></div>}</div>;
 }
 
 export function InsightKpiGrid({ summary }) {
   const metrics = [
     ["Active employees", summary?.activeEmployees, "Active customers with location access"],
     ["Ordering employees", summary?.orderingEmployees, `${summary?.orderingRate ?? 0}% ordering rate`],
-    ["Ordering rate", `${summary?.orderingRate ?? 0}%`, "Employees with a completed order"],
+    ["Ordering rate", summary?.activeEmployees ? `${summary.orderingRate}%` : "—", "Employees with a completed order"],
     ["Repeat employees", summary?.repeatEmployees, `${summary?.repeatRate ?? 0}% of ordering employees`],
     ["Orders per active employee", summary?.ordersPerActiveEmployee, "Completed orders per active employee"],
-    ["Average spend", money(summary?.averageSpendPerOrderingEmployee), "Per ordering employee"],
+    ["Average spend", summary?.orderingEmployees ? money(summary.averageSpendPerOrderingEmployee) : "—", "Per ordering employee"],
   ];
   return <div className="partner-analytics-kpi-grid">{metrics.map(([label, value, detail]) => <article className="partner-analytics-kpi" key={label}><p>{label}</p><strong>{value ?? "--"}</strong><span>{detail}</span></article>)}</div>;
 }
@@ -27,12 +27,12 @@ export function InsightKpiGrid({ summary }) {
 export function InsightTrend({ trend }) {
   if (!trend?.length) return <InsightEmpty title="Engagement trend" description="Completed employee orders will appear here once available." />;
   const max = Math.max(...trend.map((point) => point.activeEmployees || 0), 1);
-  return <section className="partner-analytics-wide-card"><div className="partner-analytics-card-head"><div><p className="partner-eyebrow">Engagement rhythm</p><h2>Daily active ordering employees</h2></div></div><div className="partner-insight-trend">{trend.map((point) => <div className="partner-insight-trend-day" key={point.date} title={`${point.date}: ${point.activeEmployees} active employees`}><div style={{ height: `${Math.max((point.activeEmployees / max) * 100, 4)}%` }} /><span>{point.date.slice(5)}</span></div>)}</div></section>;
+  return <section className="partner-analytics-wide-card"><div className="partner-analytics-card-head"><div><p className="partner-eyebrow">Engagement rhythm</p><h2>Daily active ordering employees</h2></div></div><div className="partner-insight-trend">{trend.map((point) => <div className="partner-insight-trend-day" key={point.date} title={`${point.date}: ${point.activeEmployees} active employees`}><div style={{ height: `${(point.activeEmployees / max) * 100}%` }} /><span>{point.date.slice(5)}</span></div>)}</div></section>;
 }
 
 export function InsightLocations({ locations }) {
   if (!locations?.length) return <InsightEmpty title="Location engagement" description="No accessible locations have completed employee orders for this period." />;
-  return <section className="partner-analytics-wide-card"><div className="partner-analytics-card-head"><div><p className="partner-eyebrow">Locations</p><h2>Engagement by location</h2></div></div><div className="partner-location-performance-list">{locations.map((location) => <div className="partner-location-performance-row" key={location.locationId}><div><strong>{location.locationName}</strong><span>{location.locationCode}</span></div><b>{location.orderingEmployees} ordering</b><span>{location.orders} orders · {money(location.spend)}</span><span>{location.orderingRate}% rate · {location.repeatRate}% repeat</span><span>{money(location.averageSpend)} average spend</span></div>)}</div></section>;
+  return <section className="partner-analytics-wide-card"><div className="partner-analytics-card-head"><div><p className="partner-eyebrow">Locations</p><h2>Engagement by location</h2></div></div><div className="partner-location-performance-list">{locations.map((location) => <div className="partner-location-performance-row" key={location.locationId}><div><strong>{location.locationName}</strong></div><b>{location.orderingEmployees} ordering</b><span>{location.orders} orders · {money(location.spend)}</span><span>{location.orderingRate}% rate · {location.repeatRate}% repeat</span><span>{money(location.averageSpend)} average spend</span></div>)}</div></section>;
 }
 
 export function InsightMenu({ menu }) {

@@ -20,7 +20,9 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import "@/styles/partner-portal-revamp.css";
 import { PartnerRouteGuard } from "@/components/PartnerRouteGuard";
 import { NotificationBell } from "@/components/partner/PartnerNotificationBell";
 import { ExecutiveOverview } from "@/components/partner/PartnerReportsComponents";
@@ -60,11 +62,14 @@ const operationsNavigation = [
 const accountNavigation = [{ to: "/partner/profile", label: "Profile", icon: UserRound }];
 
 function PartnerLayout() {
+  const {user}=useAuth();
+  const client=useMemo(()=>new QueryClient(),[user?.token]);
+  useEffect(()=>()=>client.clear(),[client]);
   return (
     <PartnerRouteGuard>
-      <PartnerProvider>
+      <QueryClientProvider client={client}><PartnerProvider key={user?.token}>
         <PartnerShell />
-      </PartnerProvider>
+      </PartnerProvider></QueryClientProvider>
     </PartnerRouteGuard>
   );
 }
@@ -76,6 +81,10 @@ function PartnerShell() {
   const portal = usePartner();
   const [moreOpen, setMoreOpen] = useState(false);
   const partner = portal.portal?.partner;
+  const page=pathname.replace(/\/+$/,"");
+  const analyticsPage=["/partner","/partner/performance","/partner/insights","/partner/reports"].includes(page);
+  const operationalPage=["/partner/orders","/partner/menu"].includes(page);
+  useEffect(()=>{setMoreOpen(false);},[pathname]);
   const partnerDisplayName = getPartnerDisplayName(partner);
   const logout = () => {
     setUser(null);
@@ -88,11 +97,11 @@ function PartnerShell() {
 
   if (portal.isLoading) return <PortalLoading />;
   if (portal.isError || !partner) {
-    return <div className="partner-portal-error">Unable to load Partner Portal.</div>;
+    return <div className="partner-portal-error">Unable to load Partner Portal. <button onClick={()=>portal.refetch()}>Retry</button><button onClick={logout}>Sign out</button></div>;
   }
 
   return (
-    <div className="partner-portal">
+    <div className="partner-portal bb-partner-v2">
       <aside className="partner-sidebar">
         <div className="partner-sidebar-brand">
           <div className="partner-sidebar-logos">
@@ -129,7 +138,7 @@ function PartnerShell() {
             logo={getPartnerLogo(partner)}
           />
           <div className="partner-header-actions">
-            <PartnerLocationSelector />
+            {(analyticsPage||operationalPage)&&<PartnerLocationSelector analytics={analyticsPage} />}
             <NotificationBell />
             <span className="partner-status"><span />{partner.status}</span>
             <DropdownMenu>
@@ -140,14 +149,14 @@ function PartnerShell() {
                   <ChevronDown className="size-3" />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              <DropdownMenuContent align="end" className="bb-partner-popup w-[180px]">
                 <DropdownMenuItem onClick={() => navigate({ to: "/partner/profile" })}>
                   <UserRound className="size-4" />
                   Profile
                 </DropdownMenuItem>
                 <DropdownMenuItem variant="destructive" onClick={logout}>
                   <LogOut className="size-4" />
-                  Log out
+                  Sign out
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -165,7 +174,7 @@ function PartnerShell() {
         <MobileNavLink to="/partner/reports" label="Reports" icon={FileBarChart} active={active("/partner/reports")} />
         <button
           type="button"
-          className={`partner-mobile-nav-item ${moreOpen ? "is-active" : ""}`}
+          className={`partner-mobile-nav-item ${moreOpen || !["/partner","/partner/performance","/partner/reports"].includes(page) ? "is-active" : ""}`}
           onClick={() => setMoreOpen((value) => !value)}
           aria-expanded={moreOpen}
         >
@@ -250,10 +259,14 @@ function MobileMoreLink({ to, label, icon, onClick }) {
   return <Link to={to} className="partner-mobile-more-link" onClick={onClick}><Icon className="size-4" /><span>{label}</span><ChevronDown className="ml-auto size-3 -rotate-90 opacity-40" /></Link>;
 }
 
-function PartnerLocationSelector() {
-  const { locations, selectedLocationId, setSelectedLocationId } = usePartner();
-  const selected = locations.find((location) => String(location.locationId) === String(selectedLocationId));
-  return <DropdownMenu><DropdownMenuTrigger asChild><button type="button" className="partner-location-control" aria-label="Select Partner location"><MapPin className="size-4" /><span>{selected?.locationName || "Select location"}</span><ChevronDown className="size-4" /></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-[min(18rem,calc(100vw-1rem))]">{locations.map((location) => <DropdownMenuItem key={location.locationId} onClick={() => setSelectedLocationId(String(location.locationId))}>{location.locationName}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>;
+function PartnerLocationSelector({analytics}) {
+  const {locations,selectedLocationId,analyticsLocationId,setSelectedLocationId,setAnalyticsLocationId}=usePartner();
+  const value=analytics?analyticsLocationId:String(selectedLocationId??"");
+  const choose=analytics?setAnalyticsLocationId:setSelectedLocationId;
+  const selected=locations.find(l=>String(l.locationId)===value);
+  const label=selected?.locationName||(locations.length?"All locations":"No assigned locations");
+  if(locations.length<=1)return <div className="partner-location-control bb-partner-static-location"><MapPin className="size-4"/><span>{locations[0]?.locationName||label}</span></div>;
+  return <DropdownMenu><DropdownMenuTrigger asChild><button type="button" className="partner-location-control" aria-label="Select operating location"><MapPin className="size-4"/><span>{label}</span><ChevronDown className="size-4"/></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="bb-partner-popup w-[min(18rem,calc(100vw-1rem))]">{analytics&&<DropdownMenuItem onClick={()=>choose("")}>All authorized locations</DropdownMenuItem>}{locations.map(l=><DropdownMenuItem key={l.locationId} onClick={()=>choose(String(l.locationId))}><span>{l.locationName}</span>{String(l.locationId)===value&&<span aria-hidden="true">✓</span>}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>;
 }
 
 export function PartnerDashboard({ dashboard }) {
@@ -264,7 +277,7 @@ export function PartnerDashboard({ dashboard }) {
     { label: "Locations", value: dashboard.activeLocations, detail: "Active locations", icon: MapPin, tone: "red" },
     { label: "Users", value: dashboard.activeUsers, detail: "Active users", icon: Users, tone: "gold" },
     { label: "Primary", value: dashboard.primaryLocations, detail: "Primary location", icon: Building2, tone: "blue" },
-    { label: "Status", value: dashboard.partner.status, detail: "Partner status", icon: ShieldCheck, tone: "green" },
+    { label: "Status", value: dashboard.partner.status === "ACTIVE" ? "Active" : "Inactive", detail: "Partner status", icon: ShieldCheck, tone: "green" },
   ];
   return (
     <div className="partner-dashboard">
@@ -272,15 +285,13 @@ export function PartnerDashboard({ dashboard }) {
         <div>
           <p className="partner-eyebrow">Workspace overview</p>
           <h1>{greeting}, {getPartnerDisplayName(partner)}</h1>
-          <p>Here&apos;s your workplace food experience at a glance.</p>
+          <p>Sales, orders and workplace engagement.</p>
         </div>
         <span className="partner-date-note">Live workspace snapshot</span>
       </section>
-      <section className="partner-metric-grid" aria-label="Partner metrics">
-        {metrics.map((metric) => <PartnerMetricCard key={metric.label} {...metric} />)}
-      </section>
       <section className="partner-dashboard-grid">
         <ExecutiveOverview />
+        <section className="partner-section-card bb-partner-workspace-summary"><SectionHeader eyebrow="Account" title="Workspace summary"/><div className="partner-metric-grid" aria-label="Partner metrics">{metrics.map(metric=><PartnerMetricCard key={metric.label} {...metric}/>)}</div></section>
         <section className="partner-section-card">
           <SectionHeader eyebrow="Your footprint" title="Locations" action={{ to: "/partner/locations", label: "View all" }} />
           <div className="partner-location-list">
@@ -332,7 +343,7 @@ export function SectionHeader({ eyebrow, title, action }) {
 }
 
 export function PartnerLocationCard({ location }) {
-  return <Link to="/partner/locations/$locationId" params={{ locationId: String(location.locationId) }} className="partner-location-card"><div className="partner-location-card-top"><div className="partner-location-pin"><MapPin className="size-4" /></div><div><h3>{location.locationName}</h3><p>{location.locationCode}</p></div><ChevronDown className="ml-auto size-4 -rotate-90 opacity-40" /></div><div className="partner-location-tags"><span>{location.relationshipType}</span><span className="is-active">{location.status}</span></div></Link>;
+  return <Link to="/partner/locations/$locationId" params={{ locationId: String(location.locationId) }} className="partner-location-card"><div className="partner-location-card-top"><div className="partner-location-pin"><MapPin className="size-4" /></div><div><h3>{location.locationName}</h3></div><ChevronDown className="ml-auto size-4 -rotate-90 opacity-40" /></div><div className="partner-location-tags"><span>{location.relationshipType}</span><span className="is-active">{location.status}</span></div></Link>;
 }
 
 export function PartnerEmptyState({ icon, eyebrow, title, description, compact = false }) {

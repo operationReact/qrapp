@@ -42,6 +42,7 @@ function AuthenticatedRoot() {
     location.pathname === "/home";
   const targetPath = canAccessAdmin(user) ? "/admin" : "/";
   const isAdminRoute = location.pathname === "/admin" || location.pathname.startsWith("/admin/");
+  const isPartnerRoute = location.pathname === "/partner" || location.pathname.startsWith("/partner/");
   const isOrdersRoute = location.pathname === "/orders";
   const isAuthRoute = ["/login", "/register", "/forget-password"].includes(location.pathname);
 
@@ -79,15 +80,15 @@ function AuthenticatedRoot() {
 
   return (
     <PreferencesProvider>
-      <OffCanvasCart />
+      {!isPartnerRoute && <OffCanvasCart />}
       <SafeAreaWrapper>
         <HeadContent />
         <Outlet />
-        {!isAdminRoute && !isOrdersRoute && !isAuthRoute && <SiteFooter />}
+        {!isAdminRoute && !isPartnerRoute && !isOrdersRoute && !isAuthRoute && <SiteFooter />}
       </SafeAreaWrapper>
       <Toast />
       <Toaster />
-      <StickyCartBar />
+      {!isPartnerRoute && <StickyCartBar />}
     </PreferencesProvider>
   );
 }
