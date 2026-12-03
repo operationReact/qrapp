@@ -89,7 +89,7 @@ public class SuperAdminLocationController {
         l.setLatitude(request.getLatitude());
         l.setLongitude(request.getLongitude());
         l.setAddress(formatAddress(l));
-        Location saved = locationCodeService.create(l, request.getCode());
+        Location saved = locationCodeService.create(l, null);
         syncPartner(saved, request.getPartnerId(), authentication);
         return ResponseEntity.status(HttpStatus.CREATED).body(locationResponse(saved));
     }
@@ -137,7 +137,7 @@ public class SuperAdminLocationController {
         l.setLongitude(request.getLongitude());
         l.setAddress(formatAddress(l));
         l.setActive(request.getActive());
-        Location saved = locationCodeService.update(l, request.getCode());
+        Location saved = locationCodeService.update(l, null);
         syncPartner(saved, request.getPartnerId(), authentication);
         return locationResponse(saved);
     }
@@ -363,6 +363,11 @@ public class SuperAdminLocationController {
         r.setRole(u.getRole() == null ? "CUSTOMER" : u.getRole().name());
         r.setDefaultLocation(u.getDefaultLocation() == null ? null : LocationResponse.from(u.getDefaultLocation()));
         return r;
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<String> requestedStatus(ResponseStatusException exception) {
+        return ResponseEntity.status(exception.getStatusCode()).body(exception.getReason());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

@@ -252,3 +252,19 @@
 .bb-payment-row:last-child{border-bottom:0}
 .bb-payment-row [role=switch]{flex:none}
 @media(min-width:640px){.admin-control-center .cc-user-toolbar{grid-template-columns:minmax(0,1fr) auto auto}.admin-control-center .cc-user-toolbar .cc-primary-action{grid-column:auto}}
+
+.bb-location-dialog .bb-location-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.bb-location-dialog .bb-invoice-field input,.bb-location-dialog .bb-invoice-field select{height:42px;border:1px solid #e6dfda;border-radius:8px;padding:0 9px;background:white;width:100%;min-width:0;font-size:16px;font-weight:400;box-shadow:none!important;color:#292422}
+.bb-location-dialog .bb-invoice-field input:focus,.bb-location-dialog select:focus{outline:2px solid #b42338;outline-offset:1px}
+.bb-location-dialog .bb-location-active{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;font-size:13px}
+.bb-location-active p{font-size:12px;color:#645e59;margin:2px 0 0}
+.bb-location-dialog [role=switch][data-state=checked]{background:#b42338!important}
+.bb-location-photo-preview{width:84px;aspect-ratio:16/9;display:grid;place-items:center;overflow:hidden;background:white;border:1px solid #e6dfda;border-radius:8px;flex:none;color:#b42338}
+.bb-location-photo-preview img{width:100%;height:100%;object-fit:cover}
+.bb-location-map{display:grid;gap:7px;min-width:0;font-size:12px}
+.bb-location-map-view{position:relative;overflow:hidden;background:#eceae5;aspect-ratio:1.45;border:1px solid #e6dfda;border-radius:8px;cursor:crosshair;touch-action:pan-y}
+.bb-location-map-view img{position:absolute;width:66.6667%;height:96.6667%;max-width:none;pointer-events:none;user-select:none}
+.bb-location-map-marker{position:absolute;transform:translate(-50%,-100%);color:#b42338;filter:drop-shadow(0 1px 2px white);pointer-events:none}
+.bb-location-map-controls{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+.bb-location-map-controls button{border:1px solid #e6dfda;border-radius:6px;min-width:36px;min-height:36px;background:#fff;padding:4px;color:#292422}
+.bb-location-map a{color:#645e59;text-decoration:underline}

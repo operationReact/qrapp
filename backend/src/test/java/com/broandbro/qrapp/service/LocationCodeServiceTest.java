@@ -43,17 +43,16 @@ class LocationCodeServiceTest {
     }
 
     @Test
-    void preservesSequenceWhenAutomaticLocationChangesState() {
+    void preservesAutomaticCodeWhenLocationChangesState() {
         Location location = location("GeBBS Healthcare Solutions", "Karnataka");
         location.setId(7L);
         location.setCode("GEBBS-TG-001");
         location.setCodeSequence(1L);
         location.setCodeManuallyEdited(false);
-        when(locationRepository.existsByCodeAndIdNot("GEBBS-KA-001", 7L)).thenReturn(false);
 
         new LocationCodeService(locationRepository).update(location, "GEBBS-KA-001");
 
-        assertThat(location.getCode()).isEqualTo("GEBBS-KA-001");
+        assertThat(location.getCode()).isEqualTo("GEBBS-TG-001");
         assertThat(location.getCodeSequence()).isEqualTo(1L);
         assertThat(location.getCodeManuallyEdited()).isFalse();
     }
@@ -73,31 +72,25 @@ class LocationCodeServiceTest {
     }
 
     @Test
-    void rejectsDuplicateManualCode() {
+    void ignoresClientCodeAndRetriesAnExistingGeneratedCode() {
         Location location = location("ABC Foods", "Karnataka");
-        location.setId(8L);
+        when(locationRepository.nextGlobalCodeSequence()).thenReturn(1L, 2L);
         when(locationRepository.existsByCode("ABC-KA-001")).thenReturn(true);
-
-        org.assertj.core.api.Assertions.assertThatThrownBy(
-                        () -> new LocationCodeService(locationRepository).create(location, "ABC-KA-001"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Location code already exists. Please use a different code.");
+        new LocationCodeService(locationRepository).create(location, "CLIENT-KA-999");
+        assertThat(location.getCode()).isEqualTo("ABC-KA-002");
+        assertThat(location.getCodeManuallyEdited()).isFalse();
     }
 
     @Test
-    void regeneratesLegacyCodeWhenNoCodeIsRequested() {
+    void preservesLegacyCodeWithoutAllocatingSequence() {
         Location location = location("Meenakshi Towers", "Telangana");
         location.setId(2L);
         location.setCode("MEENAKSHI_TOWERS");
         location.setCodeManuallyEdited(true);
-        when(locationRepository.nextGlobalCodeSequence()).thenReturn(4L);
-        when(locationRepository.existsByCodeAndIdNot("MEENAKSHI-TG-004", 2L)).thenReturn(false);
-
         new LocationCodeService(locationRepository).update(location, "");
-
-        assertThat(location.getCode()).isEqualTo("MEENAKSHI-TG-004");
-        assertThat(location.getCodeSequence()).isEqualTo(4L);
-        assertThat(location.getCodeManuallyEdited()).isFalse();
+        assertThat(location.getCode()).isEqualTo("MEENAKSHI_TOWERS");
+        assertThat(location.getCodeManuallyEdited()).isTrue();
+        org.mockito.Mockito.verify(locationRepository, org.mockito.Mockito.never()).nextGlobalCodeSequence();
     }
 
     private Location location(String name, String state) {

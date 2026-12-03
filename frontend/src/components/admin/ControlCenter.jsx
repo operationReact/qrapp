@@ -15,7 +15,7 @@ import { useAdminDashboard } from "@/context/AdminDashboardContext";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { hasRole, ROLE } from "@/lib/roles";
 import { useAuth } from "@/context/AuthContext";
-import { INDIA_STATES_AND_UTS, isLocationCodeFormat, locationCodePreview } from "@/lib/indiaStates";
+import { INDIA_STATES_AND_UTS } from "@/lib/indiaStates";
 import { paymentConfigOptions } from "@/query/options/orders";
 import { adminWalletMinTopUpOptions } from "@/query/options/wallet";
 import { adminSetPaymentMethod, getAdminSettings } from "@/services/order-service";
@@ -25,6 +25,7 @@ import { adminHallOfHappinessOptions } from "@/query/options/admin-hall-of-happi
 import { adminCreateUserOptions, adminCustomerCompaniesOptions, adminLocationsOptions, adminLocationsPageOptions, adminPartnersOptions, adminUsersOptions, adminVendorsOptions, assignCustomerCompany, createAdminLocation, createAdminUser, createManagementResource, deleteAdminLocation, grantUserLocation, resetAdminUserPassword, revokeUserLocation, setAdminLocationActive, updateAdminLocation, updateCustomerCompany, userLocationsOptions } from "@/query/options/management";
 import { baseURL } from "@/services";
 import "@/styles/control-center-compact.css";
+import LocationMapPicker from "./LocationMapPicker";
 
 const primaryNavigation = [
   { to: "/admin/control-center", label: "Overview", roles: [ROLE.SUPER_ADMIN] },
@@ -519,65 +520,80 @@ function parseCoordinate(value, limit) {
   return number;
 }
 
-function LocationDialog({ open, onOpenChange, initial, partners = [], onSave, pending, error }) {
-  const [form, setForm] = useState(() => ({ code: initial?.code || "", name: initial?.name || "", country: "India", addressLine1: initial?.addressLine1 || initial?.address || "", addressLine2: initial?.addressLine2 || "", landmark: initial?.landmark || "", city: initial?.city || "", district: initial?.district || "", stateUt: initial?.stateUt || "", pinCode: initial?.pinCode || "", latitude: initial?.latitude ?? "", longitude: initial?.longitude ?? "", partnerId: initial?.partnerId ? String(initial.partnerId) : "", active: initial?.active ?? true }));
-  const [coordError, setCoordError] = useState("");
-  const [locationCodeManuallyEdited, setLocationCodeManuallyEdited] = useState(
-    Boolean(initial?.codeManuallyEdited) && isLocationCodeFormat(initial?.code),
-  );
-  const [photo, setPhoto] = useState(null);
-  const [removePhoto, setRemovePhoto] = useState(false);
-  const [photoError, setPhotoError] = useState("");
-  const editing = Boolean(initial);
-  const photoPreview = useMemo(() => photo ? URL.createObjectURL(photo) : "", [photo]);
-  useEffect(() => photoPreview ? () => URL.revokeObjectURL(photoPreview) : undefined, [photoPreview]);
-  const selectPhoto = (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setPhotoError("Choose a JPG, JPEG, PNG or WEBP image up to 5 MB.");
-      return;
-    }
-    setPhotoError("");
-    setPhoto(file);
-    setRemovePhoto(false);
+function LocationDialog({ open, onOpenChange, initial, partners = [], partnersReady, onSave, pending, error }) {
+  const [form,setForm]=useState(()=>({name:initial?.name||"",country:"India",addressLine1:initial?.addressLine1||initial?.address||"",addressLine2:initial?.addressLine2||"",landmark:initial?.landmark||"",city:initial?.city||"",district:initial?.district||"",stateUt:initial?.stateUt||"",pinCode:initial?.pinCode||"",latitude:initial?.latitude??"",longitude:initial?.longitude??"",partnerId:initial?.partnerId?String(initial.partnerId):"",active:initial?.active??true}));
+  const [tab,setTab]=useState("Basic");
+  const [message,setMessage]=useState("");
+  const [photo,setPhoto]=useState(null);
+  const [removePhoto,setRemovePhoto]=useState(false);
+  const [photoError,setPhotoError]=useState("");
+  const [viewport,setViewport]=useState(null);
+  const editing=Boolean(initial);
+  const photoPreview=useMemo(()=>photo?URL.createObjectURL(photo):"",[photo]);
+  useEffect(()=>photoPreview?()=>URL.revokeObjectURL(photoPreview):undefined,[photoPreview]);
+  useEffect(()=>{
+    if(!open||!window.visualViewport)return;
+    const vv=window.visualViewport;
+    const update=()=>setViewport({height:vv.height,center:vv.offsetTop+vv.height/2});
+    update();vv.addEventListener("resize",update);vv.addEventListener("scroll",update);
+    return()=>{vv.removeEventListener("resize",update);vv.removeEventListener("scroll",update);};
+  },[open]);
+  const change=(key,value)=>{setForm(current=>({...current,[key]:value}));setMessage("");};
+  const field=(key,label,wide=false,props={})=><label className={`bb-invoice-field ${wide?"bb-invoice-wide":""}`}><span>{label}</span><Input value={form[key]} disabled={pending} onChange={e=>change(key,e.target.value)} {...props}/></label>;
+  const selectPhoto=e=>{
+    const file=e.target.files?.[0];e.target.value="";
+    if(!file)return;
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||!file.size||file.size>5*1024*1024){setPhotoError("Choose a JPG, PNG or WEBP image up to 5 MB.");return;}
+    setPhotoError("");setPhoto(file);setRemovePhoto(false);
   };
-  const existingSequence = initial?.codeSequence || Number(initial?.code?.match(/-(\d+)$/)?.[1]) || 1;
-  const previewCode = form.code;
-  const update = (key) => (event) => {
-    const value = event.target.value;
-    if (key === "name" && !locationCodeManuallyEdited) {
-      setForm((current) => ({ ...current, name: value, code: locationCodePreview(value, current.stateUt, editing ? existingSequence : 1) }));
-      return;
-    }
-    setForm((current) => ({ ...current, [key]: value }));
+  const setCoords=(latitude,longitude)=>{setForm(current=>({...current,latitude,longitude}));setMessage("");};
+  const submit=e=>{
+    e.preventDefault();if(pending||!partnersReady)return;
+    const fail=(section,msg)=>{setTab(section);setMessage(msg);};
+    if(!form.name.trim())return fail("Basic","Enter the location name.");
+    if(photoError)return fail("Basic",photoError);
+    if(!form.addressLine1.trim()||!form.city.trim()||!form.district.trim()||!INDIA_STATES_AND_UTS.includes(form.stateUt)||!/^\d{6}$/.test(form.pinCode))return fail("Address","Complete the address, city, district, state and six-digit PIN code.");
+    const latitude=parseCoordinate(form.latitude,90),longitude=parseCoordinate(form.longitude,180);
+    if(latitude===undefined||longitude===undefined||(latitude===null)!==(longitude===null))return fail("Map","Enter both valid coordinates or clear both.");
+    setMessage("");
+    const payload=Object.fromEntries(Object.entries(form).map(([key,value])=>[key,typeof value==="string"?value.trim():value]));
+    onSave({...payload,partnerId:form.partnerId?Number(form.partnerId):null,latitude,longitude,photo,removePhoto});
   };
-  const updateState = (stateUt) => {
-    setForm((current) => ({ ...current, stateUt, code: locationCodeManuallyEdited ? current.code : locationCodePreview(current.name, stateUt, editing ? existingSequence : 1) }));
-  };
-  const updateLocationCode = (event) => {
-    setLocationCodeManuallyEdited(true);
-    setForm((current) => ({ ...current, code: event.target.value }));
-  };
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-h-[calc(100vh-32px)] w-[calc(100vw-32px)] max-w-[calc(100vw-32px)] min-w-0 overflow-y-auto rounded-[20px] border border-[var(--cc-border)] bg-white p-5 shadow-[0_12px_40px_rgba(0,0,0,0.16)] sm:max-w-2xl"><DialogHeader className="min-w-0"><DialogTitle className="text-lg font-semibold break-words">{editing ? "Edit Location" : "Add Location"}</DialogTitle><DialogDescription className="text-sm break-words text-[var(--cc-secondary-text)]">{editing ? "Update the structured operating location details." : "Create an India-based operating location."}</DialogDescription></DialogHeader><form className="grid min-w-0 gap-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); const latitude = parseCoordinate(form.latitude, 90); const longitude = parseCoordinate(form.longitude, 180); if (latitude === undefined || longitude === undefined) { setCoordError("Latitude must be between -90 and 90, and longitude between -180 and 180."); return; } if ((latitude === null) !== (longitude === null)) { setCoordError("Enter both latitude and longitude, or leave both empty."); return; } setCoordError(""); onSave({ ...form, latitude, longitude, code: locationCodeManuallyEdited ? form.code : "", photo, removePhoto }); }}>
-    <Field label="Location Name" icon={MapPin}><Input required className="h-11 rounded-[10px] pl-10" value={form.name} onChange={update("name")} /></Field>
-    <div className="min-w-0 space-y-1.5 sm:col-span-2"><span className="flex items-center gap-1 text-xs font-semibold text-[var(--cc-text)]">Location Photo <span className="font-normal text-[var(--cc-muted-text)]">(optional)</span></span><div className="overflow-hidden rounded-[12px] border border-dashed border-[var(--cc-border)] bg-[#FAF8F5] p-3">{photo || (initial?.locationPhotoUrl && !removePhoto) ? <div className="flex min-w-0 flex-wrap items-center gap-3"><img src={photoPreview || locationImageProxyUrl(initial?.id)} alt={`${form.name || "Location"} preview`} className="h-20 w-32 max-w-full shrink-0 rounded-lg object-cover" /><div className="flex min-w-0 flex-wrap gap-2"><label className="inline-flex h-10 max-w-full cursor-pointer items-center rounded-lg border border-[var(--cc-border)] bg-white px-3 text-sm font-medium">Change Photo<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={selectPhoto} /></label><button type="button" className="h-10 max-w-full rounded-lg border border-[var(--cc-border)] bg-white px-3 text-sm font-medium" onClick={() => { setPhoto(null); setPhotoError(""); setRemovePhoto(true); }}>Remove Photo</button></div></div> : <label className="flex min-h-24 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 text-center text-sm text-[var(--cc-muted-text)]"><span className="font-medium text-[var(--cc-text)]">Upload Photo</span><span className="break-words">JPG, JPEG, PNG or WEBP · max 5 MB · recommended 16:9</span><input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={selectPhoto} /></label>}{photoError && <p className="mt-2 break-words text-xs text-[var(--cc-error)]">{photoError}</p>}</div></div>
-    <Field label="Country"><Input readOnly className="h-11 rounded-[10px] bg-[#FAF8F5]" value="India" /></Field>
-    <Field label="Address Line 1" icon={Building2}><Input required className="h-11 rounded-[10px] pl-10" value={form.addressLine1} onChange={update("addressLine1")} /></Field>
-    <Field label="Address Line 2 (optional)"><Input className="h-11 rounded-[10px]" value={form.addressLine2} onChange={update("addressLine2")} /></Field>
-    <Field label="Landmark (optional)"><Input className="h-11 rounded-[10px]" value={form.landmark} onChange={update("landmark")} /></Field>
-    <Field label="City / Town"><Input required className="h-11 rounded-[10px]" value={form.city} onChange={update("city")} /></Field>
-    <Field label="District"><Input required className="h-11 rounded-[10px]" value={form.district} onChange={update("district")} /></Field>
-    <Field label="State / UT"><StateSelect value={form.stateUt} onChange={updateState} /></Field>
-    <Field label="PIN Code" hint="Exactly 6 digits"><Input required inputMode="numeric" pattern="\d{6}" maxLength={6} className="h-11 rounded-[10px]" value={form.pinCode} onChange={(event) => setForm((current) => ({ ...current, pinCode: event.target.value.replace(/\D/g, "").slice(0, 6) }))} /></Field>
-    <Field label="Latitude (optional)" hint="Decimal, -90 to 90"><Input type="number" inputMode="decimal" step="any" min={-90} max={90} placeholder="e.g. 17.4401" className="h-11 rounded-[10px]" value={form.latitude} onChange={update("latitude")} /></Field>
-    <Field label="Longitude (optional)" hint="Decimal, -180 to 180"><Input type="number" inputMode="decimal" step="any" min={-180} max={180} placeholder="e.g. 78.3489" className="h-11 rounded-[10px]" value={form.longitude} onChange={update("longitude")} /></Field>
-    {coordError && <p className="text-sm text-[var(--cc-error)] sm:col-span-2">{coordError}</p>}
-    <Field label="Location Code" icon={KeyRound} hint="Automatically generated. You can edit it."><Input required className="h-11 rounded-[10px] bg-[#FAF8F5] pl-10 font-semibold" value={previewCode} onChange={updateLocationCode} /></Field>
-    <label className="space-y-1.5 text-xs font-semibold sm:col-span-2"><span>Partner (optional)</span><select className="h-11 w-full rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-sm font-normal" value={form.partnerId} onChange={(event) => setForm((current) => ({ ...current, partnerId: event.target.value }))}><option value="">No partner assigned</option>{partners.filter((partner) => partner.status === "ACTIVE").map((partner) => <option key={partner.id} value={partner.id}>{partner.displayName} ({partner.partnerCode})</option>)}</select></label>
-    {editing && <label className="flex h-11 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={form.active} onChange={(event) => setForm((current) => ({ ...current, active: event.target.checked }))} /> Active</label>}
-    <Button type="submit" className="h-11 rounded-[10px] bg-[var(--cc-primary)] font-semibold text-white hover:bg-[var(--cc-primary-dark)] disabled:bg-[#F9A0A8] sm:col-span-2" disabled={pending}>{pending ? "Saving..." : editing ? "Save Location" : "Add Location"}</Button>{error && <p className="text-sm text-[var(--cc-error)] sm:col-span-2">{error}</p>}
-  </form></DialogContent></Dialog>;
+  const activePartners=partners.filter(partner=>partner.status==="ACTIVE");
+  const photoVisible=photo||initial?.locationPhotoUrl&&!removePhoto;
+  return <Dialog open={open} onOpenChange={value=>{if(!pending)onOpenChange(value);}}>
+    <DialogContent className="bb-partner-form-dialog bb-location-dialog" overlayClassName="cc-company-overlay" initialFocus={false} showCloseButton={!pending} style={viewport?{"--cc-visible-height":`${viewport.height}px`,"--cc-visible-center":`${viewport.center}px`}:undefined}>
+      <DialogHeader><DialogTitle>{editing?"Edit Location":"Add Location"}</DialogTitle><DialogDescription>Manage operating location details and customer discovery.</DialogDescription></DialogHeader>
+      <form className="bb-partner-form" noValidate onSubmit={submit}>
+        <div className="bb-partner-form-tabs bb-location-tabs" role="group" aria-label="Location details sections">{["Basic","Address","Map"].map(item=><button type="button" key={item} aria-pressed={tab===item} disabled={pending} onClick={()=>{setTab(item);setMessage("");}}>{item}</button>)}</div>
+        <div className="bb-partner-form-scroll" key={tab}>
+          {tab==="Basic"&&<>
+            <div className="bb-invoice-grid">
+              {field("name","Location name *",true,{maxLength:255})}
+              <label className="bb-invoice-field bb-invoice-wide"><span>Corporate partner (optional)</span><select disabled={pending||!partnersReady} value={form.partnerId} onChange={e=>change("partnerId",e.target.value)}><option value="">No partner assigned</option>{form.partnerId&&!activePartners.some(p=>String(p.id)===form.partnerId)&&<option value={form.partnerId}>{initial?.partnerName||"Existing partner"} (current)</option>}{activePartners.map(p=><option key={p.id} value={p.id}>{p.displayName}</option>)}</select></label>
+            </div>
+            {!partnersReady&&<p className="bb-settings-note">Partner directory is loading or unavailable. Saving is disabled until it loads to protect existing assignments.</p>}
+            <div className="bb-location-active"><div><strong>Active location</strong><p>Available for operations when enabled.</p></div><Switch aria-label="Active location" checked={form.active} disabled={pending} onCheckedChange={value=>change("active",value)}/></div>
+            <div className="bb-partner-logo-upload"><div className="bb-location-photo-preview">{photoVisible?<img src={photoPreview||locationImageProxyUrl(initial?.id)} alt="Location photo preview"/>:<MapPin size={22}/>}</div><div className="bb-partner-logo-info"><strong>Location photo (optional)</strong><p>JPG, PNG or WEBP · up to 5 MB · 16:9</p><label className="bb-partner-logo-picker">{photoVisible?"Replace photo":"Upload photo"}<input type="file" aria-label="Upload location photo" accept="image/jpeg,image/png,image/webp" disabled={pending} onChange={selectPhoto}/></label>{photoVisible&&<button type="button" disabled={pending} onClick={()=>{setPhoto(null);setRemovePhoto(Boolean(initial?.locationPhotoUrl));setPhotoError("");}}>Remove</button>}{removePhoto&&<button type="button" disabled={pending} onClick={()=>setRemovePhoto(false)}>Undo removal</button>}{photoError&&<p role="alert" className="bb-partner-field-error">{photoError} <button type="button" onClick={()=>setPhotoError("")}>Dismiss</button></p>}</div></div>
+          </>}
+          {tab==="Address"&&<div className="bb-invoice-grid">
+            {field("addressLine1","Address line 1 *",true,{maxLength:255})}{field("addressLine2","Address line 2 (optional)",true,{maxLength:255})}{field("landmark","Landmark (optional)",true,{maxLength:160})}
+            {field("city","City / Town *",false,{maxLength:120})}{field("district","District *",false,{maxLength:120})}
+            <label className="bb-invoice-field bb-invoice-wide"><span>State / UT *</span><select disabled={pending} value={form.stateUt} onChange={e=>change("stateUt",e.target.value)}><option value="">Select State / UT</option>{INDIA_STATES_AND_UTS.map(state=><option key={state} value={state}>{state}</option>)}</select></label>
+            {field("pinCode","PIN code *",false,{inputMode:"numeric",maxLength:6,onChange:e=>change("pinCode",e.target.value.replace(/\D/g,"").slice(0,6))})}{field("country","Country",false,{readOnly:true})}
+          </div>}
+          {tab==="Map"&&<><LocationMapPicker latitude={form.latitude} longitude={form.longitude} onChange={setCoords} disabled={pending}/>
+            <div className="bb-invoice-grid">{field("latitude","Latitude (optional)",false,{inputMode:"decimal"})}{field("longitude","Longitude (optional)",false,{inputMode:"decimal"})}</div>
+            <button type="button" className="bb-invoice-back" disabled={pending} onClick={()=>setCoords("","")}>Clear coordinates</button>
+            <p className="bb-settings-note">Both coordinates are optional. Without them, this location will not appear in Nearby.</p>
+          </>}
+        </div>
+        {message&&<p role="alert" className="bb-partner-field-error">{message}</p>}
+        {error&&<p role="alert" className="bb-partner-field-error">{typeof error==="string"?error:"Unable to save location. Please review and retry."}</p>}
+        <div className="bb-partner-form-footer"><Button type="button" variant="outline" disabled={pending} onClick={()=>onOpenChange(false)}>Cancel</Button><Button type="submit" className="cc-primary-action" disabled={pending||!partnersReady}>{pending?"Saving…":editing?"Save Location":"Add Location"}</Button></div>
+      </form>
+    </DialogContent>
+  </Dialog>;
 }
 
 const DEFAULT_LOCATION_FILTERS = {
@@ -704,10 +720,10 @@ export function ControlCenterLocations() {
   const totalPages = pageData?.totalPages || 1;
   const { data: filterLocations = [] } = useQuery(adminLocationsOptions({ status: "ALL" }));
   const { data: companies = [] } = useQuery(adminCustomerCompaniesOptions());
-  const { data: partners = [] } = useQuery(adminPartnersOptions());
+  const { data: partners = [], isSuccess: partnersReady } = useQuery(adminPartnersOptions());
   const [locationDialogOpen, setLocationDialogOpen] = useState(false);
   const [editingLocation, setEditingLocation] = useState(null);
-  const [generatedCode, setGeneratedCode] = useState("");
+
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [locationToDelete, setLocationToDelete] = useState(null);
   const queryClient = useQueryClient();
@@ -741,10 +757,10 @@ export function ControlCenterLocations() {
     Boolean(filters.search),
   ].filter(Boolean).length;
   const mutation = useMutation({
-    mutationFn: ({ payload, photo, previewCode }) => createAdminLocation({ ...payload, country: "India", name: payload.name.trim(), addressLine1: payload.addressLine1.trim(), addressLine2: (payload.addressLine2 || "").trim(), landmark: (payload.landmark || "").trim(), city: payload.city.trim(), district: payload.district.trim(), stateUt: payload.stateUt.trim(), pinCode: payload.pinCode.trim(), active: true }, photo).then((created) => ({ created, previewCode })),
+    mutationFn: ({ payload, photo, previewCode }) => createAdminLocation({ ...payload, country: "India", name: payload.name.trim(), addressLine1: payload.addressLine1.trim(), addressLine2: (payload.addressLine2 || "").trim(), landmark: (payload.landmark || "").trim(), city: payload.city.trim(), district: payload.district.trim(), stateUt: payload.stateUt.trim(), pinCode: payload.pinCode.trim(), active: payload.active }, photo).then((created) => ({ created, previewCode })),
     onSuccess: ({ created, previewCode }) => {
       const code = created?.code || created?.locationCode || created?.data?.code || previewCode || "";
-      setGeneratedCode(code);
+      setLocationDialogOpen(false);
       queryClient.invalidateQueries({ queryKey: ["admin", "locations"] });
       queryClient.invalidateQueries({ queryKey: ["admin", "locations-page"] });
       toast.success(code ? `Location created with code ${code}.` : "Location created.");
@@ -779,7 +795,7 @@ export function ControlCenterLocations() {
     onError: (error) => toast.error(error?.response?.data?.message || error?.message || "Unable to update location status."),
   });
   const apiError = mutation.error?.response?.status === 409
-    ? mutation.error?.response?.data?.message || "Location code already exists. Please use a different code."
+    ? mutation.error?.response?.data?.message || "Unable to create location due to a conflict. Refresh and retry."
     : mutation.error?.response?.status === 403
       ? "Only a Super Admin can add locations."
       : mutation.error?.response?.data?.message || mutation.error?.response?.data || mutation.error?.message;
@@ -791,12 +807,12 @@ export function ControlCenterLocations() {
       </div>
       <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-between">
         <Button variant="outline" className="h-11 w-full rounded-xl border-[#E8E0DB] bg-white text-[13px] font-semibold text-[var(--cc-text)] shadow-sm hover:bg-[#FFF8F5] sm:hidden" onClick={() => { setFilterDraft(filters); setFilterOpen(true); }}><Filter className="size-4 text-[var(--cc-primary)]" /> Filters{filterCount ? ` · ${filterCount}` : ""}</Button>
-        <Button className="cc-primary-action" onClick={() => { setGeneratedCode(""); setEditingLocation(null); setLocationDialogOpen(true); }}><Plus className="size-[18px]" /> Add Location</Button>
+        <Button className="cc-primary-action" onClick={() => { mutation.reset(); setEditingLocation(null); setLocationDialogOpen(true); }}><Plus className="size-[18px]" /> Add Location</Button>
       </div>
       <div className="hidden min-w-0 sm:block"><LocationFilterFields filters={filters} locations={filterLocations} companies={companies} onChange={changeFilter} />{filterCount > 0 && <Button type="button" variant="outline" className="mt-3 h-9" onClick={clearFilters}>Clear filters</Button>}</div>
     </div>
     <Dialog open={filterOpen} onOpenChange={setFilterOpen}><DialogContent className="max-h-[90vh] w-[calc(100vw-32px)] max-w-[calc(100vw-32px)] overflow-y-auto rounded-[20px] p-5 sm:max-w-lg"><DialogHeader><DialogTitle>Filters</DialogTitle><DialogDescription>Filter authorized operating locations.</DialogDescription></DialogHeader><LocationFilterFields filters={filterDraft} locations={filterLocations} companies={companies} onChange={(patch) => setFilterDraft((current) => ({ ...current, ...patch, ...(patch.state && !filterLocations.some((location) => location.stateUt === patch.state && location.city === current.city) ? { city: "" } : {}) }))} /><div className="flex flex-col gap-2 sm:flex-row sm:justify-end"><Button type="button" variant="outline" className="h-11" onClick={clearFilters}>Clear</Button><Button type="button" className="h-11 bg-[var(--cc-primary)] text-white hover:bg-[var(--cc-primary-dark)]" onClick={() => { const next = { ...filterDraft, page: 0 }; setFilterDraft(next); commitFilters(next); setFilterOpen(false); }}>Apply Filters</Button></div></DialogContent></Dialog>
-    {isLoading ? <p className="text-sm text-[var(--cc-muted-text)]">Loading locations...</p> : <><div className="cc-record-list">{data.map((location) => <LocationCard key={location.id} location={location} onEdit={(item) => { setEditingLocation(item); setLocationDialogOpen(true); }} onToggleActive={(item) => activeMutation.mutate(item)} onDelete={(item) => { setLocationToDelete(item); setDeleteConfirmOpen(true); }} />)}{!data.length && <div className="rounded-[18px] border border-dashed border-[#E5DCD6] bg-white p-8 text-center shadow-sm lg:col-span-2"><p className="text-sm text-[var(--cc-muted-text)]">{filters.search ? `No locations found for "${filters.search}".` : filterCount ? "No locations match your filters." : filters.status === "ACTIVE" ? "No active locations found." : "No locations found."}</p><Button type="button" variant="outline" className="mt-3 h-10 rounded-xl" onClick={clearFilters}>Clear Filters</Button></div>}</div>{totalPages > 1 && <div className="flex items-center justify-center gap-3 pt-2"><Button type="button" variant="outline" className="h-10 rounded-xl" disabled={filters.page === 0} onClick={() => changeFilter({ page: filters.page - 1 })}>Previous</Button><span className="text-xs text-[var(--cc-muted-text)]">Page {filters.page + 1} of {totalPages}</span><Button type="button" variant="outline" className="h-10 rounded-xl" disabled={filters.page + 1 >= totalPages} onClick={() => changeFilter({ page: filters.page + 1 })}>Next</Button></div>}</>}
+    {isLoading ? <p className="text-sm text-[var(--cc-muted-text)]">Loading locations...</p> : <><div className="cc-record-list">{data.map((location) => <LocationCard key={location.id} location={location} onEdit={(item) => { editMutation.reset(); setEditingLocation(item); setLocationDialogOpen(true); }} onToggleActive={(item) => activeMutation.mutate(item)} onDelete={(item) => { setLocationToDelete(item); setDeleteConfirmOpen(true); }} />)}{!data.length && <div className="rounded-[18px] border border-dashed border-[#E5DCD6] bg-white p-8 text-center shadow-sm lg:col-span-2"><p className="text-sm text-[var(--cc-muted-text)]">{filters.search ? `No locations found for "${filters.search}".` : filterCount ? "No locations match your filters." : filters.status === "ACTIVE" ? "No active locations found." : "No locations found."}</p><Button type="button" variant="outline" className="mt-3 h-10 rounded-xl" onClick={clearFilters}>Clear Filters</Button></div>}</div>{totalPages > 1 && <div className="flex items-center justify-center gap-3 pt-2"><Button type="button" variant="outline" className="h-10 rounded-xl" disabled={filters.page === 0} onClick={() => changeFilter({ page: filters.page - 1 })}>Previous</Button><span className="text-xs text-[var(--cc-muted-text)]">Page {filters.page + 1} of {totalPages}</span><Button type="button" variant="outline" className="h-10 rounded-xl" disabled={filters.page + 1 >= totalPages} onClick={() => changeFilter({ page: filters.page + 1 })}>Next</Button></div>}</>}
     <ErrorState error={error} />
     <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
       <DialogContent className="rounded-[20px] border border-[var(--cc-border)] bg-white p-5 shadow-[0_12px_40px_rgba(0,0,0,0.16)] sm:max-w-md">
@@ -812,7 +828,7 @@ export function ControlCenterLocations() {
         </div>
       </DialogContent>
     </Dialog>
-    <LocationDialog key={`${editingLocation?.id || "new"}-${locationDialogOpen}-${generatedCode}`} open={locationDialogOpen} onOpenChange={setLocationDialogOpen} initial={editingLocation} partners={partners} pending={editingLocation ? editMutation.isPending : mutation.isPending} error={editingLocation ? editMutation.error?.response?.data?.message || editMutation.error?.message : apiError} onSave={(payload) => { const { photo, removePhoto, ...editablePayload } = payload; const previewCode = editablePayload.code; if (editingLocation) editMutation.mutate({ id: editingLocation.id, payload: { ...editablePayload, removePhoto }, photo }); else mutation.mutate({ payload: editablePayload, photo, previewCode }); }} />
+    <LocationDialog key={`${editingLocation?.id || "new"}-${locationDialogOpen}`} open={locationDialogOpen} onOpenChange={setLocationDialogOpen} initial={editingLocation} partners={partners} partnersReady={partnersReady} pending={editingLocation ? editMutation.isPending : mutation.isPending} error={editingLocation ? editMutation.error?.response?.data?.message || editMutation.error?.message : apiError} onSave={(payload) => { const { photo, removePhoto, ...editablePayload } = payload; const previewCode = editablePayload.code; if (editingLocation) editMutation.mutate({ id: editingLocation.id, payload: { ...editablePayload, removePhoto }, photo }); else mutation.mutate({ payload: editablePayload, photo, previewCode }); }} />
   </Shell>;
 }
 

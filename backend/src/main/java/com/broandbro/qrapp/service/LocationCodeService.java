@@ -43,60 +43,23 @@ public class LocationCodeService {
 
     @Transactional
     public Location create(Location location, String requestedCode) {
-        String normalizedRequestedCode = normalizeRequestedCode(requestedCode);
-        if (normalizedRequestedCode != null) {
-            if (locationRepository.existsByCode(normalizedRequestedCode)) {
-                throw new IllegalArgumentException("Location code already exists. Please use a different code.");
-            }
+        // Legacy client input is ignored. The database sequence owns new identifiers.
+        String prefix = prefix(location.getName(), location.getStateUt());
+        for (int attempt = 0; attempt < 10; attempt++) {
             long sequence = locationRepository.nextGlobalCodeSequence();
-            location.setCode(normalizedRequestedCode);
+            String code = prefix + "-" + formatSequence(sequence);
+            if (locationRepository.existsByCode(code)) continue;
+            location.setCode(code);
             location.setCodeSequence(sequence);
-            location.setCodeManuallyEdited(true);
+            location.setCodeManuallyEdited(false);
             return locationRepository.save(location);
         }
-        long sequence = locationRepository.nextGlobalCodeSequence();
-        location.setCode(prefix(location.getName(), location.getStateUt()) + "-" + formatSequence(sequence));
-        location.setCodeSequence(sequence);
-        location.setCodeManuallyEdited(false);
-        return locationRepository.save(location);
+        throw new IllegalStateException("Unable to allocate unique location code. Retry.");
     }
 
     @Transactional
     public Location update(Location location, String requestedCode) {
-        String normalizedRequestedCode = normalizeRequestedCode(requestedCode);
-        String automaticCode = location.getCodeSequence() == null
-                ? null
-                : prefix(location.getName(), location.getStateUt()) + "-" + formatSequence(location.getCodeSequence());
-
-        if (normalizedRequestedCode != null && !normalizedRequestedCode.equals(location.getCode())) {
-            if (locationRepository.existsByCodeAndIdNot(normalizedRequestedCode, location.getId())) {
-                throw new IllegalArgumentException("Location code already exists. Please use a different code.");
-            }
-            if (!normalizedRequestedCode.equals(automaticCode)) {
-                location.setCode(normalizedRequestedCode);
-                location.setCodeSequence(sequenceFromCode(normalizedRequestedCode));
-                location.setCodeManuallyEdited(true);
-            } else {
-                location.setCode(automaticCode);
-                location.setCodeManuallyEdited(false);
-            }
-        } else if (shouldRegenerateLegacyCode(location)) {
-            long sequence = location.getCodeSequence() == null
-                    ? locationRepository.nextGlobalCodeSequence()
-                    : location.getCodeSequence();
-            String regeneratedCode = prefix(location.getName(), location.getStateUt()) + "-" + formatSequence(sequence);
-            if (locationRepository.existsByCodeAndIdNot(regeneratedCode, location.getId())) {
-                throw new IllegalArgumentException("Location code already exists. Please use a different code.");
-            }
-            location.setCode(regeneratedCode);
-            location.setCodeSequence(sequence);
-            location.setCodeManuallyEdited(false);
-        } else if (!Boolean.TRUE.equals(location.getCodeManuallyEdited()) && automaticCode != null) {
-            if (locationRepository.existsByCodeAndIdNot(automaticCode, location.getId())) {
-                throw new IllegalArgumentException("Location code already exists. Please use a different code.");
-            }
-            location.setCode(automaticCode);
-        }
+        // Existing location codes are stable, including legacy underscore identifiers.
         return locationRepository.save(location);
     }
 
@@ -105,7 +68,8 @@ public class LocationCodeService {
     }
 
     private String prefix(String locationName, String stateUt) {
-        return abbreviation(locationName) + "-" + stateCode(stateUt);
+        String name = abbreviation(locationName);
+        return name.substring(0, Math.min(name.length(), 48)) + "-" + stateCode(stateUt);
     }
 
     private String abbreviation(String value) {
@@ -119,7 +83,7 @@ public class LocationCodeService {
                 .filter(word -> !LEGAL_SUFFIXES.contains(word))
                 .toList();
         if (words.isEmpty()) {
-            throw new IllegalArgumentException("Location name must contain letters or digits");
+            return "LOCATION";
         }
         String firstWord = words.get(0);
         return words.size() > 1 && words.get(1).equals(firstWord)
@@ -140,26 +104,4 @@ public class LocationCodeService {
         return String.format(Locale.ROOT, "%03d", sequence);
     }
 
-    private Long sequenceFromCode(String code) {
-        String[] parts = code.split("-");
-        return Long.parseLong(parts[parts.length - 1]);
-    }
-
-    private boolean shouldRegenerateLegacyCode(Location location) {
-        return location.getCodeSequence() == null
-                || !isLocationCodeFormat(location.getCode());
-    }
-
-    private boolean isLocationCodeFormat(String code) {
-        return code != null && code.matches("[A-Z0-9]+-[A-Z0-9]+-[0-9]+");
-    }
-
-    private String normalizeRequestedCode(String requestedCode) {
-        if (requestedCode == null || requestedCode.isBlank()) return null;
-        String normalized = requestedCode.trim().toUpperCase(Locale.ROOT);
-        if (!normalized.matches("[A-Z0-9]+-[A-Z0-9]+-[0-9]+")) {
-            throw new IllegalArgumentException("Location code must use NAME-STATE-SEQUENCE format");
-        }
-        return normalized;
-    }
 }
