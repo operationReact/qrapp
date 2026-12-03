@@ -191,7 +191,7 @@ export const Route = createFileRoute("/(auth)/register")({
 
     if (googleLink) return (
       <main className="mx-auto w-full max-w-lg min-w-0 px-4 py-5 sm:py-10">
-        <Link to={from || "/"} className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-[#ad233b]"><CaretLeftIcon/> Back {from === "/cart" ? "to checkout" : "to menu"}</Link>
+        <Link to={from || "/"} className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-[#c51e30]"><CaretLeftIcon/> Back {from === "/cart" ? "to checkout" : "to menu"}</Link>
         <section className="space-y-4 rounded-2xl border border-[#e6dfda] bg-card p-4 sm:p-6">
           <div className="flex items-center gap-3"><img src="/bro-logo.png" alt="Bro & Bro" className="h-9 w-10 object-contain"/><div><h1 className="text-xl font-bold">Complete your profile</h1><p className="text-sm text-muted-foreground">One-time setup for your first order.</p></div></div>
           {!linkWarning && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{googleLink.provider || "Google"} account confirmed</p>}
@@ -205,17 +205,17 @@ export const Route = createFileRoute("/(auth)/register")({
             <select id="social-location" value={defaultLocationId} onChange={e=>{setDefaultLocationId(e.target.value);setCustomerCompanyId("");setError(null);}} required className="h-11 w-full rounded-lg border bg-background px-3 text-sm" disabled={locationsQuery.isLoading || (from === "/cart" && !!activeLocationId)}>
               <option value="">Choose a food court</option>{(locationsQuery.data || []).map(l=><option key={l.id} value={String(l.id)}>{l.name || l.title}</option>)}
             </select>
-            {locationsQuery.isError && <button type="button" onClick={()=>locationsQuery.refetch()} className="text-sm text-[#ad233b] underline">Locations unavailable. Retry</button>}</div>
+            {locationsQuery.isError && <button type="button" onClick={()=>locationsQuery.refetch()} className="text-sm text-[#c51e30] underline">Locations unavailable. Retry</button>}</div>
             <div className="space-y-1.5"><label htmlFor="social-company" className="text-sm font-semibold">Company</label>
             <select id="social-company" value={customerCompanyId} onChange={e=>{setCustomerCompanyId(e.target.value);setError(null);}} required disabled={!defaultLocationId || companiesQuery.isLoading || companiesQuery.isError} className="h-11 w-full rounded-lg border bg-background px-3 text-sm">
               <option value="">{companiesQuery.isLoading ? "Loading companies…" : "Choose your company"}</option>{(companiesQuery.data || []).map(c=><option key={c.id} value={String(c.id)}>{c.name}</option>)}
             </select>
-            {companiesQuery.isError && <button type="button" onClick={()=>companiesQuery.refetch()} className="text-sm text-[#ad233b] underline">Companies unavailable. Retry</button>}
+            {companiesQuery.isError && <button type="button" onClick={()=>companiesQuery.refetch()} className="text-sm text-[#c51e30] underline">Companies unavailable. Retry</button>}
             {companiesQuery.isSuccess && !companiesQuery.data.length && <p className="text-sm text-muted-foreground">No companies are configured for this food court. Contact the food court team.</p>}</div>
             <div className="space-y-1.5"><label htmlFor="social-name" className="text-sm font-semibold">Full name</label><Input id="social-name" value={name} onChange={e=>setName(e.target.value)} autoComplete="name" maxLength={120} required className="h-11"/></div>
             <div className="space-y-1.5"><label htmlFor="social-mobile" className="text-sm font-semibold">WhatsApp number</label><PhoneInput icon={WhatsappLogoIcon} id="social-mobile" value={phone} onChange={e=>{setPhone(normalizeIndianMobileInput(e.target.value));setError(null);setPhoneTaken(false);}} type="tel" inputMode="numeric" autoComplete="tel-national" required placeholder="10-digit number" className="h-11"/><p className="text-xs text-muted-foreground">We'll send a one-time verification code.</p></div>
             <div className="flex items-start gap-2"><Checkbox id="social-terms" checked={termsAccepted} onCheckedChange={v=>setTermsAccepted(v===true)}/><label htmlFor="social-terms" className="text-sm">I agree to the <a href="/terms-and-conditions" target="_blank" rel="noreferrer" className="underline">Terms &amp; Conditions</a> and <a href="/privacy-policy" target="_blank" rel="noreferrer" className="underline">Privacy Policy</a>.</label></div>
-            <Button type="submit" disabled={otpMutation.isPending || !!linkWarning || !termsAccepted || !name.trim() || !/^[6-9]\d{9}$/.test(phone) || !defaultLocationId || !customerCompanyId || !companiesQuery.isSuccess} className="h-11 w-full rounded-lg bg-[#ad233b] text-white">{otpMutation.isPending ? "Sending code…" : "Verify & continue"}</Button>
+            <Button type="submit" disabled={otpMutation.isPending || !!linkWarning || !termsAccepted || !name.trim() || !/^[6-9]\d{9}$/.test(phone) || !defaultLocationId || !customerCompanyId || !companiesQuery.isSuccess} className="h-11 w-full rounded-lg bg-[#fb2c37] text-white">{otpMutation.isPending ? "Sending code…" : "Verify & continue"}</Button>
             <p className="text-center text-xs text-muted-foreground">Your cart stays saved. No password required.</p>
           </form>
         </section>

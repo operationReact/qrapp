@@ -231,7 +231,7 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
   const countLabel = totalCount
     ? `${totalCount} ${totalCount === 1 ? "location" : "locations"}`
     : "Locations";
-  const { user, setUser } = useAuth();
+  const { user, setUser, socialIdentity } = useAuth();
   const displayName = user?.name || user?.fullName || user?.username || user?.phone || "Account";
 
   return (
@@ -249,7 +249,7 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
             <nav className="loc-nav" aria-label="Site">
               <a href="#loc-locations" className="loc-nav-link">Locations</a>
             </nav>
-            {user?.token ? (
+            {socialIdentity ? <Link to="/profile" className="loc-signin">My Account</Link> : user?.token ? (
               <>
                 <Link to="/profile" className="loc-user" aria-label={`Signed in as ${displayName}`}>
                   <span className="loc-user-avatar" aria-hidden="true">{displayName.charAt(0).toUpperCase()}</span>
@@ -491,12 +491,12 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
           </div>
           <p className="loc-cue-title">Choose a location to continue</p>
           <p className="loc-cue-sub">Your menu will be tailored to the food court you select.</p>
-          <div className="loc-cue-links">
+          {!socialIdentity && <div className="loc-cue-links">
             <span>Already have an account?</span>{" "}
             <Link to="/login">Sign in</Link>
             <span className="loc-cue-sep" aria-hidden="true">·</span>
             <Link to="/register">Create account</Link>
-          </div>
+          </div>}
         </div>
       </section>
     </main>

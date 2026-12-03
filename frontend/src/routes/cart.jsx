@@ -97,8 +97,8 @@ function CartPage() {
     applyByocDiscount,
     removeByocDiscount,
   } = useCart();
-  const { user } = useAuth();
-  const pendingSocial = !user?.token && getPendingGoogleLink();
+  const { user, socialIdentity } = useAuth();
+  const pendingSocial = !user?.token && socialIdentity;
   const { activeLocationId } = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();

@@ -1,5 +1,6 @@
 import { useNavigate, useLocation, Link } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import SocialAccount from "@/components/SocialAccount";
 import { Button, buttonVariants } from "../ui/button";
 import { cn } from "@/lib/utils";
 import {
@@ -144,21 +145,9 @@ function UserUnauthorizedDrawerContent() {
   return (
     <>
       <div className="p-4 grid grid-cols-2 gap-2">
-        <Link
-          className={buttonVariants({
-            size: "lg",
-          })}
-          to="/login"
-        >
-          Login
-        </Link>
+        <DrawerClose asChild><Link className={buttonVariants({size:"lg"})} to="/login">Login</Link></DrawerClose>
 
-        <Link
-          className={buttonVariants({ variant: "secondary", size: "lg" })}
-          to="/register"
-        >
-          Create Account
-        </Link>
+        <DrawerClose asChild><Link className={buttonVariants({variant:"secondary",size:"lg"})} to="/register">Create Account</Link></DrawerClose>
       </div>
 
       <DrawerFooter>
@@ -179,7 +168,8 @@ function UserUnauthorizedDrawerContent() {
 export default function MobileMenu() {
   const location = useLocation();
   const isMobile = useIsMobile();
-  const { user } = useAuth();
+  const { user, socialIdentity } = useAuth();
+  const [accountOpen,setAccountOpen] = useState(false);
   const { cart, openDrawer, closeDrawer } = useCart();
   const visible = useScrollVisibility();
 
@@ -251,7 +241,7 @@ export default function MobileMenu() {
         </span>
       </button>
 
-      <Drawer>
+      <Drawer open={accountOpen} onOpenChange={setAccountOpen}>
         <DrawerTrigger asChild>
           <button
             type="button"
@@ -273,7 +263,7 @@ export default function MobileMenu() {
         <DrawerContent className="max-w-md mx-auto">
           <DrawerHeader>
             <DrawerTitle className="text-lg font-semibold">Account</DrawerTitle>
-            {user ? (
+            {user || socialIdentity ? (
               <DrawerDescription className="text-balance mx-auto">
                 Manage your account
               </DrawerDescription>
@@ -285,6 +275,8 @@ export default function MobileMenu() {
           </DrawerHeader>
           {user ? (
             <UserAccountDrawerContent />
+          ) : socialIdentity ? (
+            <SocialAccount onNavigate={()=>setAccountOpen(false)} />
           ) : (
             <UserUnauthorizedDrawerContent />
           )}

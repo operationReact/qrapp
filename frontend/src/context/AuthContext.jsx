@@ -3,7 +3,8 @@ import { getCurrentUser } from "@/services/auth-service";
 import RequiredWorkplaceSetup from "@/components/RequiredWorkplaceSetup";
 import { canAccessAdmin } from "@/lib/roles";
 import PropTypes from "prop-types";
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
+import { getPendingGoogleLink, subscribePendingGoogleLink, clearPendingGoogleLink } from "@/lib/pendingGoogleLink";
 
 const AuthContext = createContext(null);
 
@@ -24,6 +25,8 @@ export const AuthProvider = ({ children }) => {
     () => !user?.token,
   );
 
+  const pendingSocial = useSyncExternalStore(subscribePendingGoogleLink, getPendingGoogleLink, () => null);
+  const socialIdentity = user?.token ? null : pendingSocial;
   const isAdmin = canAccessAdmin(user);
   const isSuperUser = !!user?.isSuperUser;
 
@@ -97,7 +100,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    const handleLogout = () => setUser(null);
+    const handleLogout = () => { clearPendingGoogleLink(); setUser(null); };
     window.addEventListener("auth:logout", handleLogout);
     return () => window.removeEventListener("auth:logout", handleLogout);
   }, [setUser]);
@@ -107,7 +110,7 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider
-      value={{ user, setUser, isAdmin, isSuperUser, authInitialized }}
+      value={{ user, setUser, isAdmin, isSuperUser, authInitialized, socialIdentity }}
     >
       {needsWorkplace ? <RequiredWorkplaceSetup key={user.id} user={user}
         onComplete={profile => setUser(current => ({ ...current, ...profile, info: profile }))}

@@ -21,6 +21,7 @@ import HallOfHappinessSection from "@/components/HallOfHappinessSection";
 import HomeMrpProductsSection from "@/components/home/HomeMrpProductsSection";
 import LocationLandingPage from "@/components/home/LocationLandingPage";
 import GuestOrderNotice from "@/components/home/GuestOrderNotice";
+import SocialLocationDialog from "@/components/home/SocialLocationDialog";
 import React from "react";
 import { BowlFoodIcon, CaretRightIcon } from "@phosphor-icons/react";
 import {
@@ -89,7 +90,7 @@ function MenuPage() {
 
   const category = decodeURIComponent(hash) || "All";
 
-  const { user } = useAuth();
+  const { user, socialIdentity } = useAuth();
   const { preferences, setPreferences } = usePreferences();
   const vegFilter = preferences.segmentedFilter;
   const handleSegmentedFilterChange = (value) => {
@@ -136,10 +137,7 @@ function MenuPage() {
 
   if (!activeLocationId) {
     return (
-      <LocationLandingPage
-        locations={availableLocations}
-        onSelect={handleLocationSelect}
-      />
+      <><LocationLandingPage locations={availableLocations} onSelect={handleLocationSelect}/><SocialLocationDialog onSelect={handleLocationSelect}/></>
     );
   }
 
@@ -191,6 +189,7 @@ function MenuPage() {
         onVegFilterChange={handleSegmentedFilterChange}
       />
       <MobileMenu />
+      <SocialLocationDialog onSelect={handleLocationSelect}/>
       {offline && (
         <div className="container-premium py-3">
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
@@ -229,7 +228,7 @@ function MenuPage() {
         />
       </div>
 
-      {!user?.token && (
+      {!user?.token && !socialIdentity && (
         <GuestOrderNotice
           locationId={activeLocationId}
           locationName={
