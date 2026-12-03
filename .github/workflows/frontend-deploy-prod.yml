@@ -13,6 +13,7 @@ on:
     branches: [main]
     paths:
       - "frontend/src/routes/(auth)/login.jsx"
+      - "frontend/src/routes/admin/partners.jsx"
       - "frontend/src/routes/(auth)/register.jsx"
       - "frontend/src/styles/auth-login.css"
       - ".github/workflows/frontend-deploy-prod.yml"
