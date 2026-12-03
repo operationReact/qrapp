@@ -17,13 +17,18 @@ export default function LocationMapPicker({latitude,longitude,onChange,onAddress
   const [tileError,setTileError]=useState(false);
   const [locating,setLocating]=useState(false);
   const [moving,setMoving]=useState(false);
-  const alive=useRef(true),request=useRef(null),pointers=useRef(new Map()),gesture=useRef(null),view=useRef(null);
+  const alive=useRef(true),request=useRef(null),pointers=useRef(new Map()),gesture=useRef(null),view=useRef(null),lastCoords=useRef([latitude,longitude]);
   useEffect(()=>{alive.current=true;return()=>{alive.current=false;request.current?.abort();};},[]);
+  useEffect(()=>{
+    if(lastCoords.current[0]===latitude&&lastCoords.current[1]===longitude)return;
+    lastCoords.current=[latitude,longitude];setChosen(null);setGpsMessage("");
+    if(validCoordinates(latitude,longitude)){setCenter([Number(latitude),Number(longitude)]);setZoom(16);setTileError(false);}
+  },[latitude,longitude]);
   const [cx,cy]=project(center[0],center[1],zoom);
   const n=2**zoom, left=cx-.75, height=1.5/1.45,top=cy-height/2;
   const tiles=[];
   for(let x=Math.floor(left);x<=Math.floor(left+1.5);x++)for(let y=Math.floor(top);y<=Math.floor(top+height);y++)if(y>=0&&y<n)tiles.push({x,y,wrapped:((x%n)+n)%n});
-  const select=(lat,lon,z=zoom)=>{if(!validCoordinates(lat,lon))return;const p=[Number(lat),Number(lon)];setCenter(p);setZoom(z);setTileError(false);onChange(p[0].toFixed(7),p[1].toFixed(7));};
+  const select=(lat,lon,z=zoom)=>{if(!validCoordinates(lat,lon))return;const p=[Number(lat),Number(lon)];setCenter(p);setZoom(z);setTileError(false);lastCoords.current=[p[0].toFixed(7),p[1].toFixed(7)];onChange(...lastCoords.current);};
   const search=async()=>{
     const q=query.trim();if(disabled||searching||locating)return;
     if(q.length<3){setSearchError("Enter at least 3 characters.");return;}
@@ -42,7 +47,7 @@ export default function LocationMapPicker({latitude,longitude,onChange,onAddress
   const point=e=>({x:e.clientX,y:e.clientY});
   const metrics=()=>{const p=[...pointers.current.values()];return p.length===1?{x:p[0].x,y:p[0].y,d:0}:{x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2,d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)};};
   const down=e=>{
-    if(disabled||locating||searching||e.button>0||pointers.current.size>=2)return;
+    if(disabled||locating||searching||tileError||e.button>0||pointers.current.size>=2)return;
     e.currentTarget.setPointerCapture(e.pointerId);pointers.current.set(e.pointerId,point(e));
     const m=metrics(),prev=gesture.current;
     gesture.current={...m,center:prev?.latestCenter||center,zoom:prev?.latestZoom??zoom,latestCenter:prev?.latestCenter||center,latestZoom:prev?.latestZoom??zoom,dragged:!!prev?.dragged||pointers.current.size===2};
@@ -62,7 +67,8 @@ export default function LocationMapPicker({latitude,longitude,onChange,onAddress
     const g=gesture.current;pointers.current.delete(e.pointerId);
     if(pointers.current.size){const m=metrics();gesture.current={...m,center:g.latestCenter,zoom:g.latestZoom,latestCenter:g.latestCenter,latestZoom:g.latestZoom,dragged:true};return;}
     gesture.current=null;setMoving(false);
-    if(cancelled||disabled||!g)return;
+    if(!g)return;
+    if(cancelled||disabled||tileError){if(selected)setCenter([Number(latitude),Number(longitude)]);else setCenter(g.center);return;}
     if(g.dragged){setChosen(null);select(...g.latestCenter,g.latestZoom);}
     else if(!tileError){const r=e.currentTarget.getBoundingClientRect();setChosen(null);select(...unproject(left+(e.clientX-r.left)/r.width*1.5,top+(e.clientY-r.top)/r.height*height,zoom));}
   };
@@ -74,7 +80,7 @@ export default function LocationMapPicker({latitude,longitude,onChange,onAddress
     {results.length>0&&<div className="bb-map-results" aria-label="Search results">{results.map((item,i)=><button key={item.place_id||i} type="button" disabled={busy} onClick={()=>{setChosen(item);setResults([]);setGpsMessage("");select(item.lat,item.lon,17);}}><MapPin size={17}/><span>{item.display_name}</span></button>)}</div>}
     <p className="bb-settings-note">Drag the map or tap to position the pin. Pinch or use + / − to zoom.</p>
     <div className="bb-map-frame">
-      <div ref={view} className="bb-location-map-view bb-map-gesture" onPointerDown={down} onPointerMove={move} onPointerUp={finish} onPointerCancel={e=>finish(e,true)} aria-label="Map. Use search, GPS, or advanced coordinates as keyboard alternatives.">
+      <div ref={view} className="bb-location-map-view bb-map-gesture" onPointerDown={down} onPointerMove={move} onPointerUp={e=>finish(e)} onPointerCancel={e=>finish(e,true)} aria-label="Map. Use search, GPS, or advanced coordinates as keyboard alternatives.">
         {tiles.map(tile=><img key={zoom+"/"+tile.x+"/"+tile.y} src={"https://tile.openstreetmap.org/"+zoom+"/"+tile.wrapped+"/"+tile.y+".png"} style={{left:(tile.x-left)/1.5*100+"%",top:(tile.y-top)/height*100+"%"}} alt="" draggable={false} referrerPolicy="strict-origin-when-cross-origin" onError={()=>setTileError(true)}/>)}
         {(selected||moving)&&<MapPin className="bb-location-map-marker" size={30} style={{left:"50%",top:"50%"}}/>}
       </div>
