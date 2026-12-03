@@ -1480,3 +1480,202 @@
 .auth-register-dropdown [data-slot="combobox-item"][data-highlighted] { background: #fff0f2; color: #302824; }
 .auth-register-dropdown [data-slot="combobox-item"][aria-selected="true"] { color: #c51e30; font-weight: 700; }
 @media (max-width: 767px) { .auth-register-page { align-items: flex-start; } }
+
+
+/* Approved role-login prototype: flat canvas, symbolic header, clean controls. */
+.auth-login-page.bb-role-login {
+  --bb-role-red: #ff2438;
+  --bb-role-link: #c51e30;
+  --bb-role-ink: #222329;
+  --bb-role-muted: #676870;
+  display: block;
+  min-height: 100dvh;
+  color: var(--bb-role-ink);
+  background: #fdfbfa;
+}
+.bb-role-login .auth-login-main {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-height: 100dvh;
+  padding: max(18px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  background: radial-gradient(ellipse 360px 300px at 105% -55px, #ffe9ec 0%, #fff0f1 55%, transparent 56%), #fdfbfa;
+  overflow: visible;
+}
+.bb-role-login .auth-login-card {
+  position: relative;
+  width: min(100%, 420px);
+  max-width: 420px;
+  min-width: 0;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.bb-role-login .auth-login-mobile-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  margin: 0 0 20px;
+}
+.bb-role-login .auth-login-mobile-header .auth-login-logo {
+  width: 62px;
+  height: 52px;
+  object-fit: contain;
+}
+.bb-role-login .auth-login-mobile-back {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #efeded;
+  color: #46464d;
+  cursor: pointer;
+}
+.bb-role-login .auth-login-mobile-back:focus-visible { outline: 2px solid var(--bb-role-red); outline-offset: 3px; }
+.bb-role-login .auth-login-heading {
+  position: static;
+  isolation: auto;
+  overflow: visible;
+  padding: 0 0 17px;
+  margin: 0 0 16px;
+  border: 0;
+  border-bottom: 1px solid #dedcdb;
+  border-radius: 0;
+  background: transparent;
+}
+.bb-role-login .auth-login-heading::before,
+.bb-role-login .auth-login-heading::after { content: none; }
+.bb-role-login .bb-role-symbol {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 12px;
+  border: 1px solid #f8d9de;
+  border-radius: 14px;
+  background: #ffe9ec;
+  color: var(--bb-role-red);
+  box-shadow: 0 3px 8px #ff24380c;
+}
+.bb-role-login .auth-login-heading .auth-login-kicker {
+  display: block;
+  margin: 0 0 5px;
+  color: var(--bb-role-link);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: .1em;
+  line-height: 1.35;
+}
+.bb-role-login .auth-login-heading h1 {
+  margin: 0;
+  color: var(--bb-role-ink);
+  font-size: clamp(29px, 8vw, 36px);
+  font-weight: 800;
+  letter-spacing: -.045em;
+  line-height: 1.1;
+}
+.bb-role-login .auth-login-heading h1:focus { outline: none; }
+.bb-role-login .auth-login-heading h1 + p {
+  margin: 6px 0 0;
+  color: var(--bb-role-muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.bb-role-login .bb-role-accent {
+  display: block;
+  width: 48px;
+  height: 4px;
+  margin-top: 12px;
+  border-radius: 999px;
+  background: var(--bb-role-red);
+}
+.bb-role-login .auth-login-form { gap: 0; padding: 0; }
+.bb-role-login .auth-whatsapp-signin {
+  display: flex;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.bb-role-login .auth-login-form [data-slot="field"] { gap: 6px; min-width: 0; }
+.bb-role-login .auth-login-form [data-slot="field-content"] { min-width: 0; }
+.bb-role-login .auth-login-form [data-slot="field-label"] { color: var(--bb-role-ink); font-size: 15px; font-weight: 700; }
+.bb-role-login .auth-login-form [data-slot="input-group"] {
+  width: 100%;
+  min-width: 0;
+  height: 48px;
+  min-height: 48px;
+  border: 1px solid #cecbcc;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: none;
+}
+.bb-role-login .auth-login-form [data-slot="input-group"] > input {
+  flex: 1 1 0%;
+  width: 0;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--bb-role-ink);
+  font-size: 16px;
+  font-weight: 450;
+  box-shadow: none;
+  outline: none;
+}
+.bb-role-login .auth-login-form [data-slot="input-group"] > input::placeholder { color: #707179; font-weight: 400; opacity: 1; }
+.bb-role-login .auth-login-form [data-slot="input-group-addon"] { flex-shrink: 0; }
+.bb-role-login .auth-login-form [data-slot="input-group"]:focus-within { border-color: var(--bb-role-red) !important; box-shadow: 0 0 0 2px #ff24381f !important; }
+.bb-role-login .auth-login-form [data-slot="input-group"]:has(input[aria-invalid="true"]) { border-color: #c51e30 !important; box-shadow: 0 0 0 2px #c51e3020 !important; }
+.bb-role-login .bb-role-whatsapp { color: #16894e; }
+.bb-role-login .auth-phone-prefix { color: var(--bb-role-ink); border-color: #dedcdb; }
+.bb-role-login .bb-role-password-control > svg { color: #686a71; }
+.bb-role-login .bb-role-password-control [data-slot="input-group"] > input { padding-left: 2.5rem; }
+.bb-role-login .auth-login-form a[href="/forget-password"] { color: var(--bb-role-link); min-height: 32px; margin-top: -5px; padding: 0; }
+.bb-role-login .auth-login-actions { margin: 0; }
+.bb-role-login .auth-login-actions > button {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 12px;
+  background: var(--bb-role-red);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 750;
+  box-shadow: 0 5px 12px #ff24381a;
+}
+.bb-role-login .auth-login-actions > button:hover:not(:disabled) { background: #e51d31; }
+.bb-role-login .auth-social-divider { margin: 14px 0 12px; gap: 12px; }
+.bb-role-login .auth-social-divider::before, .bb-role-login .auth-social-divider::after { background: #dedcdb; }
+.bb-role-login .auth-social-divider span { color: #676870; background: #f1f0f0; border-color: #ebe9e9; letter-spacing: .05em; }
+.bb-role-login .auth-social-buttons { width: min(100%, 400px); margin: 0 auto; gap: 9px; }
+.bb-role-login .auth-social-buttons:has(.auth-google-sign-in[hidden]):not(:has(.auth-apple-button)) { display: none; }
+.bb-role-login .auth-social-buttons .auth-apple-button { border-color: #cecbcc; color: var(--bb-role-ink); box-shadow: none; }
+.bb-role-login .auth-login-join { margin: 18px 0 0; color: var(--bb-role-muted); font-size: 14px; line-height: 1.5; text-align: center; }
+.bb-role-login .auth-login-join-link { color: var(--bb-role-link); text-decoration: none; font-weight: 750; }
+.bb-role-login .auth-login-join-link:hover { text-decoration: underline; }
+@media (max-width: 350px) {
+  .bb-role-login .auth-login-main { padding-inline: 18px; }
+  .bb-role-login .auth-login-heading h1 { font-size: 29px; }
+  .bb-role-login .auth-login-mobile-header { margin-bottom: 16px; }
+}
+@media (min-width: 768px) {
+  .bb-role-login .auth-login-main { padding-top: 40px; background: radial-gradient(ellipse 660px 520px at 100% -100px, #ffe9ec 0%, #fff0f1 55%, transparent 56%), #fdfbfa; }
+}
