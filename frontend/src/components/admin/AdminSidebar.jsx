@@ -3,13 +3,12 @@ import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, Sid
 import { useAdminDashboard } from "@/context/AdminDashboardContext";
 import { Link, useNavigate, useLocation } from "@tanstack/react-router";
 import { SignOutIcon, TerminalWindowIcon, ArrowsClockwiseIcon, SidebarIcon } from "@phosphor-icons/react";
-import { ChevronDown, Check, Globe2, MapPin, X } from "lucide-react";
+import { ChevronDown, Check, Globe2, MapPin, Search, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { cn } from "@/lib/utils";
 import { canAccessAdmin, hasRole } from "@/lib/roles";
 import { ADMIN_NAVIGATION } from "@/lib/adminNavigation";
-import { GeneratedAvatar } from "@/components/ui/generated-avatar";
 import { ALL_LOCATIONS } from "@/lib/allLocations";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -26,7 +25,7 @@ function NavItem({ to, label, icon: Icon = TerminalWindowIcon, active, alertCoun
     <SidebarMenuItem>
       <SidebarMenuButton tooltip={label} isActive={active} aria-current={active ? "page" : undefined}
         aria-label={label} className="bb-nav-link"
-        render={<Link to={to} onClick={onNavigate}>
+        render={<Link to={to} onClick={onNavigate} activeOptions={{ exact: true }} activeProps={{ "aria-current": active ? "page" : undefined }} inactiveProps={{ "aria-current": active ? "page" : undefined }} data-bb-active={active ? "true" : "false"}>
           <Icon weight={active ? "fill" : "regular"} className="bb-nav-icon" aria-hidden="true" />
           <span className="bb-nav-text">{label}</span>
           {label === "Kitchen Queue" && alertCount > 0 && <span className="bb-nav-badge" aria-label={alertCount + " pending orders"}>{alertCount > 9 ? "9+" : alertCount}</span>}
@@ -104,9 +103,11 @@ export function AdminSidebar() {
   const isSuperAdmin = Boolean(user?.isSuperUser || hasRole(user, "SUPER_ADMIN", activeLocationId));
   const roleLabel = isSuperAdmin ? "Super Admin" : hasRole(user, "MANAGER", activeLocationId) ? "Manager" : hasRole(user, "KITCHEN_STAFF", activeLocationId) ? "Kitchen Staff" : "Admin";
   const avatar = user?.info?.avatarUrl || user?.avatarUrl || user?.profilePicture;
-  const avatarSeed = user?.info?.id ?? user?.id ?? user?.info?.email ?? user?.email ?? userName;
+  const initials = userName.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0].toUpperCase()).join("") || "A";
   const closeMobile = () => setOpenMobile(false);
   const [openSections, setOpenSections] = useState({});
+  const [query, setQuery] = useState("");
+  const searching = query.trim().length > 0;
   const visibleGroups = ADMIN_NAVIGATION.map(group => ({ ...group, items: group.items.filter(item => hasRole(user, item.roles, activeLocationId)) })).filter(group => group.items.length);
   const activeNavPath = getActiveNavPath(pathname, visibleGroups.flatMap(group => group.items.map(item => item.to)));
   const collapsed = !isMobile && state === "collapsed";
@@ -116,9 +117,11 @@ export function AdminSidebar() {
   const syncState = updating ? "busy" : syncFailed ? "error" : dashboardUpdatedAt ? "ready" : "idle";
   useEffect(() => {
     const section = ADMIN_NAVIGATION.find(group => group.items.some(item => item.to === activeNavPath))?.section;
-    if (section) setOpenSections(current => current[section] === true ? current : { ...current, [section]: true });
+    setOpenSections(section ? { [section]: true } : {});
+    setQuery("");
   }, [activeNavPath]);
 
+  const displayedGroups = searching && !collapsed ? visibleGroups.map(group => ({ ...group, items: group.items.filter(item => `${item.label} ${SECTION_LABELS[group.section] || group.section}`.toLowerCase().includes(query.trim().toLowerCase())) })).filter(group => group.items.length) : visibleGroups;
   const renderItem = item => <NavItem key={item.to} {...item} active={item.to === activeNavPath} alertCount={alertCount} onNavigate={closeMobile} />;
 
   return (
@@ -132,28 +135,30 @@ export function AdminSidebar() {
           <button type="button" className="bb-admin-icon-button bb-admin-desktop-toggle" onClick={toggleSidebar} aria-label="Collapse or expand navigation" title="Collapse or expand navigation"><SidebarIcon aria-hidden="true" /></button>
         </div>
         <div className="bb-admin-profile">
-          <div className="bb-admin-avatar">{avatar ? <img src={avatar} alt="" /> : <GeneratedAvatar seed={avatarSeed} size={40} className="size-full" />}</div>
+          <div className="bb-admin-avatar">{avatar ? <img src={avatar} alt="" /> : <span aria-hidden="true">{initials}</span>}</div>
           <div className="bb-admin-identity"><p title={userName}>{userName}</p><span>{roleLabel}</span></div>
         </div>
         <div className="bb-admin-mobile-location">{canAccessAdmin(user) && <AdminLocationSelector />}</div>
       </SidebarHeader>
 
       <nav aria-label="Admin navigation" className="bb-admin-nav">
+        {!collapsed && <div className="bb-nav-search"><Search aria-hidden="true" /><input aria-label="Search admin menu" placeholder="Search menu" value={query} onChange={event => setQuery(event.target.value)} />{query && <button type="button" aria-label="Clear menu search" onClick={() => setQuery("")}><X aria-hidden="true" /></button>}</div>}
         <SidebarContent className="bb-admin-nav-scroll">
-          {visibleGroups.map(({ section, items, icon: SectionIcon }) => {
+          {searching && !collapsed && displayedGroups.length === 0 && <p className="bb-nav-empty">No matching menu items</p>}
+          {displayedGroups.map(({ section, items, icon: SectionIcon }) => {
             const containsActive = items.some(item => item.to === activeNavPath);
-            const isOpen = collapsed || (openSections[section] ?? containsActive);
+            const isOpen = collapsed || searching || (openSections[section] ?? containsActive);
             const label = SECTION_LABELS[section] || section;
             const sectionId = "bb-nav-" + section.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-            return <div key={section} className="bb-nav-group">
-              {items.length > 1 && !collapsed && <button type="button" className="bb-nav-section" aria-expanded={isOpen} aria-controls={sectionId}
+            return <div key={section} className={cn("bb-nav-group", items.length > 1 && "bb-nav-group-nested")}>
+              {items.length > 1 && !collapsed && !searching && <button type="button" className="bb-nav-section" aria-expanded={isOpen} aria-controls={sectionId}
                 onClick={() => setOpenSections(current => ({ ...current, [section]: !isOpen }))}>
                 {SectionIcon && <SectionIcon className="bb-section-icon" aria-hidden="true" />}
                 <span>{label}</span>
                 {section === "Operations" && alertCount > 0 && <span className="bb-nav-badge">{alertCount > 9 ? "9+" : alertCount}</span>}
                 <ChevronDown className={cn("bb-section-chevron", isOpen && "rotate-180")} aria-hidden="true" />
               </button>}
-              <SidebarMenu id={sectionId} hidden={items.length > 1 && !isOpen} className="bb-nav-list">
+              <SidebarMenu id={sectionId} hidden={items.length > 1 && !isOpen} className={cn("bb-nav-list", items.length > 1 && !searching && "bb-nav-children")}>
                 {(items.length === 1 || isOpen) && items.map(renderItem)}
               </SidebarMenu>
             </div>;
