@@ -1,6 +1,14 @@
 name: iOS Readiness
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/src/routes/admin/partners.jsx"
+      - "frontend/src/lib/partnerBranding.js"
+      - "frontend/src/services/partner-service.js"
+      - "frontend/src/styles/control-center-compact.css"
+      - ".github/workflows/ios-readiness.yml"
   pull_request:
     branches: [dev]
     paths:

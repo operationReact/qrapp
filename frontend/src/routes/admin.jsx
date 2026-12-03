@@ -29,7 +29,7 @@ function findNavTrail(pathname) {
 function SubPageHeader({ title, caption, showBack = false, trailing }) {
   const { toggleSidebar } = useSidebar();
   return (
-      <div className={cn("sticky top-0 z-30 shrink-0 border-b border-stone-200/70 bg-white/85 backdrop-blur-xl shadow-[0_10px_28px_-18px_rgba(70,40,15,0.35)]", !title && "md:hidden")}>
+      <div className={cn("sticky top-0 z-30 shrink-0 border-b border-stone-200/70 bg-white shadow-[0_2px_8px_rgba(70,40,15,0.06)]", !title && "md:hidden")}>
         <header className="flex h-16 items-center gap-3 px-3.5 sm:px-5 md:h-[68px]">
           {showBack && <Button type="button" size="icon" variant="ghost" onClick={() => window.history.back()} aria-label="Go back" className="size-10 shrink-0 rounded-xl"><ArrowLeftIcon weight="bold" /></Button>}
           <Button type="button" size="icon" variant="outline" onClick={toggleSidebar} aria-label="Toggle navigation" className="size-10 shrink-0 rounded-xl border-stone-200 bg-white text-stone-700 shadow-sm hover:bg-orange-50 hover:text-orange-600"><SidebarIcon size={20} /></Button>
@@ -71,7 +71,7 @@ function AdminLayoutContent() {
         <AdminSidebar />
         <SidebarInset className={cn("admin-workspace flex min-h-svh min-w-0 flex-1 flex-col overflow-x-clip bg-[#f7f5f2]")}>
           {showTopBar && (
-            <header className="hidden md:flex sticky top-0 z-30 h-14 shrink-0 items-center justify-between gap-6 border-b border-stone-200/80 bg-white/90 px-6 backdrop-blur-xl">
+            <header className="hidden md:flex sticky top-0 z-30 h-14 shrink-0 items-center justify-between gap-6 border-b border-stone-200/80 bg-white px-6">
               <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
                 {trail && (
                   <>

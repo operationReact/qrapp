@@ -294,3 +294,62 @@
 .bb-location-advanced{border-top:1px solid #ece7e2;padding:6px 0}
 .bb-location-advanced summary{font-size:13px;color:#645e59;cursor:pointer;min-height:32px}
 .bb-location-advanced[open] summary{margin-bottom:6px}
+
+/* Responsive partner profile: scoped to management, not the partner portal. */
+.bb-partner-workspace{display:grid;gap:12px;min-width:0;align-items:start}
+.bb-partner-surface{background:white;border:1px solid #e6dfda;border-radius:12px;padding:12px;min-width:0;color:#292422}
+.bb-partner-profile{display:grid;gap:12px}
+.bb-partner-profile-top,.bb-partner-profile-actions{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.bb-partner-back{display:inline-flex;align-items:center;gap:6px;min-height:36px;color:#a62638;font-size:13px;font-weight:650}
+.bb-partner-overflow{position:relative}
+.bb-partner-action-popup{position:absolute;right:0;top:calc(100% + 4px);z-index:12;background:white;border:1px solid #e6dfda;border-radius:8px;box-shadow:0 6px 20px #29242222;min-width:160px}
+.bb-partner-action-popup button{padding:10px;min-height:44px;width:100%;text-align:left;color:#a62638;font-size:13px}
+.bb-partner-profile-identity{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.bb-partner-identity-logo{display:grid;place-items:center;width:96px;height:48px;flex:none;background:white;border:1px solid #e6dfda;border-radius:8px;padding:5px;color:#b42338;overflow:hidden}
+.bb-partner-identity-logo img{width:100%;height:100%;object-fit:contain}
+.bb-partner-profile-name{min-width:0;flex:1;display:grid;gap:3px}
+.bb-partner-profile-name h2{font-size:19px;font-weight:750;line-height:1.2;overflow-wrap:anywhere}
+.bb-partner-profile-name p,.bb-partner-code{font-size:11px;line-height:1.45;color:#645e59;overflow-wrap:anywhere;white-space:normal}
+.bb-partner-active-status{font-size:11px;font-weight:650;padding:4px 7px;background:#f0efed;color:#645e59;border-radius:6px}
+.bb-partner-active-status[data-active=true]{background:#e9f3ed;color:#28664e}
+.bb-partner-list-identity{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0;font-weight:650;overflow-wrap:anywhere}
+.bb-partner-list-identity .bb-partner-identity-logo{width:52px;height:32px;padding:3px}
+.bb-partner-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.bb-partner-metric{display:grid;justify-items:start;gap:3px;padding:8px;border:1px solid #e6dfda;border-radius:8px;min-width:0}
+.bb-partner-metric svg{color:#b42338}
+.bb-partner-metric strong{font-size:15px;font-weight:750;line-height:1.2;overflow-wrap:anywhere}
+.bb-partner-metric small{font-size:11px;color:#645e59}
+.bb-partner-profile-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;border:1px solid #e6dfda;border-radius:8px}
+.bb-partner-profile-tab{min-height:40px;border-radius:6px;font-size:13px;font-weight:650;color:#514c47}
+.bb-partner-profile-tab[aria-pressed=true]{color:#a62638;background:#f9ecee}
+.bb-partner-profile-body{min-width:0}
+.bb-partner-overview-sections{display:grid;gap:12px}
+.bb-partner-overview-sections>section{min-width:0;border:1px solid #e6dfda;border-radius:9px;padding:10px}
+.bb-partner-profile h3{font-size:14px;font-weight:700;line-height:1.35;margin:0 0 6px}
+.bb-partner-info-row{display:grid;grid-template-columns:minmax(70px,32%) minmax(0,1fr);gap:8px;padding:7px 0;border-bottom:1px solid #ece7e2;font-size:12px;line-height:1.4;align-items:start}
+.bb-partner-info-row:last-child{border-bottom:0}
+.bb-partner-info-row span,.bb-partner-note{color:#645e59;font-size:12px;line-height:1.45}
+.bb-partner-info-row strong{font-weight:550;overflow-wrap:anywhere}
+.bb-partner-assignment{display:grid;gap:9px}
+.bb-partner-control{display:grid;gap:4px;min-width:0;font-size:12px;font-weight:650}
+.bb-partner-control select,.bb-partner-control input{width:100%;min-width:0;height:42px;border:1px solid #e6dfda;border-radius:8px;padding:0 8px;color:#292422;background:white;font-size:16px;font-weight:400;box-shadow:none!important}
+.bb-partner-control small{font-size:11px;font-weight:400;color:#645e59}
+.bb-partner-relationships{min-width:0;border:1px solid #e6dfda;border-radius:8px;padding:3px 8px}
+.bb-partner-relationships legend{font-size:12px;font-weight:650;padding:0 4px}
+.bb-partner-relationships label{display:flex;align-items:center;gap:8px;padding:8px 0;min-height:44px;cursor:pointer}
+.bb-partner-relationships label+label{border-top:1px solid #ece7e2}
+.bb-partner-relationships input{accent-color:#b42338;width:16px;height:16px;flex:none}
+.bb-partner-relationships label span{display:grid;gap:2px;font-size:13px}
+.bb-partner-relationships small{font-size:11px;color:#645e59}
+.bb-partner-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.bb-partner-assign{justify-self:end;min-height:42px}
+.bb-partner-compact-empty{padding:12px;border:1px dashed #e6dfda;border-radius:8px;color:#645e59;text-align:center;font-size:13px}
+.bb-partner-assignment-list{display:grid;gap:6px}
+.bb-partner-assignment-list>div{display:flex;align-items:center;gap:7px;border:1px solid #e6dfda;padding:8px;border-radius:8px;min-width:0;flex-wrap:wrap}
+.bb-partner-assignment-list svg{color:#b42338;flex:none}
+.bb-partner-assignment-list span{flex:1;min-width:0;display:grid;gap:3px;font-size:13px;overflow-wrap:anywhere}
+.bb-partner-assignment-list small{font-size:11px;color:#645e59}
+.bb-partner-profile .cc-primary-action{background:#b42338!important;color:white!important}
+.bb-partner-form-dialog .bb-partner-logo-preview .bb-partner-identity-logo{width:100%;height:100%;border:0}
+@media(min-width:1024px){.bb-partner-workspace.has-selection{grid-template-columns:minmax(240px,.8fr) minmax(0,1.7fr)}.bb-partner-overview-sections{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:370px){.bb-partner-dates{grid-template-columns:1fr}.bb-partner-profile-identity .bb-partner-identity-logo{width:76px}}

@@ -3,7 +3,7 @@ import { getPartnerLogoUrl } from "@/lib/partnerBranding";
 
 const path = "/api/v1/partners";
 
-const withBranding = (partner) => ({ ...partner, logoUrl: getPartnerLogoUrl(partner) });
+const withBranding = (partner) => ({ ...partner, storedLogoUrl: partner.logoUrl, logoUrl: getPartnerLogoUrl(partner) });
 export const getPartners = () => apiClient.get(path).then((response) => response.data.map(withBranding));
 export const getPartner = (id) => apiClient.get(`${path}/${id}`).then((response) => withBranding(response.data));
 const partnerWithLogo = (payload, logo) => { const data = new FormData(); data.append("partner", new Blob([JSON.stringify(payload)], { type: "application/json" })); data.append("logo", logo); return data; };

@@ -33,3 +33,11 @@ test("uploaded partner logo takes precedence over legacy static branding", () =>
   const url = "https://media.example.test/locations/partner-logos/example.png";
   assert.equal(getPartnerLogoUrl({ partnerCode: "URBANWRK", logoUrl: url }), url);
 });
+
+test("generated UrbanWrk codes use the existing logo without matching unrelated partners",()=>{
+ const code="URBANWRK-0123456789ABCDEF0123";
+ assert.equal(getPartnerLogoUrl({partnerCode:code}),"/assets/partners/urban-work-logo.png");
+ const url="https://media.example.test/locations/partner-logos/new.png";
+ assert.equal(getPartnerLogoUrl({partnerCode:code,logoUrl:url}),url);
+ assert.equal(getPartnerLogoUrl({partnerCode:"URBANWRKOTHER-0123456789ABCDEF0123"}),null);
+});

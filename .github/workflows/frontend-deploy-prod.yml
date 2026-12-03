@@ -14,6 +14,9 @@ on:
     paths:
       - "frontend/src/routes/(auth)/login.jsx"
       - "frontend/src/routes/admin/partners.jsx"
+      - "frontend/src/services/partner-service.js"
+      - "frontend/src/lib/partnerBranding.js"
+      - "frontend/src/lib/partnerBranding.test.js"
       - "frontend/src/routes/admin/vendors.jsx"
       - "frontend/src/routes/admin/vendor-bills.jsx"
       - "frontend/src/styles/vendors-admin.css"
@@ -84,7 +87,7 @@ jobs:
 
       - name: Test location map helpers
         working-directory: frontend
-        run: node --test src/lib/locationMap.test.js
+        run: node --test src/lib/locationMap.test.js src/lib/partnerBranding.test.js
 
       - name: Build Vite app
         working-directory: frontend

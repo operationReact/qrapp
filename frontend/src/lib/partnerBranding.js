@@ -2,14 +2,18 @@ const partnerLogoByCode = {
   URBANWRK: "/assets/partners/urban-work-logo.png",
 };
 
+export function isUrbanWrkCode(code) {
+  return /^URBANWRK(?:-[A-F0-9]{20})?$/i.test(String(code || ""));
+}
+
 export function getPartnerLogoUrl(partner) {
   const uploaded = partner?.logoUrl;
   if (typeof uploaded === "string" && uploaded.includes("/locations/partner-logos/")) return uploaded;
-  return partnerLogoByCode[partner?.partnerCode] || uploaded || null;
+  return (isUrbanWrkCode(partner?.partnerCode) ? partnerLogoByCode.URBANWRK : null) || uploaded || null;
 }
 
 export function getPartnerDisplayName(partner) {
-  if (partner?.partnerCode === "URBANWRK") return "UrbanWrk";
+  if (isUrbanWrkCode(partner?.partnerCode)) return "UrbanWrk";
   return partner?.displayName || "Partner";
 }
 
