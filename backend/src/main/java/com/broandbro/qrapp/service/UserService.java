@@ -193,8 +193,8 @@ public class UserService {
         random.nextBytes(b);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(b);
         u.setToken(token);
-        if (isSuperAdmin(u)) {
-            // Super admins must never be blocked by a stale forced password-change flag.
+        if (doesNotRequireFirstLoginPasswordChange(u)) {
+            // Seeded/provisioned admin and partner accounts use the configured password as-is.
             u.setMustChangePassword(false);
         }
         userRepository.save(u);
@@ -499,7 +499,14 @@ public class UserService {
                 || Boolean.TRUE.equals(u.getIsSuperUser()));
     }
 
+    private boolean doesNotRequireFirstLoginPasswordChange(User u) {
+        if (isSuperAdmin(u)) return true;
+        UserRole role = effectiveRole(u);
+        return role == UserRole.PARTNER_ADMIN || role == UserRole.PARTNER_USER;
+    }
+
     private boolean requiresPasswordChange(User u) {
-        return !isSuperAdmin(u) && Boolean.TRUE.equals(u.getMustChangePassword());
+        return !doesNotRequireFirstLoginPasswordChange(u)
+                && Boolean.TRUE.equals(u.getMustChangePassword());
     }
 }

@@ -34,9 +34,6 @@ public class PartnerAccessService {
         if (user.getRole() != UserRole.PARTNER_ADMIN && user.getRole() != UserRole.PARTNER_USER) {
             throw new AccessDeniedException("partner_role_required");
         }
-        if (Boolean.TRUE.equals(user.getMustChangePassword())) {
-            throw new AccessDeniedException("partner_password_change_required");
-        }
         return partnerUserRepository.findByUserIdAndActiveTrue(user.getId())
                 .filter(link -> link.getPartner().getStatus() == PartnerStatus.ACTIVE)
                 .orElseThrow(() -> new AccessDeniedException("partner_access_denied"));
