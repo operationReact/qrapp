@@ -481,7 +481,7 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
           <li className="loc-feature">
             <Coffee size={24} aria-hidden="true" />
             <p className="loc-feature-title">Quick &amp; convenient</p>
-            <p className="loc-feature-text">Dine in or take away</p>
+            <p className="loc-feature-text">Dine-in, takeaway &amp; delivery</p>
           </li>
         </ul>
 
