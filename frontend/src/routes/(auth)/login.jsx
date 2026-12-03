@@ -16,7 +16,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { CaretLeftIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
-import { ArrowRight, Building2, ShieldCheck, Sparkles, Store, UtensilsCrossed } from "lucide-react";
+import { ArrowRight, Building2, ShieldCheck, Store, UtensilsCrossed } from "lucide-react";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   InputGroup,
@@ -157,49 +157,43 @@ export const Route = createFileRoute("/(auth)/login")({
     };
 
     if (!selectedPortal) {
-      const accessCard = "group flex w-full items-center gap-4 rounded-[22px] border border-[#f2dfd3] bg-white p-4 text-left shadow-[0_12px_28px_rgba(93,51,39,.07)] transition duration-200 hover:-translate-y-0.5 hover:border-[#f3b7a2] hover:shadow-[0_16px_32px_rgba(93,51,39,.11)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#ff3651]/20";
+      const brand = "#ff2438";
+      const businessCard = { display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 92, padding: 14, border: "1px solid #f0dce0", borderRadius: 18, background: "#fff", color: "#302824", textAlign: "left", boxShadow: "0 5px 18px rgba(90,25,35,.07)", cursor: "pointer" };
+      const businessIcon = { display: "grid", placeItems: "center", width: 48, height: 48, flexShrink: 0, borderRadius: 14, background: "#fff0f2", color: "#c91b32" };
+      const arrowStyle = { display: "grid", placeItems: "center", width: 30, height: 30, flexShrink: 0, borderRadius: "50%", background: "#fff0f2", color: "#c91b32" };
+      const businessOptions = [
+        { portal: "partner", title: "Corporate Partner", description: "Sales, reports and locations", Icon: Building2 },
+        { portal: "vendor", title: "Supplier Vendor", description: "Bills and payment updates", Icon: Store },
+      ];
       return (
-        <main className="min-h-screen overflow-x-hidden bg-[#fff8f2] px-4 py-5 text-[#2b211e] sm:px-6 sm:py-8">
-          <div className="mx-auto flex min-h-[calc(100vh-2.5rem)] w-full max-w-[590px] flex-col">
-            <header style={{ marginBottom: 12 }} className="mb-5 flex items-center gap-3 px-1">
-              <img src="/bro-logo.png" alt="Bro & Bro" className="h-12 w-auto object-contain" />
-              <span className="h-9 w-px bg-[#ead8cc]" />
-              <span className="text-[11px] font-bold uppercase leading-4 tracking-[.2em] text-[#7b493f]">Bro & Bro<br />Food Court</span>
+        <main style={{ minHeight: "100dvh", boxSizing: "border-box", overflowX: "hidden", background: "#fffaf7", color: "#302824", padding: "max(20px, env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))" }}>
+          <div style={{ width: "100%", maxWidth: 480, margin: "0 auto", display: "flex", flexDirection: "column", gap: 14 }}>
+            <header style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
+              <img src="/bro-logo.png" alt="Bro & Bro" style={{ width: 58, height: 48, objectFit: "contain" }} />
+              <span style={{ width: 1, height: 30, background: "#ecd9d6" }} />
+              <span style={{ fontSize: 12, fontWeight: 800, lineHeight: 1.35, letterSpacing: ".08em" }}>BRO &amp; BRO<br />FOOD COURT</span>
             </header>
-            <section style={{ padding: "12px 16px", marginBottom: 16, borderRadius: 16, backgroundColor: "#ffe7d6" }} className="relative mb-5 overflow-hidden rounded-[26px] bg-gradient-to-br from-[#ffe7d6] via-[#ffd9ca] to-[#ffb59f] px-5 py-5 shadow-[0_14px_32px_rgba(189,91,62,.13)] sm:px-7">
-              <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-16 size-44 rounded-full border-[22px] border-white/25" />
-              <p className="relative text-[10px] font-extrabold uppercase tracking-[.18em] text-[#914a3d]">FOOD COURT EXPERIENCE</p>
-              <h1 className="relative mt-2 text-[30px] font-black leading-[1.05] tracking-[-.045em] text-[#321c1a] sm:text-[34px]">Choose your access</h1>
-              <p className="relative mt-2 text-sm font-medium text-[#754d43]">Sign in to your Bro & Bro account</p>
+            <section style={{ padding: "4px 2px 8px" }}>
+              <h1 style={{ margin: 0, fontSize: 28, lineHeight: 1.15, fontWeight: 800, letterSpacing: "-.035em" }}>Choose your access</h1>
+              <p style={{ margin: "8px 0 0", color: "#756660", fontSize: 14, lineHeight: 1.5 }}>Sign in to your Bro &amp; Bro account</p>
             </section>
-            <button type="button" onClick={() => choosePortal("customer")} style={{ background: "linear-gradient(135deg, #c6263d, #a91440)", color: "#fff", borderRadius: 18, minHeight: 140, padding: 16 }} className="relative mb-5 flex min-h-[185px] w-full flex-col justify-between overflow-hidden rounded-[25px] border border-white/70 bg-gradient-to-br from-[#ff7950] via-[#f43d59] to-[#cf1551] p-5 text-left text-white shadow-[0_18px_38px_rgba(213,37,72,.27)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_22px_44px_rgba(213,37,72,.34)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#cf1551]/25 sm:p-6">
-              <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-8 size-36 rounded-full border-[18px] border-white/10" />
-              <div className="relative flex w-full items-center justify-between">
-                <span style={{ backgroundColor: "#fff4d1", color: "#8b2819", borderRadius: 999 }} className="inline-flex items-center gap-2 rounded-full bg-[#fff4d1] px-3 py-1.5 text-xs font-extrabold text-[#9e321e]"><Sparkles className="size-4" /> Most popular</span>
-                <ArrowRight className="size-5 transition-transform group-hover:translate-x-1" />
-              </div>
-              <div className="relative mt-4 flex items-center gap-4">
-                <span className="grid size-[68px] shrink-0 place-items-center rounded-[20px] bg-white/15 ring-1 ring-white/25"><UtensilsCrossed className="size-9" strokeWidth={1.8} /></span>
-                <span className="min-w-0"><span className="block text-[26px] font-black tracking-[-.03em]">Customer</span><span className="mt-1 block text-sm leading-5 text-white/95">Order from your workplace food court</span></span>
-              </div>
-              <span className="relative mt-4 rounded-full bg-white/15 px-3 py-2 text-xs font-semibold text-white/95">Browse locations, menus and your orders</span>
+            <button type="button" onClick={() => choosePortal("customer")} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" style={{ display: "flex", flexDirection: "column", gap: 18, width: "100%", minHeight: 154, padding: 18, border: 0, borderRadius: 22, background: "linear-gradient(125deg, #ff2438 0%, #d71934 100%)", color: "#fff", boxShadow: "0 10px 24px rgba(215,25,52,.22)", textAlign: "left", cursor: "pointer", outlineColor: brand }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 14, width: "100%" }}>
+                <span style={{ display: "grid", placeItems: "center", width: 54, height: 54, flexShrink: 0, borderRadius: 16, background: "rgba(255,255,255,.18)", border: "1px solid rgba(255,255,255,.36)" }}><UtensilsCrossed size={29} strokeWidth={1.8} /></span>
+                <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 23, fontWeight: 800, lineHeight: 1.2 }}>Customer</span><span style={{ display: "block", marginTop: 5, fontSize: 13, lineHeight: 1.4 }}>Order from your workplace food court</span></span>
+                <ArrowRight size={22} style={{ flexShrink: 0 }} />
+              </span>
+              <span style={{ display: "block", borderTop: "1px solid rgba(255,255,255,.35)", paddingTop: 12, fontSize: 12, fontWeight: 600 }}>Explore menus · Order food · Track orders</span>
             </button>
-            <div className="mb-3 flex items-center gap-3 px-1">
-              <span className="h-px flex-1 bg-[#efc4b2]" />
-              <h2 className="text-sm font-extrabold uppercase tracking-[.12em] text-[#9a403b]">Business access</h2>
-              <span className="h-px flex-1 bg-[#efc4b2]" />
-            </div>
-            <button type="button" onClick={() => choosePortal("partner")} style={{ borderRadius: 16, padding: 12, backgroundColor: "#fff" }} className={accessCard}>
-              <span className="grid size-[54px] shrink-0 place-items-center rounded-[16px] bg-[#fff0e9] text-[#a33a2d]"><Building2 className="size-7" strokeWidth={1.8} /></span>
-              <span className="min-w-0 flex-1"><span className="block text-base font-extrabold sm:text-lg">Corporate partner</span><span className="mt-1 block text-xs leading-4 text-[#72635d] sm:text-sm">Sales, reports and locations</span><span className="mt-2 inline-flex rounded-full bg-[#fff0e9] px-2.5 py-1 text-[10px] font-semibold text-[#923c32] sm:text-xs">Urban Work and workplace partners</span></span>
-              <ArrowRight className="size-5 shrink-0 text-[#ec3650] transition-transform group-hover:translate-x-1" />
-            </button>
-            <button type="button" onClick={() => choosePortal("vendor")} style={{ borderRadius: 16, padding: 12, backgroundColor: "#fff" }} className={accessCard + " mt-3"}>
-              <span className="grid size-[54px] shrink-0 place-items-center rounded-[16px] bg-[#eef7e8] text-[#356541]"><Store className="size-7" strokeWidth={1.8} /></span>
-              <span className="min-w-0 flex-1"><span className="block text-base font-extrabold sm:text-lg">Supplier vendor</span><span className="mt-1 block text-xs leading-4 text-[#72635d] sm:text-sm">Bills and payment updates</span><span className="mt-2 inline-flex rounded-full bg-[#eef7e8] px-2.5 py-1 text-[10px] font-semibold text-[#356541] sm:text-xs">For food court suppliers</span></span>
-              <ArrowRight className="size-5 shrink-0 text-[#ec3650] transition-transform group-hover:translate-x-1" />
-            </button>
-            <p className="mt-auto flex items-center justify-center gap-2 pt-5 text-center text-xs leading-5 text-[#766b66]"><ShieldCheck className="size-5 shrink-0 text-[#ee3150]" />Your access is based on the account created for you.</p>
+            <h2 style={{ margin: "10px 2px 0", color: "#756660", fontSize: 11, fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase" }}>Business access</h2>
+            {businessOptions.map(({ portal, title, description, Icon }) => (
+              <button key={portal} type="button" onClick={() => choosePortal(portal)} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" style={{ ...businessCard, outlineColor: brand }}>
+                <span style={businessIcon}><Icon size={25} strokeWidth={1.8} /></span>
+                <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 16, fontWeight: 800, lineHeight: 1.3 }}>{title}</span><span style={{ display: "block", marginTop: 5, fontSize: 12, lineHeight: 1.4, color: "#756660" }}>{description}</span></span>
+                <span style={arrowStyle}><ArrowRight size={17} /></span>
+              </button>
+            ))}
+            <p style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 6, margin: "12px 0 0", color: "#756660", fontSize: 11, textAlign: "center", lineHeight: 1.5 }}><ShieldCheck size={16} style={{ color: "#c91b32", flexShrink: 0 }} /> Secure access to your account</p>
           </div>
         </main>
       );
