@@ -168,8 +168,8 @@ export const Route = createFileRoute("/(auth)/login")({
 
     if (!selectedPortal) {
       const businessOptions = [
-        { portal: "partner", title: "Corporate Partner", description: "Sales, reports and locations", Icon: Building2 },
-        { portal: "vendor", title: "Supplier", description: "Invoices and payments", Icon: Store },
+        { portal: "partner", title: "Partner Login", description: "Sales, reports and locations", Icon: Building2 },
+        { portal: "vendor", title: "Vendor Login", description: "Invoices and payments", Icon: Store },
       ];
       return (
         <main className="bb-access-page">
@@ -195,7 +195,7 @@ export const Route = createFileRoute("/(auth)/login")({
             <section className="bb-access-actions" aria-label="Choose account type">
               <button type="button" onClick={() => choosePortal("customer")} className="bb-access-customer">
                 <span className="bb-access-customer-icon"><UtensilsCrossed size={24} strokeWidth={1.7} aria-hidden="true"/></span>
-                <span className="bb-access-customer-copy"><strong>Continue as customer</strong><small>Explore menus and order food</small></span>
+                <span className="bb-access-customer-copy"><strong>Customer Login</strong><small>Explore menus and order food</small></span>
                 <span className="bb-access-arrow"><ArrowRight size={21} aria-hidden="true"/></span>
               </button>
               <h2 className="bb-access-section-title">Business access</h2>

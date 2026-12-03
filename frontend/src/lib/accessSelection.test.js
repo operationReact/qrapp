@@ -28,3 +28,9 @@ test("access screen uses a single dedicated food composition, not circular banne
  assert.match(accessCss,/min-width:900px/);
  assert.match(accessCss,/max-width:350px/);
 });
+
+test("access picker displays the requested login labels",()=>{
+ assert.match(view,/<strong>Customer Login<\/strong>/);
+ assert.match(view,/portal: "partner", title: "Partner Login"/);
+ assert.match(view,/portal: "vendor", title: "Vendor Login"/);
+});
