@@ -1,0 +1,48 @@
+/* Scoped to social onboarding; explicit CSS avoids invisible utility-only CTA. */
+.bb-social-location-overlay { background: rgba(24,24,27,.38); backdrop-filter: blur(3px); }
+[data-slot="dialog-content"].bb-social-location-dialog {
+  display: flex; flex-direction: column; gap: 0; width: calc(100% - 28px);
+  max-width: 430px; max-height: 90dvh; padding: 0; overflow: hidden;
+  border-radius: 22px; background: #fff; color: #222329;
+  box-shadow: 0 16px 64px #18181b26; border: 1px solid #e8e6e6;
+}
+.bb-social-location-dialog * { box-sizing: border-box; }
+.bb-social-location-dialog button { font: inherit; cursor: pointer; }
+.bb-social-location-dialog button:focus-visible, .bb-social-location-dialog input:focus-visible { outline: 2px solid #ff2438; outline-offset: 2px; }
+.bb-social-location-dialog button:disabled { cursor: not-allowed; }
+.bb-social-location-header { flex: none; gap: 6px; padding: 18px 18px 12px; }
+.bb-social-location-brand { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.bb-social-location-brand img { width: 44px; height: 40px; object-fit: contain; }
+.bb-social-location-brand > span { display: flex; align-items: center; gap: 4px; color: #167044; background: #ecf8ef; border-radius: 20px; padding: 5px 8px; font-size: 11px; font-weight: 600; }
+.bb-social-location-header .bb-social-location-title { color: #18181b; font-size: clamp(20px,5.6vw,24px); font-weight: 750; letter-spacing: -.035em; line-height: 1.15; }
+.bb-social-location-header .bb-social-location-description { color: #62626b; font-size: 13px; line-height: 1.4; }
+.bb-social-location-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 18px 12px; display: flex; flex-direction: column; gap: 10px; }
+.bb-social-location-body > * { flex-shrink: 0; }
+.bb-social-location-gps { display: flex; align-items: center; gap: 10px; min-height: 54px; width: 100%; padding: 9px 11px; border: 1px solid #ffd1d6; background: #fff4f5; color: #d91b30; border-radius: 12px; text-align: left; }
+.bb-social-location-gps > span { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.bb-social-location-gps strong { font-size: 14px; font-weight: 650; }
+.bb-social-location-gps small { font-size: 11px; color: #62626b; }
+.bb-social-location-gps:disabled { opacity: .65; }
+.bb-social-location-list-heading { display: flex; justify-content: space-between; color: #62626b; font-size: 11px; font-weight: 650; letter-spacing: .045em; text-transform: uppercase; }
+.bb-social-location-list { display: grid; gap: 7px; }
+.bb-social-location-option { display: flex; align-items: center; width: 100%; min-height: 54px; gap: 10px; padding: 8px 10px; text-align: left; border: 1px solid #e7e7e9; background: #fff; color: #222329; border-radius: 12px; }
+.bb-social-location-option[aria-pressed="true"] { border-color: #ff2438; background: #fff4f5; }
+.bb-social-location-icon { flex: 0 0 34px; display: grid; place-items: center; height: 34px; border-radius: 9px; background: #fff0f2; color: #ff2438; }
+.bb-social-location-option-copy { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.bb-social-location-option-copy strong { font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.bb-social-location-option-copy small { font-size: 11px; color: #62626b; }
+.bb-social-location-radio { display: grid; place-items: center; width: 21px; height: 21px; flex: 0 0 21px; border: 1px solid #bfc0c5; border-radius: 50%; }
+.bb-social-location-option[aria-pressed="true"] .bb-social-location-radio { background: #e51d31; border-color: #e51d31; color: #fff; }
+.bb-social-location-status { margin: 0; padding: 8px; background: #f7f7f8; border-radius: 8px; color: #52525b; font-size: 12px; line-height: 1.45; }
+.bb-social-location-status button { text-decoration: underline; color: #bd1729; }
+.bb-social-location-search { display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid #e7e7e9; border-radius: 10px; color: #71717a; }
+.bb-social-location-search input { width: 100%; min-width: 0; height: 44px; background: transparent; border: 0; font-size: 16px; }
+.bb-social-location-search button { min-width: 32px; min-height: 36px; display: grid; place-items: center; }
+.bb-social-location-footer { flex: none; display: grid; gap: 6px; padding: 12px 18px 10px; border-top: 1px solid #ededee; background: #fff; box-shadow: 0 -5px 12px #18181b05; }
+.bb-social-location-dialog .bb-social-location-continue { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 48px; border: 1px solid #e51d31; border-radius: 12px; background: #e51d31; color: #fff; font-size: 15px; font-weight: 750; }
+.bb-social-location-dialog .bb-social-location-continue:disabled { background: #f0f0f2; border-color: #e5e5e7; color: #62626b; }
+.bb-social-location-selection { margin: 0; font-size: 11px; text-align: center; color: #62626b; }
+.bb-social-location-note { display: flex; align-items: center; gap: 6px; color: #62626b; font-size: 11px; line-height: 1.4; }
+.bb-social-location-note svg { flex: none; color: #16894e; }
+.bb-social-location-signout { justify-self: center; min-height: 44px; color: #62626b; font-size: 12px; text-decoration: underline; }
+@media (max-height: 550px) { .bb-social-location-header { padding-block: 9px; } .bb-social-location-brand img { height: 30px; } .bb-social-location-footer { padding-block: 6px; gap: 3px; } .bb-social-location-signout { min-height: 36px; } }

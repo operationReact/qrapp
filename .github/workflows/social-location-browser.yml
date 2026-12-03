@@ -1,0 +1,50 @@
+name: Social food court onboarding verification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "frontend/src/components/home/SocialLocationDialog.jsx"
+      - "frontend/src/styles/social-location-dialog.css"
+      - "scripts/social-location-browser-check.mjs"
+      - ".github/workflows/social-location-browser.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  social-location:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install browser harness
+        run: |
+          mkdir -p "$RUNNER_TEMP/social-location"
+          npm install --prefix "$RUNNER_TEMP/social-location" --no-audit --no-fund --save-exact playwright@1.56.1
+          cp scripts/social-location-browser-check.mjs "$RUNNER_TEMP/social-location/"
+          "$RUNNER_TEMP/social-location/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Build and verify social onboarding
+        working-directory: frontend
+        env:
+          VITE_API_URL: https://api.broandbro.in
+          VITE_ENV: prod
+          NODE_ENV: production
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund --include=dev
+          npm run build
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/social-preview.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:4173/login >/dev/null && break; sleep 1; done
+          SCREENSHOT_DIR="$RUNNER_TEMP/social-screens" node "$RUNNER_TEMP/social-location/social-location-browser-check.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: social-location-screen-evidence
+          path: ${{ runner.temp }}/social-screens/
+          if-no-files-found: warn
+          retention-days: 14
