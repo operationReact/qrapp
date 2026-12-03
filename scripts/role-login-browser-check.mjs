@@ -10,11 +10,12 @@ try {
     const context = await browser.newContext({ viewport:{width,height}, deviceScaleFactor:1, colorScheme:"light", serviceWorkers:"block", reducedMotion:"reduce" });
     try {
       await context.route("https://accounts.google.com/gsi/client", route => route.fulfill({contentType:"application/javascript",body:`window.google={accounts:{id:{initialize(){},renderButton(host){const button=document.createElement("button");button.type="button";button.textContent="Continue with Google";button.style.cssText="width:100%;height:32px;background:white;border:1px solid #ddd";host.append(button)}}}}`}));
+      await context.route("https://appleid.cdn-apple.com/**", route => route.fulfill({contentType:"application/javascript",body:"window.AppleID={auth:{init(){}}}"}));
       await context.route("https://api.broandbro.in/**", async route => {
         const path = new URL(route.request().url()).pathname;
         const headers = {"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"*"};
         if (route.request().method() === "OPTIONS") return route.fulfill({status:204,headers});
-        const data = path === "/auth/google/challenge" ? {enabled:true,clientId:"fixture.apps.googleusercontent.com",nonce:"fixture"} : path === "/auth/apple/challenge" ? {enabled:false} : [];
+        const data = path === "/auth/google/challenge" ? {enabled:true,clientId:"fixture.apps.googleusercontent.com",nonce:"fixture"} : path === "/auth/apple/challenge" ? {enabled:true,clientId:"fixture",redirectUri:"https://broandbro.in/login",nonce:"fixture",state:"fixture"} : [];
         await route.fulfill({json:data,headers});
       });
       const page = await context.newPage();
@@ -34,6 +35,7 @@ try {
         await password.fill("");
         if (role === "Customer") {
           await page.getByRole("button",{name:"Continue with Google",exact:true}).waitFor();
+          await page.getByRole("button",{name:"Continue with Apple",exact:true}).waitFor();
           await page.getByRole("link",{name:"Create an account"}).waitFor();
           assert(await page.getByRole("button",{name:"Sign in",exact:true}).evaluate(el => el.compareDocumentPosition(document.querySelector(".auth-social-buttons")) & Node.DOCUMENT_POSITION_FOLLOWING));
         } else {
