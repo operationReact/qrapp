@@ -33,6 +33,18 @@ try {
    await photo.waitFor();
    await photo.evaluate(img=>img.decode());
    assert(await photo.evaluate(img=>img.naturalWidth>0));
+   await page.locator(".loc-landing-masthead").waitFor();
+   await page.getByRole("heading",{name:/Every location\.\s*One standard\./}).waitFor();
+   assert.equal(await page.locator(".loc-hero-ring, .loc-motes").count(),0);
+   const masthead=await page.evaluate(()=>{
+     const header=document.querySelector(".loc-header");
+     const button=document.querySelector(".loc-header .loc-signin");
+     const r=button.getBoundingClientRect();
+     return {bg:getComputedStyle(header).backgroundColor,buttonHeight:r.height,buttonVisible:r.left>=0&&r.right<=innerWidth+1,heroBg:getComputedStyle(document.querySelector(".loc-hero")).backgroundColor};
+   });
+   assert.equal(masthead.bg,"rgb(255, 255, 255)");
+   assert.equal(masthead.heroBg,"rgb(255, 255, 255)");
+   assert(masthead.buttonHeight>=44&&masthead.buttonVisible,JSON.stringify(masthead));
    await page.locator(".loc-art-img").evaluate(img=>img.decode());
    assert(await page.locator(".loc-art-img").evaluate(img=>img.naturalWidth>0&&img.currentSrc.includes("bro-bro-corporate-food-court")));
    const layout=await page.evaluate(()=>{
