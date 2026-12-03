@@ -16,7 +16,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { CaretLeftIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
-import { ArrowRight, Building2, ShieldCheck, Store, UtensilsCrossed } from "lucide-react";
+import { ArrowRight, Building2, Store, UtensilsCrossed } from "lucide-react";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   InputGroup,
@@ -157,43 +157,41 @@ export const Route = createFileRoute("/(auth)/login")({
     };
 
     if (!selectedPortal) {
-      const brand = "#ff2438";
-      const businessCard = { display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 92, padding: 14, border: "1px solid #f0dce0", borderRadius: 18, background: "#fff", color: "#302824", textAlign: "left", boxShadow: "0 5px 18px rgba(90,25,35,.07)", cursor: "pointer" };
-      const businessIcon = { display: "grid", placeItems: "center", width: 48, height: 48, flexShrink: 0, borderRadius: 14, background: "#fff0f2", color: "#c91b32" };
-      const arrowStyle = { display: "grid", placeItems: "center", width: 30, height: 30, flexShrink: 0, borderRadius: "50%", background: "#fff0f2", color: "#c91b32" };
+      // Use the quieter, accessible tonal variants of our signature brand red.
+      const brand = "#b42338";
+      const focusClass = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4";
       const businessOptions = [
-        { portal: "partner", title: "Corporate Partner", description: "Sales, reports and locations", Icon: Building2 },
-        { portal: "vendor", title: "Supplier Vendor", description: "Bills and payment updates", Icon: Store },
+        { portal: "partner", title: "Corporate Partner", description: "Sales, reports and locations", Icon: Building2, tint: "#f2f2f7", ink: "#4b5067" },
+        { portal: "vendor", title: "Supplier Vendor", description: "Invoices and payments", Icon: Store, tint: "#f4eee7", ink: "#805b38" },
       ];
       return (
-        <main style={{ minHeight: "100dvh", boxSizing: "border-box", overflowX: "hidden", background: "#fffaf7", color: "#302824", padding: "max(20px, env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))" }}>
-          <div style={{ width: "100%", maxWidth: 480, margin: "0 auto", display: "flex", flexDirection: "column", gap: 14 }}>
-            <header style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
-              <img src="/bro-logo.png" alt="Bro & Bro" style={{ width: 58, height: 48, objectFit: "contain" }} />
-              <span style={{ width: 1, height: 30, background: "#ecd9d6" }} />
-              <span style={{ fontSize: 12, fontWeight: 800, lineHeight: 1.35, letterSpacing: ".08em" }}>BRO &amp; BRO<br />FOOD COURT</span>
+        <main style={{ minHeight: "100dvh", boxSizing: "border-box", overflowX: "hidden", background: "#faf8f5", color: "#292422", padding: "max(18px, env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom))" }}>
+          <div style={{ width: "100%", maxWidth: 440, margin: "0 auto", display: "flex", flexDirection: "column", gap: 12 }}>
+            <header style={{ display: "flex", alignItems: "center", gap: 11, marginBottom: 10 }}>
+              <img src="/bro-logo.png" alt="Bro & Bro" style={{ width: 48, height: 43, objectFit: "contain" }} />
+              <span style={{ width: 1, height: 26, background: "#ded6d2" }} />
+              <span style={{ fontSize: 11, fontWeight: 750, lineHeight: 1.35, letterSpacing: ".055em" }}>BRO &amp; BRO<br />FOOD COURT</span>
             </header>
-            <section style={{ padding: "4px 2px 8px" }}>
-              <h1 style={{ margin: 0, fontSize: 28, lineHeight: 1.15, fontWeight: 800, letterSpacing: "-.035em" }}>Choose your access</h1>
-              <p style={{ margin: "8px 0 0", color: "#756660", fontSize: 14, lineHeight: 1.5 }}>Sign in to your Bro &amp; Bro account</p>
+            <section style={{ padding: "4px 0 6px" }}>
+              <h1 style={{ margin: 0, fontSize: 26, lineHeight: 1.2, fontWeight: 750, letterSpacing: "-.035em" }}>Welcome to Bro &amp; Bro</h1>
+              <p style={{ margin: "6px 0 0", color: "#6f6660", fontSize: 14, lineHeight: 1.5 }}>Choose how you want to continue.</p>
             </section>
-            <button type="button" onClick={() => choosePortal("customer")} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" style={{ display: "flex", flexDirection: "column", gap: 18, width: "100%", minHeight: 154, padding: 18, border: 0, borderRadius: 22, background: "linear-gradient(125deg, #ff2438 0%, #d71934 100%)", color: "#fff", boxShadow: "0 10px 24px rgba(215,25,52,.22)", textAlign: "left", cursor: "pointer", outlineColor: brand }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 14, width: "100%" }}>
-                <span style={{ display: "grid", placeItems: "center", width: 54, height: 54, flexShrink: 0, borderRadius: 16, background: "rgba(255,255,255,.18)", border: "1px solid rgba(255,255,255,.36)" }}><UtensilsCrossed size={29} strokeWidth={1.8} /></span>
-                <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 23, fontWeight: 800, lineHeight: 1.2 }}>Customer</span><span style={{ display: "block", marginTop: 5, fontSize: 13, lineHeight: 1.4 }}>Order from your workplace food court</span></span>
-                <ArrowRight size={22} style={{ flexShrink: 0 }} />
+            <button type="button" onClick={() => choosePortal("customer")} className={focusClass} style={{ display: "flex", flexDirection: "column", gap: 14, width: "100%", padding: 16, border: "1px solid #a82435", borderRadius: 18, background: "linear-gradient(130deg, #bb293d, #a91f34)", color: "#fff", boxShadow: "0 4px 12px rgba(95,30,39,.10)", textAlign: "left", cursor: "pointer", outlineColor: brand }}>
+              <span style={{ display: "flex", alignItems: "center", gap: 12, width: "100%" }}>
+                <span style={{ display: "grid", placeItems: "center", width: 48, height: 48, flexShrink: 0, borderRadius: 13, background: "rgba(255,255,255,.12)", border: "1px solid rgba(255,255,255,.28)" }}><UtensilsCrossed size={26} strokeWidth={1.8} /></span>
+                <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 21, fontWeight: 750, lineHeight: 1.2 }}>Customer</span><span style={{ display: "block", marginTop: 4, fontSize: 13, lineHeight: 1.45 }}>Good food, made easy.</span></span>
+                <ArrowRight size={21} style={{ flexShrink: 0 }} />
               </span>
-              <span style={{ display: "block", borderTop: "1px solid rgba(255,255,255,.35)", paddingTop: 12, fontSize: 12, fontWeight: 600 }}>Explore menus · Order food · Track orders</span>
+              <span style={{ display: "block", borderTop: "1px solid rgba(255,255,255,.25)", paddingTop: 11, fontSize: 12, fontWeight: 550, lineHeight: 1.4 }}>Explore menus and order food</span>
             </button>
-            <h2 style={{ margin: "10px 2px 0", color: "#756660", fontSize: 11, fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase" }}>Business access</h2>
-            {businessOptions.map(({ portal, title, description, Icon }) => (
-              <button key={portal} type="button" onClick={() => choosePortal(portal)} className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4" style={{ ...businessCard, outlineColor: brand }}>
-                <span style={businessIcon}><Icon size={25} strokeWidth={1.8} /></span>
-                <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 16, fontWeight: 800, lineHeight: 1.3 }}>{title}</span><span style={{ display: "block", marginTop: 5, fontSize: 12, lineHeight: 1.4, color: "#756660" }}>{description}</span></span>
-                <span style={arrowStyle}><ArrowRight size={17} /></span>
+            <h2 style={{ margin: "12px 0 0", color: "#6f6660", fontSize: 11, fontWeight: 700, letterSpacing: ".09em", textTransform: "uppercase" }}>Business access</h2>
+            {businessOptions.map(({ portal, title, description, Icon, tint, ink }) => (
+              <button key={portal} type="button" onClick={() => choosePortal(portal)} className={focusClass} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 76, padding: 12, border: "1px solid #e6dfda", borderRadius: 14, background: "#fff", color: "#292422", textAlign: "left", boxShadow: "0 2px 6px rgba(45,32,25,.035)", cursor: "pointer", outlineColor: brand }}>
+                <span style={{ display: "grid", placeItems: "center", width: 43, height: 43, flexShrink: 0, borderRadius: 11, background: tint, color: ink }}><Icon size={23} strokeWidth={1.75} /></span>
+                <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 16, fontWeight: 700, lineHeight: 1.3 }}>{title}</span><span style={{ display: "block", marginTop: 4, fontSize: 12, lineHeight: 1.4, color: "#6f6660" }}>{description}</span></span>
+                <ArrowRight size={18} style={{ color: ink, flexShrink: 0 }} />
               </button>
             ))}
-            <p style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 6, margin: "12px 0 0", color: "#756660", fontSize: 11, textAlign: "center", lineHeight: 1.5 }}><ShieldCheck size={16} style={{ color: "#c91b32", flexShrink: 0 }} /> Secure access to your account</p>
           </div>
         </main>
       );
