@@ -34,3 +34,13 @@ test("access picker displays the requested login labels",()=>{
  assert.match(view,/portal: "partner", title: "Partner Login"/);
  assert.match(view,/portal: "vendor", title: "Vendor Login"/);
 });
+
+test("primary customer card uses a quiet surface and confines bright brand red to its action",()=>{
+ const card=accessCss.match(/\.bb-access-customer\{([^}]+)\}/)[1];
+ const arrow=accessCss.match(/\.bb-access-arrow\{([^}]+)\}/)[1];
+ assert.match(card,/background:linear-gradient\(115deg,#fffdfb/);
+ assert.match(card,/color:var\(--bb-ink\)/);
+ assert.doesNotMatch(card,/background:#fb2c37|#861c30|#791b2c/);
+ assert.match(arrow,/background:#fb2c37;color:#fff/);
+ assert.match(view,/<strong>Customer Login<\/strong>/);
+});
