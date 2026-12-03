@@ -48,7 +48,15 @@ try {
         await page.screenshot({path: out + "/" + prefix + "-" + name + ".png", fullPage:true, animations:"disabled", caret:"hide"});
       }
       await page.goto(origin + "/login");
-      await page.getByRole("heading",{name:"Welcome back",exact:true}).waitFor();
+      // Current login starts with an account-type chooser; historical bases
+      // may still open the customer form directly.
+      const customerPortal = page.getByRole("button", {name:/^Customer Login/});
+      const welcomeHeading = page.getByRole("heading",{name:"Welcome back",exact:true});
+      await customerPortal.or(welcomeHeading).first().waitFor();
+      if (await customerPortal.isVisible()) {
+        await customerPortal.click();
+      }
+      await welcomeHeading.waitFor();
       const passwordButton = page.getByRole("button",{name:/^sign in$/i});
       await passwordButton.waitFor();
       if (process.env.EXPECT_NEW_AUTH === "1") {
@@ -56,7 +64,7 @@ try {
         await capture("login-password-google");
         assert.equal(await page.getByRole("button",{name:"Continue with WhatsApp",exact:true}).count(),0,"Standalone OTP sign-in must be absent");
         await page.getByRole("button",{name:"Continue with Google",exact:true}).click();
-        await page.getByText(/Verify your WhatsApp number to connect/).waitFor();
+        await page.getByRole("status").filter({hasText:/Verify your WhatsApp number to connect/}).waitFor();
         await capture("login-google-link");
         await page.getByPlaceholder("10-digit mobile number").fill("9876543210");
         await page.getByRole("button",{name:"Verify WhatsApp number",exact:true}).click();
@@ -87,6 +95,24 @@ try {
       await page.getByRole("button",{name:"Continue",exact:true}).click();
       await page.getByRole("heading",{name:"Create your account",exact:true}).waitFor();
       await page.getByPlaceholder("Your Name").waitFor();
+      if (process.env.EXPECT_FIXED_REGISTRATION === "1") {
+        await page.getByPlaceholder("Create your password").waitFor();
+        for (const id of ["registration-mobile", "registration-password"]) {
+          const geometry = await page.locator("#" + id).evaluate(input => {
+            const group = input.closest('[data-slot="input-group"]');
+            const style = getComputedStyle(input);
+            const outer = getComputedStyle(group);
+            const a = input.getBoundingClientRect(), b = group.getBoundingClientRect();
+            return {background:style.backgroundColor, border:style.borderTopWidth,
+              outerBorder:outer.borderTopWidth, inside:a.top >= b.top - 1 && a.bottom <= b.bottom + 1,
+              height:b.height};
+          });
+          assert.equal(geometry.background, "rgba(0, 0, 0, 0)", id + " inner input must be transparent");
+          assert.equal(geometry.border, "0px", id + " inner input must not draw a border");
+          assert.equal(geometry.outerBorder, "1px", id + " group owns the border");
+          assert(geometry.inside && geometry.height >= 48, id + " must fit the touch target");
+        }
+      }
       await capture("registration-details");
       await page.getByRole("button",{name:/Celebrate with Bro & Bro/}).click();
       await capture("registration-optional-dates");
