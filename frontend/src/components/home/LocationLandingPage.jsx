@@ -13,7 +13,6 @@ import {
   Search,
   Store,
   Users,
-  Utensils,
   X,
 } from "lucide-react";
 import { baseURL } from "@/services";
@@ -51,7 +50,7 @@ const MOTES = [
 const FILTERS = [
   { id: "all", label: "All locations" },
   { id: "nearby", label: "Nearby" },
-  { id: "recent", label: "Recently visited" },
+  { id: "recent", label: "Recent" },
 ];
 
 function locationImage(location) {
@@ -353,6 +352,7 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
               key={item.id}
               type="button"
               aria-pressed={filter === item.id}
+              aria-label={item.id === "recent" ? "Recently visited" : item.label}
               className={`loc-filter${filter === item.id ? " is-active" : ""}`}
               onClick={() => changeFilter(item.id)}
             >
@@ -384,7 +384,7 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
                 <div className="loc-skeleton-body">
                   <div className="loc-skeleton-line" style={{ width: "66%" }} />
                   <div className="loc-skeleton-line" style={{ width: "83%" }} />
-                  <div className="loc-skeleton-line" style={{ height: 48, marginTop: 8 }} />
+                  <div className="loc-skeleton-line" style={{ height: 12, width: "50%" }} />
                 </div>
               </div>
             ))}
@@ -485,19 +485,15 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
           </li>
         </ul>
 
-        <div className="loc-cue">
-          <div className="loc-cue-icon" aria-hidden="true">
-            <Utensils size={20} />
+        {!socialIdentity && !user?.token && (
+          <div className="loc-cue loc-account-cue">
+            <div className="loc-cue-links">
+              <Link to="/login">Sign in</Link>
+              <span className="loc-cue-sep" aria-hidden="true">·</span>
+              <Link to="/register">Create account</Link>
+            </div>
           </div>
-          <p className="loc-cue-title">Choose a location to continue</p>
-          <p className="loc-cue-sub">Your menu will be tailored to the food court you select.</p>
-          {!socialIdentity && <div className="loc-cue-links">
-            <span>Already have an account?</span>{" "}
-            <Link to="/login">Sign in</Link>
-            <span className="loc-cue-sep" aria-hidden="true">·</span>
-            <Link to="/register">Create account</Link>
-          </div>}
-        </div>
+        )}
       </section>
     </main>
   );
@@ -531,21 +527,17 @@ function LocationCard({ location, distanceKm, onSelect }) {
         {distanceKm != null && (
           <p className="loc-distance">{formatDistance(distanceKm)} away</p>
         )}
-        <div className="loc-address">
-          <MapPin size={16} className="loc-address-pin" aria-hidden="true" />
-          <p className="loc-address-lines" style={{ margin: 0 }}>
-            {addressLines.length
-              ? addressLines.map((line, index) => <span key={`${index}-${line}`}>{line}</span>)
-              : "Browse the menu at this food court"}
-          </p>
-        </div>
-        <div className="loc-card-foot">
-          <span className="loc-cta" aria-hidden="true">
-            View menu &amp; order now
-            <ArrowRight size={18} aria-hidden="true" />
-          </span>
-        </div>
+        {addressLines.length > 0 && (
+          <div className="loc-address">
+            <MapPin size={14} className="loc-address-pin" aria-hidden="true" />
+            <p className="loc-address-lines" style={{ margin: 0 }}>
+              {addressLines.map((line, index) => <span key={`${index}-${line}`}>{line}</span>)}
+            </p>
+          </div>
+        )}
+        <span className="loc-card-action">View menu &amp; order</span>
       </div>
+      <span className="loc-card-arrow" aria-hidden="true"><ArrowRight size={19} /></span>
     </article>
   );
 }
@@ -570,8 +562,8 @@ function LocationImage({ image, name }) {
           onError={() => setFailed(true)}
         />
       ) : (
-        <div className="loc-media-fallback" role="img" aria-label="Food court image unavailable">
-          <Store size={36} strokeWidth={1.5} aria-hidden="true" />
+        <div className="loc-media-fallback" role="img" aria-label="Food court">
+          <Store size={24} strokeWidth={1.7} aria-hidden="true" />
         </div>
       )}
     </div>
