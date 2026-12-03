@@ -342,7 +342,7 @@ function DesktopSiteFooter() {
 export default function SiteFooter() {
   return (
     <>
-      <div className="md:hidden">
+      <div className="md:hidden loc-landing-footer-mobile">
         <MobileSiteFooter />
       </div>
       <div className="hidden md:block">
