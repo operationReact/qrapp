@@ -4,7 +4,7 @@ import RequiredWorkplaceSetup from "@/components/RequiredWorkplaceSetup";
 import { canAccessAdmin } from "@/lib/roles";
 import PropTypes from "prop-types";
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
-import { getPendingGoogleLink, subscribePendingGoogleLink, clearPendingGoogleLink } from "@/lib/pendingGoogleLink";
+import { getPendingGoogleLink, subscribePendingGoogleLink } from "@/lib/pendingGoogleLink";
 
 const AuthContext = createContext(null);
 
@@ -100,7 +100,8 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    const handleLogout = () => { clearPendingGoogleLink(); setUser(null); };
+    // A public or failed OTP request must not erase a separate social link ticket.
+    const handleLogout = () => setUser(null);
     window.addEventListener("auth:logout", handleLogout);
     return () => window.removeEventListener("auth:logout", handleLogout);
   }, [setUser]);
