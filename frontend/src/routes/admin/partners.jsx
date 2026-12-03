@@ -135,7 +135,7 @@ function CredentialPanel({ data, onDismiss }) {
   };
   return <div className="partner-credential-panel rounded-2xl border p-4">
     <div className="flex items-start justify-between gap-3">
-      <div><p className="font-semibold">{data.reset ? "Credentials reset" : "Temporary credentials ready"}</p><p className="mt-1 text-xs text-muted-foreground">These stay valid until the user changes the password or credentials are reset again.</p></div>
+      <div><p className="font-semibold">{data.reset ? "Credentials reset" : "Login credentials ready"}</p><p className="mt-1 text-xs text-muted-foreground">These credentials remain valid until they are reset again.</p></div>
       <button type="button" className="text-xs font-semibold text-muted-foreground hover:text-[var(--cc-primary)]" onClick={onDismiss}>Dismiss</button>
     </div>
     <div className="mt-3 grid gap-2 sm:grid-cols-2">
