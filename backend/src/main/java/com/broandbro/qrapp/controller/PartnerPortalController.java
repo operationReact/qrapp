@@ -52,7 +52,8 @@ public class PartnerPortalController {
                 activeLocations,
                 accessService.accessibleLocations(authentication).stream()
                         .filter(location -> "PRIMARY".equals(location.getRelationshipType().name())).count(),
-                partnerUserRepository.countByPartnerIdAndActiveTrue(partner.getId()));
+                partnerUserRepository.findByPartnerIdOrderByUser_NameAsc(partner.getId()).stream()
+                        .filter(link -> Boolean.TRUE.equals(link.getActive()) && Boolean.TRUE.equals(link.getUser().getActive())).count());
     }
 
     @GetMapping("/locations/{locationId}")
@@ -69,7 +70,7 @@ public class PartnerPortalController {
                                 accessService.getCurrentPartner(authentication).getId(), user.getId())
                         .orElseThrow().getUser())
                 .map(user -> new PartnerUserResponse(user.getId(), user.getId(), user.getName(), user.getPhone(),
-                        true, user.getActive(), user.getCreatedAt()))
+                        true, user.getActive(), user.getCreatedAt(), user.getRole() == null ? null : user.getRole().name()))
                 .toList();
     }
 

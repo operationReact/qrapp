@@ -32,6 +32,9 @@ on:
       - 'backend/src/main/java/com/broandbro/qrapp/service/PartnerLogoImage.java'
       - 'backend/src/test/java/com/broandbro/qrapp/service/PartnerLogoImageTest.java'
       - 'backend/src/main/java/com/broandbro/qrapp/service/PartnerAccessService.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/controller/PartnerPortalController.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/analytics/service/PartnerAnalyticsService.java'
+      - 'backend/src/test/java/com/broandbro/qrapp/service/PartnerAccessServiceTest.java'
       - 'backend/src/main/resources/db/migration/V171__seeded_logins_no_forced_password_reset.sql'
       - 'backend/src/test/java/com/broandbro/qrapp/service/AppleCustomerAuthServiceTest.java'
       - 'scripts/audit-prod-ssm.py'
@@ -80,7 +83,7 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if gradle :backend:test --tests '*WhatsAppOtpServiceTest' --tests '*GoogleCustomerAuthServiceTest' --tests '*AppleCustomerAuthServiceTest' --tests '*PartnerLogoImageTest' --tests '*PartnerServiceTest' --tests '*SuperAdminLocationControllerTest' --tests '*LocationCodeServiceTest' --tests '*VendorResponseTest' --tests '*PartnerReferenceTest' :backend:bootJar --no-daemon 2>&1 | tee "$RUNNER_TEMP/backend-build.log"; then exit 0; fi
+            if gradle :backend:test --tests '*WhatsAppOtpServiceTest' --tests '*GoogleCustomerAuthServiceTest' --tests '*AppleCustomerAuthServiceTest' --tests '*PartnerLogoImageTest' --tests '*PartnerServiceTest' --tests '*SuperAdminLocationControllerTest' --tests '*LocationCodeServiceTest' --tests '*VendorResponseTest' --tests '*PartnerReferenceTest' --tests '*PartnerAccessServiceTest' :backend:bootJar --no-daemon 2>&1 | tee "$RUNNER_TEMP/backend-build.log"; then exit 0; fi
             if ! grep -q "Received status code 429" "$RUNNER_TEMP/backend-build.log" || [[ "$attempt" == 3 ]]; then exit 1; fi
             echo "Maven rate limited; retrying without bypassing tests"
             sleep $((attempt * 30))
