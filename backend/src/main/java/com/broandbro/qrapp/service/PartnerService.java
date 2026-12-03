@@ -242,12 +242,12 @@ public class PartnerService {
         String temporaryPassword = generateTemporaryPassword();
         User user = User.builder().phone(phone).name(request.getName().trim())
                 .password(passwordEncoder.encode(temporaryPassword)).role(request.getRole())
-                .isAdmin(false).isSuperUser(false).active(true).mustChangePassword(true)
+                .isAdmin(false).isSuperUser(false).active(true).mustChangePassword(false)
                 .defaultLocation(location).termsAccepted(false).build();
         user = userRepository.save(user);
         partnerUserRepository.save(PartnerUser.builder().partner(partner).user(user).active(true).build());
         return new PartnerInvitationResponse(phone, temporaryPassword,
-                "Share these credentials securely. The user must change the password after first login.");
+                "Share these credentials securely. The user can sign in with this password.");
     }
 
     @Transactional
@@ -269,12 +269,12 @@ public class PartnerService {
         }
         String temporaryPassword = generateTemporaryPassword();
         user.setPassword(passwordEncoder.encode(temporaryPassword));
-        user.setMustChangePassword(true);
+        user.setMustChangePassword(false);
         userService.invalidateToken(user);
         user.setToken(null);
         userRepository.save(user);
         return new PartnerInvitationResponse(user.getPhone(), temporaryPassword,
-                "Sign in once with this temporary password and change it immediately.");
+                "Sign in using the password provided.");
     }
 
     private String generateTemporaryPassword() {
