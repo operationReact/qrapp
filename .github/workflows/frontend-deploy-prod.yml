@@ -13,6 +13,9 @@ on:
     branches: [main]
     paths:
       - "frontend/src/routes/(auth)/login.jsx"
+      - "frontend/src/lib/portalLoginErrors.js"
+      - "frontend/src/lib/portalLoginErrors.test.js"
+      - "frontend/src/services/index.js"
       - "frontend/src/routes/admin/partners.jsx"
       - "frontend/src/routes/partner.jsx"
       - "frontend/src/routes/partner/**"
@@ -93,7 +96,7 @@ jobs:
 
       - name: Test location map helpers
         working-directory: frontend
-        run: node --test src/lib/locationMap.test.js src/lib/partnerBranding.test.js src/lib/partnerReports.test.js src/lib/partnerFinance.test.js src/lib/partnerNotifications.test.js src/lib/partnerShellLogoStructure.test.js
+        run: node --test src/lib/locationMap.test.js src/lib/partnerBranding.test.js src/lib/partnerReports.test.js src/lib/partnerFinance.test.js src/lib/partnerNotifications.test.js src/lib/partnerShellLogoStructure.test.js src/lib/portalLoginErrors.test.js
 
       - name: Build Vite app
         working-directory: frontend

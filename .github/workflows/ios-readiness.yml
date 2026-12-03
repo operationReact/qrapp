@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - "frontend/src/routes/admin/partners.jsx"
+      - "frontend/src/routes/(auth)/login.jsx"
+      - "frontend/src/lib/portalLoginErrors.js"
+      - "frontend/src/services/index.js"
       - "frontend/src/routes/partner.jsx"
       - "frontend/src/routes/partner/**"
       - "frontend/src/components/partner/**"

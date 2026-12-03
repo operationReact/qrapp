@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/input-group";
 import { RegistrationPurposeControl } from "@/components/registration-purpose-control";
 import { useAuth } from "@/context/AuthContext";
-import { extractApiError } from "@/lib/apiError";
+import { describeLoginError, allowsPortal } from "@/lib/portalLoginErrors";
 import { canAccessAdmin } from "@/lib/roles";
 import { getSafeRedirect } from "@/lib/safeRedirect";
 
@@ -64,6 +64,7 @@ export const Route = createFileRoute("/(auth)/login")({
 
     const [noToken, setNoToken] = useState(false);
     const [loginError, setLoginError] = useState(null);
+    const [portalMismatch, setPortalMismatch] = useState(false);
 
     const completeLogin = (data) => {
         if (data.googleLinkFailed) {
@@ -77,6 +78,12 @@ export const Route = createFileRoute("/(auth)/login")({
         if (!data.token) {
           setNoToken(true);
           setLoginError(null);
+          return;
+        }
+        // Defence in depth for older API deployments; do not persist a mismatched session.
+        if (!allowsPortal(data.user, selectedPortal)) {
+          setPortalMismatch(true);
+          setLoginError(describeLoginError({response:{status:403,data:{code:"portal_access_denied"}}},selectedPortal).message);
           return;
         }
         setUserAuth(data.token);
@@ -106,10 +113,9 @@ export const Route = createFileRoute("/(auth)/login")({
     const loginMutation = useMutation({
       mutationFn: loginUser,
       onError: (error) => {
-        const code = error?.response?.data?.message ?? error?.response?.data;
-        setLoginError(code === "invalid_credentials"
-          ? "Phone number or password is incorrect. If you were using the original setup password, use Forgot password to verify your WhatsApp number and choose a new one."
-          : extractApiError(error, "Unable to sign in. Check your details and try again."));
+        const detail = describeLoginError(error, selectedPortal);
+        setPortalMismatch(detail.code === "portal_access_denied");
+        setLoginError(detail.message);
       },
       onSuccess: completeLogin,
     });
@@ -123,10 +129,14 @@ export const Route = createFileRoute("/(auth)/login")({
       setLoginError(null);
       setNoToken(false);
       setLinkWarning(null);
+      setPortalMismatch(false);
+      setPassword("");
       setSelectedPortal(portal);
     };
     const backToAccess = () => {
       cancelGoogleLink();
+      setPortalMismatch(false);
+      setPassword("");
       setSelectedPortal(null);
       if (existingAccountLinkPhone) navigate({ to: "/login", replace: true });
     };
@@ -147,13 +157,13 @@ export const Route = createFileRoute("/(auth)/login")({
       setNoToken(false);
       setLoginError(null);
       setPhoneError(null);
-      if (googleLink) {
-        if (!/^[6-9]\d{9}$/.test(identifier)) {
-          setPhoneError("Enter a valid 10-digit Indian mobile number.");
-          return;
-        }
-        otpMutation.mutate();
-      } else loginMutation.mutate({ phone: identifier, password });
+      setPortalMismatch(false);
+      if (!/^[6-9]\d{9}$/.test(identifier)) {
+        setPhoneError("Enter a valid 10-digit Indian mobile number.");
+        return;
+      }
+      if (googleLink) otpMutation.mutate();
+      else loginMutation.mutate({ phone: identifier, password, portal: selectedPortal });
     };
 
     if (!selectedPortal) {
@@ -242,6 +252,7 @@ export const Route = createFileRoute("/(auth)/login")({
                 {noToken
                   ? "Sign in could not be completed because the server did not return a session."
                   : loginError || "Unable to sign in. Check your details and try again."}
+                {portalMismatch && <div><button type="button" className="auth-inline-retry" onClick={backToAccess}>Choose another sign-in option</button></div>}
               </div>
             )}
             {linkWarning && <div role="alert" className="auth-login-error">Your account could not be linked. Try signing in again or use your password. <button type="button" onClick={() => {setLinkWarning(null); cancelGoogleLink();}} className="auth-inline-retry">Return to sign-in</button></div>}
@@ -283,6 +294,7 @@ export const Route = createFileRoute("/(auth)/login")({
                       onChange={(e) => {
                         setIdentifier(normalizeIndianMobileInput(e.target.value));
                         setPhoneError(null);
+                        setLoginError(null); setPortalMismatch(false);
                       }}
                       required
                       placeholder="10-digit mobile number"
@@ -313,7 +325,7 @@ export const Route = createFileRoute("/(auth)/login")({
                   >
                     <PasswordInput
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={(e) => {setPassword(e.target.value);setLoginError(null);setPortalMismatch(false);}}
                       className="h-[52px] rounded-[14px] border-[#E6E0DB] bg-[#FFFCF9] shadow-none transition-[border-color,box-shadow] [&>input]:h-full [&>input]:rounded-none [&>input]:border-0 [&>input]:bg-transparent [&>input]:py-0 [&>input]:text-[15px] [&>input]:font-medium [&>input]:text-[#77716D] [&>input]:shadow-none [&>input]:outline-none [&>input]:placeholder:text-[#77716D] [&>input]:placeholder:font-medium [&>input]:focus-visible:border-0 [&>input]:focus-visible:ring-0 [&>button]:mr-1 [&>button]:size-9"
                       required
                       name="password"

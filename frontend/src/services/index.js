@@ -72,7 +72,9 @@ apiClient.interceptors.response.use(
   (resp) => resp,
   (error) => {
     const status = error?.response?.status;
-    if (status === 401) {
+    const requestPath = String(error?.config?.url || "").split("?")[0];
+    // Failed public sign-in attempts must not clear an unrelated authenticated session.
+    if (status === 401 && !/\/auth\/(login(?:\/.*)?|google\/exchange|apple\/exchange)$/.test(requestPath)) {
       try {
         const failedHeader = error?.config?.headers?.Authorization
           || error?.config?.headers?.authorization

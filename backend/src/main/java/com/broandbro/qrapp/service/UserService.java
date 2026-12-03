@@ -152,6 +152,50 @@ public class UserService {
         return issueSession(u);
     }
 
+    /**
+     * Portal-aware password authentication. No session is issued until the
+     * password, account state and requested portal have all been checked.
+     * The legacy two-argument method remains compatible with older clients.
+     */
+    @Transactional
+    public LoginResponse login(String phone, String password, String portal) {
+        if (portal == null || portal.isBlank()) return login(phone, password);
+        if (!java.util.Set.of("customer", "partner", "vendor").contains(portal))
+            throw new PortalLoginException("invalid_portal");
+        final String canonical;
+        try {
+            canonical = PhoneNumberNormalizer.normalize(phone);
+        } catch (OtpException ex) {
+            throw new PortalLoginException("invalid_phone");
+        }
+        var international = userRepository.findByPhone(canonical);
+        var national = userRepository.findByPhone(canonical.substring(3));
+        // Never choose between two accounts with the same normalized number.
+        if (international.isPresent() && national.isPresent())
+            throw new PortalLoginException("invalid_credentials");
+        var match = international.or(() -> national);
+        if (match.isEmpty() || !passwordEncoder.matches(password, match.get().getPassword()))
+            throw new PortalLoginException("invalid_credentials");
+        User user = match.get();
+        if (!Boolean.TRUE.equals(user.getActive()))
+            throw new PortalLoginException("account_inactive");
+        UserRole role = effectiveRole(user);
+        boolean allowed = switch (portal) {
+            case "partner" -> role == UserRole.PARTNER_ADMIN || role == UserRole.PARTNER_USER;
+            case "vendor" -> role == UserRole.VENDOR;
+            // Customer access is also the existing entry point for internal staff.
+            case "customer" -> role == UserRole.CUSTOMER || role == UserRole.SUPER_ADMIN
+                || role == UserRole.ADMIN || role == UserRole.MANAGER || role == UserRole.KITCHEN_STAFF;
+            default -> false;
+        };
+        if (!allowed) throw new PortalLoginException("portal_access_denied");
+        return issueSession(user);
+    }
+
+    public static final class PortalLoginException extends RuntimeException {
+        public PortalLoginException(String code) { super(code); }
+    }
+
     public Optional<User> findCustomerForPasswordless(String normalizedPhone) {
         var canonical = userRepository.findByPhone(normalizedPhone);
         var legacy = userRepository.findByPhone(normalizedPhone.substring(3));
