@@ -1,0 +1,65 @@
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+const out=process.env.SCREENSHOT_DIR;
+assert(out);
+await mkdir(out,{recursive:true});
+const locations=[
+{id:1,name:"Meenakshi Towers",latitude:17.44,longitude:78.37,active:true},
+{id:2,name:"Mindspace",latitude:17.45,longitude:78.38,active:true},
+{id:3,name:"Pragati Nagar",latitude:17.51,longitude:78.40,active:true}
+];
+const browser=await chromium.launch({headless:true});
+try {
+ for(const [width,height] of [[320,568],[360,800],[390,844],[768,1024],[1440,900]]) {
+  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,reducedMotion:"reduce",serviceWorkers:"block",colorScheme:"light",geolocation:{latitude:17.44,longitude:78.37},permissions:["geolocation"]});
+  try {
+   await context.route("https://api.broandbro.in/**",async route=>{
+    const url=new URL(route.request().url());
+    const headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"*"};
+    if(route.request().method()==="OPTIONS") return route.fulfill({status:204,headers});
+    const rows=locations.filter(l=>l.name.toLowerCase().includes((url.searchParams.get("search")||"").toLowerCase()));
+    const data=url.pathname==="/api/locations/public/search"?{content:rows,totalElements:rows.length,page:0,hasNext:false}:url.pathname==="/api/locations/public"?locations:[];
+    await route.fulfill({json:data,headers});
+   });
+   await context.addInitScript(()=>localStorage.setItem("recent-locations",JSON.stringify([{id:"2",at:Date.now()}])));
+   const page=await context.newPage();
+   await page.goto((process.env.TEST_ORIGIN||"http://127.0.0.1:4173")+"/");
+   const cards=page.locator(".loc-card");
+   await cards.last().waitFor();
+   assert.equal(await cards.count(),3);
+   await page.locator(".loc-art-img").evaluate(img=>img.decode());
+   assert(await page.locator(".loc-art-img").evaluate(img=>img.naturalWidth>0&&img.currentSrc.includes("bro-bro-corporate-food-court")));
+   const layout=await page.evaluate(()=>{
+    const within=el=>{const r=el.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1;};
+    const cards=[...document.querySelectorAll(".loc-card")];
+    return {overflow:document.documentElement.scrollWidth>innerWidth+1,cards:cards.every(within),filters:[...document.querySelectorAll(".loc-filter")].every(within),stacked:cards.every((c,i)=>!i||c.getBoundingClientRect().top>cards[i-1].getBoundingClientRect().top),cardHeight:Math.max(...cards.map(c=>c.getBoundingClientRect().height))};
+   });
+   assert(!layout.overflow&&layout.cards&&layout.filters,JSON.stringify(layout));
+   if(width<768) assert(layout.stacked&&layout.cardHeight<150,JSON.stringify(layout));
+   await page.screenshot({path:out+"/"+width+"x"+height+"-home.png",fullPage:true,animations:"disabled"});
+   const search=page.getByRole("searchbox",{name:"Search locations"});
+   await search.fill("Mindspace");
+   await page.getByRole("button",{name:"Explore Meenakshi Towers"}).waitFor({state:"hidden"});
+   await page.getByRole("button",{name:"Explore Mindspace"}).waitFor();
+   assert.equal(await cards.count(),1);
+   await page.getByRole("button",{name:"Clear search"}).click();
+   await page.getByRole("button",{name:"Explore Meenakshi Towers"}).waitFor();
+   await page.getByRole("button",{name:"Recently visited"}).click();
+   await page.getByRole("button",{name:"Explore Mindspace"}).waitFor();
+   assert.equal(await cards.count(),1);
+   await page.getByRole("button",{name:"Nearby",exact:true}).click();
+   await page.locator(".loc-distance").last().waitFor();
+   assert.equal(await cards.count(),3);
+   await page.getByRole("button",{name:"All locations",exact:true}).click();
+   await page.getByRole("button",{name:"Explore Meenakshi Towers"}).waitFor();
+   if(width<768){
+    const footer=page.locator(".loc-landing-footer-mobile footer");
+    await footer.getByText("FSSAI Registered",{exact:true}).waitFor();
+    await footer.getByRole("button",{name:"Legal & Safety"}).click();
+    await footer.getByRole("link",{name:"FSSAI Information",exact:true}).waitFor();
+   }
+   console.log("Verified landing at "+width+"x"+height);
+  } finally {await context.close();}
+ }
+} finally {await browser.close();}
