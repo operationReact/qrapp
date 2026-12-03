@@ -1,0 +1,51 @@
+name: Location landing browser verification
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "frontend/src/components/home/LocationLandingPage.jsx"
+      - "frontend/src/styles/location-landing.css"
+      - "frontend/src/components/shared/SiteFooter.jsx"
+      - "scripts/location-landing-browser-check.mjs"
+      - ".github/workflows/location-landing-browser.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  location-landing:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install browser harness
+        run: |
+          mkdir -p "$RUNNER_TEMP/location-check"
+          npm install --prefix "$RUNNER_TEMP/location-check" --no-audit --no-fund --save-exact playwright@1.56.1
+          cp scripts/location-landing-browser-check.mjs "$RUNNER_TEMP/location-check/"
+          "$RUNNER_TEMP/location-check/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Build and verify location landing
+        working-directory: frontend
+        env:
+          VITE_API_URL: https://api.broandbro.in
+          VITE_ENV: prod
+          NODE_ENV: production
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund --include=dev
+          npm run build
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/landing-preview.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          SCREENSHOT_DIR="$RUNNER_TEMP/landing-screens" node "$RUNNER_TEMP/location-check/location-landing-browser-check.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: location-landing-screen-evidence
+          path: ${{ runner.temp }}/landing-screens/
+          if-no-files-found: warn
+          retention-days: 14
