@@ -36,6 +36,7 @@ on:
       - "frontend/src/styles/vendors-admin.css"
       - "frontend/src/routes/(auth)/register.jsx"
       - "frontend/src/styles/auth-login.css"
+      - "frontend/src/lib/accessSelection.test.js"
       - "frontend/src/components/admin/AdminSidebar.jsx"
       - "frontend/src/styles/admin-sidebar-compact.css"
       - "frontend/src/lib/adminNavigation.js"
@@ -101,7 +102,7 @@ jobs:
 
       - name: Test location map helpers
         working-directory: frontend
-        run: node --test src/lib/locationMap.test.js src/lib/partnerBranding.test.js src/lib/partnerReports.test.js src/lib/partnerFinance.test.js src/lib/partnerNotifications.test.js src/lib/partnerShellLogoStructure.test.js src/lib/portalLoginErrors.test.js src/lib/authRegistrationFlow.test.js src/lib/progressiveOnboarding.test.js
+        run: node --test src/lib/locationMap.test.js src/lib/partnerBranding.test.js src/lib/partnerReports.test.js src/lib/partnerFinance.test.js src/lib/partnerNotifications.test.js src/lib/partnerShellLogoStructure.test.js src/lib/portalLoginErrors.test.js src/lib/authRegistrationFlow.test.js src/lib/progressiveOnboarding.test.js src/lib/accessSelection.test.js
 
       - name: Build Vite app
         working-directory: frontend

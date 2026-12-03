@@ -167,41 +167,51 @@ export const Route = createFileRoute("/(auth)/login")({
     };
 
     if (!selectedPortal) {
-      // Use the quieter, accessible tonal variants of our signature brand red.
-      const brand = "#b42338";
-      const focusClass = "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4";
       const businessOptions = [
-        { portal: "partner", title: "Corporate Partner", description: "Sales, reports and locations", Icon: Building2, tint: "#f2f2f7", ink: "#4b5067" },
-        { portal: "vendor", title: "Supplier Vendor", description: "Invoices and payments", Icon: Store, tint: "#f4eee7", ink: "#805b38" },
+        { portal: "partner", title: "Corporate Partner", description: "Sales, reports and locations", Icon: Building2 },
+        { portal: "vendor", title: "Supplier", description: "Invoices and payments", Icon: Store },
       ];
       return (
-        <main style={{ minHeight: "100dvh", boxSizing: "border-box", overflowX: "hidden", background: "#faf8f5", color: "#292422", padding: "max(18px, env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom))" }}>
-          <div style={{ width: "100%", maxWidth: 440, margin: "0 auto", display: "flex", flexDirection: "column", gap: 12 }}>
-            <header style={{ display: "flex", alignItems: "center", gap: 11, marginBottom: 10 }}>
-              <img src="/bro-logo.png" alt="Bro & Bro" style={{ width: 48, height: 43, objectFit: "contain" }} />
-              <span style={{ width: 1, height: 26, background: "#ded6d2" }} />
-              <span style={{ fontSize: 11, fontWeight: 750, lineHeight: 1.35, letterSpacing: ".055em" }}>BRO &amp; BRO<br />FOOD COURT</span>
+        <main className="bb-access-page">
+          <div className="bb-access-shell">
+            <header className="bb-access-brand">
+              <img src="/bro-logo.png" alt="" width="58" height="52" />
+              <span className="bb-access-brand-divider" aria-hidden="true" />
+              <span><strong>Bro &amp; Bro</strong><small>Food court</small></span>
             </header>
-            <section style={{ padding: "4px 0 6px" }}>
-              <h1 style={{ margin: 0, fontSize: 26, lineHeight: 1.2, fontWeight: 750, letterSpacing: "-.035em" }}>Welcome to Bro &amp; Bro</h1>
-              <p style={{ margin: "6px 0 0", color: "#6f6660", fontSize: 14, lineHeight: 1.5 }}>Choose how you want to continue.</p>
+            <section className="bb-access-hero" aria-labelledby="bb-access-title">
+              <div className="bb-access-art" aria-hidden="true">
+                <div className="bb-access-art-arch" />
+                <div className="bb-access-food bb-access-food-drink" />
+                <div className="bb-access-food bb-access-food-side" />
+                <div className="bb-access-food bb-access-food-main" />
+              </div>
+              <div className="bb-access-copy">
+                <p className="bb-access-kicker">Your everyday food court</p>
+                <h1 id="bb-access-title">Good food.<span>Better workdays.</span></h1>
+                <p className="bb-access-description">Your favourite meals, right at your workplace.</p>
+                <div className="bb-access-benefits" aria-label="Explore menus, order ahead and skip the queue">
+                  <span>Explore</span><i aria-hidden="true"/><span>Order ahead</span><i aria-hidden="true"/><span>Enjoy</span>
+                </div>
+              </div>
             </section>
-            <button type="button" onClick={() => choosePortal("customer")} className={focusClass} style={{ display: "flex", flexDirection: "column", gap: 14, width: "100%", padding: 16, border: "1px solid #a82435", borderRadius: 18, background: "linear-gradient(130deg, #bb293d, #a91f34)", color: "#fff", boxShadow: "0 4px 12px rgba(95,30,39,.10)", textAlign: "left", cursor: "pointer", outlineColor: brand }}>
-              <span style={{ display: "flex", alignItems: "center", gap: 12, width: "100%" }}>
-                <span style={{ display: "grid", placeItems: "center", width: 48, height: 48, flexShrink: 0, borderRadius: 13, background: "rgba(255,255,255,.12)", border: "1px solid rgba(255,255,255,.28)" }}><UtensilsCrossed size={26} strokeWidth={1.8} /></span>
-                <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 21, fontWeight: 750, lineHeight: 1.2 }}>Customer</span><span style={{ display: "block", marginTop: 4, fontSize: 13, lineHeight: 1.45 }}>Good food, made easy.</span></span>
-                <ArrowRight size={21} style={{ flexShrink: 0 }} />
-              </span>
-              <span style={{ display: "block", borderTop: "1px solid rgba(255,255,255,.25)", paddingTop: 11, fontSize: 12, fontWeight: 550, lineHeight: 1.4 }}>Explore menus and order food</span>
-            </button>
-            <h2 style={{ margin: "12px 0 0", color: "#6f6660", fontSize: 11, fontWeight: 700, letterSpacing: ".09em", textTransform: "uppercase" }}>Business access</h2>
-            {businessOptions.map(({ portal, title, description, Icon, tint, ink }) => (
-              <button key={portal} type="button" onClick={() => choosePortal(portal)} className={focusClass} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 76, padding: 12, border: "1px solid #e6dfda", borderRadius: 14, background: "#fff", color: "#292422", textAlign: "left", boxShadow: "0 2px 6px rgba(45,32,25,.035)", cursor: "pointer", outlineColor: brand }}>
-                <span style={{ display: "grid", placeItems: "center", width: 43, height: 43, flexShrink: 0, borderRadius: 11, background: tint, color: ink }}><Icon size={23} strokeWidth={1.75} /></span>
-                <span style={{ flex: 1, minWidth: 0 }}><span style={{ display: "block", fontSize: 16, fontWeight: 700, lineHeight: 1.3 }}>{title}</span><span style={{ display: "block", marginTop: 4, fontSize: 12, lineHeight: 1.4, color: "#6f6660" }}>{description}</span></span>
-                <ArrowRight size={18} style={{ color: ink, flexShrink: 0 }} />
+            <section className="bb-access-actions" aria-label="Choose account type">
+              <button type="button" onClick={() => choosePortal("customer")} className="bb-access-customer">
+                <span className="bb-access-customer-icon"><UtensilsCrossed size={24} strokeWidth={1.7} aria-hidden="true"/></span>
+                <span className="bb-access-customer-copy"><strong>Continue as customer</strong><small>Explore menus and order food</small></span>
+                <span className="bb-access-arrow"><ArrowRight size={21} aria-hidden="true"/></span>
               </button>
-            ))}
+              <h2 className="bb-access-section-title">Business access</h2>
+              <div className="bb-access-business">
+                {businessOptions.map(({ portal, title, description, Icon }) => (
+                  <button key={portal} type="button" onClick={() => choosePortal(portal)} className="bb-access-business-row">
+                    <span className="bb-access-business-icon"><Icon size={23} strokeWidth={1.7} aria-hidden="true"/></span>
+                    <span className="bb-access-business-copy"><strong>{title}</strong><small>{description}</small></span>
+                    <ArrowRight size={18} aria-hidden="true" className="bb-access-business-arrow"/>
+                  </button>
+                ))}
+              </div>
+            </section>
           </div>
         </main>
       );
