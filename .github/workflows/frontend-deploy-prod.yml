@@ -14,6 +14,9 @@ on:
     paths:
       - "frontend/src/routes/(auth)/login.jsx"
       - "frontend/src/routes/admin/partners.jsx"
+      - "frontend/src/routes/admin/vendors.jsx"
+      - "frontend/src/routes/admin/vendor-bills.jsx"
+      - "frontend/src/styles/vendors-admin.css"
       - "frontend/src/routes/(auth)/register.jsx"
       - "frontend/src/styles/auth-login.css"
       - "frontend/src/components/admin/AdminSidebar.jsx"

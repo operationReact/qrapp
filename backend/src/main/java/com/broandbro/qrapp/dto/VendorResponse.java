@@ -16,4 +16,9 @@ public class VendorResponse {
     private Boolean isActive;
     private Instant createdAt;
     private Instant updatedAt;
+
+    /** Stable supplier reference derived from the database-generated global identity. */
+    public String getVendorCode() {
+        return id == null ? null : String.format(java.util.Locale.ROOT, "VND-%06d", id);
+    }
 }

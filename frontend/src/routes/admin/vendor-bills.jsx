@@ -53,7 +53,7 @@ function BillsPanel({ locationId }) {
   });
   const bills = useMemo(() => billsQuery.data || [], [billsQuery.data]);
   const visible = useMemo(() => bills.filter((bill) => status === "ALL" || bill.status === status), [bills, status]);
-  const selected = bills.find((bill) => bill.id === selectedId) || visible[0] || null;
+  const selected = visible.find((bill) => bill.id === selectedId) || null;
 
   const totals = useMemo(() => ({
     awaiting: bills.filter((bill) => bill.status === "SUBMITTED").length,
@@ -86,7 +86,7 @@ function BillsPanel({ locationId }) {
           </CardHeader>
           <CardContent className="max-h-[36rem] space-y-2 overflow-y-auto p-3">
             {billsQuery.isLoading && <Loading />}
-            {!billsQuery.isLoading && visible.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">No bills found.</p>}
+            {billsQuery.isError?<p role="alert" className="py-4 text-sm">Unable to load bills. <Button variant="outline" onClick={()=>billsQuery.refetch()}>Retry</Button></p>:!billsQuery.isLoading && visible.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">No bills found.</p>}
             {visible.map((bill) => {
               const badge = VENDOR_BILL_STATUS[bill.status] || VENDOR_BILL_STATUS.DRAFT;
               const active = selected?.id === bill.id;
@@ -113,11 +113,7 @@ function BillsPanel({ locationId }) {
 
         {selected ? (
           <AdminBillDetail key={`${selected.id}-${selected.updatedAt}`} bill={selected} locationId={locationId} onChanged={refresh} />
-        ) : (
-          <Card className="grid min-h-80 place-items-center rounded-[16px] border-[var(--cc-border)] bg-white">
-            <p className="text-sm text-[var(--cc-muted-text)]">Select a bill to review it.</p>
-          </Card>
-        )}
+        ) : null}
       </div>
     </div>
   );
