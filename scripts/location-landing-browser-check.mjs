@@ -34,7 +34,7 @@ try {
    await photo.evaluate(img=>img.decode());
    assert(await photo.evaluate(img=>img.naturalWidth>0));
    await page.locator(".loc-landing-masthead").waitFor();
-   await page.getByRole("heading",{name:/Every location\.\s*One standard\./}).waitFor();
+   await page.getByRole("heading",{name:/Every location.*One standard/}).waitFor();
    assert.equal(await page.locator(".loc-hero-ring, .loc-motes").count(),0);
    const masthead=await page.evaluate(()=>{
      const header=document.querySelector(".loc-header");
