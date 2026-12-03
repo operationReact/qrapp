@@ -16,7 +16,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { CaretLeftIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
-import { ArrowRight, Building2, Store, UtensilsCrossed, BookOpen, Clock3, CheckCircle2 } from "lucide-react";
+import { ArrowRight, ArrowLeft, Building2, Store, Truck, UtensilsCrossed, BookOpen, Clock3, CheckCircle2 } from "lucide-react";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   InputGroup,
@@ -55,9 +55,9 @@ export const Route = createFileRoute("/(auth)/login")({
     const [appleAvailable, setAppleAvailable] = useState(false);
     const [phoneError, setPhoneError] = useState(null);
 
-    const firstFormField = useRef(null);
+    const loginHeading = useRef(null);
     useEffect(() => {
-      if (selectedPortal) firstFormField.current?.focus();
+      if (selectedPortal) loginHeading.current?.focus();
     }, [selectedPortal]);
     useEffect(() => {
       if (googleLink || location.state?.socialLinkPhone) setSelectedPortal("customer");
@@ -217,44 +217,25 @@ export const Route = createFileRoute("/(auth)/login")({
     }
 
     return (
-      <div className="auth-login-page">
-        <aside className="auth-login-promo" aria-label="Bro & Bro">
-          <div className="auth-login-promo-content">
-            <img src="/bro-logo.png" alt="Bro & Bro" className="auth-login-logo" />
-            <p className="auth-login-kicker">Workplace food, made better</p>
-            <h1>Good food brings people together.</h1>
-            <p className="auth-login-promo-copy">
-              Order delicious meals for your workplace with the Bro & Bro experience.
-            </p>
-          </div>
-        </aside>
+      <div className="auth-login-page bb-role-login">
         <main className="auth-login-main">
           <div className="auth-login-card">
             <header className="auth-login-mobile-header">
               <img src="/bro-logo.png" alt="Bro & Bro" className="auth-login-logo" />
-              <button type="button" onClick={backToAccess} className="auth-login-mobile-back">
-                <CaretLeftIcon weight="bold" aria-hidden />
-                <span>Change account type</span>
+              <button type="button" onClick={backToAccess} className="auth-login-mobile-back" aria-label="Change account type" title="Change account type">
+                <ArrowLeft size={23} strokeWidth={1.8} aria-hidden="true" />
               </button>
             </header>
-            <div className="auth-login-back">
-              <button type="button" onClick={backToAccess} className={buttonVariants({
-                size: "xs", variant: "ghost", className: "",
-              })}>
-                <CaretLeftIcon weight="bold" />
-                <span>Choose another account type</span>
-              </button>
-            </div>
             <div className="auth-login-heading">
+              <span className="bb-role-symbol" aria-hidden="true">
+                {selectedPortal === "partner" ? <Building2 size={28} strokeWidth={1.8} /> : selectedPortal === "vendor" ? <Truck size={28} strokeWidth={1.8} /> : <UtensilsCrossed size={28} strokeWidth={1.8} />}
+              </span>
               <p className="auth-login-kicker">
-                {selectedPortal === "partner" ? "CORPORATE PARTNER ACCESS" : selectedPortal === "vendor" ? "SUPPLIER VENDOR ACCESS" : "CUSTOMER ACCESS"}
+                {selectedPortal === "partner" ? "CORPORATE PARTNER" : selectedPortal === "vendor" ? "SUPPLIER VENDOR" : "CUSTOMER"}
               </p>
-              <h1>{selectedPortal === "partner" ? "Partner sign in" : selectedPortal === "vendor" ? "Supplier sign in" : "Welcome back"}</h1>
-              <p>{selectedPortal === "partner"
-                ? "View your workplace locations, sales and reports."
-                : selectedPortal === "vendor"
-                  ? "Manage the bills and payment updates for your supplies."
-                  : "Sign in to order from your food court."}</p>
+              <h1 ref={loginHeading} tabIndex={-1}>{selectedPortal === "partner" ? "Partner login" : selectedPortal === "vendor" ? "Vendor login" : "Welcome back"}</h1>
+              <p>{selectedPortal === "partner" ? "Manage your workplace." : selectedPortal === "vendor" ? "Manage invoices and payments." : "Your favourite meals await."}</p>
+              <span className="bb-role-accent" aria-hidden="true" />
             </div>
             {(loginError || noToken) && (
               <div className="auth-login-error" role="alert" aria-live="polite">
@@ -266,39 +247,15 @@ export const Route = createFileRoute("/(auth)/login")({
             )}
             {linkWarning && <div role="alert" className="auth-login-error">Your account could not be linked. Try signing in again or use your password. <button type="button" onClick={() => {setLinkWarning(null); cancelGoogleLink();}} className="auth-inline-retry">Return to sign-in</button></div>}
             {googleLink && <div className="auth-google-link-notice" role="status">Verify your WhatsApp number to connect your {googleLink.provider ?? "Google"} account. New customer? Create an account below.</div>}
-            {selectedPortal === "customer" && !googleLink && <>
-              <div className="auth-social-buttons">
-                <GoogleCustomerSignIn
-                  onResult={(result) => handleSocialResult("Google", result)}
-                  onError={setLoginError}
-                  onAvailabilityChange={setGoogleAvailable}
-                />
-                <AppleCustomerSignIn
-                  onResult={(result) => handleSocialResult("Apple", result)}
-                  onError={setLoginError}
-                  onAvailabilityChange={setAppleAvailable}
-                />
-              </div>
-              {(googleAvailable || appleAvailable) && (
-                <p className="auth-login-separator auth-social-divider"><span>OR</span></p>
-              )}
-            </>}
             {googleLink && <button type="button" className="auth-inline-retry" onClick={cancelGoogleLink}>Back to password sign-in</button>}
             <form onSubmit={submit} className="auth-login-form">
               <section className={`auth-whatsapp-signin${googleLink ? " auth-whatsapp-signin--verify" : ""}`} aria-labelledby="auth-whatsapp-signin-title">
-                <header className="auth-whatsapp-signin-heading">
-                  <span className="auth-whatsapp-signin-icon" aria-hidden="true"><WhatsappLogoIcon weight="fill" size={19} /></span>
-                  <div>
-                    <h2 id="auth-whatsapp-signin-title">{googleLink ? "Verify your WhatsApp number" : "Sign in with WhatsApp"}</h2>
-                    <p>{googleLink ? "Confirm your number to connect your account." : "Use your registered WhatsApp number and password."}</p>
-                  </div>
-                </header>
+                <h2 id="auth-whatsapp-signin-title" className="sr-only">{googleLink ? "Verify your WhatsApp number" : "Sign in with WhatsApp"}</h2>
               <Field className="gap-2">
                 <FieldLabel htmlFor="identifier">WhatsApp number</FieldLabel>
                 <FieldContent>
                   <InputGroup className="auth-login-phone-field h-[52px] rounded-[14px] border-[#E6E0DB] bg-[#FFFCF9] shadow-none transition-[border-color,box-shadow]">
                     <InputGroupInput
-                      ref={firstFormField}
                       value={identifier}
                       onChange={(e) => {
                         setIdentifier(normalizeIndianMobileInput(e.target.value));
@@ -317,6 +274,7 @@ export const Route = createFileRoute("/(auth)/login")({
                       className="h-full rounded-none border-0 bg-transparent px-3.5 py-0 text-[15px] font-medium text-[#77716D] shadow-none outline-none placeholder:text-[#77716D] placeholder:font-medium focus-visible:border-0 focus-visible:ring-0"
                     />
                     <InputGroupAddon align="inline-start" className="pl-3.5 pr-0 text-[#302824]">
+                      <WhatsappLogoIcon size={21} weight="fill" className="bb-role-whatsapp" aria-hidden="true" />
                       <span className="auth-phone-prefix">+91</span>
                     </InputGroupAddon>
                   </InputGroup>
@@ -330,7 +288,7 @@ export const Route = createFileRoute("/(auth)/login")({
                   <RegistrationPurposeControl
                     type="password"
                     label="Password"
-                    className="[&>svg]:text-[#8E7670]"
+                    className="bb-role-password-control"
                   >
                     <PasswordInput
                       value={password}
@@ -339,6 +297,7 @@ export const Route = createFileRoute("/(auth)/login")({
                       required
                       name="password"
                       id="password"
+                      placeholder="Enter password"
                       autoComplete="current-password"
                       enterKeyHint="go"
                     />
@@ -369,6 +328,24 @@ export const Route = createFileRoute("/(auth)/login")({
                 </Button>
               </div>
               </section>
+            </form>
+            {selectedPortal === "customer" && !googleLink && <>
+              {(googleAvailable || appleAvailable) && (
+                <p className="auth-login-separator auth-social-divider"><span>OR</span></p>
+              )}
+              <div className="auth-social-buttons">
+                <GoogleCustomerSignIn
+                  onResult={(result) => handleSocialResult("Google", result)}
+                  onError={setLoginError}
+                  onAvailabilityChange={setGoogleAvailable}
+                />
+                <AppleCustomerSignIn
+                  onResult={(result) => handleSocialResult("Apple", result)}
+                  onError={setLoginError}
+                  onAvailabilityChange={setAppleAvailable}
+                />
+              </div>
+            </>}
               {selectedPortal === "customer" ? (
                 <p className="auth-login-join">
                   New to Bro & Bro?{" "}
@@ -379,7 +356,6 @@ export const Route = createFileRoute("/(auth)/login")({
               ) : (
                 <p className="auth-login-join">Business accounts are created by your Bro & Bro administrator.</p>
               )}
-            </form>
           </div>
         </main>
         <OTPVerifyDialog open={otpOpen} onOpenChange={setOtpOpen} phone={identifier} contactLabel="WhatsApp number" onVerified={completeLogin} verifyOtp={(args) => verifyLoginOTP({ ...args, googleLinkTicket: googleLink?.ticket })} onResend={() => requestLoginOTP(identifier, googleLink?.ticket)} />
