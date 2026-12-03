@@ -11,6 +11,7 @@ public class UserResponse {
     private java.time.LocalDate specialDate;
     private String specialDayType;
     private String specialDayCustomLabel;
+    private Boolean active;
     private Boolean isAdmin;
     private Boolean isSuperUser;
     private Boolean mustChangePassword;

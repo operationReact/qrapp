@@ -311,6 +311,7 @@ public class SuperAdminLocationController {
         User actor = authorize(authentication);
         User user = userRepository.findById(userId).orElseThrow();
         accessService.requireNotSelf(actor, user);
+        if (isSuperAdmin(user)) throw new ResponseStatusException(HttpStatus.CONFLICT, "super_admin_access_is_global");
         Location location = locationRepository.findById(locationId).orElseThrow();
         if (!Boolean.TRUE.equals(location.getActive())) {
             throw new org.springframework.web.server.ResponseStatusException(
@@ -337,6 +338,7 @@ public class SuperAdminLocationController {
         User actor = authorize(authentication);
         User user = userRepository.findById(userId).orElseThrow();
         accessService.requireNotSelf(actor, user);
+        if (isSuperAdmin(user)) throw new ResponseStatusException(HttpStatus.CONFLICT, "super_admin_access_is_global");
         accessRepository.findByUserIdAndLocationId(userId, locationId).ifPresent(a -> {
             a.setActive(false); accessRepository.save(a);
         });
@@ -356,6 +358,7 @@ public class SuperAdminLocationController {
     private UserResponse userResponse(User u) {
         UserResponse r = new UserResponse();
         r.setId(u.getId()); r.setPhone(u.getPhone()); r.setName(u.getName());
+        r.setActive(u.getActive());
         r.setIsAdmin(u.getIsAdmin()); r.setIsSuperUser(u.getIsSuperUser());
         r.setRole(u.getRole() == null ? "CUSTOMER" : u.getRole().name());
         r.setDefaultLocation(u.getDefaultLocation() == null ? null : LocationResponse.from(u.getDefaultLocation()));

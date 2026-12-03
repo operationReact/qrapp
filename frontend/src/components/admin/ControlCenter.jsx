@@ -397,8 +397,8 @@ function UserCard({ user, onViewAccess, onResetPassword }) {
   const initials = displayName.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join("");
   return <div className="cc-user-row flex min-h-[76px] items-center gap-3 rounded-[16px] border border-[var(--cc-border)] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
     <div className="cc-initials" aria-hidden="true">{initials}</div>
-    <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-semibold text-[var(--cc-text)]">{user.name || user.fullName || user.username || "Unnamed user"}</p><p className="truncate text-xs text-[var(--cc-secondary-text)]">{user.phone || user.whatsappNumber || user.email || "No phone number"}</p></div>
-    <div className="cc-user-meta"><span className="rounded-full bg-[var(--cc-primary-light)] px-2.5 py-1 text-xs font-semibold text-[var(--cc-primary-dark)]">{humanRole(user.role || user.roles?.[0])}</span><span className={`text-xs ${active ? "text-[var(--cc-success)]" : "text-[var(--cc-muted-text)]"}`}>{active == null ? "Status unknown" : active ? "Active" : "Inactive"}</span></div>
+    <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-semibold text-[var(--cc-text)]">{user.name || user.fullName || user.username || "Unnamed user"}</p><p className="truncate text-xs text-[var(--cc-secondary-text)]">{user.phone || user.whatsappNumber || user.email || "No phone number"}</p>{user.phone && !/^(?:\+91|91)?[6-9]\d{9}$/.test(String(user.phone).replace(/[\s()-]/g,"")) && <p className="bb-user-phone-warning">Review phone number</p>}</div>
+    <div className="cc-user-meta"><span className="bb-user-role" data-role={user.role || user.roles?.[0]}>{humanRole(user.role || user.roles?.[0])}</span><span className={`text-xs ${active ? "text-[var(--cc-success)]" : "text-[var(--cc-muted-text)]"}`}>{active == null ? "Status unknown" : active ? "Active" : "Inactive"}</span></div>
     <DropdownMenu><DropdownMenuTrigger className="grid size-11 shrink-0 place-items-center rounded-[10px] text-[var(--cc-muted-text)] hover:bg-[var(--cc-primary-light)]" aria-label={`Actions for ${user.name || "user"}`}><MoreVertical className="size-5" /></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-44 max-w-[calc(100vw-1rem)]"><DropdownMenuItem onClick={() => onViewAccess(user)}>View access</DropdownMenuItem><DropdownMenuItem onClick={() => onResetPassword(user)}>Reset password</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
   </div>;
 }
@@ -414,6 +414,7 @@ export function ControlCenterUsers() {
   const [createOpen, setCreateOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
+  const [accountGroup,setAccountGroup]=useState("STAFF");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [userFiltersOpen, setUserFiltersOpen] = useState(false);
   const [accessUser, setAccessUser] = useState(null);
@@ -456,11 +457,13 @@ export function ControlCenterUsers() {
     const query = search.trim().toLowerCase();
     const name = String(user.name || user.fullName || user.username || "").toLowerCase();
     const phone = String(user.phone || user.whatsappNumber || "").toLowerCase();
-    const active = user.active ?? user.enabled ?? true;
-    return (!query || name.includes(query) || phone.includes(query)) && (roleFilter === "ALL" || String(user.role || user.roles?.[0]) === roleFilter) && (statusFilter === "ALL" || (statusFilter === "ACTIVE" ? active : !active));
+    const active = user.active ?? user.enabled;
+    const isCustomer = (user.role || user.roles?.[0]) === ROLE.CUSTOMER;
+    return (accountGroup === "ALL" || (accountGroup === "CUSTOMERS" ? isCustomer : !isCustomer)) && (!query || name.includes(query) || phone.includes(query)) && (roleFilter === "ALL" || String(user.role || user.roles?.[0]) === roleFilter) && (statusFilter === "ALL" || (statusFilter === "ACTIVE" ? active === true : active === false));
   });
-  return <Shell title="Users" description="Create and manage internal users." showLocationContext={false}>
-    <div className="cc-user-toolbar"><div className="cc-search-field relative w-full sm:max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--cc-muted-text)]" /><Input className="h-11 rounded-[10px] border-[var(--cc-border)] bg-white pl-10" aria-label="Search users" placeholder="Search users" value={search} onChange={(event) => setSearch(event.target.value)} /></div><Button variant="outline" className="cc-filter-action" aria-expanded={userFiltersOpen} onClick={() => setUserFiltersOpen(open => !open)}><Filter size={16} /> Filters{[locationFilter, roleFilter, statusFilter].filter(value => value !== "ALL").length ? " •" : ""}</Button><Button className="cc-primary-action" onClick={() => setCreateOpen(true)}><Plus size={16} /> Create User</Button></div>
+  return <Shell title="Users" description="Manage staff and customer accounts." showLocationContext={false}>
+    <div className="bb-account-segment">{[["STAFF","Staff"],["CUSTOMERS","Customers"],["ALL","All accounts"]].map(([key,label])=><button type="button" key={key} aria-pressed={accountGroup===key} onClick={()=>{setAccountGroup(key);setRoleFilter("ALL");}}>{label}</button>)}</div>
+    <div className="cc-user-toolbar"><div className="cc-search-field relative w-full sm:max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--cc-muted-text)]" /><Input className="h-11 rounded-[10px] border-[var(--cc-border)] bg-white pl-10" aria-label="Search users" placeholder="Search users" value={search} onChange={(event) => setSearch(event.target.value)} /></div><Button variant="outline" className="cc-filter-action" aria-expanded={userFiltersOpen} onClick={() => setUserFiltersOpen(open => !open)}><Filter size={16} /> Filters{[locationFilter, roleFilter, statusFilter].filter(value => value !== "ALL").length ? " •" : ""}</Button>{accountGroup!=="CUSTOMERS" && <Button className="cc-primary-action" onClick={() => setCreateOpen(true)}><Plus size={16} /> Create User</Button>}</div>
     {userFiltersOpen && <div className="cc-user-filters"><select aria-label="Filter users by location" className="h-11 rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-sm" value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)}><option value="ALL">All Locations</option>{locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select><select aria-label="Filter users by role" className="h-11 rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-sm" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}><option value="ALL">All Roles</option>{[...new Set(data.map((user) => user.role || user.roles?.[0]).filter(Boolean))].map((role) => <option key={role} value={role}>{humanRole(role)}</option>)}</select><select aria-label="Filter users by status" className="h-11 rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-sm" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="ALL">All Status</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select></div>}
     <p className="cc-record-count">{isLoading ? "Loading users…" : `${filteredUsers.length} users`}</p>
     {isLoading ? <p className="text-sm text-[var(--cc-muted-text)]">Loading users...</p> : <div className="cc-record-list">{filteredUsers.map((user) => <UserCard key={user.id} user={user} onViewAccess={setAccessUser} onResetPassword={setPasswordUser} />)}{!filteredUsers.length && <p className="rounded-[16px] border border-[var(--cc-border)] bg-white p-8 text-center text-sm text-[var(--cc-muted-text)] lg:col-span-2">No users match these filters.</p>}</div>}
@@ -1077,207 +1080,57 @@ export function CustomerCompanies() {
 }
 
 export function ControlCenterAccess() {
-  const [locationFilter, setLocationFilter] = useState("ALL");
-  const { data: users = [], isLoading: usersLoading, error: usersError } = useQuery(adminUsersOptions(
-    locationFilter === "ALL" ? undefined : { locationId: Number(locationFilter) },
-  ));
-  const { data: locations = [], isLoading: locationsLoading, error: locationsError } = useQuery(adminLocationsOptions());
-  const { data: createOptions } = useQuery(adminCreateUserOptions());
-  const [selectedId, setSelectedId] = useState(null);
-  const [userSearch, setUserSearch] = useState("");
-  const [userPickerOpen, setUserPickerOpen] = useState(false);
-  const selectedUser = users.find((item) => String(item.id) === String(selectedId)) || null;
-  const assignedQuery = useQuery(userLocationsOptions(selectedUser?.id));
-  const [locationRoles, setLocationRoles] = useState({});
-  const [feedback, setFeedback] = useState(null);
-  const queryClient = useQueryClient();
-  const assignableRoles = createOptions?.roles || defaultAssignableRoles;
-
-  useEffect(() => {
-    if (!selectedUser) return;
-    const timer = window.setTimeout(() => {
-      setSelectedId(selectedUser.id);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [selectedUser, assignableRoles]);
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setLocationRoles(Object.fromEntries((assignedQuery.data || []).map((item) => [
-        String(item.location?.id ?? item.id),
-        item.role || assignableRoles[0] || "",
-      ])));
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [assignedQuery.data, assignableRoles]);
-  useEffect(() => {
-    setFeedback(null);
-  }, [selectedUser?.id]);
-
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      const before = new Set((assignedQuery.data || []).map((item) => String(item.location?.id ?? item.id)));
-      const after = new Set(Object.keys(locationRoles));
-      await Promise.all([
-        [...after].map((id) => grantUserLocation(selectedUser.id, id, locationRoles[id])),
-        [...before].filter((id) => !after.has(id)).map((id) => revokeUserLocation(selectedUser.id, id)),
-      ].flat());
-    },
-    onSuccess: async () => {
-      setFeedback({ type: "success", text: "Access saved." });
-      await queryClient.invalidateQueries({ queryKey: ["admin", "users", selectedUser.id, "locations"] });
-      await queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
-    },
-    onError: (error) => setFeedback({ type: "error", text: error.message || "Unable to save access." }),
-  });
-  const loading = usersLoading || locationsLoading;
-  const canSave = Boolean(selectedUser) && !saveMutation.isPending && !assignedQuery.isLoading;
-  const toggleLocation = (id) => setLocationRoles((current) => {
-    const key = String(id);
-    if (current[key]) {
-      const next = { ...current };
-      delete next[key];
-      return next;
-    }
-    return { ...current, [key]: assignableRoles[0] || "" };
-  });
-  const visibleUsers = users.filter((item) => `${item.name || item.fullName || item.username || ""} ${item.phone || item.email || ""}`.toLowerCase().includes(userSearch.trim().toLowerCase()));
-  const visibleLocations = locations;
-  const userName = (item) => item?.name || item?.fullName || item?.username || item?.email || "Unnamed user";
-  const userSecondary = (item) => item?.phone || item?.phoneNumber || item?.email || "";
-
-  return <Shell title="Access Management" description="Manage each user's role and authorized operating locations." showLocationContext={false}>
-    <div className="grid gap-5 lg:grid-cols-[minmax(18rem,.8fr)_minmax(0,1.2fr)]">
-      <section className="rounded-[16px] border border-[var(--cc-border)] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-        <div className="mb-4">
-          <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-[#77716D]">Location</span>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                aria-label="Filter users by location"
-                disabled={locationsLoading}
-                className="mt-2 h-11 w-full min-w-0 justify-between rounded-[10px] border-[var(--cc-border)] bg-white px-3 text-sm font-semibold normal-case tracking-normal text-[var(--cc-text)]"
-              >
-                <span className="min-w-0 truncate text-left">
-                  {locationFilter === "ALL"
-                    ? "All locations"
-                    : locations.find((location) => String(location.id) === String(locationFilter))?.name || "Select location"}
-                </span>
-                <ChevronDown className="size-4 shrink-0 opacity-60" aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="start"
-              className="w-[min(28rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]"
-            >
-              <DropdownMenuItem
-                onClick={() => {
-                  setLocationFilter("ALL");
-                  setSelectedId(null);
-                  setFeedback(null);
-                }}
-                className="min-h-10 gap-2"
-              >
-                <MapPin className="size-4 shrink-0" />
-                <span className="min-w-0 flex-1 truncate">All locations</span>
-                {locationFilter === "ALL" && <Check className="size-4 shrink-0" />}
-              </DropdownMenuItem>
-              {locations.map((location) => {
-                const value = String(location.id);
-                const selected = value === String(locationFilter);
-                return (
-                  <DropdownMenuItem
-                    key={location.id}
-                    onClick={() => {
-                      setLocationFilter(value);
-                      setSelectedId(null);
-                      setFeedback(null);
-                    }}
-                    className="min-h-10 gap-2"
-                  >
-                    <MapPin className="size-4 shrink-0" />
-                    <span className="min-w-0 flex-1 truncate">
-                      {location.name || location.title || `Location ${location.id}`}
-                    </span>
-                    {selected && <Check className="size-4 shrink-0" />}
-                  </DropdownMenuItem>
-                );
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-        <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.06em] text-[#77716D]">Select User</p>
-        <Popover open={userPickerOpen} onOpenChange={setUserPickerOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              aria-label={selectedUser ? `Selected user ${userName(selectedUser)}` : "Select a user"}
-              className="flex h-11 w-full items-center gap-2 rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-left text-[13px] transition-colors hover:border-[var(--cc-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-primary)]/30"
-            >
-              <UserRound className="size-4 shrink-0 text-[var(--cc-primary)]" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate font-semibold text-[var(--cc-text)]">
-                {selectedUser ? userName(selectedUser) : "Select a user"}
-              </span>
-              <ChevronDown className="size-4 shrink-0 text-[var(--cc-muted-text)]" aria-hidden="true" />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="start"
-            className="w-[calc(100vw-2rem)] max-w-[28rem] gap-0 overflow-hidden rounded-[12px] border-[var(--cc-border)] bg-white p-0 shadow-lg sm:w-[24rem]"
-          >
-            <div className="border-b border-[#F0ECE8] p-2">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--cc-muted-text)]" aria-hidden="true" />
-                <Input
-                  autoFocus
-                  className="h-10 rounded-[10px] border-[var(--cc-border)] pl-9 text-[13px]"
-                  placeholder="Search users..."
-                  value={userSearch}
-                  onChange={(event) => setUserSearch(event.target.value)}
-                  aria-label="Search users"
-                />
-              </div>
-            </div>
-            <div className="max-h-[min(320px,calc(100dvh-12rem))] overflow-y-auto">
-              {usersLoading ? <p className="p-4 text-center text-sm text-[var(--cc-muted-text)]">Loading users...</p> : visibleUsers.length === 0 ? (
-                <p className="p-4 text-center text-sm text-[var(--cc-muted-text)]">No matching users.</p>
-              ) : visibleUsers.map((item) => (
-                <button
-                  type="button"
-                  key={item.id}
-                  onClick={() => {
-                    setSelectedId(item.id);
-                    setUserPickerOpen(false);
-                    setUserSearch("");
-                  }}
-                  className={`flex min-h-[52px] w-full items-center gap-3 border-b border-[#F0ECE8] px-3 py-2 text-left transition-colors last:border-0 hover:bg-[var(--cc-page)] ${String(item.id) === String(selectedUser?.id) ? "bg-[var(--cc-primary-light)]" : ""}`}
-                >
-                  <UserRound className="size-4 shrink-0 text-[var(--cc-primary)]" aria-hidden="true" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-semibold text-[var(--cc-text)]">{userName(item)}</span>
-                    <span className="block truncate text-[11px] text-[var(--cc-secondary-text)]">{userSecondary(item) || "No phone or email available"}</span>
-                  </span>
-                  <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-[var(--cc-muted-text)]">{humanRole(item.role)}</span>
-                </button>
-              ))}
-            </div>
-          </PopoverContent>
-        </Popover>
-        {!selectedUser && !usersLoading && <p className="mt-3 text-sm text-[var(--cc-secondary-text)]">Select a user to manage their role and authorized locations.</p>}
-        <ErrorState error={usersError || locationsError} />
-      </section>
-      {selectedUser && <section className="rounded-[16px] border border-[var(--cc-border)] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"><p className="mb-4 text-[11px] font-bold uppercase tracking-[0.06em] text-[#77716D]">User Access</p>
-        {loading && <p className="text-sm text-[var(--cc-muted-text)]">Loading access...</p>}
-        {selectedUser && !loading && <div className="space-y-5"><div><p className="text-base font-semibold text-[var(--cc-text)]">{selectedUser.name || selectedUser.fullName || selectedUser.username || selectedUser.email}</p><p className="mt-1 text-xs text-[var(--cc-secondary-text)]">Current access</p><div className="mt-2 flex flex-wrap gap-2">{(assignedQuery.data || []).map((item) => { const location = item.location || item; return <span key={location.id} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--cc-primary-light)] px-2.5 py-1 text-xs font-semibold text-[var(--cc-primary-dark)]"><MapPin className="size-3" />{location.name || location.title || `Location ${location.id}`}: {humanRole(item.role)}</span>; })}{!(assignedQuery.data || []).length && <span className="text-xs text-[var(--cc-muted-text)]">No active location access</span>}</div></div>
-          <fieldset><legend className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#77716D]">Location Access and Role</legend><div className="mt-2 space-y-2">{visibleLocations.map((location) => { const key = String(location.id); const assigned = Boolean(locationRoles[key]); return <div key={location.id} className={`flex min-h-11 items-center gap-3 rounded-[10px] border px-3 text-sm ${assigned ? "border-[var(--cc-primary)] bg-[var(--cc-primary-light)]" : "border-[var(--cc-border)]"}`}><input type="checkbox" className="size-4 accent-[var(--cc-primary)]" checked={assigned} onChange={() => toggleLocation(location.id)} /><span className="min-w-0 flex-1 truncate">{location.name || location.title || `Location ${location.id}`}</span>{assigned && <select aria-label={`Role at ${location.name}`} className="h-9 rounded-[8px] border border-[var(--cc-border)] bg-white px-2 text-xs" value={locationRoles[key]} onChange={(event) => setLocationRoles((current) => ({ ...current, [key]: event.target.value }))}>{assignableRoles.map((value) => <option key={value} value={value}>{humanRole(value)}</option>)}</select>}</div>; })}</div></fieldset>
-          <Button className="h-11 w-full rounded-[10px] bg-[var(--cc-primary)] font-semibold text-white hover:bg-[var(--cc-primary-dark)]" disabled={!canSave} onClick={() => { setFeedback(null); saveMutation.mutate(); }}>{saveMutation.isPending ? "Saving..." : <><Check className="size-4" /> Save Access</>}</Button>
-          {feedback && <p role="status" className={feedback.type === "error" ? "text-sm text-[var(--cc-error)]" : "text-sm text-[var(--cc-success)]"}>{feedback.text}</p>}
-        </div>}
-        <ErrorState error={assignedQuery.error} />
-      </section>}
-    </div>
+  const [locationFilter,setLocationFilter]=useState("ALL");
+  const [selectedId,setSelectedId]=useState("");
+  const [search,setSearch]=useState("");
+  const {data:users=[],isLoading:usersLoading,error:usersError}=useQuery(adminUsersOptions(locationFilter==="ALL"?undefined:{locationId:Number(locationFilter)}));
+  const {data:locations=[],isLoading:locationsLoading,error:locationsError}=useQuery(adminLocationsOptions());
+  const {data:createOptions}=useQuery(adminCreateUserOptions());
+  const selected=users.find(item=>String(item.id)===selectedId);
+  const visible=users.filter(item=>String(item.id)===selectedId||`${item.name||""} ${item.phone||""}`.toLowerCase().includes(search.trim().toLowerCase()));
+  return <Shell title="Access Management" description="Manage roles and operating locations." showLocationContext={false}>
+    <section className="bb-settings-panel"><div className="bb-settings-grid">
+      <label>Filter by location<select value={locationFilter} disabled={locationsLoading} onChange={e=>{setLocationFilter(e.target.value);setSelectedId("");}}><option value="ALL">All locations</option>{locations.map(loc=><option key={loc.id} value={loc.id}>{loc.name}</option>)}</select></label>
+      <label>Search accounts<Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or phone"/></label>
+      <label className="bb-settings-wide">Select user<select value={selectedId} disabled={usersLoading||!!usersError} onChange={e=>setSelectedId(e.target.value)}><option value="">Select a user</option>{visible.map(item=><option key={item.id} value={item.id}>{item.name||item.phone||"Unnamed user"} · {humanRole(item.role)}</option>)}</select></label>
+    </div><ErrorState error={usersError||locationsError}/></section>
+    {selected&&<AccessEditor key={selected.id} user={selected} locations={locations} locationsLoading={locationsLoading} locationsError={locationsError} roles={createOptions?.roles||defaultAssignableRoles}/>}
   </Shell>;
+}
+function AccessEditor({user,locations,locationsLoading,locationsError,roles}) {
+  const {user:actor}=useAuth();
+  const queryClient=useQueryClient();
+  const assignedQuery=useQuery({...userLocationsOptions(user.id),refetchOnWindowFocus:false});
+  const [draft,setDraft]=useState(null);
+  const [feedback,setFeedback]=useState(null);
+  const global=hasRole(user,ROLE.SUPER_ADMIN);
+  const self=actor?.id!=null&&String(actor.id)===String(user.id);
+  const original=Object.fromEntries((assignedQuery.data||[]).map(item=>[String(item.location?.id??item.id),item.role||""]));
+  const selected=draft??original;
+  const changes=Object.entries(selected).filter(([id,role])=>role!==original[id]);
+  const removals=Object.keys(original).filter(id=>!Object.hasOwn(selected,id));
+  const changed=changes.length+removals.length>0;
+  const invalid=changes.some(([,role])=>!roles.includes(role));
+  const mutation=useMutation({
+    mutationFn:async()=>{
+      if(global||self||!assignedQuery.isSuccess||invalid)throw Error("Access cannot be changed.");
+      // Apply additions first; only revoke after all grants succeed.
+      for(const [id,role] of changes)await grantUserLocation(user.id,id,role);
+      for(const id of removals)await revokeUserLocation(user.id,id);
+    },
+    onSuccess:async()=>{await assignedQuery.refetch();setDraft(null);setFeedback("Access saved.");await queryClient.invalidateQueries({queryKey:["admin","users"]});},
+    onError:async()=>{await assignedQuery.refetch();setDraft(null);setFeedback("Some changes may have been saved. Current access has been reloaded; review before retrying.");}
+  });
+  const disabled=global||self||mutation.isPending||!assignedQuery.isSuccess||locationsLoading||!!locationsError;
+  const allLocations=[...locations,...(assignedQuery.data||[]).map(item=>item.location||item).filter(item=>!locations.some(loc=>String(loc.id)===String(item.id)))];
+  return <section className="bb-settings-panel"><div className="bb-access-heading"><ShieldCheck size={20}/><div><strong>{user.name||user.phone||"User"}</strong><p>{global?"Super Admin · global access":humanRole(user.role)}</p></div></div>
+    {global&&<p className="bb-settings-note">Super Admin automatically has access to every active location. No individual assignment is required.</p>}
+    {self&&!global&&<p className="bb-settings-note">Your own access cannot be changed here.</p>}
+    {assignedQuery.isLoading&&<p>Loading access…</p>}<ErrorState error={assignedQuery.error}/>
+    {assignedQuery.isSuccess&&<div className="bb-access-list">{allLocations.map(location=>{const id=String(location.id),checked=Object.hasOwn(selected,id);const role=selected[id];return <div key={id} className="bb-access-row"><label><input type="checkbox" aria-label={`Access to ${location.name}`} checked={global?checked:checked} disabled={disabled||(!checked&&!roles.length)} onChange={()=>setDraft(current=>{const next={...(current??original)};if(Object.hasOwn(next,id))delete next[id];else next[id]=roles[0]||"";return next;})}/><span>{location.name||`Location ${id}`}</span></label>{checked&&(global?<span className="bb-global-role">Super Admin</span>:<select aria-label={`Role at ${location.name}`} value={role} disabled={disabled} onChange={e=>setDraft(current=>({...current??original,[id]:e.target.value}))}>{!roles.includes(role)&&<option value={role}>{role?humanRole(role):"Unknown role"}</option>}{roles.map(value=><option key={value} value={value}>{humanRole(value)}</option>)}</select>)}</div>;})}</div>}
+    {!global&&!self&&<div className="bb-settings-actions"><Button variant="outline" disabled={!changed||mutation.isPending} onClick={()=>{setDraft(null);setFeedback(null);}}>Discard</Button><Button className="cc-primary-action" disabled={disabled||invalid||!changed} onClick={()=>{setFeedback(null);mutation.mutate();}}>{mutation.isPending?"Saving…":"Save access"}</Button></div>}
+    {feedback&&<p role="status" className="bb-settings-note">{feedback}</p>}
+  </section>;
 }
 
 // A single reusable row for one payment method's status/control — mirrors the
@@ -1289,7 +1142,7 @@ export function ControlCenterWallet() {
   const currentMin = data?.minAmount != null ? String(data.minAmount) : "";
   const shownValue = draft ?? currentMin;
   const parsed = Number(shownValue);
-  const valid = shownValue !== "" && Number.isFinite(parsed) && parsed > 0;
+  const valid = shownValue !== "" && Number.isFinite(parsed) && parsed > 0 && Number.isInteger(parsed);
 
   const saveMutation = useMutation({
     mutationFn: () => adminSetWalletMinTopUp(parsed),
@@ -1306,12 +1159,11 @@ export function ControlCenterWallet() {
   });
 
   return <Shell title="Wallet Management" description="Rules for customer wallet top-ups. Applies to all locations." showLocationContext={false}>
-    <Card className="rounded-[16px] border-[var(--cc-border)] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-      <CardHeader className="border-b border-[var(--cc-divider)] py-4"><CardTitle className="text-[15px] font-semibold text-[var(--cc-text)]">Top-up rules</CardTitle></CardHeader>
-      <CardContent className="flex flex-col gap-4 p-4">
+    <section className="bb-settings-panel"><div className="bb-wallet-summary"><Wallet size={22}/><div><p>Current minimum top-up</p><strong>{currentMin ? "₹"+currentMin : "—"}</strong></div></div>
+      <div className="bb-wallet-content">
         <div className="flex flex-col gap-2">
           <label htmlFor="wallet-min-top-up" className="text-sm font-semibold text-[var(--cc-text)]">Minimum top-up amount (₹)</label>
-          <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="bb-wallet-input-row">
             <Input
               id="wallet-min-top-up"
               type="number"
@@ -1325,17 +1177,17 @@ export function ControlCenterWallet() {
             />
             <Button
               type="button"
-              disabled={!valid || saveMutation.isPending || isLoading || shownValue === currentMin}
+              disabled={!valid || saveMutation.isPending || isLoading || !!error || shownValue === currentMin}
               onClick={() => saveMutation.mutate()}
-              className="h-11 rounded-[10px] bg-[var(--cc-primary)] text-white hover:bg-[var(--cc-primary-dark)]"
+              className="cc-primary-action"
             >
-              {saveMutation.isPending ? "Saving…" : "Save"}
+              {saveMutation.isPending ? "Saving…" : "Save changes"}
             </Button>
           </div>
-          <p className="text-xs text-[var(--cc-text-secondary)]">Customers cannot add less than this amount in one wallet top-up. Currently ₹{currentMin || "—"}.</p>
+          <p className="bb-settings-note">Applies to every location. Customers must add at least this amount per top-up.</p>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
     <ErrorState error={error} />
   </Shell>;
 }
@@ -1343,13 +1195,13 @@ export function ControlCenterWallet() {
 function PaymentMethodRow({ icon, title, description, enabled, onToggle, readOnly, loading }) {
   const Icon = icon;
   return (
-    <div className="flex min-h-[72px] items-center gap-3 border-b border-[var(--cc-divider)] px-4 last:border-0">
+    <div className="bb-payment-row">
       <div className={`grid size-10 shrink-0 place-items-center rounded-xl ${enabled ? "bg-[var(--cc-success-bg)] text-[var(--cc-success)]" : "bg-[var(--cc-page)] text-[var(--cc-muted-text)]"}`}>
         <Icon className="size-5" strokeWidth={1.9} aria-hidden="true" />
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-[var(--cc-text)]">{title}</p>
-        <p className="truncate text-xs text-[var(--cc-secondary-text)]">{description}</p>
+        <p className="text-xs text-[var(--cc-secondary-text)]">{description}</p>
       </div>
       {readOnly
         ? <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${enabled ? "bg-[var(--cc-success-bg)] text-[var(--cc-success)]" : "bg-[var(--cc-page)] text-[var(--cc-muted-text)]"}`}>{enabled ? "Enabled" : "Disabled"}</span>
@@ -1364,77 +1216,35 @@ export function ControlCenterPayments() {
   const { activeLocation } = useActiveLocation();
   const { data: locations = [], isLoading: locationsLoading } = useQuery(adminLocationsOptions());
   const [selectedLocationId, setSelectedLocationId] = useState("");
-  const locationId = selectedLocationId || (Number.isFinite(Number(activeLocation?.id)) ? String(activeLocation.id) : String(locations[0]?.id || ""));
+  const locationId = selectedLocationId || (locations.some(loc=>String(loc.id)===String(activeLocation?.id)) ? String(activeLocation.id) : String(locations[0]?.id || ""));
   const { data: settings, isLoading: settingsLoading, error: settingsError } = useQuery({
     queryKey: ["admin", "settings", locationId],
     enabled: Boolean(locationId),
     queryFn: () => getAdminSettings(locationId),
   });
-  const payAtStall = settings?.payAtStallEnabled ?? false;
+  const payAtStall = settings?.payAtStallEnabled;
   const toggle = (method, enabled) => adminSetPaymentMethod(method, locationId, enabled);
 
   const toggleMutation = useMutation({
     mutationFn: ({ method, enabled }) => toggle(method, enabled),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "settings", locationId] });
-      queryClient.invalidateQueries({ queryKey: ["payment", "config"] });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["admin", "settings", locationId] });
+      await queryClient.invalidateQueries({ queryKey: ["payment", "config"] });
+      toast.success("Payment method saved");
     },
   });
 
-  return <Shell title="Payment Management" description="Configure available customer payment methods.">
-    <div className="flex items-center gap-3 rounded-[16px] border border-[var(--cc-border)] bg-white p-4">
-      <MapPin className="size-4 shrink-0 text-[var(--cc-primary)]" aria-hidden="true" />
-      <div className="flex min-w-0 flex-1 items-center gap-3 text-sm font-semibold text-[var(--cc-text)]">
-        <span className="shrink-0">Location</span>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              aria-label="Select payment location"
-              disabled={locationsLoading}
-              className="h-10 min-w-0 flex-1 justify-between rounded-[10px] border-[var(--cc-border)] bg-white px-3 text-sm font-semibold"
-            >
-              <span className="min-w-0 truncate text-left">
-                {locations.find((location) => String(location.id) === String(locationId))?.name || "Select location"}
-              </span>
-              <ChevronDown className="size-4 shrink-0 opacity-60" aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            className="w-[min(28rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]"
-          >
-            {locations.map((location) => {
-              const value = String(location.id);
-              const selected = value === String(locationId);
-              return (
-                <DropdownMenuItem
-                  key={location.id}
-                  onClick={() => setSelectedLocationId(value)}
-                  className="min-h-10 gap-2"
-                >
-                  <MapPin className="size-4 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate">
-                    {location.name || location.title || `Location ${location.id}`}
-                  </span>
-                  {selected && <Check className="size-4 shrink-0" />}
-                </DropdownMenuItem>
-              );
-            })}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </div>
-    <Card className="rounded-[16px] border-[var(--cc-border)] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-      <CardHeader className="border-b border-[var(--cc-divider)] py-4"><CardTitle className="text-[15px] font-semibold text-[var(--cc-text)]">Payment methods</CardTitle></CardHeader>
-      <CardContent className="p-0">
+  const paymentBusy=settingsLoading||toggleMutation.isPending||!!settingsError||!settings||!locationId;
+  const enabledCount=[settings?.walletEnabled,settings?.razorpayEnabled,payAtStall].filter(value=>value===true).length;
+  return <Shell title="Payment Management" description="Configure customer payment methods by location." showLocationContext={false}>
+    <section className="bb-settings-panel"><label className="bb-payment-location"><MapPin size={18}/><span>Location</span><select aria-label="Select payment location" value={locationId} disabled={locationsLoading||toggleMutation.isPending} onChange={e=>setSelectedLocationId(e.target.value)}>{!locations.length&&<option value="">No locations</option>}{locations.map(loc=><option key={loc.id} value={loc.id}>{loc.name}</option>)}</select></label></section>
+    <section className="bb-settings-panel bb-payment-panel"><div className="bb-payment-heading"><strong>Payment methods</strong><span>{settings&&!settingsError?enabledCount+" enabled":"—"}</span></div><p className="bb-settings-note">Changes save automatically for the selected location.</p><div>
         <PaymentMethodRow
           icon={Wallet}
-          title="Valid Balance (Wallet)"
+          title="Customer Wallet"
           description="Customer wallet balance payments"
           enabled={settingsLoading ? null : settings?.walletEnabled}
-          loading={settingsLoading}
+          loading={paymentBusy}
           onToggle={() => toggleMutation.mutate({ method: "wallet", enabled: !settings?.walletEnabled })}
         />
         <PaymentMethodRow
@@ -1442,7 +1252,7 @@ export function ControlCenterPayments() {
           title="Razorpay"
           description="Card, UPI & netbanking via Razorpay"
           enabled={settingsLoading ? null : settings?.razorpayEnabled}
-          loading={settingsLoading}
+          loading={paymentBusy}
           onToggle={() => toggleMutation.mutate({ method: "razorpay", enabled: !settings?.razorpayEnabled })}
         />
         <PaymentMethodRow
@@ -1450,11 +1260,11 @@ export function ControlCenterPayments() {
           title="Pay at Stall"
           description="Order now, settle the bill at the counter"
           enabled={settingsLoading ? null : payAtStall}
-          loading={toggleMutation.isPending}
+          loading={paymentBusy}
           onToggle={() => toggleMutation.mutate({ method: "pay-at-stall", enabled: !payAtStall })}
         />
-      </CardContent>
-    </Card>
+      </div>
+    </section>
     <ErrorState error={settingsError || toggleMutation.error} />
   </Shell>;
 }

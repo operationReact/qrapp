@@ -476,6 +476,7 @@ public class UserService {
         r.setSpecialDate(u.getSpecialDate());
         r.setSpecialDayType(u.getSpecialDayType());
         r.setSpecialDayCustomLabel(u.getSpecialDayCustomLabel());
+        r.setActive(u.getActive());
         r.setIsAdmin(u.getIsAdmin());
         r.setIsSuperUser(u.getIsSuperUser());
         r.setMustChangePassword(requiresPasswordChange(u));
