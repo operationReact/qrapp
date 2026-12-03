@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getPartnerGreeting, getPartnerLogoUrl, getPartnerReference, hasDistinctPartnerLegalName } from "./partnerBranding.js";
+import { getPartnerGreeting, getPartnerLogoUrl, getPartnerReference, hasDistinctPartnerLegalName, normalizePartnerPhone, rememberPartnerCredential, forgetPartnerCredential } from "./partnerBranding.js";
 
 const kolkataDate = (value) => new Date(`${value}+05:30`);
 
@@ -53,4 +53,22 @@ test("short partner reference is stable for existing partners and new records",(
 test("legal name is only repeated in profile heading when distinct",()=>{
  assert.equal(hasDistinctPartnerLegalName({displayName:"Cyber Towers",legalName:" CYBER   TOWERS "}),false);
  assert.equal(hasDistinctPartnerLegalName({displayName:"Cyber Towers",legalName:"Cyber Towers Private Limited"}),true);
+});
+
+test("credential state retains multiple users and isolates partners; reset replaces only its user",()=>{
+ let state=rememberPartnerCredential({},1,{phone:"9000000001",temporaryPassword:"example-one"});
+ state=rememberPartnerCredential(state,1,{phone:"+919000000002",temporaryPassword:"example-two"});
+ state=rememberPartnerCredential(state,2,{phone:"9000000003",temporaryPassword:"example-three"});
+ state=rememberPartnerCredential(state,1,{phone:"9000000001",temporaryPassword:"example-reset"});
+ assert.equal(state[1]["+919000000001"].temporaryPassword,"example-reset");
+ assert.equal(state[1]["+919000000002"].temporaryPassword,"example-two");
+ assert.equal(state[2]["+919000000003"].temporaryPassword,"example-three");
+ state=forgetPartnerCredential(state,1,"9000000001");
+ assert.equal(state[1]["+919000000001"],undefined);
+ assert.equal(state[1]["+919000000002"].temporaryPassword,"example-two");
+});
+test("partner phone validation matches Indian backend normalization",()=>{
+ assert.equal(normalizePartnerPhone("0 90000-00001"),"+919000000001");
+ assert.equal(normalizePartnerPhone("+91 90000 00001"),"+919000000001");
+ assert.equal(normalizePartnerPhone("123"),null);
 });

@@ -100,7 +100,7 @@ public class PartnerController {
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<PartnerInvitationResponse> createUser(@PathVariable Long id,
                                                                   @Valid @RequestBody CreatePartnerUserRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(partnerService.createUser(id, request));
+        return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(partnerService.createUser(id, request));
     }
 
     @DeleteMapping("/{id}/users/{userId}")
@@ -114,7 +114,7 @@ public class PartnerController {
     @PostMapping("/{id}/users/{userId}/invite")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<PartnerInvitationResponse> inviteUser(@PathVariable Long id, @PathVariable Long userId) {
-        return ResponseEntity.ok(partnerService.inviteUser(id, userId));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(partnerService.inviteUser(id, userId));
     }
 
     @PatchMapping("/{id}/users/{userId}")

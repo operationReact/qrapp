@@ -56,3 +56,19 @@ export function hasDistinctPartnerLegalName(partner) {
   const normalize = value => String(value || "").trim().replace(/\s+/g, " ").toLowerCase();
   return Boolean(normalize(partner?.legalName)) && normalize(partner.legalName) !== normalize(partner.displayName);
 }
+
+export function normalizePartnerPhone(raw) {
+  const match=String(raw??"").trim().replace(/[\s()-]/g,"").match(/^(?:\+91|91|0)?([6-9]\d{9})$/);
+  return match ? "+91"+match[1] : null;
+}
+export function rememberPartnerCredential(previous,partnerId,data) {
+  const phone=normalizePartnerPhone(data?.phone);
+  if(!phone||!data?.temporaryPassword)return previous;
+  return {...previous,[partnerId]:{...previous[partnerId],[phone]:{phone,temporaryPassword:data.temporaryPassword}}};
+}
+export function forgetPartnerCredential(previous,partnerId,phone) {
+  const key=normalizePartnerPhone(phone);
+  if(!key||!previous[partnerId]?.[key])return previous;
+  const next={...previous[partnerId]};delete next[key];
+  return {...previous,[partnerId]:next};
+}

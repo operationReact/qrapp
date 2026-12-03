@@ -372,3 +372,31 @@
 @media(min-width:1024px){
   .partner-admin-page .bb-partner-profile-identity .bb-partner-identity-logo{width:96px;height:54px}
 }
+
+.bb-partner-users{display:grid;gap:10px;min-width:0}
+.bb-partner-users-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bb-partner-users-heading h3{margin:0 0 3px}
+.bb-partner-users-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(92px,32%);gap:6px}
+.bb-partner-user-search{position:relative;min-width:0}
+.bb-partner-user-search svg{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:#645e59;pointer-events:none}
+.bb-partner-user-search input{padding-left:32px;min-width:0;width:100%;font-size:16px}
+.bb-partner-users-toolbar input,.bb-partner-users-toolbar select{height:42px;min-width:0;border:1px solid #e6dfda;border-radius:8px;background:white;box-shadow:none!important}
+.bb-partner-users-toolbar select{font-size:12px;padding:0 5px;color:#292422}
+.bb-partner-users-list{display:grid;gap:7px}
+.bb-partner-user-row{display:grid;gap:8px;min-width:0;border:1px solid #e6dfda;border-radius:10px;padding:9px;background:white}
+.bb-partner-user-identity{display:flex;align-items:center;gap:7px;min-width:0}
+.bb-partner-user-avatar{display:grid;place-items:center;flex:none;width:34px;height:34px;background:#f9ecee;color:#a62638;font-size:12px;font-weight:700;border-radius:9px}
+.bb-partner-user-identity>div:nth-child(2){display:grid;gap:2px;flex:1;min-width:0;overflow-wrap:anywhere}
+.bb-partner-user-identity strong{font-size:13px;font-weight:700}
+.bb-partner-user-identity small{font-size:11px;color:#645e59}
+.bb-partner-credential-toggle{display:flex;align-items:center;gap:6px;color:#a62638;font-size:12px;font-weight:650;min-height:36px;text-align:left}
+.bb-partner-credentials{display:grid;gap:7px;border:1px solid #e6dfda;border-radius:8px;background:#faf8f5;padding:9px;font-size:13px}
+.bb-partner-credential-row{display:flex;align-items:center;gap:3px;background:white;padding:5px 7px;border:1px solid #e6dfda;border-radius:7px}
+.bb-partner-credential-row>div{flex:1;min-width:0;display:grid;gap:2px}
+.bb-partner-credential-row small{font-size:11px;color:#645e59}
+.bb-partner-credential-row code{font-size:13px;overflow-wrap:anywhere;user-select:text}
+.bb-partner-credentials>button{justify-self:start;color:#a62638}
+.bb-partner-user-dialog[data-slot=dialog-content]{width:min(440px,calc(100vw - 24px))}
+.bb-partner-user-dialog .bb-partner-form-footer .cc-primary-action{background:#b42338!important;color:white!important}
+.bb-partner-user-dialog .bb-partner-field input:focus-visible{outline:2px solid #b42338;outline-offset:1px;box-shadow:none!important}
+@media(max-width:350px){.bb-partner-user-identity{flex-wrap:wrap}.bb-partner-user-identity>div:nth-child(2){min-width:100px}}

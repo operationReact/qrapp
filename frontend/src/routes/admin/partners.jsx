@@ -2,15 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Building2, CreditCard, Loader2, MapPin, Plus, Search, ShieldCheck, Users, X, EllipsisVertical, ArrowLeft, Pencil } from "lucide-react";
+import { Building2, CreditCard, Loader2, MapPin, Plus, Search, ShieldCheck, Users, X, EllipsisVertical, ArrowLeft, Pencil, Copy, Eye, EyeOff, KeyRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import "@/styles/control-center-compact.css";
-import { getPartnerLogoUrl, getPartnerDisplayName, getPartnerReference, hasDistinctPartnerLegalName } from "@/lib/partnerBranding";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { getPartnerLogoUrl, getPartnerDisplayName, getPartnerReference, hasDistinctPartnerLegalName, normalizePartnerPhone, rememberPartnerCredential, forgetPartnerCredential } from "@/lib/partnerBranding";
 import { RoleGuard } from "@/components/RoleGuard";
 import { ROLE } from "@/lib/roles";
 import { adminLocationsOptions } from "@/query/options/management";
@@ -42,6 +41,8 @@ function apiErrorMessage(error, fallback) {
 function PartnersPage() {
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState(null);
+  // Page-lifetime memory only; never persist plaintext credentials to browser storage.
+  const [credentials,setCredentials]=useState({});
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [formOpen, setFormOpen] = useState(false);
@@ -74,7 +75,7 @@ function PartnersPage() {
     <div className="bb-partner-directory-heading bb-partner-directory-only"><div><h1>Partners</h1><p>{partnersQuery.isLoading ? "Loading partners…" : partnersQuery.isError ? "Directory unavailable" : `${(partnersQuery.data || []).length} ${(partnersQuery.data || []).length === 1 ? "business partner" : "business partners"}`}</p></div><Button onClick={openCreate} className="cc-primary-action"><Plus size={16} /> Add Partner</Button></div>
     <div className={`bb-partner-workspace ${selectedId ? "has-selection" : ""}`}>
       <Card className={`bb-partner-directory rounded-[16px] border-[var(--cc-border)] bg-white ${selectedId ? "hidden lg:block" : ""}`}><CardContent className="bb-partner-directory-content"><div className="bb-partner-search relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--cc-muted-text)]" /><Input className="h-11 pl-9" aria-label="Search partner or code" placeholder="Search partner or code" value={query} onChange={(event) => setQuery(event.target.value)} /></div><select aria-label="Filter partners by status" className="bb-partner-status-filter h-10 w-full rounded-lg border px-2 text-sm" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="">All statuses</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select>{partnersQuery.isLoading ? <Loading /> : partnersQuery.isError ? <p role="alert" className="bb-partner-empty">Unable to load partners. <button type="button" onClick={() => partnersQuery.refetch()}>Retry</button></p> : filtered.length ? <div className="space-y-2">{filtered.map((partner) => <button type="button" key={partner.id} onClick={() => setSelectedId(partner.id)} className={`w-full rounded-[14px] border p-3 text-left ${selectedId === partner.id ? "border-[var(--cc-primary)] bg-[var(--cc-primary-light)]" : "border-[var(--cc-border)] hover:bg-[var(--cc-page)]"}`}><div className="flex items-center justify-between gap-2"><span className="bb-partner-list-identity"><PartnerLogo partner={partner}/><span>{getPartnerDisplayName(partner)}</span></span><Badge variant={partner.status === "ACTIVE" ? "default" : "secondary"}>{partner.status}</Badge></div><p className="bb-partner-code">{getPartnerReference(partner)} · {partner.locationCount} {partner.locationCount === 1 ? "location" : "locations"}</p></button>)}</div> : <div className="bb-partner-empty"><Building2 size={24} aria-hidden="true" /><strong>{query || statusFilter ? "No matching partners" : "No partners yet"}</strong><p>{query || statusFilter ? "Try another search or status." : "Add a business partner to get started."}</p></div>}</CardContent></Card>
-      {selected.data ? <PremiumPartnerDetail key={selected.data.id} partner={selected.data} locations={locations.data || []} users={users.data || []} locationsLoading={locations.isLoading} locationsReady={locations.isSuccess} locationsError={locations.isError} usersReady={users.isSuccess} usersError={users.isError} retryLocations={()=>locations.refetch()} retryUsers={()=>users.refetch()} statusBusy={status.isPending} onBack={() => setSelectedId(null)} onEdit={openEdit} onToggle={() => status.mutate({ id: selected.data.id, value: selected.data.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" })} /> : selectedId ? <section className="bb-partner-surface"><Button variant="outline" onClick={()=>setSelectedId(null)}>All partners</Button>{selected.isError?<p role="alert">Unable to load partner. <Button variant="outline" onClick={()=>selected.refetch()}>Retry</Button></p>:<Loading/>}</section> : null}
+      {selected.data ? <PremiumPartnerDetail key={selected.data.id} partner={selected.data} locations={locations.data || []} users={users.data || []} locationsLoading={locations.isLoading} locationsReady={locations.isSuccess} locationsError={locations.isError} usersReady={users.isSuccess} usersError={users.isError} retryLocations={()=>locations.refetch()} retryUsers={()=>users.refetch()} statusBusy={status.isPending} credentials={credentials[selected.data.id]||{}} onCredential={data=>setCredentials(old=>rememberPartnerCredential(old,selected.data.id,data))} onForgetCredential={phone=>setCredentials(old=>forgetPartnerCredential(old,selected.data.id,phone))} onBack={() => setSelectedId(null)} onEdit={openEdit} onToggle={() => status.mutate({ id: selected.data.id, value: selected.data.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" })} /> : selectedId ? <section className="bb-partner-surface"><Button variant="outline" onClick={()=>setSelectedId(null)}>All partners</Button>{selected.isError?<p role="alert">Unable to load partner. <Button variant="outline" onClick={()=>selected.refetch()}>Retry</Button></p>:<Loading/>}</section> : null}
     </div>
     {formOpen && <PartnerForm initial={editing} pending={save.isPending} onClose={() => setFormOpen(false)} onSubmit={(payload, logo) => save.mutate({ id: editing?.id, payload, logo })} />}
   </main>;
@@ -88,7 +89,7 @@ function PartnerLogo({partner,preview}) {
   return <span className="bb-partner-identity-logo">{actual?<img key={actual} src={actual} alt={getPartnerDisplayName(partner)+" logo"} onError={()=>setFailed(old=>[...old,actual])}/>:<Building2 size={23} aria-hidden="true"/>}</span>;
 }
 
-function PremiumPartnerDetail({ partner, locations, users, locationsLoading, locationsReady, locationsError, usersReady, usersError, retryLocations, retryUsers, statusBusy, onBack, onEdit, onToggle }) {
+function PremiumPartnerDetail({ partner, locations, users, locationsLoading, locationsReady, locationsError, usersReady, usersError, retryLocations, retryUsers, statusBusy, credentials, onCredential, onForgetCredential, onBack, onEdit, onToggle }) {
   const queryClient = useQueryClient();
   const available = useQuery({ ...adminLocationsOptions({ status: "ACTIVE" }), enabled: Boolean(partner.id) });
   const [tab, setTab] = useState("overview");
@@ -102,13 +103,16 @@ function PremiumPartnerDetail({ partner, locations, users, locationsLoading, loc
   const [userSearch, setUserSearch] = useState("");
   const [userStatus, setUserStatus] = useState("");
   const [createUserOpen, setCreateUserOpen] = useState(false);
-  const [credentialResult, setCredentialResult] = useState(null);
+  const [credentialOpen,setCredentialOpen]=useState(null);
+  const [userAction,setUserAction]=useState(null);
   const [newUser, setNewUser] = useState({ name: "", phone: "", role: "PARTNER_USER" });
   const assign = useMutation({ mutationFn: () => assignPartnerLocation(partner.id, { locationId: Number(locationId), relationshipType, effectiveFrom: effectiveFrom || null, effectiveTo: effectiveTo || null }), onSuccess: () => { setLocationId(""); setEffectiveFrom(""); setEffectiveTo(""); setDatesOpen(false); queryClient.invalidateQueries({ queryKey: ["partner", partner.id] }); queryClient.invalidateQueries({ queryKey: ["partners"] }); queryClient.invalidateQueries({queryKey:["admin","locations"]}); queryClient.invalidateQueries({queryKey:["admin","locations-page"]}); toast.success("Location assigned."); }, onError: (error) => toast.error(apiErrorMessage(error, "Unable to assign location.")) });
   const remove = useMutation({ mutationFn: (id) => removePartnerLocation(partner.id, id), onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["partner", partner.id] }); queryClient.invalidateQueries({ queryKey: ["partners"] }); queryClient.invalidateQueries({queryKey:["admin","locations"]}); queryClient.invalidateQueries({queryKey:["admin","locations-page"]}); toast.success("Location assignment deactivated."); }, onError: () => toast.error("Unable to remove assignment.") });
-  const toggleUser = useMutation({ mutationFn: ({ id, active }) => updatePartnerUser(partner.id, id, { active }), onSuccess: () => queryClient.invalidateQueries({ queryKey: ["partner", partner.id, "users"] }), onError: () => toast.error("Unable to update user association.") });
-  const inviteUser = useMutation({ mutationFn: (id) => invitePartnerUser(partner.id, id), onSuccess: (data) => setCredentialResult({ ...data, issuedAt: new Date(), reset: true }), onError: (error) => toast.error(apiErrorMessage(error, "Unable to reset credentials.")) });
-  const createUser = useMutation({ mutationFn: () => createPartnerUser(partner.id, newUser), onSuccess: (data) => { queryClient.invalidateQueries({ queryKey: ["partner", partner.id, "users"] }); setCreateUserOpen(false); setNewUser({ name: "", phone: "", role: "PARTNER_USER" }); setCredentialResult({ ...data, issuedAt: new Date() }); }, onError: (error) => toast.error(apiErrorMessage(error, "Unable to create user.")) });
+  const toggleUser = useMutation({ mutationFn: ({ id, active }) => updatePartnerUser(partner.id, id, { active }), onSuccess: (_,request) => {if(!request.active){onForgetCredential(request.phone);setCredentialOpen(null);} queryClient.invalidateQueries({ queryKey: ["partner", partner.id, "users"] }); toast.success("User access updated."); }, onError: () => toast.error("Unable to update user association.") });
+  const inviteUser = useMutation({ gcTime:0, mutationFn: (id) => invitePartnerUser(partner.id, id), onSuccess: (data) => {onCredential(data);setCredentialOpen(normalizePartnerPhone(data.phone));toast.success("Password reset.");}, onError: (error) => toast.error(apiErrorMessage(error, "Unable to reset credentials.")) });
+  const createUser = useMutation({ gcTime:0, mutationFn: () => createPartnerUser(partner.id,{...newUser,name:newUser.name.trim(),phone:normalizePartnerPhone(newUser.phone)}), onSuccess: (data) => { onCredential(data);setCredentialOpen(normalizePartnerPhone(data.phone));queryClient.invalidateQueries({ queryKey: ["partner", partner.id, "users"] }); setCreateUserOpen(false); setNewUser({ name: "", phone: "", role: "PARTNER_USER" });setUserSearch("");setUserStatus("");toast.success("Partner user created."); }, onError: (error) => toast.error(partnerUserError(error)) });
+  useEffect(()=>{if(createUser.isSuccess)createUser.reset();},[createUser.isSuccess]);
+  useEffect(()=>{if(inviteUser.isSuccess)inviteUser.reset();},[inviteUser.isSuccess]);
   const filteredUsers = users.filter((user) => `${user.name || ""} ${user.phone || ""}`.toLowerCase().includes(userSearch.toLowerCase()) && (!userStatus || (userStatus === "ACTIVE" ? user.active : !user.active)));
   const activeLocations = locations.filter((location) => location.status === "ACTIVE");
   const activeUsers = users.filter((user) => user.active);
@@ -154,7 +158,23 @@ function PremiumPartnerDetail({ partner, locations, users, locationsLoading, loc
       {locationsError?<p role="alert">Unable to load assignments. <Button variant="outline" onClick={retryLocations}>Retry</Button></p>:locationsLoading?<Loading/>:activeLocations.length?<div className="bb-partner-assignment-list">{activeLocations.map(link=><div key={link.id}><MapPin size={18}/><span><strong>{link.locationName}</strong><small>{link.relationshipType==="PRIMARY"?"Primary":"Secondary"} · {link.effectiveFrom||"—"}{link.effectiveTo?" to "+link.effectiveTo:" · Ongoing"}</small></span><Button variant="outline" size="sm" disabled={assignBusy} onClick={()=>{if(window.confirm("Deactivate this location assignment?"))remove.mutate(link.id);}}>Deactivate</Button></div>)}</div>:<Empty text="No locations assigned."/>}
       {locationsReady&&!locationsError&&history.length>0&&<><button type="button" className="bb-partner-back" onClick={()=>setHistoryOpen(v=>!v)} aria-expanded={historyOpen}>{historyOpen?"Hide":"Show"} assignment history ({history.length})</button>{historyOpen&&<div className="bb-partner-assignment-list">{history.map(link=><div key={link.id}><MapPin size={18}/><span><strong>{link.locationName}</strong><small>{link.relationshipType} · {link.status} · {link.effectiveFrom||"—"} – {link.effectiveTo||"—"}</small></span></div>)}</div>}</>}
     </section>}
-    {tab === "users" && <section className="space-y-4">  <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold">Partner users</h2><p className="text-sm text-muted-foreground">Create access with temporary credentials.</p></div><Button className="cc-primary-action shrink-0" disabled={partner.status!=="ACTIVE"||!usersReady||usersError} onClick={() => setCreateUserOpen(true)}>New user</Button></div>{credentialResult && <CredentialPanel data={credentialResult} onDismiss={() => setCredentialResult(null)} />}{createUserOpen && <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#1e1725]/55 p-3 sm:items-center sm:p-6"><div className="w-full max-w-md rounded-[24px] bg-white p-5 shadow-2xl"><div className="mb-5 flex items-start justify-between gap-4"><div><h3 className="text-lg font-bold">Create Partner user</h3><p className="mt-1 text-sm text-muted-foreground">A temporary password will be generated.</p></div><Button type="button" size="icon" variant="ghost" className="shrink-0 rounded-xl" onClick={() => setCreateUserOpen(false)}><X className="size-4" /></Button></div><div className="space-y-3"><Field label="Full name" required value={newUser.name} onChange={(event) => setNewUser({ ...newUser, name: event.target.value })} /><Field label="Phone number" required value={newUser.phone} onChange={(event) => setNewUser({ ...newUser, phone: event.target.value })} />  <div className="space-y-2"><span className="text-xs font-semibold">Partner role</span><div className="grid grid-cols-2 gap-2"><button type="button" className={`rounded-xl border px-3 py-3 text-left text-sm ${newUser.role === "PARTNER_USER" ? "border-[var(--cc-primary)] bg-[var(--cc-primary-light)] text-[var(--cc-primary)]" : "bg-white"}`} onClick={() => setNewUser({ ...newUser, role: "PARTNER_USER" })}><span className="block font-semibold">Partner user</span><span className="mt-1 block text-xs text-muted-foreground">View access</span></button><button type="button" className={`rounded-xl border px-3 py-3 text-left text-sm ${newUser.role === "PARTNER_ADMIN" ? "border-[var(--cc-primary)] bg-[var(--cc-primary-light)] text-[var(--cc-primary)]" : "bg-white"}`} onClick={() => setNewUser({ ...newUser, role: "PARTNER_ADMIN" })}><span className="block font-semibold">Partner admin</span><span className="mt-1 block text-xs text-muted-foreground">Manage access</span></button></div></div></div><div className="mt-6 grid grid-cols-2 gap-2"><Button type="button" variant="outline" className="h-11 rounded-xl" onClick={() => setCreateUserOpen(false)}>Cancel</Button><Button className="h-11 rounded-xl" disabled={!newUser.name || !newUser.phone || createUser.isPending} onClick={() => createUser.mutate()}>{createUser.isPending ? "Creating..." : "Create user"}</Button></div></div></div>}<div className="grid gap-2 md:grid-cols-[1fr_auto]"><Input className="h-11 rounded-xl" placeholder="Search name or phone" value={userSearch} onChange={(event) => setUserSearch(event.target.value)} />  <UserStatusFilter value={userStatus} onChange={setUserStatus} /></div>{usersError?<p role="alert">Unable to load users. <Button variant="outline" onClick={retryUsers}>Retry</Button></p>:!usersReady?<Loading/>:filteredUsers.length ? <div className="grid gap-3">{filteredUsers.map((user) =>   <div key={user.id} className="partner-user-card flex flex-wrap items-center gap-3 rounded-2xl border bg-[var(--cc-page)] p-4"><div className="grid size-10 place-items-center rounded-xl bg-white text-[var(--cc-primary)]"><Users className="size-4" /></div><div className="min-w-0 flex-1"><p className="truncate font-semibold">{user.name || "Unnamed user"}</p><p className="text-xs text-muted-foreground">{user.phone} · {user.active ? "Active" : "Inactive"}</p></div><Button variant="outline" size="sm" className="rounded-lg" disabled={toggleUser.isPending||inviteUser.isPending} onClick={() => toggleUser.mutate({ id: user.userId, active: !user.active })}>{user.active ? "Deactivate" : "Activate"}</Button>{user.active && <Button size="sm" className="rounded-lg" onClick={() => {if(window.confirm("Reset credentials for this user?"))inviteUser.mutate(user.userId);}} disabled={inviteUser.isPending||toggleUser.isPending}>Reset credentials</Button>}</div>)}</div> : <Empty text="No associated users." />}</section>}</div></section>;
+    {tab==="users"&&<section className="bb-partner-users">
+      <div className="bb-partner-users-heading"><div><h3>Partner users</h3><p className="bb-partner-note">{usersReady&&!usersError?activeUsers.length+" active · "+users.length+" total":"Manage partner access"}</p></div><Button className="cc-primary-action" disabled={partner.status!=="ACTIVE"||!usersReady||usersError||!locationsReady||locationsError||!activeLocations.length||createUser.isPending} onClick={()=>{createUser.reset();setNewUser({name:"",phone:"",role:"PARTNER_USER"});setCreateUserOpen(true);}}><Plus size={15}/> New user</Button></div>
+      {locationsReady&&!locationsError&&!activeLocations.length&&<p className="bb-partner-note">Assign an operating location before creating a user. <button className="bb-partner-back" type="button" onClick={()=>setTab("locations")}>Assign location</button></p>}
+      {createUserOpen&&<CreatePartnerUserDialog partnerName={getPartnerDisplayName(partner)} value={newUser} onChange={setNewUser} pending={createUser.isPending} error={createUser.error} onClose={()=>{setCreateUserOpen(false);createUser.reset();}} onSubmit={()=>createUser.mutate()}/>}
+      <div className="bb-partner-users-toolbar"><div className="bb-partner-user-search"><Search size={16}/><Input aria-label="Search partner users" placeholder="Search name or phone" value={userSearch} onChange={e=>setUserSearch(e.target.value)}/></div><select aria-label="User status" value={userStatus} onChange={e=>setUserStatus(e.target.value)}><option value="">All users</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select></div>
+      {usersError?<p role="alert">Unable to load users. <Button variant="outline" onClick={retryUsers}>Retry</Button></p>:!usersReady?<Loading/>:filteredUsers.length?<div className="bb-partner-users-list">{filteredUsers.map(user=>{
+        const phone=normalizePartnerPhone(user.phone);
+        const saved=credentials[phone];
+        const active=Boolean(user.active)&&user.userActive!==false;
+        const role=user.role==="PARTNER_ADMIN"?"Partner admin":user.role==="PARTNER_USER"?"Partner user":"Role unavailable";
+        return <article key={user.id} className="bb-partner-user-row"><div className="bb-partner-user-identity"><span className="bb-partner-user-avatar">{(user.name||"U").trim().split(/\s+/).filter(Boolean).slice(0,2).map(word=>word[0]).join("").toUpperCase()}</span><div><strong>{user.name||"Unnamed user"}</strong><small>{user.phone}</small><small>{role}</small></div><span className="bb-partner-active-status" data-active={active}>{active?"Active":"Inactive"}</span><div className="bb-partner-overflow"><Button size="icon" variant="ghost" aria-label={"Actions for "+user.name} aria-expanded={userAction===user.id} disabled={toggleUser.isPending||inviteUser.isPending} onClick={()=>setUserAction(old=>old===user.id?null:user.id)}><EllipsisVertical size={18}/></Button>{userAction===user.id&&<div className="bb-partner-action-popup"><button type="button" onClick={()=>{setUserAction(null);if(window.confirm((user.active?"Deactivate":"Activate")+" access for this user?"))toggleUser.mutate({id:user.userId,phone:user.phone,active:!user.active});}}>{user.active?"Deactivate":"Activate"} access</button>{active&&partner.status==="ACTIVE"&&<button type="button" onClick={()=>{setUserAction(null);if(window.confirm("Reset this user's password? The existing password will stop working."))inviteUser.mutate(user.userId);}}>Reset password</button>}</div>}</div></div>
+        {active&&saved&&partner.status==="ACTIVE"&&<><button type="button" className="bb-partner-credential-toggle" aria-expanded={credentialOpen===phone} onClick={()=>setCredentialOpen(old=>old===phone?null:phone)}><KeyRound size={15}/> {credentialOpen===phone?"Hide login credentials":"View login credentials"}</button>{credentialOpen===phone&&<CredentialPanel key={phone+saved.temporaryPassword} data={saved}/>}</>}
+        {active&&!saved&&<p className="bb-partner-note">Password is not retained after leaving this page. Reset only if a new password is needed.</p>}
+        </article>;
+      })}</div>:<Empty text={users.length?"No matching users.":"No associated users yet."}/>}
+      {Object.entries(credentials).filter(([phone])=>!users.some(user=>normalizePartnerPhone(user.phone)===phone)).map(([phone,data])=><div key={phone} className="bb-partner-user-row"><p className="bb-partner-note">New credentials — refreshing user directory.</p><CredentialPanel data={data}/></div>)}
+    </section>}</div></section>;
 }
 
 function Metric({ icon, label, value }) {
@@ -170,27 +190,37 @@ function Empty({ text }) {
   return <div className="bb-partner-compact-empty">{text}</div>;
 }
 
-function UserStatusFilter({ value, onChange }) {
-  return <Select value={value || "ALL"} onValueChange={(next) => onChange(next === "ALL" ? "" : next)}>
-    <SelectTrigger className="h-11 w-full rounded-xl border-[#eadfd8] bg-white px-3 text-sm md:w-auto"><SelectValue placeholder="All users" /></SelectTrigger>
-    <SelectContent><SelectItem value="ALL">All users</SelectItem><SelectItem value="ACTIVE">Active</SelectItem><SelectItem value="INACTIVE">Inactive</SelectItem></SelectContent>
-  </Select>;
+function partnerUserError(error) {
+  const message=apiErrorMessage(error,"Unable to save user.");
+  return ({phone_taken:"This phone number is already registered.",invalid_phone_number:"Enter a valid Indian mobile number.",partner_location_required:"Assign an operating location first.",partner_inactive:"Activate the partner first."})[message]||message;
 }
 
-function CredentialPanel({ data, onDismiss }) {
-  const copy = async (value, label) => {
-    await navigator.clipboard.writeText(value);
-    toast.success(`${label} copied.`);
-  };
-  return <div className="partner-credential-panel rounded-2xl border p-4">
-    <div className="flex items-start justify-between gap-3">
-      <div><p className="font-semibold">{data.reset ? "Credentials reset" : "Login credentials ready"}</p><p className="mt-1 text-xs text-muted-foreground">These credentials remain valid until they are reset again.</p></div>
-      <button type="button" className="text-xs font-semibold text-muted-foreground hover:text-[var(--cc-primary)]" onClick={onDismiss}>Dismiss</button>
-    </div>
-    <div className="mt-3 grid gap-2 sm:grid-cols-2">
-      <button type="button" className="rounded-xl border bg-white p-3 text-left" onClick={() => copy(data.phone, "Phone")}><span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Phone</span><code className="mt-1 block text-sm font-semibold">{data.phone}</code></button>
-      <button type="button" className="rounded-xl border bg-white p-3 text-left" onClick={() => copy(data.temporaryPassword, "Temporary password")}><span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Temporary password</span><code className="mt-1 block text-sm font-semibold">{data.temporaryPassword}</code></button>
-    </div>
+function CreatePartnerUserDialog({partnerName,value,onChange,pending,error,onClose,onSubmit}) {
+  const [viewport,setViewport]=useState(null);
+  useEffect(()=>{const vv=window.visualViewport;if(!vv)return;const update=()=>setViewport({height:vv.height,center:vv.offsetTop+vv.height/2});update();vv.addEventListener("resize",update);vv.addEventListener("scroll",update);return()=>{vv.removeEventListener("resize",update);vv.removeEventListener("scroll",update);};},[]);
+  const validPhone=Boolean(normalizePartnerPhone(value.phone));
+  const validName=Boolean(value.name.trim())&&value.name.trim().length<=160;
+  return <Dialog open onOpenChange={open=>{if(!open&&!pending)onClose();}}><DialogContent className="bb-partner-form-dialog bb-partner-user-dialog" overlayClassName="cc-company-overlay" initialFocus={false} showCloseButton={!pending} style={viewport?{"--cc-visible-height":viewport.height+"px","--cc-visible-center":viewport.center+"px"}:undefined}>
+    <DialogHeader><DialogTitle>Create partner user</DialogTitle><DialogDescription>Create login access for {partnerName}.</DialogDescription></DialogHeader>
+    <form className="bb-partner-form" noValidate onSubmit={e=>{e.preventDefault();if(!pending&&validName&&validPhone)onSubmit();}}>
+      <div className="bb-partner-form-scroll">
+        <label className="bb-partner-field"><span>Full name *</span><Input autoComplete="name" maxLength={160} value={value.name} disabled={pending} onChange={e=>onChange({...value,name:e.target.value})}/></label>
+        <label className="bb-partner-field"><span>WhatsApp number *</span><Input type="tel" inputMode="tel" autoComplete="tel" placeholder="10-digit mobile number" value={value.phone} disabled={pending} maxLength={22} aria-invalid={!!value.phone&&!validPhone} onChange={e=>onChange({...value,phone:e.target.value})}/>{value.phone&&!validPhone&&<small className="bb-partner-field-error">Enter a valid Indian mobile number.</small>}</label>
+        <fieldset className="bb-partner-relationships" disabled={pending}><legend>Partner role</legend>{[["PARTNER_USER","Partner user","View access"],["PARTNER_ADMIN","Partner admin","Manage access"]].map(([role,title,desc])=><label key={role}><input type="radio" name="new-partner-role" checked={value.role===role} onChange={()=>onChange({...value,role})}/><span><strong>{title}</strong><small>{desc}</small></span></label>)}</fieldset>
+        <p className="bb-partner-note"><KeyRound size={14} style={{display:"inline",verticalAlign:"middle"}}/> A password is generated automatically. Copy it before leaving Partner Management.</p>
+        {error&&<p role="alert" className="bb-partner-field-error">{partnerUserError(error)}</p>}
+      </div><div className="bb-partner-form-footer"><Button type="button" variant="outline" disabled={pending} onClick={onClose}>Cancel</Button><Button type="submit" className="cc-primary-action" disabled={pending||!validPhone||!validName}>{pending?"Creating…":"Create user"}</Button></div>
+    </form>
+  </DialogContent></Dialog>;
+}
+
+function CredentialPanel({data}) {
+  const [visible,setVisible]=useState(false);
+  const copy=async(value,label)=>{try{await navigator.clipboard.writeText(value);toast.success(label+" copied.");}catch{setVisible(true);toast.error("Clipboard unavailable. Select and copy the displayed text manually.");}};
+  return <div className="bb-partner-credentials"><strong>Login credentials</strong><p className="bb-partner-note">Available on this page until reset or access is deactivated. Share securely.</p>
+    <div className="bb-partner-credential-row"><div><small>WhatsApp number</small><code>{data.phone}</code></div><Button variant="ghost" size="icon" aria-label="Copy WhatsApp number" onClick={()=>copy(data.phone,"Number")}><Copy size={16}/></Button></div>
+    <div className="bb-partner-credential-row"><div><small>Generated password</small><code>{visible?data.temporaryPassword:"••••••••••••"}</code></div><Button variant="ghost" size="icon" aria-label={visible?"Hide password":"Show password"} onClick={()=>setVisible(v=>!v)}>{visible?<EyeOff size={16}/>:<Eye size={16}/>}</Button><Button variant="ghost" size="icon" aria-label="Copy password" onClick={()=>copy(data.temporaryPassword,"Password")}><Copy size={16}/></Button></div>
+    <Button type="button" variant="outline" onClick={()=>copy("WhatsApp number: "+data.phone+"\nPassword: "+data.temporaryPassword,"Credentials")}><Copy size={15}/> Copy login details</Button>
   </div>;
 }
 
@@ -313,6 +343,5 @@ function PartnerForm({ initial, pending, onClose, onSubmit }) {
   </Dialog>;
 }
 
-function Field({ label, required, type = "text", value, onChange }) { return <label className="space-y-1 text-xs font-semibold"><span>{label}{required ? " *" : ""}</span><Input required={required} type={type} value={value || ""} onChange={onChange} className="h-11 rounded-[10px] font-normal" /></label>; }
 function Info({ label, value }) { return <div className="bb-partner-info-row"><span>{label}</span><strong>{value || "Not provided"}</strong></div>; }
 function Loading() { return <div className="flex justify-center py-8 text-sm text-muted-foreground"><Loader2 className="mr-2 size-4 animate-spin" />Loading…</div>; }
