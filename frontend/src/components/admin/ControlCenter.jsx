@@ -812,7 +812,7 @@ export function ControlCenterLocations() {
 // existing location-scoping pattern used across the admin app, but scoped
 // locally to this page — it intentionally does not touch the global
 // LocationContext used for orders/menu).
-function CompanyRow({ company, subtitle, onEdit, onToggleActive, onRemove, busy }) {
+function CompanyRow({ company, subtitle, onEdit, onToggleActive, onRemove, onAssign, busy }) {
   return (
     <div className="flex min-h-[72px] items-center gap-3 border-b border-[var(--cc-divider)] px-3 py-3 last:border-0">
       <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--cc-primary-light)] text-[var(--cc-primary)]">
@@ -828,6 +828,7 @@ function CompanyRow({ company, subtitle, onEdit, onToggleActive, onRemove, busy 
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={onEdit}>Edit name</DropdownMenuItem>
+          {onAssign && company.active && <DropdownMenuItem onClick={onAssign}>Add operating locations</DropdownMenuItem>}
           <DropdownMenuItem onClick={onToggleActive}>{company.active ? "Deactivate" : "Activate"}</DropdownMenuItem>
           {onRemove && <DropdownMenuItem variant="destructive" onClick={onRemove}>Remove from location</DropdownMenuItem>}
         </DropdownMenuContent>
@@ -844,7 +845,12 @@ export function CustomerCompanies() {
   const { data: locations = [], isLoading: locationsLoading, error: locationsError } = useQuery(adminLocationsOptions());
   const [name, setName] = useState("");
   const [companyCreateOpen, setCompanyCreateOpen] = useState(false);
-  const [createLocationId, setCreateLocationId] = useState("");
+  const { activeLocation } = useActiveLocation();
+  const [selectedLocationIds, setSelectedLocationIds] = useState([]);
+  const [assignmentCompany, setAssignmentCompany] = useState(null);
+  const createdCompanyRef = useRef(null);
+  const [createdCompany, setCreatedCompany] = useState(null);
+  const [viewport, setViewport] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [editingName, setEditingName] = useState("");
   const [companyStatusFilter, setCompanyStatusFilter] = useState("ACTIVE");
@@ -852,16 +858,33 @@ export function CustomerCompanies() {
   const queryClient = useQueryClient();
 
   const activeLocations = locations.filter((location) => location.active !== false);
-  const selectedLocation = activeLocations.find((location) => String(location.id) === createLocationId);
+  const availableAssignmentLocations = activeLocations.filter(location => !assignmentCompany || !(assignmentCompany.locationIds || []).map(String).includes(String(location.id)) && !(assignmentCompany.locationNames || []).includes(location.name));
+  useEffect(() => {
+    if (!companyCreateOpen || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const update = () => setViewport({ height: vv.height, center: vv.offsetTop + vv.height / 2 });
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => { vv.removeEventListener("resize", update); vv.removeEventListener("scroll", update); };
+  }, [companyCreateOpen]);
+  const openCompanyDialog = (company = null) => {
+    setAssignmentCompany(company);
+    setName(company?.name || "");
+    createdCompanyRef.current = null;
+    setCreatedCompany(null);
+    setViewport(null);
+    const preferred = companyLocationFilter !== "ALL" ? companyLocationFilter : String(activeLocation?.id ?? "");
+    const alreadyAssigned = company && ((company.locationIds || []).map(String).includes(preferred) || (company.locationNames || []).includes(activeLocations.find(location => String(location.id) === preferred)?.name));
+    setSelectedLocationIds(!alreadyAssigned && activeLocations.some(location => String(location.id) === preferred) ? [preferred] : []);
+    setCompanyCreateOpen(true);
+  };
   const selectedCompanyLocationName = activeLocations.find(
     (location) => String(location.id) === companyLocationFilter,
   )?.name;
   const locationCompanies = companies.filter((company) =>
     companyLocationFilter === "ALL"
-      ? activeLocations.some((location) =>
-          (company.locationIds || []).map(String).includes(String(location.id))
-          || (company.locationNames || []).includes(location.name),
-        )
+      ? true
       : (company.locationIds || []).map(String).includes(companyLocationFilter)
       || (selectedCompanyLocationName && (company.locationNames || []).includes(selectedCompanyLocationName)),
   );
@@ -882,32 +905,40 @@ export function CustomerCompanies() {
 
   const createMutation = useMutation({
     mutationFn: async () => {
-      const trimmed = name.trim();
-      const created = await createManagementResource("/api/admin/customer-companies", { name: trimmed, active: true });
-      if (createLocationId) {
-        await assignCustomerCompany(createLocationId, created.id);
+      let company = assignmentCompany || createdCompanyRef.current;
+      if (!company) {
+        company = await createManagementResource("/api/admin/customer-companies", { name: name.trim(), active: true });
+        if (!company?.id) throw new Error("Company was not returned by the server. Refresh before retrying.");
+        createdCompanyRef.current = company;
+        setCreatedCompany(company);
       }
-      return created;
+      // The existing PUT is idempotent. Retry on the same company if any assignment fails.
+      const results = await Promise.allSettled(selectedLocationIds.map(id => assignCustomerCompany(id, company.id)));
+      const failed = results.filter(result => result.status === "rejected").length;
+      if (failed) throw new Error(`${failed} location assignment(s) failed. Retry to complete the same company, or use Add operating locations later.`);
+      return company;
     },
     onSuccess: () => {
       setName("");
-      setCreateLocationId("");
+      setSelectedLocationIds([]);
+      createdCompanyRef.current = null;
+      setCreatedCompany(null);
       setCompanyCreateOpen(false);
-      toast.success(`Customer Company added to ${selectedLocation?.name || "location"}.`);
+      toast.success("Operating locations saved.");
       refresh();
     },
-    onError: (error) => toast.error(error?.response?.data?.message || error.message || "Unable to add Customer Company."),
+    onError: (error) => { refresh(); toast.error(error?.response?.data?.message || error.message || "Unable to save company."); },
   });
   const companyMutation = useMutation({
     mutationFn: ({ company, name, active }) => updateCustomerCompany(company.id, { name, active }),
     onSuccess: refresh,
     onError: (error) => toast.error(error?.response?.data?.message || error.message || "Unable to update Customer Company."),
   });
-  const nameInputRef = useRef(null);
   const nameError = name.trim().length > 0 && (name.trim().length < COMPANY_NAME_MIN || name.trim().length > COMPANY_NAME_MAX)
     ? `Company name must be ${COMPANY_NAME_MIN}-${COMPANY_NAME_MAX} characters.`
     : null;
-  const canSubmit = name.trim().length >= COMPANY_NAME_MIN && name.trim().length <= COMPANY_NAME_MAX && Boolean(createLocationId) && !createMutation.isPending;
+  const duplicateName = !assignmentCompany && !createdCompany && companies.some(company => company.name?.trim().toLowerCase() === name.trim().toLowerCase());
+  const canSubmit = (assignmentCompany || createdCompany || (!companiesLoading && !companiesError && !duplicateName && name.trim().length >= COMPANY_NAME_MIN && name.trim().length <= COMPANY_NAME_MAX)) && selectedLocationIds.length > 0 && !locationsLoading && !createMutation.isPending;
 
   const handleSubmit = (event) => {
     event.preventDefault();
@@ -916,76 +947,35 @@ export function CustomerCompanies() {
       toast.error(`Company name must be ${COMPANY_NAME_MIN}-${COMPANY_NAME_MAX} characters.`);
       return;
     }
-    if (!createLocationId) {
-      toast.error("Select a location before adding a company.");
-      return;
-    }
+    if (!canSubmit) return;
     createMutation.mutate();
   };
 
   return <Shell title="Customer Companies" description="Manage customer companies and their operating locations." showLocationContext={false}>
-    <div className="cc-company-toolbar"><p className="cc-record-count">{visibleCount} companies</p><Button className="cc-primary-action" onClick={() => setCompanyCreateOpen(true)}><Plus size={16} /> Add Company</Button></div>
-    <Dialog open={companyCreateOpen} onOpenChange={setCompanyCreateOpen}><DialogContent className="cc-company-dialog"><DialogHeader><DialogTitle>Add Customer Company</DialogTitle><DialogDescription>Enter the company name and operating location.</DialogDescription></DialogHeader>
-    <form onSubmit={handleSubmit} className="cc-company-form">
-      <Input
-        ref={nameInputRef}
-        className="h-11 rounded-[10px] border-[var(--cc-border)]"
-        placeholder="Company name"
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        maxLength={COMPANY_NAME_MAX}
-        aria-invalid={!!nameError}
-      />
-      {nameError && <p className="text-xs text-[var(--cc-error)]">{nameError}</p>}
-      <label className="block space-y-1.5 text-xs font-semibold text-[var(--cc-text)]">
-        <span>Operating Location</span>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              aria-label="Operating Location"
-              disabled={locationsLoading}
-              className="h-11 w-full min-w-0 justify-between rounded-[10px] border-[var(--cc-border)] bg-white px-3 text-sm font-normal"
-            >
-              <span className="min-w-0 truncate text-left">
-                {activeLocations.find((location) => String(location.id) === String(createLocationId))?.name || "Select operating location"}
-              </span>
-              <ChevronDown className="size-4 shrink-0 opacity-60" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            className="w-[min(28rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]"
-          >
-            <DropdownMenuItem
-              onClick={() => setCreateLocationId("")}
-              className="min-h-10 gap-2"
-            >
-              <span className="min-w-0 flex-1 truncate">Select operating location</span>
-              {!createLocationId && <Check className="size-4 shrink-0" />}
-            </DropdownMenuItem>
-            {activeLocations.map((location) => {
-              const selected = String(location.id) === String(createLocationId);
-              return (
-                <DropdownMenuItem
-                  key={location.id}
-                  onClick={() => setCreateLocationId(String(location.id))}
-                  className="min-h-10 gap-2"
-                >
-                  <MapPin className="size-4 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate">{location.name}</span>
-                  {selected && <Check className="size-4 shrink-0" />}
-                </DropdownMenuItem>
-              );
-            })}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </label>
-      <Button type="submit" disabled={!canSubmit} className="cc-primary-action cc-company-submit">
-        {createMutation.isPending ? "Adding…" : "Add Customer Company"}
-      </Button>
-    </form></DialogContent></Dialog>
+    <div className="cc-company-toolbar"><p className="cc-record-count">{visibleCount} companies</p><Button className="cc-primary-action" onClick={() => openCompanyDialog()}><Plus size={16} /> Add Company</Button></div>
+    <Dialog open={companyCreateOpen} onOpenChange={open => { if (!createMutation.isPending) setCompanyCreateOpen(open); }}>
+      <DialogContent className="cc-company-dialog" overlayClassName="cc-company-overlay" initialFocus={false} showCloseButton={!createMutation.isPending} style={viewport ? { "--cc-visible-height": `${viewport.height}px`, "--cc-visible-center": `${viewport.center}px` } : undefined}>
+        <DialogHeader><DialogTitle>{assignmentCompany ? "Add operating locations" : "Add Company"}</DialogTitle><DialogDescription>{assignmentCompany ? assignmentCompany.name : "Create one company and select its operating locations."}</DialogDescription></DialogHeader>
+        <form onSubmit={handleSubmit} className="cc-company-form">
+          {!assignmentCompany && <label className="cc-company-label" htmlFor="cc-company-name">Company name
+            <Input id="cc-company-name" className="cc-company-input" placeholder="Enter company name" value={name} onChange={event => setName(event.target.value)} maxLength={COMPANY_NAME_MAX} aria-invalid={!!nameError || duplicateName} disabled={!!createdCompany || createMutation.isPending} />
+          </label>}
+          {nameError && <p className="cc-company-error">{nameError}</p>}
+          {duplicateName && <p className="cc-company-error">Company already exists. Use its Add operating locations action instead.</p>}
+          <fieldset className="cc-company-locations" disabled={createMutation.isPending || locationsLoading}>
+            <legend>Operating locations <span>{selectedLocationIds.length} selected</span></legend>
+            <div className="cc-company-location-list">
+              {locationsLoading ? <p>Loading locations…</p> : !availableAssignmentLocations.length ? <p>No additional active locations available.</p> : availableAssignmentLocations.map(location => {
+                const id = String(location.id);
+                return <label key={id} className="cc-company-location-option"><input type="checkbox" checked={selectedLocationIds.includes(id)} onChange={event => setSelectedLocationIds(current => event.target.checked ? [...new Set([...current,id])] : current.filter(value => value !== id))} /><MapPin size={16} aria-hidden="true" /><span>{location.name}</span></label>;
+              })}
+            </div>
+          </fieldset>
+          {createdCompany && <p className="cc-company-error">Company created. Retry remaining location assignments without creating another record.</p>}
+          <Button type="submit" disabled={!canSubmit} className="cc-primary-action cc-company-submit">{createMutation.isPending ? "Saving…" : assignmentCompany || createdCompany ? "Save locations" : "Add Company"}</Button>
+        </form>
+      </DialogContent>
+    </Dialog>
 
     <div>
       <div className="cc-company-filters mb-2 flex flex-wrap items-center gap-2">
@@ -1069,6 +1059,7 @@ export function CustomerCompanies() {
               subtitle={`${(company.locationNames || []).join(", ") || "No operating location"} · ${company.active ? "Active" : "Inactive"}`}
               busy={companyMutation.isPending}
               onEdit={() => { setEditingId(company.id); setEditingName(company.name); }}
+              onAssign={() => openCompanyDialog(company)}
               onToggleActive={() => companyMutation.mutate({ company, name: company.name, active: !company.active })}
             />
           )
