@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Bell, Building2, Check, ChevronDown, Eye, EyeOff, Filter, IndianRupee, KeyRound, MapPin, Menu, MoreHorizontal, MoreVertical, Plus, Search, ShieldCheck, UserRound, Wallet } from "lucide-react";
+import { ArrowRight, Bell, Building2, Check, ChevronDown, Eye, EyeOff, FileText, Filter, Handshake, IndianRupee, KeyRound, MapPin, Menu, MoreHorizontal, MoreVertical, Plus, Search, ShieldCheck, UserRound, Wallet } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,10 +34,14 @@ const primaryNavigation = [
 
 const moreNavigation = [
   { to: "/admin/control-center/customer-companies", label: "Customer Companies", roles: [ROLE.SUPER_ADMIN] },
+  { to: "/admin/partners", label: "Partners", roles: [ROLE.SUPER_ADMIN] },
+  { to: "/admin/vendors", label: "Vendors", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
   { to: "/admin/control-center/access", label: "Access Management", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/control-center/payments", label: "Payment Management", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/control-center/wallet", label: "Wallet Management", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/control-center/invoice-management", label: "Invoice Management", roles: [ROLE.SUPER_ADMIN] },
+  { to: "/admin/hall-of-happiness", label: "Hall of Happiness", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+  { to: "/admin/party-orders", label: "Party Orders", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
 ];
 
 // Compact 64px header: hamburger (opens the same admin sidebar), page title,
@@ -181,11 +185,11 @@ function Shell({ title, description, children, showLocationContext = true }) {
 
 function ErrorState({ error }) { return error ? <p className="rounded-[10px] border border-[var(--cc-error)]/20 bg-[var(--cc-error-bg)] p-4 text-sm text-[var(--cc-error)]">Unable to load this data. {error.message}</p> : null; }
 
-const managementIcons = { users: UserRound, locations: MapPin, customerCompanies: Building2, vendors: Building2, access: ShieldCheck, payments: IndianRupee, partyOrders: Bell, hallOfHappiness: Check };
+const managementIcons = { users: UserRound, locations: MapPin, customerCompanies: Building2, vendors: Building2, access: ShieldCheck, payments: IndianRupee, partyOrders: Bell, hallOfHappiness: Check, partners: Handshake, wallet: Wallet, invoices: FileText };
 function ManagementCard({ to, title, count, description, theme }) {
   const Icon = managementIcons[theme] || Wallet;
   return <Link to={to} className="management-card cc-metric">
-    <div className="cc-metric-top"><span className="cc-metric-icon"><Icon size={19} strokeWidth={1.8} aria-hidden="true" /></span><span className={typeof count === "string" ? "cc-metric-status" : "cc-metric-count"}>{count ?? 0}</span></div>
+    <div className="cc-metric-top"><span className="cc-metric-icon"><Icon size={19} strokeWidth={1.8} aria-hidden="true" /></span>{count == null ? <ArrowRight size={16} aria-hidden="true" style={{color:"var(--cc-muted-text)"}} /> : <span className={typeof count === "string" ? "cc-metric-status" : "cc-metric-count"}>{count}</span>}</div>
     <p className="cc-metric-title">{title}</p>
     <p className="cc-metric-description">{description}</p>
   </Link>;
@@ -197,6 +201,7 @@ export function ControlCenterOverview() {
   const { data: locations = [], error: locationsError } = useQuery(adminLocationsOptions());
   const { data: companies = [], error: companiesError } = useQuery(adminCustomerCompaniesOptions());
   const { data: vendors = [], error: vendorsError } = useQuery(adminVendorsOptions(activeLocation?.id));
+  const { data: overviewPartners, error: partnersError } = useQuery(adminPartnersOptions());
   const { data: partyOrders = [], error: partyOrdersError } = useQuery(partyOrdersOptions);
   const { data: hallData, error: hallError } = useQuery(adminHallOfHappinessOptions({ page: 0, size: 100 }));
   const { data: paymentConfig, error: paymentError } = useQuery(
@@ -213,6 +218,7 @@ export function ControlCenterOverview() {
         { to: "/admin/control-center/users", title: "Users", count: users.length, theme: "users", description: "Manage accounts" },
         { to: "/admin/control-center/locations", title: "Locations", count: locations.length, theme: "locations", description: "Operating locations" },
         { to: "/admin/control-center/customer-companies", title: "Customer Companies", count: companies.length, theme: "customerCompanies", description: "Company assignments" },
+        { to: "/admin/partners", title: "Partner Management", count: Array.isArray(overviewPartners) ? overviewPartners.length : undefined, theme: "partners", description: "Workplace partners" },
         { to: "/admin/vendors", title: "Vendors", count: vendors.length, theme: "vendors", description: "Vendors and costs" },
       ],
     },
@@ -221,6 +227,8 @@ export function ControlCenterOverview() {
       cards: [
         { to: "/admin/control-center/access", title: "Access", count: "Configured", theme: "access", description: "Manage roles" },
         { to: "/admin/control-center/payments", title: "Payment Management", count: enabledPayments, theme: "payments", description: "Payment methods" },
+        { to: "/admin/control-center/wallet", title: "Wallet Management", theme: "wallet", description: "Wallet settings" },
+        { to: "/admin/control-center/invoice-management", title: "Invoice Management", theme: "invoices", description: "Invoice configuration" },
       ],
     },
     {
@@ -232,7 +240,7 @@ export function ControlCenterOverview() {
     },
   ];
 
-  const errors = [usersError, locationsError, companiesError, vendorsError, partyOrdersError, hallError, paymentError].filter(Boolean);
+  const errors = [usersError, locationsError, companiesError, vendorsError, partnersError, partyOrdersError, hallError, paymentError].filter(Boolean);
 
   return <Shell title="Control Center" description="Manage your Bro & Bro operations." showLocationContext={false}>
    {errors.length > 0 && (
