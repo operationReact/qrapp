@@ -164,7 +164,7 @@ function ControlCenterLocationContext() {
   </div>;
 }
 
-function Shell({ title, description, children, showLocationContext = true }) {
+export function ControlCenterShell({ title, description, children, showLocationContext = true }) {
   return (
     <main className="admin-control-center box-border min-h-screen w-full min-w-0 max-w-[100vw] bg-[var(--cc-page)] pb-10 text-[var(--cc-text)]">
       <ControlCenterHeader />
@@ -182,6 +182,8 @@ function Shell({ title, description, children, showLocationContext = true }) {
     </main>
   );
 }
+
+const Shell = ControlCenterShell;
 
 function ErrorState({ error }) { return error ? <p className="rounded-[10px] border border-[var(--cc-error)]/20 bg-[var(--cc-error-bg)] p-4 text-sm text-[var(--cc-error)]">Unable to load this data. {error.message}</p> : null; }
 

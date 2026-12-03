@@ -22,6 +22,7 @@ on:
       - "frontend/src/components/admin/ControlCenter.jsx"
       - "frontend/src/styles/control-center-compact.css"
       - "frontend/src/routes/admin.jsx"
+      - "frontend/src/routes/admin/control-center/invoice-management.jsx"
       - ".github/workflows/frontend-deploy-prod.yml"
   workflow_dispatch:
     inputs:

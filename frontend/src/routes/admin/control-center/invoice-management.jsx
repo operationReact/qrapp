@@ -1,10 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useBlocker } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Check, ImagePlus, Save, Upload } from "lucide-react";
+import { ArrowLeft, Building2, ChevronRight, Eye, FileCheck, ImagePlus, ListChecks, Palette, PenLine, QrCode, ReceiptText, Save, Upload } from "lucide-react";
 import { RoleGuard } from "@/components/RoleGuard";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ControlCenterShell } from "@/components/admin/ControlCenter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -36,183 +36,121 @@ const defaults = {
   footerText: "",
 };
 
-function Field({ label, className = "", ...props }) {
-  return <label className={`grid gap-1.5 text-xs font-semibold text-[#5C554E] ${className}`}>
-    <span>{label}</span>
-    <Input className="h-10 rounded-xl border-[#E7E0D8] bg-white" {...props} />
-  </label>;
+const sections = [
+  { key:"business", title:"Business Details", subtitle:"Seller identity, contact and address", Icon:Building2 },
+  { key:"tax", title:"Tax & Compliance", subtitle:"GSTIN, PAN, FSSAI and state code", Icon:FileCheck },
+  { key:"numbering", title:"Invoice Settings", subtitle:"Title, prefix and numbering", Icon:ReceiptText },
+  { key:"branding", title:"Branding", subtitle:"Document colors and company logo", Icon:Palette },
+  { key:"payment", title:"Payment Details", subtitle:"Payment QR", Icon:QrCode },
+  { key:"signature", title:"Signature", subtitle:"Authorised signatory", Icon:PenLine },
+  { key:"display", title:"Display Options", subtitle:"Visible fields and footer", Icon:ListChecks },
+];
+const normalize = data => ({ ...defaults, ...data });
+const displayOptions = [
+  ["showGstin","GSTIN"], ["showFssai","FSSAI"], ["showPan","PAN"],
+  ["showHsnSac","HSN/SAC"], ["showCustomerAddress","Customer address"],
+  ["showPaymentQr","Payment QR"], ["showOrderId","Order ID"],
+];
+const fields = {
+  business: [["businessName","Business name",true],["tradeName","Trade name"],["phone","Phone"],["email","Email"],["website","Website"],["registeredAddress","Registered address"],["city","City"],["state","State"],["pincode","Pincode"]],
+  tax: [["gstin","GSTIN"],["fssaiLicense","FSSAI license"],["pan","PAN"],["stateCode","State code"]],
+  numbering: [["invoiceTitle","Invoice title",true],["invoicePrefix","Invoice prefix",true],["invoiceNumberFormat","Number format",true]],
+};
+function sampleNumber(form) {
+  const date = new Date();
+  const year = date.getMonth() >= 3 ? date.getFullYear() : date.getFullYear()-1;
+  const fy = String(year%100).padStart(2,"0")+"-"+String((year+1)%100).padStart(2,"0");
+  return (form.invoiceNumberFormat || defaults.invoiceNumberFormat)
+    .replaceAll("{FY}",fy).replaceAll("{SEQ}","000001").replaceAll("{PREFIX}",form.invoicePrefix || "BB");
 }
-
-function Section({ title, children }) {
-  return <Card className="gap-4 rounded-2xl border-[#E7E0D8] bg-[#FFFEFC] py-4 shadow-[0_8px_30px_rgba(42,35,30,0.04)] sm:gap-6 sm:py-6">
-    <CardHeader className="px-4 pb-1 sm:px-6 sm:pb-3"><CardTitle className="text-base text-[#24211F]">{title}</CardTitle></CardHeader>
-    <CardContent className="px-4 sm:px-6">{children}</CardContent>
-  </Card>;
+function Field({label,wide=false,required=false,...props}) {
+  return <label className={`bb-invoice-field ${wide?"bb-invoice-wide":""}`}><span>{label}{required && <span className="bb-invoice-required"> *</span>}</span><Input required={required} {...props}/></label>;
 }
-
-function InvoiceManagement() {
-  const [form, setForm] = useState(defaults);
-  const queryClient = useQueryClient();
-  const query = useQuery({
-    queryKey: ["invoice-configuration", "global"],
-    queryFn: getInvoiceConfiguration,
-  });
-
+function Toggle({label,checked,onChange}) {
+  return <label className="bb-invoice-toggle"><span>{label}</span><Switch aria-label={label} checked={Boolean(checked)} onCheckedChange={onChange}/></label>;
+}
+function useAssetPreview(type,value) {
+  const [preview,setPreview] = useState("");
   useEffect(() => {
-    if (query.data) setForm({ ...defaults, ...query.data });
-  }, [query.data]);
-
-  const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
-  const save = useMutation({
-    mutationFn: () => saveInvoiceConfiguration(form),
-    onSuccess: (data) => {
-      setForm({ ...defaults, ...data });
-      queryClient.invalidateQueries({ queryKey: ["invoice-configuration", "global"] });
-      toast.success("Invoice configuration saved");
-    },
-    onError: (error) => toast.error(error.response?.data?.message || "Could not save invoice configuration"),
-  });
-  const upload = useMutation({
-    mutationFn: ({ type, file }) => uploadInvoiceAsset(type, file),
-    onSuccess: (data, variables) => {
-      const fields = {
-        logo: ["logoAssetUrl", "logoAssetKey"],
-        signature: ["signatureAssetUrl", "signatureAssetKey"],
-        "payment-qr": ["paymentQrAssetUrl", "paymentQrAssetKey"],
-      }[variables.type] || [];
-      setForm((current) => fields.reduce(
-        (next, field) => ({ ...next, ...(data?.[field] ? { [field]: data[field] } : {}) }),
-        current,
-      ));
-    },
-    onError: (error) => toast.error(error.response?.data?.message || "Could not upload invoice asset"),
-  });
-
-  const displayOptions = [
-    ["showGstin", "Show GSTIN"], ["showFssai", "Show FSSAI"], ["showPan", "Show PAN"],
-    ["showHsnSac", "Show HSN/SAC"], ["showCustomerAddress", "Show customer address"],
-    ["showPaymentQr", "Show payment QR"], ["showOrderId", "Show order ID"], ["showSignature", "Show signature"],
-  ];
-
-  return <main className="min-h-screen bg-[#F8F5F0] px-3 py-4 pb-24 text-[#24211F] sm:px-4 sm:py-6 md:px-8 md:pb-8">
-    <div className="mx-auto max-w-6xl space-y-4 sm:space-y-6">
-      <header className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-        <div>
-                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#B8893C]">Super Admin</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">Invoice Management</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#756D64]">Configure the shared seller identity, brand presentation, and invoice details used across all locations.</p>
-          </div>
-      </header>
-
-      <div className="grid gap-5 lg:grid-cols-[1fr_0.8fr]">
-        <div className="space-y-5">
-          <Section title="Business details"><div className="grid gap-3 md:grid-cols-2 md:gap-4">
-            <Field label="Business name" value={form.businessName || ""} onChange={(e) => update("businessName", e.target.value)} />
-            <Field label="Trade name" value={form.tradeName || ""} onChange={(e) => update("tradeName", e.target.value)} />
-            <Field label="GSTIN" value={form.gstin || ""} onChange={(e) => update("gstin", e.target.value)} />
-            <Field label="FSSAI license" value={form.fssaiLicense || ""} onChange={(e) => update("fssaiLicense", e.target.value)} />
-            <Field label="PAN" value={form.pan || ""} onChange={(e) => update("pan", e.target.value)} />
-            <Field label="Phone" value={form.phone || ""} onChange={(e) => update("phone", e.target.value)} />
-            <Field label="Email" value={form.email || ""} onChange={(e) => update("email", e.target.value)} />
-            <Field label="Website" value={form.website || ""} onChange={(e) => update("website", e.target.value)} />
-            <Field className="sm:col-span-2" label="Registered address" value={form.registeredAddress || ""} onChange={(e) => update("registeredAddress", e.target.value)} />
-            <Field label="City" value={form.city || ""} onChange={(e) => update("city", e.target.value)} />
-            <Field label="State" value={form.state || ""} onChange={(e) => update("state", e.target.value)} />
-            <Field label="State code" value={form.stateCode || ""} onChange={(e) => update("stateCode", e.target.value)} />
-            <Field label="Pincode" value={form.pincode || ""} onChange={(e) => update("pincode", e.target.value)} />
-          </div></Section>
-          <Section title="Invoice settings"><div className="grid gap-3 md:grid-cols-3 md:gap-4">
-            <Field label="Invoice title" value={form.invoiceTitle || ""} onChange={(e) => update("invoiceTitle", e.target.value)} />
-            <Field label="Invoice prefix" value={form.invoicePrefix || ""} onChange={(e) => update("invoicePrefix", e.target.value)} />
-            <Field label="Number format" value={form.invoiceNumberFormat || ""} onChange={(e) => update("invoiceNumberFormat", e.target.value)} />
-          </div></Section>
-          <Section title="Branding and assets"><div className="grid gap-4 md:grid-cols-2">
-            <Field label="Primary color" type="color" value={form.primaryColor || defaults.primaryColor} onChange={(e) => update("primaryColor", e.target.value)} />
-            <Field label="Accent color" type="color" value={form.accentColor || defaults.accentColor} onChange={(e) => update("accentColor", e.target.value)} />
-            <AssetUpload label="Logo" type="logo" value={form.logoAssetUrl} onUpload={(file) => upload.mutate({ type: "logo", file })} />
-            <AssetUpload label="Payment QR" type="payment-qr" value={form.paymentQrAssetUrl} onUpload={(file) => upload.mutate({ type: "payment-qr", file })} />
-          </div></Section>
-        </div>
-        <div className="space-y-5">
-          <Section title="Signature"><div className="space-y-4">
-            <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E7E0D8] bg-[#FBF8F3] p-3.5">
-              <div>
-                <p className="text-sm font-semibold text-[#24211F]">Show on invoice</p>
-                <p className="mt-0.5 text-xs leading-5 text-[#756D64]">Add an authorised signatory block to the PDF.</p>
-              </div>
-              <Switch
-                checked={Boolean(form.signatureEnabled)}
-                onCheckedChange={(value) => update("signatureEnabled", value)}
-                aria-label="Enable signature"
-              />
-            </div>
-            <div className="rounded-2xl border border-[#E7E0D8] bg-white p-1.5">
-              <div className="grid grid-cols-2 gap-1">
-                {[["TEXT", "Typed signature"], ["UPLOADED", "Image signature"]].map(([type, label]) => {
-                  const selected = form.signatureType === type;
-                  return <button
-                    key={type}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => update("signatureType", type)}
-                    className={`flex min-h-11 items-center justify-center gap-2 rounded-xl px-2 text-xs font-semibold transition-colors ${selected ? "bg-[#24211F] text-white shadow-sm" : "text-[#756D64] hover:bg-[#F8F5F0]"}`}
-                  >
-                    {selected && <Check className="size-3.5" />}
-                    {label}
-                  </button>;
-                })}
-              </div>
-            </div>
-            {form.signatureType === "TEXT" ? <div className="space-y-3">
-              <div className="grid gap-3 md:grid-cols-2 md:gap-4">
-                <Field label="Signatory name" value={form.signatoryName || ""} placeholder="e.g. Rahul Sharma" onChange={(e) => update("signatoryName", e.target.value)} />
-                <Field label="Designation" value={form.signatoryDesignation || ""} placeholder="e.g. Authorised Signatory" onChange={(e) => update("signatoryDesignation", e.target.value)} />
-              </div>
-              <div className="rounded-2xl border border-dashed border-[#DCCFBE] bg-[#FFFCF7] px-4 py-3 text-right">
-                <p className="font-serif text-lg italic text-[#24211F]">{form.signatoryName || "Signatory name"}</p>
-                <p className="mt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#B8893C]">{form.signatoryDesignation || "Authorised Signatory"}</p>
-              </div>
-            </div> : <AssetUpload label="Signature image" type="signature" value={form.signatureAssetUrl} onUpload={(file) => upload.mutate({ type: "signature", file })} />}
-          </div></Section>
-          <Section title="Display options"><div className="grid gap-3">{displayOptions.map(([key, label]) => <Toggle key={key} label={label} checked={form[key]} onChange={(value) => update(key, value)} />)}</div></Section>
-          <Section title="Footer"><Field label="Footer text" value={form.footerText || ""} onChange={(e) => update("footerText", e.target.value)} /></Section>
-          <div className="sticky bottom-3 z-20 -mx-1 rounded-2xl bg-[#F8F5F0]/95 p-1 backdrop-blur lg:static lg:mx-0 lg:bg-transparent lg:p-0">
-            <Button className="h-12 w-full rounded-xl bg-[#24211F] text-base hover:bg-[#3A3530]" disabled={save.isPending || query.isLoading} onClick={() => save.mutate()}><Save className="size-4" />{save.isPending ? "Saving..." : "Save configuration"}</Button>
-          </div>
-        </div>
-      </div>
+    setPreview("");
+    if (!value) return;
+    let active=true, objectUrl="";
+    getInvoiceAssetPreview(type).then(url=>{objectUrl=url; if(active)setPreview(url); else URL.revokeObjectURL(url);}).catch(()=>{if(active)setPreview("");});
+    return ()=>{active=false;if(objectUrl)URL.revokeObjectURL(objectUrl);};
+  },[type,value]);
+  return preview;
+}
+function AssetUpload({label,type,value,onUpload,busy}) {
+  const preview=useAssetPreview(type,value);
+  return <div className="bb-invoice-asset">
+    <div className="bb-invoice-asset-preview">{preview?<img src={preview} alt={label+" preview"}/>:<ImagePlus size={23} aria-hidden="true"/>}</div>
+    <div className="bb-invoice-asset-info"><strong>{label}</strong><p>{value?(preview?"Image saved":"Saved image · preview unavailable"):"PNG, JPG or WEBP"}</p>
+      <label className="bb-invoice-upload"><Upload size={14}/>{busy?"Uploading…":value?"Replace":"Upload"}<input type="file" aria-label={"Upload "+label} accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value="";if(file)onUpload(file);}}/></label>
     </div>
-  </main>;
+  </div>;
 }
-
-function Toggle({ label, checked, onChange }) {
-  return <div className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-[#EEE8E0] px-3 py-2.5 text-sm"><span className="leading-5">{label}</span><Switch checked={Boolean(checked)} onCheckedChange={onChange} /></div>;
+function InvoicePreview({form}) {
+  const logo=useAssetPreview("logo",form.logoAssetUrl);
+  const qr=useAssetPreview("payment-qr",form.showPaymentQr&&form.paymentQrAssetUrl);
+  const signature=useAssetPreview("signature",form.signatureEnabled&&form.showSignature&&form.signatureType==="UPLOADED"&&form.signatureAssetUrl);
+  return <div className="bb-invoice-preview" style={{"--invoice-primary":form.primaryColor||defaults.primaryColor,"--invoice-accent":form.accentColor||defaults.accentColor}}>
+    <div className="bb-invoice-preview-brand">{logo&&<img src={logo} alt="Company logo"/>}<div><strong>{form.tradeName||form.businessName||"Business name"}</strong><p>{form.businessName&&form.tradeName?form.businessName:""}</p><p>{[form.registeredAddress,form.city,form.state,form.pincode].filter(Boolean).join(", ")}</p></div></div>
+    <h3>{form.invoiceTitle||"TAX INVOICE"}</h3><p>Sample number: {sampleNumber(form)}</p>
+    {form.showGstin&&form.gstin&&<p>GSTIN: {form.gstin}</p>}{form.showFssai&&form.fssaiLicense&&<p>FSSAI: {form.fssaiLicense}</p>}{form.showPan&&form.pan&&<p>PAN: {form.pan}</p>}
+    {form.showOrderId&&<p>Order: SAMPLE-001</p>}{form.showCustomerAddress&&<p>Bill to: Sample customer address</p>}
+    <table><thead><tr><th>Item</th>{form.showHsnSac&&<th>HSN/SAC</th>}<th>Qty</th><th>Amount</th></tr></thead><tbody><tr><td>Sample meal</td>{form.showHsnSac&&<td>—</td>}<td>1</td><td>₹100.00</td></tr></tbody></table>
+    <p className="bb-invoice-total">Illustrative total: ₹100.00</p>
+    {qr&&<img className="bb-invoice-preview-qr" src={qr} alt="Configured payment QR — do not pay from preview"/>}
+    {form.signatureEnabled&&form.showSignature&&<div className="bb-invoice-sign-preview">{signature?<img src={signature} alt="Signature"/>:form.signatureType==="TEXT"?<em>{form.signatoryName||"Signatory name"}</em>:null}<p>{form.signatoryDesignation||"Authorised Signatory"}</p></div>}
+    {form.footerText&&<p>{form.footerText}</p>}
+    <p className="bb-invoice-preview-note">Layout preview only. Not an issued invoice or an exact PDF rendering.</p>
+  </div>;
 }
-
-function AssetUpload({ label, type, value, onUpload }) {
-  const [preview, setPreview] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    let objectUrl = "";
-    if (!value) {
-      setPreview("");
-      return undefined;
-    }
-    getInvoiceAssetPreview(type)
-      .then((url) => {
-        objectUrl = url;
-        if (active) setPreview(url);
-        else URL.revokeObjectURL(url);
-      })
-      .catch(() => {
-        if (active) setPreview("");
-      });
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [type, value]);
-
-  return <div className="space-y-2"><p className="text-xs font-semibold text-[#5C554E]">{label}</p><div className="flex flex-col gap-3 sm:flex-row sm:items-center">{preview ? <img src={preview} alt={`${label} preview`} className="size-16 rounded-xl border border-[#E7E0D8] bg-white object-contain p-1" /> : <div className="grid size-16 shrink-0 place-items-center rounded-xl bg-[#F5F1EB] text-[#B8893C]"><ImagePlus className="size-5" /></div>}<label className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#E7E0D8] px-3 py-2 text-xs font-semibold hover:bg-[#F8F5F0] sm:w-auto"><Upload className="size-3.5" /> Upload<input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(event) => event.target.files?.[0] && onUpload(event.target.files[0])} /></label></div></div>;
+function InvoiceManagement() {
+  const [form,setForm]=useState(defaults);
+  const [saved,setSaved]=useState(null);
+  const [section,setSection]=useState(null);
+  const client=useQueryClient();
+  const query=useQuery({queryKey:["invoice-configuration","global"],queryFn:getInvoiceConfiguration,refetchOnWindowFocus:false});
+  const dirty=saved!==null&&JSON.stringify(form)!==JSON.stringify(saved);
+  useEffect(()=>{if(query.data&&!dirty){const next=normalize(query.data);setSaved(next);setForm(next);}},[query.data]);
+  const update=(key,value)=>setForm(current=>({...current,[key]:value}));
+  const save=useMutation({mutationFn:()=>saveInvoiceConfiguration(form),onSuccess:data=>{const next=normalize(data);setSaved(next);setForm(next);client.setQueryData(["invoice-configuration","global"],data);toast.success("Invoice configuration saved");},onError:error=>toast.error(error.response?.data?.message||"Could not save invoice configuration")});
+  const upload=useMutation({mutationFn:({type,file})=>uploadInvoiceAsset(type,file),onSuccess:(data,variables)=>{
+    const assetFields={logo:["logoAssetUrl","logoAssetKey"],signature:["signatureAssetUrl","signatureAssetKey"],"payment-qr":["paymentQrAssetUrl","paymentQrAssetKey"]}[variables.type];
+    const merge=current=>({...current,...Object.fromEntries([...assetFields,"id","createdAt","updatedAt","createdBy","updatedBy"].filter(key=>data[key]!==undefined).map(key=>[key,data[key]]))});
+    setForm(merge);setSaved(current=>merge(current||defaults));toast.success("Image uploaded and saved");
+  },onError:error=>toast.error(error.response?.data?.message||"Could not upload invoice asset")});
+  const busy=save.isPending||upload.isPending;
+  useBlocker({shouldBlockFn:()=> (dirty||busy)&&!window.confirm(busy?"An invoice update is in progress. Leave this page?":"Discard unsaved invoice changes? Uploaded images are already saved."),enableBeforeUnload:dirty||busy});
+  const asset=(label,type,value)=><AssetUpload label={label} type={type} value={value} busy={busy} onUpload={file=>upload.mutate({type,file})}/>;
+  const signatureOn=Boolean(form.signatureEnabled&&form.showSignature);
+  const submit=()=>{
+    if(!form.businessName?.trim()){setSection("business");toast.error("Business name is required");return;}
+    if(!form.invoiceTitle?.trim()||!form.invoicePrefix?.trim()||!form.invoiceNumberFormat?.trim()){setSection("numbering");toast.error("Complete the invoice title, prefix and number format");return;}
+    if(signatureOn&&form.signatureType==="TEXT"&&!form.signatoryName?.trim()){setSection("signature");toast.error("Enter a signatory name");return;}
+    if(signatureOn&&form.signatureType==="UPLOADED"&&!form.signatureAssetKey){setSection("signature");toast.error("Upload a signature image");return;}
+    save.mutate();
+  };
+  const active=sections.find(item=>item.key===section);
+  return <ControlCenterShell title="Invoice Management" showLocationContext={false}>
+    <div className="bb-invoice-hub">
+      <div className="bb-invoice-scope"><span>Global configuration · all locations</span>{dirty&&<strong role="status">Unsaved changes</strong>}</div>
+      {query.isLoading||!saved&&!query.isError?<p className="bb-invoice-notice">Loading configuration…</p>:query.isError&&!saved?<div role="alert" className="bb-invoice-notice">Unable to load configuration. <Button variant="outline" onClick={()=>query.refetch()}>Retry</Button></div>:<>
+        {!section?<div className="bb-invoice-directory">{sections.map(({key,title,subtitle,Icon})=><button type="button" key={key} onClick={()=>setSection(key)} className="bb-invoice-section-link"><span className="bb-invoice-icon"><Icon size={19}/></span><span className="bb-invoice-section-copy"><strong>{title}</strong><small>{subtitle}</small></span><ChevronRight size={17} aria-hidden="true"/></button>)}</div>:<>
+          <button type="button" className="bb-invoice-back" onClick={()=>setSection(null)}><ArrowLeft size={16}/> All settings</button>
+          <section className="bb-invoice-panel" aria-label={active?.title||"Invoice preview"}><h3>{active?.title||"Invoice preview"}</h3>
+            {fields[section]&&<div className="bb-invoice-grid">{fields[section].map(([key,label,required])=><Field key={key} label={label} required={required} wide={["businessName","tradeName","registeredAddress","email","website","invoiceTitle","invoiceNumberFormat"].includes(key)} type={key==="email"?"email":key==="phone"?"tel":"text"} inputMode={key==="pincode"?"numeric":undefined} maxLength={({invoiceTitle:80,invoicePrefix:30,invoiceNumberFormat:60})[key]} value={form[key]||""} onChange={e=>update(key,e.target.value)}/>)}</div>}
+            {section==="numbering"&&<div className="bb-invoice-notice">Example: <strong>{sampleNumber(form)}</strong><p>Use {"{PREFIX}"}, {"{FY}"} and {"{SEQ}"}. Example only; no invoice number is reserved.</p></div>}
+            {section==="branding"&&<><div className="bb-invoice-grid">{[["primaryColor","Primary color"],["accentColor","Accent color"]].map(([key,label])=><Field key={key} type="color" label={label} value={form[key]||defaults[key]} onChange={e=>update(key,e.target.value)}/>)}</div>{asset("Company logo","logo",form.logoAssetUrl)}<p className="bb-invoice-note">Colors apply to invoice documents, not the app. Images save immediately when uploaded.</p></>}
+            {section==="payment"&&<>{asset("Payment QR","payment-qr",form.paymentQrAssetUrl)}<p className="bb-invoice-note">Images save immediately when uploaded. QR visibility is controlled in Display Options.</p></>}
+            {section==="signature"&&<><Toggle label="Show signature on invoice" checked={signatureOn} onChange={value=>setForm(current=>({...current,signatureEnabled:value,showSignature:value}))}/>{signatureOn&&<><div className="bb-invoice-segment">{[["TEXT","Typed signature"],["UPLOADED","Image signature"]].map(([type,label])=><button type="button" key={type} aria-pressed={form.signatureType===type} onClick={()=>update("signatureType",type)}>{label}</button>)}</div><div className="bb-invoice-grid"><Field label="Signatory name" wide value={form.signatoryName||""} onChange={e=>update("signatoryName",e.target.value)}/><Field label="Designation" wide value={form.signatoryDesignation||""} onChange={e=>update("signatoryDesignation",e.target.value)}/></div>{form.signatureType==="UPLOADED"&&asset("Signature image","signature",form.signatureAssetUrl)}<p className="bb-invoice-note">Uploaded signature images save immediately.</p></>}</>}
+            {section==="display"&&<><div className="bb-invoice-switch-list">{displayOptions.map(([key,label])=><Toggle key={key} label={label} checked={form[key]} onChange={value=>update(key,value)}/>)}</div><p className="bb-invoice-note">Keep fields required for your applicable invoice and tax rules enabled. Signature visibility is managed in Signature.</p><Field label="Footer text" wide value={form.footerText||""} onChange={e=>update("footerText",e.target.value)}/></>}
+            {section==="preview"&&<InvoicePreview form={form}/>}
+          </section>
+        </>}
+        <div className="bb-invoice-actions"><Button type="button" variant="outline" onClick={()=>setSection("preview")} disabled={busy}><Eye size={16}/> Preview invoice</Button><Button type="button" className="cc-primary-action" onClick={submit} disabled={busy||!dirty}><Save size={16}/>{save.isPending?"Saving…":"Save changes"}</Button></div>
+      </>}
+    </div>
+  </ControlCenterShell>;
 }

@@ -56,7 +56,7 @@ function AdminLayoutContent() {
   useEffect(() => { setOpenMobile(false); }, [pathname, setOpenMobile]);
   const isDashboard = pathname === "/admin" || pathname === "/admin/";
   const isControlCenterHome = pathname === "/admin/control-center" || pathname === "/admin/control-center/";
-  const hasControlCenterShell = isControlCenterHome || (pathname.startsWith("/admin/control-center/") && !pathname.startsWith("/admin/control-center/invoice-management"));
+  const hasControlCenterShell = isControlCenterHome || pathname.startsWith("/admin/control-center/");
   const isInvoiceManagement = pathname.startsWith("/admin/control-center/invoice-management");
   const isMrpProduct = pathname.startsWith("/admin/mrp-product") || pathname.startsWith("/admin/global-products");
   const isKitchenQueue = pathname.startsWith("/admin/kitchen-queue");

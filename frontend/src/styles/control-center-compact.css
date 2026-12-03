@@ -159,3 +159,55 @@
 .admin-control-center .cc-overview-balanced .cc-metric-wide .cc-metric-copy { order:1; flex:1; }
 .admin-control-center .cc-overview-balanced .cc-metric-wide .cc-metric-top > svg { order:2; flex:none; }
 @media(min-width:800px) { .admin-control-center .cc-overview-balanced .cc-overview-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } .admin-control-center .cc-overview-balanced [data-cc-category="operations"] .cc-overview-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
+/* Invoice configuration: compact section hub and non-overlapping actions. */
+.bb-invoice-hub{width:100%;max-width:760px;margin:0 auto;display:grid;gap:12px;color:#292422}
+.bb-invoice-scope{display:flex;flex-wrap:wrap;justify-content:space-between;gap:5px;font-size:12px;color:#645e59}
+.bb-invoice-scope strong{color:#9b5227;font-weight:650}
+.bb-invoice-directory{border:1px solid #e6dfda;border-radius:12px;background:white;padding:3px 10px}
+.bb-invoice-section-link{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:9px 2px;min-height:58px;border-bottom:1px solid #ece7e2;color:#292422}
+.bb-invoice-section-link:last-child{border-bottom:0}
+.bb-invoice-section-link:hover{background:#faf8f5}
+.bb-invoice-icon{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:9px;background:#f9ecee;color:#b42338}
+.bb-invoice-section-copy{display:grid;gap:3px;min-width:0;flex:1}
+.bb-invoice-section-copy strong{font-size:14px;font-weight:650;line-height:1.3}
+.bb-invoice-section-copy small{font-size:12px;color:#645e59;line-height:1.3}
+.bb-invoice-section-link>svg{flex:none;color:#756e66}
+.bb-invoice-back{display:flex;align-items:center;gap:6px;justify-self:start;min-height:36px;color:#a62638;font-size:13px;font-weight:650}
+.bb-invoice-panel{background:white;border:1px solid #e6dfda;border-radius:12px;padding:12px;display:grid;gap:12px;min-width:0}
+.bb-invoice-panel>h3{font-size:16px;font-weight:700;margin:0}
+.bb-invoice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bb-invoice-field{display:grid;gap:4px;align-content:start;min-width:0;font-size:12px;font-weight:650}
+.bb-invoice-wide{grid-column:1/-1}
+.bb-invoice-required{color:#b42338}
+.bb-invoice-hub .bb-invoice-field input{height:42px;border:1px solid #e6dfda;border-radius:8px;background:#fff;padding:0 9px;font-size:16px;font-weight:400;box-shadow:none!important;min-width:0;width:100%}
+.bb-invoice-hub .bb-invoice-field input[type=color]{padding:5px;cursor:pointer}
+.bb-invoice-hub .bb-invoice-field input:focus{outline:none!important;border-color:#b42338!important;box-shadow:0 0 0 1px #b42338!important}
+.bb-invoice-asset{display:flex;gap:10px;align-items:center;border:1px solid #e6dfda;background:#faf8f5;border-radius:9px;padding:9px}
+.bb-invoice-asset-preview{width:56px;height:56px;flex:none;display:grid;place-items:center;border:1px solid #e6dfda;background:white;color:#b42338;border-radius:8px;overflow:hidden}
+.bb-invoice-asset-preview img{width:100%;height:100%;object-fit:contain}
+.bb-invoice-asset-info{display:grid;gap:4px;font-size:12px}
+.bb-invoice-asset-info p,.bb-invoice-note{font-size:12px;color:#645e59;line-height:1.45;margin:0}
+.bb-invoice-upload{position:relative;display:flex;align-items:center;gap:5px;justify-self:start;color:#a62638;border:1px solid #b42338;border-radius:7px;padding:5px 9px;min-height:34px;font-weight:650;cursor:pointer;overflow:hidden}
+.bb-invoice-upload input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.bb-invoice-upload:focus-within{outline:2px solid #b42338;outline-offset:2px}
+.bb-invoice-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font-size:13px}
+.bb-invoice-switch-list>.bb-invoice-toggle:not(:last-child){border-bottom:1px solid #ece7e2}
+.bb-invoice-hub [role=switch][data-state=checked]{background:#b42338!important}
+.bb-invoice-segment{display:grid;grid-template-columns:1fr 1fr;padding:3px;border:1px solid #e6dfda;border-radius:8px}
+.bb-invoice-segment button{min-height:38px;font-size:12px;font-weight:650;border-radius:6px}
+.bb-invoice-segment button[aria-pressed=true]{background:#f9ecee;color:#a62638}
+.bb-invoice-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-bottom:env(safe-area-inset-bottom,0px);position:static}
+.bb-invoice-actions button{min-height:42px;border-radius:9px;box-shadow:none;font-size:12px;white-space:normal}
+.bb-invoice-notice{background:#faf8f5;border:1px solid #e6dfda;border-radius:8px;padding:10px;font-size:12px;overflow-wrap:anywhere}
+.bb-invoice-preview{display:grid;gap:7px;border:1px solid #e6dfda;border-top:3px solid var(--invoice-accent);padding:12px;font-size:11px;overflow-wrap:anywhere;color:var(--invoice-primary);background:white}
+.bb-invoice-preview-brand{display:flex;align-items:center;gap:8px}
+.bb-invoice-preview-brand img{width:48px;height:48px;object-fit:contain}
+.bb-invoice-preview h3{font-size:16px;font-weight:750;border-bottom:1px solid var(--invoice-accent);padding-bottom:6px}
+.bb-invoice-preview table{width:100%;font-size:11px;text-align:left;border-collapse:collapse}
+.bb-invoice-preview th,.bb-invoice-preview td{padding:5px 2px;border-bottom:1px solid #e6dfda}
+.bb-invoice-total,.bb-invoice-sign-preview{text-align:right}
+.bb-invoice-sign-preview img,.bb-invoice-preview-qr{width:70px;height:70px;object-fit:contain}
+.bb-invoice-sign-preview img{margin-left:auto}
+.bb-invoice-preview-note{color:#645e59;border-top:1px solid #e6dfda;padding-top:7px}
+@media(max-width:350px){.bb-invoice-grid{grid-template-columns:1fr}}
