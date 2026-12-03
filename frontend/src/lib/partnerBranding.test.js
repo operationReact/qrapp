@@ -28,3 +28,8 @@ test("getPartnerLogoUrl keeps the registered partner logo distinct from the Bro 
     "/assets/partners/other.png",
   );
 });
+
+test("uploaded partner logo takes precedence over legacy static branding", () => {
+  const url = "https://media.example.test/locations/partner-logos/example.png";
+  assert.equal(getPartnerLogoUrl({ partnerCode: "URBANWRK", logoUrl: url }), url);
+});

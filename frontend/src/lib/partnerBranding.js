@@ -3,7 +3,9 @@ const partnerLogoByCode = {
 };
 
 export function getPartnerLogoUrl(partner) {
-  return partnerLogoByCode[partner?.partnerCode] || partner?.logoUrl || null;
+  const uploaded = partner?.logoUrl;
+  if (typeof uploaded === "string" && uploaded.includes("/locations/partner-logos/")) return uploaded;
+  return partnerLogoByCode[partner?.partnerCode] || uploaded || null;
 }
 
 export function getPartnerDisplayName(partner) {

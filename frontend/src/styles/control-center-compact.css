@@ -122,3 +122,15 @@
 .bb-partner-form-footer button { min-height:42px; }
 .bb-partner-form-dialog button:focus-visible { outline:2px solid #b42338; outline-offset:2px; }
 @media(max-width:350px) { .bb-partner-field-grid { grid-template-columns:minmax(0,1fr); } .bb-partner-form-dialog[data-slot="dialog-content"] { padding:12px; } .bb-partner-form-tabs button { font-size:11px; } }
+
+.bb-partner-field-wide { grid-column:1/-1; }
+.bb-partner-logo-upload { display:flex; align-items:center; gap:12px; padding:10px; border:1px solid #e6dfda; border-radius:10px; background:#faf8f5; }
+.bb-partner-logo-preview { width:64px; height:64px; flex:none; display:grid; place-items:center; border:1px solid #e6dfda; border-radius:10px; background:#fff; color:#b42338; overflow:hidden; }
+.bb-partner-logo-preview img { width:100%; height:100%; object-fit:contain; }
+.bb-partner-logo-info { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; font-size:12px; }
+.bb-partner-logo-info strong,.bb-partner-logo-info > p { flex-basis:100%; margin:0; }
+.bb-partner-logo-info > p { color:#645e59; }
+.bb-partner-logo-picker { position:relative; display:inline-flex; align-items:center; min-height:34px; border:1px solid #b42338; border-radius:7px; padding:0 9px; color:#b42338; font-weight:650; overflow:hidden; cursor:pointer; }
+.bb-partner-logo-picker input { position:absolute; inset:0; opacity:0; width:100%; height:100%; cursor:pointer; }
+.bb-partner-logo-picker:focus-within { outline:2px solid #b42338; outline-offset:2px; }
+.bb-partner-logo-info button { color:#b42338; padding:4px; font-size:11px; text-decoration:underline; }

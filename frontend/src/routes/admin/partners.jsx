@@ -53,7 +53,7 @@ function PartnersPage() {
     (!statusFilter || partner.status === statusFilter)
     && `${partner.displayName} ${partner.partnerCode} ${partner.primaryContactName}`.toLowerCase().includes(query.toLowerCase()));
   const save = useMutation({
-    mutationFn: ({ id, payload }) => id ? updatePartner(id, payload) : createPartner(payload),
+    mutationFn: ({ id, payload, logo }) => id ? updatePartner(id, payload, logo) : createPartner(payload, logo),
     onSuccess: (partner) => {
       queryClient.invalidateQueries({ queryKey: ["partners"] });
       queryClient.invalidateQueries({ queryKey: ["partner", partner.id] });
@@ -75,7 +75,7 @@ function PartnersPage() {
       <Card className={`bb-partner-directory rounded-[16px] border-[var(--cc-border)] bg-white ${selectedId ? "hidden lg:block" : ""}`}><CardContent className="bb-partner-directory-content"><div className="bb-partner-search relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--cc-muted-text)]" /><Input className="h-11 pl-9" aria-label="Search partner or code" placeholder="Search partner or code" value={query} onChange={(event) => setQuery(event.target.value)} /></div><select aria-label="Filter partners by status" className="bb-partner-status-filter h-10 w-full rounded-lg border px-2 text-sm" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="">All statuses</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select>{partnersQuery.isLoading ? <Loading /> : partnersQuery.isError ? <p role="alert" className="bb-partner-empty">Unable to load partners. <button type="button" onClick={() => partnersQuery.refetch()}>Retry</button></p> : filtered.length ? <div className="space-y-2">{filtered.map((partner) => <button type="button" key={partner.id} onClick={() => setSelectedId(partner.id)} className={`w-full rounded-[14px] border p-3 text-left ${selectedId === partner.id ? "border-[var(--cc-primary)] bg-[var(--cc-primary-light)]" : "border-[var(--cc-border)] hover:bg-[var(--cc-page)]"}`}><div className="flex items-center justify-between gap-2"><span className="truncate font-semibold">{partner.displayName}</span><Badge variant={partner.status === "ACTIVE" ? "default" : "secondary"}>{partner.status}</Badge></div><p className="mt-1 text-xs text-[var(--cc-secondary-text)]">{partner.partnerCode} · {partner.locationCount} locations</p></button>)}</div> : <div className="bb-partner-empty"><Building2 size={24} aria-hidden="true" /><strong>{query || statusFilter ? "No matching partners" : "No partners yet"}</strong><p>{query || statusFilter ? "Try another search or status." : "Add a business partner to get started."}</p></div>}</CardContent></Card>
       {selected.data ? <PremiumPartnerDetail partner={selected.data} locations={locations.data || []} users={users.data || []} locationsLoading={locations.isLoading} onBack={() => setSelectedId(null)} onEdit={openEdit} onToggle={() => status.mutate({ id: selected.data.id, value: selected.data.status === "ACTIVE" ? "INACTIVE" : "ACTIVE" })} /> : <Card className="hidden min-h-80 place-items-center rounded-[16px] border-[var(--cc-border)] bg-white lg:grid"><p className="text-sm text-[var(--cc-muted-text)]">Select a partner to view details.</p></Card>}
     </div>
-    {formOpen && <PartnerForm initial={editing} pending={save.isPending} onClose={() => setFormOpen(false)} onSubmit={(payload) => save.mutate({ id: editing?.id, payload })} />}
+    {formOpen && <PartnerForm initial={editing} pending={save.isPending} onClose={() => setFormOpen(false)} onSubmit={(payload, logo) => save.mutate({ id: editing?.id, payload, logo })} />}
   </main>;
 }
 
@@ -172,19 +172,18 @@ function PartnerDetail({ partner, locations, users, locationsLoading, onBack, on
 }
 
 const partnerFormSections = [
-  { title: "Basic", description: "Required business and contact information.", fields: [
-    ["partnerCode","Partner code",true,"text",40], ["displayName","Display name",true,"text",200], ["legalName","Legal name",true,"text",200],
-    ["primaryContactName","Contact name",true,"text",160], ["primaryContactEmail","Contact email",true,"email",254], ["primaryContactPhone","Contact phone",true,"tel",21],
-    ["businessType","Business type"], ["alternateContactPhone","Alternate phone",false,"tel",21],
+  { title: "Basic", description: "Company identity and branding.", fields: [
+    ["partnerCode","Partner code",true,"text",40], ["displayName","Display name",true,"text",200], ["legalName","Legal name",true,"text",200], ["businessType","Business type"],
   ] },
-  { title: "Address", description: "Optional registered office details.", fields: [
+  { title: "Contact", description: "Primary contact and registered office address.", fields: [
+    ["primaryContactName","Contact name",true,"text",160], ["primaryContactEmail","Contact email",true,"email",254], ["primaryContactPhone","Contact phone",true,"tel",21], ["alternateContactPhone","Alternate phone",false,"tel",21],
     ["registeredAddress","Registered address"], ["city","City"], ["state","State"], ["pincode","Pincode",false,"text",6],
   ] },
   { title: "Tax", description: "Optional tax and compliance registrations.", fields: [
     ["gstin","GSTIN",false,"text",15], ["pan","PAN",false,"text",10], ["tan","TAN"], ["fssai","FSSAI"],
   ] },
-  { title: "Bank & logo", description: "Optional settlement details and branding.", fields: [
-    ["accountHolderName","Account holder"], ["bankName","Bank"], ["accountNumber","Account number",false,"password"], ["ifsc","IFSC",false,"text",11], ["upiId","UPI ID"], ["logoUrl","Logo URL"],
+  { title: "Banking", description: "Optional settlement and payment details.", fields: [
+    ["accountHolderName","Account holder"], ["bankName","Bank"], ["accountNumber","Account number",false,"password"], ["ifsc","IFSC",false,"text",11], ["upiId","UPI ID"],
   ] },
 ];
 function validatePartnerForm(form) {
@@ -210,6 +209,24 @@ function validatePartnerForm(form) {
 function PartnerForm({ initial, pending, onClose, onSubmit }) {
   const [form, setForm] = useState(() => ({ ...emptyForm, ...(initial || {}), accountNumber: "", gstRegistered: Boolean(initial?.gstRegistered) }));
   const [section, setSection] = useState(0);
+  const [logo, setLogo] = useState(null);
+  const [logoPreview, setLogoPreview] = useState(null);
+  const [logoError, setLogoError] = useState("");
+  useEffect(() => {
+    if (!logo) { setLogoPreview(null); return; }
+    const url = URL.createObjectURL(logo);
+    setLogoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [logo]);
+  const chooseLogo = event => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!["image/png", "image/jpeg"].includes(file.type) || file.size > 2 * 1024 * 1024 || !file.size) {
+      setLogoError("Choose a PNG or JPG image up to 2 MB."); return;
+    }
+    setLogo(file); setLogoError("");
+  };
   const [errors, setErrors] = useState({});
   const [viewport, setViewport] = useState(null);
   useEffect(() => {
@@ -241,20 +258,22 @@ function PartnerForm({ initial, pending, onClose, onSubmit }) {
     payload.gstRegistered = Boolean(form.gstRegistered);
     if (initial?.country) payload.country = initial.country;
     if (initial?.otherRegistrationDetails) payload.otherRegistrationDetails = initial.otherRegistrationDetails;
-    onSubmit(payload);
+    if (logoError) { setSection(0); return; }
+    onSubmit(payload, logo);
   };
   return <Dialog open onOpenChange={open => { if (!open && !pending) onClose(); }}>
     <DialogContent className="bb-partner-form-dialog" overlayClassName="cc-company-overlay" initialFocus={false} showCloseButton={!pending} style={viewport ? {"--cc-visible-height": `${viewport.height}px`, "--cc-visible-center": `${viewport.center}px`} : undefined}>
-      <DialogHeader><DialogTitle>{initial ? "Edit Partner" : "Add Partner"}</DialogTitle><DialogDescription>Complete the required details. Other sections are optional.</DialogDescription></DialogHeader>
+      <DialogHeader><DialogTitle>{initial ? "Edit Partner" : "Add Partner"}</DialogTitle><DialogDescription>Complete required fields in Basic and Contact. Tax and Banking are optional.</DialogDescription></DialogHeader>
       <form noValidate onSubmit={submit} className="bb-partner-form">
         <div className="bb-partner-form-tabs" role="group" aria-label="Partner form sections">
           {partnerFormSections.map((item,index) => <button key={item.title} type="button" aria-pressed={section === index} disabled={pending} onClick={() => setSection(index)}>{item.title}{item.fields.some(([key]) => errors[key]) && <span aria-label="Contains errors"> •</span>}</button>)}
         </div>
         <div className="bb-partner-form-scroll" key={section}>
           <p className="bb-partner-section-description">{partnerFormSections[section].description}</p>
+          {section === 0 && <div className="bb-partner-logo-upload"><div className="bb-partner-logo-preview">{logoPreview || initial?.logoUrl ? <img src={logoPreview || initial.logoUrl} alt="Partner logo preview" /> : <Building2 size={26} aria-hidden="true" />}</div><div className="bb-partner-logo-info"><strong>Company logo</strong><p>PNG or JPG · up to 2 MB</p><label className="bb-partner-logo-picker">{logo || initial?.logoUrl ? "Replace logo" : "Upload logo"}<input type="file" aria-label="Upload partner logo" accept="image/png,image/jpeg" disabled={pending} onChange={chooseLogo} /></label>{logo && <button type="button" disabled={pending} onClick={() => {setLogo(null);setLogoError("");}}>Undo selection</button>}{logoError && <p role="alert" className="bb-partner-field-error">{logoError} <button type="button" onClick={() => setLogoError("")}>Dismiss</button></p>}</div></div>}
           {section === 2 && <label className="bb-partner-gst"><input type="checkbox" checked={form.gstRegistered} disabled={pending} onChange={event => setForm(current => ({...current,gstRegistered:event.target.checked}))} /> GST registered</label>}
           <div className="bb-partner-field-grid">
-            {partnerFormSections[section].fields.map(([key,label,required,type="text",max]) => <label key={key} className="bb-partner-field"><span>{label}{required && <span className="bb-partner-required"> *</span>}</span>
+            {partnerFormSections[section].fields.map(([key,label,required,type="text",max]) => <label key={key} className={`bb-partner-field ${["registeredAddress","legalName","displayName","accountHolderName","bankName","upiId"].includes(key) ? "bb-partner-field-wide" : ""}`}><span>{label}{required && <span className="bb-partner-required"> *</span>}</span>
               <Input type={type} required={required} value={form[key] ?? ""} onChange={set(key)} maxLength={max} disabled={pending} inputMode={key === "pincode" || key === "accountNumber" ? "numeric" : undefined} autoComplete={key === "accountNumber" ? "off" : undefined} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? "partner-error-"+key : undefined} placeholder={key === "accountNumber" && initial?.maskedAccountNumber ? initial.maskedAccountNumber : undefined} />
               {errors[key] && <span className="bb-partner-field-error" id={"partner-error-"+key}>{errors[key]}</span>}
             </label>)}
