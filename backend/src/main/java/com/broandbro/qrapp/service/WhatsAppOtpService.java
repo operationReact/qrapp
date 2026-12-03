@@ -264,9 +264,18 @@ public class WhatsAppOtpService {
         return userService.loginVerifiedCustomer(phone);
     }
 
+    private java.util.Optional<com.broandbro.qrapp.entity.User> findPasswordRecoveryAccount(String phone) {
+        // Legacy seeded accounts store the national number; OTPs remain canonical E.164.
+        var canonical = userRepository.findByPhone(phone);
+        var national = userRepository.findByPhone(phone.substring(3));
+        // Never choose between two different account records sharing a phone number.
+        if (canonical.isPresent() && national.isPresent()) return java.util.Optional.empty();
+        return canonical.or(() -> national).filter(user -> Boolean.TRUE.equals(user.getActive()));
+    }
+
     public void requestPasswordResetOtp(String rawPhone) {
         String phone = PhoneNumberNormalizer.normalize(rawPhone);
-        if (userRepository.findByPhone(phone).isEmpty()) {
+        if (findPasswordRecoveryAccount(phone).isEmpty()) {
             log.info("OTP_REQUESTED purpose={} eligible=false phone={}", OtpPurpose.PASSWORD_RESET,
                     PhoneNumberNormalizer.mask(phone));
             return;
@@ -377,6 +386,7 @@ public class WhatsAppOtpService {
     public String verifyPasswordResetOtp(String rawPhone, String submittedOtp) {
         String phone = PhoneNumberNormalizer.normalize(rawPhone);
         consume(phone, submittedOtp, OtpPurpose.PASSWORD_RESET);
+        if (findPasswordRecoveryAccount(phone).isEmpty()) throw new OtpException("invalid_or_expired_otp");
 
         String rawToken = randomToken();
         PasswordResetAuthorization authorization = PasswordResetAuthorization.builder()
@@ -401,7 +411,7 @@ public class WhatsAppOtpService {
                         hashToken(rawToken).getBytes(StandardCharsets.UTF_8)))
                 .orElseThrow(() -> new OtpException("invalid_reset_authorization"));
 
-        var user = userRepository.findByPhone(phone).orElseThrow(() -> new OtpException("invalid_reset_authorization"));
+        var user = findPasswordRecoveryAccount(phone).orElseThrow(() -> new OtpException("invalid_reset_authorization"));
         // A verified WhatsApp reset establishes a fresh credential, so the
         // initial-password rotation gate is satisfied. Revoke any session
         // issued before this recovery and preserve the account's existing role.

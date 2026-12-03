@@ -120,6 +120,47 @@ class WhatsAppOtpServiceTest {
     }
 
     @Test
+    void legacyNationalNumberReceivesCanonicalRecoveryOtp() {
+        User user = User.builder().phone("9876543210").active(true).build();
+        when(userRepository.findByPhone("9876543210")).thenReturn(Optional.of(user));
+        service.requestPasswordResetOtp("9876543210");
+        verify(whatsAppClient).sendAuthenticationCode(eq("+919876543210"), anyString());
+    }
+
+    @Test
+    void ambiguousPhoneRecordsDoNotReceiveRecoveryOtp() {
+        when(userRepository.findByPhone("9876543210")).thenReturn(Optional.of(User.builder().id(1L).active(true).build()));
+        when(userRepository.findByPhone("+919876543210")).thenReturn(Optional.of(User.builder().id(2L).active(true).build()));
+        service.requestPasswordResetOtp("9876543210");
+        verifyNoInteractions(whatsAppClient);
+    }
+
+    @Test
+    void inactiveLegacyAccountDoesNotReceiveRecoveryOtp() {
+        when(userRepository.findByPhone("9876543210")).thenReturn(Optional.of(User.builder().active(false).build()));
+        service.requestPasswordResetOtp("9876543210");
+        verifyNoInteractions(whatsAppClient);
+    }
+
+    @Test
+    void verifiedRecoveryResolvesLegacyNationalNumber() throws Exception {
+        String phone = "+919876543210";
+        String token = "verified-test-token";
+        PasswordResetAuthorization authorization = PasswordResetAuthorization.builder()
+                .phoneNumber(phone)
+                .tokenHash(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8))))
+                .expiresAt(Instant.now().plusSeconds(120))
+                .build();
+        User user = User.builder().phone("9876543210").active(true).build();
+        when(userRepository.findByPhone("9876543210")).thenReturn(Optional.of(user));
+        when(resetRepository.findFirstByPhoneNumberAndUsedAtIsNullOrderByCreatedAtDesc(phone)).thenReturn(Optional.of(authorization));
+        service.resetPassword(phone, token, "new-test-password");
+        assertThat(passwordEncoder.matches("new-test-password", user.getPassword())).isTrue();
+        assertThat(authorization.getUsedAt()).isNotNull();
+        verify(userRepository).save(user);
+    }
+
+    @Test
     void verifiedPasswordResetClearsInitialPasswordGateAndRevokesOldSession() throws Exception {
         String phone = "+919876543210";
         String resetToken = "verified-reset-token";
