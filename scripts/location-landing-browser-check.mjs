@@ -6,7 +6,7 @@ assert(out);
 await mkdir(out,{recursive:true});
 const locations=[
 {id:1,name:"Meenakshi Towers",latitude:17.44,longitude:78.37,active:true},
-{id:2,name:"Mindspace",latitude:17.45,longitude:78.38,active:true},
+{id:2,name:"Mindspace",locationPhotoUrl:"fixture-photo",latitude:17.45,longitude:78.38,active:true},
 {id:3,name:"Pragati Nagar",latitude:17.51,longitude:78.40,active:true}
 ];
 const browser=await chromium.launch({headless:true});
@@ -18,6 +18,7 @@ try {
     const url=new URL(route.request().url());
     const headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"*"};
     if(route.request().method()==="OPTIONS") return route.fulfill({status:204,headers});
+    if(url.pathname==="/api/public/location-images/2") return route.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#eeeeee"/></svg>',headers});
     const rows=locations.filter(l=>l.name.toLowerCase().includes((url.searchParams.get("search")||"").toLowerCase()));
     const data=url.pathname==="/api/locations/public/search"?{content:rows,totalElements:rows.length,page:0,hasNext:false}:url.pathname==="/api/locations/public"?locations:[];
     await route.fulfill({json:data,headers});
@@ -28,6 +29,10 @@ try {
    const cards=page.locator(".loc-card");
    await cards.last().waitFor();
    assert.equal(await cards.count(),3);
+   const photo=page.getByRole("button",{name:"Explore Mindspace"}).locator(".loc-media img");
+   await photo.waitFor();
+   await photo.evaluate(img=>img.decode());
+   assert(await photo.evaluate(img=>img.naturalWidth>0));
    await page.locator(".loc-art-img").evaluate(img=>img.decode());
    assert(await page.locator(".loc-art-img").evaluate(img=>img.naturalWidth>0&&img.currentSrc.includes("bro-bro-corporate-food-court")));
    const layout=await page.evaluate(()=>{
@@ -36,7 +41,7 @@ try {
     return {overflow:document.documentElement.scrollWidth>innerWidth+1,cards:cards.every(within),filters:[...document.querySelectorAll(".loc-filter")].every(within),stacked:cards.every((c,i)=>!i||c.getBoundingClientRect().top>cards[i-1].getBoundingClientRect().top),cardHeight:Math.max(...cards.map(c=>c.getBoundingClientRect().height))};
    });
    assert(!layout.overflow&&layout.cards&&layout.filters,JSON.stringify(layout));
-   if(width<768) assert(layout.stacked&&layout.cardHeight<150,JSON.stringify(layout));
+   if(width<768) assert(layout.stacked&&layout.cardHeight<120,JSON.stringify(layout));
    await page.screenshot({path:out+"/"+width+"x"+height+"-home.png",fullPage:true,animations:"disabled"});
    const search=page.getByRole("searchbox",{name:"Search locations"});
    await search.fill("Mindspace");

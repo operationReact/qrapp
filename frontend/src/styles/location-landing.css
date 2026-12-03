@@ -1462,3 +1462,63 @@ body:has(.loc-landing) .loc-landing-footer-mobile footer > div > section[aria-la
 body:has(.loc-landing) .loc-landing-footer-mobile footer nav { margin-top: 4px; }
 body:has(.loc-landing) .loc-landing-footer-mobile footer section[aria-label="Food safety trust information"] { margin-top: 8px; padding: 8px; }
 body:has(.loc-landing) .loc-landing-footer-mobile footer > div > div:last-child { margin-top: 10px; padding-top: 8px; }
+
+
+/* Premium landing refinement. Keep the hero artwork and its sizing unchanged.
+   Use the vivid brand red for decorative accents and an accessible red for text. */
+.loc-landing {
+  --loc-brand-red: #ff2438;
+  --loc-readable-red: #c51e30;
+}
+.loc-landing .loc-hero {
+  background: radial-gradient(circle at 100% 0%, #fff0f2 0%, transparent 34%), linear-gradient(135deg, #fffaf7, #fff 62%);
+}
+.loc-landing .loc-hero-ring { border-color: rgba(255,36,56,.055); }
+.loc-landing .loc-title-accent { color: var(--loc-brand-red); }
+.loc-landing .loc-title { font-weight: 750; }
+.loc-landing .loc-brand-name { font-weight: 750; }
+.loc-landing .loc-section-title { font-size: 20px; font-weight: 700; letter-spacing: -.025em; }
+.loc-landing .loc-section-hint { font-size: 12px; }
+.loc-landing .loc-filters { gap: 6px; }
+.loc-landing .loc-filter { font-weight: 550; }
+.loc-landing .loc-filter.is-active { border-color: var(--loc-brand-red); background: #fff5f6; color: var(--loc-readable-red); font-weight: 650; }
+.loc-landing .loc-grid { gap: 8px; }
+.loc-landing .loc-card {
+  min-height: 70px;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border-color: #e8e5e3;
+  box-shadow: 0 1px 3px #22232906;
+}
+.loc-landing .loc-card:hover, .loc-landing .loc-card:focus-within {
+  border-color: #ffb8c0;
+  box-shadow: 0 2px 7px #ff24380d;
+}
+.loc-landing .loc-media { flex-basis: 46px; width: 46px; height: 46px; border-radius: 10px; background: #fff3f4; }
+.loc-landing .loc-media--logo { background: #fff; }
+.loc-landing .loc-media-fallback { color: var(--loc-brand-red); }
+.loc-landing .loc-media-fallback svg { width: 22px; height: 22px; }
+.loc-landing .loc-card-name { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.loc-landing .loc-card-action { font-size: 12px; font-weight: 550; color: var(--loc-readable-red); }
+.loc-landing .loc-card-arrow { background: transparent; color: var(--loc-brand-red); width: 26px; height: 26px; flex-basis: 26px; }
+.loc-landing .loc-skeleton { min-height: 70px; padding: 9px 11px; gap: 10px; border-radius: 12px; }
+.loc-landing .loc-skeleton-media { width: 46px; height: 46px; flex-basis: 46px; border-radius: 10px; }
+.loc-landing .loc-features { padding: 12px; gap: 12px 10px; border-radius: 12px; }
+.loc-landing .loc-feature { grid-template-columns: 18px minmax(0,1fr); grid-template-rows: auto 1fr; align-content: start; align-items: start; gap: 3px 6px; }
+.loc-landing .loc-feature svg { color: var(--loc-brand-red); grid-row: 1 / 3; }
+.loc-landing .loc-feature-title { font-weight: 650; }
+.loc-landing .loc-feature-text { grid-column: 2; font-size: 11px; line-height: 1.35; }
+.loc-landing .loc-account-cue { margin-top: 10px; padding-top: 0; }
+.loc-landing .loc-cue-links a { font-weight: 650; color: var(--loc-readable-red); }
+body:has(.loc-landing) .loc-landing-footer-mobile footer > div { padding-block: 12px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer > div > section[aria-label="Contact information"] { padding-block: 6px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] > div { display: grid; gap: 0 8px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a { min-height: 44px; margin: 0; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a svg { color: #ff2438; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer nav button { font-weight: 550; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer section[aria-label="Food safety trust information"] { border-radius: 10px; }
+@media (min-width: 380px) and (max-width: 767px) {
+  body:has(.loc-landing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] > div { grid-template-columns: minmax(0,1fr) auto; }
+  body:has(.loc-landing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a:first-child { grid-column: 1 / -1; }
+}
