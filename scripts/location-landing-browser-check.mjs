@@ -14,7 +14,7 @@ try {
  for(const [width,height] of [[320,568],[360,800],[390,844],[412,915],[768,1024],[1440,900]]) {
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,reducedMotion:"reduce",serviceWorkers:"block",colorScheme:"light",geolocation:{latitude:17.44,longitude:78.37},permissions:["geolocation"]});
   try {
-   await context.route("https://thumb.wikimedia.org/**", route=>route.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#e4e4e7"/></svg>'}));
+   await context.route(/https:\/\/(?:thumb|upload)\.wikimedia\.org\//, route=>route.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#e4e4e7"/></svg>'}));
    await context.route("https://api.broandbro.in/**",async route=>{
     const url=new URL(route.request().url());
     const headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"*"};
@@ -74,11 +74,11 @@ try {
    assert(!layout.overflow&&layout.cards&&layout.filters,JSON.stringify(layout));
    if(width<768) assert(layout.stacked&&layout.cardHeight<120,JSON.stringify(layout));
    await page.screenshot({path:out+"/"+width+"x"+height+"-home.png",fullPage:true,animations:"disabled"});
-   await page.getByRole("button",{name:"Food story 3",exact:true}).click();
-   await page.getByRole("button",{name:"Reveal the secret"}).click();
+   await page.locator(".bb-bites-open").click();
    const reader=page.getByRole("dialog");
-   await reader.getByRole("button",{name:"Reveal the answer"}).click();
-   await reader.getByText(/Water inside the kernel heats up/).waitFor();
+   await reader.getByText(/^Did you know/).waitFor();
+   await reader.getByRole("button",{name:"Discover the tradition"}).click();
+   await reader.locator(".bb-bites-answer").waitFor();
    await reader.getByRole("button",{name:"Close food discovery"}).click();
    await reader.waitFor({state:"hidden"});
    const search=page.getByRole("searchbox",{name:"Search locations"});
