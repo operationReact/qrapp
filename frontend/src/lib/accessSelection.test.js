@@ -14,26 +14,16 @@ test("access picker retains all three portal actions and customer priority",()=>
  assert.ok(view.indexOf("bb-access-customer")<view.indexOf("bb-access-business-row"));
  assert.match(view,/onClick=\{\(\) => choosePortal\(portal\)\}/);
 });
-test("premium chooser preserves original food artwork and integrates it into the hero",()=>{
- assert.match(view,/<h1 id="bb-access-title">/);
- assert.match(view,/<img src="\/access-food-refined.webp" alt=""/);
+test("chooser uses optional interactive discovery and retains the original rollback asset",()=>{
+ assert.match(view,/<BroBites variant="login"\s*\/>/);
+ assert.doesNotMatch(view,/bb-access-hero|bb-access-benefits|bb-access-signature/);
  const asset=readFileSync(new URL("../../public/access-food-refined.webp",import.meta.url));
- assert.equal(asset.length,9382);
- assert.equal(asset.subarray(0,4).toString(),"RIFF");
  assert.equal(createHash("sha1").update("blob "+asset.length+"\0").update(asset).digest("hex"),"cbea9fc7c9683f4cf6a4ba494d5e4745fcbfc780");
- assert.match(premiumCss,/\.bb-access-premium \.bb-access-hero \{[^}]*background: #1c1c20/);
- assert.match(premiumCss,/\.bb-access-premium \.bb-access-art img \{[^}]*object-fit: cover/);
- assert.match(premiumCss,/\.bb-access-premium \.bb-access-hero::after \{[^}]*linear-gradient/);
 });
-test("customer action is prominent and business cards are secondary",()=>{
- assert.match(view,/bb-access-page bb-access-premium/);
- assert.match(premiumCss,/--bb-brand-red: #ff2438/);
- assert.match(premiumCss,/\.bb-access-premium \.bb-access-customer \{[^}]*color: #fff;[^}]*background: #e51d31/);
+test("customer action remains primary with brand red accents",()=>{
+ const discoveryCss=readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8");
+ assert.match(view,/bb-access-page bb-access-premium bb-access-discovery/);
+ assert.match(discoveryCss,/\.bb-access-discovery \.bb-access-customer \{[^}]*background:#fff/);
+ assert.match(discoveryCss,/\.bb-access-discovery \.bb-access-arrow \{[^}]*background:#e51d31/);
  assert.match(premiumCss,/\.bb-access-premium \.bb-access-business \{[^}]*grid-template-columns: repeat\(2,minmax\(0,1fr\)\)/);
- assert.doesNotMatch(premiumCss,/#c51e30|#861c30|#791b2c/);
- assert.match(view,/<BookOpen size=/);
- assert.match(view,/<Clock3 size=/);
- assert.match(view,/<CheckCircle2 size=/);
- assert.match(premiumCss,/max-width:350px/);
- assert.match(premiumCss,/min-width:900px/);
 });
