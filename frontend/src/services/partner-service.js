@@ -24,3 +24,5 @@ export const updatePartnerUser = (id, userId, payload) => apiClient.patch(`${pat
 export const getHightechDemoStatus = (id) => apiClient.get(`${path}/${id}/hightech-demo`).then(r => r.data);
 export const setHightechDemoEnabled = (id, enabled) => apiClient.patch(`${path}/${id}/hightech-demo`, {enabled}).then(r => r.data);
 export const deleteHightechDemo = (id, confirmation) => apiClient.delete(`${path}/${id}/hightech-demo`, {params:{confirmation}}).then(r => r.data);
+
+export const executeHightechDemo = (id) => apiClient.post(`${path}/${id}/hightech-demo/execute`).then(r => r.data);

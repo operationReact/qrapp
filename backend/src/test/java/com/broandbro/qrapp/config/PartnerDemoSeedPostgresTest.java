@@ -8,6 +8,12 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
+import com.broandbro.qrapp.controller.PartnerDemoAdminController;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.core.io.ClassPathResource;
+import java.nio.charset.StandardCharsets;
 import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named="RUN_HIGH_TECH_DEMO_DB_TEST", matches="true")
@@ -22,6 +28,9 @@ class PartnerDemoSeedPostgresTest {
         Flyway.configure().dataSource(URL,USER,PASSWORD).locations("classpath:db/migration").load().migrate();
         Path seed=Path.of("../scripts/demo/urbanwrk-hightech-city.sql");
         assertTrue(Files.isRegularFile(seed));
+        try(var resource=new ClassPathResource("demo/urbanwrk-hightech-city.sql").getInputStream()){
+            assertEquals(Files.readString(seed),new String(resource.readAllBytes(),StandardCharsets.UTF_8));
+        }
         try(Connection c=DriverManager.getConnection(URL,USER,PASSWORD); Statement s=c.createStatement()){
             c.setAutoCommit(false);
             try {
@@ -42,7 +51,16 @@ class PartnerDemoSeedPostgresTest {
                     """);
                 long publicOrders=number(s,"SELECT count(*) FROM public.orders");
                 long publicLocations=number(s,"SELECT count(*) FROM public.locations");
-                s.execute(Files.readString(seed));
+                long partnerId=number(s,"SELECT id FROM public.partner WHERE partner_code='URBANWRK-E69AB3F33DDF4762B940'");
+                var controller=new PartnerDemoAdminController(new JdbcTemplate(new SingleConnectionDataSource(c,true)),true);
+                assertFalse(controller.status(partnerId).provisioned());
+                var generated=controller.execute(partnerId);
+                assertTrue(generated.provisioned());
+                assertFalse(generated.enabled());
+                assertEquals("Hi-Tech City",generated.locationName());
+                long generatedOrders=number(s,"SELECT count(*) FROM urbanwrk_demo.orders");
+                assertEquals(generated,controller.execute(partnerId));
+                assertEquals(generatedOrders,number(s,"SELECT count(*) FROM urbanwrk_demo.orders"));
                 assertEquals(240,number(s,"SELECT count(*) FROM urbanwrk_demo.users WHERE role='CUSTOMER'"));
                 assertEquals(16,number(s,"SELECT count(*) FROM urbanwrk_demo.menu_item"));
                 assertTrue(number(s,"SELECT count(*) FROM urbanwrk_demo.orders")>=4000);
@@ -52,7 +70,26 @@ class PartnerDemoSeedPostgresTest {
                 assertEquals(0,number(s,"SELECT count(*) FROM urbanwrk_demo.users WHERE token IS NOT NULL"));
                 assertEquals(0,number(s,"SELECT count(*) FROM urbanwrk_demo.orders WHERE razorpay_payment_id IS NOT NULL"));
                 assertEquals(0,number(s,"SELECT count(*) FROM urbanwrk_demo.demo_metadata WHERE location_id<>900001"));
-                System.out.println("Disposable PostgreSQL fixture verified: orders="+number(s,"SELECT count(*) FROM urbanwrk_demo.orders"));
+                assertEquals(1,number(s,"SELECT count(*) FROM urbanwrk_demo.locations WHERE name='Hi-Tech City' AND id=900001"));
+                assertTrue(controller.toggle(partnerId,new PartnerDemoAdminController.ToggleRequest(true)).enabled());
+                assertThrows(ResponseStatusException.class,()->controller.remove(partnerId,"Hi-Tech City"));
+                assertFalse(controller.toggle(partnerId,new PartnerDemoAdminController.ToggleRequest(false)).enabled());
+                assertEquals(generatedOrders,number(s,"SELECT count(*) FROM urbanwrk_demo.orders"));
+                // A transaction-local path never reads live business data while selected.
+                s.execute("SET LOCAL search_path TO urbanwrk_demo,pg_catalog");
+                assertEquals(generatedOrders,number(s,"SELECT count(*) FROM orders"));
+                s.execute("SET LOCAL search_path TO public");
+                assertEquals(publicOrders,number(s,"SELECT count(*) FROM orders"));
+                // Commit the disposable fixture so its temporary table is dropped.
+                c.commit();
+                assertFalse(controller.remove(partnerId,"Hi-Tech City").provisioned());
+                assertEquals(0,number(s,"SELECT count(*) FROM pg_namespace WHERE nspname='urbanwrk_demo'"));
+                c.commit();
+                assertTrue(controller.execute(partnerId).provisioned());
+                assertEquals(240,number(s,"SELECT count(*) FROM urbanwrk_demo.users WHERE role='CUSTOMER'"));
+                assertEquals(publicOrders,number(s,"SELECT count(*) FROM public.orders"));
+                assertEquals(publicLocations,number(s,"SELECT count(*) FROM public.locations"));
+                System.out.println("Disposable PostgreSQL fixture verified: orders="+generatedOrders+"; lifecycle and regeneration passed");
             } finally {
                 c.rollback();
             }
