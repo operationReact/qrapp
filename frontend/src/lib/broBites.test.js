@@ -18,3 +18,8 @@ test("inline facts are concise and reading time scales with length",()=>{
  for(const story of BRO_BITES){assert.ok(story.fact.length>60);assert.ok(story.fact.split(/\s+/).length<=35);assert.ok(readingTimeMs(story)>=10000&&readingTimeMs(story)<=30000);}
  assert.ok(readingTimeMs({category:"Test",fact:"word ".repeat(50)})>readingTimeMs({category:"Test",fact:"short fact"}));
 });
+
+test("curated editorial edition contains all seven surprising discoveries",()=>{
+ assert.deepEqual(BRO_BITES.map(s=>s.id),["harappa","samosa","pepper","chilli","haleem","flavour","puri"]);
+ for(const s of BRO_BITES){assert.ok(s.title.length>=10&&s.title.length<=55);assert.ok(s.image.startsWith("https://"));assert.notEqual(s.title,"Did you know?");}
+});

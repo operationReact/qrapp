@@ -182,11 +182,11 @@ export const Route = createFileRoute("/(auth)/login")({
             </header>
             <BroBites variant="login" />
             <section className="bb-access-actions" aria-label="Choose account type">
-              <h1 className="bb-access-actions-heading">Welcome to Bro &amp; Bro.</h1>
-              <p className="bb-access-intro">Your favourite meals. Right at your workplace.</p>
+              <h1 className="bb-access-actions-heading">Ready for a good meal?</h1>
+              <p className="bb-access-intro">Sign in to your food court.</p>
               <button type="button" onClick={() => choosePortal("customer")} className="bb-access-customer">
                 <UtensilsCrossed size={23} strokeWidth={1.8} aria-hidden="true" className="bb-access-primary-icon"/>
-                <span className="bb-access-customer-copy"><strong>Customer Login</strong><small>Sign in to explore and order</small></span>
+                <span className="bb-access-customer-copy"><strong>Customer Login</strong><small>Explore menus and order</small></span>
                 <span className="bb-access-arrow"><ArrowRight size={21} aria-hidden="true"/></span>
               </button>
               <h2 className="bb-access-section-title">Business access</h2>
