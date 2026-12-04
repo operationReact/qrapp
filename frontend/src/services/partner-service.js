@@ -20,3 +20,7 @@ export const createPartnerUser = (id, payload) => apiClient.post(`${path}/${id}/
 export const invitePartnerUser = (id, userId) => apiClient.post(`${path}/${id}/users/${userId}/invite`).then((response) => response.data);
 export const removePartnerUser = (id, userId) => apiClient.delete(`${path}/${id}/users/${userId}`);
 export const updatePartnerUser = (id, userId, payload) => apiClient.patch(`${path}/${id}/users/${userId}`, payload).then((response) => response.data);
+
+export const getHightechDemoStatus = (id) => apiClient.get(`${path}/${id}/hightech-demo`).then(r => r.data);
+export const setHightechDemoEnabled = (id, enabled) => apiClient.patch(`${path}/${id}/hightech-demo`, {enabled}).then(r => r.data);
+export const deleteHightechDemo = (id, confirmation) => apiClient.delete(`${path}/${id}/hightech-demo`, {params:{confirmation}}).then(r => r.data);
