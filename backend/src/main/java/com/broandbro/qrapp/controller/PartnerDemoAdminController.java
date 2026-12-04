@@ -9,6 +9,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.nio.charset.StandardCharsets;
+import java.io.IOException;
+import org.springframework.core.io.ClassPathResource;
 
 /** Owner-only lifecycle of the isolated UrbanWrk demo. No live business table is written. */
 @RestController
@@ -35,6 +38,31 @@ public class PartnerDemoAdminController {
         verifyPartner(partnerId);
         jdbc.execute("SELECT pg_advisory_xact_lock_shared(90261204)");
         return readStatus(partnerId);
+    }
+
+    /** Explicit user-initiated generation of one fixed fixture; no SQL supplied by the client. */
+    @PostMapping("/execute")
+    @Transactional(timeout = 60)
+    public DemoStatus execute(@PathVariable Long partnerId) {
+        verifyPartner(partnerId);
+        jdbc.execute("SELECT pg_advisory_xact_lock(90261204)");
+        DemoStatus current = readStatus(partnerId);
+        if (current.provisioned()) return current;
+        if (!Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM public.partner WHERE id=? AND partner_code=? AND status='ACTIVE')",
+                Boolean.class, partnerId, PARTNER_CODE))) throw conflict("partner_inactive");
+        if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM pg_namespace WHERE nspname='urbanwrk_demo')",Boolean.class)))
+            throw conflict("demo_schema_identity_mismatch");
+        String fixture;
+        try (var in = new ClassPathResource("demo/urbanwrk-hightech-city.sql").getInputStream()) {
+            fixture = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new IllegalStateException("Demo fixture unavailable",e);
+        }
+        jdbc.execute(fixture);
+        DemoStatus generated = readStatus(partnerId);
+        if (!generated.provisioned() || generated.enabled()) throw new IllegalStateException("Demo fixture validation failed");
+        return generated;
     }
 
     @PatchMapping
