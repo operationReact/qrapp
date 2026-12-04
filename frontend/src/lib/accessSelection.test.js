@@ -23,7 +23,7 @@ test("chooser uses optional interactive discovery and retains the original rollb
 test("customer action remains primary with brand red accents",()=>{
  const discoveryCss=readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8");
  assert.match(view,/bb-access-page bb-access-premium bb-access-discovery/);
- assert.match(discoveryCss,/\.bb-access-discovery \.bb-access-customer \{[^}]*background:#fff/);
- assert.match(discoveryCss,/\.bb-access-discovery \.bb-access-arrow \{[^}]*background:#e51d31/);
+ assert.match(discoveryCss,/\.bb-access-discovery \.bb-access-customer \{[^}]*background:#e51d31/);
+ assert.match(discoveryCss,/\.bb-bites-scene-shade \{[^}]*linear-gradient/);
  assert.match(premiumCss,/\.bb-access-premium \.bb-access-business \{[^}]*grid-template-columns: repeat\(2,minmax\(0,1fr\)\)/);
 });
