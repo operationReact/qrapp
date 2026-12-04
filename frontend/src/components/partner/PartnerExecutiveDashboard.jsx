@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, CalendarDays, TrendingUp, Users, Clock3, Wallet, Store, CircleAlert, CheckCircle2, ChevronRight, BarChart3, FileText } from "lucide-react";
 import { usePartner } from "@/context/PartnerContext";
 import { getPartnerAnalyticsOverview, getPartnerInsightsOverview, getPartnerFinanceSummary } from "@/services/partner-portal-service";
-import { businessToday, resolveRange, formatRangeLabel, REPORT_PRESETS } from "@/lib/partnerReports";
+import { businessToday, resolveRange, formatRangeLabel, REPORT_PRESETS, validateRange } from "@/lib/partnerReports";
 import { alignedTrend, previousRange, periodDays, strongestDay, peakHour, orderMix, finiteNumber, money, count, percent, signedPercent, axisMoney, dateLabel, hourLabel, changeTone, hourlyBuckets, employeeOpportunity, revenueBridge, signedMoney } from "@/lib/partnerExecutive";
 import { InsightFilter } from "@/components/partner/PartnerInsightsComponents";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, ComposedChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -65,18 +65,22 @@ function CompareRows({rows}){
  return <div className="bb-bi-compare">{rows.map((r,i)=><div key={r.label}><div className="bb-bi-rank-label"><span>{r.label}</span><strong>{money(r.amount)}</strong></div><div className="bb-bi-track"><i style={{width:(max?100*Math.max(0,Number(r.amount))/max:0)+"%",background:i===0?"#9e2541":"#94a3b8"}}/></div></div>)}</div>;
 }
 export function ExecutiveIntelligence(){
- const {analyticsLocationId,locations,analyticsPreset,setAnalyticsPreset}=usePartner();
- const range=resolveRange(analyticsPreset,businessToday());
+ const {analyticsLocationId,locations,analyticsPreset,setAnalyticsPreset,analyticsCustom,setAnalyticsCustom}=usePartner();
+ const today=businessToday(),range=resolveRange(analyticsPreset,today,analyticsCustom||resolveRange("last7",today));
+ const error=validateRange(range,today);
+ const selectPreset=value=>{if(value==="custom")setAnalyticsCustom(range);setAnalyticsPreset(value)};
  const locationId=analyticsLocationId||undefined,params={...range,locationId};
- const current=useQuery({queryKey:["bb-bi-current",locationId,range.startDate,range.endDate],queryFn:()=>getPartnerAnalyticsOverview(params),retry:false});
- const engagement=useQuery({queryKey:["bb-bi-engagement",locationId,range.startDate,range.endDate],queryFn:()=>getPartnerInsightsOverview(params),retry:false});
+ const current=useQuery({queryKey:["bb-bi-current",locationId,range.startDate,range.endDate],queryFn:()=>getPartnerAnalyticsOverview(params),enabled:!error,retry:false});
+ const engagement=useQuery({queryKey:["bb-bi-engagement",locationId,range.startDate,range.endDate],queryFn:()=>getPartnerInsightsOverview(params),enabled:!error,retry:false});
  const data=current.data,s=data?.summary,cmp=data?.comparison,emp=engagement.data?.summary;
  const bridge=revenueBridge(cmp),adoption=employeeOpportunity(emp),peak=peakHour(hourlyBuckets(data?.hourlyDistribution));
  const scope=locations.find(l=>String(l.locationId)===analyticsLocationId)?.locationName||"All authorized locations";
  const salesTitle=bridge?bridge.delta===0?"Sales unchanged":"Sales "+(bridge.delta>0?"up ":"down ")+money(Math.abs(bridge.delta)):"Sales comparison unavailable";
  const salesDetail=bridge?(bridge.volume<0&&bridge.spend<0?"Fewer orders and lower spend":bridge.volume>0&&bridge.spend>0?"More orders and higher spend":bridge.delta===0?"Volume and spend effects offset":"Main factor: "+(bridge.primary==="volume"?"order volume":"average spend")):"Open sales details";
  return <section className="bb-bi bb-mobile-home" aria-label="Business intelligence">
-   <div className="bb-mobile-title"><div><h1>Business overview</h1><p>{scope} · {formatRangeLabel(range)}</p></div><InsightFilter icon={CalendarDays} label="Date range" value={analyticsPreset} options={REPORT_PRESETS.filter(([key])=>key!=="custom")} onChange={setAnalyticsPreset}/></div>
+   <div className="bb-mobile-title"><div><h1>Business overview</h1><p>{scope} · {formatRangeLabel(range)}</p></div><InsightFilter icon={CalendarDays} label="Date range" value={analyticsPreset} options={REPORT_PRESETS} onChange={selectPreset}/></div>
+   {analyticsPreset==="custom"&&<div className="partner-custom-dates"><input type="date" aria-label="Start date" max={range.endDate} value={range.startDate} onChange={e=>setAnalyticsCustom({...range,startDate:e.target.value})}/><span>to</span><input type="date" aria-label="End date" min={range.startDate} max={today} value={range.endDate} onChange={e=>setAnalyticsCustom({...range,endDate:e.target.value})}/></div>}
+   {error&&<p role="alert">{error}</p>}
    {current.isError&&<div role="alert" className="bb-bi-notice">Sales unavailable. <button onClick={()=>current.refetch()}>Retry</button></div>}
    <section className="bb-home-summary" aria-label="Key business metrics">
      <Link to="/partner/performance" search={{section:"sales"}} className="bb-home-revenue"><span>Gross sales</span><div><strong>{money(s?.grossSales)}</strong><Change value={cmp?.salesChangePercent??null} label="vs prior"/></div></Link>
