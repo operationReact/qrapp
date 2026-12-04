@@ -37,3 +37,17 @@ test("unseen stories precede previously viewed stories without losing navigation
  assert.deepEqual(recordStory(all,first[0].id),[first[0].id]);
  assert.deepEqual(recordStory(["invalid",first[1].id,first[1].id],first[0].id),[first[1].id,first[0].id]);
 });
+
+import {readFileSync} from "node:fs";
+test("food discovery appears on login only, not on public location landing",()=>{
+ const landing=readFileSync(new URL("../components/home/LocationLandingPage.jsx",import.meta.url),"utf8");
+ const login=readFileSync(new URL("../routes/(auth)/login.jsx",import.meta.url),"utf8");
+ assert.doesNotMatch(landing,/BroBites/);
+ assert.match(landing,/loc-account-invitation/);
+ assert.match(landing,/<LocationCard/);
+ assert.match(login,/<BroBites variant="login"/);
+ assert.match(login,/Customer Login/);
+ assert.match(login,/Partner Login/);
+ assert.match(login,/Vendor Login/);
+ assert.match(login,/<small>\{description\}<\/small>/);
+});
