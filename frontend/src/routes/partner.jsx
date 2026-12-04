@@ -143,7 +143,7 @@ function PartnerShell() {
           />
           <div className="partner-header-actions">
             {(analyticsPage||operationalPage)&&<PartnerLocationSelector analytics={analyticsPage} />}
-            {(demoMode || demoAvailability.data?.available === true) && <button type="button" className="partner-location-control" onClick={()=>switchPartnerDemoMode(!demoMode)}>{demoMode?"Exit demo":"Hightech City demo"}</button>}
+            {(demoMode || demoAvailability.data?.available === true) && <button type="button" className="partner-location-control" onClick={()=>switchPartnerDemoMode(!demoMode)}>{demoMode?"Exit demo":"Hi-Tech City demo"}</button>}
             <NotificationBell />
             <span className="partner-status"><span />{partner.status}</span>
             <DropdownMenu>
@@ -169,7 +169,7 @@ function PartnerShell() {
         </header>
 
         <main className="partner-content">
-          {demoMode && <div role="status" style={{border:"1px solid #d9b76b",background:"#fff7e6",color:"#513b11",padding:"10px 14px",borderRadius:8,marginBottom:12,fontSize:13}}><strong>Hightech City · DEMO DATA</strong> — Synthetic revenue, orders and settlements. Read-only; no real payments or fulfilment. <button type="button" onClick={()=>switchPartnerDemoMode(false)} style={{textDecoration:"underline",marginLeft:8}}>Return to live workspace</button></div>}
+          {demoMode && <div role="status" style={{border:"1px solid #d9b76b",background:"#fff7e6",color:"#513b11",padding:"10px 14px",borderRadius:8,marginBottom:12,fontSize:13}}><strong>Hi-Tech City · DEMO DATA</strong> — Synthetic revenue, orders and settlements. Read-only; no real payments or fulfilment. <button type="button" onClick={()=>switchPartnerDemoMode(false)} style={{textDecoration:"underline",marginLeft:8}}>Return to live workspace</button></div>}
           <Outlet />
         </main>
       </div>

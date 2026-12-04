@@ -48,7 +48,7 @@ class PartnerDemoAdminControllerTest {
         when(jdbc.queryForList(METADATA, Boolean.class,"urbanwrk-hightech-v1",1L,CODE)).thenReturn(List.of(true));
         PartnerDemoAdminController controller = new PartnerDemoAdminController(jdbc,true);
         assertEquals(409,assertThrows(ResponseStatusException.class,
-                () -> controller.remove(1L,"Hightech City")).getStatusCode().value());
+                () -> controller.remove(1L,"Hi-Tech City")).getStatusCode().value());
         verify(jdbc,never()).execute(startsWith("DROP"));
     }
 }

@@ -1,4 +1,4 @@
-name: Hightech City disposable database validation
+name: Hi-Tech City disposable database validation
 on:
   pull_request:
     branches: [main]
