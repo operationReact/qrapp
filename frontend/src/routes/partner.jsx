@@ -82,7 +82,8 @@ function PartnerShell() {
   const { setUser } = useAuth();
   const portal = usePartner();
   const demoMode = isPartnerDemoMode();
-  const demoAvailability = useQuery({queryKey:["partner-demo-availability"], queryFn:getPartnerDemoAvailability, retry:false, enabled:!demoMode});
+  const demoAvailability = useQuery({queryKey:["partner-demo-availability"], queryFn:getPartnerDemoAvailability, retry:false, refetchInterval:15000, refetchOnWindowFocus:true});
+  useEffect(()=>{ if(demoMode && (demoAvailability.data?.available === false || demoAvailability.isError)) switchPartnerDemoMode(false); },[demoMode,demoAvailability.data?.available,demoAvailability.isError]);
   const [moreOpen, setMoreOpen] = useState(false);
   const partner = portal.portal?.partner;
   const page=pathname.replace(/\/+$/,"");
