@@ -107,7 +107,7 @@ public class PartnerDemoConfiguration {
                             }
                             em.createNativeQuery("SELECT set_config('search_path','urbanwrk_demo,pg_catalog',true)").getSingleResult();
                             // The same EntityManager transaction must be used by normal repositories.
-                            Object schema = em.createNativeQuery("SELECT current_schema()").getSingleResult();
+                            Object schema = em.createNativeQuery("SELECT CAST(current_schema() AS text)").getSingleResult();
                             if (!"urbanwrk_demo".equals(schema)) {
                                 throw new IllegalStateException("demo_schema_not_selected");
                             }
