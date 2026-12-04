@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - "scripts/demo/**"
+      - "backend/build.gradle"
       - "backend/src/main/java/com/broandbro/qrapp/config/PartnerDemoConfiguration.java"
       - "backend/src/main/java/com/broandbro/qrapp/controller/PartnerDemoAdminController.java"
       - "backend/src/test/java/com/broandbro/qrapp/**/*Demo*Test.java"
