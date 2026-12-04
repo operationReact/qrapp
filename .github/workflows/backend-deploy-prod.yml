@@ -42,6 +42,8 @@ on:
       - 'backend/src/test/java/com/broandbro/qrapp/service/AppleCustomerAuthServiceTest.java'
       - 'scripts/audit-prod-ssm.py'
       - 'scripts/deploy-backend-from-ssm.py'
+      - 'backend/build.gradle'
+      - 'scripts/demo/**'
       - 'backend/src/main/java/com/broandbro/qrapp/config/PartnerDemoConfiguration.java'
       - 'backend/src/main/java/com/broandbro/qrapp/controller/PartnerDemoAdminController.java'
       - 'backend/src/test/java/com/broandbro/qrapp/config/PartnerDemoConfigurationTest.java'
