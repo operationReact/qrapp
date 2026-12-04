@@ -7,6 +7,7 @@ export const BRO_BITES = [
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
     "id": "sadya",
+    "fact": "Kerala's Onam sadya can include as many as 28 dishes, served in a traditional order on a banana leaf.",
     "category": "Kerala · Festive tables",
     "title": "A feast on a single leaf.",
     "teaser": "Did you know an Onam sadya can include as many as 28 dishes?",
@@ -25,6 +26,7 @@ export const BRO_BITES = [
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
     "id": "modak",
+    "fact": "Steamed rice-flour modaks filled with coconut and jaggery are traditionally offered as prasad during Ganesh Chaturthi.",
     "category": "Maharashtra · Sacred traditions",
     "title": "A little parcel of devotion.",
     "teaser": "Did you know the traditional ukadiche modak is steamed, not fried?",
@@ -43,6 +45,7 @@ export const BRO_BITES = [
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
     "id": "dum",
+    "fact": "In traditional dum cooking, gentle heat and trapped steam help biryani rice absorb the fragrance of spices.",
     "category": "Hyderabad · Culinary heritage",
     "title": "The art of cooking slowly.",
     "teaser": "Did you know dum biryani owes its fragrance to traditional steam cooking?",
@@ -61,6 +64,7 @@ export const BRO_BITES = [
     "license": "CC BY-SA 3.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "id": "pongal",
+    "fact": "Pongal means spilling over. Rice is cooked until the pot overflows to celebrate the Tamil harvest.",
     "category": "Tamil Nadu · Harvest rituals",
     "title": "When a pot overflows.",
     "teaser": "Did you know the name Pongal means spilling over?",
@@ -79,6 +83,7 @@ export const BRO_BITES = [
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
     "id": "langar",
+    "fact": "The Sikh tradition of langar welcomes people of every background to share a community meal, expressing equality and service.",
     "category": "Punjab · Community traditions",
     "title": "A table where everyone belongs.",
     "teaser": "Did you know langar is a shared meal rooted in the Sikh tradition of service?",
@@ -97,6 +102,7 @@ export const BRO_BITES = [
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
     "id": "haleem",
+    "fact": "Hyderabad's Ramadan haleem is traditionally cooked for hours, blending wheat, meat, lentils and spices into a hearty dish.",
     "category": "Hyderabad · Ramadan traditions",
     "title": "A bowl worth waiting for.",
     "teaser": "Did you know Hyderabad's haleem is traditionally slow-cooked for hours?",
@@ -117,4 +123,10 @@ export function indiaDayIndex(date = new Date(), count = BRO_BITES.length) {
 }
 export function nextStory(index, direction, count = BRO_BITES.length) {
   return count > 0 ? ((index + direction) % count + count) % count : 0;
+}
+
+// Allow roughly 150 words/minute plus time to orient to the image.
+export function readingTimeMs(story) {
+  const words = [story.category, "Did you know?", story.fact].join(" ").trim().split(/\s+/).length;
+  return Math.max(10000, Math.min(30000, 3000 + words * 400));
 }
