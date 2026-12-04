@@ -1,0 +1,65 @@
+/* Bro Bites is an optional editorial reader, not an authentication step. */
+.bb-bites { color:#18181b; min-width:0; font-family:inherit; }
+.bb-bites--landing { margin:22px 0 12px; }
+.bb-bites-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+.bb-bites-heading h2 { margin:0; font-size:25px; font-weight:800; letter-spacing:-.055em; line-height:1; }
+.bb-bites-heading h2 span,.bb-bites-red { color:#e51d31; }
+.bb-bites-heading p { margin:4px 0 0; font-size:11px; color:#62626b; }
+.bb-bites-edition { color:#62626b; font-size:9px; font-weight:650; letter-spacing:.1em; text-align:right; }
+.bb-bites-preview { display:grid; grid-template-columns:minmax(0,42%) minmax(0,1fr); border-radius:16px; overflow:hidden; background:#202024; color:#fff; min-height:154px; animation:bb-bites-enter .28s ease both; touch-action:pan-y; }
+.bb-bites-photo { position:relative; overflow:hidden; min-width:0; background:#29292d; min-height:130px; }
+.bb-bites-photo img { display:block; width:100%; height:100%; position:absolute; inset:0; object-fit:cover; animation:bb-bites-photo .5s ease both; }
+.bb-bites-photo-fallback { display:flex; flex-direction:column; gap:8px; align-items:center; justify-content:center; position:absolute; inset:0; color:#fff; font-size:11px; text-align:center; }
+.bb-bites-credit { position:absolute; bottom:0; left:0; right:0; background:#141417de; padding:4px 6px; font-size:9px; color:#f4f4f5; line-height:1.3; overflow-wrap:anywhere; }
+.bb-bites-credit a { color:inherit; text-decoration:underline; }
+.bb-bites-preview-copy { padding:12px; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:6px; }
+.bb-bites-kicker { color:#ff9ca5; font-size:10px; letter-spacing:.065em; text-transform:uppercase; font-weight:650; margin:0; }
+.bb-bites-preview h3 { margin:0; color:#fff; font-size:clamp(17px,4.6vw,23px); line-height:1.2; font-weight:700; letter-spacing:-.025em; }
+.bb-bites-open { display:flex; align-items:center; gap:5px; min-height:44px; color:#fff; background:transparent; border:0; padding:0; font:inherit; font-size:12px; font-weight:650; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
+.bb-bites-nav { display:flex; align-items:center; gap:5px; }
+.bb-bites button { cursor:pointer; }
+.bb-bites-nav > button { display:grid; place-items:center; height:44px; width:44px; border:0; background:transparent; color:#3f3f46; }
+.bb-bites-progress { display:flex; flex:1; gap:4px; }
+.bb-bites-progress button { flex:1; min-height:44px; padding:0; border:0; background:none; display:flex; align-items:center; }
+.bb-bites-progress button span { width:100%; height:3px; border-radius:9px; background:#dddde0; }
+.bb-bites-progress button[aria-current=true] span { background:#e51d31; }
+.bb-bites-count { font-size:11px; color:#62626b; font-variant-numeric:tabular-nums; }
+.bb-bites-reader { margin:auto; padding:0; border:1px solid #45454d; border-radius:20px; width:min(calc(100% - 24px),480px); max-width:100%; max-height:calc(100dvh - 24px); overflow:auto; color:#fff; background:#18181b; box-shadow:0 20px 70px #0006; overscroll-behavior:contain; }
+.bb-bites-reader::backdrop { background:#18181bb3; backdrop-filter:blur(5px); }
+.bb-bites-reader-inner { touch-action:pan-y; }
+.bb-bites-reader-top { display:flex; align-items:center; padding:7px 12px; position:sticky; top:0; z-index:2; background:#18181b; }
+.bb-bites-reader-top > span { flex:1; font-size:22px; font-weight:800; letter-spacing:-.045em; }
+.bb-bites-reader-top button { display:grid; place-items:center; background:none; color:#fff; border:0; width:44px; height:44px; }
+.bb-bites-reader-story { animation:bb-bites-enter .28s ease both; }
+.bb-bites-reader .bb-bites-photo { height:clamp(132px,29dvh,260px); }
+.bb-bites-reader-copy { padding:18px; display:grid; gap:11px; }
+.bb-bites-reader-copy h2 { margin:0; color:#fff; font-size:clamp(24px,6vw,32px); font-weight:750; line-height:1.15; letter-spacing:-.035em; }
+.bb-bites-reader-copy p:not(.bb-bites-kicker) { margin:0; font-size:14px; color:#e4e4e7; line-height:1.5; }
+.bb-bites-option,.bb-bites-reveal { display:flex; align-items:center; justify-content:space-between; gap:8px; text-align:left; padding:10px 12px; min-height:44px; border:1px solid #52525b; border-radius:10px; background:#252529; color:#fff; font:inherit; font-size:14px; }
+.bb-bites-reveal { background:transparent; color:#ff9ca5; border-color:transparent; }
+.bb-bites-answer { display:grid; gap:9px; border-left:3px solid #ff2438; padding-left:12px; animation:bb-bites-enter .25s ease both; }
+.bb-bites-answer strong { display:flex; align-items:center; gap:6px; color:#ff9ca5; font-size:16px; }
+.bb-bites-answer a { color:#ff9ca5; text-decoration:underline; font-size:12px; overflow-wrap:anywhere; }
+.bb-bites-reader-bottom { display:flex; justify-content:space-between; align-items:center; gap:6px; padding:8px 12px 12px; border-top:1px solid #39393f; }
+.bb-bites-reader-bottom button { display:flex; align-items:center; gap:4px; background:transparent; color:#fff; min-height:44px; border:0; font:inherit; font-size:13px; }
+.bb-bites-reader-bottom button:last-child { background:#e51d31; border-radius:9px; padding:0 10px; font-weight:650; }
+.bb-bites button:focus-visible,.bb-bites a:focus-visible { outline:2px solid #ff8590; outline-offset:2px; }
+.bb-access-premium.bb-access-discovery .bb-access-shell { gap:12px; }
+.bb-access-discovery .bb-access-customer { background:#fff; color:#18181b; border:1px solid #dedee2; box-shadow:none; min-height:70px; }
+.bb-access-discovery .bb-access-customer-icon { background:#fff0f2; color:#e51d31; }
+.bb-access-discovery .bb-access-customer-copy strong { color:#18181b; font-size:18px; }
+.bb-access-discovery .bb-access-customer-copy small { color:#62626b; }
+.bb-access-discovery .bb-access-arrow { background:#e51d31; border-radius:50%; width:36px; height:36px; color:#fff; }
+.bb-access-discovery .bb-access-customer:hover { background:#fff6f7; border-color:#ffbdc5; box-shadow:none; }
+.bb-access-discovery .bb-access-actions-heading { font-size:17px; font-weight:700; margin:0 0 1px; color:#18181b; letter-spacing:-.025em; }
+.bb-access-discovery .bb-access-business-row { min-height:94px; }
+@keyframes bb-bites-enter { from {opacity:0;transform:translateY(5px)} to {opacity:1;transform:translateY(0)} }
+@keyframes bb-bites-photo { from {opacity:.6;transform:scale(1.025)} to {opacity:1;transform:scale(1)} }
+@media(min-width:900px) {
+ .bb-access-premium.bb-access-discovery .bb-access-shell { gap:18px 36px; }
+ .bb-bites--login .bb-bites-preview { min-height:220px; }
+ .bb-bites--login .bb-bites-preview-copy { padding:18px; }
+ .bb-bites--landing { max-width:640px; margin-inline:auto; }
+ .bb-bites--landing .bb-bites-preview { min-height:180px; }
+}
+@media(prefers-reduced-motion:reduce) { .bb-bites *, .bb-bites-reader-story { animation:none!important; transition:none!important; } }
