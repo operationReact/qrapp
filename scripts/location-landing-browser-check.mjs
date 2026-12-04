@@ -29,6 +29,13 @@ try {
    const cards=page.locator(".loc-card");
    await cards.last().waitFor();
    assert.equal(await cards.count(),3);
+   assert.equal(await page.locator(".loc-card--featured").count(),1);
+   assert.equal(await page.locator(".loc-card--featured .loc-card-action").innerText(),"Browse menu");
+   assert.equal(await page.locator(".loc-feature").count(),4);
+   await page.getByRole("heading",{name:"Good food. Less effort."}).waitFor();
+   await page.locator(".loc-account-invitation").getByRole("link",{name:"Create account"}).waitFor();
+   assert.equal(await page.locator(".loc-account-invitation").getByRole("link",{name:"Create account"}).getAttribute("href"),"/register");
+   assert.equal(await page.locator(".loc-account-invitation").getByRole("link",{name:"Sign in"}).getAttribute("href"),"/login");
    const photo=page.getByRole("button",{name:"Explore Mindspace"}).locator(".loc-media img");
    await photo.waitFor();
    await photo.evaluate(img=>img.decode());
@@ -60,6 +67,7 @@ try {
    await page.getByRole("button",{name:"Explore Meenakshi Towers"}).waitFor({state:"hidden"});
    await page.getByRole("button",{name:"Explore Mindspace"}).waitFor();
    assert.equal(await cards.count(),1);
+   assert.equal(await page.locator(".loc-card--featured").count(),0);
    await page.getByRole("button",{name:"Clear search"}).click();
    await page.getByRole("button",{name:"Explore Meenakshi Towers"}).waitFor();
    await page.getByRole("button",{name:"Recently visited"}).click();
@@ -76,6 +84,10 @@ try {
     await footer.getByRole("button",{name:"Legal & Safety"}).click();
     await footer.getByRole("link",{name:"FSSAI Information",exact:true}).waitFor();
    }
+   await page.locator(".loc-section").screenshot({path:out+"/"+width+"x"+height+"-lower.png",animations:"disabled"});
+   await page.getByRole("button",{name:"Explore Meenakshi Towers"}).click();
+   await page.locator(".loc-landing-editorial").waitFor({state:"hidden"});
+   await page.waitForFunction(()=>String(JSON.parse(localStorage.getItem("active-location")||"null")?.id)==="1");
    console.log("Verified landing at "+width+"x"+height);
   } finally {await context.close();}
  }
