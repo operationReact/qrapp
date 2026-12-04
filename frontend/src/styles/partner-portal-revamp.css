@@ -248,3 +248,40 @@
 .bb-partner-v2 .partner-ranking-row{grid-template-columns:20px minmax(0,1fr) auto}.bb-partner-v2 .partner-ranking-row>span{grid-column:2}.bb-partner-v2 .partner-ranking-row>b:last-child{grid-column:3;grid-row:1}
 .bb-partner-v2 .partner-vendor-row{grid-template-columns:minmax(0,1fr) auto}.bb-partner-v2 .partner-vendor-row>strong{grid-column:2;grid-row:1}
 }
+
+/* Growth experience: restrained premium earnings surface and clear impact. */
+.bb-growth-home{gap:10px;max-width:720px}
+.bb-growth-home .bb-mobile-title h1{font-size:23px;color:#24352f}
+.bb-growth-earnings{position:relative;display:grid;gap:5px;overflow:hidden;isolation:isolate;background:linear-gradient(125deg,#122e29,#254b3e);color:#fff;border-radius:16px;padding:15px 16px 11px;text-decoration:none;box-shadow:0 5px 16px #183b3025}
+.bb-growth-earnings:before{content:"";position:absolute;z-index:-1;width:230px;height:230px;border:1px solid #a8c7b420;border-radius:50%;top:-138px;right:-68px;box-shadow:0 0 0 24px #a8c7b40a,0 0 0 50px #a8c7b409;pointer-events:none}
+.bb-growth-earnings-top{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#d3e5da;font-size:11px;font-weight:600}
+.bb-growth-earnings-top span{display:flex;align-items:center;gap:4px}
+.bb-growth-earnings>strong{font-size:clamp(30px,6vw,44px);letter-spacing:-.045em;line-height:1.2;font-weight:750;font-variant-numeric:tabular-nums;color:white}
+.bb-growth-earnings>small{font-size:11px;color:#c5d9ce}
+.bb-growth-history{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-top:1px solid #ffffff29;padding-top:9px;margin-top:5px}
+.bb-growth-history>div{display:grid;gap:2px;min-width:0}
+.bb-growth-history>div+div{border-left:1px solid #ffffff29;padding-left:12px}
+.bb-growth-history span,.bb-growth-history small{font-size:10px;color:#c9dbd1}
+.bb-growth-history b{font-size:17px;line-height:1.2;font-weight:700;color:#fff}
+.bb-growth-scope{font-size:9px;color:#d1e0d6;margin-top:3px}
+.bb-growth-section-title{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.bb-growth-section-title h2{font-size:17px;font-weight:750;color:#263a33;margin:0;letter-spacing:-.02em}
+.bb-growth-section-title p{font-size:10px;color:#657487;margin:3px 0 0}
+.bb-growth-section-title .partner-analytics-filter{width:auto;font-size:11px;min-height:32px;padding:4px 8px;white-space:nowrap}
+.bb-growth-impact-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.bb-growth-impact{display:grid;justify-items:center;text-align:center;gap:2px;color:#263a33;text-decoration:none;background:#fff;border:1px solid #e0e7e3;border-radius:13px;padding:6px 5px 9px;min-width:0}
+.bb-growth-impact svg{width:91px;height:84px}
+.bb-growth-impact b{font-weight:700;font-size:12px}.bb-growth-impact small{font-size:10px;color:#657487;line-height:1.25}
+.bb-growth-opportunity,.bb-growth-sales{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #e3e7e0;border-radius:12px;background:#fff;color:#24352f;text-decoration:none}
+.bb-growth-opportunity{background:#f5f6eb;border-color:#e5e7d3}
+.bb-growth-opportunity>div,.bb-growth-sales>div{flex:1;min-width:0;display:grid;gap:2px}
+.bb-growth-opportunity small,.bb-growth-sales small{font-size:10px;font-weight:700;color:#647369}
+.bb-growth-opportunity b{font-size:16px;line-height:1.2}.bb-growth-opportunity p{font-size:11px;line-height:1.3;margin:0;color:#657062}
+.bb-growth-light{display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:#e7ead6;color:#667342;flex:none}
+.bb-growth-sales b{font-size:20px;font-weight:750;letter-spacing:-.025em;line-height:1.2}
+.bb-growth-sales>div>span{font-size:10px;color:#657487}.bb-growth-sales>svg,.bb-growth-opportunity>svg{color:#7a8b80;flex:none}
+.bb-business-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;border-bottom:1px solid #e0e5e4}
+.bb-business-switch a{padding:9px 2px;font-size:12px;font-weight:650;text-align:center;color:#64736d;text-decoration:none;border-bottom:2px solid transparent}
+.bb-business-switch a.is-active{color:#9e2541;border-color:#9e2541}
+.bb-business-tools{display:grid;gap:6px}.bb-business-tools a{padding:9px;font-size:12px;color:#334155;background:#f5f7f6;border-radius:7px;text-decoration:none}
+@media(max-width:800px){.bb-growth-home{gap:7px}.bb-growth-home .bb-mobile-title h1{font-size:20px}.bb-growth-earnings{padding:12px 13px 9px;border-radius:13px}.bb-growth-earnings>strong{font-size:32px}.bb-growth-history b{font-size:16px}.bb-growth-impact svg{width:80px;height:74px}.bb-growth-impact{padding:5px 4px 8px}.bb-growth-opportunity,.bb-growth-sales{padding:8px 10px}.bb-growth-section-title h2{font-size:16px}}
