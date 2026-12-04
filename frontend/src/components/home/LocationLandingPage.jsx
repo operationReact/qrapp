@@ -12,7 +12,6 @@ import {
   RefreshCw,
   Search,
   Store,
-  Building2,
   UserRound,
   X,
 } from "lucide-react";
@@ -223,7 +222,7 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
   const displayName = user?.name || user?.fullName || user?.username || user?.phone || "Account";
 
   return (
-    <main className="loc-landing loc-landing-masthead loc-landing-editorial loc-landing-closing">
+    <main className="loc-landing loc-landing-masthead loc-landing-editorial loc-landing-closing loc-landing-simple">
       <header className="loc-header">
         <div className="loc-container loc-header-inner">
           <Link to="/" className="loc-brand">
@@ -419,7 +418,7 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
                 key={location.id}
                 location={location}
                 distanceKm={distanceKm}
-                featured={index === 0 && rows.length > 1 && !query}
+                highlight={index === 0 && !query ? (filter === "nearby" && distanceKm != null ? "Nearest" : filter === "recent" ? "Last visited" : null) : null}
                 onSelect={handleSelect}
               />
             ))}
@@ -446,24 +445,17 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
           </div>
         )}
 
-        <section className="loc-experience" aria-labelledby="loc-experience-title">
-          <div className="loc-experience-heading">
-            <p>THE BRO &amp; BRO EXPERIENCE</p>
-            <h2 id="loc-experience-title">Good food. Less effort.</h2>
-          </div>
-          <ul className="loc-features" aria-label="Why Bro & Bro">
-            <li className="loc-feature"><span className="loc-feature-icon"><ConciergeBell size={19} strokeWidth={1.8} aria-hidden="true"/></span><div><p className="loc-feature-title">More to choose from</p><p className="loc-feature-text">Multiple cuisines</p></div></li>
-            <li className="loc-feature"><span className="loc-feature-icon"><Building2 size={19} strokeWidth={1.8} aria-hidden="true"/></span><div><p className="loc-feature-title">Closer to you</p><p className="loc-feature-text">At your workplace</p></div></li>
-            <li className="loc-feature"><span className="loc-feature-icon"><Leaf size={19} strokeWidth={1.8} aria-hidden="true"/></span><div><p className="loc-feature-title">Freshly prepared</p><p className="loc-feature-text">Hygienic daily meals</p></div></li>
-            <li className="loc-feature"><span className="loc-feature-icon"><Clock3 size={19} strokeWidth={1.8} aria-hidden="true"/></span><div><p className="loc-feature-title">Your way to order</p><p className="loc-feature-text">Dine-in, takeaway &amp; delivery</p></div></li>
-          </ul>
-        </section>
+        <ul className="loc-promise" aria-label="The Bro & Bro promise">
+          <li><ConciergeBell size={17} strokeWidth={1.8} aria-hidden="true"/><span>Variety</span></li>
+          <li><Leaf size={17} strokeWidth={1.8} aria-hidden="true"/><span>Freshness</span></li>
+          <li><Clock3 size={17} strokeWidth={1.8} aria-hidden="true"/><span>Convenience</span></li>
+        </ul>
         {!socialIdentity && !user?.token && (
           <aside className="loc-account-invitation" aria-label="Create or access your account">
-            <strong className="loc-account-title">New here?</strong>
+            <p className="loc-account-title">Your next favourite meal awaits.</p>
             <div className="loc-account-actions">
-              <Link to="/login" className="loc-account-signin">Sign in</Link>
-              <Link to="/register" className="loc-account-register">Create account <ArrowRight size={15} aria-hidden="true"/></Link>
+              <Link to="/register" className="loc-account-register">Create an account <ArrowRight size={16} aria-hidden="true"/></Link>
+              <p className="loc-account-existing">Already registered? <Link to="/login" className="loc-account-signin">Sign in</Link></p>
             </div>
           </aside>
         )}
@@ -472,7 +464,7 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
   );
 }
 
-function LocationCard({ location, distanceKm, featured, onSelect }) {
+function LocationCard({ location, distanceKm, highlight, onSelect }) {
   const image = locationImage(location);
   const addressLines = locationAddressLines(location);
   const name = location.name || location.title || "Food court";
@@ -486,7 +478,7 @@ function LocationCard({ location, distanceKm, featured, onSelect }) {
 
   return (
     <article
-      className={`loc-card${featured ? " loc-card--featured" : ""}`}
+      className={`loc-card${highlight ? " loc-card--recommended" : ""}`}
       role="button"
       tabIndex={0}
       onClick={() => onSelect(location)}
@@ -508,7 +500,7 @@ function LocationCard({ location, distanceKm, featured, onSelect }) {
             </p>
           </div>
         )}
-        <span className="loc-card-action">{featured ? "Browse menu" : "View menu"}</span>
+        <span className="loc-card-action">Explore menu{highlight && <span className="loc-card-context"> · {highlight}</span>}</span>
       </div>
       <span className="loc-card-arrow" aria-hidden="true"><ArrowRight size={18} strokeWidth={1.8} /></span>
     </article>
