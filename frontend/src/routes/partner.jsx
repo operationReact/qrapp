@@ -170,7 +170,7 @@ function PartnerShell() {
         </header>
 
         <main className="partner-content">
-          {demoMode && <div role="status" className="bb-bi-demo-notice"><span className="bb-bi-demo-dot"/><strong>Hi-Tech City · Demo</strong><span>Synthetic data · Read-only</span></div>
+          {demoMode && <div role="status" className="bb-bi-demo-notice"><span className="bb-bi-demo-dot"/><strong>Hi-Tech City · Demo</strong><span>Synthetic data · Read-only</span></div>}
           <Outlet />
         </main>
       </div>
