@@ -34,9 +34,11 @@ BEGIN
     END LOOP;
     CREATE TABLE urbanwrk_demo.demo_metadata (
         dataset_key text PRIMARY KEY, partner_id bigint NOT NULL, partner_code text NOT NULL,
-        location_id bigint NOT NULL, from_date date NOT NULL, seeded_at timestamptz NOT NULL
+        location_id bigint NOT NULL, from_date date NOT NULL, seeded_at timestamptz NOT NULL,
+        enabled boolean NOT NULL DEFAULT false, updated_at timestamptz NOT NULL DEFAULT now()
     );
-    INSERT INTO urbanwrk_demo.demo_metadata VALUES ('urbanwrk-hightech-v1',v_partner_id,v_partner_code,v_location_id,v_start,now());
+    INSERT INTO urbanwrk_demo.demo_metadata(dataset_key,partner_id,partner_code,location_id,from_date,seeded_at)
+    VALUES ('urbanwrk-hightech-v1',v_partner_id,v_partner_code,v_location_id,v_start,now());
     INSERT INTO urbanwrk_demo.partner
         (id,partner_code,legal_name,display_name,status,primary_contact_name,primary_contact_email,primary_contact_phone,
          business_type,country,gst_registered,logo_url,created_at,updated_at,created_by,updated_by,version)
