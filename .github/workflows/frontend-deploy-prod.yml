@@ -39,6 +39,8 @@ on:
       - "frontend/src/components/partner/**"
       - "frontend/src/context/PartnerContext.jsx"
       - "frontend/src/routes/__root.jsx"
+      - "frontend/src/lib/roles.js"
+      - "frontend/src/lib/roles.test.js"
       - "frontend/src/styles/partner-portal-revamp.css"
       - "frontend/src/services/partner-service.js"
       - "frontend/src/lib/partnerBranding.js"
@@ -118,7 +120,7 @@ jobs:
 
       - name: Test location map helpers
         working-directory: frontend
-        run: node --test src/lib/locationMap.test.js src/lib/partnerBranding.test.js src/lib/partnerReports.test.js src/lib/partnerExecutive.test.js src/lib/partnerMobileNavigation.test.js src/lib/partnerFinance.test.js src/lib/partnerNotifications.test.js src/lib/partnerShellLogoStructure.test.js src/lib/portalLoginErrors.test.js src/lib/authRegistrationFlow.test.js src/lib/progressiveOnboarding.test.js src/lib/accessSelection.test.js src/lib/broBites.test.js
+        run: node --test src/lib/roles.test.js src/lib/locationMap.test.js src/lib/partnerBranding.test.js src/lib/partnerReports.test.js src/lib/partnerExecutive.test.js src/lib/partnerMobileNavigation.test.js src/lib/partnerFinance.test.js src/lib/partnerNotifications.test.js src/lib/partnerShellLogoStructure.test.js src/lib/portalLoginErrors.test.js src/lib/authRegistrationFlow.test.js src/lib/progressiveOnboarding.test.js src/lib/accessSelection.test.js src/lib/broBites.test.js
 
       - name: Build Vite app
         working-directory: frontend
