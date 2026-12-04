@@ -56,10 +56,10 @@ export default function BroBites({ variant="login" }) {
         <StoryPhoto story={story} eager={variant==="login"}/>
         <div className="bb-bites-scene-shade" aria-hidden="true"/>
         <div className="bb-bites-inline-copy">
-          <p className="bb-bites-edition"><span aria-hidden="true"/> INDIA, ONE BITE AT A TIME</p>
+          
           <div className="bb-bites-preview-copy">
-            <p className="bb-bites-kicker">{story.category}</p>
-            <h2 className="bb-bites-display">Did you know?</h2>
+            <p className="bb-bites-kicker">BRO BITES <span aria-hidden="true">·</span> {story.category}</p>
+            <h2 className="bb-bites-display">{story.title}</h2>
             <p className="bb-bites-inline-fact">{story.fact}</p>
           </div>
         </div>
@@ -68,11 +68,11 @@ export default function BroBites({ variant="login" }) {
         <button type="button" aria-label={playing?"Pause food stories":"Play food stories"} onClick={()=>setPlaying(v=>!v)}>{playing?<Pause size={17}/>:<Play size={17}/>}</button>
         <div className="bb-bites-progress" aria-hidden="true"><span key={story.id+":"+rotating} className={rotating?"is-running":""} style={{"--bb-reading-time":duration+"ms"}}/></div>
         <button type="button" aria-label="Previous food story" onClick={()=>move(-1)}><ChevronLeft size={20}/></button>
-        <span className="bb-bites-count">{String(index+1).padStart(2,"0")} / {String(BRO_BITES.length).padStart(2,"0")}</span>
+        <span className="bb-bites-count" aria-live="off">{String(index+1).padStart(2,"0")} / {String(BRO_BITES.length).padStart(2,"0")}</span>
         <button type="button" aria-label="Next food story" onClick={()=>move(1)}><ChevronRight size={20}/></button>
       </div>
     </div>
-    <div className="bb-bites-meta"><span>Bro Bites · Indian food stories</span><details className="bb-bites-credits" open={credits} onToggle={e=>setCredits(e.currentTarget.open)}>
+    <div className="bb-bites-meta"><span>India, one bite at a time</span><details className="bb-bites-credits" open={credits} onToggle={e=>setCredits(e.currentTarget.open)}>
       <summary><Info size={13} aria-hidden="true"/> Sources & credits</summary>
       <div className="bb-bites-credits-body">
         <span>Photo: <a href={story.photoPage} target="_blank" rel="noreferrer">{story.photoAuthor}</a> · <a href={story.licenseUrl} target="_blank" rel="noreferrer">{story.license}</a> · cropped display.</span>
