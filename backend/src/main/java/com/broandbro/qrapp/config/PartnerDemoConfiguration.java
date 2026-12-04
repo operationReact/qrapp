@@ -80,13 +80,17 @@ public class PartnerDemoConfiguration {
                             """).setParameter("code", PARTNER_CODE).setParameter("phone",auth.getName()).getSingleResult();
                         boolean ready = false;
                         if (count.longValue() == 1L) {
+                            // Coordinate with owner enable/disable/removal; lock is released at transaction end.
+                            em.createNativeQuery("SELECT CAST(pg_advisory_xact_lock_shared(90261204) AS text)").getSingleResult();
+                        }
+                        if (count.longValue() == 1L) {
                             Object relation = em.createNativeQuery("SELECT CAST(to_regclass('urbanwrk_demo.demo_metadata') AS text)").getSingleResult();
                             if (relation != null) {
                                 Number seeded = (Number) em.createNativeQuery("""
                                     SELECT COUNT(*) FROM urbanwrk_demo.demo_metadata d
                                     JOIN urbanwrk_demo.users u ON u.phone=:phone
                                     JOIN urbanwrk_demo.partner_user pu ON pu.user_id=u.id AND pu.partner_id=d.partner_id
-                                    WHERE d.dataset_key=:dataset AND d.partner_code=:code AND pu.active=true AND u.active=true
+                                    WHERE d.dataset_key=:dataset AND d.partner_code=:code AND d.enabled=true AND pu.active=true AND u.active=true
                                     """).setParameter("phone",auth.getName()).setParameter("dataset",DATASET)
                                         .setParameter("code",PARTNER_CODE).getSingleResult();
                                 ready = seeded.longValue() == 1L;
