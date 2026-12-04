@@ -119,8 +119,8 @@ function PartnerShell() {
           <span className="partner-sidebar-brand-label">Partner workspace</span>
         </div>
         <div className="partner-sidebar-scroll">
-          <SidebarGroup label="Workspace" items={primaryNavigation} active={active} />
-          <SidebarGroup label="Finance" items={financeNavigation} active={active} />
+          <SidebarGroup label="Business" items={primaryNavigation} active={active} />
+          <SidebarGroup label="Earnings" items={financeNavigation} active={active} />
           <SidebarGroup label="Operations" items={operationsNavigation} active={active} />
           <SidebarGroup
             label="Account"
@@ -176,37 +176,26 @@ function PartnerShell() {
       </div>
 
       <nav className="partner-mobile-nav" aria-label="Partner navigation">
-        <MobileNavLink to="/partner" label="Home" icon={LayoutDashboard} active={active("/partner")} />
-        <MobileNavLink to="/partner/performance" label="Analytics" icon={BarChart3} active={active("/partner/performance")} />
-        <MobileNavLink to="/partner/finance" label="Finance" icon={Wallet} active={active("/partner/finance",true)} />
+        <MobileNavLink to="/partner" label="Home" icon={LayoutDashboard} active={!moreOpen && active("/partner")} />
+        <MobileNavLink to="/partner/performance" label="Business" icon={BarChart3} active={!moreOpen && ["/partner/performance","/partner/insights","/partner/reports","/partner/orders","/partner/menu","/partner/feedback"].includes(page)} />
+        <MobileNavLink to="/partner/finance" label="Earnings" icon={Wallet} active={!moreOpen && active("/partner/finance",true)} />
         <button
           type="button"
-          className={`partner-mobile-nav-item ${moreOpen || !["/partner","/partner/performance"].includes(page) && !active("/partner/finance",true) ? "is-active" : ""}`}
+          className={`partner-mobile-nav-item ${moreOpen || ["/partner/profile","/partner/locations","/partner/users","/partner/notifications"].some(path=>active(path,true)) ? "is-active" : ""}`}
           onClick={() => setMoreOpen((value) => !value)}
           aria-expanded={moreOpen}
         >
-          {moreOpen ? <X className="size-5" /> : <MoreHorizontal className="size-5" />}
-          <span>More</span>
+          {moreOpen ? <X className="size-5" /> : <UserRound className="size-5" />}
+          <span>Account</span>
         </button>
       </nav>
 
       {moreOpen && (
         <div className="partner-mobile-more">
-          <div className="partner-mobile-more-head"><span>Workspace</span><button type="button" onClick={() => setMoreOpen(false)} aria-label="Close menu"><X className="size-4" /></button></div>
-          <div className="bb-more-group"><h3>Business</h3><div>
-          <MobileMoreLink to="/partner/reports" label="Reports" icon={FileBarChart} onClick={()=>setMoreOpen(false)}/>
-          <MobileMoreLink to="/partner/insights" label="Employees" icon={Users} onClick={()=>setMoreOpen(false)}/>
-          <MobileMoreLink to="/partner/finance/settlements" label="Settlements" icon={Wallet} onClick={()=>setMoreOpen(false)}/>
-          <MobileMoreLink to="/partner/finance/agreements" label="Agreements" icon={ScrollText} onClick={()=>setMoreOpen(false)}/>
-          </div></div>
-          <div className="bb-more-group"><h3>Operations</h3><div>
-          <MobileMoreLink to="/partner/orders" label="Orders" icon={ClipboardList} onClick={()=>setMoreOpen(false)}/>
-          <MobileMoreLink to="/partner/menu" label="Menu" icon={MenuIcon} onClick={()=>setMoreOpen(false)}/>
+          <div className="partner-mobile-more-head"><span>Account</span><button type="button" onClick={() => setMoreOpen(false)} aria-label="Close menu"><X className="size-4" /></button></div>
+          <div className="bb-more-group"><div>
           <MobileMoreLink to="/partner/locations" label="Locations" icon={MapPin} onClick={()=>setMoreOpen(false)}/>
           <MobileMoreLink to="/partner/users" label="Users" icon={Users} onClick={()=>setMoreOpen(false)}/>
-          <MobileMoreLink to="/partner/feedback" label="Feedback" icon={ClipboardList} onClick={()=>setMoreOpen(false)}/>
-          </div></div>
-          <div className="bb-more-group"><h3>Account</h3><div>
           <MobileMoreLink to="/partner/notifications" label="Notifications" icon={Bell} onClick={()=>setMoreOpen(false)}/>
           <MobileMoreLink to="/partner/profile" label="Profile" icon={UserRound} onClick={()=>setMoreOpen(false)}/>
           <button type="button" className="partner-mobile-more-link partner-mobile-more-logout" onClick={logout}><LogOut className="size-4"/><span>Log out</span></button>

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { CircleAlert, ChevronRight, FileText } from "lucide-react";
@@ -37,7 +37,7 @@ function PartnerReports() {
         <div><h1>Reports</h1></div>
         <div className="partner-rpt-heading-actions"><ExecutivePdfButton exports={exports} disabled={Boolean(rangeError) || catalog.isLoading || catalog.isError} /></div>
       </div>
-      <ReportFilters preset={preset} setPreset={setPreset} custom={custom} setCustom={setCustom} today={today} range={range} error={rangeError} />
+      <nav className="bb-business-switch" aria-label="Business destinations"><Link to="/partner/performance" search={{section:"sales"}} className="">Performance</Link><Link to="/partner/insights" search={{section:"adoption"}} className="">Employees</Link><Link to="/partner/reports" className="is-active">Reports</Link></nav><ReportFilters preset={preset} setPreset={setPreset} custom={custom} setCustom={setCustom} today={today} range={range} error={rangeError} />
       {catalog.isLoading ? <InsightLoading /> : catalog.isError ? (
         <div className="partner-inline-error partner-rpt-error" role="alert">
           <p><CircleAlert className="size-4 shrink-0" />{reportErrorMessage(catalog.error, "Reports are temporarily unavailable. Please retry.")}</p>
