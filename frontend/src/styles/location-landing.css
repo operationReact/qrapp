@@ -1603,3 +1603,31 @@ body:has(.loc-landing) .loc-landing-footer-mobile footer section[aria-label="Foo
 @media(max-width:350px) { .loc-account-register { flex: 1 0 100%; } }
 @media(min-width:768px) { .loc-landing-editorial .loc-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .loc-landing-editorial .loc-card--featured { grid-column: 1/-1; } .loc-landing-editorial .loc-features { grid-template-columns: repeat(4,minmax(0,1fr)); } }
 @media(min-width:1024px) { .loc-landing-editorial .loc-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } .loc-landing-editorial .loc-card--featured { grid-column: auto; } }
+
+
+/* A quieter closing section. All company, support and compliance links remain. */
+body:has(.loc-landing-editorial) :is(.loc-landing-footer-mobile,.loc-landing-footer-desktop) footer {
+  background: #f1f1f3; border-top: 1px solid #e1e1e5; backdrop-filter: none;
+}
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer > div { padding: 16px 16px 12px; }
+body:has(.loc-landing-editorial) .loc-footer-brand > div { align-items: center; }
+body:has(.loc-landing-editorial) .loc-footer-brand img { width: 30px; height: 30px; border-radius: 0; }
+body:has(.loc-landing-editorial) .loc-footer-brand h2 { font-size: 14px; font-weight: 650; line-height: 1.2; }
+body:has(.loc-landing-editorial) .loc-footer-brand-sub { font-size: 10px; line-height: 1.3; }
+body:has(.loc-landing-editorial) .loc-footer-description { font-size: 11px; line-height: 1.45; color: #62626b; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Contact information"] { border-color: #dedee2; margin-top: 9px; padding-block: 4px; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Contact information"] > p { margin: 3px 0 0; font-size: 10px; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Contact information"] > div { grid-template-columns: minmax(0,1fr); gap: 0; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a { min-height: 44px; font-size: 12px; color: #52525b; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer nav { margin-top: 2px; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer nav button { min-height: 44px; font-size: 12px; color: #222329; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer nav > div { border-color: #dedee2; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Food safety trust information"] { align-items: center; gap: 8px; background: #fff; border-color: #e1e1e5; padding: 9px; margin-top: 9px; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Food safety trust information"] a { display: inline-flex; align-items: center; min-height: 44px; color: #bc1427; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer > div > div:last-child { margin-top: 12px; border-color: #dedee2; }
+body:has(.loc-landing-editorial) .loc-landing-footer-desktop footer > div { padding-block: 22px; }
+body:has(.loc-landing-editorial) .loc-landing-footer-desktop footer > div > div:first-child { gap: 20px; }
+@media(min-width:390px) and (max-width:767px) {
+  body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Contact information"] > div { grid-template-columns: minmax(0,1fr) auto; column-gap: 10px; }
+  body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a:first-child { grid-column: 1/-1; }
+}
