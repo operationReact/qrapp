@@ -61,7 +61,7 @@ public class PartnerDemoAdminController {
     @Transactional
     public DemoStatus remove(@PathVariable Long partnerId, @RequestParam String confirmation) {
         verifyPartner(partnerId);
-        if (!"Hightech City".equals(confirmation)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"demo_confirmation_required");
+        if (!"Hi-Tech City".equals(confirmation)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"demo_confirmation_required");
         jdbc.execute("SELECT pg_advisory_xact_lock(90261204)");
         DemoStatus current = readStatus(partnerId);
         if (!current.provisioned()) return current;
@@ -81,7 +81,7 @@ public class PartnerDemoAdminController {
             jdbc.execute("DROP TABLE urbanwrk_demo.\"" + table + "\" RESTRICT");
         }
         jdbc.execute("DROP SCHEMA urbanwrk_demo RESTRICT");
-        return new DemoStatus(false,false,featureEnabled,"Hightech City");
+        return new DemoStatus(false,false,featureEnabled,"Hi-Tech City");
     }
 
     private void verifyPartner(Long id) {
@@ -95,13 +95,13 @@ public class PartnerDemoAdminController {
     private DemoStatus readStatus(Long partnerId) {
         String relation = jdbc.queryForObject(
                 "SELECT CAST(to_regclass('urbanwrk_demo.demo_metadata') AS text)",String.class);
-        if (relation == null) return new DemoStatus(false,false,featureEnabled,"Hightech City");
+        if (relation == null) return new DemoStatus(false,false,featureEnabled,"Hi-Tech City");
         List<Boolean> flags = jdbc.queryForList("""
             SELECT enabled FROM urbanwrk_demo.demo_metadata
             WHERE dataset_key=? AND partner_id=? AND partner_code=? AND location_id=900001
             """,Boolean.class,DATASET,partnerId,PARTNER_CODE);
         if (flags.size()!=1) throw conflict("demo_identity_mismatch");
-        return new DemoStatus(true,Boolean.TRUE.equals(flags.get(0)),featureEnabled,"Hightech City");
+        return new DemoStatus(true,Boolean.TRUE.equals(flags.get(0)),featureEnabled,"Hi-Tech City");
     }
 
     private static ResponseStatusException conflict(String code) {
