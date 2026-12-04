@@ -47,7 +47,7 @@ BEGIN
     FROM public.partner WHERE id=v_partner_id;
     INSERT INTO urbanwrk_demo.locations
         (id,code,name,address,city,state_ut,country,is_active,created_at,code_manually_edited)
-    VALUES (v_location_id,'DEMO_HIGHTECH_CITY','Hightech City','Synthetic demonstration location — not a real food court',
+    VALUES (v_location_id,'DEMO_HIGHTECH_CITY','Hi-Tech City','Synthetic demonstration location — not a real food court',
             'Hyderabad','Telangana','India',true,now(),true);
     INSERT INTO urbanwrk_demo.partner_location
         (id,partner_id,location_id,relationship_type,status,effective_from,created_at,updated_at,created_by,updated_by)
@@ -228,7 +228,7 @@ BEGIN
         (id,settlement_id,partner_id,order_id,order_number,location_id,location_code,location_name,completed_at,agreement_id,
          commission_basis,rate_percent,gross_amount,discount_amount,tax_amount,grand_total,refund_amount,refund_net_amount,
          net_amount,eligible,exclusion_reason,basis_amount,commission_amount,created_at)
-    SELECT o.id,s.id,v_partner_id,o.id,o.order_number,v_location_id,'DEMO_HIGHTECH_CITY','Hightech City',o.completed_at,1,
+    SELECT o.id,s.id,v_partner_id,o.id,o.order_number,v_location_id,'DEMO_HIGHTECH_CITY','Hi-Tech City',o.completed_at,1,
            'ELIGIBLE_SALES',5,o.subtotal,o.coupon_discount,o.tax,o.grand_total,0,0,o.grand_total-o.tax,NOT o.pre_order,
            CASE WHEN o.pre_order THEN 'PRE_ORDER' END,CASE WHEN o.pre_order THEN 0 ELSE o.grand_total-o.tax END,
            CASE WHEN o.pre_order THEN 0 ELSE round((o.grand_total-o.tax)*.05,2) END,now()
