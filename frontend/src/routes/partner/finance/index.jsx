@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { Disclosure } from "@/components/partner/PartnerCompactNavigation";
+import { isPartnerDemoMode } from "@/lib/partnerDemoMode";
 import { ArrowRight, Banknote, CheckCircle2, Clock3, FileText, Percent, Scale, TrendingUp, Undo2 } from "lucide-react";
 import {
   FinanceEmpty,
@@ -65,12 +67,12 @@ function FinanceOverview() {
       <FinanceHeading
         eyebrow="Finance"
         title="Revenue & commission"
-        description="Track sales, commission and monthly settlements for your partner account. All amounts are in INR."
-        actions={<GenerateSettlementButton defaultPeriod={period} />}
+        description="Commission and settlements · INR"
+        actions={isPartnerDemoMode()?null:<GenerateSettlementButton defaultPeriod={period} />}
       />
       <FinanceTabs />
 
-      <AgreementBanner agreement={agreement.data} loading={agreement.isLoading} missing={agreementMissing} error={agreement.isError && !agreementMissing} />
+      <Disclosure title="Current agreement"><AgreementBanner agreement={agreement.data} loading={agreement.isLoading} missing={agreementMissing} error={agreement.isError && !agreementMissing} /></Disclosure>
 
       <div className="partner-fin-toolbar">
         <div>
@@ -86,16 +88,6 @@ function FinanceOverview() {
       )}
 
       <section className="partner-fin-kpi-grid" aria-label="Finance metrics">
-        <FinanceKpiCard label="Gross Sales" value={previewValue("grossSales")} detail={previewData ? `${formatCount(previewData.orderCount)} orders` : "Before discounts"} icon={TrendingUp} tone="red" />
-        <FinanceKpiCard label="Eligible Sales" value={previewValue("eligibleSales")} detail={previewData ? `${formatCount(previewData.eligibleOrderCount)} eligible orders` : "Commissionable sales"} icon={Banknote} tone="blue" />
-        <FinanceKpiCard
-          label="Refunds"
-          value={previewData&&!previewData.refundDataAvailable?"—":previewValue("refundTotal")}
-          detail={previewData && !previewData.refundDataAvailable ? "Refund source unavailable" : "Deducted from eligible sales"}
-          badge={previewData && !previewData.refundDataAvailable ? "Unavailable" : undefined}
-          icon={Undo2}
-          tone="gold"
-        />
         <FinanceKpiCard label="Commission" value={previewValue("commissionAmount")} detail={previewData ? `On ${formatInr(previewData.commissionBasisTotal)} basis` : "Per agreement"} icon={Percent} tone="red" />
         <FinanceKpiCard
           label="Net Settlement"
@@ -108,23 +100,35 @@ function FinanceOverview() {
         <FinanceKpiCard label="Paid" value={summaryValue("totalPaid")} detail={paid ? `${formatCount(paid.count)} paid settlements` : "All-time payouts"} icon={CheckCircle2} tone="green" />
       </section>
 
+      <Disclosure title="Sales and refund breakdown"><div className="partner-fin-kpi-grid">        <FinanceKpiCard label="Gross Sales" value={previewValue("grossSales")} detail={previewData ? `${formatCount(previewData.orderCount)} orders` : "Before discounts"} icon={TrendingUp} tone="red" />
+        <FinanceKpiCard label="Eligible Sales" value={previewValue("eligibleSales")} detail={previewData ? `${formatCount(previewData.eligibleOrderCount)} eligible orders` : "Commissionable sales"} icon={Banknote} tone="blue" />
+        <FinanceKpiCard
+          label="Refunds"
+          value={previewData&&!previewData.refundDataAvailable?"—":previewValue("refundTotal")}
+          detail={previewData && !previewData.refundDataAvailable ? "Refund source unavailable" : "Deducted from eligible sales"}
+          badge={previewData && !previewData.refundDataAvailable ? "Unavailable" : undefined}
+          icon={Undo2}
+          tone="gold"
+        />
+</div>
       <div className="partner-fin-notices">
         <TaxNotice note={summary.data?.taxNote || previewData?.taxNote} treatment={agreement.data?.taxTreatment} />
         {previewData && <RefundNotice available={previewData.refundDataAvailable} />}
       </div>
 
+      </Disclosure>
       {summary.data?.byStatus?.length > 0 && (
-        <section className="partner-section-card" aria-label="Settlements by status">
+        <Disclosure title="Settlement status breakdown"><section className="partner-section-card" aria-label="Settlements by status">
           <div className="partner-section-header"><div><p className="partner-eyebrow">Pipeline</p><h2>Settlements by status</h2></div></div>
           <ul className="partner-fin-status-list">
             {summary.data.byStatus.map((item) => (
               <li key={item.status}><StatusBadge status={item.status} /><span>{formatCount(item.count)} {item.count === 1 ? "settlement" : "settlements"}</span><strong>{formatInr(item.netPayable)}</strong></li>
             ))}
           </ul>
-        </section>
+        </section></Disclosure>
       )}
 
-      <section className="partner-fin-block" aria-label="Recent settlements">
+      <Disclosure title="Recent settlements"><section className="partner-fin-block" aria-label="Recent settlements">
         <div className="partner-section-header">
           <div><p className="partner-eyebrow">Settlements</p><h2>Recent settlements</h2></div>
           <Link to="/partner/finance/settlements" className="partner-section-action">View all<ArrowRight className="size-3" /></Link>
@@ -133,7 +137,7 @@ function FinanceOverview() {
           : recent.isError ? <FinanceError message="Settlements are temporarily unavailable." onRetry={() => recent.refetch()} />
             : rows.length ? <SettlementsList rows={rows.slice(0, 5)} />
               : <FinanceEmpty icon={FileText} title="No settlements yet" description="Settlements are generated monthly from completed orders once a commission agreement is in effect." />}
-      </section>
+      </section></Disclosure>
     </section>
   );
 }
