@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isPartnerDemoMode } from "@/lib/partnerDemoMode";
 import { usePartner } from "@/context/PartnerContext";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -86,7 +87,8 @@ export function useReportExports(filters) {
     setBusy(key);
     try {
       const response = await request();
-      downloadBlob(response.data, responseFilename(response, fallbackName), mimeType);
+      const filename = responseFilename(response, fallbackName);
+      downloadBlob(response.data, isPartnerDemoMode() ? `DEMO-${filename}` : filename, mimeType);
       toast.success("Download started");
     } catch (error) {
       toast.error(reportErrorMessage(error, "The export could not be downloaded. Please try again."));

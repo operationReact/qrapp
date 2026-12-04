@@ -27,7 +27,7 @@ import { isPartnerDemoMode, switchPartnerDemoMode } from "@/lib/partnerDemoMode"
 import { getPartnerDemoAvailability } from "@/services/partner-portal-service";
 import { PartnerRouteGuard } from "@/components/PartnerRouteGuard";
 import { NotificationBell } from "@/components/partner/PartnerNotificationBell";
-import { ExecutiveOverview } from "@/components/partner/PartnerReportsComponents";
+import { ExecutiveIntelligence } from "@/components/partner/PartnerExecutiveDashboard";
 import { PartnerProvider, usePartner } from "@/context/PartnerContext";
 import { useAuth } from "@/context/AuthContext";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -143,8 +143,8 @@ function PartnerShell() {
             logo={getPartnerLogo(partner)}
           />
           <div className="partner-header-actions">
-            {(analyticsPage||operationalPage)&&<PartnerLocationSelector analytics={analyticsPage} />}
-            {(demoMode || demoAvailability.data?.available === true) && <button type="button" className="partner-location-control" onClick={()=>switchPartnerDemoMode(!demoMode)}>{demoMode?"Exit demo":"Hi-Tech City demo"}</button>}
+            <div className="bb-bi-scope">{(analyticsPage||operationalPage)&&<PartnerLocationSelector analytics={analyticsPage} />}
+            {(demoMode || demoAvailability.data?.available === true) && <DropdownMenu><DropdownMenuTrigger asChild><button type="button" className="bb-bi-workspace-switch" aria-label="Switch live or demo workspace"><span className={demoMode?"bb-bi-demo-dot":"bb-bi-live-dot"}/>{demoMode?"Demo":"Live"}<ChevronDown size={13}/></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="bb-partner-popup"><DropdownMenuItem disabled={!demoMode} onClick={()=>switchPartnerDemoMode(false)}>Live workspace</DropdownMenuItem><DropdownMenuItem disabled={demoMode||demoAvailability.data?.available!==true} onClick={()=>switchPartnerDemoMode(true)}>Hi-Tech City demo</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}</div>
             <NotificationBell />
             <span className="partner-status"><span />{partner.status}</span>
             <DropdownMenu>
@@ -170,7 +170,7 @@ function PartnerShell() {
         </header>
 
         <main className="partner-content">
-          {demoMode && <div role="status" style={{border:"1px solid #d9b76b",background:"#fff7e6",color:"#513b11",padding:"10px 14px",borderRadius:8,marginBottom:12,fontSize:13}}><strong>Hi-Tech City · DEMO DATA</strong> — Synthetic revenue, orders and settlements. Read-only; no real payments or fulfilment. <button type="button" onClick={()=>switchPartnerDemoMode(false)} style={{textDecoration:"underline",marginLeft:8}}>Return to live workspace</button></div>}
+          {demoMode && <div role="status" className="bb-bi-demo-notice"><span className="bb-bi-demo-dot"/><strong>Hi-Tech City · Demo</strong><span>Synthetic data · Read-only</span></div>}
           <Outlet />
         </main>
       </div>
@@ -282,22 +282,22 @@ export function PartnerDashboard({ dashboard }) {
   const greeting = usePartnerGreeting();
   const metrics = [
     { label: "Locations", value: dashboard.activeLocations, detail: "Active locations", icon: MapPin, tone: "red" },
-    { label: "Users", value: dashboard.activeUsers, detail: "Active users", icon: Users, tone: "gold" },
+    { label: "Partner users", value: dashboard.activeUsers, detail: "Active partner accounts", icon: Users, tone: "gold" },
     { label: "Primary", value: dashboard.primaryLocations, detail: "Primary location", icon: Building2, tone: "blue" },
     { label: "Status", value: dashboard.partner.status === "ACTIVE" ? "Active" : "Inactive", detail: "Partner status", icon: ShieldCheck, tone: "green" },
   ];
   return (
     <div className="partner-dashboard">
-      <section className="partner-page-intro">
+      <section className="partner-page-intro bb-bi-intro">
         <div>
-          <p className="partner-eyebrow">Workspace overview</p>
+          <p className="partner-eyebrow">Partner intelligence</p>
           <h1>{greeting}, {getPartnerDisplayName(partner)}</h1>
-          <p>Sales, orders and workplace engagement.</p>
+          <p>Workplace food service · Business insights</p>
         </div>
-        <span className="partner-date-note">Live workspace snapshot</span>
+        <span className="partner-date-note">Business workspace</span>
       </section>
       <section className="partner-dashboard-grid">
-        <ExecutiveOverview />
+        <ExecutiveIntelligence />
         <section className="partner-section-card bb-partner-workspace-summary"><SectionHeader eyebrow="Account" title="Workspace summary"/><div className="partner-metric-grid" aria-label="Partner metrics">{metrics.map(metric=><PartnerMetricCard key={metric.label} {...metric}/>)}</div></section>
         <section className="partner-section-card">
           <SectionHeader eyebrow="Your footprint" title="Locations" action={{ to: "/partner/locations", label: "View all" }} />
