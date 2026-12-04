@@ -49,3 +49,33 @@ export function orderMix(rows=[]){
 export function changeTone(value){
   return finiteNumber(value)==null||Number(value)===0?"neutral":Number(value)>0?"positive":"negative";
 }
+
+/** Normalize legacy weekday/hour responses as well as the corrected hour-only API. */
+export function hourlyBuckets(rows=[]){
+  const buckets=new Map();
+  for(const row of rows){
+    const h=finiteNumber(row.hour),n=finiteNumber(row.orders);
+    if(h==null||!Number.isInteger(h)||h<0||h>23||n==null||n<0)continue;
+    const b=buckets.get(h)||{hour:h,orders:0,sales:0};
+    b.orders+=n;b.sales+=finiteNumber(row.sales)??0;buckets.set(h,b);
+  }
+  const total=[...buckets.values()].reduce((sum,b)=>sum+b.orders,0);
+  return [...buckets.values()].sort((a,b)=>a.hour-b.hour).map(b=>({...b,sharePercent:total>0?100*b.orders/total:null}));
+}
+export function employeeOpportunity(emp){
+  const active=finiteNumber(emp?.activeEmployees),ordering=finiteNumber(emp?.orderingEmployees);
+  if(active==null||ordering==null||active<0||ordering<0||ordering>active)return null;
+  return {active,ordering,notOrdering:active-ordering,adoption:active>0?100*ordering/active:null};
+}
+/** Exact revenue bridge where gross sales and orders are comparable. Never infer external causes. */
+export function revenueBridge(cmp){
+  const currentSales=finiteNumber(cmp?.currentSales),previousSales=finiteNumber(cmp?.previousSales),
+    currentOrders=finiteNumber(cmp?.currentOrders),previousOrders=finiteNumber(cmp?.previousOrders);
+  if([currentSales,previousSales,currentOrders,previousOrders].some(v=>v==null||v<0)||!currentOrders||!previousOrders)return null;
+  const previousAov=previousSales/previousOrders,currentAov=currentSales/currentOrders;
+  const volume=(currentOrders-previousOrders)*previousAov,spend=currentOrders*(currentAov-previousAov);
+  const delta=currentSales-previousSales;
+  return {currentSales,previousSales,currentOrders,previousOrders,delta,volume,spend,
+    primary:Math.abs(volume)>=Math.abs(spend)?"volume":"spend"};
+}
+export function signedMoney(value){return finiteNumber(value)==null?"—":(Number(value)>0?"+":Number(value)<0?"−":"")+money(Math.abs(Number(value)));}
