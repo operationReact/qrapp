@@ -165,7 +165,7 @@ export const Route = createFileRoute("/(auth)/login")({
 
     if (!selectedPortal) {
       const businessOptions = [
-        { portal: "partner", title: "Partner Login", description: "Sales & reports", Icon: Building2 },
+        { portal: "partner", title: "Partner Login", description: "Manage your workplace", Icon: Building2 },
         { portal: "vendor", title: "Vendor Login", description: "Invoices and payments", Icon: Truck },
       ];
       return (
@@ -178,8 +178,8 @@ export const Route = createFileRoute("/(auth)/login")({
             </header>
             <BroBites variant="login" />
             <section className="bb-access-actions" aria-label="Choose account type">
-              <h1 className="bb-access-actions-heading">Ready for a good meal?</h1>
-              <p className="bb-access-intro">Sign in to your food court.</p>
+              <div className="bb-access-welcome"><h1 className="bb-access-actions-heading">Good food. Great days.</h1>
+              <p className="bb-access-intro">Your workplace food experience starts here.</p></div>
               <button type="button" onClick={() => choosePortal("customer")} className="bb-access-customer">
                 <UtensilsCrossed size={23} strokeWidth={1.8} aria-hidden="true" className="bb-access-primary-icon"/>
                 <span className="bb-access-customer-copy"><strong>Customer Login</strong><small>Explore menus and order</small></span>
@@ -187,10 +187,10 @@ export const Route = createFileRoute("/(auth)/login")({
               </button>
               <h2 className="bb-access-section-title">Business access</h2>
               <div className="bb-access-business">
-                {businessOptions.map(({ portal, title, Icon }) => (
+                {businessOptions.map(({ portal, title, description, Icon }) => (
                   <button key={portal} type="button" onClick={() => choosePortal(portal)} className="bb-access-business-row">
-                    <Icon size={19} strokeWidth={1.7} aria-hidden="true" className="bb-access-business-inline-icon"/>
-                    <span className="bb-access-business-copy"><strong>{title}</strong></span><ArrowUpRight size={15} aria-hidden="true" className="bb-access-business-arrow"/>
+                    <span className="bb-access-business-top"><Icon size={22} strokeWidth={1.7} aria-hidden="true" className="bb-access-business-inline-icon"/><ArrowUpRight size={16} aria-hidden="true" className="bb-access-business-arrow"/></span>
+                    <span className="bb-access-business-copy"><strong>{title}</strong><small>{description}</small></span>
                   </button>
                 ))}
               </div>
