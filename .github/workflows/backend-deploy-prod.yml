@@ -43,6 +43,7 @@ on:
       - 'scripts/audit-prod-ssm.py'
       - 'scripts/deploy-backend-from-ssm.py'
       - 'backend/build.gradle'
+      - 'backend/src/main/resources/application-prod.yml'
       - 'scripts/demo/**'
       - 'backend/src/main/java/com/broandbro/qrapp/config/PartnerDemoConfiguration.java'
       - 'backend/src/main/java/com/broandbro/qrapp/controller/PartnerDemoAdminController.java'
