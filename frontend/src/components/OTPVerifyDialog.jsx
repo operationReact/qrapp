@@ -28,8 +28,6 @@ export default function OTPVerifyDialog({
   contactLabel = "mobile number",
   passwordRecovery = false,
   onCreateAccount,
-  passwordRecovery = false,
-  onCreateAccount,
 }) {
   const [otp, setOtp] = useState("");
   const [countdown, setCountdown] = useState(RESEND_COUNTDOWN);
@@ -170,11 +168,6 @@ export default function OTPVerifyDialog({
           <p className="font-semibold text-foreground">Didn't receive a code?</p>
           <p className="mt-1 text-muted-foreground">Check your WhatsApp number. If you don't have a Bro &amp; Bro account yet, you can create one below.</p>
           {onCreateAccount && <Button type="button" variant="link" className="mt-1 h-auto p-0" onClick={onCreateAccount}>Create an account</Button>}
-        </div>}
-        {passwordRecovery && <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700" role="note">
-          <p className="font-semibold">Not receiving a code?</p>
-          <p className="mt-1 leading-relaxed">Check your WhatsApp number. If you haven't registered with Bro &amp; Bro yet, create an account to get started.</p>
-          <Button type="button" variant="link" className="mt-1 h-auto p-0 font-semibold" disabled={isVerifying || isResending} onClick={onCreateAccount}>Create an account</Button>
         </div>}
         <DialogFooter className="auth-otp-footer">
           <Button variant="ghost" onClick={handleBack} disabled={isVerifying} type="button" className="auth-otp-edit">
