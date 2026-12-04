@@ -26,7 +26,7 @@ export const Route = createFileRoute("/(auth)/forget-password")({
         setError(null);
         setIsOtpDialogOpen(true);
       },
-      onError: (err) => setError(extractApiError(err, "We couldn’t send a code. Please try again.")),
+      onError: (err) => setError(err?.response?.status === 429 ? "Please wait a little before requesting another code." : "We couldn’t process your request. Check your number and try again."),
     });
 
     const forgotPasswordMutation = useMutation({
@@ -155,6 +155,8 @@ export const Route = createFileRoute("/(auth)/forget-password")({
             if (!next) setIsOtpDialogOpen(false);
           }}
           phone={phone}
+          passwordRecovery
+          onCreateAccount={() => { setIsOtpDialogOpen(false); navigate({ to: "/register" }); }}
           verifyOtp={verifyPasswordResetOTP}
           onVerified={(data) => {
             setResetAuthorization(data.resetAuthorization);

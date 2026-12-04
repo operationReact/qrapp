@@ -26,6 +26,8 @@ export default function OTPVerifyDialog({
   onResend,
   verifyOtp,
   contactLabel = "mobile number",
+  passwordRecovery = false,
+  onCreateAccount,
 }) {
   const [otp, setOtp] = useState("");
   const [countdown, setCountdown] = useState(RESEND_COUNTDOWN);
@@ -76,6 +78,12 @@ export default function OTPVerifyDialog({
     const code = error?.response?.data;
     if (code === "invalid_phone_number") return "Enter a valid " + contactLabel + ".";
     if (code === "phone_taken") return "This " + contactLabel + " is already registered.";
+    if (passwordRecovery) {
+      const status = error?.response?.status;
+      if (status === 429) return "Please wait a little before requesting another code.";
+      if (status === 400 && verifyMutation.isError) return "That code is incorrect or has expired. Check your number or request a new code.";
+      return fallback;
+    }
     return extractApiError(error, fallback);
   }
 
@@ -108,7 +116,7 @@ export default function OTPVerifyDialog({
             <span className="auth-otp-eyebrow">SECURE VERIFICATION</span>
             <DialogTitle className="auth-otp-title">Verify your number</DialogTitle>
             <DialogDescription className="auth-otp-description">
-              Enter the 6-digit code sent to your {contactLabel}
+              {passwordRecovery ? "If an account is registered with this number, you’ll receive a 6-digit code on WhatsApp." : <>Enter the 6-digit code sent to your {contactLabel}</>}
               <strong>{destination}</strong>
             </DialogDescription>
           </div>
@@ -156,6 +164,11 @@ export default function OTPVerifyDialog({
           </Field>
         </FieldGroup>
 
+        {passwordRecovery && <div className="auth-recovery-help rounded-xl border border-border bg-muted/40 p-3 text-sm" role="note">
+          <p className="font-semibold text-foreground">Didn't receive a code?</p>
+          <p className="mt-1 text-muted-foreground">Check your WhatsApp number. If you don't have a Bro &amp; Bro account yet, you can create one below.</p>
+          {onCreateAccount && <Button type="button" variant="link" className="mt-1 h-auto p-0" onClick={onCreateAccount}>Create an account</Button>}
+        </div>}
         <DialogFooter className="auth-otp-footer">
           <Button variant="ghost" onClick={handleBack} disabled={isVerifying} type="button" className="auth-otp-edit">
             <PencilSimpleLineIcon size={16} aria-hidden="true" />
