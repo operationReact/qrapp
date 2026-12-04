@@ -1,11 +1,9 @@
+import BroBites from "@/components/home/BroBites";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
-  ConciergeBell,
-  Clock3,
-  Leaf,
   LogOut,
   MapPin,
   Navigation,
@@ -445,11 +443,7 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
           </div>
         )}
 
-        <ul className="loc-promise" aria-label="The Bro & Bro promise">
-          <li><ConciergeBell size={17} strokeWidth={1.8} aria-hidden="true"/><span>Variety</span></li>
-          <li><Leaf size={17} strokeWidth={1.8} aria-hidden="true"/><span>Freshness</span></li>
-          <li><Clock3 size={17} strokeWidth={1.8} aria-hidden="true"/><span>Convenience</span></li>
-        </ul>
+        <BroBites variant="landing" />
         {!socialIdentity && !user?.token && (
           <aside className="loc-account-invitation" aria-label="Create or access your account">
             <p className="loc-account-title">Your next favourite meal awaits.</p>
