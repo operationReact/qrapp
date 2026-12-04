@@ -181,3 +181,8 @@
  .bb-bites .bb-bites-inline-fact { font-size:15px; }
  .bb-access-premium.bb-access-discovery .bb-access-actions-heading { font-size:30px; }
 }
+
+.bb-bites .bb-bites-photo { min-height:0; }
+.bb-bites .bb-bites-preview-copy { animation:bb-editorial-fade .35s ease both; }
+@keyframes bb-editorial-fade { from {opacity:0;transform:translateY(3px)} to {opacity:1;transform:translateY(0)} }
+@media(prefers-reduced-motion:reduce) { .bb-bites .bb-bites-preview-copy { animation:none; } }
