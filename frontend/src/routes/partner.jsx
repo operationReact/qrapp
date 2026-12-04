@@ -276,39 +276,8 @@ function PartnerLocationSelector({analytics}) {
   return <DropdownMenu><DropdownMenuTrigger asChild><button type="button" className="partner-location-control" aria-label="Select operating location"><MapPin className="size-4"/><span>{label}</span><ChevronDown className="size-4"/></button></DropdownMenuTrigger><DropdownMenuContent align="end" className="bb-partner-popup w-[min(18rem,calc(100vw-1rem))]">{analytics&&<DropdownMenuItem onClick={()=>choose("")}>All authorized locations</DropdownMenuItem>}{locations.map(l=><DropdownMenuItem key={l.locationId} onClick={()=>choose(String(l.locationId))}><span>{l.locationName}</span>{String(l.locationId)===value&&<span aria-hidden="true">✓</span>}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>;
 }
 
-export function PartnerDashboard({ dashboard }) {
-  const { portal, locations } = usePartner();
-  const partner = portal.partner;
-  const greeting = usePartnerGreeting();
-  const metrics = [
-    { label: "Locations", value: dashboard.activeLocations, detail: "Active locations", icon: MapPin, tone: "red" },
-    { label: "Partner users", value: dashboard.activeUsers, detail: "Active partner accounts", icon: Users, tone: "gold" },
-    { label: "Primary", value: dashboard.primaryLocations, detail: "Primary location", icon: Building2, tone: "blue" },
-    { label: "Status", value: dashboard.partner.status === "ACTIVE" ? "Active" : "Inactive", detail: "Partner status", icon: ShieldCheck, tone: "green" },
-  ];
-  return (
-    <div className="partner-dashboard">
-      <section className="partner-page-intro bb-bi-intro">
-        <div>
-          <p className="partner-eyebrow">Partner intelligence</p>
-          <h1>{greeting}, {getPartnerDisplayName(partner)}</h1>
-          <p>Workplace food service · Business insights</p>
-        </div>
-        <span className="partner-date-note">Business workspace</span>
-      </section>
-      <section className="partner-dashboard-grid">
-        <ExecutiveIntelligence />
-        <section className="partner-section-card bb-partner-workspace-summary"><SectionHeader eyebrow="Account" title="Workspace summary"/><div className="partner-metric-grid" aria-label="Partner metrics">{metrics.map(metric=><PartnerMetricCard key={metric.label} {...metric}/>)}</div></section>
-        <section className="partner-section-card">
-          <SectionHeader eyebrow="Your footprint" title="Locations" action={{ to: "/partner/locations", label: "View all" }} />
-          <div className="partner-location-list">
-            {locations.slice(0, 3).map((location) => <PartnerLocationCard key={location.id} location={location} />)}
-            {!locations.length && <PartnerEmptyState icon={MapPin} title="No locations assigned" description="Assigned locations will appear here." compact />}
-          </div>
-        </section>
-      </section>
-    </div>
-  );
+export function PartnerDashboard() {
+  return <div className="partner-dashboard"><section className="partner-dashboard-grid"><ExecutiveIntelligence /></section></div>;
 }
 
 function usePartnerGreeting() {

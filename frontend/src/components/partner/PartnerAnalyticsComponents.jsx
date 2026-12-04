@@ -1,3 +1,4 @@
+import { hourlyBuckets } from "@/lib/partnerExecutive";
 import { AlertTriangle, BarChart3, ChevronDown, RefreshCw } from "lucide-react";
 import {
   Area,
@@ -56,7 +57,7 @@ export function PartnerVendorPerformance({ vendors }) {
 
 export function PartnerPeakHours({ hourlyDistribution }) {
   if (!hourlyDistribution?.length) return <AnalyticsEmpty title="Peak ordering period" description="Hourly insights will appear once enough order data is available." />;
-  return <section className="partner-analytics-chart-card"><div className="partner-analytics-card-head"><div><p className="partner-eyebrow">Ordering rhythm</p><h2>Peak ordering period</h2></div></div><div className="partner-chart partner-chart-short"><ResponsiveContainer width="100%" height="100%"><BarChart data={hourlyDistribution} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}><CartesianGrid stroke="#f0e9e4" vertical={false} /><XAxis dataKey="hour" tick={{ fontSize: 10, fill: "#9a8981" }} tickFormatter={(hour) => `${hour}:00`} axisLine={false} tickLine={false} /><YAxis width={36} tick={{ fontSize: 11, fill: "#64748b" }} allowDecimals={false} axisLine={false} tickLine={false} domain={[0,"auto"]} /><Tooltip formatter={(value) => [value, "Orders"]} /><Bar dataKey="orders" fill="#d18a68" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div></section>;
+  return <section className="partner-analytics-chart-card"><div className="partner-analytics-card-head"><div><p className="partner-eyebrow">Ordering rhythm</p><h2>Peak ordering period</h2></div></div><div className="partner-chart partner-chart-short"><ResponsiveContainer width="100%" height="100%"><BarChart data={hourlyBuckets(hourlyDistribution)} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}><CartesianGrid stroke="#f0e9e4" vertical={false} /><XAxis dataKey="hour" tick={{ fontSize: 10, fill: "#9a8981" }} tickFormatter={(hour) => `${hour}:00`} axisLine={false} tickLine={false} /><YAxis width={36} tick={{ fontSize: 11, fill: "#64748b" }} allowDecimals={false} axisLine={false} tickLine={false} domain={[0,"auto"]} /><Tooltip formatter={(value) => [value, "Orders"]} /><Bar dataKey="orders" fill="#d18a68" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div></section>;
 }
 
 export function AnalyticsSkeleton({ title }) {

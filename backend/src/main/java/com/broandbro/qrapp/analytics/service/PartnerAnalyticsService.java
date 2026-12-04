@@ -100,10 +100,19 @@ public class PartnerAnalyticsService {
     private List<PartnerAnalyticsOverviewResponse.HourlyMetric> hourlyDistribution(
             LocalDate from, LocalDate to, Collection<Long> locationIds) {
         var rows = hourlyRepository.findHeatmapByDateRange(from, to, false, List.copyOf(locationIds));
-        long total = rows.stream().mapToLong(row -> number(row.getTotalOrderCount())).sum();
-        return rows.stream().map(row -> new PartnerAnalyticsOverviewResponse.HourlyMetric(
-                row.getHourOfDay(), number(row.getTotalOrderCount()), money(row.getTotalRevenue()),
-                percent(BigDecimal.valueOf(number(row.getTotalOrderCount())), BigDecimal.valueOf(total)))).toList();
+        // Heatmap rows are grouped by hour AND weekday. The partner endpoint is hour-only.
+        var orders = new TreeMap<Integer, Long>();
+        var revenue = new TreeMap<Integer, BigDecimal>();
+        for (var row : rows) {
+            int hour = row.getHourOfDay();
+            if (hour < 0 || hour > 23) continue;
+            orders.merge(hour, number(row.getTotalOrderCount()), Long::sum);
+            revenue.merge(hour, money(row.getTotalRevenue()), BigDecimal::add);
+        }
+        long total = orders.values().stream().mapToLong(Long::longValue).sum();
+        return orders.entrySet().stream().map(entry -> new PartnerAnalyticsOverviewResponse.HourlyMetric(
+                entry.getKey(), entry.getValue(), revenue.get(entry.getKey()),
+                share(BigDecimal.valueOf(entry.getValue()), BigDecimal.valueOf(total)))).toList();
     }
 
     private List<PartnerAnalyticsOverviewResponse.TopItemMetric> topItems(
@@ -111,7 +120,7 @@ public class PartnerAnalyticsService {
         AtomicInteger rank = new AtomicInteger();
         return rows.stream().map(row -> new PartnerAnalyticsOverviewResponse.TopItemMetric(
                 rank.incrementAndGet(), row.getItemName(), row.getVendorName(), number(row.getUnitsSold()),
-                money(row.getRevenue()), percent(money(row.getRevenue()), totalRevenue))).toList();
+                money(row.getRevenue()), share(money(row.getRevenue()), totalRevenue))).toList();
     }
 
     private PartnerAnalyticsOverviewResponse emptyResponse(LocalDate from, LocalDate to) {
@@ -125,6 +134,10 @@ public class PartnerAnalyticsService {
     private long number(Number value) { return value == null ? 0 : value.longValue(); }
     private BigDecimal divide(BigDecimal sales, Number orders) { return divide(sales, number(orders)); }
     private BigDecimal divide(BigDecimal sales, long orders) { return orders == 0 ? BigDecimal.ZERO : money(sales).divide(BigDecimal.valueOf(orders), 2, RoundingMode.HALF_UP); }
+    static BigDecimal share(BigDecimal part, BigDecimal total) {
+        if (part == null || total == null || total.signum() <= 0) return null;
+        return part.multiply(BigDecimal.valueOf(100)).divide(total, 2, RoundingMode.HALF_UP);
+    }
     private BigDecimal growth(BigDecimal current, BigDecimal previous) {
         if (previous == null || previous.signum() == 0 || current == null) return null;
         return percent(current, previous);
