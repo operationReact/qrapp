@@ -9,6 +9,7 @@ try {
   for (const [width,height] of [[320,568],[360,800],[390,844],[412,915],[768,1024],[1440,900]]) {
     const context = await browser.newContext({ viewport:{width,height}, deviceScaleFactor:1, colorScheme:"light", serviceWorkers:"block", reducedMotion:"reduce" });
     try {
+      await context.route("https://thumb.wikimedia.org/**", route=>route.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#e4e4e7"/></svg>'}));
       await context.route("https://accounts.google.com/gsi/client", route => route.fulfill({contentType:"application/javascript",body:`window.google={accounts:{id:{initialize(){},renderButton(host){const button=document.createElement("button");button.type="button";button.textContent="Continue with Google";button.style.cssText="width:100%;height:32px;background:white;border:1px solid #ddd";host.append(button)}}}}`}));
       await context.route("https://appleid.cdn-apple.com/**", route => route.fulfill({contentType:"application/javascript",body:"window.AppleID={auth:{init(){}}}"}));
       await context.route("https://api.broandbro.in/**", async route => {
@@ -21,7 +22,7 @@ try {
       const page = await context.newPage();
       await page.goto((process.env.TEST_ORIGIN || "http://127.0.0.1:4173") + "/login");
       await page.locator(".bb-access-premium").waitFor();
-      await page.locator(".bb-access-art img").evaluate(img => img.decode());
+      await page.locator(".bb-bites-preview img").evaluate(img => img.decode());
       await page.evaluate(() => document.fonts.ready);
       const chooser = await page.evaluate(() => {
         const get = s => document.querySelector(s);
@@ -30,13 +31,33 @@ try {
         const customer=rect(".bb-access-customer");
         const [partner,vendor]=[...document.querySelectorAll(".bb-access-business-row")].map(el=>el.getBoundingClientRect());
         const within = r=>r.left>=-1&&r.right<=innerWidth+1;
-        const img=get(".bb-access-art img");
-        return {overflow:document.documentElement.scrollWidth>innerWidth+1,visible:[customer,partner,vendor].every(within),image:img.naturalWidth>0,customerBg:style(".bb-access-customer").backgroundColor,heroBg:style(".bb-access-hero").backgroundColor,sideBySide:Math.abs(partner.top-vendor.top)<2&&partner.right<=vendor.left,customerPriority:customer.width>partner.width&&customer.bottom<=partner.top,targets:[customer,partner,vendor].every(r=>r.height>=44)};
+        const img=get(".bb-bites-preview img");
+        return {overflow:document.documentElement.scrollWidth>innerWidth+1,visible:[customer,partner,vendor].every(within),image:img.naturalWidth>0,customerBg:style(".bb-access-customer").backgroundColor,heroBg:style(".bb-bites-preview").backgroundColor,sideBySide:Math.abs(partner.top-vendor.top)<2&&partner.right<=vendor.left,customerPriority:customer.width>partner.width&&customer.bottom<=partner.top,targets:[customer,partner,vendor].every(r=>r.height>=44)};
       });
       assert(!chooser.overflow&&chooser.visible&&chooser.image&&chooser.sideBySide&&chooser.customerPriority&&chooser.targets,JSON.stringify(chooser));
-      assert.equal(chooser.customerBg,"rgb(229, 29, 49)");
-      assert.equal(chooser.heroBg,"rgb(28, 28, 32)");
+      assert.equal(chooser.customerBg,"rgb(255, 255, 255)");
+      assert.equal(chooser.heroBg,"rgb(32, 32, 36)");
       await page.screenshot({path:out+"/"+width+"x"+height+"-account-selection.png",fullPage:true,animations:"disabled",caret:"hide"});
+
+      await page.getByRole("button",{name:"Food story 1",exact:true}).click();
+      await page.getByRole("heading",{name:"What makes idlis so fluffy?"}).waitFor();
+      await page.getByRole("button",{name:"Take a guess"}).click();
+      const reader=page.getByRole("dialog");
+      await reader.getByRole("button",{name:"Fermentation"}).click();
+      await reader.getByText("You got it!").waitFor();
+      await reader.getByRole("link",{name:/Source: Applied and Environmental Microbiology/}).waitFor();
+      await reader.getByRole("button",{name:"Save food story"}).click();
+      assert.equal(await reader.getByRole("button",{name:"Save food story"}).getAttribute("aria-pressed"),"true");
+      await page.screenshot({path:out+"/"+width+"x"+height+"-bro-bites-answer.png",animations:"disabled"});
+      await reader.getByRole("button",{name:"Next story in reader"}).click();
+      await reader.getByRole("heading",{name:"Does chilli actually heat your mouth?"}).waitFor();
+      await reader.getByRole("button",{name:"Next story in reader"}).click();
+      await reader.getByRole("button",{name:"Reveal the answer"}).click();
+      await reader.getByText(/Water inside the kernel heats up/).waitFor();
+      await reader.getByRole("button",{name:"Close food discovery"}).click();
+      await reader.waitFor({state:"hidden"});
+      await page.getByRole("button",{name:/^Customer Login/}).waitFor();
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("bb-bites-saved-v1")).includes("idli")),true);
 
       for (const [role,title,icon] of [["Customer","Welcome back","utensils-crossed"],["Partner","Partner login","building-2"],["Vendor","Vendor login","truck"]]) {
         await page.goto((process.env.TEST_ORIGIN || "http://127.0.0.1:4173") + "/login");
