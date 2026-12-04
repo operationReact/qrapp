@@ -36,7 +36,7 @@ try {
       });
       assert(!chooser.overflow&&chooser.visible&&chooser.image&&chooser.sideBySide&&chooser.customerPriority&&chooser.targets,JSON.stringify(chooser));
       assert.equal(chooser.customerBg,"rgb(229, 29, 49)");
-      assert.equal(chooser.heroBg,"rgb(51, 43, 35)");
+      assert.equal(chooser.heroBg,"rgb(250, 247, 242)");
       await page.screenshot({path:out+"/"+width+"x"+height+"-account-selection.png",fullPage:true,animations:"disabled",caret:"hide"});
 
       const preview=page.locator(".bb-bites-preview");
@@ -59,9 +59,9 @@ try {
       assert(primary.y+primary.height<=height,"Customer login should be above the fold");
       if(width<900)assert(scene.y+scene.height<=primary.y,"Discovery should precede customer access on mobile");
       else assert(scene.x+scene.width<=primary.x,"Discovery should sit left of customer access on desktop");
-      for(let i=0;i<7;i++) {
-        const bounds=await page.evaluate(()=>{const fact=document.querySelector(".bb-bites-inline-fact").getBoundingClientRect();const nav=document.querySelector(".bb-bites-nav").getBoundingClientRect();const card=document.querySelector(".bb-bites-preview").getBoundingClientRect();const cta=document.querySelector(".bb-access-customer").getBoundingClientRect();return {readable:fact.bottom<=nav.top+1&&fact.left>=card.left&&fact.right<=card.right,aboveFold:cta.bottom<=innerHeight+1,compact:card.height<=(innerWidth<900?270:360)};});
-        assert(bounds.readable&&bounds.aboveFold&&bounds.compact,JSON.stringify(bounds));
+      for(let i=0;i<9;i++) {
+        const bounds=await page.evaluate(()=>{const photo=document.querySelector(".bb-bites-photo").getBoundingClientRect();const copy=document.querySelector(".bb-bites-preview-copy").getBoundingClientRect();const fact=document.querySelector(".bb-bites-inline-fact").getBoundingClientRect();const nav=document.querySelector(".bb-bites-nav").getBoundingClientRect();const card=document.querySelector(".bb-bites-preview").getBoundingClientRect();const cta=document.querySelector(".bb-access-customer").getBoundingClientRect();return {photoClear:photo.bottom<=copy.top+1&&photo.height>=80,readable:fact.bottom<=nav.top+1&&fact.left>=card.left&&fact.right<=card.right,aboveFold:cta.bottom<=innerHeight+1,compact:card.height<=(innerWidth<900?290:380)};});
+        assert(bounds.photoClear&&bounds.readable&&bounds.aboveFold&&bounds.compact,JSON.stringify(bounds));
         await page.getByRole("button",{name:"Next food story",exact:true}).click();
       }
       if(width===390){
