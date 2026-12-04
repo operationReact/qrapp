@@ -118,9 +118,9 @@ BEGIN
           (CASE WHEN extract(isodow FROM v_start+d) IN (6,7) THEN 22 ELSE 58 END)+((d*17)%29)+(d/12) AS volume
         FROM generate_series(0,119) d
     ), events AS (
-        SELECT d,day,n,day::timestamp+make_interval(hours=CASE n%10 WHEN 0 THEN 8 WHEN 1 THEN 9 WHEN 2 THEN 10
+        SELECT d,day,n,day::timestamp+make_interval(hours => CASE n%10 WHEN 0 THEN 8 WHEN 1 THEN 9 WHEN 2 THEN 10
           WHEN 3 THEN 12 WHEN 4 THEN 12 WHEN 5 THEN 13 WHEN 6 THEN 13 WHEN 7 THEN 14 WHEN 8 THEN 16 ELSE 17 END,
-          mins=(d*19+n*7)%60) AS ts,
+          mins => (d*19+n*7)%60) AS ts,
           9200001+((d*11+n*13)%(70+(d*110/119))) AS uid
         FROM days CROSS JOIN LATERAL generate_series(1,volume) n
     ), classified AS (
@@ -132,8 +132,8 @@ BEGIN
            v_location_id,'DEMO_HIGHTECH_CITY',uid,u.phone,st,
            CASE WHEN st='CANCELLED' THEN 'FAILED' WHEN st IN ('READY','PREPARING') THEN 'PENDING' ELSE 'PAID' END,
            CASE WHEN n%10<6 THEN 'RAZORPAY' WHEN n%10<9 THEN 'WALLET' ELSE 'PAY_AT_STALL' END,
-           n%11=0,ts,CASE WHEN st='COMPLETED' THEN ts+make_interval(mins=8+(n%13)) END,
-           ts+make_interval(mins=5+(n%10)),0,0,0,0,'NORMAL','DEMO ONLY — no payment or fulfilment',0,
+           n%11=0,ts,CASE WHEN st='COMPLETED' THEN ts+make_interval(mins => 8+(n%13)) END,
+           ts+make_interval(mins => 5+(n%10)),0,0,0,0,'NORMAL','DEMO ONLY — no payment or fulfilment',0,
            CASE WHEN st='CANCELLED' THEN ts+interval '4 minutes' END,
            CASE WHEN st='CANCELLED' THEN 'Synthetic cancellation' END,0
     FROM classified JOIN urbanwrk_demo.users u ON u.id=classified.uid;
