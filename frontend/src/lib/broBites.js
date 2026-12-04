@@ -4,7 +4,7 @@ export const BRO_BITES = [
     "id": "harappa",
     "category": "Ancient India",
     "title": "A 4,000-year-old recipe clue",
-    "fact": "In a Harappan cooking pot in Haryana, archaeologists identified starch traces consistent with brinjal, ginger and turmeric — ingredients still familiar in Indian kitchens today.",
+    "fact": "Archaeologists found traces consistent with brinjal, ginger and turmeric in a Harappan cooking pot in Haryana — ingredients still used today.",
     "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/Aesthetic_Brinjal.jpg/960px-Aesthetic_Brinjal.jpg",
     "imageAlt": "Fresh green brinjals",
     "photoAuthor": "Thamizhpparithi Maari",
@@ -13,28 +13,28 @@ export const BRO_BITES = [
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
     "source": "https://www.antiquity.ac.uk/projgall/kashyap326",
     "sourceLabel": "Antiquity · Harappan plant use",
-    "explanation": "In a Harappan cooking pot in Haryana, archaeologists identified starch traces consistent with brinjal, ginger and turmeric — ingredients still familiar in Indian kitchens today."
+    "explanation": "Archaeologists found traces consistent with brinjal, ginger and turmeric in a Harappan cooking pot in Haryana — ingredients still used today."
   },
   {
     "id": "samosa",
     "category": "Royal kitchens",
     "title": "Samosas before potatoes",
-    "fact": "A 15th-century royal cookbook from Mandu describes samosas filled with spiced venison. Today's familiar potato filling belongs to a later culinary chapter.",
-    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Indian_snack_called_samosa_served_with_sweet_%26_sour_ketchup_and_spicy_chilly_chutney.JPG/960px-Indian_snack_called_samosa_served_with_sweet_%26_sour_ketchup_and_spicy_chilly_chutney.JPG",
-    "imageAlt": "Modern samosas with chutneys",
-    "photoAuthor": "Jagisnowjughead",
-    "photoPage": "https://commons.wikimedia.org/wiki/File:Indian_snack_called_samosa_served_with_sweet_%26_sour_ketchup_and_spicy_chilly_chutney.JPG",
+    "fact": "A 15th-century royal cookbook from Mandu describes samosas stuffed with spiced venison, centuries before today's familiar potato filling.",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/8b/Two_samosas_with_chutney_on_red_triangular_plate.jpg",
+    "imageAlt": "Two golden samosas on a red plate with chutney",
+    "photoAuthor": "Xenocarcinus",
+    "photoPage": "https://commons.wikimedia.org/wiki/File:Two_samosas_with_chutney_on_red_triangular_plate.jpg",
     "license": "CC BY-SA 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
     "source": "https://link.springer.com/article/10.1186/s42779-022-00129-4",
     "sourceLabel": "Journal of Ethnic Foods · Culinary history",
-    "explanation": "A 15th-century royal cookbook from Mandu describes samosas filled with spiced venison. Today's familiar potato filling belongs to a later culinary chapter."
+    "explanation": "A 15th-century royal cookbook from Mandu describes samosas stuffed with spiced venison, centuries before today's familiar potato filling."
   },
   {
     "id": "pepper",
     "category": "Spice routes",
     "title": "Pepper bought with gold",
-    "fact": "Ancient Tamil poetry describes foreign traders arriving at Muziris with gold and leaving with black pepper. The spice connected India's Malabar Coast with the Roman world.",
+    "fact": "Ancient Tamil poetry describes foreign traders arriving at Muziris with gold and leaving with black pepper.",
     "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Black_Peppercorns.jpg/960px-Black_Peppercorns.jpg",
     "imageAlt": "Close-up of dried black peppercorns",
     "photoAuthor": "Xitop753",
@@ -43,13 +43,13 @@ export const BRO_BITES = [
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
     "source": "https://www.cambridge.org/core/journals/journal-of-global-history/article/behind-gold-for-pepper-the-players-and-the-game-of-indomediterranean-trade/5DB9F1396903019D9F0133C7AC0D2098",
     "sourceLabel": "Journal of Global History · Gold for pepper",
-    "explanation": "Ancient Tamil poetry describes foreign traders arriving at Muziris with gold and leaving with black pepper. The spice connected India's Malabar Coast with the Roman world."
+    "explanation": "Ancient Tamil poetry describes foreign traders arriving at Muziris with gold and leaving with black pepper."
   },
   {
     "id": "chilli",
     "category": "Unexpected origins",
     "title": "India once had no chillies",
-    "fact": "Chillies originated in the Americas. They reached India through early modern trade and were established here by the late 1500s — long after many Indian culinary traditions began.",
+    "fact": "Chillies arrived from the Americas through trade centuries after many of India's culinary traditions had already begun.",
     "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Red_hot_chilli_peppers.jpg/960px-Red_hot_chilli_peppers.jpg",
     "imageAlt": "Fresh red chilli peppers",
     "photoAuthor": "© Tomas Castelazo, www.tomascastelazo.com / Wikimedia Commons",
@@ -58,13 +58,13 @@ export const BRO_BITES = [
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
     "source": "https://herbaria.plants.ox.ac.uk/bol/plants400/Profiles/CD/Capsicum",
     "sourceLabel": "Oxford University · Capsicum",
-    "explanation": "Chillies originated in the Americas. They reached India through early modern trade and were established here by the late 1500s — long after many Indian culinary traditions began."
+    "explanation": "Chillies arrived from the Americas through trade centuries after many of India's culinary traditions had already begun."
   },
   {
     "id": "haleem",
     "category": "Hyderabad",
     "title": "Haleem made legal history",
-    "fact": "In 2010, Hyderabad Haleem became India's first meat product to receive a geographical indication certification, recognising its distinctive regional identity.",
+    "fact": "In 2010, Hyderabad Haleem became India's first meat product to receive a geographical indication certification.",
     "image": "https://upload.wikimedia.org/wikipedia/commons/d/d6/Hyderabadi_Mutton_Haleem.jpg",
     "imageAlt": "Hyderabadi mutton haleem with egg, lime and fried onions",
     "photoAuthor": "Pumpkinspice1996",
@@ -73,13 +73,13 @@ export const BRO_BITES = [
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
     "source": "https://www.icar.gov.in/node/1585",
     "sourceLabel": "ICAR · Hyderabad Haleem GI",
-    "explanation": "In 2010, Hyderabad Haleem became India's first meat product to receive a geographical indication certification, recognising its distinctive regional identity."
+    "explanation": "In 2010, Hyderabad Haleem became India's first meat product to receive a geographical indication certification."
   },
   {
     "id": "flavour",
     "category": "Food science",
     "title": "India's unusual flavour formula",
-    "fact": "Researchers at IIT Jodhpur found that ingredients sharing more flavour compounds tend to appear together less often in Indian recipes. Spices were key to this unexpected pattern.",
+    "fact": "IIT Jodhpur researchers found that Indian recipes tend to combine ingredients sharing fewer flavour compounds — especially when spices are involved.",
     "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Common_Indian_spices.jpg/960px-Common_Indian_spices.jpg",
     "imageAlt": "Turmeric, mustard, chilli and cumin arranged in spoons",
     "photoAuthor": "PilotChicago",
@@ -88,13 +88,13 @@ export const BRO_BITES = [
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
     "source": "https://arxiv.org/abs/1502.03815",
     "sourceLabel": "IIT Jodhpur · Food pairing research",
-    "explanation": "Researchers at IIT Jodhpur found that ingredients sharing more flavour compounds tend to appear together less often in Indian recipes. Spices were key to this unexpected pattern."
+    "explanation": "IIT Jodhpur researchers found that Indian recipes tend to combine ingredients sharing fewer flavour compounds — especially when spices are involved."
   },
   {
     "id": "puri",
     "category": "Sacred kitchens",
     "title": "A kitchen that cooks upwards",
-    "fact": "At Puri's Jagannath Temple, cooks prepare Mahaprasad in earthen pots stacked vertically over wood fires, a distinctive technique preserved as part of the temple's food tradition.",
+    "fact": "At Puri's Jagannath Temple, Mahaprasad is traditionally cooked in earthen pots stacked vertically over wood fires.",
     "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Mahaprasad_of_Jagannath_Temple_in_clay_pots%2C_Puri_2023.jpg/960px-Mahaprasad_of_Jagannath_Temple_in_clay_pots%2C_Puri_2023.jpg",
     "imageAlt": "Mahaprasad served in earthen pots in Puri",
     "photoAuthor": "Reema Jalihal",
@@ -103,7 +103,37 @@ export const BRO_BITES = [
     "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
     "source": "https://odishatourism.gov.in/en/mahaprasad",
     "sourceLabel": "Odisha Tourism · Mahaprasad",
-    "explanation": "At Puri's Jagannath Temple, cooks prepare Mahaprasad in earthen pots stacked vertically over wood fires, a distinctive technique preserved as part of the temple's food tradition."
+    "explanation": "At Puri's Jagannath Temple, Mahaprasad is traditionally cooked in earthen pots stacked vertically over wood fires."
+  },
+  {
+    "id": "cashew",
+    "category": "Unexpected origins",
+    "title": "Kaju came from Brazil",
+    "fact": "The cashew tree is native to Brazil. Portuguese traders introduced it to India in the 16th century, initially in Goa.",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/CASHEW_NUTS.jpg/500px-CASHEW_NUTS.jpg",
+    "imageAlt": "Close-up of cashew nuts",
+    "photoAuthor": "Ranjithkumar Murugesan",
+    "photoPage": "https://commons.wikimedia.org/wiki/File:CASHEW_NUTS.jpg",
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "source": "https://apeda.gov.in/cashew",
+    "sourceLabel": "APEDA · Cashew",
+    "explanation": "The cashew tree is native to Brazil. Portuguese traders introduced it to India in the 16th century, initially in Goa."
+  },
+  {
+    "id": "sugar",
+    "category": "Words on your plate",
+    "title": "Sugar has a Sanskrit ancestor",
+    "fact": "The English word sugar traces back through Persian and Arabic to Sanskrit sharkara, a word originally associated with gravel or grit.",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/Sugarcane_Jaggery.jpg/960px-Sugarcane_Jaggery.jpg",
+    "imageAlt": "Sugarcane jaggery pieces on a banana leaf",
+    "photoAuthor": "Thamizhpparithi Maari",
+    "photoPage": "https://commons.wikimedia.org/wiki/File:Sugarcane_Jaggery.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "source": "https://www.etymonline.com/word/sugar",
+    "sourceLabel": "Online Etymology Dictionary · Sugar",
+    "explanation": "The English word sugar traces back through Persian and Arabic to Sanskrit sharkara, a word originally associated with gravel or grit."
   }
 ];
 export function indiaDayIndex(date = new Date(), count = BRO_BITES.length) {
