@@ -11,6 +11,9 @@ on:
       - "frontend/src/lib/authRegistrationFlow.js"
       - "frontend/src/lib/authRegistrationFlow.test.js"
       - "frontend/src/routes/__root.jsx"
+      - "frontend/src/routes/(auth)/forget-password.jsx"
+      - "frontend/src/components/OTPVerifyDialog.jsx"
+      - "frontend/src/lib/passwordRecovery.test.js"
       - "frontend/src/lib/roles.js"
       - "frontend/src/lib/roles.test.js"
       - "frontend/src/routes/partner.jsx"
@@ -44,7 +47,7 @@ jobs:
       - name: Verify registration flow and location safety
         working-directory: frontend
         run: |
-          node --test src/lib/roles.test.js
+          node --test src/lib/passwordRecovery.test.js src/lib/roles.test.js
           npm run test:location-code
           npm run test:all-locations
           npm run test:safe-redirect
