@@ -87,7 +87,7 @@ BEGIN
            (3,'Demo Chaat Corner','DEMO-VENDOR-03',v_start::timestamp,v_start::timestamp,0),
            (4,'Demo Coffee Bar','DEMO-VENDOR-04',v_start::timestamp,v_start::timestamp,0);
     INSERT INTO urbanwrk_demo.category(id,name,description,is_deleted,location_id,display_order,ai_generated_image,category_type)
-    SELECT n,name,'Demonstration menu category',false,v_location_id,n,false,'FOOD'
+    SELECT n,name,'Demonstration menu category',false,v_location_id,n,false,'MENU'
     FROM (VALUES (1,'Breakfast'),(2,'Meals'),(3,'Snacks'),(4,'Beverages')) c(n,name);
     CREATE TEMP TABLE hc_seed_menu(id bigint,category_id bigint,vendor_id bigint,name text,price numeric,cost numeric,veg boolean) ON COMMIT DROP;
     INSERT INTO hc_seed_menu VALUES
