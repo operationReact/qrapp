@@ -1,4 +1,5 @@
 import axios from "axios";
+import { isPartnerDemoMode, clearPartnerDemoMode } from "@/lib/partnerDemoMode";
 
 function isPrivateOrLocalHostname(hostname) {
   if (!hostname) return false;
@@ -55,6 +56,10 @@ apiClient.interceptors.request.use(
         config.headers = config.headers || {};
         config.headers["Authorization"] = `Bearer ${token}`;
       }
+      if (isPartnerDemoMode() && String(config.url || "").startsWith("/api/v1/partner/") && config.url !== "/api/v1/partner/demo/availability") {
+        config.headers = config.headers || {};
+        config.headers["X-Partner-Demo"] = "hightech";
+      }
       const activeLocation = JSON.parse(localStorage.getItem("active-location") || "null");
       if (activeLocation?.id) {
         config.headers = config.headers || {};
@@ -88,6 +93,7 @@ apiClient.interceptors.response.use(
           return Promise.reject(error);
         }
         activeAuthToken = null;
+        clearPartnerDemoMode();
         delete apiClient.defaults.headers.common["Authorization"];
         localStorage.removeItem("user");
         window.dispatchEvent(
@@ -116,6 +122,7 @@ export const setUserAuth = (token) => {
     }
   } else {
     activeAuthToken = null;
+    clearPartnerDemoMode();
     try {
       localStorage.removeItem("user");
     } catch (e) {
