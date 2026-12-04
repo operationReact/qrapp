@@ -21,8 +21,10 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import "@/styles/partner-portal-revamp.css";
+import { isPartnerDemoMode, switchPartnerDemoMode } from "@/lib/partnerDemoMode";
+import { getPartnerDemoAvailability } from "@/services/partner-portal-service";
 import { PartnerRouteGuard } from "@/components/PartnerRouteGuard";
 import { NotificationBell } from "@/components/partner/PartnerNotificationBell";
 import { ExecutiveOverview } from "@/components/partner/PartnerReportsComponents";
@@ -79,6 +81,8 @@ function PartnerShell() {
   const navigate = useNavigate();
   const { setUser } = useAuth();
   const portal = usePartner();
+  const demoMode = isPartnerDemoMode();
+  const demoAvailability = useQuery({queryKey:["partner-demo-availability"], queryFn:getPartnerDemoAvailability, retry:false, enabled:!demoMode});
   const [moreOpen, setMoreOpen] = useState(false);
   const partner = portal.portal?.partner;
   const page=pathname.replace(/\/+$/,"");
@@ -97,7 +101,7 @@ function PartnerShell() {
 
   if (portal.isLoading) return <PortalLoading />;
   if (portal.isError || !partner) {
-    return <div className="partner-portal-error">Unable to load Partner Portal. <button onClick={()=>portal.refetch()}>Retry</button><button onClick={logout}>Sign out</button></div>;
+    return <div className="partner-portal-error">Unable to load Partner Portal. {demoMode && <button onClick={()=>switchPartnerDemoMode(false)}>Exit demo</button>}<button onClick={()=>portal.refetch()}>Retry</button><button onClick={logout}>Sign out</button></div>;
   }
 
   return (
@@ -139,6 +143,7 @@ function PartnerShell() {
           />
           <div className="partner-header-actions">
             {(analyticsPage||operationalPage)&&<PartnerLocationSelector analytics={analyticsPage} />}
+            {(demoMode || demoAvailability.data?.available === true) && <button type="button" className="partner-location-control" onClick={()=>switchPartnerDemoMode(!demoMode)}>{demoMode?"Exit demo":"Hightech City demo"}</button>}
             <NotificationBell />
             <span className="partner-status"><span />{partner.status}</span>
             <DropdownMenu>
@@ -164,6 +169,7 @@ function PartnerShell() {
         </header>
 
         <main className="partner-content">
+          {demoMode && <div role="status" style={{border:"1px solid #d9b76b",background:"#fff7e6",color:"#513b11",padding:"10px 14px",borderRadius:8,marginBottom:12,fontSize:13}}><strong>Hightech City · DEMO DATA</strong> — Synthetic revenue, orders and settlements. Read-only; no real payments or fulfilment. <button type="button" onClick={()=>switchPartnerDemoMode(false)} style={{textDecoration:"underline",marginLeft:8}}>Return to live workspace</button></div>}
           <Outlet />
         </main>
       </div>
