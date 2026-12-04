@@ -116,11 +116,11 @@ BEGIN
          pre_order,created_at,completed_at,last_status_changed_at,subtotal,coupon_discount,tax,grand_total,
          priority,admin_note,version,cancelled_at,cancel_reason,refund_amount)
     WITH days AS (
-        SELECT d,v_start+d AS day,
+        SELECT d,v_start+d AS business_day,
           (CASE WHEN extract(isodow FROM v_start+d) IN (6,7) THEN 22 ELSE 58 END)+((d*17)%29)+(d/12) AS volume
         FROM generate_series(0,119) d
     ), events AS (
-        SELECT d,day,n,day::timestamp+make_interval(hours => CASE n%10 WHEN 0 THEN 8 WHEN 1 THEN 9 WHEN 2 THEN 10
+        SELECT d,business_day,n,business_day::timestamp+make_interval(hours => CASE n%10 WHEN 0 THEN 8 WHEN 1 THEN 9 WHEN 2 THEN 10
           WHEN 3 THEN 12 WHEN 4 THEN 12 WHEN 5 THEN 13 WHEN 6 THEN 13 WHEN 7 THEN 14 WHEN 8 THEN 16 ELSE 17 END,
           mins => (d*19+n*7)%60) AS ts,
           9200001+((d*11+n*13)%(70+(d*110/119))) AS uid
@@ -130,7 +130,7 @@ BEGIN
           WHEN d=119 AND n%19=0 THEN 'PREPARING' WHEN n%31=0 THEN 'DELIVERED' ELSE 'COMPLETED' END AS st
         FROM events WHERE ts+interval '30 minutes'<=v_now
     )
-    SELECT 9100000+d*1000+n,'DEMO_HIGHTECH-'||to_char(day,'YYYYMMDD')||'-'||lpad(n::text,4,'0'),
+    SELECT 9100000+d*1000+n,'DEMO_HIGHTECH-'||to_char(business_day,'YYYYMMDD')||'-'||lpad(n::text,4,'0'),
            v_location_id,'DEMO_HIGHTECH_CITY',uid,u.phone,st,
            CASE WHEN st='CANCELLED' THEN 'FAILED' WHEN st IN ('READY','PREPARING') THEN 'PENDING' ELSE 'PAID' END,
            CASE WHEN n%10<6 THEN 'RAZORPAY' WHEN n%10<9 THEN 'WALLET' ELSE 'PAY_AT_STALL' END,
@@ -165,7 +165,7 @@ BEGIN
     WITH items AS (SELECT order_id,sum(quantity) qty,sum(quantity*cost_price_snapshot) cost FROM urbanwrk_demo.order_item GROUP BY order_id),
          first_order AS (SELECT user_id,min(created_at::date) first_day FROM urbanwrk_demo.orders WHERE status='COMPLETED' GROUP BY user_id),
          daily AS (
-           SELECT o.created_at::date day,count(*) n,count(*) FILTER(WHERE status='COMPLETED') done,
+           SELECT o.created_at::date business_day,count(*) n,count(*) FILTER(WHERE status='COMPLETED') done,
                   count(*) FILTER(WHERE status='CANCELLED') cancelled,
                   coalesce(sum(grand_total) FILTER(WHERE status='COMPLETED'),0) revenue,
                   coalesce(sum(grand_total-tax) FILTER(WHERE status='COMPLETED'),0) net,
@@ -179,22 +179,22 @@ BEGIN
                   coalesce(sum(i.cost) FILTER(WHERE status='COMPLETED'),0) cost
            FROM urbanwrk_demo.orders o JOIN items i ON i.order_id=o.id LEFT JOIN first_order f ON f.user_id=o.user_id GROUP BY 1
          )
-    SELECT row_number() OVER(ORDER BY day),day,v_location_id,n,done,cancelled,revenue,net,discount,
+    SELECT row_number() OVER(ORDER BY business_day),business_day,v_location_id,n,done,cancelled,revenue,net,discount,
            coalesce(round(revenue/nullif(done,0),2),0),customers,new_customers,qty,wallet,online,cod,cost,net-cost,
            coalesce(round((net-cost)*100/nullif(net,0),4),0),now(),now() FROM daily;
     INSERT INTO urbanwrk_demo.analytics_menu_item
         (id,menu_item_id,menu_item_name,category_id,category_name,snapshot_date,location_id,total_qty_sold,total_revenue,
          order_count,avg_selling_price,revenue_rank,qty_rank,total_cost,total_profit,avg_cost_price,avg_profit_margin,created_at,updated_at)
     WITH a AS (
-        SELECT o.created_at::date day,m.id,m.name,m.category_id,c.name category_name,sum(i.quantity) qty,sum(i.line_total) revenue,
+        SELECT o.created_at::date business_day,m.id,m.name,m.category_id,c.name category_name,sum(i.quantity) qty,sum(i.line_total) revenue,
                count(DISTINCT o.id) n,sum(i.quantity*i.cost_price_snapshot) cost,sum(i.profit_snapshot) profit
         FROM urbanwrk_demo.orders o JOIN urbanwrk_demo.order_item i ON i.order_id=o.id
         JOIN urbanwrk_demo.menu_item m ON m.id=i.item_id JOIN urbanwrk_demo.category c ON c.id=m.category_id
         WHERE o.status='COMPLETED' GROUP BY 1,2,3,4,5
     )
-    SELECT row_number() OVER(ORDER BY day,id),id,name,category_id,category_name,day,v_location_id,qty,revenue,n,
-           round(revenue/nullif(qty,0),2),rank() OVER(PARTITION BY day ORDER BY revenue DESC),
-           rank() OVER(PARTITION BY day ORDER BY qty DESC),cost,profit,round(cost/nullif(qty,0),2),
+    SELECT row_number() OVER(ORDER BY business_day,id),id,name,category_id,category_name,business_day,v_location_id,qty,revenue,n,
+           round(revenue/nullif(qty,0),2),rank() OVER(PARTITION BY business_day ORDER BY revenue DESC),
+           rank() OVER(PARTITION BY business_day ORDER BY qty DESC),cost,profit,round(cost/nullif(qty,0),2),
            coalesce(round(profit*100/nullif(revenue,0),4),0),now(),now() FROM a;
     INSERT INTO urbanwrk_demo.analytics_hourly_orders
         (id,order_date,location_id,hour_of_day,day_of_week,order_count,completed_count,hour_revenue,avg_fulfilment_minutes,created_at,updated_at)
