@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { setUserAuth } from "@/services";
 import { loginUser, requestLoginOTP, verifyLoginOTP } from "@/services/auth-service";
 import OTPVerifyDialog from "@/components/OTPVerifyDialog";
+import BroBites from "@/components/home/BroBites";
 import GoogleCustomerSignIn from "@/components/GoogleCustomerSignIn";
 import AppleCustomerSignIn from "@/components/AppleCustomerSignIn";
 import { normalizeIndianMobileInput } from "@/lib/authRegistrationFlow";
@@ -16,7 +17,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { WhatsappLogoIcon } from "@phosphor-icons/react";
-import { ArrowRight, ArrowLeft, Building2, Truck, UtensilsCrossed, BookOpen, Clock3, CheckCircle2, ArrowUpRight, ShieldCheck } from "lucide-react";
+import { ArrowRight, ArrowLeft, Building2, Truck, UtensilsCrossed, ArrowUpRight } from "lucide-react";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   InputGroup,
@@ -172,29 +173,16 @@ export const Route = createFileRoute("/(auth)/login")({
         { portal: "vendor", title: "Vendor Login", description: "Invoices and payments", Icon: Truck },
       ];
       return (
-        <main className="bb-access-page bb-access-premium">
+        <main className="bb-access-page bb-access-premium bb-access-discovery">
           <div className="bb-access-shell">
             <header className="bb-access-brand">
               <img src="/bro-logo.png" alt="" width="58" height="52" />
               <span className="bb-access-brand-divider" aria-hidden="true" />
               <span><strong>Bro &amp; Bro</strong><small>Food court</small></span>
             </header>
-            <section className="bb-access-hero" aria-labelledby="bb-access-title">
-              <div className="bb-access-copy">
-                <p className="bb-access-kicker">Your everyday food court</p>
-                <h1 id="bb-access-title">Good food.<span>Better workdays.</span></h1>
-                <p className="bb-access-description">Your workplace. Your favourites.</p>
-              </div>
-              <div className="bb-access-art" aria-hidden="true">
-                <img src="/access-food-refined.webp" alt="" width="320" height="440" fetchPriority="high" decoding="async" />
-              </div>
-            </section>
-            <div className="bb-access-benefits" aria-label="Explore menus, order ahead and enjoy">
-              <span><BookOpen size={17} strokeWidth={1.7} aria-hidden="true"/> Explore</span>
-              <span><Clock3 size={17} strokeWidth={1.7} aria-hidden="true"/> Order ahead</span>
-              <span><CheckCircle2 size={17} strokeWidth={1.7} aria-hidden="true"/> Enjoy</span>
-            </div>
+            <BroBites variant="login" />
             <section className="bb-access-actions" aria-label="Choose account type">
+              <h1 className="bb-access-actions-heading">What’s cooking today?</h1>
               <button type="button" onClick={() => choosePortal("customer")} className="bb-access-customer">
                 <span className="bb-access-customer-icon"><UtensilsCrossed size={23} strokeWidth={1.7} aria-hidden="true"/></span>
                 <span className="bb-access-customer-copy"><strong>Customer Login</strong><small>Explore menus and order food</small></span>
@@ -210,7 +198,6 @@ export const Route = createFileRoute("/(auth)/login")({
                 ))}
               </div>
             </section>
-            <p className="bb-access-signature"><ShieldCheck size={15} strokeWidth={1.7} aria-hidden="true" /> Powered by Bro &amp; Bro</p>
           </div>
         </main>
       );

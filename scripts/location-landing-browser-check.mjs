@@ -14,6 +14,7 @@ try {
  for(const [width,height] of [[320,568],[360,800],[390,844],[412,915],[768,1024],[1440,900]]) {
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,reducedMotion:"reduce",serviceWorkers:"block",colorScheme:"light",geolocation:{latitude:17.44,longitude:78.37},permissions:["geolocation"]});
   try {
+   await context.route("https://thumb.wikimedia.org/**", route=>route.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#e4e4e7"/></svg>'}));
    await context.route("https://api.broandbro.in/**",async route=>{
     const url=new URL(route.request().url());
     const headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"*"};
@@ -31,16 +32,16 @@ try {
    assert.equal(await cards.count(),3);
    assert.equal(await page.locator(".loc-card--featured, .loc-card--recommended").count(),0);
    assert.equal(await page.locator(".loc-experience, .loc-features").count(),0);
-   assert.equal(await page.locator(".loc-promise li").count(),3);
-   assert.deepEqual(await page.locator(".loc-promise li").allTextContents(),["Variety","Freshness","Convenience"]);
+   assert.equal(await page.locator(".loc-promise").count(),0);
+   await page.locator(".bb-bites--landing").waitFor();
    const closing=await page.evaluate(()=>{
     const rect=el=>el.getBoundingClientRect();
     const within=el=>{const r=rect(el);return r.left>=-1&&r.right<=innerWidth+1;};
-    const promise=[...document.querySelectorAll(".loc-promise li")];
+    const discovery=document.querySelector(".bb-bites--landing");
     const actions=[...document.querySelectorAll(".loc-account-actions a")];
     const cards=[...document.querySelectorAll(".loc-card")];
     const footer=[...document.querySelectorAll(".loc-landing-footer-mobile footer,.loc-landing-footer-desktop footer")].find(el=>rect(el).width>0);
-    return {promise:promise.every(el=>within(el)&&Math.abs(rect(el).top-rect(promise[0]).top)<2),actions:actions.length===2&&actions.every(el=>within(el)&&rect(el).height>=44),footerBg:getComputedStyle(footer).backgroundColor,whiteCards:cards.every(el=>getComputedStyle(el).backgroundColor==="rgb(255, 255, 255)")};
+    return {promise:within(discovery),actions:actions.length===2&&actions.every(el=>within(el)&&rect(el).height>=44),footerBg:getComputedStyle(footer).backgroundColor,whiteCards:cards.every(el=>getComputedStyle(el).backgroundColor==="rgb(255, 255, 255)")};
    });
    assert(closing.promise&&closing.actions&&closing.whiteCards,JSON.stringify(closing));
    assert.equal(closing.footerBg,"rgb(255, 255, 255)");
@@ -73,6 +74,13 @@ try {
    assert(!layout.overflow&&layout.cards&&layout.filters,JSON.stringify(layout));
    if(width<768) assert(layout.stacked&&layout.cardHeight<120,JSON.stringify(layout));
    await page.screenshot({path:out+"/"+width+"x"+height+"-home.png",fullPage:true,animations:"disabled"});
+   await page.getByRole("button",{name:"Food story 3",exact:true}).click();
+   await page.getByRole("button",{name:"Reveal the secret"}).click();
+   const reader=page.getByRole("dialog");
+   await reader.getByRole("button",{name:"Reveal the answer"}).click();
+   await reader.getByText(/Water inside the kernel heats up/).waitFor();
+   await reader.getByRole("button",{name:"Close food discovery"}).click();
+   await reader.waitFor({state:"hidden"});
    const search=page.getByRole("searchbox",{name:"Search locations"});
    await search.fill("Mindspace");
    await page.getByRole("button",{name:"Explore Meenakshi Towers"}).waitFor({state:"hidden"});

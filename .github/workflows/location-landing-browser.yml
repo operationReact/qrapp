@@ -3,6 +3,10 @@ on:
   pull_request:
     branches: [main]
     paths:
+      - "frontend/src/components/home/BroBites.jsx"
+      - "frontend/src/styles/bro-bites.css"
+      - "frontend/src/lib/broBites.js"
+      - "frontend/src/lib/broBites.test.js"
       - "frontend/src/components/home/LocationLandingPage.jsx"
       - "frontend/src/styles/location-landing.css"
       - "frontend/src/components/shared/SiteFooter.jsx"
@@ -37,6 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           npm ci --no-audit --no-fund --include=dev
+          node --test src/lib/broBites.test.js src/lib/accessSelection.test.js
           npm run build
           npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/landing-preview.log" 2>&1 &
           trap 'kill $! 2>/dev/null || true' EXIT
