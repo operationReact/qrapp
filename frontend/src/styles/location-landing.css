@@ -1631,3 +1631,43 @@ body:has(.loc-landing-editorial) .loc-landing-footer-desktop footer > div > div:
   body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Contact information"] > div { grid-template-columns: minmax(0,1fr) auto; column-gap: 10px; }
   body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a:first-child { grid-column: 1/-1; }
 }
+
+
+/* Closing refinement: only the experience, account prompt and public footer. */
+.loc-landing-closing .loc-experience { margin-top: 22px; }
+.loc-landing-closing .loc-experience-heading > p { color: #d91b30; font-size: 10px; letter-spacing: .10em; }
+.loc-landing-closing .loc-experience-heading > h2 { font-size: 20px; font-weight: 700; }
+.loc-landing-closing .loc-features { gap: 0 12px; margin-top: 10px; padding: 2px 0; border-top: 1px solid #e6e6e9; border-bottom: 1px solid #e6e6e9; }
+.loc-landing-closing .loc-feature { display: grid; grid-template-columns: 28px minmax(0,1fr); gap: 8px; align-items: start; padding: 11px 0; background: none; border: 0; border-radius: 0; }
+.loc-landing-closing .loc-feature:nth-child(n+3) { border-top: 1px solid #e6e6e9; }
+.loc-landing-closing .loc-feature-icon { width: 28px; height: 28px; border-radius: 8px; background: #fff1f3; color: #ff2438; }
+.loc-landing-closing .loc-feature-icon svg { width: 17px; height: 17px; color: #ff2438; }
+.loc-landing-closing .loc-feature-title { font-size: 12px; line-height: 1.35; font-weight: 650; }
+.loc-landing-closing .loc-feature-text { margin-top: 2px; font-size: 11px; line-height: 1.4; }
+.loc-landing-closing .loc-account-invitation { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 14px; padding: 7px 10px; background: #fff; border-color: #e7e7e9; border-radius: 10px; }
+.loc-account-title { color: #18181b; font-size: 13px; font-weight: 650; }
+.loc-account-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
+.loc-account-signin { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 4px; font-size: 12px; font-weight: 600; color: #36363b; text-decoration: none; white-space: nowrap; }
+.loc-landing-closing .loc-account-register { flex: 0 0 auto; min-height: 44px; background: #e51d31; color: #fff; border-color: #e51d31; padding-inline: 10px; border-radius: 8px; white-space: nowrap; }
+.loc-landing-closing .loc-account-register:hover { background: #ce172b; border-color: #ce172b; }
+.loc-landing-closing .loc-section { padding-bottom: 18px; }
+body:has(.loc-landing-closing) :is(.loc-landing-footer-mobile,.loc-landing-footer-desktop) footer { background: #fff; border-top-color: #e7e7e9; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer > div { padding: 14px 16px 12px; }
+body:has(.loc-landing-closing) .loc-footer-brand img { width: 27px; height: 27px; }
+body:has(.loc-landing-closing) .loc-footer-brand h2 { font-size: 13px; font-weight: 650; letter-spacing: -.01em; }
+body:has(.loc-landing-closing) .loc-footer-description { margin-top: 5px; font-size: 11px; color: #62626b; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] { margin-top: 8px; padding-block: 4px; border-color: #e7e7e9; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] > div { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 0 8px; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a { min-width: 0; min-height: 44px; align-items: center; font-size: 11px; line-height: 1.4; gap: 5px; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a:first-child { grid-column: 1; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a:nth-child(2) { grid-column: 1/-1; grid-row: 2; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a:nth-child(3) { grid-column: 2; grid-row: 1; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a svg { color: #ff2438; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer nav > div { border-color: #e7e7e9; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer nav button { min-height: 44px; padding-block: 6px; font-weight: 600; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Food safety trust information"] { background: #fafafa; border-color: #e7e7e9; margin-top: 6px; padding: 4px 9px; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Food safety trust information"] a { color: #d91b30; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Food safety trust information"] > div { overflow-wrap: anywhere; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer > div > div:last-child { margin-top: 9px; border-color: #e7e7e9; }
+@media(min-width:768px) { .loc-landing-closing .loc-feature:nth-child(n+3) { border-top: 0; } }
