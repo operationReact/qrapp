@@ -1557,3 +1557,49 @@ body:has(.loc-landing) .loc-landing-footer-mobile footer section[aria-label="Foo
   .loc-landing-masthead .loc-title { font-size: clamp(38px,4vw,56px); }
   .loc-landing-masthead .loc-lede { font-size: 16px; }
 }
+
+
+/* Editorial discovery: lower landing only. The approved hero is unchanged. */
+.loc-landing-editorial .loc-section { padding-top: 16px; padding-bottom: 20px; }
+.loc-landing-editorial .loc-search-input { border-color: #e1e1e4; background: #fff; border-radius: 12px; }
+.loc-landing-editorial .loc-filters { background: #efeff1; border-radius: 12px; padding: 4px; gap: 4px; }
+.loc-landing-editorial .loc-filter { border: 1px solid transparent; background: transparent; color: #52525b; border-radius: 9px; box-shadow: none; }
+.loc-landing-editorial .loc-filter.is-active { background: #fff; border-color: #e6e6e8; color: #bc1427; box-shadow: 0 1px 3px #18181b0b; }
+.loc-landing-editorial .loc-section-title { font-size: 21px; color: #18181b; }
+.loc-landing-editorial .loc-count { font-size: 11px; font-weight: 550; color: #62626b; }
+.loc-landing-editorial .loc-grid { gap: 9px; }
+.loc-landing-editorial .loc-card { padding: 10px 12px; min-height: 72px; background: #fff; border-color: #e6e6e8; border-radius: 13px; box-shadow: none; }
+.loc-landing-editorial .loc-card-name { color: #18181b; font-size: 15px; font-weight: 650; }
+.loc-landing-editorial .loc-card-action { color: #62626b; font-size: 12px; font-weight: 500; }
+.loc-landing-editorial .loc-media { border-radius: 10px; background: #fff1f3; }
+.loc-landing-editorial .loc-media--logo { background: #fff; }
+.loc-landing-editorial .loc-card-arrow { background: transparent; color: #e51d31; }
+.loc-landing-editorial .loc-card--featured { background: #202024; color: #fff; border-color: #202024; min-height: 100px; padding: 13px 12px; gap: 12px; }
+.loc-landing-editorial .loc-card--featured:hover,.loc-landing-editorial .loc-card--featured:focus-within { background: #29292e; border-color: #45454e; box-shadow: none; }
+.loc-landing-editorial .loc-card--featured .loc-media { width: 58px; height: 58px; flex-basis: 58px; background: #ffffff14; border: 1px solid #ffffff15; }
+.loc-landing-editorial .loc-card--featured .loc-media--logo { background: #fff; }
+.loc-landing-editorial .loc-card--featured .loc-media-fallback { color: #ff8590; }
+.loc-landing-editorial .loc-card--featured .loc-card-name { color: #fff; font-size: 17px; }
+.loc-landing-editorial .loc-card--featured .loc-card-action { align-self: flex-start; color: #fff; background: #e51d31; border-radius: 7px; padding: 5px 9px; font-size: 11px; font-weight: 650; }
+.loc-landing-editorial .loc-card--featured .loc-address,.loc-landing-editorial .loc-card--featured .loc-distance { color: #e0e0e3; }
+.loc-landing-editorial .loc-card--featured .loc-card-arrow { color: #fff; }
+.loc-experience { margin-top: 26px; padding: 0; }
+.loc-experience-heading > p { margin: 0 0 5px; font-size: 10px; letter-spacing: .12em; font-weight: 650; color: #bc1427; }
+.loc-experience-heading > h2 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -.035em; color: #18181b; line-height: 1.2; }
+.loc-landing-editorial .loc-features { margin: 12px 0 0; padding: 0; border: 0; border-radius: 0; background: none; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.loc-landing-editorial .loc-feature { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 12px; gap: 8px; background: #fff; border: 1px solid #e7e7e9; border-radius: 12px; }
+.loc-landing-editorial .loc-feature-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: #fff1f3; }
+.loc-landing-editorial .loc-feature-icon svg { color: #e51d31; margin: 0; width: 19px; height: 19px; }
+.loc-landing-editorial .loc-feature-title { font-size: 12px; font-weight: 650; color: #18181b; }
+.loc-landing-editorial .loc-feature-text { margin-top: 3px; font-size: 11px; line-height: 1.4; color: #62626b; }
+.loc-account-invitation { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 20px; padding: 11px; border: 1px solid #f1d9dd; background: #fff5f6; border-radius: 12px; }
+.loc-account-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 9px; background: #fff; color: #e51d31; }
+.loc-account-copy { flex: 1 1 110px; min-width: 0; }
+.loc-account-copy strong { font-size: 13px; color: #18181b; font-weight: 650; }
+.loc-account-copy p { margin: 3px 0 0; font-size: 11px; line-height: 1.4; color: #62626b; }
+.loc-account-copy a { color: #bc1427; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; }
+.loc-account-register { display: inline-flex; gap: 5px; align-items: center; justify-content: center; min-height: 44px; padding: 0 9px; color: #bc1427; font-size: 12px; font-weight: 650; text-decoration: none; border: 1px solid #efc7cd; border-radius: 9px; background: #fff; }
+.loc-account-register:hover { border-color: #e51d31; }
+@media(max-width:350px) { .loc-account-register { flex: 1 0 100%; } }
+@media(min-width:768px) { .loc-landing-editorial .loc-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .loc-landing-editorial .loc-card--featured { grid-column: 1/-1; } .loc-landing-editorial .loc-features { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+@media(min-width:1024px) { .loc-landing-editorial .loc-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } .loc-landing-editorial .loc-card--featured { grid-column: auto; } }
