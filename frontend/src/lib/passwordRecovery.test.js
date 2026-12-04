@@ -4,9 +4,12 @@ import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
 test("recovery dialog does not claim OTP delivery or disclose account existence",()=>{
  const dialog=read("../components/OTPVerifyDialog.jsx");
- assert.match(dialog,/If an account is registered with this number/);
+ assert.match(dialog,/If your number is registered/);
  assert.match(dialog,/passwordRecovery = false/);
- assert.match(dialog,/Didn't receive a code\?/);
+ assert.match(dialog,/New to Bro &amp; Bro\?/);
+ assert.doesNotMatch(dialog,/className="auth-recovery-help/);
+ assert.ok(dialog.indexOf('className="auth-recovery-inline"') < dialog.indexOf('<FieldGroup className="auth-otp-field-group"'));
+ assert.match(dialog,/passwordRecovery \? " auth-otp-dialog--recovery" : ""/);
  assert.match(dialog,/Create an account/);
  assert.equal((dialog.match(/passwordRecovery = false/g)||[]).length,1);
 });

@@ -14,6 +14,7 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { PencilSimpleLineIcon, ShieldCheckIcon, SpinnerIcon } from "@phosphor-icons/react";
 import { extractApiError } from "@/lib/apiError";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
+import "@/styles/compact-recovery.css";
 
 const OTP_LENGTH = 6;
 const RESEND_COUNTDOWN = 30;
@@ -109,19 +110,23 @@ export default function OTPVerifyDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="auth-otp-dialog sm:max-w-[27rem]">
+      <DialogContent showCloseButton={false} className={"auth-otp-dialog sm:max-w-[27rem]" + (passwordRecovery ? " auth-otp-dialog--recovery" : "")}>
         <DialogHeader className="auth-otp-header">
           <span className="auth-otp-badge" aria-hidden="true"><ShieldCheckIcon weight="fill" size={22} /></span>
           <div className="auth-otp-heading">
             <span className="auth-otp-eyebrow">SECURE VERIFICATION</span>
-            <DialogTitle className="auth-otp-title">Verify your number</DialogTitle>
+            <DialogTitle className="auth-otp-title">{passwordRecovery ? "Verify your WhatsApp number" : "Verify your number"}</DialogTitle>
             <DialogDescription className="auth-otp-description">
-              {passwordRecovery ? "If an account is registered with this number, you’ll receive a 6-digit code on WhatsApp." : <>Enter the 6-digit code sent to your {contactLabel}</>}
+              {passwordRecovery ? "If your number is registered, you’ll receive a verification code on WhatsApp." : <>Enter the 6-digit code sent to your {contactLabel}</>}
               <strong>{destination}</strong>
             </DialogDescription>
           </div>
         </DialogHeader>
 
+        {passwordRecovery && onCreateAccount && <p className="auth-recovery-inline">
+          <span>New to Bro &amp; Bro?</span>{" "}
+          <Button type="button" variant="link" className="auth-recovery-create" disabled={isVerifying || isResending} onClick={onCreateAccount}>Create an account</Button>
+        </p>}
         <FieldGroup className="auth-otp-field-group">
           <Field data-invalid={!!displayError} className="auth-otp-field">
             <div className="auth-otp-code-label">Verification code</div>
@@ -164,11 +169,6 @@ export default function OTPVerifyDialog({
           </Field>
         </FieldGroup>
 
-        {passwordRecovery && <div className="auth-recovery-help rounded-xl border border-border bg-muted/40 p-3 text-sm" role="note">
-          <p className="font-semibold text-foreground">Didn't receive a code?</p>
-          <p className="mt-1 text-muted-foreground">Check your WhatsApp number. If you don't have a Bro &amp; Bro account yet, you can create one below.</p>
-          {onCreateAccount && <Button type="button" variant="link" className="mt-1 h-auto p-0" onClick={onCreateAccount}>Create an account</Button>}
-        </div>}
         <DialogFooter className="auth-otp-footer">
           <Button variant="ghost" onClick={handleBack} disabled={isVerifying} type="button" className="auth-otp-edit">
             <PencilSimpleLineIcon size={16} aria-hidden="true" />
