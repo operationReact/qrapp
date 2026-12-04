@@ -41,7 +41,7 @@ try {
 
       const preview=page.locator(".bb-bites-preview");
       const initial=await preview.getAttribute("data-story-id");
-      await page.getByRole("heading",{name:"Sign in",exact:true}).waitFor();
+      await page.getByRole("heading",{name:"Welcome to Bro & Bro.",exact:true}).waitFor();
       await preview.getByRole("heading",{name:"Did you know?"}).waitFor();
       assert.ok((await preview.locator(".bb-bites-inline-fact").innerText()).length>60);
       assert.equal(await page.getByRole("dialog").count(),0);
@@ -56,7 +56,13 @@ try {
       const primary=await page.locator(".bb-access-customer").boundingBox();
       const scene=await preview.boundingBox();
       assert(primary.y+primary.height<=height,"Customer login should be above the fold");
-      if(width<900)assert(primary.y+primary.height<scene.y,"Sign-in should precede discovery on mobile");
+      if(width<900)assert(scene.y+scene.height<=primary.y,"Discovery should precede customer access on mobile");
+      else assert(scene.x+scene.width<=primary.x,"Discovery should sit left of customer access on desktop");
+      for(let i=0;i<6;i++) {
+        const bounds=await page.evaluate(()=>{const fact=document.querySelector(".bb-bites-inline-fact").getBoundingClientRect();const nav=document.querySelector(".bb-bites-nav").getBoundingClientRect();const card=document.querySelector(".bb-bites-preview").getBoundingClientRect();const cta=document.querySelector(".bb-access-customer").getBoundingClientRect();return {readable:fact.bottom<=nav.top+1&&fact.left>=card.left&&fact.right<=card.right,aboveFold:cta.bottom<=innerHeight+1,compact:card.height<=(innerWidth<900?270:360)};});
+        assert(bounds.readable&&bounds.aboveFold&&bounds.compact,JSON.stringify(bounds));
+        await page.getByRole("button",{name:"Next food story",exact:true}).click();
+      }
       if(width===390){
         await page.clock.install();
         await page.getByRole("button",{name:"Play food stories"}).click();
