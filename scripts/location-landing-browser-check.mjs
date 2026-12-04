@@ -32,6 +32,16 @@ try {
    assert.equal(await page.locator(".loc-card--featured").count(),1);
    assert.equal(await page.locator(".loc-card--featured .loc-card-action").innerText(),"Browse menu");
    assert.equal(await page.locator(".loc-feature").count(),4);
+   const closing=await page.evaluate(()=>{
+    const rect=el=>el.getBoundingClientRect();
+    const within=el=>{const r=rect(el);return r.left>=-1&&r.right<=innerWidth+1;};
+    const benefits=[...document.querySelectorAll(".loc-feature")];
+    const actions=[...document.querySelectorAll(".loc-account-actions a")];
+    const footer=[...document.querySelectorAll(".loc-landing-footer-mobile footer,.loc-landing-footer-desktop footer")].find(el=>rect(el).width>0);
+    return {benefits:benefits.every(el=>within(el)&&rect(el).height<=100),actions:actions.length===2&&actions.every(el=>within(el)&&rect(el).height>=44),footerBg:getComputedStyle(footer).backgroundColor,benefitBorders:benefits.every(el=>getComputedStyle(el).borderLeftWidth==="0px")};
+   });
+   assert(closing.benefits&&closing.actions&&closing.benefitBorders,JSON.stringify(closing));
+   assert.equal(closing.footerBg,"rgb(255, 255, 255)");
    await page.getByRole("heading",{name:"Good food. Less effort."}).waitFor();
    await page.locator(".loc-account-invitation").getByRole("link",{name:"Create account"}).waitFor();
    assert.equal(await page.locator(".loc-account-invitation").getByRole("link",{name:"Create account"}).getAttribute("href"),"/register");
@@ -81,6 +91,12 @@ try {
    if(width<768){
     const footer=page.locator(".loc-landing-footer-mobile footer");
     await footer.getByText("FSSAI Registered",{exact:true}).waitFor();
+    const contacts=await footer.locator('section[aria-label="Contact information"] a').evaluateAll(links=>links.map(el=>{const r=el.getBoundingClientRect();return {top:r.top,height:r.height,left:r.left,right:r.right,href:el.getAttribute("href")};}));
+    assert.equal(contacts.length,3);
+    assert(contacts.every(r=>r.height>=44&&r.left>=0&&r.right<=width+1),JSON.stringify(contacts));
+    assert(Math.abs(contacts[0].top-contacts[2].top)<2&&contacts[1].top>contacts[0].top,"Contact links must occupy two rows");
+    assert(contacts.some(r=>r.href.startsWith("mailto:"))&&contacts.some(r=>r.href.startsWith("tel:")));
+
     await footer.getByRole("button",{name:"Legal & Safety"}).click();
     await footer.getByRole("link",{name:"FSSAI Information",exact:true}).waitFor();
    }
