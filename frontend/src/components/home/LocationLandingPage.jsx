@@ -13,6 +13,7 @@ import {
   Search,
   Store,
   Users,
+  UserRound,
   X,
 } from "lucide-react";
 import { baseURL } from "@/services";
@@ -34,18 +35,6 @@ const LOGO_ASPECT_RATIO = 1.9;
 const SERVER_PAGE_SIZE = 12;
 const LOCAL_PAGE_SIZE = 12;
 const SEARCH_DEBOUNCE_MS = 300;
-
-// Positions are percentages of the hero; delays stagger the drift so motes never move in lockstep.
-const MOTES = [
-  { id: 0, style: { left: "6%", top: "22%", "--mote-size": "6px", "--mote-delay": "0s", "--mote-dur": "11s" } },
-  { id: 1, style: { left: "16%", top: "68%", "--mote-size": "4px", "--mote-delay": "-3s", "--mote-dur": "13s" } },
-  { id: 2, style: { left: "30%", top: "38%", "--mote-size": "5px", "--mote-delay": "-6s", "--mote-dur": "12s" } },
-  { id: 3, style: { left: "44%", top: "78%", "--mote-size": "3px", "--mote-delay": "-2s", "--mote-dur": "10s" } },
-  { id: 4, style: { left: "52%", top: "16%", "--mote-size": "5px", "--mote-delay": "-8s", "--mote-dur": "14s" } },
-  { id: 5, style: { left: "62%", top: "60%", "--mote-size": "4px", "--mote-delay": "-4s", "--mote-dur": "12s" } },
-  { id: 6, style: { left: "78%", top: "30%", "--mote-size": "6px", "--mote-delay": "-1s", "--mote-dur": "13s" } },
-  { id: 7, style: { left: "90%", top: "72%", "--mote-size": "4px", "--mote-delay": "-7s", "--mote-dur": "11s" } },
-];
 
 const FILTERS = [
   { id: "all", label: "All locations" },
@@ -234,7 +223,7 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
   const displayName = user?.name || user?.fullName || user?.username || user?.phone || "Account";
 
   return (
-    <main className="loc-landing">
+    <main className="loc-landing loc-landing-masthead">
       <header className="loc-header">
         <div className="loc-container loc-header-inner">
           <Link to="/" className="loc-brand">
@@ -260,7 +249,7 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
               </>
             ) : (
               <Link to="/login" className="loc-signin">
-                Sign in
+                <UserRound size={16} strokeWidth={1.8} aria-hidden="true" /> Sign in
               </Link>
             )}
           </div>
@@ -268,19 +257,13 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
       </header>
 
       <section className="loc-hero" ref={heroRef}>
-        <div className="loc-hero-ring" aria-hidden="true" />
-        <div className="loc-motes" aria-hidden="true">
-          {MOTES.map((mote) => (
-            <span key={mote.id} className="loc-mote" style={mote.style} />
-          ))}
-        </div>
         <div className="loc-container loc-hero-inner">
-          <div style={{ position: "relative", zIndex: 1, minWidth: 0 }}>
-            <p className="loc-eyebrow">Welcome to</p>
+          <div className="loc-hero-copy">
+            <p className="loc-eyebrow"><span aria-hidden="true" /> Food at work</p>
             <h1 className="loc-title">
-              BRO &amp; BRO <span className="loc-title-accent">Food Court Group</span>
+              Every location.<span className="loc-title-accent">One standard.</span>
             </h1>
-            <p className="loc-lede">Every location. One standard.</p>
+            <p className="loc-lede">Find your food court. Enjoy your favourites.</p>
           </div>
           <div
             className="loc-art"
