@@ -180,9 +180,8 @@ export const Route = createFileRoute("/(auth)/login")({
               <span className="bb-access-brand-divider" aria-hidden="true" />
               <span><strong>Bro &amp; Bro</strong><small>Food court</small></span>
             </header>
-            <BroBites variant="login" />
             <section className="bb-access-actions" aria-label="Choose account type">
-              <h1 className="bb-access-actions-heading">Your next good meal.</h1>
+              <h1 className="bb-access-actions-heading">Sign in</h1>
               <p className="bb-access-intro">Find your food court and order your favourites.</p>
               <button type="button" onClick={() => choosePortal("customer")} className="bb-access-customer">
                 <span className="bb-access-customer-copy"><strong>Customer Login</strong></span>
@@ -198,6 +197,7 @@ export const Route = createFileRoute("/(auth)/login")({
                 ))}
               </div>
             </section>
+            <BroBites variant="login" />
           </div>
         </main>
       );
