@@ -135,3 +135,10 @@ if (razorpayJar.exists()) {
         dependsOn tasks.named('publishRazorpayVendorPublicationToMavenLocal')
     }
 }
+
+// Package the single reviewed demo fixture; it is not a Flyway migration or startup task.
+tasks.named('processResources') {
+    from(rootProject.file('scripts/demo/urbanwrk-hightech-city.sql')) {
+        into 'demo'
+    }
+}
