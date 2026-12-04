@@ -27,7 +27,7 @@ import {
 import { RegistrationPurposeControl } from "@/components/registration-purpose-control";
 import { useAuth } from "@/context/AuthContext";
 import { describeLoginError, allowsPortal } from "@/lib/portalLoginErrors";
-import { canAccessAdmin } from "@/lib/roles";
+import { canAccessAdmin, workspaceHome } from "@/lib/roles";
 import { getSafeRedirect } from "@/lib/safeRedirect";
 
 export const Route = createFileRoute("/(auth)/login")({
@@ -97,15 +97,11 @@ export const Route = createFileRoute("/(auth)/login")({
             localStorage.setItem("active-location", JSON.stringify({ ...defaultLocation, selectedByUser: true }));
           }
         }
-        const role = data.user?.role || "";
+        const home = workspaceHome(data.user);
         if (data.mustChangePassword || data.user?.mustChangePassword) {
           window.location.assign("/change-password");
-        } else if (role.startsWith("PARTNER_")) {
-          window.location.assign("/partner");
-        } else if (role === "VENDOR") {
-          window.location.assign("/vendor");
-        } else if (canAccessAdmin(data.user)) {
-          window.location.assign("/admin");
+        } else if (home !== "/") {
+          window.location.assign(home);
         } else if (from) {
           window.location.assign(from);
         } else {

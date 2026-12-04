@@ -18,7 +18,7 @@ import SiteFooter from "../components/shared/SiteFooter";
 import { HeadContent } from "@tanstack/react-router";
 import { useAuth } from "../context/AuthContext";
 import { LocationProvider } from "../context/LocationContext";
-import { canAccessAdmin } from "@/lib/roles";
+import { restoredWorkspaceRedirect } from "@/lib/roles";
 
 function SafeAreaWrapper({ children }) {
   const { cart } = useCart();
@@ -37,38 +37,18 @@ function AuthenticatedRoot() {
   const { authInitialized, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const isPublicEntry =
-    location.pathname === "/" ||
-    location.pathname === "/home";
-  const targetPath = canAccessAdmin(user) ? "/admin" : "/";
+  const targetPath = restoredWorkspaceRedirect(user, authInitialized, location.pathname);
   const isAdminRoute = location.pathname === "/admin" || location.pathname.startsWith("/admin/");
   const isPartnerRoute = location.pathname === "/partner" || location.pathname.startsWith("/partner/");
+  const isVendorRoute = location.pathname === "/vendor" || location.pathname.startsWith("/vendor/");
   const isOrdersRoute = location.pathname === "/orders";
   const isAuthRoute = ["/login", "/register", "/forget-password"].includes(location.pathname);
 
   useEffect(() => {
-    if (
-      !authInitialized ||
-      !user ||
-      !isPublicEntry ||
-      targetPath === location.pathname
-    ) return;
+    if (targetPath) navigate({ to: targetPath, replace: true });
+  }, [targetPath, navigate]);
 
-    navigate({
-      to: targetPath,
-      replace: true,
-    });
-  }, [
-    authInitialized,
-    location.pathname,
-    navigate,
-    isPublicEntry,
-    targetPath,
-    user,
-  ]);
-
-  const shouldResolveAuthenticatedEntry =
-    authInitialized && user && isPublicEntry && targetPath !== location.pathname;
+  const shouldResolveAuthenticatedEntry = Boolean(targetPath);
 
   if (!authInitialized || shouldResolveAuthenticatedEntry) {
     return (
@@ -80,15 +60,15 @@ function AuthenticatedRoot() {
 
   return (
     <PreferencesProvider>
-      {!isPartnerRoute && <OffCanvasCart />}
+      {!isPartnerRoute && !isVendorRoute && <OffCanvasCart />}
       <SafeAreaWrapper>
         <HeadContent />
         <Outlet />
-        {!isAdminRoute && !isPartnerRoute && !isOrdersRoute && !isAuthRoute && <SiteFooter />}
+        {!isAdminRoute && !isPartnerRoute && !isVendorRoute && !isOrdersRoute && !isAuthRoute && <SiteFooter />}
       </SafeAreaWrapper>
       <Toast />
       <Toaster />
-      {!isPartnerRoute && <StickyCartBar />}
+      {!isPartnerRoute && !isVendorRoute && <StickyCartBar />}
     </PreferencesProvider>
   );
 }

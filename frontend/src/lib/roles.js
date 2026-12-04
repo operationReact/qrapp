@@ -55,3 +55,25 @@ export function isKitchenStaffOnly(user, locationId = null) {
     && !roles.includes(ROLE.ADMIN)
     && !roles.includes(ROLE.MANAGER);
 }
+
+/** Shared entry destination for both fresh login and restored sessions. */
+export function workspaceHome(user) {
+  const roles = userRoles(user);
+  if (user?.isSuperUser || roles.includes(ROLE.SUPER_ADMIN)) return "/admin";
+  if (roles.includes(ROLE.PARTNER_ADMIN) || roles.includes(ROLE.PARTNER_USER)) return "/partner";
+  if (roles.includes(ROLE.VENDOR)) return "/vendor";
+  return canAccessAdmin(user) ? "/admin" : "/";
+}
+
+/** Wait for session validation. Keep partner/vendor identities out of customer routes. */
+export function restoredWorkspaceRedirect(user, authInitialized, pathname) {
+  if (!authInitialized || !user?.token) return null;
+  const path = (pathname || "/").replace(/\/+$/, "") || "/";
+  if (path === "/change-password") return null;
+  const home = workspaceHome(user);
+  if (home === "/partner" || home === "/vendor") {
+    return path === home || path.startsWith(home + "/") ? null : home;
+  }
+  if (home === "/admin" && (path === "/" || path === "/home")) return home;
+  return null;
+}
