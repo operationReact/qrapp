@@ -195,3 +195,72 @@
 .bb-bites .bb-bites-preview-copy { grid-area:1/1; min-width:0; align-self:start; }
 .bb-bites .bb-bites-measure { visibility:hidden; pointer-events:none; user-select:none; animation:none!important; }
 .bb-bites .bb-bites-progress span { background:#e51d31; }
+
+/* Welcome layout: use available height naturally; never force content into a fixed viewport. */
+.bb-access-page.bb-access-premium.bb-access-discovery {
+ display:flex; align-items:center; justify-content:center; min-height:100dvh;
+ padding:max(22px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
+ background:#fff;
+}
+.bb-access-premium.bb-access-discovery .bb-access-shell {
+ width:100%; max-width:540px; margin:auto; gap:clamp(16px,2.8dvh,28px);
+}
+.bb-access-premium.bb-access-discovery .bb-access-brand { padding-block:0; justify-content:center; gap:12px; }
+.bb-access-premium.bb-access-discovery .bb-access-brand img {width:57px;height:52px;}
+.bb-access-premium.bb-access-discovery .bb-access-brand strong {font-size:16px;}
+.bb-access-premium.bb-access-discovery .bb-access-brand small {font-size:10px;}
+.bb-bites--login .bb-bites-scene {border-radius:17px;}
+.bb-bites--login .bb-bites-preview {grid-template-rows:clamp(128px,20dvh,220px) auto; min-height:0;}
+.bb-bites--login .bb-bites-inline-copy {padding:15px 17px 51px;}
+.bb-bites--login .bb-bites-preview-copy {gap:8px;}
+.bb-bites--login .bb-bites-kicker {font-size:10px;}
+.bb-bites--login .bb-bites-display {font-size:clamp(23px,6vw,32px);line-height:1.13;}
+.bb-bites--login .bb-bites-inline-fact {font-size:14px;line-height:1.5;}
+.bb-bites--login .bb-bites-nav {left:8px;right:8px;bottom:3px;}
+.bb-bites--login .bb-bites-meta {min-height:40px;}
+.bb-access-premium.bb-access-discovery .bb-access-actions {gap:14px;}
+.bb-access-premium.bb-access-discovery .bb-access-welcome {display:grid;gap:7px;}
+.bb-access-premium.bb-access-discovery .bb-access-actions-heading {font-size:clamp(24px,6vw,31px);line-height:1.15;letter-spacing:-.035em;}
+.bb-access-premium.bb-access-discovery .bb-access-intro {font-size:14px;line-height:1.45;margin:0;}
+.bb-access-premium.bb-access-discovery .bb-access-customer {min-height:76px;padding:14px 16px;gap:12px;border-radius:15px;box-shadow:0 5px 14px #e51d311c;}
+.bb-access-premium.bb-access-discovery .bb-access-primary-icon {width:25px;height:25px;}
+.bb-access-premium.bb-access-discovery .bb-access-customer-copy strong {font-size:18px;}
+.bb-access-premium.bb-access-discovery .bb-access-customer-copy small {font-size:12px;}
+.bb-access-premium.bb-access-discovery .bb-access-section-title {margin-top:3px;justify-content:flex-start;text-align:left;font-size:11px;letter-spacing:.08em;}
+.bb-access-premium.bb-access-discovery .bb-access-section-title::before,.bb-access-premium.bb-access-discovery .bb-access-section-title::after {content:none;}
+.bb-access-premium.bb-access-discovery .bb-access-business {gap:12px;}
+.bb-access-premium.bb-access-discovery .bb-access-business-row {flex-direction:column;align-items:stretch;justify-content:flex-start;gap:12px;padding:13px;min-height:100px;border-radius:13px;}
+.bb-access-premium.bb-access-discovery .bb-access-business-top {display:flex;justify-content:space-between;align-items:center;}
+.bb-access-premium.bb-access-discovery .bb-access-business-inline-icon {width:22px;height:22px;}
+.bb-access-premium.bb-access-discovery .bb-access-business-copy strong {font-size:14px;line-height:1.25;}
+.bb-access-premium.bb-access-discovery .bb-access-business-copy small {font-size:11px;line-height:1.4;color:#63636b;}
+@media(max-width:899px) and (max-height:740px) {
+ .bb-access-page.bb-access-premium.bb-access-discovery {padding-block:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-bottom));}
+ .bb-access-premium.bb-access-discovery .bb-access-shell {gap:12px;}
+ .bb-bites--login .bb-bites-preview {grid-template-rows:clamp(100px,17dvh,145px) auto;}
+ .bb-bites--login .bb-bites-inline-copy {padding:10px 13px 47px;}
+ .bb-bites--login .bb-bites-preview-copy {gap:5px;}
+ .bb-bites--login .bb-bites-inline-fact {font-size:13px;line-height:1.4;}
+ .bb-access-premium.bb-access-discovery .bb-access-actions {gap:10px;}
+ .bb-access-premium.bb-access-discovery .bb-access-customer {min-height:64px;padding:10px 13px;}
+ .bb-access-premium.bb-access-discovery .bb-access-business-row {min-height:86px;gap:7px;padding:10px;}
+}
+@media(max-width:350px){
+ .bb-access-page.bb-access-premium.bb-access-discovery {padding-inline:14px;}
+ .bb-access-premium.bb-access-discovery .bb-access-business {gap:8px;}
+ .bb-access-premium.bb-access-discovery .bb-access-business-copy strong {font-size:13px;}
+ .bb-bites--login .bb-bites-display {font-size:22px;}
+ .bb-bites--login .bb-bites-inline-fact {font-size:13px;}
+}
+@media(min-width:900px){
+ .bb-access-page.bb-access-premium.bb-access-discovery {padding:clamp(24px,5vw,68px);}
+ .bb-access-premium.bb-access-discovery .bb-access-shell {max-width:1080px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:30px clamp(30px,5vw,60px);}
+ .bb-access-premium.bb-access-discovery .bb-access-brand {justify-content:flex-start;}
+ .bb-bites--login .bb-bites-preview {grid-template-rows:clamp(180px,27dvh,300px) auto;}
+ .bb-bites--login .bb-bites-inline-copy {padding:20px 22px 53px;}
+ .bb-bites--login .bb-bites-display {font-size:34px;}
+ .bb-bites--login .bb-bites-inline-fact {font-size:15px;}
+ .bb-access-premium.bb-access-discovery .bb-access-actions {gap:20px;}
+ .bb-access-premium.bb-access-discovery .bb-access-actions-heading {font-size:38px;}
+ .bb-access-premium.bb-access-discovery .bb-access-business-row {min-height:116px;padding:15px;}
+}
