@@ -74,8 +74,8 @@ try {
    assert(!layout.overflow&&layout.cards&&layout.filters,JSON.stringify(layout));
    if(width<768) assert(layout.stacked&&layout.cardHeight<120,JSON.stringify(layout));
    await page.screenshot({path:out+"/"+width+"x"+height+"-home.png",fullPage:true,animations:"disabled"});
-   await page.locator(".bb-bites-inline-fact").waitFor();
-   assert.ok((await page.locator(".bb-bites-inline-fact").innerText()).length>60);
+   await page.locator(".bb-bites-preview-copy:not(.bb-bites-measure) .bb-bites-inline-fact").waitFor();
+   assert.ok((await page.locator(".bb-bites-preview-copy:not(.bb-bites-measure) .bb-bites-inline-fact").innerText()).length>60);
    assert.equal(await page.getByRole("dialog").count(),0);
    const initial=await page.locator(".bb-bites-preview").getAttribute("data-story-id");
    await page.getByRole("button",{name:"Next food story",exact:true}).click();
