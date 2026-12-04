@@ -140,3 +140,44 @@
  .bb-bites .bb-bites-inline-fact { font-size:15px; }
  .bb-access-premium.bb-access-discovery .bb-access-actions-heading { font-size:30px; }
 }
+
+
+/* Photo-first editorial composition: no text over the food and no dark veil. */
+.bb-bites .bb-bites-scene { background:#faf7f2; border-radius:14px; border:1px solid #e8e2db; }
+.bb-bites .bb-bites-preview { display:grid; grid-template-rows:116px 1fr; min-height:260px; background:#faf7f2; }
+.bb-bites .bb-bites-photo { position:relative; inset:auto; min-width:0; background:#e8ded0; }
+.bb-bites .bb-bites-photo img { object-fit:cover; object-position:center 50%; animation:bb-heritage-enter .45s ease both; }
+.bb-bites .bb-bites-photo-fallback { color:#5e5040; background:#eee6db; align-items:center; justify-content:center; }
+.bb-bites .bb-bites-scene-shade { display:none; }
+.bb-bites .bb-bites-inline-copy { padding:10px 14px 46px; justify-content:flex-start; gap:0; }
+.bb-bites .bb-bites-preview-copy { gap:4px; text-shadow:none; max-width:100%; }
+.bb-bites .bb-bites-kicker { color:#8a4b2e; font-size:9px; letter-spacing:.09em; }
+.bb-bites .bb-bites-display { color:#24201c; font-size:clamp(20px,5.8vw,27px); line-height:1.08; }
+.bb-bites .bb-bites-inline-fact { color:#433d36; font-size:13px; line-height:1.38; font-weight:450; }
+.bb-bites .bb-bites-nav { bottom:0; left:5px; right:5px; color:#51483e; gap:0; }
+.bb-bites .bb-bites-nav button { color:#51483e; }
+.bb-bites .bb-bites-nav button svg { width:15px; height:15px; }
+.bb-bites .bb-bites-progress { background:#d8d1c8; height:2px; }
+.bb-bites .bb-bites-progress span { background:#e51d31; }
+.bb-bites .bb-bites-count { color:#665e53; font-size:9px; }
+.bb-bites .bb-bites-meta>span { padding-block:8px; }
+.bb-bites .bb-bites-meta { min-height:40px; }
+.bb-access-premium.bb-access-discovery .bb-access-actions-heading { font-size:21px; line-height:1.15; }
+.bb-access-premium.bb-access-discovery .bb-access-customer { min-height:56px; padding:9px 13px; border-radius:11px; box-shadow:none; }
+.bb-access-premium.bb-access-discovery .bb-access-primary-icon { width:21px; height:21px; }
+.bb-access-premium.bb-access-discovery .bb-access-customer-copy strong { font-size:16px; font-weight:700; }
+.bb-access-premium.bb-access-discovery .bb-access-customer-copy small { font-size:11px; }
+@media(max-width:350px) {
+ .bb-bites .bb-bites-preview { grid-template-rows:90px 1fr; min-height:244px; }
+ .bb-bites .bb-bites-inline-copy { padding:9px 12px 44px; }
+ .bb-bites .bb-bites-display { font-size:20px; }
+ .bb-bites .bb-bites-inline-fact { font-size:12px; }
+ .bb-access-premium.bb-access-discovery .bb-access-actions-heading { font-size:19px; }
+}
+@media(min-width:900px) {
+ .bb-bites .bb-bites-preview { grid-template-rows:164px 1fr; min-height:318px; }
+ .bb-bites .bb-bites-inline-copy { padding:14px 20px 46px; }
+ .bb-bites .bb-bites-display { font-size:30px; }
+ .bb-bites .bb-bites-inline-fact { font-size:15px; }
+ .bb-access-premium.bb-access-discovery .bb-access-actions-heading { font-size:30px; }
+}
