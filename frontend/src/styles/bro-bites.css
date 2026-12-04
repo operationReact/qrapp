@@ -45,14 +45,14 @@
 .bb-bites-reader-bottom button:last-child { background:#e51d31; border-radius:9px; padding:0 10px; font-weight:650; }
 .bb-bites button:focus-visible,.bb-bites a:focus-visible { outline:2px solid #ff8590; outline-offset:2px; }
 .bb-access-premium.bb-access-discovery .bb-access-shell { gap:12px; }
-.bb-access-discovery .bb-access-customer { background:#fff; color:#18181b; border:1px solid #dedee2; box-shadow:none; min-height:70px; }
-.bb-access-discovery .bb-access-customer-icon { background:#fff0f2; color:#e51d31; }
-.bb-access-discovery .bb-access-customer-copy strong { color:#18181b; font-size:18px; }
-.bb-access-discovery .bb-access-customer-copy small { color:#62626b; }
-.bb-access-discovery .bb-access-arrow { background:#e51d31; border-radius:50%; width:36px; height:36px; color:#fff; }
-.bb-access-discovery .bb-access-customer:hover { background:#fff6f7; border-color:#ffbdc5; box-shadow:none; }
-.bb-access-discovery .bb-access-actions-heading { font-size:17px; font-weight:700; margin:0 0 1px; color:#18181b; letter-spacing:-.025em; }
-.bb-access-discovery .bb-access-business-row { min-height:94px; }
+.bb-access-premium.bb-access-discovery .bb-access-customer { background:#fff; color:#18181b; border:1px solid #dedee2; box-shadow:none; min-height:70px; }
+.bb-access-premium.bb-access-discovery .bb-access-customer-icon { background:#fff0f2; color:#e51d31; }
+.bb-access-premium.bb-access-discovery .bb-access-customer-copy strong { color:#18181b; font-size:18px; }
+.bb-access-premium.bb-access-discovery .bb-access-customer-copy small { color:#62626b; }
+.bb-access-premium.bb-access-discovery .bb-access-arrow { background:#e51d31; border-radius:50%; width:36px; height:36px; color:#fff; }
+.bb-access-premium.bb-access-discovery .bb-access-customer:hover { background:#fff6f7; border-color:#ffbdc5; box-shadow:none; }
+.bb-access-premium.bb-access-discovery .bb-access-actions-heading { font-size:17px; font-weight:700; margin:0 0 1px; color:#18181b; letter-spacing:-.025em; }
+.bb-access-premium.bb-access-discovery .bb-access-business-row { min-height:94px; }
 @keyframes bb-bites-enter { from {opacity:0;transform:translateY(5px)} to {opacity:1;transform:translateY(0)} }
 @keyframes bb-bites-photo { from {opacity:.6;transform:scale(1.025)} to {opacity:1;transform:scale(1)} }
 @media(min-width:900px) {
