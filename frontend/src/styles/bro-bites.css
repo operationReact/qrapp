@@ -105,3 +105,38 @@
  .bb-access-premium.bb-access-discovery .bb-access-intro { font-size:14px; }
  .bb-access-premium.bb-access-discovery .bb-access-business-copy strong { font-size:13px; }
 }
+
+
+/* Editorial facts: an uninterrupted photograph, a readable headline and one concise fact. */
+.bb-bites .bb-bites-preview { min-height:230px; background:#332b23; }
+.bb-bites .bb-bites-photo img { object-position:center 38%; }
+.bb-bites .bb-bites-scene-shade { background:linear-gradient(180deg,transparent 0%,rgba(20,17,14,.05) 20%,rgba(20,17,14,.83) 52%,#171411 100%); }
+.bb-bites .bb-bites-inline-copy { justify-content:flex-end; gap:0; padding:64px 14px 48px; }
+.bb-bites .bb-bites-preview-copy { max-width:100%; gap:5px; text-shadow:0 1px 2px #181512; }
+.bb-bites .bb-bites-kicker { font-size:9px; color:#f9dfbd; letter-spacing:.085em; line-height:1.3; }
+.bb-bites .bb-bites-display { font-size:clamp(21px,6vw,30px); line-height:1.07; text-wrap:balance; }
+.bb-bites .bb-bites-inline-fact { font-size:13px; font-weight:450; line-height:1.43; max-width:39em; text-wrap:pretty; }
+.bb-bites .bb-bites-nav { left:5px;right:5px;bottom:0;gap:0; }
+.bb-bites .bb-bites-count { font-size:9px; color:#eee8df; }
+.bb-bites .bb-bites-progress { height:2px; margin-inline:3px; }
+.bb-bites .bb-bites-meta { align-items:center; }
+.bb-bites .bb-bites-meta>span { color:#77736d; font-size:10px; padding-block:10px; }
+.bb-bites .bb-bites-credits summary { color:#77736d; font-size:10px; }
+.bb-access-premium.bb-access-discovery .bb-access-actions-heading { font-size:22px; }
+.bb-access-premium.bb-access-discovery .bb-access-customer { background:#e51d31; border-color:#e51d31; box-shadow:0 3px 10px #e51d3114; }
+.bb-access-premium.bb-access-discovery .bb-access-customer:hover { background:#c8192b; }
+.bb-access-premium.bb-access-discovery .bb-access-customer-copy strong { font-size:16px; }
+@media(max-width:350px) {
+ .bb-bites .bb-bites-preview { min-height:216px; }
+ .bb-bites .bb-bites-inline-copy { padding:45px 12px 46px; }
+ .bb-bites .bb-bites-display { font-size:21px; }
+ .bb-bites .bb-bites-inline-fact { font-size:12px; line-height:1.4; }
+ .bb-access-premium.bb-access-discovery .bb-access-actions-heading { font-size:20px; }
+}
+@media(min-width:900px) {
+ .bb-bites .bb-bites-preview { min-height:320px; }
+ .bb-bites .bb-bites-inline-copy { padding:100px 24px 54px; }
+ .bb-bites .bb-bites-display { font-size:33px; }
+ .bb-bites .bb-bites-inline-fact { font-size:15px; }
+ .bb-access-premium.bb-access-discovery .bb-access-actions-heading { font-size:30px; }
+}
