@@ -110,15 +110,16 @@ export const BRO_BITES = [
     "category": "Unexpected origins",
     "title": "Kaju came from Brazil",
     "fact": "The cashew tree is native to Brazil. Portuguese traders introduced it to India in the 16th century, initially in Goa.",
-    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/CASHEW_NUTS.jpg/500px-CASHEW_NUTS.jpg",
-    "imageAlt": "Close-up of cashew nuts",
-    "photoAuthor": "Ranjithkumar Murugesan",
-    "photoPage": "https://commons.wikimedia.org/wiki/File:CASHEW_NUTS.jpg",
-    "license": "CC0 1.0",
-    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/64/Cashew_apples.jpg/960px-Cashew_apples.jpg",
+    "imageAlt": "Ripe cashew apples with nuts attached beneath them",
+    "photoAuthor": "Abhishek Jacob",
+    "photoPage": "https://commons.wikimedia.org/wiki/File:Cashew_apples.jpg",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
     "source": "https://apeda.gov.in/cashew",
     "sourceLabel": "APEDA · Cashew",
-    "explanation": "The cashew tree is native to Brazil. Portuguese traders introduced it to India in the 16th century, initially in Goa."
+    "explanation": "The cashew tree is native to Brazil. Portuguese traders introduced it to India in the 16th century, initially in Goa.",
+    "imagePosition": "center 62%"
   },
   {
     "id": "sugar",
@@ -134,6 +135,68 @@ export const BRO_BITES = [
     "source": "https://www.etymonline.com/word/sugar",
     "sourceLabel": "Online Etymology Dictionary · Sugar",
     "explanation": "The English word sugar traces back through Persian and Arabic to Sanskrit sharkara, a word originally associated with gravel or grit."
+  },
+  {
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "id": "assamtea",
+    "category": "Forgotten traditions",
+    "title": "Tea was once a pickle",
+    "fact": "Before British tea plantations, communities in northeastern India used wild tea leaves in pickles and dishes, not just as a drink.",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/TeaGarden.jpg/960px-TeaGarden.jpg",
+    "imageAlt": "Rows of young tea plants in Assam",
+    "photoAuthor": "Nilanjan44",
+    "source": "https://link.springer.com/article/10.1186/s42779-022-00129-4",
+    "sourceLabel": "Journal of Ethnic Foods · Indian cuisine",
+    "imagePosition": "center 65%",
+    "photoPage": "https://commons.wikimedia.org/wiki/File:TeaGarden.jpg",
+    "explanation": "Before British tea plantations, communities in northeastern India used wild tea leaves in pickles and dishes, not just as a drink."
+  },
+  {
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "id": "darjeeling",
+    "category": "Indian firsts",
+    "title": "Tea got India's first GI",
+    "fact": "The Darjeeling tea name and logo were the first geographical indications registered in India, protecting the identity of this regional tea.",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Darjeeling_First_Flush_Tea.jpg/960px-Darjeeling_First_Flush_Tea.jpg",
+    "imageAlt": "Glass cup of amber Darjeeling first flush tea",
+    "photoAuthor": "Sarkar Sayantan",
+    "source": "https://teaboard.gov.in/TEABOARDCSM/NQ%3D%3D",
+    "sourceLabel": "Tea Board India · Darjeeling",
+    "imagePosition": "center 70%",
+    "photoPage": "https://commons.wikimedia.org/wiki/File:Darjeeling_First_Flush_Tea.jpg",
+    "explanation": "The Darjeeling tea name and logo were the first geographical indications registered in India, protecting the identity of this regional tea."
+  },
+  {
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "id": "pineapple",
+    "category": "Spice routes",
+    "title": "A tropical fruit crossed oceans",
+    "fact": "Portuguese accounts document pineapples being carried from Brazil into Indian gardens in the 1500s, where the fruit became popular in Asian courts.",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Sliced_Pineapple.jpg/960px-Sliced_Pineapple.jpg",
+    "imageAlt": "Freshly sliced golden pineapple",
+    "photoAuthor": "Don miraj",
+    "source": "https://www.mdpi.com/2076-0787/9/3/89",
+    "sourceLabel": "Humanities · Pineapple in Portuguese sources",
+    "photoPage": "https://commons.wikimedia.org/wiki/File:Sliced_Pineapple.jpg",
+    "explanation": "Portuguese accounts document pineapples being carried from Brazil into Indian gardens in the 1500s, where the fruit became popular in Asian courts."
+  },
+  {
+    "license": "CC0 1.0",
+    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "id": "mulligatawny",
+    "category": "Words on your plate",
+    "title": "Pepper water travelled west",
+    "fact": "The English soup name mulligatawny comes from Tamil milagu tannir, meaning pepper water. The word preserves a connection to South Indian cooking.",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Mulligatawny_Soup.JPG/960px-Mulligatawny_Soup.JPG",
+    "imageAlt": "A bowl of mulligatawny soup",
+    "photoAuthor": "Miansari66",
+    "source": "https://www.oxfordlearnersdictionaries.com/definition/english/mulligatawny",
+    "sourceLabel": "Oxford Learner's Dictionaries · Mulligatawny",
+    "photoPage": "https://commons.wikimedia.org/wiki/File:Mulligatawny_Soup.JPG",
+    "explanation": "The English soup name mulligatawny comes from Tamil milagu tannir, meaning pepper water. The word preserves a connection to South Indian cooking."
   }
 ];
 export function indiaDayIndex(date = new Date(), count = BRO_BITES.length) {
@@ -150,4 +213,26 @@ export function nextStory(index, direction, count = BRO_BITES.length) {
 export function readingTimeMs(story) {
   const words = [story.category, story.title || "", story.fact].join(" ").trim().split(/\s+/).length;
   return Math.max(10000, Math.min(30000, 3000 + words * 400));
+}
+
+
+// Unseen stories first, with a deterministic India-day starting point.
+// History contains only editorial IDs, never account or identity information.
+export function storyOrder(stories = BRO_BITES, history = [], date = new Date()) {
+  const offset = indiaDayIndex(date, stories.length);
+  const rotated = [...stories.slice(offset), ...stories.slice(0, offset)];
+  const seen = new Set(Array.isArray(history) ? history : []);
+  const unseen = rotated.filter(s => !seen.has(s.id));
+  if (!unseen.length) {
+    const last = Array.isArray(history) ? history.at(-1) : null;
+    return [...rotated.filter(s => s.id !== last), ...rotated.filter(s => s.id === last)];
+  }
+  return [...unseen, ...rotated.filter(s => seen.has(s.id))];
+}
+export function recordStory(history, id, stories = BRO_BITES) {
+  const valid = new Set(stories.map(s=>s.id));
+  const previous = Array.isArray(history) ? [...new Set(history.filter(x=>valid.has(x)))] : [];
+  if (!valid.has(id)) return previous;
+  const cycle = previous.length === valid.size ? [] : previous;
+  return [...cycle.filter(x=>x!==id),id];
 }

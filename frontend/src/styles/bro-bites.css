@@ -186,3 +186,12 @@
 .bb-bites .bb-bites-preview-copy { animation:bb-editorial-fade .35s ease both; }
 @keyframes bb-editorial-fade { from {opacity:0;transform:translateY(3px)} to {opacity:1;transform:translateY(0)} }
 @media(prefers-reduced-motion:reduce) { .bb-bites .bb-bites-preview-copy { animation:none; } }
+
+
+/* Reserve the longest editorial copy's natural height at the current viewport.
+   Invisible sizing copies share the same grid cell; no clipping, fixed text height,
+   font-size assumptions or asynchronous measurements are needed. */
+.bb-bites .bb-bites-inline-copy { display:grid; grid-template-columns:minmax(0,1fr); align-content:start; }
+.bb-bites .bb-bites-preview-copy { grid-area:1/1; min-width:0; align-self:start; }
+.bb-bites .bb-bites-measure { visibility:hidden; pointer-events:none; user-select:none; animation:none!important; }
+.bb-bites .bb-bites-progress span { background:#e51d31; }
