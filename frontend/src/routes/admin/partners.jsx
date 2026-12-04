@@ -16,7 +16,7 @@ import { adminLocationsOptions } from "@/query/options/management";
 import {
   assignPartnerLocation, createPartner, getPartner, getPartnerLocations, getPartnerUsers,
   getPartners, createPartnerUser, invitePartnerUser, removePartnerLocation, setPartnerStatus,
-  updatePartner, updatePartnerUser,
+  updatePartner, updatePartnerUser, getHightechDemoStatus, setHightechDemoEnabled, deleteHightechDemo,
 } from "@/services/partner-service";
 
 export const Route = createFileRoute("/admin/partners")({
@@ -137,6 +137,7 @@ function PremiumPartnerDetail({ partner, locations, users, locationsLoading, loc
     <div className="bb-partner-metrics"><Metric icon={MapPin} label="Locations" value={locationsReady&&!locationsError?activeLocations.length:"—"}/><Metric icon={Users} label="Active users" value={usersReady&&!usersError?activeUsers.length:"—"}/><Metric icon={CreditCard} label="Compliance" value={compliance}/></div>
     <div className="bb-partner-profile-tabs" role="group" aria-label="Partner profile sections"><Tab active={tab==="overview"} onClick={()=>setTab("overview")}>Overview</Tab><Tab active={tab==="locations"} onClick={()=>setTab("locations")}>Locations</Tab><Tab active={tab==="users"} onClick={()=>setTab("users")}>Users</Tab></div>
     <div className="bb-partner-profile-body">
+    {partner.partnerCode === "URBANWRK-E69AB3F33DDF4762B940" && <HightechDemoControls partnerId={partner.id}/>}
     {tab==="overview"&&<div className="bb-partner-overview-sections">
       <section><h3>Company information</h3><div className="bb-partner-info-rows"><Info label="Business type" value={partner.businessType}/><Info label="Legal name" value={partner.legalName}/><Info label="Partner code" value={getPartnerReference(partner)}/><Info label="Registered address" value={address}/></div></section>
       <section><h3>Contact details</h3><div className="bb-partner-info-rows">{contact.map(([label,value])=><Info key={label} label={label} value={value}/>)}</div></section>
@@ -345,3 +346,22 @@ function PartnerForm({ initial, pending, onClose, onSubmit }) {
 
 function Info({ label, value }) { return <div className="bb-partner-info-row"><span>{label}</span><strong>{value || "Not provided"}</strong></div>; }
 function Loading() { return <div className="flex justify-center py-8 text-sm text-muted-foreground"><Loader2 className="mr-2 size-4 animate-spin" />Loading…</div>; }
+
+function HightechDemoControls({partnerId}) {
+  const qc=useQueryClient();
+  const key=["partner",partnerId,"hightech-demo"];
+  const status=useQuery({queryKey:key,queryFn:()=>getHightechDemoStatus(partnerId),retry:false});
+  const [confirm,setConfirm]=useState("");
+  const [deleteOpen,setDeleteOpen]=useState(false);
+  const update=useMutation({mutationFn:(enabled)=>setHightechDemoEnabled(partnerId,enabled),onSuccess:()=>{qc.invalidateQueries({queryKey:key});toast.success("Demo access updated.");},onError:e=>toast.error(apiErrorMessage(e,"Unable to update demo."))});
+  const remove=useMutation({mutationFn:()=>deleteHightechDemo(partnerId,confirm),onSuccess:()=>{setConfirm("");setDeleteOpen(false);qc.invalidateQueries({queryKey:key});toast.success("Demo dataset removed.");},onError:e=>toast.error(apiErrorMessage(e,"Unable to remove demo."))});
+  const info=status.data;
+  const busy=update.isPending||remove.isPending;
+  return <section className="mb-4 rounded-xl border bg-white p-4 space-y-3" aria-label="Hightech City demo controls">
+    <div className="flex items-center justify-between gap-3"><div><p className="text-xs text-muted-foreground">UrbanWrk · demonstration only</p><h3 className="font-semibold">Hightech City</h3></div><Badge variant="secondary">{status.isLoading?"Checking":status.isError?"Unavailable":!info?.provisioned?"Not provisioned":info.enabled?"Enabled":"Disabled"}</Badge></div>
+    <p className="text-sm text-muted-foreground">Synthetic database records are isolated from live ordering, payments and accounts. Disabling hides demo access without deleting data.</p>
+    {status.isError?<Button size="sm" variant="outline" onClick={()=>status.refetch()}>Retry</Button>:info?.provisioned?<div className="flex flex-wrap gap-2"><Button size="sm" disabled={busy||(!info.enabled&&!info.featureEnabled)} onClick={()=>update.mutate(!info.enabled)}>{info.enabled?"Disable demo":"Enable demo"}</Button><Button size="sm" variant="outline" disabled={busy||info.enabled} onClick={()=>setDeleteOpen(true)}>Delete demo data</Button></div>:<p className="text-sm text-muted-foreground">The dataset must be provisioned before it can be enabled.</p>}
+    {info?.provisioned&&!info.featureEnabled&&<p className="text-xs text-muted-foreground">Server activation is disabled. Demo access cannot be enabled until release validation is complete.</p>}
+    <Dialog open={deleteOpen} onOpenChange={open=>{setDeleteOpen(open);if(!open)setConfirm("");}}><DialogContent><DialogHeader><DialogTitle>Delete Hightech City demo?</DialogTitle><DialogDescription>This permanently removes the isolated demo dataset, not live UrbanWrk records. Type Hightech City to confirm.</DialogDescription></DialogHeader><Input value={confirm} onChange={e=>setConfirm(e.target.value)} aria-label="Confirm demo location name"/><div className="flex justify-end gap-2"><Button variant="outline" onClick={()=>setDeleteOpen(false)}>Cancel</Button><Button variant="destructive" disabled={busy||confirm!=="Hightech City"||info?.enabled!==false} onClick={()=>remove.mutate()}>Delete demo data</Button></div></DialogContent></Dialog>
+  </section>;
+}
