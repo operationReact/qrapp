@@ -1671,3 +1671,23 @@ body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-la
 body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Food safety trust information"] > div { overflow-wrap: anywhere; }
 body:has(.loc-landing-closing) .loc-landing-footer-mobile footer > div > div:last-child { margin-top: 9px; border-color: #e7e7e9; }
 @media(min-width:768px) { .loc-landing-closing .loc-feature:nth-child(n+3) { border-top: 0; } }
+
+
+/* Simplified homepage: no arbitrary featured court or repeated marketing block. */
+.loc-landing-simple .loc-card { background: #fff; color: #18181b; border-color: #e6e6e8; min-height: 72px; }
+.loc-landing-simple .loc-card-action { color: #62626b; font-weight: 500; }
+.loc-landing-simple .loc-card--recommended { border-color: #f5b9c1; }
+.loc-landing-simple .loc-card-context { color: #b7192b; font-weight: 600; }
+.loc-landing-simple .loc-card--recommended .loc-card-arrow { color: #e51d31; }
+.loc-landing-simple .loc-promise { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; margin: 18px 0 0; padding: 12px 0; list-style: none; border-bottom: 1px solid #e6e6e8; }
+.loc-landing-simple .loc-promise li { display: flex; justify-content: center; align-items: center; gap: 5px; min-width: 0; color: #52525b; font-size: 12px; font-weight: 550; }
+.loc-landing-simple .loc-promise svg { flex: none; color: #ff2438; }
+.loc-landing-simple .loc-account-invitation { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 16px 0 0; border: 0; background: none; border-radius: 0; text-align: center; }
+.loc-landing-simple .loc-account-title { margin: 0; font-size: 14px; font-weight: 650; color: #18181b; }
+.loc-landing-simple .loc-account-actions { display: flex; flex-direction: column; width: min(100%, 380px); margin: 0; gap: 2px; }
+.loc-landing-simple .loc-account-register { width: 100%; min-height: 44px; flex: none; font-size: 14px; border-radius: 10px; background: #e51d31; border-color: #e51d31; color: white; }
+.loc-landing-simple .loc-account-register:hover { background: #ce172b; border-color: #ce172b; }
+.loc-landing-simple .loc-account-existing { margin: 0; color: #62626b; font-size: 12px; line-height: 1.4; }
+.loc-landing-simple .loc-account-signin { color: #b7192b; font-size: 12px; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; }
+@media(max-width:350px) { .loc-landing-simple .loc-promise li { font-size: 11px; gap: 3px; } .loc-landing-simple .loc-promise svg { width: 15px; height: 15px; } }
+@media(min-width:768px) { .loc-landing-simple .loc-promise { max-width: 520px; margin-inline: auto; } .loc-landing-simple .loc-account-invitation { padding-top: 18px; } }
