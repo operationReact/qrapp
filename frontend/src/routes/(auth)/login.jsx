@@ -182,18 +182,18 @@ export const Route = createFileRoute("/(auth)/login")({
             </header>
             <BroBites variant="login" />
             <section className="bb-access-actions" aria-label="Choose account type">
-              <h1 className="bb-access-actions-heading">What’s cooking today?</h1>
+              <h1 className="bb-access-actions-heading">Your next good meal.</h1>
+              <p className="bb-access-intro">Find your food court and order your favourites.</p>
               <button type="button" onClick={() => choosePortal("customer")} className="bb-access-customer">
-                <span className="bb-access-customer-icon"><UtensilsCrossed size={23} strokeWidth={1.7} aria-hidden="true"/></span>
-                <span className="bb-access-customer-copy"><strong>Customer Login</strong><small>Explore menus and order food</small></span>
+                <span className="bb-access-customer-copy"><strong>Customer Login</strong></span>
                 <span className="bb-access-arrow"><ArrowRight size={21} aria-hidden="true"/></span>
               </button>
               <h2 className="bb-access-section-title">Business access</h2>
               <div className="bb-access-business">
-                {businessOptions.map(({ portal, title, description, Icon }) => (
+                {businessOptions.map(({ portal, title, Icon }) => (
                   <button key={portal} type="button" onClick={() => choosePortal(portal)} className="bb-access-business-row">
-                    <span className="bb-access-business-top"><span className="bb-access-business-icon"><Icon size={23} strokeWidth={1.7} aria-hidden="true"/></span><ArrowUpRight size={18} aria-hidden="true" className="bb-access-business-arrow"/></span>
-                    <span className="bb-access-business-copy"><strong>{title}</strong><small>{description}</small></span>
+                    <Icon size={19} strokeWidth={1.7} aria-hidden="true" className="bb-access-business-inline-icon"/>
+                    <span className="bb-access-business-copy"><strong>{title}</strong></span><ArrowUpRight size={15} aria-hidden="true" className="bb-access-business-arrow"/>
                   </button>
                 ))}
               </div>
