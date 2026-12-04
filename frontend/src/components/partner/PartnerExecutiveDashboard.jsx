@@ -5,7 +5,7 @@ import { ArrowUpRight, CalendarDays, TrendingUp, Users, Clock3, Wallet, Store, C
 import { usePartner } from "@/context/PartnerContext";
 import { getPartnerAnalyticsOverview, getPartnerInsightsOverview, getPartnerFinanceSummary } from "@/services/partner-portal-service";
 import { businessToday, resolveRange, formatRangeLabel, REPORT_PRESETS } from "@/lib/partnerReports";
-import { alignedTrend, previousRange, periodDays, strongestDay, peakHour, orderMix, finiteNumber, money, count, percent, signedPercent, axisMoney, dateLabel, hourLabel, changeTone } from "@/lib/partnerExecutive";
+import { alignedTrend, previousRange, periodDays, strongestDay, peakHour, orderMix, finiteNumber, money, count, percent, signedPercent, axisMoney, dateLabel, hourLabel, changeTone, hourlyBuckets, employeeOpportunity, revenueBridge, signedMoney } from "@/lib/partnerExecutive";
 import { InsightFilter } from "@/components/partner/PartnerInsightsComponents";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Line, ComposedChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
@@ -60,64 +60,57 @@ function RankList({rows,name,value,detail}){
   const max=Math.max(0,...rows.map(value).map(Number));
   return <div className="bb-bi-ranks">{rows.map((r,i)=><div key={i}><div className="bb-bi-rank-label"><span>{i+1}. {name(r)}</span><strong>{money(value(r))}</strong></div><div className="bb-bi-track"><i style={{width:(max?100*Number(value(r))/max:0)+"%"}}/></div><small>{detail(r)}</small></div>)}</div>;
 }
+function CompareRows({rows}){
+ const max=Math.max(0,...rows.map(r=>finiteNumber(r.amount)??0));
+ return <div className="bb-bi-compare">{rows.map((r,i)=><div key={r.label}><div className="bb-bi-rank-label"><span>{r.label}</span><strong>{money(r.amount)}</strong></div><div className="bb-bi-track"><i style={{width:(max?100*Math.max(0,Number(r.amount))/max:0)+"%",background:i===0?"#9e2541":"#94a3b8"}}/></div></div>)}</div>;
+}
 export function ExecutiveIntelligence(){
-  const {analyticsLocationId,locations}=usePartner();
-  const [preset,setPreset]=useState("last7");
-  const range=resolveRange(preset,businessToday());
-  const prior=previousRange(range), locationId=analyticsLocationId||undefined;
-  const params={...range,locationId};
-  const current=useQuery({queryKey:["bb-bi-current",locationId,range.startDate,range.endDate],queryFn:()=>getPartnerAnalyticsOverview(params),retry:false});
-  const previous=useQuery({queryKey:["bb-bi-prior",locationId,prior.startDate,prior.endDate],queryFn:()=>getPartnerAnalyticsOverview({...prior,locationId}),retry:false});
-  const engagement=useQuery({queryKey:["bb-bi-engagement",locationId,range.startDate,range.endDate],queryFn:()=>getPartnerInsightsOverview(params),retry:false});
-  const finance=useQuery({queryKey:["bb-bi-finance"],queryFn:getPartnerFinanceSummary,retry:false});
-  const data=current.data, s=data?.summary, cmp=data?.comparison, emp=engagement.data?.summary;
-  const trend=alignedTrend(data?.trend,previous.data?.trend,range);
-  const hasTrend=trend.some(p=>p.sales!=null||p.orders!=null);
-  const hasPrior=previous.isSuccess&&Number(previous.data?.summary?.grossSales)>0&&trend.some(p=>p.previousSales!=null);
-  const best=strongestDay(data?.trend), peak=peakHour(data?.hourlyDistribution), mix=orderMix(data?.orderStatus);
-  const top=[...(data?.topItems||[])].sort((a,b)=>Number(b.revenue)-Number(a.revenue)).slice(0,3);
-  const vendors=[...(data?.vendors||[])].sort((a,b)=>Number(b.sales)-Number(a.sales)).slice(0,3);
-  const scope=locations.find(l=>String(l.locationId)===analyticsLocationId)?.locationName||"All authorized locations";
-  const insights=[];
-  if(finiteNumber(cmp?.salesChangePercent)!=null&&Number(cmp.salesChangePercent)!==0){
-    const v=Number(cmp.salesChangePercent),o=finiteNumber(cmp.ordersChangePercent),a=finiteNumber(cmp.aovChangePercent);
-    insights.push({title:"Sales "+(v>0?"increased":"decreased")+" "+percent(Math.abs(v)),body:(o==null?"Order comparison unavailable.":"Orders "+signedPercent(o)+".")+(a==null?"":" Average order value "+signedPercent(a)+".")+" "+(v<0?"Review volume and spend before choosing an action.":"Review which items and service periods contributed."),tone:v<0?"negative":"positive"});
-  }
-  if(peak)insights.push({title:hourLabel(peak.hour)+" is the busiest hour",body:count(peak.orders)+" orders"+(finiteNumber(peak.sharePercent)!=null?" ("+percent(peak.sharePercent)+" of hourly orders)":"")+". Review staffing and vendor preparation before this window."});
-  if(best)insights.push({title:"Highest recorded sales: "+dateLabel(best.date),body:money(best.sales)+" in gross sales; "+count(best.orders)+" completed orders."});
-  if(emp&&Number(emp.activeEmployees)>0)insights.push({title:"Employee adoption: "+percent(emp.orderingRate),body:count(emp.orderingEmployees)+" of "+count(emp.activeEmployees)+" active employees ordered. "+(finiteNumber(emp.repeatRate)!=null?percent(emp.repeatRate)+" of ordering employees repeated.":"Repeat rate unavailable.")});
-  return <section className="bb-bi" aria-label="Business intelligence">
-    <div className="bb-bi-heading"><div><p className="bb-bi-eyebrow">Executive intelligence</p><h2>Business performance</h2><p>{scope} · {formatRangeLabel(range)} · IST</p></div><InsightFilter icon={CalendarDays} label="Date range" value={preset} options={REPORT_PRESETS.filter(([key])=>key!=="custom")} onChange={setPreset}/></div>
-    {current.isError?<div role="alert" className="bb-bi-notice">Performance data unavailable. <button onClick={()=>current.refetch()}>Retry</button></div>:null}
-    <div className="bb-bi-kpis">
-      <Metric label="Gross sales" value={money(s?.grossSales)} change={cmp?.salesChangePercent??null}/>
-      <Metric label="Completed orders" value={count(s?.orders)} change={cmp?.ordersChangePercent??null}/>
-      <Metric label="Average order value" value={Number(s?.orders)>0?money(s.averageOrderValue):"—"} change={cmp?.aovChangePercent??null}/>
-      <Metric label="Orders / day" value={s?count(Number(s.orders)/periodDays(range)):"—"} detail={periodDays(range)+" calendar days"}/>
-    </div>
-    <div className="bb-bi-grid">
-      <Panel title="Revenue trend" eyebrow="Sales · INR" wide action={<Detail to="/partner/performance">Performance</Detail>}>
-        <div className="bb-bi-legend"><span><i style={{background:palette.sales}}/>Current period</span>{hasPrior&&<span><i className="prior"/>Prior period</span>}</div>
-        <ChartState query={current} hasData={hasTrend}><RevenueComparisonChart data={trend} comparison={hasPrior}/></ChartState>
-        <div className="bb-bi-foot">{hasPrior?"Compared with "+formatRangeLabel(prior):previous.isLoading?"Loading comparison…":"Prior-period comparison unavailable."}{best&&<span>Best day: {dateLabel(best.date)} · {money(best.sales)}</span>}</div>
-      </Panel>
-      <Panel title="Order volume" eyebrow="Demand · completed orders"><ChartState query={current} hasData={hasTrend}><OrderVolumeChart data={trend}/></ChartState></Panel>
-      <Panel title="Hourly demand" eyebrow="Operations · IST" action={peak&&<span className="bb-bi-tag">Peak {hourLabel(peak.hour)}</span>}><ChartState query={current} hasData={Boolean(peak)}><OrderVolumeChart data={data?.hourlyDistribution||[]} hourly/></ChartState><p className="bb-bi-foot">Orders by hour across the selected period.</p></Panel>
-      <Panel title="What the numbers mean" eyebrow="Decision support" wide>
-        {insights.length?<div className="bb-bi-insights">{insights.map((i,n)=><article key={n}><span className={"bb-bi-insight-icon "+(i.tone||"neutral")}>{i.tone==="negative"?<CircleAlert size={17}/>:<TrendingUp size={17}/>}</span><div><strong>{i.title}</strong><p>{i.body}</p></div></article>)}</div>:<p className="bb-bi-empty">Insights appear when sufficient source data is available.</p>}
-      </Panel>
-      <Panel title="Employee engagement" eyebrow="Workplace adoption" action={<Detail to="/partner/insights">Insights</Detail>}>
-        {engagement.isError?<p className="bb-bi-empty">Employee insights unavailable. <button onClick={()=>engagement.refetch()}>Retry</button></p>:<><div className="bb-bi-mini-grid"><Metric label="Active employees" value={count(emp?.activeEmployees)} detail="With location access"/><Metric label="Ordering employees" value={count(emp?.orderingEmployees)} detail="Completed an order"/><Metric label="Ordering rate" value={Number(emp?.activeEmployees)>0?percent(emp.orderingRate):"—"} detail="Share of active employees"/><Metric label="Repeat rate" value={Number(emp?.orderingEmployees)>0?percent(emp.repeatRate):"—"} detail="Of ordering employees"/></div>{Number(emp?.activeEmployees)>0&&finiteNumber(emp.orderingRate)!=null&&<div className="bb-bi-adoption"><span>Adoption</span><div className="bb-bi-track"><i style={{width:Math.min(100,Math.max(0,Number(emp.orderingRate)))+"%"}}/></div></div>}</>}
-      </Panel>
-      <Panel title="Order status mix" eyebrow="Operational health" action={<Detail to="/partner/orders">Orders</Detail>}>
-        {mix.total>0?<><div className="bb-bi-mix" aria-label="Order status distribution">{mix.rows.map((r,i)=><i key={r.status} style={{width:r.share+"%",background:r.status==="COMPLETED"?"#43836b":r.status==="CANCELLED"?"#a52b46":["#93a7b9","#cf9c53","#64748b"][i%3]}}/>)}</div><div className="bb-bi-statuses">{mix.rows.map(r=><div key={r.status}><span>{r.status.replaceAll("_"," ").toLowerCase()}</span><strong>{count(r.orders)} · {percent(r.share)}</strong></div>)}</div><p className="bb-bi-foot">Cancellation rate: {percent(mix.cancelRate)} of {count(mix.total)} recorded status orders.</p></>:<p className="bb-bi-empty">No order status data.</p>}
-      </Panel>
-      <Panel title="Best-selling menu items" eyebrow="Gross item revenue" action={<Detail to="/partner/performance">Menu analysis</Detail>}><RankList rows={top} name={r=>r.item} value={r=>r.revenue} detail={r=>count(r.unitsSold)+" units · "+(r.vendor||"Vendor unavailable")}/></Panel>
-      <Panel title="Vendor contribution" eyebrow="Sales by vendor" action={<Detail to="/partner/performance">Vendors</Detail>}><RankList rows={vendors} name={r=>r.vendor} value={r=>r.sales} detail={r=>count(r.orders)+" orders"}/></Panel>
-      <Panel title="Settlement position" eyebrow="All-time · partner-wide" wide action={<Detail to="/partner/finance">Finance</Detail>}>
-        {finance.isError?<p className="bb-bi-empty">Finance summary unavailable. <button onClick={()=>finance.refetch()}>Retry</button></p>:<div className="bb-bi-mini-grid bb-bi-finance"><Metric label="Outstanding payable" value={money(finance.data?.outstandingPayable)} detail="Approved, awaiting payment"/><Metric label="Paid settlements" value={money(finance.data?.totalPaid)} detail="Recorded payouts"/></div>}
-        <p className="bb-bi-foot">Finance figures are partner-level balances, not restricted to the date filter.</p>
-      </Panel>
-    </div>
-  </section>;
+ const {analyticsLocationId,locations}=usePartner();
+ const [preset,setPreset]=useState("last7");
+ const range=resolveRange(preset,businessToday());
+ const locationId=analyticsLocationId||undefined,params={...range,locationId};
+ const current=useQuery({queryKey:["bb-bi-current",locationId,range.startDate,range.endDate],queryFn:()=>getPartnerAnalyticsOverview(params),retry:false});
+ const engagement=useQuery({queryKey:["bb-bi-engagement",locationId,range.startDate,range.endDate],queryFn:()=>getPartnerInsightsOverview(params),retry:false});
+ const finance=useQuery({queryKey:["bb-bi-finance"],queryFn:getPartnerFinanceSummary,retry:false});
+ const data=current.data,s=data?.summary,cmp=data?.comparison,emp=engagement.data?.summary;
+ const bridge=revenueBridge(cmp),adoption=employeeOpportunity(emp),peak=peakHour(hourlyBuckets(data?.hourlyDistribution)),mix=orderMix(data?.orderStatus),best=strongestDay(data?.trend);
+ const top=[...(data?.topItems||[])].sort((a,b)=>Number(b.revenue)-Number(a.revenue)).slice(0,3);
+ const scope=locations.find(l=>String(l.locationId)===analyticsLocationId)?.locationName||"All authorized locations";
+ const change=finiteNumber(cmp?.salesChangePercent);
+ const salesHeadline=change==null?"Revenue comparison unavailable":change===0?"Revenue is unchanged":"Revenue "+(change>0?"increased ":"declined ")+percent(Math.abs(change));
+ const direction=bridge?.delta<0?"decline":"increase";
+ const driver=bridge?.primary==="volume"?"order volume":"average order spend";
+ const action=bridge?.delta<0?(bridge.volume<0&&bridge.spend<0?"Review both ordering frequency and average basket value.":bridge.primary==="volume"?"Review employee ordering frequency and demand.":"Review basket value and menu mix."):"Monitor ordering frequency and average spend.";
+ const repeat=finiteNumber(emp?.repeatRate);
+ return <section className="bb-bi bb-insight-first" aria-label="Business intelligence">
+   <div className="bb-bi-heading"><div><h2>Business at a glance</h2><p>{scope} · {formatRangeLabel(range)}</p></div><InsightFilter icon={CalendarDays} label="Date range" value={preset} options={REPORT_PRESETS.filter(([key])=>key!=="custom")} onChange={setPreset}/></div>
+   {current.isError&&<div role="alert" className="bb-bi-notice">Sales data unavailable. <button onClick={()=>current.refetch()}>Retry</button></div>}
+   <div className="bb-bi-kpis">
+     <Metric label="Gross sales" value={money(s?.grossSales)} change={cmp?.salesChangePercent??null}/>
+     <Metric label="Completed orders" value={count(s?.orders)} change={cmp?.ordersChangePercent??null}/>
+     <Metric label="Employee adoption" value={percent(adoption?.adoption)} detail={adoption?count(adoption.ordering)+" of "+count(adoption.active)+" employees":"Data unavailable"}/>
+     <Metric label="Repeat customers" value={adoption?.ordering>0?percent(repeat):"—"} detail="Of ordering employees"/>
+   </div>
+   <div className="bb-bi-grid">
+     <Panel title={salesHeadline} eyebrow="Revenue · What changed" wide action={<Detail to="/partner/performance">Detailed trends</Detail>}>
+       {bridge&&<><CompareRows rows={[{label:"Current period",amount:bridge.currentSales},{label:"Previous period",amount:bridge.previousSales}]}/>
+       <div className="bb-bi-matrix"><div><span>Revenue difference</span><strong className={"bb-bi-change "+changeTone(bridge.delta)}>{signedMoney(bridge.delta)}</strong></div><div><span>Order volume effect</span><strong>{signedMoney(bridge.volume)}</strong></div><div><span>Average spend effect</span><strong>{signedMoney(bridge.spend)}</strong></div></div>
+       <p className="bb-bi-explanation">{bridge.delta===0?"Revenue is unchanged; order volume and spend effects are shown above.": "The "+direction+" is primarily associated with "+driver+". "+action} <span>These are arithmetic contributions, not proof of underlying causes.</span></p></>}
+       {!bridge&&<p className="bb-bi-empty">Comparable sales and completed order totals are needed to explain the change.</p>}
+       <div className="bb-bi-inline"><span>Average order value <b>{Number(s?.orders)>0?money(s.averageOrderValue):"—"}</b></span><span>Change <b>{signedPercent(cmp?.aovChangePercent)}</b></span>{best&&<span>Best day <b>{dateLabel(best.date)} · {money(best.sales)}</b></span>}</div>
+     </Panel>
+     <Panel title="Employee opportunity" eyebrow="Engagement" action={<Detail to="/partner/insights">Details</Detail>}>
+       {adoption?<><div className="bb-bi-opportunity"><strong>{count(adoption.notOrdering)}</strong><span>active employees did not order this period</span></div><div className="bb-bi-track"><i style={{width:(adoption.adoption??0)+"%",background:"#43836b"}}/></div><div className="bb-bi-inline"><span>Ordered <b>{count(adoption.ordering)}</b></span><span>Did not order <b>{count(adoption.notOrdering)}</b></span></div><p className="bb-bi-explanation">{adoption.notOrdering>0?"Opportunity: promote discovery and first orders among non-ordering employees.":"All active employees ordered in this period."}</p></>:<p className="bb-bi-empty">Employee participation data unavailable.</p>}
+     </Panel>
+     <Panel title="Service performance" eyebrow="Operations" action={<Detail to="/partner/performance">Details</Detail>}>
+       <div className="bb-bi-matrix"><div><span>Peak hour (IST)</span><strong>{peak?hourLabel(peak.hour):"—"}</strong><small>{peak?count(peak.orders)+" orders · "+percent(peak.sharePercent)+" of hourly orders":"No recorded demand"}</small></div><div><span>Cancelled orders</span><strong>{mix.total?percent(mix.cancelRate):"—"}</strong><small>{mix.total?count(mix.cancelled)+" of "+count(mix.total)+" orders":"No status data"}</small></div></div>
+       <p className="bb-bi-explanation">{peak?"Plan vendor staffing before "+hourLabel(peak.hour)+". ":""}{mix.cancelled>0?"Review cancellation reasons; the cause is not available from these totals.":mix.total>0?"No cancellations recorded.":""}</p>
+     </Panel>
+     <Panel title="Top menu items" eyebrow="Ranked by item revenue" action={<Detail to="/partner/performance">Details</Detail>}><RankList rows={top} name={r=>r.item} value={r=>r.revenue} detail={r=>count(r.unitsSold)+" units"}/></Panel>
+     <Panel title="Partner settlements" eyebrow="All-time · partner-wide" action={<Detail to="/partner/finance">Finance</Detail>}>
+       {finance.isError?<p className="bb-bi-empty">Settlement data unavailable. <button onClick={()=>finance.refetch()}>Retry</button></p>:<div className="bb-bi-matrix"><div><span>Approved, unpaid</span><strong>{money(finance.data?.outstandingPayable)}</strong></div><div><span>Recorded payouts</span><strong>{money(finance.data?.totalPaid)}</strong></div></div>}
+       <p className="bb-bi-foot">Recorded settlements only, not estimated commission or date-filtered revenue.</p>
+     </Panel>
+   </div>
+ </section>;
 }
