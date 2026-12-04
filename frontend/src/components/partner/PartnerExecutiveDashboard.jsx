@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { partnerFinancePreviewOptions, partnerSettlementsOptions } from "@/query/options/partner-finance";
+import { recentPeriods, formatPeriod } from "@/lib/partnerFinance";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, CalendarDays, TrendingUp, Users, Clock3, Wallet, Store, CircleAlert, CheckCircle2, ChevronRight, BarChart3, FileText } from "lucide-react";
@@ -64,43 +66,44 @@ function CompareRows({rows}){
  const max=Math.max(0,...rows.map(r=>finiteNumber(r.amount)??0));
  return <div className="bb-bi-compare">{rows.map((r,i)=><div key={r.label}><div className="bb-bi-rank-label"><span>{r.label}</span><strong>{money(r.amount)}</strong></div><div className="bb-bi-track"><i style={{width:(max?100*Math.max(0,Number(r.amount))/max:0)+"%",background:i===0?"#9e2541":"#94a3b8"}}/></div></div>)}</div>;
 }
+function ImpactRing({value,label,detail,tone,to,section}){
+ const n=finiteNumber(value),valid=n!=null&&n>=0&&n<=100;
+ return <Link to={to} search={{section}} className="bb-growth-impact"><svg viewBox="0 0 100 92" role="img" aria-label={label+": "+(valid?percent(n):"Unavailable")}>
+ <circle cx="50" cy="45" r="34" fill="none" stroke="#e7ece9" strokeWidth="7"/>
+ {valid&&<circle cx="50" cy="45" r="34" fill="none" stroke={tone} strokeWidth="7" pathLength="100" strokeDasharray={n+" 100"} strokeLinecap={n===0?"butt":"round"} transform="rotate(-90 50 45)"/>}
+ <text x="50" y="50" textAnchor="middle" fontSize="18" fontWeight="750" fill="#233730">{valid?percent(n):"—"}</text></svg><b>{label}</b><small>{detail}</small></Link>;
+}
 export function ExecutiveIntelligence(){
  const {analyticsLocationId,locations,analyticsPreset,setAnalyticsPreset,analyticsCustom,setAnalyticsCustom}=usePartner();
  const today=businessToday(),range=resolveRange(analyticsPreset,today,analyticsCustom||resolveRange("last7",today));
- const error=validateRange(range,today);
- const selectPreset=value=>{if(value==="custom")setAnalyticsCustom(range);setAnalyticsPreset(value)};
+ const error=validateRange(range,today), selectPreset=value=>{if(value==="custom")setAnalyticsCustom(range);setAnalyticsPreset(value)};
  const locationId=analyticsLocationId||undefined,params={...range,locationId};
  const current=useQuery({queryKey:["bb-bi-current",locationId,range.startDate,range.endDate],queryFn:()=>getPartnerAnalyticsOverview(params),enabled:!error,retry:false});
  const engagement=useQuery({queryKey:["bb-bi-engagement",locationId,range.startDate,range.endDate],queryFn:()=>getPartnerInsightsOverview(params),enabled:!error,retry:false});
+ const periods=recentPeriods(3,today),preview=useQuery(partnerFinancePreviewOptions(periods[0])),settlements=useQuery(partnerSettlementsOptions({page:0,size:12}));
+ const p=preview.data,commission=p?.agreementCoverage===true?finiteNumber(p.commissionAmount):null;
+ const historic=periods.slice(1).map(period=>({period,row:(settlements.data?.content||[]).find(r=>r.period===period&&r.status!=="VOID"&&r.status!=="DRAFT")}));
  const data=current.data,s=data?.summary,cmp=data?.comparison,emp=engagement.data?.summary;
- const bridge=revenueBridge(cmp),adoption=employeeOpportunity(emp),peak=peakHour(hourlyBuckets(data?.hourlyDistribution));
+ const bridge=revenueBridge(cmp),adoption=employeeOpportunity(emp);
  const scope=locations.find(l=>String(l.locationId)===analyticsLocationId)?.locationName||"All authorized locations";
- const salesTitle=bridge?bridge.delta===0?"Sales unchanged":"Sales "+(bridge.delta>0?"up ":"down ")+money(Math.abs(bridge.delta)):"Sales comparison unavailable";
- const salesDetail=bridge?(bridge.volume<0&&bridge.spend<0?"Fewer orders and lower spend":bridge.volume>0&&bridge.spend>0?"More orders and higher spend":bridge.delta===0?"Volume and spend effects offset":"Main factor: "+(bridge.primary==="volume"?"order volume":"average spend")):"Open sales details";
- return <section className="bb-bi bb-mobile-home" aria-label="Business intelligence">
-   <div className="bb-mobile-title"><div><h1>Business overview</h1><p>{scope} · {formatRangeLabel(range)}</p></div><InsightFilter icon={CalendarDays} label="Date range" value={analyticsPreset} options={REPORT_PRESETS} onChange={selectPreset}/></div>
+ return <section className="bb-bi bb-mobile-home bb-growth-home" aria-label="Partner growth">
+   <div className="bb-mobile-title"><div><h1>Partner growth</h1><p>{scope}</p></div></div>
+   <Link to="/partner/finance" className="bb-growth-earnings" aria-label="View earnings details">
+     <div className="bb-growth-earnings-top"><span><Wallet size={15}/> Your commission</span><span>{formatPeriod(periods[0])} <ChevronRight size={15}/></span></div>
+     <strong>{preview.isLoading?"…":money(commission)}</strong>
+     <small>{preview.isError?"Commission preview unavailable":p?.agreementCoverage===false?"No agreement covers this period":commission==null?"Commission not available":"Month-to-date preview · not a payout"}</small>
+     <div className="bb-growth-history">{historic.map(({period,row})=><div key={period}><span>{formatPeriod(period)}</span><b>{settlements.isLoading?"…":money(row?.commissionAmount)}</b><small>{settlements.isError?"Unavailable":row?String(row.status).toLowerCase():"No recorded settlement"}</small></div>)}</div>
+     <span className="bb-growth-scope">Partner-wide · all authorized locations</span>
+   </Link>
+   <div className="bb-growth-section-title"><div><h2>Workplace impact</h2><p>{formatRangeLabel(range)}</p></div><InsightFilter icon={CalendarDays} label="Date range" value={analyticsPreset} options={REPORT_PRESETS} onChange={selectPreset}/></div>
    {analyticsPreset==="custom"&&<div className="partner-custom-dates"><input type="date" aria-label="Start date" max={range.endDate} value={range.startDate} onChange={e=>setAnalyticsCustom({...range,startDate:e.target.value})}/><span>to</span><input type="date" aria-label="End date" min={range.startDate} max={today} value={range.endDate} onChange={e=>setAnalyticsCustom({...range,endDate:e.target.value})}/></div>}
    {error&&<p role="alert">{error}</p>}
-   {current.isError&&<div role="alert" className="bb-bi-notice">Sales unavailable. <button onClick={()=>current.refetch()}>Retry</button></div>}
-   <section className="bb-home-summary" aria-label="Key business metrics">
-     <Link to="/partner/performance" search={{section:"sales"}} className="bb-home-revenue"><span>Gross sales</span><div><strong>{money(s?.grossSales)}</strong><Change value={cmp?.salesChangePercent??null} label="vs prior"/></div></Link>
-     <div className="bb-home-metric-row">
-       <Link to="/partner/performance" search={{section:"orders"}}><span>Orders</span><b>{count(s?.orders)}</b><Change value={cmp?.ordersChangePercent??null} label=""/></Link>
-       <Link to="/partner/insights" search={{section:"adoption"}}><span>Adoption</span><b>{percent(adoption?.adoption)}</b><small>{adoption?count(adoption.ordering)+"/"+count(adoption.active):"—"}</small></Link>
-       <Link to="/partner/insights" search={{section:"adoption"}}><span>Repeat rate</span><b>{adoption?.ordering>0?percent(emp?.repeatRate):"—"}</b><small>Ordering users</small></Link>
-     </div>
-   </section>
-   <section className="bb-home-highlights" aria-label="Business highlights">
-     <h2>Business highlights</h2>
-     <Link to="/partner/performance" search={{section:"sales"}} className="bb-home-highlight"><span className={"bb-home-icon "+changeTone(bridge?.delta)}><TrendingUp size={17}/></span><div><b>{salesTitle}</b><small>{salesDetail}</small></div><ChevronRight size={16}/></Link>
-     <Link to="/partner/insights" search={{section:"adoption"}} className="bb-home-highlight"><span className="bb-home-icon"><Users size={17}/></span><div><b>{adoption?count(adoption.notOrdering)+" potential customers":"Employee data unavailable"}</b><small>{adoption?"Active employees who did not order":"View employee engagement"}</small></div><ChevronRight size={16}/></Link>
-     <Link to="/partner/performance" search={{section:"orders"}} className="bb-home-highlight"><span className="bb-home-icon"><Clock3 size={17}/></span><div><b>{peak?hourLabel(peak.hour)+" peak demand":"Peak demand unavailable"}</b><small>{peak?count(peak.orders)+" orders · "+percent(peak.sharePercent)+" of hourly orders":"View order analytics"}</small></div><ChevronRight size={16}/></Link>
-   </section>
-   <nav className="bb-home-shortcuts" aria-label="Business shortcuts">
-     <Link to="/partner/performance" search={{section:"sales"}}><BarChart3 size={19}/><span>Sales</span></Link>
-     <Link to="/partner/insights" search={{section:"adoption"}}><Users size={19}/><span>Employees</span></Link>
-     <Link to="/partner/performance" search={{section:"vendors"}}><Store size={19}/><span>Vendors</span></Link>
-     <Link to="/partner/finance"><Wallet size={19}/><span>Finance</span></Link>
-   </nav>
+   <div className="bb-growth-impact-grid">
+     <ImpactRing label="Employee adoption" value={adoption?.adoption} detail={adoption?count(adoption.ordering)+" of "+count(adoption.active)+" employees":"Data unavailable"} tone="#37836b" to="/partner/insights" section="adoption"/>
+     <ImpactRing label="Repeat customers" value={adoption?.ordering>0?emp?.repeatRate:null} detail="Of ordering employees" tone="#547ca0" to="/partner/insights" section="retention"/>
+   </div>
+   <Link to="/partner/insights" search={{section:"adoption"}} className="bb-growth-opportunity"><span className="bb-growth-light"><Users size={19}/></span><div><small>Growth opportunity</small><b>{adoption?count(adoption.notOrdering)+" employees":"Participation unavailable"}</b><p>{adoption?adoption.notOrdering>0?"Did not order this period. Encourage them to try the service.":"All active employees ordered this period.":"View employee engagement for details."}</p></div><ChevronRight size={16}/></Link>
+   <Link to="/partner/performance" search={{section:"sales"}} className="bb-growth-sales"><div><small>Food court sales · selected period</small><b>{money(s?.grossSales)}</b><span>{count(s?.orders)} completed orders{bridge&&bridge.delta!==0?" · "+(bridge.delta<0?"down ":"up ")+money(Math.abs(bridge.delta)):""}</span></div><Change value={cmp?.salesChangePercent??null} label=""/><ChevronRight size={15}/></Link>
+   {current.isError&&<p role="alert" className="bb-bi-notice">Sales unavailable. <button onClick={()=>current.refetch()}>Retry</button></p>}
  </section>;
 }
