@@ -214,14 +214,14 @@ BEGIN
          gross_sales,discount_total,tax_total,refund_total,order_grand_total,net_sales,eligible_sales,commission_basis_total,
          commission_amount,adjustment_total,net_payable,refund_data_available,calculation_count,calculated_at,created_at,updated_at,created_by,version)
     WITH m AS (
-        SELECT date_trunc('month',completed_at)::date month,count(*) n,count(*) FILTER(WHERE NOT pre_order) eligible,
+        SELECT date_trunc('month',completed_at)::date AS settlement_month,count(*) n,count(*) FILTER(WHERE NOT pre_order) eligible,
             sum(subtotal) gross,sum(coupon_discount) discount,sum(tax) tax,sum(grand_total) total,sum(grand_total-tax) net,
             coalesce(sum(grand_total-tax) FILTER(WHERE NOT pre_order),0) eligible_net,
             coalesce(sum(round((grand_total-tax)*.05,2)) FILTER(WHERE NOT pre_order),0) commission
         FROM urbanwrk_demo.orders WHERE status='COMPLETED' AND completed_at<date_trunc('month',v_today)
           AND date_trunc('month',completed_at)::date>=v_start GROUP BY 1
     )
-    SELECT row_number() OVER(ORDER BY month),v_partner_id,month,(month+interval '1 month')::date-1,
+    SELECT row_number() OVER(ORDER BY settlement_month),v_partner_id,settlement_month,(settlement_month+interval '1 month')::date-1,
            'CALCULATED','UrbanWrk — DEMO ONLY','DEFERRED',n,eligible,gross,discount,tax,0,total,net,eligible_net,
            eligible_net,commission,0,commission,false,1,now(),now(),now(),'DEMO_ONLY',0 FROM m;
     INSERT INTO urbanwrk_demo.partner_settlement_line_item
