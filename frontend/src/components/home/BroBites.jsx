@@ -1,16 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, BookOpen, Info, Pause, Play } from "lucide-react";
-import { BRO_BITES, indiaDayIndex, nextStory, readingTimeMs } from "@/lib/broBites";
+import { BRO_BITES, storyOrder, recordStory, nextStory, readingTimeMs } from "@/lib/broBites";
 import "../../styles/bro-bites.css";
 
 function StoryPhoto({ story, eager=false }) {
   const [failed,setFailed]=useState(false);
   return <div className="bb-bites-photo">
-    {!failed ? <img src={story.image} alt={story.imageAlt} loading={eager?"eager":"lazy"} decoding="async" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/> : <span className="bb-bites-photo-fallback"><BookOpen size={24} aria-hidden="true"/> Indian culinary heritage</span>}
+    {!failed ? <img src={story.image} alt={story.imageAlt} loading={eager?"eager":"lazy"} decoding="async" referrerPolicy="no-referrer" style={{objectPosition:story.imagePosition || "center 50%"}} onError={()=>setFailed(true)}/> : <span className="bb-bites-photo-fallback"><BookOpen size={24} aria-hidden="true"/> Indian culinary heritage</span>}
   </div>;
 }
+const HISTORY_KEY = "bb-bites-viewed-v1";
+function readHistory(){try{const v=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");return Array.isArray(v)?v:[];}catch{return [];}}
+function StoryCopy({story,measure=false}){return <div className={"bb-bites-preview-copy"+(measure?" bb-bites-measure":"")} aria-hidden={measure?true:undefined}>
+  <p className="bb-bites-kicker">BRO BITES <span aria-hidden="true">·</span> {story.category}</p>
+  <h2 className="bb-bites-display">{story.title}</h2>
+  <p className="bb-bites-inline-fact">{story.fact}</p>
+</div>;}
 export default function BroBites({ variant="login" }) {
-  const [index,setIndex]=useState(()=>indiaDayIndex());
+  const [order]=useState(()=>storyOrder(BRO_BITES,readHistory()));
+  const [index,setIndex]=useState(0);
   const [playing,setPlaying]=useState(()=>!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [hover,setHover]=useState(false);
   const [focused,setFocused]=useState(false);
@@ -20,10 +28,10 @@ export default function BroBites({ variant="login" }) {
   const [touching,setTouching]=useState(false);
   const root=useRef(null);
   const touch=useRef(null);
-  const story=BRO_BITES[index];
+  const story=order[index];
   const duration=readingTimeMs(story);
   const rotating=playing&&!hover&&!focused&&!credits&&visible&&pageVisible&&!touching;
-  function move(direction){setCredits(false);setIndex(i=>nextStory(i,direction));}
+  function move(direction){setCredits(false);setIndex(i=>nextStory(i,direction,order.length));}
   useEffect(()=>{
     const update=()=>setPageVisible(!document.hidden);
     document.addEventListener("visibilitychange",update);
@@ -37,9 +45,14 @@ export default function BroBites({ variant="login" }) {
   },[]);
   useEffect(()=>{
     if(!rotating)return;
-    const timer=window.setTimeout(()=>setIndex(i=>nextStory(i,1)),duration);
+    const timer=window.setTimeout(()=>setIndex(i=>nextStory(i,1,order.length)),duration);
     return ()=>window.clearTimeout(timer);
-  },[rotating,index,duration]);
+  },[rotating,index,duration,order.length]);
+  useEffect(()=>{
+    if(!visible||!pageVisible)return;
+    const timer=window.setTimeout(()=>{try{localStorage.setItem(HISTORY_KEY,JSON.stringify(recordStory(readHistory(),story.id)));}catch{/* storage unavailable */}},1500);
+    return ()=>window.clearTimeout(timer);
+  },[visible,pageVisible,story.id]);
   function onTouchStart(e){setTouching(true);touch.current={x:e.touches[0].clientX,y:e.touches[0].clientY};}
   function onTouchEnd(e){
     setTouching(false);
@@ -52,23 +65,19 @@ export default function BroBites({ variant="login" }) {
     onPointerEnter={e=>{if(e.pointerType==="mouse")setHover(true);}} onPointerLeave={()=>setHover(false)}
     onFocusCapture={()=>setFocused(true)} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocused(false);}}>
     <div className="bb-bites-scene" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchCancel={()=>{touch.current=null;setTouching(false);}}>
-      <article className="bb-bites-preview" key={story.id} aria-live="off" data-story-id={story.id} data-reading-ms={duration}>
-        <StoryPhoto story={story} eager={variant==="login"}/>
+      <article className="bb-bites-preview" aria-live="off" data-story-id={story.id} data-reading-ms={duration}>
+        <StoryPhoto key={story.id} story={story} eager={variant==="login"}/>
         <div className="bb-bites-scene-shade" aria-hidden="true"/>
         <div className="bb-bites-inline-copy">
-          
-          <div className="bb-bites-preview-copy">
-            <p className="bb-bites-kicker">BRO BITES <span aria-hidden="true">·</span> {story.category}</p>
-            <h2 className="bb-bites-display">{story.title}</h2>
-            <p className="bb-bites-inline-fact">{story.fact}</p>
-          </div>
+          {BRO_BITES.map(s=><StoryCopy key={"measure-"+s.id} story={s} measure/>)}
+          <StoryCopy key={story.id} story={story}/>
         </div>
       </article>
       <div className="bb-bites-nav">
         <button type="button" aria-label={playing?"Pause food stories":"Play food stories"} onClick={()=>setPlaying(v=>!v)}>{playing?<Pause size={17}/>:<Play size={17}/>}</button>
         <div className="bb-bites-progress" aria-hidden="true"><span key={story.id+":"+rotating} className={rotating?"is-running":""} style={{"--bb-reading-time":duration+"ms"}}/></div>
         <button type="button" aria-label="Previous food story" onClick={()=>move(-1)}><ChevronLeft size={20}/></button>
-        <span className="bb-bites-count" aria-live="off">{String(index+1).padStart(2,"0")} / {String(BRO_BITES.length).padStart(2,"0")}</span>
+        <span className="bb-bites-count" aria-live="off">{String(index+1).padStart(2,"0")} / {String(order.length).padStart(2,"0")}</span>
         <button type="button" aria-label="Next food story" onClick={()=>move(1)}><ChevronRight size={20}/></button>
       </div>
     </div>
