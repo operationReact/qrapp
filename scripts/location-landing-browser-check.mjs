@@ -11,7 +11,7 @@ const locations=[
 ];
 const browser=await chromium.launch({headless:true});
 try {
- for(const [width,height] of [[320,568],[360,800],[390,844],[768,1024],[1440,900]]) {
+ for(const [width,height] of [[320,568],[360,800],[390,844],[412,915],[768,1024],[1440,900]]) {
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,reducedMotion:"reduce",serviceWorkers:"block",colorScheme:"light",geolocation:{latitude:17.44,longitude:78.37},permissions:["geolocation"]});
   try {
    await context.route("https://api.broandbro.in/**",async route=>{
@@ -29,22 +29,23 @@ try {
    const cards=page.locator(".loc-card");
    await cards.last().waitFor();
    assert.equal(await cards.count(),3);
-   assert.equal(await page.locator(".loc-card--featured").count(),1);
-   assert.equal(await page.locator(".loc-card--featured .loc-card-action").innerText(),"Browse menu");
-   assert.equal(await page.locator(".loc-feature").count(),4);
+   assert.equal(await page.locator(".loc-card--featured, .loc-card--recommended").count(),0);
+   assert.equal(await page.locator(".loc-experience, .loc-features").count(),0);
+   assert.equal(await page.locator(".loc-promise li").count(),3);
+   assert.deepEqual(await page.locator(".loc-promise li").allTextContents(),["Variety","Freshness","Convenience"]);
    const closing=await page.evaluate(()=>{
     const rect=el=>el.getBoundingClientRect();
     const within=el=>{const r=rect(el);return r.left>=-1&&r.right<=innerWidth+1;};
-    const benefits=[...document.querySelectorAll(".loc-feature")];
+    const promise=[...document.querySelectorAll(".loc-promise li")];
     const actions=[...document.querySelectorAll(".loc-account-actions a")];
+    const cards=[...document.querySelectorAll(".loc-card")];
     const footer=[...document.querySelectorAll(".loc-landing-footer-mobile footer,.loc-landing-footer-desktop footer")].find(el=>rect(el).width>0);
-    return {benefits:benefits.every(el=>within(el)&&rect(el).height<=100),actions:actions.length===2&&actions.every(el=>within(el)&&rect(el).height>=44),footerBg:getComputedStyle(footer).backgroundColor,benefitBorders:benefits.every(el=>getComputedStyle(el).borderLeftWidth==="0px")};
+    return {promise:promise.every(el=>within(el)&&Math.abs(rect(el).top-rect(promise[0]).top)<2),actions:actions.length===2&&actions.every(el=>within(el)&&rect(el).height>=44),footerBg:getComputedStyle(footer).backgroundColor,whiteCards:cards.every(el=>getComputedStyle(el).backgroundColor==="rgb(255, 255, 255)")};
    });
-   assert(closing.benefits&&closing.actions&&closing.benefitBorders,JSON.stringify(closing));
+   assert(closing.promise&&closing.actions&&closing.whiteCards,JSON.stringify(closing));
    assert.equal(closing.footerBg,"rgb(255, 255, 255)");
-   await page.getByRole("heading",{name:"Good food. Less effort."}).waitFor();
-   await page.locator(".loc-account-invitation").getByRole("link",{name:"Create account"}).waitFor();
-   assert.equal(await page.locator(".loc-account-invitation").getByRole("link",{name:"Create account"}).getAttribute("href"),"/register");
+   await page.locator(".loc-account-invitation").getByText("Your next favourite meal awaits.",{exact:true}).waitFor();
+   assert.equal(await page.locator(".loc-account-invitation").getByRole("link",{name:"Create an account"}).getAttribute("href"),"/register");
    assert.equal(await page.locator(".loc-account-invitation").getByRole("link",{name:"Sign in"}).getAttribute("href"),"/login");
    const photo=page.getByRole("button",{name:"Explore Mindspace"}).locator(".loc-media img");
    await photo.waitFor();
@@ -77,15 +78,18 @@ try {
    await page.getByRole("button",{name:"Explore Meenakshi Towers"}).waitFor({state:"hidden"});
    await page.getByRole("button",{name:"Explore Mindspace"}).waitFor();
    assert.equal(await cards.count(),1);
-   assert.equal(await page.locator(".loc-card--featured").count(),0);
+   assert.equal(await page.locator(".loc-card--featured, .loc-card--recommended").count(),0);
    await page.getByRole("button",{name:"Clear search"}).click();
    await page.getByRole("button",{name:"Explore Meenakshi Towers"}).waitFor();
    await page.getByRole("button",{name:"Recently visited"}).click();
    await page.getByRole("button",{name:"Explore Mindspace"}).waitFor();
    assert.equal(await cards.count(),1);
+   assert.match(await page.locator(".loc-card--recommended").innerText(),/Last visited/);
    await page.getByRole("button",{name:"Nearby",exact:true}).click();
    await page.locator(".loc-distance").last().waitFor();
    assert.equal(await cards.count(),3);
+   assert.equal(await page.locator(".loc-card--recommended").count(),1);
+   assert.match(await page.locator(".loc-card--recommended").innerText(),/Meenakshi Towers[\s\S]*Nearest/);
    await page.getByRole("button",{name:"All locations",exact:true}).click();
    await page.getByRole("button",{name:"Explore Meenakshi Towers"}).waitFor();
    if(width<768){
