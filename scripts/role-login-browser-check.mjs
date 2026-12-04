@@ -44,7 +44,7 @@ try {
       await page.getByRole("heading",{name:"Ready for a good meal?",exact:true}).waitFor();
       await preview.getByRole("heading",{level:2}).waitFor();
       assert.notEqual(await preview.getByRole("heading",{level:2}).innerText(),"Did you know?");
-      assert.ok((await preview.locator(".bb-bites-inline-fact").innerText()).length>60);
+      assert.ok((await preview.locator(".bb-bites-preview-copy:not(.bb-bites-measure) .bb-bites-inline-fact").innerText()).length>60);
       assert.equal(await page.getByRole("dialog").count(),0);
       assert.equal(await page.getByRole("button",{name:"Play food stories"}).count(),1);
       await page.getByRole("button",{name:"Next food story",exact:true}).click();
@@ -59,9 +59,12 @@ try {
       assert(primary.y+primary.height<=height,"Customer login should be above the fold");
       if(width<900)assert(scene.y+scene.height<=primary.y,"Discovery should precede customer access on mobile");
       else assert(scene.x+scene.width<=primary.x,"Discovery should sit left of customer access on desktop");
-      for(let i=0;i<9;i++) {
-        const bounds=await page.evaluate(()=>{const photo=document.querySelector(".bb-bites-photo").getBoundingClientRect();const copy=document.querySelector(".bb-bites-preview-copy").getBoundingClientRect();const fact=document.querySelector(".bb-bites-inline-fact").getBoundingClientRect();const nav=document.querySelector(".bb-bites-nav").getBoundingClientRect();const card=document.querySelector(".bb-bites-preview").getBoundingClientRect();const cta=document.querySelector(".bb-access-customer").getBoundingClientRect();return {photoClear:photo.bottom<=copy.top+1&&photo.height>=80,readable:fact.bottom<=nav.top+1&&fact.left>=card.left&&fact.right<=card.right,aboveFold:cta.bottom<=innerHeight+1,compact:card.height<=(innerWidth<900?290:380)};});
+      const originalSceneHeight=scene.height;
+      const originalPrimaryY=primary.y;
+      for(let i=0;i<13;i++) {
+        const bounds=await page.evaluate(()=>{const photo=document.querySelector(".bb-bites-photo").getBoundingClientRect();const copy=document.querySelector(".bb-bites-preview-copy:not(.bb-bites-measure)").getBoundingClientRect();const fact=document.querySelector(".bb-bites-preview-copy:not(.bb-bites-measure) .bb-bites-inline-fact").getBoundingClientRect();const nav=document.querySelector(".bb-bites-nav").getBoundingClientRect();const card=document.querySelector(".bb-bites-preview").getBoundingClientRect();const cta=document.querySelector(".bb-access-customer").getBoundingClientRect();return {sceneHeight:card.height,primaryY:cta.y,photoClear:photo.bottom<=copy.top+1&&photo.height>=80,readable:fact.bottom<=nav.top+1&&fact.left>=card.left&&fact.right<=card.right,aboveFold:cta.bottom<=innerHeight+1,compact:card.height<=(innerWidth<900?290:380)};});
         assert(bounds.photoClear&&bounds.readable&&bounds.aboveFold&&bounds.compact,JSON.stringify(bounds));
+        assert(Math.abs(bounds.sceneHeight-originalSceneHeight)<=1&&Math.abs(bounds.primaryY-originalPrimaryY)<=1,"Story rotation shifted sign-in: "+JSON.stringify(bounds));
         await page.getByRole("button",{name:"Next food story",exact:true}).click();
       }
       if(width===390){
