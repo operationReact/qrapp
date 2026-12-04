@@ -1,0 +1,15 @@
+/* Recovery-only styling. Registration and other OTP dialogs remain unchanged. */
+.auth-otp-dialog.auth-otp-dialog--recovery{padding:18px!important;gap:12px!important;max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
+.auth-otp-dialog--recovery .auth-otp-header{gap:10px!important}
+.auth-otp-dialog--recovery .auth-otp-heading{gap:4px!important;min-width:0}
+.auth-otp-dialog--recovery .auth-otp-title{font-size:clamp(19px,5.1vw,24px)!important;line-height:1.2!important}
+.auth-otp-dialog--recovery .auth-otp-description{font-size:13px!important;line-height:1.4!important;margin-top:4px!important}
+.auth-otp-dialog--recovery .auth-otp-description strong{display:block;margin-top:3px}
+.auth-otp-dialog--recovery .auth-otp-badge{width:36px!important;height:36px!important;flex:none}
+.auth-recovery-inline{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;column-gap:4px;margin:0;color:var(--muted-foreground);font-size:13px;line-height:1.4}
+.auth-otp-dialog--recovery .auth-recovery-create{color:var(--primary);font-size:13px;font-weight:650;padding:4px 2px;min-height:36px;height:auto;white-space:normal;text-decoration:underline;text-underline-offset:2px}
+.auth-otp-dialog--recovery .auth-otp-field-group,.auth-otp-dialog--recovery .auth-otp-field{gap:8px!important}
+.auth-otp-dialog--recovery .auth-otp-resend{margin:0!important;min-height:30px}
+.auth-otp-dialog--recovery .auth-otp-footer{gap:5px!important;margin:0!important}
+.auth-otp-dialog--recovery .auth-otp-verify,.auth-otp-dialog--recovery .auth-otp-edit{min-height:44px!important;height:auto!important}
+@media(max-width:380px){.auth-otp-dialog.auth-otp-dialog--recovery{padding:14px!important;gap:10px!important}.auth-otp-dialog--recovery .auth-otp-slots{gap:5px!important}.auth-otp-dialog--recovery .auth-otp-slot{min-width:0!important;width:clamp(32px,10vw,44px)!important}}
