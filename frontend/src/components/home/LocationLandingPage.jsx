@@ -223,7 +223,7 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
   const displayName = user?.name || user?.fullName || user?.username || user?.phone || "Account";
 
   return (
-    <main className="loc-landing loc-landing-masthead loc-landing-editorial">
+    <main className="loc-landing loc-landing-masthead loc-landing-editorial loc-landing-closing">
       <header className="loc-header">
         <div className="loc-container loc-header-inner">
           <Link to="/" className="loc-brand">
@@ -460,9 +460,11 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
         </section>
         {!socialIdentity && !user?.token && (
           <aside className="loc-account-invitation" aria-label="Create or access your account">
-            <span className="loc-account-icon"><UserRound size={20} strokeWidth={1.8} aria-hidden="true"/></span>
-            <div className="loc-account-copy"><strong>New to Bro &amp; Bro?</strong><p>Already registered? <Link to="/login">Sign in</Link></p></div>
-            <Link to="/register" className="loc-account-register">Create account <ArrowRight size={14} aria-hidden="true"/></Link>
+            <strong className="loc-account-title">New here?</strong>
+            <div className="loc-account-actions">
+              <Link to="/login" className="loc-account-signin">Sign in</Link>
+              <Link to="/register" className="loc-account-register">Create account <ArrowRight size={15} aria-hidden="true"/></Link>
+            </div>
           </aside>
         )}
       </section>
