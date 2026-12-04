@@ -1,0 +1,15 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {BRO_BITES,indiaDayIndex,nextStory} from "./broBites.js";
+test("rotation changes at midnight in India",()=>{
+ const a=indiaDayIndex(new Date("2026-12-04T18:29:59Z"));
+ const b=indiaDayIndex(new Date("2026-12-04T18:30:00Z"));
+ assert.equal(b,nextStory(a,1));
+ assert.equal(indiaDayIndex(new Date("2026-12-04T20:00:00Z")),b);
+});
+test("navigation wraps and all editorial seeds have sources and credits",()=>{
+ assert.equal(nextStory(0,-1),BRO_BITES.length-1);
+ assert.equal(nextStory(BRO_BITES.length-1,1),0);
+ assert.equal(new Set(BRO_BITES.map(s=>s.id)).size,BRO_BITES.length);
+ for(const s of BRO_BITES){assert.ok(s.source.startsWith("https://"));assert.ok(s.photoPage.startsWith("https://"));assert.ok(s.photoAuthor&&s.license&&s.explanation);if(s.format==="quiz")assert.ok(s.options[s.correct]);}
+});
