@@ -173,6 +173,29 @@ function MenuPage() {
     }
     return acc;
   }, {});
+  // Discovery uses real available menu items, not fabricated bestseller flags,
+  // offer prices or a hard-coded menu from the visual concept.
+  const availableForDiscovery = filtered.filter(item =>
+    ![false, "false", 0, "0"].includes(item.available) &&
+    item.stockStatus !== "OUT_OF_STOCK" && item.tag?.name !== "PreOrderOnly");
+  const featuredItems = [];
+  const featuredIds = new Set();
+  const featuredCategories = new Set();
+  for (const item of availableForDiscovery) {
+    const key = getCategoryName(item);
+    if (featuredCategories.has(key)) continue;
+    featuredCategories.add(key);
+    featuredIds.add(String(item.id));
+    featuredItems.push(item);
+    if (featuredItems.length === 8) break;
+  }
+  for (const item of availableForDiscovery) {
+    if (featuredItems.length === 8) break;
+    if (!featuredIds.has(String(item.id))) {
+      featuredIds.add(String(item.id));
+      featuredItems.push(item);
+    }
+  }
 
   return (
     <div className="page-shell customer-home-compact bb-storefront">
@@ -207,9 +230,22 @@ function MenuPage() {
           <h2 id="bb-discovery-heading">What's on your mind?</h2>
           <CategoryTabs categories={categoriesWithItems} active={category} />
         </section>
+        {!searchQuery.trim() && featuredItems.length > 0 && <section className="bb-store-featured" aria-labelledby="bb-featured-heading">
+          <div className="bb-store-section-heading">
+            <h2 id="bb-featured-heading">Today's menu</h2>
+            <Link to="/" hash="All" className="bb-store-view-all">View All <CaretRightIcon size={14} weight="bold"/></Link>
+          </div>
+          <div className="customer-menu-rail" role="region" aria-label="Today's menu products" tabIndex={0}>
+            {featuredItems.map(item=><div key={item.id} className="customer-menu-slide"><MenuItemCard item={item} compact /></div>)}
+          </div>
+        </section>}
+
+        <div className="bb-store-snacks"><HomeMrpProductsSection locationId={activeLocationId} /></div>
+        <div className="bb-store-promotions"><HomeCampaignRails locationId={activeLocationId} /></div>
+        <aside className="bb-store-community"><HallOfHappinessSection /></aside>
       <main className="bb-store-menu" id="All">
         <div className="bb-menu-stack">
-          <h2 className="bb-menu-heading">Explore the menu</h2>
+          <h2 className="bb-menu-heading">{searchQuery.trim() ? "Search results" : "Explore the full menu"}</h2>
           <div className="space-y-2 sr-only">
             <h1 className="text-2xl font-bold sm:text-3xl">Menu</h1>
             <p className="text-gray-500 text-sm">
@@ -277,9 +313,6 @@ function MenuPage() {
           ))}
         </div>
       </main>
-        <div className="bb-store-snacks"><HomeMrpProductsSection locationId={activeLocationId} /></div>
-        <div className="bb-store-promotions"><HomeCampaignRails locationId={activeLocationId} /></div>
-        <aside className="bb-store-community"><HallOfHappinessSection /></aside>
       </div>
     </div>
   );
