@@ -71,7 +71,7 @@ try {
     await rail.evaluate(el=>el.scrollLeft=0);
     await page.screenshot({path:out+"/"+width+"-"+category.replaceAll(" ","-")+".png",animations:"disabled"});
    }
-   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.evaluate(()=>window.scrollTo({top:0,left:0,behavior:"instant"}));
    const header=home.getByTestId("storefront-header");
    const search=header.getByRole("searchbox",{name:"Search menu"});
    await search.waitFor();
@@ -104,18 +104,23 @@ try {
    assert(await hall.evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector(".customer-home-compact main"))&Node.DOCUMENT_POSITION_FOLLOWING)));
    const featuredCard=await home.locator(".bb-store-featured article").first().boundingBox();
    assert(featuredCard&&Math.abs(featuredCard.width-reference.width)<1&&Math.abs(featuredCard.height-reference.height)<1,"Discovery and category cards must be identical in size");
-   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.evaluate(()=>window.scrollTo({top:0,left:0,behavior:"instant"}));
+   await page.waitForFunction(()=>window.scrollY===0);
+   await page.waitForFunction(()=>{const hero=document.querySelector(".bb-store-hero .customer-home-hero");const slide=hero?.querySelector('[data-campaign-active="true"]');return hero&&slide&&Math.abs(slide.getBoundingClientRect().left-hero.getBoundingClientRect().left)<2;});
    await page.screenshot({path:out+"/"+width+"-approved-storefront.png",animations:"disabled"});
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"No horizontal page overflow");
    await single.getByRole("button",{name:"Add to cart",exact:true}).click();
    const added=await single.boundingBox();
    assert(added&&Math.abs(added.width-reference.width)<1&&Math.abs(added.height-reference.height)<1,"Quantity control must not resize product card");
    const cart=page.getByTestId("sticky-cart-bar");
-   await page.evaluate(()=>window.scrollTo(0,0));
+   await page.evaluate(()=>window.scrollTo({top:0,left:0,behavior:"instant"}));
+   await page.waitForFunction(()=>window.scrollY===0);
+   await page.waitForFunction(()=>document.querySelector('[data-testid="sticky-cart-bar"]')?.getAttribute("aria-hidden")==="false");
    await cart.getByRole("button",{name:"View cart"}).waitFor();
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
    await page.screenshot({path:out+"/"+width+"-home.png",animations:"disabled"});
    if(width<768){
-   await page.evaluate(()=>window.scrollTo(0,Math.min(600,document.documentElement.scrollHeight-innerHeight)));
+   await page.evaluate(()=>window.scrollTo({top:Math.min(600,document.documentElement.scrollHeight-innerHeight),left:0,behavior:"instant"}));
    await page.waitForFunction(()=>document.querySelector('[data-testid="sticky-cart-bar"]')?.getAttribute("aria-hidden")==="true");
    await page.waitForFunction(()=>document.querySelector('[data-testid="sticky-cart-bar"]').getBoundingClientRect().top>=innerHeight-1);
    await page.screenshot({path:out+"/"+width+"-scroll.png",animations:"disabled"});
