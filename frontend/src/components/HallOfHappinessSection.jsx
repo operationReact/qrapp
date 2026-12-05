@@ -9,6 +9,7 @@ import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/carouse
 import { Skeleton } from "@/components/ui/skeleton";
 import CelebrationAmbientLayer from "@/components/home/CelebrationAmbientLayer";
 import "@/styles/hall-of-happiness.css";
+import { meaningfulMemoryText } from "@/lib/customerHomePresentation";
 
 const SOURCE_BADGES = {
   CUSTOMER: { label: "Customer Memory", icon: CameraIcon },
@@ -36,16 +37,11 @@ function SourceBadge({ sourceType }) {
   );
 }
 
-function meaningfulText(value) {
-  const text = typeof value === "string" ? value.trim() : "";
-  return /^(caption|description|client na[mn]e|event name|test|placeholder)$/i.test(text) ? "" : text;
-}
-
 function HappinessCard({ photo }) {
   const [failed, setFailed] = useState(false);
-  const title = [photo.caption, photo.description, photo.eventLabel, photo.eventType].map(meaningfulText).find(Boolean) || "A Bro & Bro celebration";
+  const title = [photo.caption, photo.description, photo.eventLabel, photo.eventType].map(meaningfulMemoryText).find(Boolean) || "A Bro & Bro celebration";
   const eventDate = formatEventDate(photo.eventDateTime);
-  const context = meaningfulText(photo.eventLabel) || meaningfulText(photo.eventType);
+  const context = meaningfulMemoryText(photo.eventLabel) || meaningfulMemoryText(photo.eventType);
 
   return (
     <article className="group relative overflow-hidden rounded-[18px] bg-neutral-900 shadow-[0_18px_40px_-24px_rgba(120,53,15,0.55)]">
