@@ -5,6 +5,7 @@ import com.broandbro.qrapp.entity.MenuItem;
 import com.broandbro.qrapp.exception.ImageUploadException;
 import com.broandbro.qrapp.exception.OpenAiImageGenerationException;
 import com.broandbro.qrapp.prompt.FoodImagePromptBuilder;
+import com.broandbro.qrapp.prompt.CategoryImageQuality;
 import com.broandbro.qrapp.repository.MenuRepository;
 import com.broandbro.qrapp.storage.ImageStorageService;
 import lombok.RequiredArgsConstructor;
@@ -97,7 +98,7 @@ public class MenuItemImageGenerationService {
         }
 
         String categoryName = menuItem.getCategory() != null ? menuItem.getCategory().getName() : null;
-        String prompt = promptBuilder.buildFoodImagePrompt(menuItem.getName(), categoryName, menuItem.getIsVeg());
+        String prompt = promptBuilder.buildFoodImagePrompt(menuItem.getName(), categoryName, menuItem.getIsVeg(), menuItem.getDescription());
         String promptHash = promptBuilder.computePromptHash(prompt);
 
         // If prompt has not changed and image already exists, skip
@@ -122,11 +123,11 @@ public class MenuItemImageGenerationService {
             log.info("[ImgGen] Calling AI provider '{}' for menuItemId={}", imageGenerationService.getProviderName(), menuItemId);
 
             byte[] imageBytes = imageGenerationService.generateFoodImage(
-                    menuItem.getName(), categoryName, menuItem.getIsVeg());
+                    menuItem.getName(), categoryName, menuItem.getIsVeg(), menuItem.getDescription());
 
             log.info("[ImgGen] AI image received ({} KB). Uploading to storage...", imageBytes.length / 1024);
 
-            String imageUrl = imageStorageService.uploadMenuItemImage(imageBytes, menuItemId, menuItem.getLocation().getId());
+            String imageUrl = uploadValidatedImage(imageBytes, menuItemId, menuItem.getLocation().getId());
 
             menuItem.setImageUrl(imageUrl);
             menuItem.setAiGeneratedImage(true);
@@ -180,19 +181,8 @@ public class MenuItemImageGenerationService {
                                              List<String> previousGeneratedUrls) {
         int cappedCount = Math.min(count, 1);
 
-        // Delete previous round's images before generating new ones (best-effort)
-        if (previousGeneratedUrls != null && !previousGeneratedUrls.isEmpty()) {
-            previousGeneratedUrls.stream()
-                    .filter(url -> url != null && !url.isBlank())
-                    .forEach(url -> {
-                        try {
-                            imageStorageService.deleteImageByUrl(url);
-                            log.info("[ImgGen] Deleted previous-round image before retry: {}", url);
-                        } catch (Exception e) {
-                            log.warn("[ImgGen] Could not delete previous-round image {}: {}", url, e.getMessage());
-                        }
-                    });
-        }
+        // Client-provided prior URLs are not trusted for deletion. Keep previous previews
+        // until ownership-aware cleanup is available; failed retries never destroy a usable image.
 
         // Load entity fields quickly — no transaction held during the long HTTP calls
         final String itemName;
@@ -216,7 +206,7 @@ public class MenuItemImageGenerationService {
                     log.info("[ImgGen] ▶ Starting parallel option {}/{} for menuItemId={}", i + 1, cappedCount, menuItemId);
                     byte[] imageBytes = imageGenerationService.generateFoodImage(
                             itemName, categoryName, isVeg, description, additionalPrompt);
-                    String url = imageStorageService.uploadMenuItemImage(imageBytes, menuItemId, locationId);
+                    String url = uploadValidatedImage(imageBytes, menuItemId, locationId);
                     log.info("[ImgGen] ✔ Completed option {}/{} for menuItemId={} url={}", i + 1, cappedCount, menuItemId, url);
                     return url;
                 }, imageGenerationExecutor)
@@ -269,19 +259,13 @@ public class MenuItemImageGenerationService {
 
         log.info("[ImgGen] Applied AI image for menuItemId={} url={} (rows updated={})", menuItemId, selectedUrl, updated);
 
-        // Delete unselected images from S3 (best-effort)
-        if (allGeneratedUrls != null) {
-            allGeneratedUrls.stream()
-                    .filter(url -> url != null && !url.equals(selectedUrl))
-                    .forEach(url -> {
-                        try {
-                            imageStorageService.deleteImageByUrl(url);
-                            log.info("[ImgGen] Deleted unselected option for menuItemId={} url={}", menuItemId, url);
-                        } catch (Exception e) {
-                            log.warn("[ImgGen] Failed to delete unselected option url={}: {}", url, e.getMessage());
-                        }
-                    });
-        }
+        // Do not delete client-supplied URLs: they may refer to another item or shared asset.
+    }
+
+    private String uploadValidatedImage(byte[] bytes, Long menuItemId, Long locationId) {
+        CategoryImageQuality.requireAcceptable(bytes, false);
+        return imageStorageService.uploadImage(bytes, "locations/menu-images/" + locationId,
+                CategoryImageQuality.detectContentType(bytes));
     }
 
     // -------------------------------------------------------------------------
