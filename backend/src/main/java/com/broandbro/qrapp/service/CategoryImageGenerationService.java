@@ -73,7 +73,7 @@ public class CategoryImageGenerationService {
         try {
             // Generate image bytes
             byte[] imageBytes = CategoryImageQuality.requireAcceptable(
-                    imageGenerationService.generateImageFromPrompt(prompt, CategoryImagePromptBuilder.CATEGORY_IMAGE_SIZE), true);
+                    com.broandbro.qrapp.cost.ImageSpendContext.with(locationId,"CATEGORY_PREVIEW",categoryId,null,()->imageGenerationService.generateImageFromPrompt(prompt, CategoryImagePromptBuilder.CATEGORY_IMAGE_SIZE)), true);
 
             log.info("[CategoryImgGen] AI image received ({} KB). Uploading to storage...", imageBytes.length / 1024);
 

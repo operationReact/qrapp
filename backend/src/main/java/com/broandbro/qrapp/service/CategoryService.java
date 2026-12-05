@@ -299,7 +299,7 @@ public class CategoryService {
 
         String categoryName = category.getName();
         String prompt = categoryPromptBuilder.buildCategoryFoodImagePrompt(categoryName, category.getDescription(), additionalPrompt);
-        byte[] imageBytes = CategoryImageQuality.requireAcceptable(imageGenerationService.generateImageFromPrompt(prompt, CategoryImagePromptBuilder.CATEGORY_IMAGE_SIZE), true);
+        byte[] imageBytes = CategoryImageQuality.requireAcceptable(com.broandbro.qrapp.cost.ImageSpendContext.with(locationId,"CATEGORY_PREVIEW",id,null,()->imageGenerationService.generateImageFromPrompt(prompt, CategoryImagePromptBuilder.CATEGORY_IMAGE_SIZE)), true);
 
         String folder = "categories/" + category.getId() + "/ai";
         ImageStorageService.StoredImage stored = imageStorage.uploadImageWithKey(imageBytes, folder, CategoryImageQuality.detectContentType(imageBytes));
