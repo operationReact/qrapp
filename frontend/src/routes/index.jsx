@@ -235,10 +235,10 @@ function MenuPage() {
         </section>
         {!searchQuery.trim() && featuredItems.length > 0 && <section className="bb-store-featured" aria-labelledby="bb-featured-heading">
           <div className="bb-store-section-heading">
-            <h2 id="bb-featured-heading">Today's Specials</h2>
+            <h2 id="bb-featured-heading">Explore today's menu</h2>
             <Link to="/" hash="All" className="bb-store-view-all">View All <CaretRightIcon size={14} weight="bold"/></Link>
           </div>
-          <div className="customer-menu-rail" role="region" aria-label="Today's specials products" tabIndex={0}>
+          <div className="customer-menu-rail" role="region" aria-label="Today's menu products" tabIndex={0}>
             {featuredItems.map(item=><div key={item.id} className="customer-menu-slide"><MenuItemCard item={item} compact /></div>)}
           </div>
         </section>}
