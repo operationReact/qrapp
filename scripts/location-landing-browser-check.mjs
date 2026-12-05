@@ -33,17 +33,17 @@ try {
    assert.equal(await page.locator(".loc-card--featured, .loc-card--recommended").count(),0);
    assert.equal(await page.locator(".loc-experience, .loc-features").count(),0);
    assert.equal(await page.locator(".loc-promise").count(),0);
-   await page.locator(".bb-bites--landing").waitFor();
+   assert.equal(await page.locator(".bb-bites").count(),0,"Food discovery belongs exclusively on login");
    const closing=await page.evaluate(()=>{
     const rect=el=>el.getBoundingClientRect();
     const within=el=>{const r=rect(el);return r.left>=-1&&r.right<=innerWidth+1;};
-    const discovery=document.querySelector(".bb-bites--landing");
+    const invitation=document.querySelector(".loc-account-invitation");
     const actions=[...document.querySelectorAll(".loc-account-actions a")];
     const cards=[...document.querySelectorAll(".loc-card")];
     const footer=[...document.querySelectorAll(".loc-landing-footer-mobile footer,.loc-landing-footer-desktop footer")].find(el=>rect(el).width>0);
-    return {promise:within(discovery),actions:actions.length===2&&actions.every(el=>within(el)&&rect(el).height>=44),footerBg:getComputedStyle(footer).backgroundColor,whiteCards:cards.every(el=>getComputedStyle(el).backgroundColor==="rgb(255, 255, 255)")};
+    return {invitation:!!invitation&&within(invitation),actions:actions.length===2&&actions.every(el=>within(el)&&rect(el).height>=44),footerBg:getComputedStyle(footer).backgroundColor,whiteCards:cards.every(el=>getComputedStyle(el).backgroundColor==="rgb(255, 255, 255)")};
    });
-   assert(closing.promise&&closing.actions&&closing.whiteCards,JSON.stringify(closing));
+   assert(closing.invitation&&closing.actions&&closing.whiteCards,JSON.stringify(closing));
    assert.equal(closing.footerBg,"rgb(255, 255, 255)");
    await page.locator(".loc-account-invitation").getByText("Your next favourite meal awaits.",{exact:true}).waitFor();
    assert.equal(await page.locator(".loc-account-invitation").getByRole("link",{name:"Create an account"}).getAttribute("href"),"/register");
@@ -74,12 +74,8 @@ try {
    assert(!layout.overflow&&layout.cards&&layout.filters,JSON.stringify(layout));
    if(width<768) assert(layout.stacked&&layout.cardHeight<120,JSON.stringify(layout));
    await page.screenshot({path:out+"/"+width+"x"+height+"-home.png",fullPage:true,animations:"disabled"});
-   await page.locator(".bb-bites-preview-copy:not(.bb-bites-measure) .bb-bites-inline-fact").waitFor();
-   assert.ok((await page.locator(".bb-bites-preview-copy:not(.bb-bites-measure) .bb-bites-inline-fact").innerText()).length>60);
+   assert.equal(await page.getByRole("button",{name:"Next food story",exact:true}).count(),0);
    assert.equal(await page.getByRole("dialog").count(),0);
-   const initial=await page.locator(".bb-bites-preview").getAttribute("data-story-id");
-   await page.getByRole("button",{name:"Next food story",exact:true}).click();
-   assert.notEqual(await page.locator(".bb-bites-preview").getAttribute("data-story-id"),initial);
    const search=page.getByRole("searchbox",{name:"Search locations"});
    await search.fill("Mindspace");
    await page.getByRole("button",{name:"Explore Meenakshi Towers"}).waitFor({state:"hidden"});

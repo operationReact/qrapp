@@ -1,4 +1,3 @@
-import BroBites from "@/components/home/BroBites";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -443,7 +442,6 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
           </div>
         )}
 
-        <BroBites variant="landing" />
         {!socialIdentity && !user?.token && (
           <aside className="loc-account-invitation" aria-label="Create or access your account">
             <p className="loc-account-title">Your next favourite meal awaits.</p>
