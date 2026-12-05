@@ -163,7 +163,12 @@ try {
      return {header:rect(".bb-store-header"),hero:rect(".bb-store-hero"),categories:rect(".bb-store-categories"),featured:rect(".bb-store-featured"),retail:rect(".bb-store-snacks"),community:rect(".bb-store-community"),catalog:rect(".bb-store-menu")};
    });
    if(width<768){
-     assert(fidelity.header.h<=125,"Reference mobile header <=125px");
+     // Approved inline selector adds a dedicated 44px touch-target row and 6px gap.
+     assert(fidelity.header.h<=175,"Mobile header including dietary row must remain <=175px");
+     const controls=await header.locator(".bb-store-diet button").evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right};}));
+     const searchRect=await search.boundingBox();
+     assert(controls.length===3 && controls.every(r=>r.h>=44 && r.w>=44 && r.y>=searchRect.y+searchRect.height && r.x>=0 && r.right<=width),"Dietary controls must fit below search with accessible touch targets");
+     assert(controls.every(r=>Math.abs(r.y-controls[0].y)<1),"Dietary controls must occupy one row");
      assert(fidelity.hero.h/fidelity.hero.w<=(width===320?0.56:width<390?0.48:0.45),"Reference mobile hero aspect ratio");
      assert(fidelity.featured.y<fidelity.retail.y&&fidelity.retail.y<fidelity.community.y&&fidelity.community.y<fidelity.catalog.y,"Reference mobile section order");
      assert(fidelity.community.bottom<=844+60,"Community board should be discoverable near first viewport: "+JSON.stringify(fidelity));
