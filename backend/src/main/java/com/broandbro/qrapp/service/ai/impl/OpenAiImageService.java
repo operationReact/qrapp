@@ -48,14 +48,16 @@ public class OpenAiImageService implements ImageGenerationService {
         }
         nextImageRequest=now.plusSeconds(com.broandbro.qrapp.service.ai.MenuImageBatchService.MIN_INTERVAL_SECONDS);
     }
-    private RuntimeException providerError(int status,String body,String retryAfter) {
-        boolean operator=ImageProviderThrottleException.requiresOperator(status,body);
+    private RuntimeException providerError(int status,String body,String retryAfter,String requestId) {
+        var failure=com.broandbro.qrapp.exception.OpenAiProviderFailure.parse(status,body,requestId);
+        boolean operator=failure.operatorAction();
+        log.warn("[OpenAI] {} model={}",failure.diagnostic(),props.getImageModel());
         if(status==429||operator){
             long seconds=Math.max(operator?60:30,ImageProviderThrottleException.retrySeconds(retryAfter,Instant.now()));
             nextImageRequest=Instant.now().plusSeconds(seconds);
-            return new ImageProviderThrottleException(operator?"OpenAI billing, quota or access requires administrator action":"OpenAI rate limit: waiting before retry",seconds,operator,false);
+            return new ImageProviderThrottleException(failure.diagnostic(),seconds,operator,false);
         }
-        return new OpenAiImageGenerationException("OpenAI image request failed (HTTP "+status+")");
+        return new OpenAiImageGenerationException(failure.diagnostic());
     }
 
     public OpenAiImageService(
@@ -133,7 +135,7 @@ public class OpenAiImageService implements ImageGenerationService {
                     .retrieve()
                     .onStatus(status -> status.isError(), clientResponse ->
                             clientResponse.bodyToMono(String.class).defaultIfEmpty("").map(body ->
-                                    providerError(clientResponse.statusCode().value(),body,clientResponse.headers().asHttpHeaders().getFirst("Retry-After"))))
+                                    providerError(clientResponse.statusCode().value(),body,clientResponse.headers().asHttpHeaders().getFirst("Retry-After"),clientResponse.headers().asHttpHeaders().getFirst("x-request-id"))))
                     .bodyToMono(OpenAiImageResponse.class)
                     .block(Duration.ofSeconds(props.getReadTimeoutSeconds()));
             spend.response(event,props.getImageModel(),props.getImageQuality(),actualSize,response);
@@ -184,7 +186,7 @@ public class OpenAiImageService implements ImageGenerationService {
                     .retrieve()
                     .onStatus(status -> status.isError(), clientResponse ->
                             clientResponse.bodyToMono(String.class).defaultIfEmpty("").map(body ->
-                                    providerError(clientResponse.statusCode().value(),body,clientResponse.headers().asHttpHeaders().getFirst("Retry-After"))))
+                                    providerError(clientResponse.statusCode().value(),body,clientResponse.headers().asHttpHeaders().getFirst("Retry-After"),clientResponse.headers().asHttpHeaders().getFirst("x-request-id"))))
                     .bodyToMono(OpenAiImageResponse.class)
                     .block(Duration.ofSeconds(props.getReadTimeoutSeconds()));
 

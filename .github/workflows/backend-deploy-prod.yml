@@ -78,6 +78,8 @@ on:
       - 'backend/src/main/java/com/broandbro/qrapp/campaign/service/CampaignImageGenerationService.java'
       - 'backend/src/main/resources/db/migration/V173__image_spend_ledger.sql'
       - 'backend/src/test/java/com/broandbro/qrapp/cost/ImageSpendLedgerTest.java'
+      - 'backend/src/main/resources/db/migration/V174__image_batch_single_probe.sql'
+      - 'backend/src/main/java/com/broandbro/qrapp/exception/OpenAiProviderFailure.java'
       - '.github/workflows/backend-deploy-prod.yml'
 
 permissions:
