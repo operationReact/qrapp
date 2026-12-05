@@ -172,7 +172,8 @@ export default function MobileMenu({ storefront = false } = {}) {
   const { user, socialIdentity } = useAuth();
   const [accountOpen,setAccountOpen] = useState(false);
   const { cart, getTotal, openDrawer, closeDrawer } = useCart();
-  const visible = useScrollVisibility();
+  const scrollVisible = useScrollVisibility();
+  const visible = storefront || scrollVisible;
   const totalItems = cart.reduce((sum,item)=>sum+(Number(item.quantity)||0),0);
 
   const shouldOpenCartDrawer = location.pathname !== "/cart";
@@ -226,7 +227,7 @@ export default function MobileMenu({ storefront = false } = {}) {
           }
         }}
         className={cn(navItemClass, storefront && "bb-store-nav-cart", location.pathname === "/cart" && "after:scale-y-100")}
-        aria-label={storefront ? `Cart, ${totalItems} items` : "Cart"}
+        aria-label={storefront ? `Cart, ${totalItems} items, ₹${getTotal().toFixed(2)}` : "Cart"}
         aria-current={location.pathname === "/cart" ? "page" : undefined}
       >
         <span className="relative">
