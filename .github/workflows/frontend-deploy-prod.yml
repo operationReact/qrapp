@@ -67,6 +67,10 @@ on:
       - "frontend/src/lib/locationMap.test.js"
       - "frontend/src/styles/control-center-compact.css"
       - "frontend/src/routes/admin.jsx"
+      - "frontend/src/routes/admin/index.jsx"
+      - "frontend/src/components/admin/dashboard/**"
+      - "frontend/src/styles/admin-dashboard-premium.css"
+      - "frontend/src/lib/adminDashboardPresentation.test.js"
       - "frontend/src/routes/admin/control-center/invoice-management.jsx"
       - "frontend/src/routes/admin/(menu)/menu.jsx"
       - "frontend/src/components/MenuItemEditModal.jsx"
@@ -133,7 +137,7 @@ jobs:
 
       - name: Test location map helpers
         working-directory: frontend
-        run: node --test src/lib/passwordRecovery.test.js src/lib/roles.test.js src/lib/locationMap.test.js src/lib/partnerBranding.test.js src/lib/partnerReports.test.js src/lib/partnerExecutive.test.js src/lib/partnerMobileNavigation.test.js src/lib/partnerFinance.test.js src/lib/partnerNotifications.test.js src/lib/partnerShellLogoStructure.test.js src/lib/portalLoginErrors.test.js src/lib/authRegistrationFlow.test.js src/lib/progressiveOnboarding.test.js src/lib/accessSelection.test.js src/lib/broBites.test.js src/lib/menuEditPayload.test.js src/lib/menuCatalogPresentation.test.js src/lib/missingImagesPresentation.test.js
+        run: node --test src/lib/passwordRecovery.test.js src/lib/roles.test.js src/lib/locationMap.test.js src/lib/partnerBranding.test.js src/lib/partnerReports.test.js src/lib/partnerExecutive.test.js src/lib/partnerMobileNavigation.test.js src/lib/partnerFinance.test.js src/lib/partnerNotifications.test.js src/lib/partnerShellLogoStructure.test.js src/lib/portalLoginErrors.test.js src/lib/authRegistrationFlow.test.js src/lib/progressiveOnboarding.test.js src/lib/accessSelection.test.js src/lib/broBites.test.js src/lib/menuEditPayload.test.js src/lib/menuCatalogPresentation.test.js src/lib/missingImagesPresentation.test.js src/lib/adminDashboardPresentation.test.js
 
       - name: Build Vite app
         working-directory: frontend

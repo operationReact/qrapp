@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Bell, CalendarDays, ChevronDown, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import "@/styles/admin-dashboard-premium.css";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useAuth } from "@/context/AuthContext";
 import { LocationSelector } from "@/components/LocationSelector";
@@ -458,20 +459,20 @@ function AdminDashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8F6F3]">
+    <div className="adp-workspace min-h-screen bg-[#F8F6F3]">
       <DashboardHeader key={activeLocationId ?? "all"} rangeKey={rangeKey} onRangeChange={setRangeKey} ownerName={ownerName} notifications={notifications} />
-      <main className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 py-4 sm:px-6 lg:gap-5 lg:px-8 lg:py-5">
-        <div className="order-1"><KpiStrip summary={summaryWithLive} comparison={comparisonQuery.data} retailGst={retailGstQuery.data} periodLabel={selectedLabel} loading={summaryLoading || dashboardLoading || retailGstQuery.isLoading} error={summaryError && !summaryData ? summaryError : null} onRetry={refetchSummary} /></div>
+      <main className="adp-main mx-auto w-full max-w-[1200px]">
+        <div className="adp-finance"><KpiStrip summary={summaryWithLive} comparison={comparisonQuery.data} retailGst={retailGstQuery.data} periodLabel={selectedLabel} loading={summaryLoading || dashboardLoading || retailGstQuery.isLoading} error={summaryError && !summaryData ? summaryError : null} retailError={retailGstQuery.error && !retailGstQuery.data ? retailGstQuery.error : null} onRetry={refreshAnalytics} /></div>
 
-        <div className="order-2">
+        <div className="adp-operations">
           <LiveOperations dashboard={live} loading={dashboardLoading} error={dashboardError} onRetry={refetchDashboard} />
         </div>
 
-        <div className="order-3">
+        <div className="adp-attention">
           <NeedsAttention dashboard={live} inventoryQuery={inventoryQuery} liveLoading={dashboardLoading} />
         </div>
 
-        <div className="order-4">
+        <div className="adp-revenue">
           <RevenueOrdersPanel
             query={dailyQuery}
             data={dailyData}
