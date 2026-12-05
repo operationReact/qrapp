@@ -4,6 +4,7 @@ import com.broandbro.qrapp.config.OpenAiProperties;
 import com.broandbro.qrapp.dto.openai.OpenAiImageRequest;
 import com.broandbro.qrapp.dto.openai.OpenAiImageResponse;
 import com.broandbro.qrapp.exception.OpenAiImageGenerationException;
+import com.broandbro.qrapp.exception.ImageProviderThrottleException;
 import com.broandbro.qrapp.prompt.FoodImagePromptBuilder;
 import com.broandbro.qrapp.service.ai.ImageGenerationService;
 import lombok.extern.slf4j.Slf4j;
@@ -35,6 +36,21 @@ public class OpenAiImageService implements ImageGenerationService {
     private final WebClient webClient;
     private final OpenAiProperties props;
     private final FoodImagePromptBuilder promptBuilder;
+    private Instant nextImageRequest = Instant.EPOCH;
+    private void reserveImageRequest() {
+        Instant now=Instant.now();
+        if(now.isBefore(nextImageRequest)) throw new ImageProviderThrottleException("Waiting for shared image API pacing", Math.max(1,Duration.between(now,nextImageRequest).toSeconds()+1),false,true);
+        nextImageRequest=now.plusSeconds(20);
+    }
+    private RuntimeException providerError(int status,String body,String retryAfter) {
+        boolean operator=ImageProviderThrottleException.requiresOperator(status,body);
+        if(status==429||operator){
+            long seconds=Math.max(operator?60:30,ImageProviderThrottleException.retrySeconds(retryAfter,Instant.now()));
+            nextImageRequest=Instant.now().plusSeconds(seconds);
+            return new ImageProviderThrottleException(operator?"OpenAI billing, quota or access requires administrator action":"OpenAI rate limit: waiting before retry",seconds,operator,false);
+        }
+        return new OpenAiImageGenerationException("OpenAI image request failed (HTTP "+status+")");
+    }
 
     public OpenAiImageService(
             @Qualifier("openAiWebClient") WebClient webClient,
@@ -77,7 +93,7 @@ public class OpenAiImageService implements ImageGenerationService {
             maxAttempts = 1,
             backoff = @Backoff(delay = 2000, multiplier = 2.0, maxDelay = 30000)
     )
-    public byte[] generateImageFromPromptAndReference(String prompt, byte[] referenceBytes,
+    public synchronized byte[] generateImageFromPromptAndReference(String prompt, byte[] referenceBytes,
                                                        String referenceContentType, String size) {
         if (prompt == null || prompt.isBlank()) {
             throw new OpenAiImageGenerationException("Image prompt must not be blank");
@@ -99,6 +115,7 @@ public class OpenAiImageService implements ImageGenerationService {
                 .contentType(org.springframework.http.MediaType.parseMediaType(
                         referenceContentType == null ? "image/png" : referenceContentType));
 
+        reserveImageRequest();
         try {
             OpenAiImageResponse response = webClient.post()
                     .uri("/images/edits")
@@ -106,8 +123,7 @@ public class OpenAiImageService implements ImageGenerationService {
                     .retrieve()
                     .onStatus(status -> status.isError(), clientResponse ->
                             clientResponse.bodyToMono(String.class).map(body ->
-                                    new OpenAiImageGenerationException(
-                                            "OpenAI image edit error " + clientResponse.statusCode() + ": " + body)))
+                                    providerError(clientResponse.statusCode().value(),body,clientResponse.headers().asHttpHeaders().getFirst("Retry-After"))))
                     .bodyToMono(OpenAiImageResponse.class)
                     .block(Duration.ofSeconds(props.getReadTimeoutSeconds()));
             return decodeBase64Image(response, "product reference image");
@@ -124,7 +140,7 @@ public class OpenAiImageService implements ImageGenerationService {
         return true;
     }
 
-    private byte[] generateImageInternal(String prompt, String subject, String size) {
+    private synchronized byte[] generateImageInternal(String prompt, String subject, String size) {
         log.info("[OpenAI] Starting image generation for '{}' (category={}) | model={} | prompt={}",
                 subject, "custom", props.getImageModel(), prompt);
 
@@ -144,6 +160,7 @@ public class OpenAiImageService implements ImageGenerationService {
         log.info("[OpenAI] Request → model={} quality={} size={}",
                 props.getImageModel(), props.getImageQuality(), request.getSize());
 
+        reserveImageRequest();
         Instant start = Instant.now();
 
         try {
@@ -152,18 +169,9 @@ public class OpenAiImageService implements ImageGenerationService {
                     .uri("/images/generations")
                     .bodyValue(request)
                     .retrieve()
-                    .onStatus(status -> status.is4xxClientError(), clientResponse ->
-                            clientResponse.bodyToMono(String.class).map(body -> {
-                                log.error("[OpenAI] Client error {}: {}", clientResponse.statusCode(), body);
-                                return new OpenAiImageGenerationException(
-                                        "OpenAI client error " + clientResponse.statusCode() + ": " + body);
-                            }))
-                    .onStatus(status -> status.is5xxServerError(), clientResponse ->
-                            clientResponse.bodyToMono(String.class).map(body -> {
-                                log.error("[OpenAI] Server error {}: {}", clientResponse.statusCode(), body);
-                                return new OpenAiImageGenerationException(
-                                        "OpenAI server error " + clientResponse.statusCode() + ": " + body);
-                            }))
+                    .onStatus(status -> status.isError(), clientResponse ->
+                            clientResponse.bodyToMono(String.class).defaultIfEmpty("").map(body ->
+                                    providerError(clientResponse.statusCode().value(),body,clientResponse.headers().asHttpHeaders().getFirst("Retry-After"))))
                     .bodyToMono(OpenAiImageResponse.class)
                     .block(Duration.ofSeconds(props.getReadTimeoutSeconds()));
 
