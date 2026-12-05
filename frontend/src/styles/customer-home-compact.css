@@ -1,0 +1,44 @@
+/* Home-only compact layout; avoid changing checkout, administration and detail views. */
+.customer-home-compact { min-width: 0; }
+.customer-home-compact .home-snacks-action { display:flex; flex-direction:column; align-items:center; gap:6px; flex-shrink:0; }
+.customer-home-compact .home-snacks-thumb { width:58px; height:45px; border-radius:10px; object-fit:contain; background:#fff9; }
+.customer-home-compact .customer-menu-card h3 { overflow-wrap:anywhere; }
+@media (max-width:767px) {
+  .customer-home-compact .customer-home-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .customer-home-compact .customer-menu-card { display:flex; flex-direction:column; }
+  .customer-home-compact .customer-menu-card-body { display:flex; flex-direction:column; flex:1; min-width:0; }
+  .customer-home-compact .customer-menu-card h3 { -webkit-line-clamp:3; min-height:51px; }
+  .customer-home-compact .customer-menu-card-body > div:last-child { margin-top:auto; }
+  .customer-home-compact .customer-menu-card-horizontal { display:grid; grid-template-columns:minmax(86px,30%) minmax(0,1fr); min-height:96px; }
+  .customer-home-compact .customer-menu-card-horizontal > button { aspect-ratio:auto; height:100%; min-height:96px; }
+  .customer-home-compact .customer-menu-card-horizontal h3 { min-height:0; -webkit-line-clamp:3; }
+  .customer-home-compact .customer-menu-card-horizontal .customer-menu-card-body > div:last-child { flex-direction:row; align-items:center; flex-wrap:wrap; }
+  .customer-home-compact .customer-menu-card-horizontal .customer-menu-card-body > div:last-child > :last-child { width:auto; min-width:76px; }
+  .customer-home-compact .category-strip .category-tile { width:54px; height:54px; border-radius:14px; }
+  .customer-home-compact .category-strip .category-strip__item { width:64px; min-width:64px; }
+  .customer-home-compact .category-strip .category-tile.is-active { box-shadow:0 0 0 2px #fff,0 0 0 3px var(--primary); }
+  .customer-home-compact .category-strip__item > span:last-child { font-size:11px; }
+  .customer-home-compact [data-testid="hall-of-happiness-section"] { padding-bottom:16px; }
+  .customer-home-compact .home-snacks-intro h2 { font-size:21px; }
+}
+@media (max-width:767px) {
+  .customer-home-compact .customer-home-pair > * { min-width:0; }
+  .customer-home-compact .customer-menu-card-horizontal .customer-menu-card-body > div:last-child { gap:6px; }
+}
+@media (min-width:768px) {
+  .customer-home-compact .home-snacks-thumb { width:100px; height:70px; }
+}
+
+/* Keep location/search controls and campaign actions clear of each other. */
+.customer-home-compact .customer-home-hero { height:clamp(300px,82vw,360px); min-height:0; }
+@media (max-width:1023px) {
+  .customer-home-compact .customer-home-hero .campaign-content { top:auto; bottom:24px; translate:none; transform:none; padding-inline:16px; }
+  .customer-home-compact .customer-home-hero .campaign-title { font-size:clamp(22px,6.2vw,28px); line-height:1.08; max-width:92%; }
+  .customer-home-compact .customer-home-hero .campaign-subtitle { font-size:12px; line-height:1.35; max-width:90%; }
+  .customer-home-compact .customer-home-hero .campaign-badge { margin-bottom:5px; font-size:10px; }
+  .customer-home-compact .customer-home-hero .campaign-cta { margin-top:8px; min-height:40px; }
+}
+@media (min-width:1024px) { .customer-home-compact .customer-home-hero { height:320px; } }
+@media (min-width:1280px) { .customer-home-compact .customer-home-hero { height:340px; } }
+@media (min-width:1536px) { .customer-home-compact .customer-home-hero { height:360px; } }
+@media (prefers-reduced-motion:reduce) { .customer-home-compact .customer-home-hero * { animation-duration:0.01ms !important; transition-duration:0.01ms !important; } }

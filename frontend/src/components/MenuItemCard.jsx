@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCart } from "../context/CartContext";
 import PropTypes from "prop-types";
 import { baseURL } from "../services";
@@ -26,6 +26,7 @@ export default function MenuItemCard({
   overrideUnavailable = false,
   unavailableLabel,
   compact = false,
+  horizontal = false,
 }) {
   const { cart, addItem, decreaseItem } = useCart();
   const [imgError, setImgError] = useState(false);
@@ -63,6 +64,7 @@ export default function MenuItemCard({
   };
 
   const imageSrc = computeImageSrc(item.imageUrl);
+  useEffect(() => setImgError(false), [imageSrc]);
 
   const veg =
     item.isVeg === true ||
@@ -75,6 +77,8 @@ export default function MenuItemCard({
       <article
         className={cn(
           "group h-full overflow-hidden rounded-xl border border-border bg-card transition-opacity md:rounded-2xl",
+          compact && "customer-menu-card",
+          horizontal && "customer-menu-card-horizontal",
           isUnavailable && "opacity-70",
           preOrderOnly &&
             !isUnavailable &&
@@ -159,8 +163,9 @@ export default function MenuItemCard({
           </div>
         </button>
 
-        <div className="space-y-1 p-2 md:space-y-2 md:p-3">
+        <div className="customer-menu-card-body space-y-1 p-2 md:space-y-2 md:p-3">
           <h3
+            title={item.name}
             className={cn(
               "line-clamp-2 min-h-8 text-pretty text-[13px] font-semibold leading-[17px] md:min-h-0 md:text-[15px] md:leading-5 lg:min-h-10 lg:text-[17px]",
               isUnavailable && "text-muted-foreground",
@@ -236,6 +241,7 @@ MenuItemCard.propTypes = {
   overrideUnavailable: PropTypes.bool,
   unavailableLabel: PropTypes.string,
   compact: PropTypes.bool,
+  horizontal: PropTypes.bool,
   onEdit: PropTypes.func,
   onDelete: PropTypes.func,
 };

@@ -5,6 +5,7 @@ on:
     paths:
       - "frontend/**"
       - "scripts/auth-visual-check.mjs"
+      - "scripts/customer-home-browser-check.mjs"
       - ".github/workflows/auth-visual-regression.yml"
   workflow_dispatch:
 permissions:
@@ -26,7 +27,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/auth-browser"
           npm install --prefix "$RUNNER_TEMP/auth-browser" --no-audit --no-fund --save-exact playwright@1.56.1
-          cp scripts/auth-visual-check.mjs "$RUNNER_TEMP/auth-browser/"
+          cp scripts/auth-visual-check.mjs scripts/customer-home-browser-check.mjs "$RUNNER_TEMP/auth-browser/"
           "$RUNNER_TEMP/auth-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Capture current frontend
         working-directory: frontend
@@ -42,6 +43,7 @@ jobs:
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in {1..30}; do curl -fsS http://127.0.0.1:4173/login >/dev/null && break; sleep 1; done
           EXPECT_NEW_AUTH=1 EXPECT_FIXED_REGISTRATION=1 SCREENSHOT_DIR="$RUNNER_TEMP/visual/current" node "$RUNNER_TEMP/auth-browser/auth-visual-check.mjs"
+          SCREENSHOT_DIR="$RUNNER_TEMP/visual/customer-home" node "$RUNNER_TEMP/auth-browser/customer-home-browser-check.mjs"
       - name: Capture pull request base frontend for comparison
         if: github.event_name == 'pull_request'
         env:

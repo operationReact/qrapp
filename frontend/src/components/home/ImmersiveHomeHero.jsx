@@ -127,9 +127,10 @@ export default function ImmersiveHomeHero({
   const plugin = useMemo(
     () => Autoplay({
       delay: 4000,
-      playOnInit: true,
-      stopOnInteraction: false,
-      stopOnMouseEnter: false,
+      playOnInit: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+      stopOnInteraction: true,
+      stopOnMouseEnter: true,
+      stopOnFocusIn: true,
     }),
     [],
   );
@@ -147,16 +148,7 @@ export default function ImmersiveHomeHero({
   };
 
   return (
-    <div className="relative isolate overflow-hidden rounded-b-3xl" style={{ 
-      height: (() => {
-        const w = window.innerWidth;
-        if (w < 1024) return "clamp(340px, 78vw, 500px)";
-        if (w < 1280) return "320px";
-        if (w < 1536) return "340px";
-        return "360px";
-      })(),
-      minHeight: 0,
-    }}>
+    <div className="customer-home-hero relative isolate overflow-hidden rounded-b-3xl">
       <CombosDrawer open={combosOpen} onOpenChange={setCombosOpen} />
       <BuildYourOwnComboDrawer open={byocOpen} onOpenChange={setByocOpen} />
 
@@ -205,7 +197,7 @@ export default function ImmersiveHomeHero({
 
       <Carousel
         opts={{ loop: heroCampaigns.length > 1 }}
-        plugins={[plugin]}
+        plugins={heroCampaigns.length > 1 ? [plugin] : []}
         className="absolute inset-0 h-full"
       >
         <CarouselContent className="ml-0 h-full">
