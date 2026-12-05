@@ -1413,39 +1413,33 @@ function ProductAiStudio({ studio, setStudio, generating, approving, regeneratin
   const session = studio.session;
   const working = generating || approving || regenerating || discarding;
   return <div className="fixed inset-x-0 top-14 bottom-0 z-30 flex items-end justify-center bg-[#1f1614]/40 backdrop-blur-sm p-0 sm:top-16 sm:items-center sm:p-2">
-    <section className="flex h-[calc(100dvh-3.5rem)] max-h-[calc(100dvh-3.5rem)] w-full min-w-0 max-w-3xl flex-col overflow-hidden rounded-none bg-white shadow-2xl sm:h-auto sm:max-h-[calc(100dvh-5rem)] sm:rounded-3xl sm:p-6">
+    <section role="dialog" aria-modal="true" aria-label="Create product image" className="mrp-image-studio flex h-[calc(100dvh-3.5rem)] max-h-[calc(100dvh-3.5rem)] w-full min-w-0 max-w-3xl flex-col overflow-hidden rounded-none bg-white shadow-2xl sm:h-auto sm:max-h-[calc(100dvh-5rem)] sm:rounded-3xl sm:p-6">
       <div className="sticky top-0 z-10 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#f1ede8] bg-white px-4 sm:h-12 sm:border-0 sm:px-0">
         <div className="min-w-0">
           <h2 className="truncate text-base font-bold">Create product image</h2>
           <p className="truncate text-xs text-[#77736f]">{studio.product.name} · {studio.product.brand || "No brand"} · {studio.product.variantIdentity}</p>
         </div>
-        <button type="button" onClick={() => setStudio(null)} className="grid size-9 shrink-0 place-items-center rounded-full border border-[#ece8e2] text-xl leading-none hover:bg-[#f8f7f4]" aria-label="Close image studio">×</button>
+        <button type="button" disabled={working} onClick={() => setStudio(null)} className="grid size-9 shrink-0 place-items-center rounded-full border border-[#ece8e2] text-xl leading-none hover:bg-[#f8f7f4]" aria-label="Close image studio">×</button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-0">
-        <button type="button" onClick={() => setStudio(null)} className="mb-3 rounded-full border border-[#ece8e2] px-3 py-2 text-sm font-semibold hover:bg-[#f8f7f4]">
-          ← Back to catalog
-        </button>
-        <div className="mt-0 rounded-lg border border-[#ece8e2] border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 sm:mt-4">
-          AI may alter package text, logos, prices, barcodes and regulatory marks. Review the result against the source before publishing.
-        </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-xl border border-[#ece8e2] p-3">
-            <h3 className="font-semibold">Source reference</h3>
-            {studio.preview ? <img src={studio.preview} alt="Source reference preview" className="mt-2 aspect-[4/3] w-full rounded-lg object-contain bg-[#f8f7f4] sm:aspect-square" /> :
-                <div className="mt-2 flex aspect-[4/3] items-center justify-center rounded-lg bg-[#f8f7f4] text-center text-sm text-[#77736f] sm:aspect-square">Take a package photo or choose a file</div>}
-            <label className="mt-3 block cursor-pointer rounded-lg border border-[#ece8e2] px-3 py-2 text-center text-sm font-semibold">
-              {studio.source ? "Retake / replace source" : "Choose or take source photo"}
-              <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="hidden" onChange={chooseSource} />
-            </label>
-            {studio.source && <button type="button" className="mt-2 w-full text-xs text-[#d92334]" onClick={() => setStudio((current) => ({ ...current, source: null, preview: null, session: null }))}>Remove source</button>}
+        <div className="mrp-studio-steps" aria-label="Image creation steps"><span className={!studio.source?"is-current":""}>1. Source</span><span className={studio.source&&!session?.generatedUrl?"is-current":""}>2. Generate</span><span className={session?.generatedUrl?"is-current":""}>3. Review</span></div>
+        <div className="mrp-studio-grid">
+          <div className="mrp-studio-source">
+            <h3 className="text-sm font-bold">Source photo</h3>
+            {studio.preview ? <img src={studio.preview} alt="Source reference preview" className="mrp-studio-photo" /> : <div className="mrp-studio-empty"><ImageIcon className="size-7"/><strong>Add a package photo</strong><p>Use a clear photo of the actual product.</p></div>}
+            <div className="mrp-studio-choose">
+              <label className="mrp-dw-ghost">Take photo<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" disabled={working||Boolean(session?.generatedUrl)} onChange={chooseSource}/></label>
+              <label className="mrp-dw-ghost">Upload<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={working||Boolean(session?.generatedUrl)} onChange={chooseSource}/></label>
+            </div>
+            {studio.source && !session?.generatedUrl && <button type="button" disabled={working} className="mt-2 text-xs text-[#d92334]" onClick={() => setStudio(current=>({...current,source:null,preview:null,session:null}))}>Remove source</button>}
           </div>
-          <div className="rounded-xl border border-[#ece8e2] p-3">
-            <h3 className="font-semibold">Generated preview</h3>
-            {session?.generatedUrl ? <img src={session.generatedUrl} alt="Generated product preview" className="mt-2 aspect-[4/3] w-full rounded-lg object-contain bg-[#f8f7f4] sm:aspect-square" /> :
-                <div className="mt-2 flex aspect-[4/3] items-center justify-center rounded-lg bg-[#f8f7f4] text-center text-sm text-[#77736f] sm:aspect-square">{generating ? "Generating…" : "Your unpublished preview appears here"}</div>}
-            {session?.error && <p className="mt-2 text-sm text-[#d92334]">{session.error}</p>}
-          </div>
+          {(generating||regenerating||session?.generatedUrl||session?.error) && <div className="mrp-studio-result">
+            <h3 className="text-sm font-bold">Generated preview</h3>
+            {session?.generatedUrl ? <img src={session.generatedUrl} alt="Generated product preview" className="mrp-studio-photo"/> : <p role="status" className="mrp-studio-empty">{generating||regenerating?"Generating preview…":"Preview unavailable"}</p>}
+            {session?.error&&<p className="mt-2 text-xs text-[#d92334]">Could not generate the preview. Please try again.</p>}
+          </div>}
         </div>
+        {session?.generatedUrl && session.status==="GENERATED" && <p className="mrp-studio-warning">Compare both images. AI may alter package text, logos, prices, barcodes or regulatory marks. Approve only if accurate.</p>}
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           {!session?.generatedUrl && <button type="button" disabled={!studio.source || working} onClick={onGenerate} className="rounded-lg mrp-btn-brand px-4 py-2 text-sm font-semibold disabled:opacity-50">{generating ? "Generating…" : "Generate preview"}</button>}
           {session?.generatedUrl && session.status === "GENERATED" && <>
