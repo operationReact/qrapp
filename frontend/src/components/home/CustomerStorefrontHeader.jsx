@@ -27,6 +27,7 @@ export default function CustomerStorefrontHeader({ search, onSearch, vegFilter, 
             {search && <button type="button" aria-label="Clear search" onClick={()=>onSearch("")}><XIcon size={16}/></button>}
           </label>
           <SegmentedFilter compact value={vegFilter} onChange={onVegFilterChange}/>
+          <label className="bb-store-filter-select" data-value={vegFilter}><select aria-label="Dietary preference" value={vegFilter} onChange={e=>onVegFilterChange(e.target.value)}><option value="all">All food</option><option value="veg">Veg</option><option value="nonveg">Non-Veg</option></select></label>
         </div>
         <div className="bb-store-account">
           {user?.token && <Link to="/wallet" className="bb-store-wallet" aria-label="Open wallet"><WalletIcon size={18}/><span>{wallet?.balance != null ? "₹"+Number(wallet.balance).toFixed(0) : "Wallet"}</span></Link>}
