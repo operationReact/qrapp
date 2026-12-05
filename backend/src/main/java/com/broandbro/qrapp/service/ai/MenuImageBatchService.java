@@ -70,6 +70,11 @@ public class MenuImageBatchService {
         for(Map<String,Object> item:items) counts.merge((String)item.get("state"),1,Integer::sum);
         job.put("counts",counts);job.put("total",items.size());
         job.put("unitOutputUsd",estimateUnit((String)job.get("model"),(String)job.get("quality"),(String)job.get("image_size")));
+        job.put("spend",jdbc.queryForMap("SELECT count(*) AS dispatched,count(*) FILTER(WHERE state='RESPONDED') AS responses,count(*) FILTER(WHERE state IN ('STARTED','UNKNOWN') OR (state='RESPONDED' AND output_estimate_usd IS NULL)) AS uncertain,sum(output_estimate_usd) AS output_estimate_usd,sum(input_tokens) AS input_tokens,sum(output_tokens) AS output_tokens FROM image_spend_event WHERE batch_id=? AND location_id=?",id,locationId));
+        var spendRows=jdbc.queryForList("SELECT subject_id,sum(output_estimate_usd) AS output_estimate_usd,count(*) AS dispatched,count(*) FILTER(WHERE state IN ('STARTED','UNKNOWN') OR (state='RESPONDED' AND output_estimate_usd IS NULL)) AS uncertain FROM image_spend_event WHERE batch_id=? AND location_id=? GROUP BY subject_id",id,locationId);
+        Map<Long,Map<String,Object>> spendByItem=new HashMap<>();
+        for(var row:spendRows)if(row.get("subject_id") instanceof Number n)spendByItem.put(n.longValue(),row);
+        for(var item:items)item.put("spend",spendByItem.get(((Number)item.get("menu_item_id")).longValue()));
         result.put("job",job);result.put("items",items);
         return result;
     }

@@ -17,7 +17,7 @@ import java.util.*;
 public class AdminCostService {
  private final JdbcTemplate db;private final ObjectMapper json;private final Environment env;
  private final String region;private Map<String,Object> cachedAws;private Instant cachedUntil=Instant.EPOCH;
- public AdminCostService(JdbcTemplate db,ObjectMapper json,Environment env,@Value("${AWS_REGION:ap-south-1}") String region){this.db=db;this.json=json;this.env=env;this.region=region;}
+ public AdminCostService(JdbcTemplate db,ObjectMapper json,Environment env,@Value("${BROANDBRO_COST_SNAPSHOT_REGION:ap-south-1}") String region){this.db=db;this.json=json;this.env=env;this.region=region;}
  public static LocalDate fromDate(String period,LocalDate today){return switch(period){case "today"->today;case "7d"->today.minusDays(6);case "month"->today.withDayOfMonth(1);case "previous"->today.minusMonths(1).withDayOfMonth(1);default->throw new IllegalArgumentException("Unsupported cost period");};}
  public Map<String,Object> summary(Long locationId,String period){
   LocalDate today=LocalDate.now(ZoneOffset.UTC),from=fromDate(period,today),end="previous".equals(period)?today.withDayOfMonth(1):today.plusDays(1);
