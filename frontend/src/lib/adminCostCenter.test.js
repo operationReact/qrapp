@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";import{readFileSync}from"node:fs";
+const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
+test("cost panel scopes location, keeps shared AWS separate, and does not invent unavailable spend",()=>{const s=read("../components/admin/dashboard/CostCenterPanel.jsx");for(const key of ["locationId:selected","Shared AWS infrastructure","output_estimate_usd","Input tokens reported","Recent 50 requests","status===\"AVAILABLE\"","not charged in full to each location"])assert.ok(s.includes(key),key);assert.ok(read("../routes/admin/index.jsx").includes("canViewAdmin && <div className=\"adp-cost\""));});

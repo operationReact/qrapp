@@ -36,6 +36,7 @@ public class OpenAiImageService implements ImageGenerationService {
     private final WebClient webClient;
     private final OpenAiProperties props;
     private final FoodImagePromptBuilder promptBuilder;
+    private final com.broandbro.qrapp.cost.ImageSpendLedger spend;
     private volatile Instant nextImageRequest = Instant.EPOCH;
     private final java.util.concurrent.atomic.AtomicBoolean imageRequestInFlight = new java.util.concurrent.atomic.AtomicBoolean();
     private void reserveImageRequest() {
@@ -60,10 +61,11 @@ public class OpenAiImageService implements ImageGenerationService {
     public OpenAiImageService(
             @Qualifier("openAiWebClient") WebClient webClient,
             OpenAiProperties props,
-            FoodImagePromptBuilder promptBuilder) {
+            FoodImagePromptBuilder promptBuilder, com.broandbro.qrapp.cost.ImageSpendLedger spend) {
         this.webClient = webClient;
         this.props = props;
         this.promptBuilder = promptBuilder;
+        this.spend = spend;
     }
 
     @Override
@@ -121,7 +123,10 @@ public class OpenAiImageService implements ImageGenerationService {
                         referenceContentType == null ? "image/png" : referenceContentType));
 
         reserveImageRequest();
+        long event=0; boolean rejected=false;
+        String actualSize=size == null || size.isBlank() ? props.getImageSize() : size;
         try {
+            event=spend.begin(props.getImageModel(),props.getImageQuality(),actualSize);
             OpenAiImageResponse response = webClient.post()
                     .uri("/images/edits")
                     .body(BodyInserters.fromMultipartData(multipart.build()))
@@ -131,13 +136,15 @@ public class OpenAiImageService implements ImageGenerationService {
                                     providerError(clientResponse.statusCode().value(),body,clientResponse.headers().asHttpHeaders().getFirst("Retry-After"))))
                     .bodyToMono(OpenAiImageResponse.class)
                     .block(Duration.ofSeconds(props.getReadTimeoutSeconds()));
+            spend.response(event,props.getImageModel(),props.getImageQuality(),actualSize,response);
             return decodeBase64Image(response, "product reference image");
         } catch (OpenAiImageGenerationException e) {
+            rejected=e instanceof ImageProviderThrottleException;
             throw e;
         } catch (Exception e) {
             throw new OpenAiImageGenerationException(
                     "Unexpected error calling OpenAI image edits: " + e.getMessage(), e);
-        } finally { imageRequestInFlight.set(false); }
+        } finally { try { spend.finishUnresolved(event,rejected); } finally { imageRequestInFlight.set(false); } }
     }
 
     @Override
@@ -167,8 +174,9 @@ public class OpenAiImageService implements ImageGenerationService {
 
         reserveImageRequest();
         Instant start = Instant.now();
-
+        long event=0; boolean rejected=false;
         try {
+            event=spend.begin(props.getImageModel(),props.getImageQuality(),request.getSize());
             OpenAiImageResponse response = webClient
                     .post()
                     .uri("/images/generations")
@@ -189,9 +197,11 @@ public class OpenAiImageService implements ImageGenerationService {
                         u.getTotalTokens(), u.getInputTokens(), u.getOutputTokens(), subject);
             }
 
+            spend.response(event,props.getImageModel(),props.getImageQuality(),request.getSize(),response);
             return decodeBase64Image(response, subject);
 
         } catch (OpenAiImageGenerationException e) {
+            rejected=e instanceof ImageProviderThrottleException;
             throw e;
         } catch (WebClientResponseException e) {
             if (e.getStatusCode() == HttpStatus.TOO_MANY_REQUESTS) {
@@ -203,7 +213,7 @@ public class OpenAiImageService implements ImageGenerationService {
         } catch (Exception e) {
             log.error("[OpenAI] Unexpected error for '{}': {}", subject, e.getMessage(), e);
             throw new OpenAiImageGenerationException("Unexpected error calling OpenAI: " + e.getMessage(), e);
-        } finally { imageRequestInFlight.set(false); }
+        } finally { try { spend.finishUnresolved(event,rejected); } finally { imageRequestInFlight.set(false); } }
     }
 
     @Override

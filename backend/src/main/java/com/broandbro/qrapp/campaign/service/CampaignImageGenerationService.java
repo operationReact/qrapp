@@ -106,10 +106,10 @@ public class CampaignImageGenerationService {
 
         try {
             // Generate image bytes
-            byte[] imageBytes = imageGenerationService.generateImageFromPrompt(
+            byte[] imageBytes = com.broandbro.qrapp.cost.ImageSpendContext.with(campaign.getLocation()==null?null:campaign.getLocation().getId(),"CAMPAIGN_PREVIEW",campaignId,null,()->imageGenerationService.generateImageFromPrompt(
                     prompt,
                     campaign.getType() == HomeCampaignType.HERO ? HERO_IMAGE_SIZE : CARD_IMAGE_SIZE
-            );
+            ));
 
             log.info("[CampaignImgGen] AI image received ({} KB). Uploading to storage...", imageBytes.length / 1024);
 

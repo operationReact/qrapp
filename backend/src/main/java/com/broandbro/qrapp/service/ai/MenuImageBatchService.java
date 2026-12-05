@@ -138,7 +138,7 @@ public class MenuImageBatchService {
             if(rows.isEmpty()){terminal(t,"SKIPPED","Item already has an image, was deleted, is processing or is not eligible",null);return;}
             var item=rows.get(0);
             String prompt=prompts.buildFoodImagePrompt((String)item.get("name"),(String)item.get("category"),(Boolean)item.get("is_veg"),(String)item.get("description"));
-            byte[] bytes=CategoryImageQuality.requireAcceptable(ai.generateImageFromPrompt(prompt,t.size()),false);
+            byte[] bytes=CategoryImageQuality.requireAcceptable(com.broandbro.qrapp.cost.ImageSpendContext.with(t.locationId(),"MENU_BATCH",t.itemId(),t.batchId(),()->ai.generateImageFromPrompt(prompt,t.size())),false);
             String url=storage.uploadImage(bytes,"locations/menu-images/"+t.locationId(),CategoryImageQuality.detectContentType(bytes));
             tx.executeWithoutResult(status->{
                 List<String> state=jdbc.queryForList("SELECT state FROM menu_image_batch_item WHERE id=? FOR UPDATE",String.class,t.id());
