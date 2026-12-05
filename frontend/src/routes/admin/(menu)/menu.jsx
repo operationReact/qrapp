@@ -51,6 +51,10 @@ import {
 import {
   ArrowCounterClockwiseIcon,
   ArrowLeftIcon,
+  CaretRightIcon,
+  CurrencyInrIcon,
+  ImageIcon,
+  TagIcon,
   FunnelIcon,
   LegoIcon,
   MagnifyingGlassIcon,
@@ -63,6 +67,7 @@ import {
 } from "@phosphor-icons/react";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
+import "@/styles/menu-catalog-premium.css";
 
 export const Route = createFileRoute("/admin/(menu)/menu")({
   component: function AdminMenuPage() {
@@ -419,60 +424,38 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
 
     return (
       <>
-        {/* Compact catalog actions. Location is already shown in AdminLayout. */}
-        <div className="px-3 pt-3 sm:px-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-medium text-muted-foreground">Manage your catalog</p>
-            <div className="flex items-center gap-2">
-              <Button size="sm" onClick={() => navigate({ to: "/admin/manage-menu" })}>
-                <PlusIcon weight="bold" className="size-4" /> Add Item
-              </Button>
-              <Button size="sm" variant="outline" onClick={openToolsMenu}>
-                <SlidersIcon className="size-4" /> Tools
-              </Button>
+        <section className="bb-catalog" aria-label="Menu catalog">
+          <div className="bb-catalog-toolbar">
+            <div className="bb-catalog-metrics">
+              <span className="bb-catalog-stat"><LegoIcon aria-hidden="true" /><span>Items</span><strong>{totalItems}</strong></span>
+              <span className="bb-catalog-stat"><TagIcon aria-hidden="true" /><span>Categories</span><strong>{allCategories.length}</strong></span>
+            </div>
+            <div className="bb-catalog-actions">
+              <button type="button" className="bb-catalog-primary" onClick={() => navigate({ to: "/admin/manage-menu" })}>
+                <PlusIcon weight="bold" aria-hidden="true" /> Add Item
+              </button>
+              <button type="button" className="bb-catalog-secondary" onClick={openToolsMenu}>
+                <SlidersIcon aria-hidden="true" /> Tools
+              </button>
             </div>
           </div>
-        </div>
-
-        {/* ── Business-value stats pills ───────────────────────────── */}
-        <div className="px-3 sm:px-5 pt-2 pb-2 flex items-center gap-2 flex-wrap">
-          <span className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-            Items {totalItems}
-          </span>
-          <span className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-            Categories {allCategories.length}
-          </span>
-          {avgMargin != null && (
-            <span
-              className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${
-                avgMargin >= 50
-                  ? "bg-emerald-50 text-emerald-700"
-                  : avgMargin >= 25
-                    ? "bg-yellow-50 text-yellow-700"
-                    : "bg-red-50 text-red-600"
-              }`}
-            >
-              Avg Margin {avgMargin}%
-            </span>
+          {(avgMargin != null || deletedItems.length > 0) && (
+            <div className="bb-catalog-extra">
+              {avgMargin != null && (
+                <span className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-semibold ${avgMargin >= 50 ? "bg-emerald-50 text-emerald-700" : avgMargin >= 25 ? "bg-yellow-50 text-yellow-700" : "bg-red-50 text-red-600"}`}>Avg Margin {avgMargin}%</span>
+              )}
+              {deletedItems.length > 0 && (
+                <button type="button" className="bb-catalog-stat" onClick={openTrashView}><TrashIcon aria-hidden="true" /> Trash <strong>{deletedItems.length}</strong></button>
+              )}
+            </div>
           )}
-          {deletedItems.length > 0 && (
-            <button
-              type="button"
-              onClick={openTrashView}
-              className="inline-flex items-center gap-1.5 rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-200 transition-colors"
-            >
-              <TrashIcon className="size-3" />
-              Trash {deletedItems.length}
-            </button>
-          )}
-        </div>
 
         {/* ── Search ──────────────────────────────────────────────── */}
-        <div className="px-3 sm:px-5 pb-2">
+        <div className="bb-catalog-search">
           <ButtonGroup className="w-full">
-            <InputGroup className="h-9 flex-1">
+            <InputGroup className="h-10 flex-1 min-w-0">
               <InputGroupInput
-                placeholder="Search menu..."
+                placeholder="Search menu items…" aria-label="Search menu items"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
               />
@@ -499,32 +482,31 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
 
         {/* Compact catalog health actions */}
         {(missingCostCount > 0 || totalMissingImageCount > 0) && (
-          <div className="mx-3 mb-2 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2 sm:mx-5">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900">
-              <WarningCircleIcon weight="fill" className="size-4 text-amber-600" />
-              {missingCostCount + totalMissingImageCount} issues need attention
+          <div className="bb-catalog-health">
+            <div className="bb-catalog-health-heading">
+              <WarningCircleIcon weight="fill" aria-hidden="true" />
+              <strong>{missingCostCount + totalMissingImageCount} issues need attention</strong>
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
+            <div className="bb-catalog-health-actions">
               {missingCostCount > 0 && (
-                <Button type="button" size="sm" variant="outline" className="h-8 text-xs"
-                  onClick={() => setBulkCostOpen(true)}>
-                  {missingCostCount} missing costs · Set costs
-                </Button>
+                <button type="button" className="bb-catalog-issue" onClick={() => setBulkCostOpen(true)} title="Set missing costs">
+                  <CurrencyInrIcon aria-hidden="true" /><strong>{missingCostCount}</strong> missing costs
+                </button>
               )}
               {totalMissingImageCount > 0 && (
                 <>
-                  <Button type="button" size="sm" variant="outline" className="h-8 text-xs"
-                    onClick={() => setMissingImagesOpen(true)}>
-                    {totalMissingImageCount} missing images · Manage
-                  </Button>
-                  <Button type="button" size="sm" variant="outline" className="h-8 text-xs"
+                  <button type="button" className="bb-catalog-issue" onClick={() => setMissingImagesOpen(true)} title="Manage missing images">
+                    <ImageIcon aria-hidden="true" /><strong>{totalMissingImageCount}</strong> missing images
+                  </button>
+                  <button type="button" className="bb-catalog-primary bb-catalog-generate"
                     disabled={generateMissingImagesMutation.isPending || imageSummary.processing > 0}
                     onClick={() => generateMissingImagesMutation.mutate()}>
+                    <SparkleIcon aria-hidden="true" />
                     {generateMissingImagesMutation.isPending ? "Starting…" : imageSummary.processing > 0
                       ? imageSummary.processing + " processing" : "Generate next 3"}
-                  </Button>
+                  </button>
                   {(imageSummary.completed != null || imageSummary.failed != null) && (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="bb-catalog-progress" role="status">
                       {imageSummary.completed || 0} completed · {imageSummary.failed || 0} failed
                     </span>
                   )}
@@ -535,15 +517,16 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
         )}
 
         {/* CONTENT */}
-        <div className="px-3 sm:px-5 py-2 flex flex-col gap-2">
+        <div className="bb-catalog-list">
           <CategoriesScroll
+            premium
             categories={allCategories}
             counts={categoryCounts}
             value={activeCategoryId}
             onChange={setActiveCategoryId}
           />
 
-          <div className="grid min-w-0 gap-2 lg:grid-cols-2">
+          <div className="bb-catalog-grid">
             {loadingMenu &&
               Array.from({ length: 6 }).map((_, i) => (
                 <div
@@ -593,7 +576,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
             )}
 
             {!loadingMenu && menu.length > 0 && filteredItems.length === 0 && (
-              <Empty className="border col-span-2 border-dashed border-border bg-card py-12">
+              <Empty className="border col-span-full border-dashed border-border bg-card py-12">
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
                     <MagnifyingGlassIcon size={20} weight="bold" />
@@ -615,52 +598,39 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
           </div>
         </div>
 
+        </section>
+
         {/* ── Unified Tools / Trash Drawer ─────────────────────── */}
         <Drawer open={toolsOpen} onOpenChange={handleToolsClose}>
-          <DrawerContent className="max-h-[85vh] flex flex-col">
+          <DrawerContent className="bb-catalog-tools max-h-[85dvh] flex flex-col">
 
             {toolsView === "menu" ? (
               /* ── Tools menu view ── */
               <>
-                <DrawerHeader className="border-b shrink-0">
-                  <DrawerTitle>Menu Tools</DrawerTitle>
-                </DrawerHeader>
-                <div className="flex-1 overflow-y-auto">
-                  <div className="grid gap-0 px-2 py-2">
-                    <button
-                      type="button"
-                      onClick={() => { setToolsOpen(false); setCategoriesModalOpen(true); }}
-                      className="flex items-center gap-3 px-3 py-3.5 rounded-lg hover:bg-muted active:bg-muted transition-colors text-left"
-                    >
-                      <LegoIcon className="size-5 text-muted-foreground shrink-0" />
-                      <span className="text-sm font-medium">Manage Categories</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setToolsOpen(false); setBulkUploadOpen(true); }}
-                      className="flex items-center gap-3 px-3 py-3.5 rounded-lg hover:bg-muted active:bg-muted transition-colors text-left"
-                    >
-                      <UploadIcon className="size-5 text-muted-foreground shrink-0" />
-                      <span className="text-sm font-medium">Bulk Upload</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setToolsView("trash")}
-                      className="flex items-center gap-3 px-3 py-3.5 rounded-lg hover:bg-muted active:bg-muted transition-colors text-left"
-                    >
-                      <TrashIcon className="size-5 text-muted-foreground shrink-0" />
-                      <span className="text-sm font-medium">Trash</span>
-                      {deletedItems.length > 0 && (
-                        <span className="ml-auto bg-zinc-200 text-zinc-600 text-xs font-semibold rounded-full px-2 py-0.5 leading-none">
-                          {deletedItems.length}
-                        </span>
-                      )}
-                    </button>
+                <DrawerHeader className="bb-catalog-tools-header">
+                  <div className="bb-catalog-tool-icon"><SlidersIcon aria-hidden="true" /></div>
+                  <div>
+                    <DrawerTitle className="text-lg font-bold">Menu Tools</DrawerTitle>
+                    <DrawerDescription className="text-xs">Manage your catalog in one place.</DrawerDescription>
                   </div>
+                </DrawerHeader>
+                <div className="bb-catalog-tool-list">
+                  {[
+                    { title: "Manage Categories", description: "Create and manage menu categories", Icon: LegoIcon, action: () => { setToolsOpen(false); setCategoriesModalOpen(true); } },
+                    { title: "Bulk Upload", description: "Add or update multiple items at once", Icon: UploadIcon, action: () => { setToolsOpen(false); setBulkUploadOpen(true); } },
+                    { title: "Trash", description: "View and restore deleted menu items", Icon: TrashIcon, action: () => setToolsView("trash"), count: deletedItems.length },
+                  ].map(({title, description, Icon, action, count}) => (
+                    <button key={title} type="button" className="bb-catalog-tool" onClick={action}>
+                      <span className="bb-catalog-tool-icon"><Icon aria-hidden="true" /></span>
+                      <span className="bb-catalog-tool-copy"><strong>{title}</strong><small>{description}</small></span>
+                      {count > 0 && <span className="bb-catalog-tool-count">{count}</span>}
+                      <CaretRightIcon className="bb-catalog-tool-chevron" aria-hidden="true" />
+                    </button>
+                  ))}
                 </div>
-                <div className="shrink-0 px-4 py-3 border-t">
+                <div className="bb-catalog-tools-footer">
                   <DrawerClose asChild>
-                    <Button variant="outline" className="w-full">Close</Button>
+                    <button type="button" className="bb-catalog-secondary">Close</button>
                   </DrawerClose>
                 </div>
               </>

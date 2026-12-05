@@ -26,10 +26,10 @@ function findNavTrail(pathname) {
   return best;
 }
 
-function SubPageHeader({ title, caption, showBack = false, trailing, mobileOnly = false }) {
+function SubPageHeader({ title, caption, showBack = false, trailing, mobileOnly = false, menuCatalog = false }) {
   const { toggleSidebar } = useSidebar();
   return (
-      <div className={cn("sticky top-0 z-30 shrink-0 border-b border-stone-200/70 bg-white shadow-[0_2px_8px_rgba(70,40,15,0.06)]", (!title || mobileOnly) && "md:hidden")}>
+      <div className={cn("sticky top-0 z-30 shrink-0 border-b border-stone-200/70 bg-white shadow-[0_2px_8px_rgba(70,40,15,0.06)]", (!title || mobileOnly) && "md:hidden", menuCatalog && "bb-catalog-header")}>
         <header className="flex h-16 items-center gap-3 px-3.5 sm:px-5 md:h-[68px]">
           {showBack && <Button type="button" size="icon" variant="ghost" onClick={() => window.history.back()} aria-label="Go back" className="size-10 shrink-0 rounded-xl"><ArrowLeftIcon weight="bold" /></Button>}
           <Button type="button" size="icon" variant="outline" onClick={toggleSidebar} aria-label="Toggle navigation" className="size-10 shrink-0 rounded-xl border-stone-200 bg-white text-stone-700 shadow-sm hover:bg-orange-50 hover:text-orange-600"><SidebarIcon size={20} /></Button>
@@ -60,6 +60,7 @@ function AdminLayoutContent() {
   const hasControlCenterShell = isControlCenterHome || pathname.startsWith("/admin/control-center/");
   const isInvoiceManagement = pathname.startsWith("/admin/control-center/invoice-management");
   const isMrpProduct = pathname.startsWith("/admin/mrp-product") || pathname.startsWith("/admin/global-products");
+  const isMenuCatalog = pathname === "/admin/menu" || pathname === "/admin/menu/";
   const isKitchenQueue = pathname.startsWith("/admin/kitchen-queue");
   const isFoodCourt = pathname.startsWith("/admin/food-court");
   const hideGenericHeader = isDashboard || hasControlCenterShell || isMrpProduct;
@@ -92,6 +93,7 @@ function AdminLayoutContent() {
               title={pageTitle ?? (showTopBar ? trail?.label : undefined)}
               caption={showTopBar && trail ? (SECTION_LABELS[trail.section] ?? trail.section) : undefined}
               mobileOnly={isPartnerManagement}
+              menuCatalog={isMenuCatalog}
               trailing={showTopBar && !isPartnerManagement ? <AdminLocationSelector variant="flat" /> : undefined}
             />
           )}

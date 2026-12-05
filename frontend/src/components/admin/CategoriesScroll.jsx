@@ -49,6 +49,7 @@ export default function CategoriesScroll({
   value = "ALL",
   onChange,
   counts = {},
+  premium = false,
 }) {
   const items = [
     { key: "ALL", label: "All", count: counts.ALL },
@@ -71,7 +72,8 @@ export default function CategoriesScroll({
                 type="button"
                 onClick={() => onChange(item.key)}
                 variant={isActive ? "branded-secondary" : "secondary"}
-                className="gap-1 text-xs"
+                aria-pressed={isActive}
+                className={premium ? "bb-catalog-category" : "gap-1 text-xs"}
               >
                 {item.emoji && <span>{item.emoji}</span>}
                 <span>{item.label}</span>
