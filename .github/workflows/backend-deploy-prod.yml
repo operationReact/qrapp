@@ -87,6 +87,7 @@ on:
       - 'backend/src/main/java/com/broandbro/qrapp/controller/HallOfHappinessController.java'
       - 'backend/src/main/java/com/broandbro/qrapp/service/HallOfHappinessService.java'
       - 'backend/src/test/java/com/broandbro/qrapp/service/HallOfHappinessServiceTest.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/repository/HallOfHappinessPhotoRepository.java'
       - '.github/workflows/backend-deploy-prod.yml'
 
 permissions:

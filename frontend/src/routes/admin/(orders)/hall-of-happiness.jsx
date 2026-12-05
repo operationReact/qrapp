@@ -91,13 +91,12 @@ function HallOfHappinessAdminPage() {
   const submissions = groupBySubmission(photos);
 
   // Location-scoped totals, independent of list search, filters and page.
-  const countStatuses = ["PENDING_REVIEW", "PENDING", "APPROVED", "PUBLISHED", "REJECTED"];
+  const countStatuses = ["PENDING_REVIEW", "APPROVED", "PUBLISHED", "REJECTED"];
   const counts = useQueries({ queries: countStatuses.map((countStatus) =>
     adminHallOfHappinessOptions({ ...(locationFilter ? { locationId: locationFilter } : {}), status: countStatus, page: 0, size: 1 })
   ) });
   const total = (i) => counts[i].isError || counts[i].data == null ? null : counts[i].data.totalElements;
-  const stats = { pending: total(0) == null || total(1) == null ? null : total(0) + total(1),
-    approved: total(2), published: total(3), rejected: total(4) };
+  const stats = { pending: total(0), approved: total(1), published: total(2), rejected: total(3) };
 
   // Count active filters
   const activeFilterCount = [status, consent, locationFilter, fromDate, toDate, orderId].filter(
@@ -239,7 +238,7 @@ function HallOfHappinessAdminPage() {
                     <span className="flex min-w-0 items-center gap-1.5">
                       {locationFilter ? <MapPin className="size-3.5 shrink-0" /> : <Globe className="size-3.5 shrink-0" />}
                       <span className="truncate">
-                        {selectedLocation?.name || selectedLocation?.title || "All locations"}
+                        {selectedLocation?.name || selectedLocation?.title || (canGlobal ? "All locations" : "Your locations")}
                       </span>
                     </span>
                     <ChevronDown className="size-3.5 shrink-0 opacity-60" />
@@ -254,7 +253,7 @@ function HallOfHappinessAdminPage() {
                     className="gap-2"
                   >
                     <Globe className="size-4 shrink-0" />
-                    <span className="min-w-0 flex-1 truncate">All locations</span>
+                    <span className="min-w-0 flex-1 truncate">{canGlobal ? "All locations" : "Your locations"}</span>
                     {!locationFilter && <Check className="size-4 shrink-0" />}
                   </DropdownMenuItem>
                   {locations.map((location) => {
@@ -326,7 +325,7 @@ function HallOfHappinessAdminPage() {
       <div className="hoh-main mx-auto max-w-[1400px] space-y-3 px-3 py-3 md:px-6">
         {/* KPI Strip */}
         {!query.isLoading && (
-          <KPIStrip stats={stats} />
+          <div className="space-y-1"><p className="text-xs text-muted-foreground">Photo totals · {selectedLocation?.name || selectedLocation?.title || (canGlobal ? "All locations" : "Your accessible locations")}</p><KPIStrip stats={stats} /></div>
         )}
 
         {/* Hero Moment (Featured Published Memory) */}
@@ -361,6 +360,8 @@ function HallOfHappinessAdminPage() {
             submissions={submissions}
             isLoading={query.isLoading}
             onSelectSubmission={setSelectedSubmission}
+            actionPending={action.isPending}
+            onPublish={(photo) => { if (window.confirm("Confirm that this photo has permission to be shown in the customer gallery. Publish now?")) action.mutate({ id: photo.id, name: "publish" }); }}
             filtered={Boolean(search || status || consent || orderId || fromDate || toDate)}
             onClear={() => { setSearch(""); setStatus(""); setConsent(""); setOrderId(""); setFromDate(""); setToDate(""); setPage(0); }}
             onAdd={() => setAddMemoryOpen(true)}

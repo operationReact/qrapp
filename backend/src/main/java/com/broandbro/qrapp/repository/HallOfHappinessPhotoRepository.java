@@ -59,7 +59,9 @@ public interface HallOfHappinessPhotoRepository extends JpaRepository<HallOfHapp
             SELECT photo FROM HallOfHappinessPhoto photo
             LEFT JOIN FETCH photo.partyOrder order
             LEFT JOIN photo.location loc
-            WHERE (:status IS NULL OR photo.status = :status)
+            WHERE (:status IS NULL OR photo.status = :status
+                   OR (:status = com.broandbro.qrapp.enums.HallOfHappinessPhotoStatus.PENDING_REVIEW
+                       AND photo.status = com.broandbro.qrapp.enums.HallOfHappinessPhotoStatus.PENDING))
               AND (:consent IS NULL OR photo.consentStatus = :consent)
               AND (:orderId IS NULL OR order.id = :orderId)
               AND (:customerId IS NULL OR photo.customerId = :customerId)
