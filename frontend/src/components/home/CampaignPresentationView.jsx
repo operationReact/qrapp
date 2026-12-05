@@ -51,6 +51,7 @@ export default function CampaignPresentation({
       key={replayKey}
       data-placement={placement}
       data-style-preset={campaign?.stylePreset || "CUSTOM"}
+      data-target-type={campaign?.targetType || "NONE"}
       data-copy-length={(campaign?.title?.length ?? 0) > 28 ? "long" : "standard"}
       data-has-copy={Boolean(campaign?.title || campaign?.subtitle || campaign?.badge || showCta)}
       data-campaign-active={campaign?.isActive !== false}
