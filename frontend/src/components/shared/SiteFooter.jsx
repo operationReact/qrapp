@@ -340,7 +340,26 @@ function DesktopSiteFooter() {
   );
 }
 
-export default function SiteFooter() {
+function StorefrontFooter() {
+  return <footer className="bb-home-footer" aria-label="Business information">
+    <div className="bb-home-footer-inner">
+      <div className="bb-home-footer-top">
+        <Link to="/" className="bb-home-footer-brand"><img src="/bro-logo.png" alt="" width="34" height="34"/>BRO &amp; BRO Food Court</Link>
+        <div className="bb-home-footer-links"><Link to="/about-us">About Us</Link><Link to="/help-support">Help &amp; Support</Link><Link to="/contact-us">Contact</Link></div>
+      </div>
+      <details className="bb-home-footer-details">
+        <summary>Company, contact and safety information</summary>
+        <div>
+          <div><p>{companyProfile.businessDescription}</p><p>{companyProfile.city}, {companyProfile.state}</p><a href={`mailto:${companyProfile.email}`}>{companyProfile.email}</a><br/><a href={`tel:+91${companyProfile.phone}`}>{companyProfile.phone}</a><p><Link to="/fssai-information">FSSAI Registered · {companyProfile.fssaiNumber}</Link></p></div>
+          <nav aria-label="Business links">{mobileFooterSections.flatMap(section=>section.items).map(item=><Link key={item.to} to={item.to}>{item.label}</Link>)}</nav>
+        </div>
+      </details>
+      <div className="bb-home-footer-legal"><span>© 2026 BRO&amp;BRO HOSPITALITY LLP</span><Link to="/privacy-policy">Privacy</Link><Link to="/terms-and-conditions">Terms</Link><Link to="/refund-cancellation-policy">Refund Policy</Link><Link to="/fssai-information">FSSAI Registered</Link></div>
+    </div>
+  </footer>;
+}
+export default function SiteFooter({ storefront = false } = {}) {
+  if (storefront) return <StorefrontFooter />;
   return (
     <>
       <div className="md:hidden loc-landing-footer-mobile">
