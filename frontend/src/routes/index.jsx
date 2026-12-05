@@ -252,8 +252,8 @@ function MenuPage() {
           </section>}
           <HomeMrpProductsSection locationId={activeLocationId} />
         </div>
-        <div className="bb-store-promotions"><HomeCampaignRails locationId={activeLocationId} /></div>
         <aside className="bb-store-community"><HallOfHappinessSection /></aside>
+        <div className="bb-store-promotions"><HomeCampaignRails locationId={activeLocationId} /></div>
       <main className="bb-store-menu" id="All">
         <div className="bb-menu-stack">
           <h2 className="bb-menu-heading">{searchQuery.trim() ? "Search results" : "Explore the full menu"}</h2>
