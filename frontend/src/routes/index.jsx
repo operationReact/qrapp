@@ -181,7 +181,7 @@ function MenuPage() {
   }, {});
 
   return (
-    <div className="page-shell customer-home-compact bg-background pb-mobile-nav! lg:pb-[initial]!">
+    <div className="page-shell customer-home-compact bg-background">
       <Navbar
         homeHeader
         immersive
