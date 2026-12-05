@@ -38,6 +38,7 @@ SafeAreaWrapper.propTypes = {
 
 function AuthenticatedRoot() {
   const { authInitialized, user } = useAuth();
+  const { activeLocationId } = useActiveLocation();
   const navigate = useNavigate();
   const location = useLocation();
   const targetPath = restoredWorkspaceRedirect(user, authInitialized, location.pathname);
@@ -67,7 +68,7 @@ function AuthenticatedRoot() {
       <SafeAreaWrapper>
         <HeadContent />
         <Outlet />
-        {!isAdminRoute && !isPartnerRoute && !isVendorRoute && !isOrdersRoute && !isAuthRoute && <SiteFooter />}
+        {!isAdminRoute && !isPartnerRoute && !isVendorRoute && !isOrdersRoute && !isAuthRoute && <SiteFooter storefront={location.pathname === "/" && Boolean(activeLocationId)} />}
       </SafeAreaWrapper>
       <Toast />
       <Toaster />

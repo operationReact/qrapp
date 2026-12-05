@@ -62,3 +62,50 @@
  .campaign-placement-hero[data-has-copy="true"]::after {animation:none!important;}
  .hero-campaign-dot span {transition:none;}
 }
+
+/* Shared customer and admin HERO artboard, inspired by the approved visual.
+ * Existing style presets are the theme input. The art and promotion copy remain
+ * real admin-configured assets, never mockup text or discounts. */
+.bb-campaign-artboard.campaign-placement-hero[data-has-copy="true"] {
+ --hero-base:#c40932; --hero-deep:#8e102b; --hero-light:#f93a4c; --hero-accent:#ffce43;
+ background:linear-gradient(115deg,var(--hero-base),var(--hero-deep));
+ container-type:inline-size;
+}
+.bb-campaign-artboard[data-style-preset="FRESH_DELICIOUS"],.bb-campaign-artboard[data-style-preset="CHEFS_SPECIAL"] {--hero-base:#11694d!important;--hero-deep:#074735!important;--hero-light:#41b578!important;--hero-accent:#e1f67f!important;}
+.bb-campaign-artboard[data-style-preset="FESTIVE_GLOW"],.bb-campaign-artboard[data-style-preset="GRAND_CELEBRATION"],.bb-campaign-artboard[data-style-preset="WEEKEND_VIBES"] {--hero-base:#8a21b4!important;--hero-deep:#42117e!important;--hero-light:#ea48bf!important;--hero-accent:#ffe16b!important;}
+.bb-campaign-artboard[data-style-preset="MIDNIGHT_CRAVINGS"] {--hero-base:#263272!important;--hero-deep:#171d4f!important;--hero-light:#586ee1!important;}
+.bb-campaign-artboard[data-style-preset="HOT_DEAL"],.bb-campaign-artboard[data-style-preset="FLASH_DROP"] {--hero-base:#d52621!important;--hero-deep:#ad102e!important;--hero-light:#ff713a!important;}
+.bb-campaign-artboard.campaign-placement-hero[data-has-copy="true"] picture {left:43%;right:0;width:57%;mask-image:linear-gradient(to right,transparent 0%,#000 22%);}
+.bb-campaign-artboard.campaign-placement-hero[data-has-copy="true"] .campaign-background {object-fit:cover;object-position:center;}
+.bb-campaign-artboard.campaign-placement-hero[data-has-copy="true"] .campaign-scrim {
+ background:radial-gradient(ellipse at 14% 8%,var(--hero-light),transparent 52%),linear-gradient(90deg,var(--hero-base) 0%,var(--hero-base) 24%,transparent 68%),linear-gradient(0deg,#0004,transparent 18%) !important;
+ opacity:.74;
+}
+.bb-campaign-artboard.campaign-placement-hero[data-has-copy="true"] .campaign-content {
+ inset:0 auto 0 0; width:60%; max-width:none!important; padding:clamp(12px,4cqw,32px);
+ display:flex; flex-direction:column; justify-content:center; gap:4px; translate:none;
+}
+.bb-campaign-artboard.campaign-placement-hero[data-has-copy="true"] .campaign-title {
+ max-width:100%;font-size:clamp(21px,5.7cqw,42px);line-height:1.03;letter-spacing:-.04em;text-shadow:none;
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;margin:0;
+}
+.bb-campaign-artboard.campaign-placement-hero[data-has-copy="true"] .campaign-subtitle {
+ max-width:100%;font-size:clamp(11px,3.1cqw,16px);line-height:1.26;
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:0;color:white;
+}
+.bb-campaign-artboard.campaign-placement-hero[data-has-copy="true"] .campaign-badge {
+ max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
+ background:var(--hero-accent);color:#5d1620;border:0;box-shadow:none;border-radius:8px;
+ font-size:clamp(9px,2.5cqw,12px);padding:4px 8px;margin:0 0 2px;
+}
+.bb-campaign-artboard.campaign-placement-hero[data-has-copy="true"] .campaign-cta {
+ min-height:34px;max-width:100%;margin:5px 0 0;padding:0 11px;gap:4px;background:white;
+ color:#a50d2b;font-size:clamp(11px,3cqw,15px);border-radius:22px;box-shadow:none;white-space:nowrap;overflow:hidden;
+}
+.bb-campaign-artboard .campaign-cta > span {overflow:hidden;text-overflow:ellipsis;min-width:0;}
+.bb-campaign-artboard .campaign-cta svg {flex:none;}
+.bb-storefront .bb-campaign-artboard .campaign-content {bottom:24px;}
+@media(min-width:1024px) {
+ .bb-campaign-artboard.campaign-placement-hero[data-has-copy="true"] .campaign-content {gap:7px;width:55%;}
+ .bb-campaign-artboard.campaign-placement-hero[data-has-copy="true"] .campaign-cta {min-height:40px;padding:0 18px;}
+}

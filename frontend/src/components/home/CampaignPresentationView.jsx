@@ -50,6 +50,7 @@ export default function CampaignPresentation({
     <div
       key={replayKey}
       data-placement={placement}
+      data-style-preset={campaign?.stylePreset || "CUSTOM"}
       data-has-copy={Boolean(campaign?.title || campaign?.subtitle || campaign?.badge || showCta)}
       data-campaign-active={campaign?.isActive !== false}
       data-animation={animation.value}
@@ -58,6 +59,7 @@ export default function CampaignPresentation({
       className={cn(
         "campaign-presentation relative h-full w-full overflow-hidden bg-zinc-800",
         `campaign-placement-${placement.toLowerCase()}`,
+        placement === "HERO" && "bb-campaign-artboard",
         className,
       )}
     >
@@ -116,6 +118,7 @@ export default function CampaignPresentation({
               "campaign-title max-w-[78%] text-3xl leading-none text-white drop-shadow-lg sm:text-4xl",
               animation.enabled && animation.effect === "premium" && "campaign-effect-title",
             )}
+            title={campaign.title}
             style={textStyle(style.titleTypographyPreset)}
           >
             {campaign.title}
@@ -127,6 +130,7 @@ export default function CampaignPresentation({
               "campaign-subtitle mt-1.5 max-w-[78%] text-sm text-white/90 drop-shadow",
               animation.enabled && animation.effect === "premium" && "campaign-effect-subtitle",
             )}
+            title={campaign.subtitle}
             style={textStyle(style.subtitleTypographyPreset)}
           >
             {campaign.subtitle}

@@ -2,11 +2,10 @@ import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-r
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { menuOptions, categoriesOptions } from "@/query/options/menu";
-import Navbar from "../components/shared/Navbar";
+import CustomerStorefrontHeader from "@/components/home/CustomerStorefrontHeader";
 import CategoryTabs from "../components/CategoryTabs";
 import MenuItemCard from "../components/MenuItemCard";
 import { usePreferences } from "@/context/PreferencesContext";
-import { useAuth } from "@/context/AuthContext";
 import MobileMenu from "../components/shared/MobileMenu";
 import { useLocation } from "@tanstack/react-router";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
@@ -15,10 +14,10 @@ import HomeCampaignRails from "@/components/home/HomeCampaignRails";
 import HallOfHappinessSection from "@/components/HallOfHappinessSection";
 import HomeMrpProductsSection from "@/components/home/HomeMrpProductsSection";
 import LocationLandingPage from "@/components/home/LocationLandingPage";
-import GuestOrderNotice from "@/components/home/GuestOrderNotice";
+
 import SocialLocationDialog from "@/components/home/SocialLocationDialog";
 import React from "react";
-import "@/styles/customer-home-compact.css";
+import "@/styles/customer-storefront.css";
 import { BowlFoodIcon, CaretRightIcon } from "@phosphor-icons/react";
 import {
   Empty,
@@ -86,7 +85,7 @@ function MenuPage() {
 
   const category = decodeURIComponent(hash) || "All";
 
-  const { user, socialIdentity } = useAuth();
+  
   const { preferences, setPreferences } = usePreferences();
   const vegFilter = preferences.segmentedFilter;
   const handleSegmentedFilterChange = (value) => {
@@ -174,17 +173,34 @@ function MenuPage() {
     }
     return acc;
   }, {});
+  // Discovery uses real available menu items, not fabricated bestseller flags,
+  // offer prices or a hard-coded menu from the visual concept.
+  const availableForDiscovery = filtered.filter(item =>
+    ![false, "false", 0, "0"].includes(item.available) &&
+    item.stockStatus !== "OUT_OF_STOCK" && item.tag?.name !== "PreOrderOnly");
+  const featuredItems = [];
+  const featuredIds = new Set();
+  const featuredCategories = new Set();
+  for (const item of availableForDiscovery) {
+    const key = getCategoryName(item);
+    if (featuredCategories.has(key)) continue;
+    featuredCategories.add(key);
+    featuredIds.add(String(item.id));
+    featuredItems.push(item);
+    if (featuredItems.length === 8) break;
+  }
+  for (const item of availableForDiscovery) {
+    if (featuredItems.length === 8) break;
+    if (!featuredIds.has(String(item.id))) {
+      featuredIds.add(String(item.id));
+      featuredItems.push(item);
+    }
+  }
 
   return (
-    <div className="page-shell customer-home-compact bg-background">
-      <Navbar
-        homeHeader
-        immersive
-        onSearch={setSearchQuery}
-        vegFilter={vegFilter}
-        onVegFilterChange={handleSegmentedFilterChange}
-      />
-      <MobileMenu />
+    <div className="page-shell customer-home-compact bb-storefront">
+      <CustomerStorefrontHeader search={searchQuery} onSearch={setSearchQuery} vegFilter={vegFilter} onVegFilterChange={handleSegmentedFilterChange} categories={categoriesWithItems} activeCategory={category}/>
+      <MobileMenu storefront />
       <SocialLocationDialog onSelect={handleLocationSelect}/>
       {offline && (
         <div className="container-premium py-3">
@@ -206,42 +222,30 @@ function MenuPage() {
         </div>
       )}
 
-      <div className="lg:hidden">
-        <ImmersiveHomeHero
-          locationId={activeLocationId}
-          onSearch={setSearchQuery}
-          vegFilter={vegFilter}
-          onVegFilterChange={handleSegmentedFilterChange}
-        />
-      </div>
-      <div className="hidden lg:block">
-        <ImmersiveHomeHero
-          locationId={activeLocationId}
-          onSearch={setSearchQuery}
-          vegFilter={vegFilter}
-          onVegFilterChange={handleSegmentedFilterChange}
-          showOverlayControls={false}
-        />
-      </div>
-
-      {!user?.token && !socialIdentity && (
-        <GuestOrderNotice
-          locationId={activeLocationId}
-          locationName={
-            availableLocations.find((item) => String(item.id) === String(activeLocationId))?.name
-          }
-        />
-      )}
-      <div className="container-premium home-controls flex flex-col gap-2 py-1.5 md:gap-2 md:py-2 lg:gap-3 lg:py-1">
-        <div className="w-full px-0">
-          <CategoryTabs categories={categoriesWithItems} active={category} />
+      <div className="bb-store-layout">
+        <div className="bb-store-hero">
+          <ImmersiveHomeHero locationId={activeLocationId} showOverlayControls={false} />
         </div>
-      </div>
-      <HomeMrpProductsSection locationId={activeLocationId} />
-      <HomeCampaignRails locationId={activeLocationId} />
+        <section className="bb-store-categories" aria-labelledby="bb-discovery-heading">
+          <h2 id="bb-discovery-heading">What's on your mind?</h2>
+          <CategoryTabs categories={categoriesWithItems} active={category} />
+        </section>
+        {!searchQuery.trim() && featuredItems.length > 0 && <section className="bb-store-featured" aria-labelledby="bb-featured-heading">
+          <div className="bb-store-section-heading">
+            <h2 id="bb-featured-heading">Today's menu</h2>
+            <Link to="/" hash="All" className="bb-store-view-all">View All <CaretRightIcon size={14} weight="bold"/></Link>
+          </div>
+          <div className="customer-menu-rail" role="region" aria-label="Today's menu products" tabIndex={0}>
+            {featuredItems.map(item=><div key={item.id} className="customer-menu-slide"><MenuItemCard item={item} compact /></div>)}
+          </div>
+        </section>}
 
-      <main className="container-premium py-2 md:py-4 lg:py-5">
-        <div className="page-stack gap-2!">
+        <div className="bb-store-snacks"><HomeMrpProductsSection locationId={activeLocationId} /></div>
+        <div className="bb-store-promotions"><HomeCampaignRails locationId={activeLocationId} /></div>
+        <aside className="bb-store-community"><HallOfHappinessSection /></aside>
+      <main className="bb-store-menu" id="All">
+        <div className="bb-menu-stack">
+          <h2 className="bb-menu-heading">{searchQuery.trim() ? "Search results" : "Explore the full menu"}</h2>
           <div className="space-y-2 sr-only">
             <h1 className="text-2xl font-bold sm:text-3xl">Menu</h1>
             <p className="text-gray-500 text-sm">
@@ -276,21 +280,21 @@ function MenuPage() {
             <section
               key={catName}
               id={encodeURIComponent(catName)}
-              className="customer-menu-section flex flex-col gap-1 scroll-mt-4 rounded-lg py-1 md:gap-2 md:py-2"
+              className="customer-menu-section"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-baseline gap-2 min-w-0">
-                  <h2 className="truncate text-lg font-bold leading-snug md:text-md">
+                  <h2 className="bb-menu-category-heading truncate">
                     {catName}
                   </h2>
-                  <span className="shrink-0 text-[13px] text-zinc-600 md:text-xs">
+                  <span className="bb-menu-count">
                     {items.length} {items.length === 1 ? "item" : "items"}
                   </span>
                 </div>
-                {items.length >= 5 && items[0]?.category?.id && (
+                {items[0]?.category?.id && (
                   <Link
                     to={`/categories/${items[0].category.id}`}
-                    className="inline-flex shrink-0 items-center gap-0.5 text-[13px] font-semibold text-primary md:hidden"
+                    className="bb-store-view-all"
                   >
                     See all
                     <CaretRightIcon weight="bold" className="size-3.5" />
@@ -309,7 +313,7 @@ function MenuPage() {
           ))}
         </div>
       </main>
-      <HallOfHappinessSection />
+      </div>
     </div>
   );
 }
