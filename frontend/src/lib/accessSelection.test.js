@@ -27,3 +27,12 @@ test("customer action remains primary with brand red accents",()=>{
  assert.match(discoveryCss,/\.bb-bites-scene-shade \{[^}]*linear-gradient/);
  assert.match(premiumCss,/\.bb-access-premium \.bb-access-business \{[^}]*grid-template-columns: repeat\(2,minmax\(0,1fr\)\)/);
 });
+
+test("Did you know is secondary to customer and business login, with source credits intact",()=>{
+ const discovery=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
+ assert.ok(view.indexOf("bb-access-business-row")<view.indexOf('<BroBites variant="login"'));
+ assert.match(discovery,/<h2>Did you know\?<\/h2>/);
+ assert.match(discovery,/variant === "login"/);
+ assert.match(discovery,/Sources & credits/);
+ for(const action of ["choosePortal", "Customer Login", "Partner Login", "Vendor Login"]) assert.ok(view.includes(action));
+});
