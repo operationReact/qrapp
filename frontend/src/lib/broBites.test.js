@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {BRO_BITES,indiaDayIndex,nextStory,readingTimeMs,storyOrder,recordStory} from "./broBites.js";
@@ -36,4 +37,14 @@ test("unseen stories precede previously viewed stories without losing navigation
  assert.notEqual(storyOrder(BRO_BITES,all,date)[0].id,all.at(-1));
  assert.deepEqual(recordStory(all,first[0].id),[first[0].id]);
  assert.deepEqual(recordStory(["invalid",first[1].id,first[1].id],first[0].id),[first[1].id,first[0].id]);
+});
+
+test("public location landing never renders food stories; chooser retains them",()=>{
+ const landing=readFileSync(new URL("../components/home/LocationLandingPage.jsx",import.meta.url),"utf8");
+ const login=readFileSync(new URL("../routes/(auth)/login.jsx",import.meta.url),"utf8");
+ assert.doesNotMatch(landing,/BroBites/);
+ assert.match(landing,/loc-account-invitation/);
+ assert.match(landing,/<LocationCard/);
+ assert.match(login,/<BroBites variant="login"/);
+ assert.ok(login.indexOf('className="bb-access-customer"')<login.indexOf('<BroBites variant="login"'));
 });
