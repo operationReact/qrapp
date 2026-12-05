@@ -76,7 +76,33 @@ try {
         const chooser = page.getByRole("dialog",{name:"Choose your food court"});
         await chooser.waitFor();
         assert.equal(await chooser.getByPlaceholder("10-digit mobile number").count(),0,"Do not request a phone number before checkout");
-        await chooser.getByRole("button",{name:/Meenakshi Towers/}).click();
+        const firstCourt = chooser.getByRole("button",{name:/Meenakshi Towers/});
+        const secondCourt = chooser.getByRole("button",{name:/Mindspace/});
+        await firstCourt.waitFor();
+        await secondCourt.waitFor();
+        // Verify the scrollable list works even on the shortest supported display.
+        await secondCourt.click();
+        assert.equal(await secondCourt.getAttribute("aria-pressed"),"true");
+        await firstCourt.click();
+        assert.equal(await firstCourt.getAttribute("aria-pressed"),"true");
+        const continueButton = chooser.getByRole("button",{name:"Continue to menu",exact:true});
+        assert(await continueButton.isEnabled(),"Selected food court must enable Continue");
+        // The fixed dialog was captured at a 6px document scroll offset on 320px.
+        // Reset both scroll surfaces before the same full-page capture on base and head.
+        // Keep the strict pixel comparison and all 48 screenshot states unchanged.
+        await page.evaluate(() => document.fonts.ready);
+        await chooser.evaluate(el => {
+          const body = el.querySelector(".bb-social-location-body");
+          if (body) body.scrollTop = 0;
+          window.scrollTo({top:0,left:0,behavior:"instant"});
+          document.documentElement.scrollTop = 0;
+        });
+        await page.waitForFunction(() => window.scrollY === 0);
+        await chooser.evaluate(el => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const dialogRect = await chooser.boundingBox();
+        const continueRect = await continueButton.boundingBox();
+        assert(dialogRect && continueRect && dialogRect.y >= -1 && dialogRect.y+dialogRect.height <= height+1,"Food court dialog must fit viewport");
+        assert(continueRect.y >= dialogRect.y && continueRect.y+continueRect.height <= dialogRect.y+dialogRect.height+1,"Continue must fit inside the dialog");
         await capture("login-google-location");
         const menu = page.waitForRequest(req => { const url = new URL(req.url()); return url.pathname === "/menu" && url.searchParams.get("locationId") === "1"; });
         await chooser.getByRole("button",{name:"Continue to menu",exact:true}).click();
