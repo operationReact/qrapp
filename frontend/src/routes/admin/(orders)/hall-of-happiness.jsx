@@ -1,7 +1,9 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ConfettiIcon, PlusIcon, ArrowLeftIcon, DotsThreeVerticalIcon, HeartIcon } from "@phosphor-icons/react";
+import { useSidebar } from "@/components/ui/sidebar";
+import "@/styles/hall-of-happiness-admin.css";
+import { ConfettiIcon, PlusIcon, ArrowLeftIcon, DotsThreeVerticalIcon, HeartIcon, SidebarIcon } from "@phosphor-icons/react";
 import { adminHallOfHappinessOptions } from "@/query/options/admin-hall-of-happiness";
 import { hallOfHappinessConfigOptions } from "@/query/options/hall-of-happiness";
 import { adminLocationsOptions } from "@/query/options/management";
@@ -39,6 +41,7 @@ export const Route = createFileRoute("/admin/(orders)/hall-of-happiness")({
 
 function HallOfHappinessAdminPage() {
   const navigate = useNavigate();
+  const { toggleSidebar } = useSidebar();
   const client = useQueryClient();
   const { user } = useAuth();
   const { activeLocationId } = useActiveLocation();
@@ -54,11 +57,13 @@ function HallOfHappinessAdminPage() {
   const [toDate, setToDate] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
   const configLocationId = locationFilter || activeLocationId;
+  const configLocation = locations.find((location) => String(location.id) === String(configLocationId));
   const selectedLocation = locations.find((location) => String(location.id) === String(locationFilter));
   const configQuery = useQuery(hallOfHappinessConfigOptions(configLocationId));
   const configMutation = useMutation({
     mutationFn: (enabled) => setHallOfHappinessEnabled(configLocationId, enabled),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["hall-of-happiness", "config", configLocationId] }),
+    onSuccess: () => { client.invalidateQueries({ queryKey: ["hall-of-happiness"] }); toast.success("Gallery visibility updated"); },
+    onError: () => toast.error("Unable to change gallery visibility"),
   });
   const [page, setPage] = useState(0);
 
@@ -85,13 +90,13 @@ function HallOfHappinessAdminPage() {
   const photos = query.data?.content || [];
   const submissions = groupBySubmission(photos);
 
-  // Calculate stats
-  const stats = {
-    pending: photos.filter((p) => ["PENDING_REVIEW", "PENDING"].includes(p.status)).length,
-    approved: photos.filter((p) => p.status === "APPROVED").length,
-    published: photos.filter((p) => p.status === "PUBLISHED").length,
-    rejected: photos.filter((p) => p.status === "REJECTED").length,
-  };
+  // Location-scoped totals, independent of list search, filters and page.
+  const countStatuses = ["PENDING_REVIEW", "APPROVED", "PUBLISHED", "REJECTED"];
+  const counts = useQueries({ queries: countStatuses.map((countStatus) =>
+    adminHallOfHappinessOptions({ ...(locationFilter ? { locationId: locationFilter } : {}), status: countStatus, page: 0, size: 1 })
+  ) });
+  const total = (i) => counts[i].isError || counts[i].data == null ? null : counts[i].data.totalElements;
+  const stats = { pending: total(0), approved: total(1), published: total(2), rejected: total(3) };
 
   // Count active filters
   const activeFilterCount = [status, consent, locationFilter, fromDate, toDate, orderId].filter(
@@ -99,12 +104,12 @@ function HallOfHappinessAdminPage() {
   ).length;
 
   // Refresh after mutations
-  const refresh = () => client.invalidateQueries({ queryKey: ["admin", "hall-of-happiness"] });
+  const refresh = () => { client.invalidateQueries({ queryKey: ["admin", "hall-of-happiness"] }); client.invalidateQueries({ queryKey: ["hall-of-happiness"] }); };
 
   // Photo actions (approve, reject, publish, unpublish, remove)
   const action = useMutation({
     mutationFn: ({ id, name }) => runHallPhotoAction(id, name),
-    onSuccess: refresh,
+    onSuccess: () => { refresh(); setSelectedSubmission(null); toast.success("Memory status updated"); },
     onError: (error, { name }) => {
       if (error.response?.data?.message === "photo_removed") {
         toast.warning("This photo has been removed. Refreshing...");
@@ -140,16 +145,22 @@ function HallOfHappinessAdminPage() {
     },
   });
 
-  // Create curated photo
+  // Explicit approved-only or published creation; server retains role and scope checks.
   const create = useMutation({
-    mutationFn: ({ file, caption, eventLabel, description, locationId, global }) =>
-      createCuratedHallPhoto({ file, caption, eventLabel, description, locationId, global }),
-    onSuccess: () => {
-      toast.success("Memory added. Approve and publish it to show it on Home.");
+    mutationFn: (payload) => createCuratedHallPhoto(payload),
+    onSuccess: (photo) => {
+      toast.success(photo.status === "PUBLISHED" ? "Memory published" : "Memory saved as approved");
       refresh();
+      setStatus("");
+      setSearch("");
+      setConsent("");
+      setOrderId("");
+      setFromDate("");
+      setToDate("");
+      setPage(0);
       setAddMemoryOpen(false);
     },
-    onError: () => toast.error("Could not add this memory. Please try again."),
+    onError: () => toast.error("Could not save this memory. Your form is retained."),
   });
 
   // Handle filter apply
@@ -179,7 +190,7 @@ function HallOfHappinessAdminPage() {
   };
 
   return (
-    <div className="admin-control-center min-h-screen bg-[var(--cc-page)] pb-10 text-[var(--cc-text)]">
+    <div className="admin-control-center hoh-admin-compact min-h-screen bg-[var(--cc-page)] pb-10 text-[var(--cc-text)]">
       {/* Compact Header */}
       <div className="sticky top-0 z-30 border-b border-[var(--cc-border)] bg-white">
         <div className="mx-auto max-w-[1400px] px-4 py-3 md:px-6">
@@ -191,11 +202,11 @@ function HallOfHappinessAdminPage() {
               <Button
                 variant="ghost"
                 size="icon-sm"
-                onClick={() => navigate({ to: "/admin" })}
-                aria-label="Go back to admin"
+                onClick={toggleSidebar}
+                aria-label="Open admin navigation"
                 className="shrink-0 text-[var(--cc-text)] hover:bg-[var(--cc-primary-light)] rounded-lg"
               >
-                <ArrowLeftIcon size={20} />
+                <SidebarIcon size={20} />
               </Button>
 
               {/* Icon - Heart in container */}
@@ -227,7 +238,7 @@ function HallOfHappinessAdminPage() {
                     <span className="flex min-w-0 items-center gap-1.5">
                       {locationFilter ? <MapPin className="size-3.5 shrink-0" /> : <Globe className="size-3.5 shrink-0" />}
                       <span className="truncate">
-                        {selectedLocation?.name || selectedLocation?.title || "All locations"}
+                        {selectedLocation?.name || selectedLocation?.title || (canGlobal ? "All locations" : "Your locations")}
                       </span>
                     </span>
                     <ChevronDown className="size-3.5 shrink-0 opacity-60" />
@@ -242,7 +253,7 @@ function HallOfHappinessAdminPage() {
                     className="gap-2"
                   >
                     <Globe className="size-4 shrink-0" />
-                    <span className="min-w-0 flex-1 truncate">All locations</span>
+                    <span className="min-w-0 flex-1 truncate">{canGlobal ? "All locations" : "Your locations"}</span>
                     {!locationFilter && <Check className="size-4 shrink-0" />}
                   </DropdownMenuItem>
                   {locations.map((location) => {
@@ -266,11 +277,11 @@ function HallOfHappinessAdminPage() {
                 </DropdownMenuContent>
               </DropdownMenu>
               {canGlobal && <label className="flex items-center gap-2 rounded-full border border-[var(--cc-border)] bg-[var(--cc-page)] px-2.5 py-2 text-xs font-semibold text-[var(--cc-text)] sm:px-3">
-                <span className="hidden sm:inline">Customer section</span>
+                <span className="text-[11px] leading-tight">Gallery<br/><span className="font-normal">{configLocation?.name || configLocation?.title || "Active location"}</span></span>
                 <Switch
-                  checked={configQuery.data?.enabled !== false}
+                  checked={configQuery.data?.enabled === true}
                   onCheckedChange={(enabled) => configMutation.mutate(enabled)}
-                  disabled={!configLocationId || configQuery.isLoading || configMutation.isPending}
+                  disabled={!configLocationId || configQuery.isLoading || configQuery.isError || configMutation.isPending}
                   aria-label="Enable Hall of Happiness on customer landing page"
                   className="data-[checked]:bg-[var(--cc-primary)]"
                 />
@@ -281,7 +292,7 @@ function HallOfHappinessAdminPage() {
                 className="bg-[var(--cc-primary)] hover:bg-[var(--cc-primary-dark)] text-white font-medium rounded-full px-4 md:px-6 h-10 md:h-11 text-sm md:text-base whitespace-nowrap"
               >
                 <PlusIcon size={16} weight="bold" />
-                <span className="hidden xs:inline ml-1">Add Memory</span>
+                <span className="ml-1">Add</span>
               </Button>
 
               {/* More Menu */}
@@ -311,10 +322,10 @@ function HallOfHappinessAdminPage() {
       </div>
 
       {/* Main Content */}
-      <div className="mx-auto max-w-[1400px] space-y-5 px-4 py-6 md:px-6">
+      <div className="hoh-main mx-auto max-w-[1400px] space-y-3 px-3 py-3 md:px-6">
         {/* KPI Strip */}
         {!query.isLoading && (
-          <KPIStrip stats={stats} />
+          <div className="space-y-1"><p className="text-xs text-muted-foreground">Photo totals · {selectedLocation?.name || selectedLocation?.title || (canGlobal ? "All locations" : "Your accessible locations")}</p><KPIStrip stats={stats} /></div>
         )}
 
         {/* Hero Moment (Featured Published Memory) */}
@@ -329,14 +340,14 @@ function HallOfHappinessAdminPage() {
         {/* Search & Filter Toolbar */}
         <SearchToolbar
           search={search}
-          onSearchChange={setSearch}
+          onSearchChange={(value) => { setSearch(value); setPage(0); }}
           onFilterClick={() => setFilterSheetOpen(true)}
           activeFilterCount={activeFilterCount}
         />
 
         {/* Quick Filter Pills - Only show if no active filters except status */}
-        {activeFilterCount === 0 || (activeFilterCount === 1 && status) ? (
-          <QuickFilterPills activeStatus={status} onStatusChange={setStatus} />
+        {!consent && !orderId && !fromDate && !toDate ? (
+          <QuickFilterPills activeStatus={status} onStatusChange={(value) => { setStatus(value); setPage(0); }} />
         ) : null}
 
         {/* Memory Grid */}
@@ -349,6 +360,11 @@ function HallOfHappinessAdminPage() {
             submissions={submissions}
             isLoading={query.isLoading}
             onSelectSubmission={setSelectedSubmission}
+            actionPending={action.isPending}
+            onPublish={(photo) => { if (window.confirm("Confirm that this photo has permission to be shown in the customer gallery. Publish now?")) action.mutate({ id: photo.id, name: "publish" }); }}
+            filtered={Boolean(search || status || consent || orderId || fromDate || toDate)}
+            onClear={() => { setSearch(""); setStatus(""); setConsent(""); setOrderId(""); setFromDate(""); setToDate(""); setPage(0); }}
+            onAdd={() => setAddMemoryOpen(true)}
           />
         )}
 
@@ -407,11 +423,9 @@ function HallOfHappinessAdminPage() {
       <AddMemoryFlow
         open={addMemoryOpen}
         onOpenChange={setAddMemoryOpen}
-        onCreated={({ file, caption, eventLabel, description, locationId, global }) =>
-          create.mutate({ file, caption, eventLabel, description, locationId, global })
-        }
+        onCreated={(payload) => create.mutateAsync(payload)}
         locations={locations}
-        activeLocationId={activeLocationId}
+        activeLocationId={locationFilter || activeLocationId}
         canGlobal={canGlobal}
       />
     </div>

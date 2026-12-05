@@ -1,288 +1,48 @@
-import React, { useState } from "react";
-import { ImageIcon, CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import React, { useEffect, useRef, useState } from "react";
+import { ImageIcon } from "@phosphor-icons/react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-
-const STEPS = ["upload", "details", "review"];
-
 export function AddMemoryFlow({ open, onOpenChange, onCreated, locations, activeLocationId, canGlobal }) {
-  const [step, setStep] = useState("upload");
-  const [file, setFile] = useState(null);
-  const [preview, setPreview] = useState(null);
-  const [caption, setCaption] = useState("");
-  const [eventLabel, setEventLabel] = useState("");
-  const [description, setDescription] = useState("");
-  const [global, setGlobal] = useState(false);
-  const [locationId, setLocationId] = useState(activeLocationId ? String(activeLocationId) : "");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const handleFileSelect = (event) => {
-    const selected = event.target.files?.[0];
-    if (!selected) return;
-
-    if (!["image/jpeg", "image/png", "image/webp"].includes(selected.type)) {
-      alert("Use a JPEG, PNG, or WEBP photo.");
-      return;
-    }
-
-    if (selected.size > 5 * 1024 * 1024) {
-      alert("Photo must be up to 5 MB.");
-      return;
-    }
-
-    setFile(selected);
-    setPreview(URL.createObjectURL(selected));
+  const [file,setFile]=useState(null), [preview,setPreview]=useState(null);
+  const [caption,setCaption]=useState(""), [eventLabel,setEventLabel]=useState(""), [description,setDescription]=useState("");
+  const [global,setGlobal]=useState(false), [locationId,setLocationId]=useState("");
+  const [confirmed,setConfirmed]=useState(false), [busy,setBusy]=useState(false), [error,setError]=useState("");
+  const input=useRef(null), submitting=useRef(false);
+  useEffect(()=>{ if(open){setFile(null);setCaption("");setEventLabel("");setDescription("");setGlobal(false);setLocationId(activeLocationId?String(activeLocationId):"");setConfirmed(false);setError("");} },[open,activeLocationId]);
+  useEffect(()=>{if(!file){setPreview(null);return;} const url=URL.createObjectURL(file);setPreview(url);return ()=>URL.revokeObjectURL(url);},[file]);
+  const choose=(e)=>{const selected=e.target.files?.[0];e.target.value="";if(!selected)return;
+    if(!["image/jpeg","image/png","image/webp"].includes(selected.type)||selected.size>5*1024*1024){setError("Choose a JPEG, PNG or WEBP photo up to 5 MB.");return;}
+    setFile(selected);setConfirmed(false);setError("");
   };
-
-  const handleNext = () => {
-    if (step === "upload" && !file) {
-      alert("Please select a photo.");
-      return;
-    }
-    if (step === "details" && (!caption || (global || locationId))) {
-      if (!caption) {
-        alert("Please add a caption.");
-        return;
-      }
-      if (!global && !locationId) {
-        alert("Please select a location.");
-        return;
-      }
-    }
-
-    const currentIdx = STEPS.indexOf(step);
-    if (currentIdx < STEPS.length - 1) {
-      setStep(STEPS[currentIdx + 1]);
-    }
+  const valid=Boolean(file&&caption.trim()&&(global||locationId)&&confirmed);
+  const submit=async(publish)=>{
+    if(!valid||submitting.current)return;submitting.current=true;setBusy(true);setError("");
+    try{await onCreated({file,caption:caption.trim(),eventLabel,description,locationId:global?null:locationId,global,publish,permissionConfirmed:confirmed});}
+    catch{setError("Could not save the memory. Check the details and retry.");}
+    finally{submitting.current=false;setBusy(false);}
   };
-
-  const handlePrev = () => {
-    const currentIdx = STEPS.indexOf(step);
-    if (currentIdx > 0) {
-      setStep(STEPS[currentIdx - 1]);
-    }
-  };
-
-  const handleReset = () => {
-    setStep("upload");
-    setFile(null);
-    setPreview(null);
-    setCaption("");
-    setEventLabel("");
-    setDescription("");
-    setGlobal(false);
-    setLocationId(activeLocationId ? String(activeLocationId) : "");
-    setIsSubmitting(false);
-  };
-
-  const handleClose = () => {
-    handleReset();
-    onOpenChange(false);
-  };
-
-  const canProceed = step === "upload" ? file : step === "details" ? caption && (global || locationId) : true;
-
-  return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-lg">
-        {/* Step Indicator */}
-        <div className="flex gap-2 mb-4">
-          {STEPS.map((s, idx) => (
-            <div
-              key={s}
-              className={`flex-1 h-1 rounded-full transition ${
-                STEPS.indexOf(step) >= idx
-                  ? "bg-[var(--cc-primary)]"
-                  : "bg-[var(--cc-border)]"
-              }`}
-            />
-          ))}
-        </div>
-
-        <DialogHeader>
-          <DialogTitle>
-            {step === "upload" && "Choose Photo"}
-            {step === "details" && "Memory Details"}
-            {step === "review" && "Review & Publish"}
-          </DialogTitle>
-          <DialogDescription>
-            {step === "upload" && "Select a high-quality photo to share"}
-            {step === "details" && "Add details about this memory"}
-            {step === "review" && "Preview your memory before publishing"}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          {/* Step 1: Upload */}
-          {step === "upload" && (
-            <>
-              {preview ? (
-                <div className="space-y-3">
-                  <img
-                    src={preview}
-                    alt="Preview"
-                    className="w-full h-64 rounded-lg object-cover"
-                  />
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    onClick={() => document.getElementById("file-input").click()}
-                  >
-                    Choose Different Photo
-                  </Button>
-                </div>
-              ) : (
-                <label className="flex h-48 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--cc-border)] bg-[var(--cc-page)]">
-                  <ImageIcon size={32} className="text-muted-foreground" />
-                  <span className="text-sm font-medium text-[var(--cc-text)]">Choose a photo</span>
-                  <span className="text-xs text-muted-foreground">JPEG, PNG, or WEBP • Up to 5 MB</span>
-                  <Input
-                    id="file-input"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handleFileSelect}
-                    className="sr-only"
-                  />
-                </label>
-              )}
-            </>
-          )}
-
-          {/* Step 2: Details */}
-          {step === "details" && (
-            <>
-              <Input
-                value={caption}
-                maxLength={240}
-                onChange={(e) => setCaption(e.target.value)}
-                placeholder="Caption (shown on the memory card)"
-                className="h-10"
-              />
-              <Input
-                value={eventLabel}
-                maxLength={160}
-                onChange={(e) => setEventLabel(e.target.value)}
-                placeholder="Event / client name (optional)"
-                className="h-10"
-              />
-              <textarea
-                value={description}
-                maxLength={500}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Description (optional)"
-                className="w-full h-20 rounded-lg border border-[var(--cc-border)] bg-white px-3 py-2 text-sm resize-none"
-              />
-              <div className="space-y-2">
-                <label className="text-sm font-medium text-muted-foreground block">Location</label>
-                <select
-                  value={locationId}
-                  disabled={global}
-                  onChange={(e) => setLocationId(e.target.value)}
-                  className="w-full h-10 rounded-lg border border-[var(--cc-border)] bg-white px-3 text-sm disabled:opacity-50"
-                >
-                  <option value="">Select location</option>
-                  {locations.map((loc) => (
-                    <option key={loc.id} value={loc.id}>
-                      {loc.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              {canGlobal && (
-                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={global}
-                    onChange={(e) => {
-                      setGlobal(e.target.checked);
-                      if (e.target.checked) setLocationId("");
-                    }}
-                  />
-                  <span>Global memory</span>
-                </label>
-              )}
-            </>
-          )}
-
-          {/* Step 3: Review */}
-          {step === "review" && preview && (
-            <div className="space-y-3">
-              <img
-                src={preview}
-                alt="Preview"
-                className="w-full h-64 rounded-lg object-cover"
-              />
-              <div className="bg-[var(--cc-page)] rounded-lg p-3 space-y-2 text-sm">
-                <div>
-                  <p className="text-xs text-muted-foreground">Caption</p>
-                  <p className="font-medium text-[var(--cc-text)]">{caption}</p>
-                </div>
-                {eventLabel && (
-                  <div>
-                    <p className="text-xs text-muted-foreground">Event</p>
-                    <p className="font-medium text-[var(--cc-text)]">{eventLabel}</p>
-                  </div>
-                )}
-                {description && (
-                  <div>
-                    <p className="text-xs text-muted-foreground">Description</p>
-                    <p className="font-medium text-[var(--cc-text)] text-xs line-clamp-2">{description}</p>
-                  </div>
-                )}
-                <div>
-                  <p className="text-xs text-muted-foreground">Location</p>
-                  <p className="font-medium text-[var(--cc-text)]">
-                    {global ? "Global" : locations.find((l) => l.id === parseInt(locationId))?.name || "—"}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        <DialogFooter className="flex gap-2">
-          {step !== "upload" && (
-            <Button variant="outline" onClick={handlePrev} disabled={isSubmitting}>
-              <CaretLeftIcon size={16} />
-              Back
-            </Button>
-          )}
-          {step !== "review" && (
-            <Button
-              onClick={handleNext}
-              disabled={!canProceed || isSubmitting}
-              className="flex-1 bg-[var(--cc-primary)] hover:bg-[var(--cc-primary-dark)]"
-            >
-              Next <CaretRightIcon size={16} />
-            </Button>
-          )}
-          {step === "review" && (
-            <Button
-              onClick={async () => {
-                setIsSubmitting(true);
-                try {
-                  await onCreated({ file, caption, eventLabel, description, locationId, global });
-                  handleClose();
-                } finally {
-                  setIsSubmitting(false);
-                }
-              }}
-              disabled={isSubmitting}
-              className="flex-1 bg-[var(--cc-primary)] hover:bg-[var(--cc-primary-dark)]"
-            >
-              {isSubmitting ? "Publishing…" : "Publish Memory"}
-            </Button>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
+  return <Dialog open={open} onOpenChange={(next)=>{if(!busy)onOpenChange(next);}}>
+    <DialogContent showCloseButton={!busy} className="hoh-add-dialog">
+      <DialogHeader className="hoh-add-header"><DialogTitle>Add memory</DialogTitle><DialogDescription>Share a celebration or save it for later.</DialogDescription></DialogHeader>
+      <div className="hoh-add-body">
+        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={choose} />
+        <button type="button" disabled={busy} className="hoh-photo-choice" onClick={()=>input.current?.click()}>
+          {preview?<img src={preview} alt="Full photo preview"/>:<span className="flex flex-col items-center gap-2"><ImageIcon size={28}/>Choose photo<small>JPEG, PNG, WEBP · up to 5 MB</small></span>}
+        </button>
+        {file&&<div className="flex items-center justify-between gap-2 text-xs"><span className="truncate">{file.name}</span><button type="button" className="shrink-0 font-semibold text-[#e51d35]" disabled={busy} onClick={()=>input.current?.click()}>Change photo</button></div>}
+        <label className="hoh-field">Caption *<Input disabled={busy} value={caption} maxLength={240} onChange={e=>setCaption(e.target.value)} placeholder="A happy moment"/></label>
+        <label className="hoh-field">Event / client name<Input disabled={busy} value={eventLabel} maxLength={160} onChange={e=>setEventLabel(e.target.value)} placeholder="Optional"/></label>
+        <label className="hoh-field">Description<textarea disabled={busy} value={description} maxLength={500} onChange={e=>setDescription(e.target.value)} rows={2} placeholder="Optional" /></label>
+        <label className="hoh-field">Location<select disabled={global||busy} value={locationId} onChange={e=>{setLocationId(e.target.value);setConfirmed(false);}}><option value="">Select location</option>{locations.map(loc=><option key={loc.id} value={loc.id}>{loc.name||loc.title}</option>)}</select></label>
+        {canGlobal&&<label className="hoh-check"><input disabled={busy} type="checkbox" checked={global} onChange={e=>{setGlobal(e.target.checked);setConfirmed(false);}}/>Global memory (all locations)</label>}
+        <label className="hoh-check"><input disabled={busy} type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>I have permission to share this photo in the customer gallery, including permission from a parent or guardian for any children shown.</label>
+        {error&&<p role="alert" className="text-xs text-red-700">{error}</p>}
+      </div>
+      <DialogFooter className="hoh-add-footer">
+        <Button variant="outline" disabled={!valid||busy} onClick={()=>submit(false)}>Save as approved</Button>
+        <Button disabled={!valid||busy} onClick={()=>submit(true)} className="hoh-primary">{busy?"Saving…":"Publish memory"}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
 }

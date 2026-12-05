@@ -2,10 +2,10 @@ import React from "react";
 
 export function KPIStrip({ stats }) {
   const kpis = [
-    { label: "Pending", value: stats.pending || 0, color: "warning" },
-    { label: "Approved", value: stats.approved || 0, color: "success" },
-    { label: "Live", value: stats.published || 0, color: "info" },
-    { label: "Rejected", value: stats.rejected || 0, color: "error" },
+    { label: "Pending", value: stats.pending ?? "—", color: "warning" },
+    { label: "Approved", value: stats.approved ?? "—", color: "success" },
+    { label: "Live", value: stats.published ?? "—", color: "info" },
+    { label: "Rejected", value: stats.rejected ?? "—", color: "error" },
   ];
 
   const colorMap = {
@@ -16,11 +16,11 @@ export function KPIStrip({ stats }) {
   };
 
   return (
-    <div className="flex gap-2 overflow-x-auto pb-2 md:gap-3">
+    <div className="grid grid-cols-4 gap-1.5">
       {kpis.map((kpi) => (
         <div
           key={kpi.label}
-          className={`flex-shrink-0 rounded-lg px-3 py-2 text-center ${colorMap[kpi.color]}`}
+          className={`min-w-0 rounded-lg px-1 py-2 text-center ${colorMap[kpi.color]}`}
         >
           <p className="text-xs font-semibold opacity-75">{kpi.label}</p>
           <p className="text-lg font-bold">{kpi.value}</p>

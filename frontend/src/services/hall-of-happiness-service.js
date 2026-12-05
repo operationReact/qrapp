@@ -63,7 +63,7 @@ export const runHallPhotoAction = (id, action) =>
     ? apiClient.delete(`/api/admin/hall-of-happiness/photos/${id}`)
     : apiClient.post(`/api/admin/hall-of-happiness/photos/${id}/${action}`)).then((r) => r.data);
 
-export const createCuratedHallPhoto = ({ file, caption, eventLabel, description, locationId, global }) => {
+export const createCuratedHallPhoto = ({ file, caption, eventLabel, description, locationId, global, publish = false, permissionConfirmed = false }) => {
   const form = new FormData();
   form.append("file", file);
   if (caption) form.append("caption", caption);
@@ -71,5 +71,7 @@ export const createCuratedHallPhoto = ({ file, caption, eventLabel, description,
   if (description) form.append("description", description);
   if (locationId) form.append("locationId", locationId);
   form.append("global", String(Boolean(global)));
+  form.append("publish", String(Boolean(publish)));
+  form.append("permissionConfirmed", String(Boolean(permissionConfirmed)));
   return apiClient.post("/api/admin/hall-of-happiness/curated", form).then((r) => r.data);
 };

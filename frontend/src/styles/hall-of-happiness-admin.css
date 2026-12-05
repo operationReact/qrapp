@@ -1,0 +1,24 @@
+/* Scoped admin gallery styling, including portalled add-memory dialog. */
+.hoh-admin-compact,.hoh-add-dialog{--cc-primary:#ed192d;--cc-primary-dark:#d41428;--cc-primary-light:#fff0f1;}
+.hoh-admin-compact > div:first-child{position:relative;top:auto;}
+.hoh-admin-compact > div:first-child > div{padding:10px 12px;}
+.hoh-admin-compact > div:first-child button{min-height:38px;}
+.hoh-admin-compact > div:first-child .rounded-full{border-radius:10px;}
+.hoh-admin-compact .hoh-main{padding-top:12px;}
+.hoh-admin-compact button:focus-visible,.hoh-add-dialog button:focus-visible{outline:2px solid #ed192d;outline-offset:2px;}
+.hoh-primary{background:#ed192d!important;color:white!important;}
+.hoh-primary:hover:not(:disabled){background:#d41428!important;}
+.hoh-add-dialog[data-slot="dialog-content"]{display:flex;flex-direction:column;gap:0;padding:0;width:calc(100% - 20px);max-width:520px;max-height:calc(100dvh - 24px);overflow:hidden;border-radius:16px;}
+.hoh-add-header{padding:14px 42px 12px 14px;border-bottom:1px solid #eee8e3;flex:none;}
+.hoh-add-header [data-slot="dialog-title"]{font-size:18px;font-weight:750;}
+.hoh-add-body{display:grid;gap:10px;padding:12px 14px;overflow-y:auto;overscroll-behavior:contain;min-height:0;}
+.hoh-add-body .hoh-photo-choice{display:grid;place-items:center;width:100%;min-height:92px;background:#faf8f5;border:1px dashed #d9d1c9;border-radius:10px;color:#615d58;font-size:13px;padding:6px;}
+.hoh-photo-choice img{width:100%;height:clamp(100px,22dvh,200px);object-fit:contain;}
+.hoh-field{display:grid;gap:4px;font-size:12px;font-weight:650;}
+.hoh-field input,.hoh-field textarea,.hoh-field select{min-width:0;width:100%;border:1px solid #e3ddd7;border-radius:8px;padding:8px 10px;background:white;color:#25211f;font-size:16px;font-weight:400;}
+.hoh-field input,.hoh-field select{min-height:40px;}
+.hoh-field textarea{min-height:54px;resize:vertical;}
+.hoh-check{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.4;color:#393431;}
+.hoh-check input{margin-top:2px;accent-color:#ed192d;width:17px;height:17px;flex:none;}
+.hoh-add-footer[data-slot="dialog-footer"]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;flex:none;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid #eee8e3;background:white;}
+.hoh-add-footer button{min-height:44px;height:auto;font-size:12px;white-space:normal;padding:8px;line-height:1.3;}

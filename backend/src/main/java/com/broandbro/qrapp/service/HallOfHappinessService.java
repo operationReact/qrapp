@@ -272,6 +272,14 @@ public class HallOfHappinessService {
     public HallOfHappinessPhotoResponse createCuratedPhoto(
             MultipartFile file, String caption, String eventLabel, String description,
             Long locationId, boolean global, String adminUsername) {
+        return createCuratedPhoto(file, caption, eventLabel, description, locationId, global, adminUsername, false, true);
+    }
+
+    @CacheEvict(cacheNames = "hallOfHappiness", allEntries = true)
+    @Transactional
+    public HallOfHappinessPhotoResponse createCuratedPhoto(MultipartFile file, String caption, String eventLabel, String description,
+            Long locationId, boolean global, String adminUsername, boolean publish, boolean permissionConfirmed) {
+        if (!permissionConfirmed) throw new IllegalArgumentException("photo_sharing_permission_required");
         if (!global && locationId == null) {
             throw new IllegalArgumentException("location_required_unless_global");
         }
@@ -300,7 +308,8 @@ public class HallOfHappinessService {
                 .imageUrl(imageUrl)
                 .thumbnailUrl(thumbnailUrl)
                 .caption(trimCaption(caption))
-                .status(HallOfHappinessPhotoStatus.APPROVED)
+                .status(publish ? HallOfHappinessPhotoStatus.PUBLISHED : HallOfHappinessPhotoStatus.APPROVED)
+                .publishedAt(publish ? Instant.now() : null)
                 .consentStatus(HallOfHappinessConsentStatus.GRANTED)
                 .consentGrantedAt(Instant.now())
                 .createdBy("ADMIN:" + adminUsername)

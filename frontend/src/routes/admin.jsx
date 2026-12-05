@@ -63,10 +63,11 @@ function AdminLayoutContent() {
   const isMenuCatalog = pathname === "/admin/menu" || pathname === "/admin/menu/";
   const isKitchenQueue = pathname.startsWith("/admin/kitchen-queue");
   const isFoodCourt = pathname.startsWith("/admin/food-court");
-  const hideGenericHeader = isDashboard || hasControlCenterShell || isMrpProduct;
+  const isHallOfHappiness = pathname === "/admin/hall-of-happiness" || pathname === "/admin/hall-of-happiness/";
+  const hideGenericHeader = isDashboard || hasControlCenterShell || isMrpProduct || isHallOfHappiness;
   const pageTitle = isKitchenQueue ? "Kitchen Queue" : isFoodCourt ? "Food Court Management" : undefined;
   const { user } = useAuth();
-  const showTopBar = canAccessAdmin(user) && !isDashboard && !hasControlCenterShell && !isInvoiceManagement && !pageTitle;
+  const showTopBar = canAccessAdmin(user) && !isDashboard && !hasControlCenterShell && !isInvoiceManagement && !pageTitle && !isHallOfHappiness;
   const trail = showTopBar ? findNavTrail(pathname) : null;
   return (
       <>

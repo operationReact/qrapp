@@ -12,6 +12,9 @@ export function MemoryCard({ submission, onClick }) {
     PUBLISHED: "bg-[var(--cc-info-bg)] text-[var(--cc-info)]",
     REJECTED: "bg-[var(--cc-error-bg)] text-[var(--cc-error)]",
     PENDING: "bg-[var(--cc-warning-bg)] text-[var(--cc-warning)]",
+    UNPUBLISHED: "bg-stone-100 text-stone-700",
+    REMOVED: "bg-stone-100 text-stone-700",
+    WITHDRAWN: "bg-stone-100 text-stone-700",
   };
 
   const status = submission.photos[0]?.status || "UNKNOWN";
@@ -23,7 +26,7 @@ export function MemoryCard({ submission, onClick }) {
       className="group relative overflow-hidden rounded-2xl bg-[var(--cc-page)] transition hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-[var(--cc-primary)] focus:ring-offset-2 text-left w-full"
     >
       {/* Image Container */}
-      <div className="relative aspect-[4/5] bg-[var(--cc-page)] overflow-hidden">
+      <div className="relative aspect-[4/3] bg-[var(--cc-page)] overflow-hidden">
         {imageFailed ? (
           <div className="h-full flex items-center justify-center text-xs text-muted-foreground">
             Image unavailable
@@ -32,7 +35,7 @@ export function MemoryCard({ submission, onClick }) {
           <img
             src={imageUrl}
             alt={submission.eventLabel || "Memory"}
-            className="h-full w-full object-cover transition group-hover:scale-105"
+            className="h-full w-full object-contain transition"
             onError={() => setImageFailed(true)}
             loading="lazy"
           />
@@ -66,7 +69,7 @@ export function MemoryCard({ submission, onClick }) {
         {/* Title Overlay - Bottom */}
         <div className="absolute inset-x-0 bottom-0 p-3 text-white">
           <p className="text-sm font-semibold line-clamp-2">
-            {submission.eventLabel || submission.customerName || "Memory"}
+            {firstPhoto.caption || submission.eventLabel || submission.customerName || "Memory"}
           </p>
           {!curated && submission.orderId && (
             <p className="text-xs opacity-75 mt-1">Order #{submission.orderId}</p>
@@ -91,6 +94,7 @@ function statusLabel(value) {
     APPROVED: "Approved",
     PUBLISHED: "Live",
     REJECTED: "Rejected",
+    UNPUBLISHED: "Unpublished",
     WITHDRAWN: "Withdrawn",
     REMOVED: "Removed",
   }[value] || "Unknown";

@@ -5,7 +5,9 @@ export function QuickFilterPills({ activeStatus, onStatusChange }) {
     { value: "", label: "All" },
     { value: "PENDING_REVIEW", label: "Pending" },
     { value: "APPROVED", label: "Approved" },
-    { value: "PUBLISHED", label: "Published" },
+    { value: "PUBLISHED", label: "Live" },
+    { value: "REJECTED", label: "Rejected" },
+    { value: "UNPUBLISHED", label: "Unpublished" },
   ];
 
   return (
@@ -14,7 +16,7 @@ export function QuickFilterPills({ activeStatus, onStatusChange }) {
         <button
           key={status.value}
           onClick={() => onStatusChange(activeStatus === status.value ? "" : status.value)}
-          className={`flex-shrink-0 px-3 py-2 rounded-full text-sm font-medium transition ${
+          className={`flex-shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium transition ${
             activeStatus === status.value
               ? "bg-[var(--cc-primary)] text-white"
               : "bg-[var(--cc-page)] text-[var(--cc-text)] border border-[var(--cc-border)] hover:bg-[var(--cc-border)]"
