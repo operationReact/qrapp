@@ -22,7 +22,7 @@ function pluralOf(count) {
   return `${count} ${words[rule]}`;
 }
 
-const stickyCartBarVisibleRoutes = ["/", "/search"];
+const stickyCartBarVisibleRoutes = ["/search"];
 
 export default function StickyCartBar() {
   const { cart, getTotal, openDrawer, closeDrawer } = useCart();
