@@ -833,8 +833,9 @@ public class ProductCatalogService {
                 .assignments(assignments).build();
     }
 
-    private BigDecimal profitMarginPercent(BigDecimal mrp, BigDecimal costPrice) {
-        if (mrp == null || costPrice == null || mrp.signum() <= 0) return null;
+    static BigDecimal profitMarginPercent(BigDecimal mrp, BigDecimal costPrice) {
+        // Legacy zero cost represents missing purchase cost; omit from margin reporting.
+        if (mrp == null || costPrice == null || mrp.signum() <= 0 || costPrice.signum() <= 0) return null;
         return mrp.subtract(costPrice).multiply(BigDecimal.valueOf(100))
                 .divide(mrp, 2, RoundingMode.HALF_UP);
     }
