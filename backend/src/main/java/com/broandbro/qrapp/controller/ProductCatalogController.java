@@ -160,6 +160,14 @@ public class ProductCatalogController {
         return catalogService.updateAssignment(productId, locationId, request, authentication);
     }
 
+    @PatchMapping("/products/{productId}/assignments/{locationId}/settings")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'SUPERUSER', 'MANAGER')")
+    @CacheEvict(cacheNames = {"menu", "menuRecommended"}, allEntries = true)
+    public ProductResponse updateLocationSettings(@PathVariable Long productId, @PathVariable Long locationId,
+            @Valid @RequestBody ProductLocationSettingsRequest request, Authentication authentication) {
+        return catalogService.updateLocationSettings(productId, locationId, request, authentication);
+    }
+
     @PostMapping(value = "/products/{productId}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'SUPERUSER', 'MANAGER')")
     @CacheEvict(cacheNames = {"menu", "menuRecommended"}, allEntries = true)
