@@ -360,7 +360,7 @@
  .bb-bites.bb-bites--login .bb-discovery-story .bb-bites-photo {height:120px;}
 }
 @media(min-width:900px) {
- .bb-access-page.bb-access-premium.bb-access-discovery {align-items:center;}
+ .bb-access-page.bb-access-premium.bb-access-discovery {align-items:flex-start;}
  .bb-access-premium.bb-access-discovery .bb-access-shell {grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:28px 48px;}
  .bb-access-premium.bb-access-discovery .bb-bites--login {margin:0;padding:0 0 0 30px;border-top:0;border-left:1px solid #e8ded5;}
  .bb-bites.bb-bites--login .bb-discovery-story .bb-bites-photo {height:clamp(180px,25vh,250px);}
