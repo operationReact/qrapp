@@ -130,3 +130,8 @@
 }
 @keyframes bb-campaign-glow {from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.bb-store-hero .bb-campaign-artboard::before{animation:none!important;}}
+
+/* Unthemed custom campaigns vary by actual action; explicit admin style presets always win. */
+.bb-campaign-artboard[data-style-preset="CUSTOM"][data-target-type="COMBO"] {--hero-base:#11664c;--hero-deep:#064332;--hero-light:#2fa976;--hero-accent:#f3e58a;}
+.bb-campaign-artboard[data-style-preset="CUSTOM"][data-target-type="PARTY_ORDER"] {--hero-base:#6e2d93;--hero-deep:#391c63;--hero-light:#c05bb0;--hero-accent:#ffe1a2;}
+.bb-campaign-artboard[data-style-preset="CUSTOM"][data-target-type="EXTERNAL"],.bb-campaign-artboard[data-style-preset="CUSTOM"][data-target-type="CAMPAIGN"] {--hero-base:#254c86;--hero-deep:#193260;--hero-light:#497ccc;--hero-accent:#ffe1a2;}
