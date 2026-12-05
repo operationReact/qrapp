@@ -140,7 +140,7 @@ public class FoodImagePromptBuilder {
 
     private boolean matchesAny(String text, String... terms) {
         for (String term : terms) {
-            if (Pattern.compile("(?<![\\\\p{L}\\\\p{N}])" + Pattern.quote(term) + "(?![\\\\p{L}\\\\p{N}])").matcher(text).find()) return true;
+            if (Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(term) + "(?![\\p{L}\\p{N}])").matcher(text).find()) return true;
         }
         return false;
     }
