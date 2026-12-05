@@ -63,7 +63,6 @@ import {
 } from "@phosphor-icons/react";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
-import { LocationSelector } from "@/components/LocationSelector";
 
 export const Route = createFileRoute("/admin/(menu)/menu")({
   component: function AdminMenuPage() {
@@ -420,63 +419,17 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
 
     return (
       <>
-        {/* ── Header ─────────────────────────────────────────────── */}
+        {/* Compact catalog actions. Location is already shown in AdminLayout. */}
         <div className="px-3 pt-3 sm:px-5">
-          <div
-            className="relative overflow-hidden rounded-3xl p-4 sm:p-6"
-            style={{
-              background: "linear-gradient(135deg,#211b18 0%,#2e1f1c 55%,#4a1a1d 100%)",
-              boxShadow: "0 18px 40px -18px rgba(33,27,24,0.55)",
-            }}
-          >
-            <div
-              className="pointer-events-none absolute -right-16 -top-20 size-64 rounded-full opacity-60 blur-3xl"
-              style={{ background: "radial-gradient(circle,#e51b23 0%,transparent 70%)" }}
-              aria-hidden="true"
-            />
-            <div
-              className="pointer-events-none absolute -bottom-24 -left-10 size-56 rounded-full opacity-40 blur-3xl"
-              style={{ background: "radial-gradient(circle,#b88746 0%,transparent 70%)" }}
-              aria-hidden="true"
-            />
-            <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-              <div className="min-w-0">
-                <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em]" style={{ color: "#d9a85c" }}>
-                  <span className="inline-block h-px w-5" style={{ background: "#d9a85c" }} aria-hidden="true" />
-                  Catalog
-                </p>
-                <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                  Menu Management
-                </h1>
-                <p className="mt-1 text-xs sm:text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>
-                  Manage pricing, profitability and availability
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
-                <button
-                  type="button"
-                  onClick={() => navigate({ to: "/admin/manage-menu" })}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl px-5 text-sm font-bold text-white transition hover:brightness-110 active:scale-[0.98]"
-                  style={{
-                    background: "linear-gradient(135deg,#e51b23 0%,#f0623a 100%)",
-                    boxShadow: "0 10px 24px -10px rgba(229,27,35,0.8)",
-                  }}
-                >
-                  <PlusIcon weight="bold" className="size-4" />
-                  Add Item
-                </button>
-                <button
-                  type="button"
-                  onClick={openToolsMenu}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-5 text-sm font-semibold text-white backdrop-blur transition hover:bg-white/20 active:scale-[0.98]"
-                >
-                  <SlidersIcon className="size-4" />
-                  Tools
-                </button>
-              </div>
-            </div>
-            <div className="relative mt-5 rounded-2xl bg-white/95 p-1 shadow-inner">
-              <LocationSelector className="w-full" />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-medium text-muted-foreground">Manage your catalog</p>
+            <div className="flex items-center gap-2">
+              <Button size="sm" onClick={() => navigate({ to: "/admin/manage-menu" })}>
+                <PlusIcon weight="bold" className="size-4" /> Add Item
+              </Button>
+              <Button size="sm" variant="outline" onClick={openToolsMenu}>
+                <SlidersIcon className="size-4" /> Tools
+              </Button>
             </div>
           </div>
         </div>
@@ -544,90 +497,38 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
           </ButtonGroup>
         </div>
 
-        {/* ── Attention card ──────────────────────────────────────── */}
+        {/* Compact catalog health actions */}
         {(missingCostCount > 0 || totalMissingImageCount > 0) && (
-          <div className="mx-3 sm:mx-5 mb-2 rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2.5">
-            {/* Header */}
-            <div className="flex items-center gap-1.5">
-              <WarningCircleIcon weight="fill" className="size-3.5 text-amber-500 shrink-0" />
-              <p className="text-xs font-bold text-amber-900 leading-none">
-                {missingCostCount + totalMissingImageCount} Issues Need Attention
-              </p>
+          <div className="mx-3 mb-2 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2 sm:mx-5">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900">
+              <WarningCircleIcon weight="fill" className="size-4 text-amber-600" />
+              {missingCostCount + totalMissingImageCount} issues need attention
             </div>
-
-            {/* Tappable issue cards */}
-            <div
-              className={`grid gap-2 ${
-                missingCostCount > 0 && totalMissingImageCount > 0
-                  ? "grid-cols-2"
-                  : "grid-cols-1"
-              }`}
-            >
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               {missingCostCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setBulkCostOpen(true)}
-                  className="flex flex-col gap-2 bg-white rounded-lg border border-amber-200 px-3 py-2.5 hover:border-amber-400 hover:shadow-sm active:scale-[0.97] transition-all text-left"
-                >
-                  <span className="text-lg leading-none">💰</span>
-                  <div>
-                    <p className="text-2xl font-black text-amber-800 leading-none tracking-tight">
-                      {missingCostCount}
-                    </p>
-                    <p className="text-[11px] font-semibold text-amber-700 mt-0.5">
-                      Missing Costs
-                    </p>
-                    <p className="text-[10px] text-amber-500 mt-0.5">
-                      Needed for margin data
-                    </p>
-                  </div>
-                  <span className="text-[11px] font-bold text-amber-600 mt-auto">
-                    Set Costs →
-                  </span>
-                </button>
+                <Button type="button" size="sm" variant="outline" className="h-8 text-xs"
+                  onClick={() => setBulkCostOpen(true)}>
+                  {missingCostCount} missing costs · Set costs
+                </Button>
               )}
               {totalMissingImageCount > 0 && (
-                <div className="flex flex-col gap-2 bg-white rounded-lg border border-amber-200 px-3 py-2.5">
-                  <span className="text-lg leading-none">🖼️</span>
-                  <div>
-                    <p className="text-2xl font-black text-amber-800 leading-none tracking-tight">
-                      {totalMissingImageCount}
-                    </p>
-                    <p className="text-[11px] font-semibold text-amber-700 mt-0.5">
-                      Missing Images
-                    </p>
-                    <p className="text-[10px] text-amber-500 mt-0.5">
-                      Increases customer orders
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 mt-auto">
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="h-7 text-[11px] px-2.5"
-                      disabled={generateMissingImagesMutation.isPending || imageSummary.processing > 0}
-                      onClick={() => generateMissingImagesMutation.mutate()}
-                    >
-                      {generateMissingImagesMutation.isPending
-                        ? "Starting…"
-                        : imageSummary.processing > 0
-                          ? `${imageSummary.processing} processing`
-                          : "Generate next 3"}
-                    </Button>
-                    <button
-                      type="button"
-                      onClick={() => setMissingImagesOpen(true)}
-                      className="text-[11px] font-bold text-amber-600 hover:underline"
-                    >
-                      Manage →
-                    </button>
-                  </div>
+                <>
+                  <Button type="button" size="sm" variant="outline" className="h-8 text-xs"
+                    onClick={() => setMissingImagesOpen(true)}>
+                    {totalMissingImageCount} missing images · Manage
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" className="h-8 text-xs"
+                    disabled={generateMissingImagesMutation.isPending || imageSummary.processing > 0}
+                    onClick={() => generateMissingImagesMutation.mutate()}>
+                    {generateMissingImagesMutation.isPending ? "Starting…" : imageSummary.processing > 0
+                      ? imageSummary.processing + " processing" : "Generate next 3"}
+                  </Button>
                   {(imageSummary.completed != null || imageSummary.failed != null) && (
-                    <p className="text-[10px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {imageSummary.completed || 0} completed · {imageSummary.failed || 0} failed
-                    </p>
+                    </span>
                   )}
-                </div>
+                </>
               )}
             </div>
           </div>
@@ -642,7 +543,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
             onChange={setActiveCategoryId}
           />
 
-          <div className="grid md:grid-cols-2 gap-4">
+          <div className="grid min-w-0 gap-2 lg:grid-cols-2">
             {loadingMenu &&
               Array.from({ length: 6 }).map((_, i) => (
                 <div
