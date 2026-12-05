@@ -8,11 +8,13 @@ test("memory captions suppress only editorial placeholders",()=>{
  assert.equal(meaningfulMemoryText(" Family celebration "),"Family celebration");
  assert.equal(meaningfulMemoryText("Client name announcement"),"Client name announcement");
 });
-test("homepage keeps community memories after menu and uses the same rail regardless of category size",()=>{
+test("homepage places discovery, retail and community before the full menu and uses one card design",()=>{
  const route=read("../routes/index.jsx");
- assert.ok(route.indexOf("<HallOfHappinessSection />")>route.indexOf("</main>"));
+ assert.ok(route.indexOf("<HallOfHappinessSection />")>route.indexOf("bb-store-featured"));
+ assert.ok(route.indexOf("<HallOfHappinessSection />")<route.indexOf('<main className="bb-store-menu"'));
+ assert.match(route,/availableForDiscovery/);
  assert.doesNotMatch(route,/customer-menu-single|customer-home-pair|customer-menu-tablet|customer-menu-desktop|compact horizontal/);
- assert.equal((route.match(/className="customer-menu-rail"/g)||[]).length,1);
+ assert.equal((route.match(/className="customer-menu-rail"/g)||[]).length,2);
  assert.match(route,/className="customer-menu-slide"/);
  assert.match(route,/<MenuItemCard item=\{item\} compact \/>/);
  assert.match(route,/customer-storefront.css/);
