@@ -64,16 +64,28 @@ try {
         await capture("login-password-google");
         assert.equal(await page.getByRole("button",{name:"Continue with WhatsApp",exact:true}).count(),0,"Standalone OTP sign-in must be absent");
         await page.getByRole("button",{name:"Continue with Google",exact:true}).click();
-        await page.getByRole("status").filter({hasText:/Verify your WhatsApp number to connect/}).waitFor();
-        await capture("login-google-link");
-        await page.getByPlaceholder("10-digit mobile number").fill("9876543210");
-        await page.getByRole("button",{name:"Verify WhatsApp number",exact:true}).click();
-        await page.getByRole("dialog").waitFor();
-        await capture("login-otp-dialog");
-        await page.getByRole("button",{name:/Edit Account/}).click();
-        await page.getByRole("dialog").waitFor({state:"hidden"});
-        await page.getByRole("button",{name:"Back to password sign-in",exact:true}).click();
-        await page.getByPlaceholder("10-digit mobile number").fill("");
+        // Social identity is provisional: choose a food court, browse first,
+        // and verify the WhatsApp number only at checkout.
+        const chooser = page.getByRole("dialog");
+        await chooser.getByRole("heading",{name:"Choose your food court"}).waitFor();
+        await chooser.getByText("Google confirmed",{exact:true}).waitFor();
+        await chooser.getByText("Verify your WhatsApp number at your first checkout.",{exact:true}).waitFor();
+        assert.equal(await page.getByPlaceholder("10-digit mobile number").count(),0,"Do not request a phone number before checkout");
+        await chooser.getByRole("button",{name:/Meenakshi Towers/}).click();
+        await capture("login-google-location");
+        const menu = page.waitForRequest(req => { const url = new URL(req.url()); return url.pathname === "/menu" && url.searchParams.get("locationId") === "1"; });
+        await chooser.getByRole("button",{name:"Continue to menu",exact:true}).click();
+        await chooser.waitFor({state:"hidden"});
+        await menu;
+        await page.waitForFunction(()=>JSON.parse(localStorage.getItem("active-location")||"null")?.id===1);
+        const identity = await page.evaluate(()=>JSON.parse(sessionStorage.getItem("bb-social-link-v1")||"null"));
+        assert.equal(identity?.locationConfirmed,true);
+        assert.equal(identity?.ticket,"visual-test-ticket");
+        // Reset fixture state so registration and password-login checks remain independent.
+        await page.evaluate(()=>{sessionStorage.clear();localStorage.clear();});
+        await page.goto(origin + "/login");
+        await page.getByRole("button",{name:/^Customer Login/}).click();
+        await welcomeHeading.waitFor();
       }
       await passwordButton.waitFor();
       await page.getByPlaceholder("10-digit mobile number").waitFor();
