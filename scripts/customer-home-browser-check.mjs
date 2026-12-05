@@ -81,10 +81,7 @@ try {
    assert(geometry.every(Boolean),"Hero controls must be visible");
    assert(geometry[0].height<=360 && geometry[1].y>=geometry[2].y+geometry[2].height && geometry[1].y+geometry[1].height<=geometry[0].y+geometry[0].height,"Hero action must not overlap search or overflow");
    }
-   const hall=home.getByTestId("hall-of-happiness-section");
-   await hall.getByText("A Bro & Bro celebration",{exact:true}).waitFor();
-   assert.equal(await hall.getByText("Client Nane",{exact:true}).count(),0);
-   assert(await hall.evaluate(el=>Boolean(document.querySelector(".customer-home-compact main").compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING)));
+   assert.equal(await home.getByTestId("hall-of-happiness-section").count(),0,"Hall of Happiness must not render on customer homepage");
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"No horizontal page overflow");
    await single.getByRole("button",{name:"Add to cart",exact:true}).click();
    const added=await single.boundingBox();
