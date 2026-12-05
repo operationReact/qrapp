@@ -47,18 +47,27 @@ function HeroDots({ count }) {
   useEffect(() => {
     if (!api) return;
     const sync = () => setSelected(api.selectedScrollSnap());
+    const syncPlayback = () => setPaused(!api.plugins()?.autoplay?.isPlaying());
     sync();
+    syncPlayback();
     api.on("select", sync);
     api.on("reInit", sync);
-    return () => { api.off("select", sync); api.off("reInit", sync); };
+    api.on("autoplay:play", syncPlayback);
+    api.on("autoplay:stop", syncPlayback);
+    return () => {
+      api.off("select", sync);
+      api.off("reInit", sync);
+      api.off("autoplay:play", syncPlayback);
+      api.off("autoplay:stop", syncPlayback);
+    };
   }, [api]);
 
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function togglePlayback() {
     const autoplay = api?.plugins()?.autoplay;
     if (!autoplay) return;
-    if (autoplay.isPlaying()) { autoplay.stop(); setPaused(true); }
-    else { autoplay.play(); setPaused(false); }
+    if (paused) autoplay.play();
+    else autoplay.stop();
   }
 
   if (count <= 1) return null;
