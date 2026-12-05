@@ -252,3 +252,14 @@
 
 .bb-storefront .bb-store-bottom-nav .bb-store-nav-cart > span:last-child {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .bb-storefront .bb-store-bottom-nav > a,.bb-storefront .bb-store-bottom-nav > button {min-height:44px;}
+
+/* Full campaign descriptions must remain readable at compact widths. */
+.bb-store-hero .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-title,
+.bb-store-hero .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-subtitle { display:block; -webkit-line-clamp:unset; overflow:visible; }
+@media(max-width:359px) {
+ .bb-store-hero .customer-home-hero {height:164px;}
+ .bb-store-hero .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-content {width:66%;padding:5px 10px;}
+}
+@media(min-width:360px) and (max-width:767px) {
+ .bb-store-hero .customer-home-hero {height:clamp(158px,39vw,174px);}
+}
