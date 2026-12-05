@@ -19,7 +19,7 @@ public interface LocationProductRepository extends JpaRepository<LocationProduct
                 coalesce(sum(case when i.id is not null and i.availableQuantity > 0
                     and i.availableQuantity <= i.lowStockThreshold then 1 else 0 end), 0),
                 coalesce(sum(case when i.id is not null and i.availableQuantity = 0 then 1 else 0 end), 0)
-                , avg(case when lp.mrp > 0 then (lp.mrp - lp.costPrice) * 100.0 / lp.mrp else null end)
+                , avg(case when lp.mrp > 0 and lp.costPrice > 0 then (lp.mrp - lp.costPrice) * 100.0 / lp.mrp else null end)
             )
             from LocationProduct lp
             join lp.product p
