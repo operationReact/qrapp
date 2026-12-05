@@ -190,3 +190,7 @@
  .bb-store-hero .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-cta {min-height:25px;height:25px;font-size:10px;margin-top:2px;padding-inline:8px;}
  .bb-store-hero .hero-campaign-dot,.bb-store-hero .hero-campaign-pause {height:17px;min-width:17px;}
 }
+
+@media(max-width:767px) {
+ .bb-store-categories > h2 {position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+}
