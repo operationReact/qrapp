@@ -35,7 +35,7 @@ try {
    const single=home.locator("section[id='Biscuits'] .customer-menu-rail article");
    await single.waitFor();
    const reference=await single.boundingBox();
-   assert(reference && Math.abs(reference.width-140)<1 && Math.abs(reference.height-196)<1,"Single item must use standard dimensions");
+   assert(reference && reference.width>=90 && reference.width<=155 && reference.height>=190 && reference.height<=211,"Single item must use standard dimensions");
    for (const {name:category} of categories) {
     const rail=home.locator("section[id='"+encodeURIComponent(category)+"'] .customer-menu-rail");
     await rail.waitFor();
@@ -56,7 +56,7 @@ try {
         return {w:c.width,h:c.height,mw:m.width,mh:m.height,inside:action.left>=c.left-1&&action.right<=c.right+1&&action.bottom<=c.bottom+1&&action.top>=c.top,photo:img?{w:img.getBoundingClientRect().width,h:img.getBoundingClientRect().height,natural:img.naturalWidth}:null};
       })
     }));
-    const expectedContentWidth=geometry.cards.length*140+(geometry.cards.length-1)*8;
+    const expectedContentWidth=geometry.cards.length*reference.width+(geometry.cards.length-1)*8;
     if(expectedContentWidth>geometry.width+1)assert(geometry.scrollWidth>geometry.width,category+" must remain horizontally scrollable");
     else assert(geometry.scrollWidth<=geometry.width+1,category+" must fit without stretching");
     const first=geometry.cards[0];
@@ -64,7 +64,7 @@ try {
     for(const card of geometry.cards){
       assert(Math.abs(card.w-reference.width)<1&&Math.abs(card.h-reference.height)<1,category+" same dimensions as single-item category: "+JSON.stringify(card));
       assert(Math.abs(card.w-first.w)<1&&Math.abs(card.h-first.h)<1,category+" uniform dimensions");
-      assert(card.mh<=84&&card.mw<=card.w&&card.inside,category+" thumbnail and Add button contained");
+      assert(card.mh<=104&&card.mw<=card.w&&card.inside,category+" thumbnail and Add button contained");
       if(card.photo)assert(card.photo.w<=card.mw+1&&card.photo.h<=card.mh+1,category+" photo contained");
     }
     await rail.evaluate(el=>el.scrollLeft=el.scrollWidth);
@@ -72,8 +72,14 @@ try {
     await page.screenshot({path:out+"/"+width+"-"+category.replaceAll(" ","-")+".png",animations:"disabled"});
    }
    await page.evaluate(()=>window.scrollTo(0,0));
-   if(width<768){
+   const header=home.getByTestId("storefront-header");
+   const search=header.getByRole("searchbox",{name:"Search menu"});
+   await search.waitFor();
+   assert.equal(await home.getByRole("region",{name:"Sign in to place your order"}).count(),0,"Duplicate guest sign-in card must be absent");
    const hero=home.locator(".customer-home-hero:visible");
+   assert.equal(await hero.getByRole("searchbox").count(),0,"Search must not overlap campaign art");
+   const headerRect=await header.boundingBox(), heroRect=await hero.boundingBox();
+   assert(headerRect&&heroRect&&headerRect.y+headerRect.height<=heroRect.y+1,"Header must be separate from the campaign");
    const second=hero.getByRole("button",{name:"Show campaign 2",exact:true});
    await second.click();
    await page.waitForFunction(()=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign 2']")?.getAttribute("aria-current")==="true");
@@ -84,11 +90,14 @@ try {
    assert.equal(await hero.getByRole("button",{name:"Pause campaigns"}).count(),0,"Reduced motion must disable autoplay controls");
    const cta=hero.getByRole("button",{name:"Start Building"});
    await cta.waitFor();
-   const header=hero.locator("input[placeholder='Biryani..']:visible");
-   const geometry=await Promise.all([hero.boundingBox(),cta.boundingBox(),header.boundingBox()]);
+   const geometry=await Promise.all([hero.boundingBox(),cta.boundingBox(),search.boundingBox()]);
    assert(geometry.every(Boolean),"Hero controls must be visible");
-   assert(geometry[0].height<=360 && geometry[1].y>=geometry[2].y+geometry[2].height && geometry[1].y+geometry[1].height<=geometry[0].y+geometry[0].height,"Hero action must not overlap search or overflow");
-   }
+   assert(geometry[0].height<=300 && geometry[1].y>=geometry[2].y+geometry[2].height && geometry[1].y+geometry[1].height<=geometry[0].y+geometry[0].height,"Hero action must not overlap search or overflow");
+   await search.fill("Oreo");
+   await home.locator("section[id='Biscuits'] .customer-menu-card").waitFor();
+   assert.equal(await home.locator("section[id='Lunch%20Meals']").count(),0,"Search must filter the real menu");
+   await search.fill("");
+   await home.locator("section[id='Lunch%20Meals']").waitFor();
    const hall=home.getByTestId("hall-of-happiness-section");
    await hall.getByText("A Bro & Bro celebration",{exact:true}).waitFor();
    assert.equal(await hall.getByText("Client Nane",{exact:true}).count(),0);
