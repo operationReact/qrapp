@@ -1,5 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { importMrpPhoto } from "@/lib/mrpPhotoImport";
+import "@/styles/mrp-product-premium.css";
 import { ArchiveIcon, CheckCircleIcon, MagnifyingGlassIcon, PackageIcon, PlusIcon, SidebarIcon, WarningIcon, PencilSimpleIcon, ImageIcon, SparkleIcon, MinusIcon } from "@phosphor-icons/react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -97,6 +99,10 @@ function stockLabel(quantity) {
   return quantity == null ? "Not configured" : `${quantity} units`;
 }
 
+function formatCost(value) { return Number(value) > 0 ? formatMoney(value) : "Not set"; }
+
+function formatMargin(product) { return Number(product.costPrice) > 0 && product.profitMarginPercent != null ? `${product.profitMarginPercent}%` : "—"; }
+
 function formatMoney(value) {
   if (value == null || value === "") return "—";
   return `₹${new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value))}`;
@@ -110,6 +116,7 @@ function ProductCatalogPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [stockFilter, setStockFilter] = useState("all");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [availabilityFilter, setAvailabilityFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [sortBy, setSortBy] = useState("name");
@@ -120,6 +127,7 @@ function ProductCatalogPage() {
   const [aiStudio, setAiStudio] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [imageFile, setImageFile] = useState(null);
+  const [photoImporting, setPhotoImporting] = useState(false);
   const [catalogLocationId, setCatalogLocationId] = useState("");
   const selectedLocation = availableLocations.find((location) => String(location.id) === String(catalogLocationId));
   const effectiveLocationId = selectedLocation ? String(selectedLocation.id)
@@ -328,6 +336,7 @@ function ProductCatalogPage() {
   };
   const handleFormSubmit = (event) => {
     event.preventDefault();
+    if (photoImporting) return;
     const payload = {
       ...form,
       locationId: effectiveLocationId ? Number(effectiveLocationId) : null,
@@ -359,7 +368,7 @@ function ProductCatalogPage() {
   const sectionTitleClass = "mrp-pf-sec";
   const labelClass = "mrp-pf-label min-w-0 space-y-1.5";
   return (
-      <main className="mrp-catalog-premium relative min-h-screen min-w-0 overflow-x-hidden bg-[#fbf8f6] text-[#242220]">
+      <main className="mrp-catalog-premium mrp-compact relative min-h-screen min-w-0 overflow-x-hidden bg-[#fbf8f6] text-[#242220]">
         <style>{`
           @keyframes mrpRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
           @keyframes mrpShimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
@@ -480,9 +489,9 @@ function ProductCatalogPage() {
                 <SidebarIcon className="size-[18px]" />
               </button>
               <div className="mrp-hdr-title">
-                <p className="mrp-hdr-eyebrow">Catalog workspace</p>
+                
                 <h1 className="mrp-hdr-h1">MRP Products</h1>
-                <p className="mrp-hdr-sub">Manage products, categories, pricing and location inventory.</p>
+                <p className="mrp-hdr-sub">Inventory & pricing</p>
               </div>
             </div>
             <div className="mrp-hdr-actions">
@@ -495,13 +504,13 @@ function ProductCatalogPage() {
             </div>
           </header>
 
-          <section className="mrp-rise flex flex-col gap-3 rounded-2xl border border-[#ece8e2] bg-white p-3 shadow-sm sm:flex-row sm:items-end sm:p-4" style={{ animationDelay: "60ms" }}>
+          <section className="mrp-rise mrp-compact-location flex flex-col gap-2 rounded-2xl border border-[#ece8e2] bg-white p-3 sm:flex-row sm:items-end" style={{ animationDelay: "60ms" }}>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:max-w-md">
               <span className={sectionTitleClass}>Location</span>
               <LocationCombobox value={catalogLocationId || effectiveLocationId} options={availableLocations} placeholder="Choose a location"
                                 onChange={(locationId) => { setCatalogLocationId(locationId); setPage(0); setForm((current) => ({ ...current, locationId })); }} />
             </div>
-            <p className="text-xs leading-5 text-[#858079] sm:max-w-xs">Stock, visibility and alerts below apply only to the selected location.</p>
+            <p className="text-xs leading-5 text-[#858079] sm:max-w-xs">Stock and pricing apply to this location.</p>
           </section>
 
           {!effectiveLocationId && <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
@@ -511,7 +520,7 @@ function ProductCatalogPage() {
 
           {effectiveLocationId && <section aria-label="Inventory summary" className="mrp-kpi-strip mrp-rise">
             {[
-              { label: "Total products", value: overview?.total, icon: PackageIcon, accent: "#ff2438", soft: "#fff0ed" },
+              { label: "Products", value: overview?.total, icon: PackageIcon, accent: "#ff2438", soft: "#fff0ed" },
               { label: "Available", value: overview?.available, icon: CheckCircleIcon, accent: "#16a34a", soft: "#ecfdf3" },
               { label: "Low stock", value: overview?.low, icon: WarningIcon, accent: "#d97706", soft: "#fff7e6" },
               { label: "Out of stock", value: overview?.out, icon: ArchiveIcon, accent: "#b91c1c", soft: "#fdecec" },
@@ -519,7 +528,7 @@ function ProductCatalogPage() {
             ].map((item) => {
               const Icon = item.icon;
               return (
-                <div key={item.label} className="mrp-kpi-cell">
+                <div key={item.label} className={`mrp-kpi-cell ${item.label === "Avg. profit margin" ? "mrp-kpi-margin" : ""}`}>
                   <span className="grid size-7 shrink-0 place-items-center rounded-lg" style={{ background: item.soft, color: item.accent }}><Icon className="size-3.5" /></span>
                   <div className="min-w-0">
                     <p className="truncate text-[11px] font-semibold text-[#77736f]">{item.label}</p>
@@ -532,14 +541,17 @@ function ProductCatalogPage() {
 
           <section className="mrp-rise overflow-hidden rounded-2xl border border-[#ece8e2] bg-white shadow-sm" style={{ animationDelay: "120ms" }}>
             <div className="space-y-3 border-b border-[#f1ede8] p-3 sm:p-4">
-              <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+              <div className="mrp-compact-search flex flex-col gap-2 xl:flex-row xl:items-center">
+                <div className="mrp-search-row">
                 <label className="relative block min-w-0 flex-1">
                   <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#a19b93]" />
                   <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }}
                          placeholder="Search product, brand or pack size" aria-label="Search MRP products"
                          className="h-11 w-full rounded-xl border border-[#ece8e2] bg-[#fbf8f6] pl-10 pr-3 text-sm outline-none transition placeholder:text-[#a8a29b] focus:border-[#ff2438] focus:bg-white focus:ring-4 focus:ring-[#ff2438]/10" />
                 </label>
-                <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3">
+                <button type="button" className="mrp-filter-toggle" aria-expanded={filtersOpen} aria-controls="mrp-filter-options" onClick={() => setFiltersOpen((value) => !value)}>Filters{hasFilters ? " · Active" : ""}</button>
+                </div>
+                <div id="mrp-filter-options" className={`mrp-filter-options ${filtersOpen ? "is-open" : ""} flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2`}>
                   <FilterPills ariaLabel="Filter by stock" label="Stock" value={stockFilter} onChange={(value) => { setStockFilter(value); setPage(0); }}
                                options={[["all", "All"], ["in", "In stock"], ["low", "Low"], ["out", "Out"]]} />
                   <FilterPills ariaLabel="Filter by availability" label="Status" value={availabilityFilter} onChange={(value) => { setAvailabilityFilter(value); setPage(0); }}
@@ -569,7 +581,7 @@ function ProductCatalogPage() {
                   return <article key={product.id} className="mrp-rise mrp-mc p-3 sm:p-4" style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}>
                     <div className="mrp-mc-card">
                       <div className="flex min-w-0 items-start gap-3" style={{ display: "flex", width: "100%" }}>
-                        <ProductThumb name={product.name} imageSource={imageSource} size="lg" />
+                        <ProductThumb name={product.name} imageSource={imageSource} size="md" />
                         <div style={{ flex: "1 1 0%", minWidth: 0 }}>
                           <h2 className="mrp-mc-title" style={{ overflowWrap: "anywhere" }}>{product.name}</h2>
                           <p className="mt-0.5 truncate text-xs text-[#858079]">{product.brand || "No brand"}{product.variantIdentity && product.variantIdentity !== "DEFAULT" ? ` · ${product.variantIdentity}` : ""}</p>
@@ -577,19 +589,19 @@ function ProductCatalogPage() {
                       </div>
                       <div className="mrp-mc-stats mt-3.5">
                         <div className="mrp-mc-stat"><p className="mrp-mc-label">MRP</p><p className="mrp-mc-value text-[#242220]">{formatMoney(product.mrp)}</p></div>
-                        <div className="mrp-mc-stat"><p className="mrp-mc-label">Cost</p><p className="mrp-mc-value text-[#514d48]">{formatMoney(product.costPrice)}</p></div>
-                        <div className="mrp-mc-stat"><p className="mrp-mc-label">Margin</p><p className="mrp-mc-value text-[#d92334]">{product.profitMarginPercent == null ? "—" : `${product.profitMarginPercent}%`}</p></div>
+                        <div className="mrp-mc-stat"><p className="mrp-mc-label">Cost</p><p className="mrp-mc-value text-[#514d48]">{formatCost(product.costPrice)}</p></div>
+                        <div className="mrp-mc-stat"><p className="mrp-mc-label">Margin</p><p className="mrp-mc-value text-[#d92334]">{formatMargin(product)}</p></div>
                       </div>
-                      <div className="mt-3 flex flex-nowrap items-center gap-1.5 min-w-0">
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5 min-w-0">
                         <span className="mrp-mc-cat">{product.categoryName || "Uncategorized"}</span>
                         <span className="mrp-mc-units">{stockLabel(product.quantity)}</span>
                         <StockBadge stock={product.stock} />
                       </div>
                       <div className="mrp-mc-status">
-                        <span className="mrp-mc-status-label">Show on menu</span>
-                        <StatusToggle showLabel active={product.active} disabled={status.isPending} onClick={() => status.mutate({ id: product.id, active: !product.active })} />
+                        <div className="flex items-center gap-2"><span className="mrp-mc-status-label">Menu</span>
+                        <StatusToggle showLabel active={product.active} disabled={status.isPending} onClick={() => status.mutate({ id: product.id, active: !product.active })} /></div>
+                        <button type="button" onClick={() => setSelectedProductId(product.id)} className="mrp-mc-cta" aria-label={`Manage ${product.name}`}>Manage <span aria-hidden="true">→</span></button>
                       </div>
-                      <button type="button" onClick={() => setSelectedProductId(product.id)} className="mrp-mc-cta" style={{ marginTop: 14 }}>Open product workspace</button>
                     </div>
                   </article>;
                 })}
@@ -610,8 +622,8 @@ function ProductCatalogPage() {
                       </div></td>
                       <td className="px-3 py-3"><span className="inline-flex rounded-lg bg-[#f6f2ef] px-2 py-1 text-xs font-semibold text-[#514d48]">{product.categoryName || "Uncategorized"}</span></td>
                       <td className="px-3 py-3 text-right font-bold tabular-nums">{formatMoney(product.mrp)}</td>
-                      <td className="px-3 py-3 text-right tabular-nums text-[#77736f]">{formatMoney(product.costPrice)}</td>
-                      <td className="px-3 py-3 text-right"><span className="inline-flex rounded-lg bg-blue-50 px-2 py-1 text-xs font-bold tabular-nums text-blue-700">{product.profitMarginPercent == null ? "—" : `${product.profitMarginPercent}%`}</span></td>
+                      <td className="px-3 py-3 text-right tabular-nums text-[#77736f]">{formatCost(product.costPrice)}</td>
+                      <td className="px-3 py-3 text-right"><span className="inline-flex rounded-lg bg-blue-50 px-2 py-1 text-xs font-bold tabular-nums text-blue-700">{formatMargin(product)}</span></td>
                       <td className="px-3 py-3"><div className="flex flex-col items-start gap-1.5"><span className="text-sm font-bold tabular-nums">{stockLabel(product.quantity)}</span><StockBadge stock={product.stock} /></div></td>
                       <td className="px-3 py-3"><StatusToggle showLabel active={product.active} disabled={status.isPending} onClick={() => status.mutate({ id: product.id, active: !product.active })} /></td>
                       <td className="sticky right-0 z-[1] bg-white px-4 py-3 group-hover:bg-[#fffafa]">                      <div className="flex justify-end"><button type="button" onClick={() => setSelectedProductId(product.id)} className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#ffd3cd] bg-[#fff7f5] px-3.5 text-xs font-bold text-[#d92334] transition hover:bg-[#ffe9e5]">Open workspace<span aria-hidden="true">→</span></button></div></td>
@@ -645,22 +657,22 @@ function ProductCatalogPage() {
           />}
         </div>
 
-        {formOpen && <div className="fixed inset-0 z-50 flex min-h-0 items-start justify-center overflow-y-auto bg-[#1f1614]/40 py-2 backdrop-blur-sm sm:items-center sm:overflow-hidden sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setFormOpen(false); setEditingId(null); } }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="catalog-form-title" className="mrp-rise flex h-[calc(100svh-1rem)] max-h-none w-full min-w-0 flex-col overflow-hidden rounded-3xl bg-white shadow-2xl sm:h-auto sm:max-h-[94dvh] sm:max-w-2xl">
+        {formOpen && <div className="mrp-compact-overlay fixed inset-0 z-50 flex min-h-0 items-start justify-center overflow-hidden bg-[#1f1614]/40 sm:items-center sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setFormOpen(false); setEditingId(null); } }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="catalog-form-title" className="mrp-compact-dialog mrp-rise flex min-h-0 w-full min-w-0 flex-col overflow-hidden bg-white shadow-2xl sm:rounded-2xl sm:max-w-2xl">
             <header className="mrp-pf-head flex shrink-0 items-start justify-between gap-3 px-5 py-5 sm:px-6">
-              <div className="min-w-0"><span className="mrp-pf-eyebrow">MRP Product</span><h2 id="catalog-form-title" className="mrp-pf-title">{editingId ? "Edit product" : "Add new product"}</h2><p className="mrp-pf-sub">Enter product information and pricing details.</p></div>
+              <div className="min-w-0"><h2 id="catalog-form-title" className="mrp-pf-title">{editingId ? "Edit product" : "Add product"}</h2><p className="mrp-pf-sub">{selectedLocation?.name || availableLocations.find((location) => String(location.id) === effectiveLocationId)?.name || "Selected location"}</p></div>
               <button type="button" aria-label="Close product form" onClick={() => { setFormOpen(false); setEditingId(null); }} className="grid size-9 shrink-0 place-items-center rounded-full border border-[#e5e2dd] bg-white text-xl leading-none text-[#77736f] transition hover:bg-[#f8f7f4]">×</button>
             </header>
             <form className="flex h-0 min-h-0 flex-1 flex-col overflow-hidden" onSubmit={handleFormSubmit}>
-              <div className="mrp-pf-body h-0 min-h-0 flex-1 space-y-6 overflow-y-scroll overscroll-contain p-4 sm:p-6">
-                <section className="space-y-3">
+              <div className="mrp-pf-body min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3 sm:p-5">
+                <section className="space-y-2">
                   <h3 className={sectionTitleClass}>Product information</h3>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {[['name','Product name','text'],['brand','Brand','text'],['variantIdentity','Variant / pack size','text']].map(([name,label,type]) => <label key={name} className={labelClass}>{label}{name === 'name' && <span className="text-[#d92334]"> *</span>}<input name={name} value={form[name]} placeholder={name === 'variantIdentity' ? 'e.g. 250 g, 1 L, pack of 6' : name === 'brand' ? 'Enter brand' : 'Enter product name'} onChange={setField} required={name === 'name'} type={type} className={fieldClass} /></label>)}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {[['name','Product name','text'],['brand','Brand','text'],['variantIdentity','Variant / pack size','text']].map(([name,label,type]) => <label key={name} className={`${labelClass} ${name === "name" ? "col-span-2" : ""}`}>{label}{name === 'name' && <span className="text-[#d92334]"> *</span>}<input name={name} value={form[name]} placeholder={name === 'variantIdentity' ? 'e.g. 300 ml' : name === 'brand' ? 'Enter brand' : 'Enter product name'} onChange={setField} required={name === 'name'} type={type} className={fieldClass} /></label>)}
                     <label className={labelClass}>
                       Category
                       <CategoryCombobox value={form.categoryName} options={categoryNames} onChange={(categoryName) => setForm((current) => ({ ...current, categoryName }))} />
-                      <span className="block text-[11px] font-normal text-[#858079]">Select a suggestion or enter a new category name.</span>
+                      
                     </label>
                     <label className={labelClass}>
                       Food type
@@ -674,7 +686,7 @@ function ProductCatalogPage() {
                         </SelectContent>
                       </Select>
                     </label>
-                    <label className={`${labelClass} sm:col-span-2`}>Description <textarea name="description" value={form.description} onChange={setField} rows={2} placeholder="Optional product description" className="mrp-pf-input mrp-pf-textarea" /></label>
+                    <label className={`${labelClass} col-span-2`}>Description <textarea name="description" value={form.description} onChange={setField} rows={2} placeholder="Optional product description" className="mrp-pf-input mrp-pf-textarea" /></label>
                   </div>
                 </section>
                 {visibleSimilar.length > 0 && (
@@ -704,31 +716,31 @@ function ProductCatalogPage() {
                     </ul>
                   </section>
                 )}
-                <section className="space-y-3">
+                <section className="space-y-2">
                   <h3 className={sectionTitleClass}>Product image</h3>
-                  <p className="text-xs leading-5 text-[#77736f]">{editingId ? "Upload a new image to replace the current product image." : "Add a JPEG, PNG or WEBP image for this product."} Images are auto-enhanced: subject cropped, tone balanced, sharpened and framed on a square card.</p>
+                  <p className="text-xs text-[#77736f]">Use a real package photo. JPEG, PNG or WEBP; automatically enhanced.</p>
                   {editingProduct?.imageUrl && !imageFile && <div className="mrp-pf-current"><img src={productImageSource(editingProduct)} alt="" /><div className="min-w-0"><p className="text-sm font-bold text-[#242220]">Current image</p><p className="text-xs text-[#77736f]">Shown to customers on the product card.</p></div></div>}
-                  <label className="mrp-pf-drop"><span className="min-w-0 truncate text-sm font-semibold text-[#514d48]">{imageFile ? imageFile.name : "Choose product image"}</span><span className="mrp-pf-browse">Browse</span><input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => { const selected = event.target.files?.[0]; if (selected) setImageFile(selected); }} /></label>
+                  <MrpPhotoPicker file={imageFile} onChange={setImageFile} onBusy={setPhotoImporting} />
                 </section>
-                <section className="space-y-3">
+                <section className="space-y-2">
                   <h3 className={sectionTitleClass}>Pricing</h3>
-                  <div className="grid gap-3 sm:grid-cols-2">{[['mrp','MRP (₹)'],['costPrice','Cost price (₹)']].map(([name,label]) => <label key={name} className={labelClass}>{label} <span className="text-[#d92334]">*</span><div className="mrp-money"><span className="pl-3 text-sm text-[#858079]">₹</span><input name={name} value={form[name]} onChange={setField} required type="number" min="0" step="0.01" className="mrp-money-input" placeholder="0.00" /></div></label>)}</div>
+                  <div className="grid grid-cols-2 gap-2.5">{[['mrp','MRP (₹)'],['costPrice','Cost price (₹)']].map(([name,label]) => <label key={name} className={labelClass}>{label} <span className="text-[#d92334]">*</span><div className="mrp-money"><span className="pl-3 text-sm text-[#858079]">₹</span><input name={name} value={form[name]} onChange={setField} required type="number" min="0" step="0.01" className="mrp-money-input" placeholder="0.00" /></div></label>)}</div>
                 </section>
-                {editingId && <section className="space-y-3">
+                {editingId && <section className="space-y-2">
                   <h3 className={sectionTitleClass}>Location inventory</h3>
                   <p className="text-xs text-[#77736f]">Set the current stock quantity for the selected location. The change is recorded as an audited adjustment.</p>
-                  <div className="grid gap-3 sm:grid-cols-2"><label className={labelClass}>Stock quantity<input name="stockQuantity" value={form.stockQuantity} onChange={setField} type="number" min="0" step="1" required className={fieldClass} /></label><label className={labelClass}>Low-stock threshold<input name="lowStockThreshold" value={form.lowStockThreshold} onChange={setField} type="number" min="0" step="1" className={fieldClass} /></label></div>
+                  <div className="grid grid-cols-2 gap-2.5"><label className={labelClass}>Stock quantity<input name="stockQuantity" value={form.stockQuantity} onChange={setField} type="number" min="0" step="1" required className={fieldClass} /></label><label className={labelClass}>Low-stock threshold<input name="lowStockThreshold" value={form.lowStockThreshold} onChange={setField} type="number" min="0" step="1" className={fieldClass} /></label></div>
                 </section>}
-                {!editingId && <section className="space-y-3">
-                  <h3 className={sectionTitleClass}>Initial location inventory</h3>
-                  <p className="text-xs text-[#77736f]">Stock is created only for the selected location.</p>
-                  <div className="grid gap-3 sm:grid-cols-2"><label className={labelClass}>Opening stock<input name="initialStock" value={form.initialStock} onChange={setField} type="number" min="0" step="1" disabled={!effectiveLocationId} className={`${fieldClass} disabled:opacity-50`} /></label><label className={labelClass}>Low-stock threshold<input name="lowStockThreshold" value={form.lowStockThreshold} onChange={setField} type="number" min="0" step="1" className={fieldClass} /></label></div>
+                {!editingId && <section className="space-y-2">
+                  <h3 className={sectionTitleClass}>Opening inventory</h3>
+                  <p className="text-xs text-[#77736f]">Stock applies to this location only.</p>
+                  <div className="grid grid-cols-2 gap-2.5"><label className={labelClass}>Opening stock<input name="initialStock" value={form.initialStock} onChange={setField} type="number" min="0" step="1" disabled={!effectiveLocationId} className={`${fieldClass} disabled:opacity-50`} /></label><label className={labelClass}>Low-stock threshold<input name="lowStockThreshold" value={form.lowStockThreshold} onChange={setField} type="number" min="0" step="1" className={fieldClass} /></label></div>
                 </section>}
               </div>
-              <footer className="mrp-pf-foot flex shrink-0 flex-col-reverse gap-2 border-t border-[#f1ede8] px-4 py-3 sm:flex-row sm:justify-end sm:px-6">
+              <footer className="mrp-pf-foot flex shrink-0 flex-wrap gap-2 border-t border-[#f1ede8] px-3 py-2 sm:justify-end">
                 <button type="button" onClick={() => { setFormOpen(false); setEditingId(null); }} className="h-11 rounded-xl border border-[#e5e2dd] bg-white px-5 text-sm font-semibold text-[#514d48] transition hover:bg-[#f8f7f4]">Cancel</button>
                 {editingId && editingProduct && <button type="button" onClick={() => { setFormOpen(false); setAiStudio({ product: editingProduct, source: null, preview: null, session: null }); }} className="h-11 rounded-xl bg-[#fff0ed] px-5 text-sm font-semibold text-[#d92334] transition hover:bg-[#ffe3df]">AI image studio</button>}
-                <button type="submit" disabled={create.isPending || edit.isPending} className="mrp-btn-brand inline-flex h-11 min-w-[140px] items-center justify-center whitespace-nowrap rounded-xl px-5 text-sm font-bold">{create.isPending || edit.isPending ? "Saving…" : editingId ? "Save changes" : "Create product"}</button>
+                <button type="submit" disabled={create.isPending || edit.isPending || photoImporting} className="mrp-btn-brand inline-flex h-11 flex-1 min-w-[120px] items-center justify-center whitespace-nowrap rounded-xl px-5 text-sm font-bold">{create.isPending || edit.isPending ? "Saving…" : editingId ? "Save changes" : "Create product"}</button>
               </footer>
             </form>
           </section>
@@ -773,11 +785,11 @@ function ProductManageDrawer({ product, onClose, locationId, stock, setStock, up
     });
   };
   const inputClass = "mrp-dw-input";
-  const cardClass = "mrp-dw-card p-4 sm:p-5";
+  const cardClass = "mrp-dw-card p-3 sm:p-4";
   const brandButton = { background: "linear-gradient(135deg,#ff2438 0%,#d91a2b 100%)", color: "#ffffff" };
   return (
       <Drawer open onOpenChange={(open) => { if (!open) onClose(); }}>
-        <DrawerContent style={{ height: "100dvh", maxHeight: "100dvh", marginTop: 0, background: "radial-gradient(120% 45% at 50% 0%,#ffe6e8 0%,rgba(255,230,232,0) 65%),#f7f3f1" }} className="flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden rounded-none border-0 sm:ml-auto sm:max-w-[580px]">
+        <DrawerContent data-mrp-workspace="compact" style={{ height: "100dvh", maxHeight: "100dvh", marginTop: 0, background: "radial-gradient(120% 45% at 50% 0%,#ffe6e8 0%,rgba(255,230,232,0) 65%),#f7f3f1" }} className="flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden rounded-none border-0 sm:ml-auto sm:max-w-[580px]">
           <DrawerHeader className="relative shrink-0 overflow-hidden px-5 pb-5 pt-5 text-left text-[#242220]" style={{ background: "linear-gradient(180deg,#fff5f5 0%,#ffffff 100%)", boxShadow: "inset 0 4px 0 #ff2438, 0 1px 0 #f1dcdd" }}>
             
             
@@ -791,7 +803,7 @@ function ProductManageDrawer({ product, onClose, locationId, stock, setStock, up
                 <DrawerDescription className="mt-1 text-xs leading-5 text-[#77736f]">{product.brand || "No brand"} · {product.categoryName || "Uncategorized"} · {product.variantIdentity && product.variantIdentity !== "DEFAULT" ? product.variantIdentity : "Default pack"}</DrawerDescription>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <span className="rounded-lg bg-[#fff0ed] px-2.5 py-1 text-xs font-bold text-[#d92334]">MRP ₹{product.mrp}</span>
-                  <span className="rounded-lg bg-[#f6f4f1] px-2.5 py-1 text-xs font-semibold text-[#514d48]">Cost ₹{product.costPrice}</span>
+                  <span className="rounded-lg bg-[#f6f4f1] px-2.5 py-1 text-xs font-semibold text-[#514d48]">Cost {formatCost(product.costPrice)}</span>
                 </div>
               </div>
               <DrawerClose asChild><button type="button" aria-label="Close product workspace" className="grid size-9 shrink-0 place-items-center rounded-full border border-[#e5e2dd] bg-white text-lg leading-none text-[#514d48] transition hover:bg-[#f8f7f4]">×</button></DrawerClose>
@@ -1200,6 +1212,57 @@ function ProductCategoryImages({ locationId, categoryNames, onClose }) {
         </section>
       </div>
   );
+}
+
+function MrpPhotoPicker({ file, onChange, onBusy }) {
+  const upload = useRef(null);
+  const camera = useRef(null);
+  const request = useRef(null);
+  const [urlOpen, setUrlOpen] = useState(false);
+  const [url, setUrl] = useState("");
+  const [preview, setPreview] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!file) { setPreview(null); return; }
+    const objectUrl = URL.createObjectURL(file);
+    setPreview(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+  useEffect(() => () => { request.current?.abort(); onBusy(false); }, [onBusy]);
+  const choose = (event) => {
+    const selected = event.target.files?.[0];
+    event.target.value = "";
+    if (selected) { onChange(selected); setUrlOpen(false); }
+  };
+  const fetchPhoto = async () => {
+    if (busy) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true); onBusy(true);
+    try {
+      const imported = await importMrpPhoto(url, controller.signal);
+      if (!controller.signal.aborted) { onChange(imported); setUrlOpen(false); setUrl(""); }
+    } catch (error) {
+      if (!controller.signal.aborted) toast.error(error.message || "Could not import image. Download it and use Upload.");
+    } finally {
+      if (!controller.signal.aborted) { setBusy(false); onBusy(false); }
+    }
+  };
+  return <div className="mrp-photo-picker">
+    <div className="mrp-photo-preview">{preview ? <img src={preview} alt="Selected product photo" /> : <ImageIcon className="size-6" />}</div>
+    <div className="min-w-0 flex-1">
+      <p className="truncate text-xs font-semibold">{file?.name || "Add product photo"}</p>
+      <div className="mrp-photo-actions">
+        <button type="button" disabled={busy} onClick={() => upload.current?.click()}>Upload</button>
+        <button type="button" disabled={busy} onClick={() => camera.current?.click()}>Camera</button>
+        <button type="button" disabled={busy} aria-expanded={urlOpen} onClick={() => setUrlOpen((value) => !value)}>URL</button>
+        {file && <button type="button" disabled={busy} onClick={() => onChange(null)}>Remove</button>}
+      </div>
+    </div>
+    <input ref={upload} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={choose} />
+    <input ref={camera} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="hidden" onChange={choose} />
+    {urlOpen && <div className="mrp-photo-url"><label className="text-xs font-semibold" htmlFor="mrp-photo-url">Public HTTPS image URL</label><div className="flex gap-2"><input id="mrp-photo-url" type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://..." className="mrp-pf-input min-w-0 flex-1" /><button type="button" disabled={busy || !url.trim()} onClick={fetchPhoto} className="mrp-btn-brand rounded-lg px-3 text-xs font-bold">{busy ? "Loading…" : "Import"}</button></div><p className="text-[11px] text-[#77736f]">If the image host blocks imports, download the photo and use Upload.</p></div>}
+  </div>;
 }
 
 function ProductThumb({ name, imageSource, size = "md" }) {
