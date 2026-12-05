@@ -85,7 +85,7 @@ function HeroDots({ count }) {
           aria-label={`Show campaign ${i + 1}`}
           aria-current={selected === i ? "true" : undefined}
           className="hero-campaign-dot"
-          onClick={() => { api?.plugins()?.autoplay?.stop(); api?.scrollTo(i); setPaused(true); }}
+          onClick={() => { api?.plugins()?.autoplay?.stop(); api?.scrollTo(i, reducedMotion); setPaused(true); }}
         ><span /></button>
       ))}
       {!reducedMotion && <button type="button" className="hero-campaign-pause" aria-label={paused ? "Play campaigns" : "Pause campaigns"} onClick={togglePlayback}>{paused ? "▶" : "Ⅱ"}</button>}
