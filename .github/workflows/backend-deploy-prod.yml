@@ -68,6 +68,8 @@ on:
       - 'backend/src/main/java/com/broandbro/qrapp/config/AsyncConfig.java'
       - 'backend/src/main/resources/db/migration/V172__menu_image_batch_queue.sql'
       - 'backend/src/test/java/com/broandbro/qrapp/service/MenuImageBatchPolicyTest.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/controller/GlobalExceptionHandler.java'
+      - 'backend/src/test/java/com/broandbro/qrapp/service/ai/MenuImageBatchDatabaseTest.java'
       - '.github/workflows/backend-deploy-prod.yml'
 
 permissions:
@@ -99,6 +101,19 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     environment: prod
+    services:
+      queue-postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: queue_test
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -108,11 +123,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
-      - name: Build JAR and run authentication and demo lifecycle tests
+      - name: Build JAR and run authentication, image queue and demo lifecycle tests
+        env:
+          MENU_IMAGE_BATCH_TEST_JDBC_URL: jdbc:postgresql://localhost:5432/postgres
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if gradle :backend:test --tests '*WhatsAppOtpServiceTest' --tests '*GoogleCustomerAuthServiceTest' --tests '*AppleCustomerAuthServiceTest' --tests '*PartnerLogoImageTest' --tests '*PartnerServiceTest' --tests '*SuperAdminLocationControllerTest' --tests '*LocationCodeServiceTest' --tests '*VendorResponseTest' --tests '*PartnerReferenceTest' --tests '*PartnerAccessServiceTest' --tests '*UserServiceLoginTest' --tests '*PartnerAnalyticsShareTest' --tests '*PartnerDemoConfigurationTest' --tests '*PartnerDemoAdminControllerTest' --tests '*MenuItemUpdateRegressionTest' --tests '*FoodImageV2Test' --tests '*CategoryGenerationRoutingTest' --tests '*CategoryImagePromptBuilderTest' --tests '*MenuImageBatchPolicyTest' :backend:bootJar --no-daemon 2>&1 | tee "$RUNNER_TEMP/backend-build.log"; then exit 0; fi
+            if gradle :backend:test --tests '*WhatsAppOtpServiceTest' --tests '*GoogleCustomerAuthServiceTest' --tests '*AppleCustomerAuthServiceTest' --tests '*PartnerLogoImageTest' --tests '*PartnerServiceTest' --tests '*SuperAdminLocationControllerTest' --tests '*LocationCodeServiceTest' --tests '*VendorResponseTest' --tests '*PartnerReferenceTest' --tests '*PartnerAccessServiceTest' --tests '*UserServiceLoginTest' --tests '*PartnerAnalyticsShareTest' --tests '*PartnerDemoConfigurationTest' --tests '*PartnerDemoAdminControllerTest' --tests '*MenuItemUpdateRegressionTest' --tests '*FoodImageV2Test' --tests '*CategoryGenerationRoutingTest' --tests '*CategoryImagePromptBuilderTest' --tests '*MenuImageBatchPolicyTest' --tests '*MenuImageBatchDatabaseTest' :backend:bootJar --no-daemon 2>&1 | tee "$RUNNER_TEMP/backend-build.log"; then exit 0; fi
             if ! grep -q "Received status code 429" "$RUNNER_TEMP/backend-build.log" || [[ "$attempt" == 3 ]]; then exit 1; fi
             echo "Maven rate limited; retrying without bypassing tests"
             sleep $((attempt * 30))

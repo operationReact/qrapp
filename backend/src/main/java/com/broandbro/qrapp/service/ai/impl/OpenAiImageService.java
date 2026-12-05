@@ -36,11 +36,16 @@ public class OpenAiImageService implements ImageGenerationService {
     private final WebClient webClient;
     private final OpenAiProperties props;
     private final FoodImagePromptBuilder promptBuilder;
-    private Instant nextImageRequest = Instant.EPOCH;
+    private volatile Instant nextImageRequest = Instant.EPOCH;
+    private final java.util.concurrent.atomic.AtomicBoolean imageRequestInFlight = new java.util.concurrent.atomic.AtomicBoolean();
     private void reserveImageRequest() {
+        if(!imageRequestInFlight.compareAndSet(false,true)) throw new ImageProviderThrottleException("Another image request is in progress",20,false,true);
         Instant now=Instant.now();
-        if(now.isBefore(nextImageRequest)) throw new ImageProviderThrottleException("Waiting for shared image API pacing", Math.max(1,Duration.between(now,nextImageRequest).toSeconds()+1),false,true);
-        nextImageRequest=now.plusSeconds(20);
+        if(now.isBefore(nextImageRequest)) {
+            imageRequestInFlight.set(false);
+            throw new ImageProviderThrottleException("Waiting for shared image API pacing", Math.max(1,Duration.between(now,nextImageRequest).toSeconds()+1),false,true);
+        }
+        nextImageRequest=now.plusSeconds(com.broandbro.qrapp.service.ai.MenuImageBatchService.MIN_INTERVAL_SECONDS);
     }
     private RuntimeException providerError(int status,String body,String retryAfter) {
         boolean operator=ImageProviderThrottleException.requiresOperator(status,body);
@@ -93,7 +98,7 @@ public class OpenAiImageService implements ImageGenerationService {
             maxAttempts = 1,
             backoff = @Backoff(delay = 2000, multiplier = 2.0, maxDelay = 30000)
     )
-    public synchronized byte[] generateImageFromPromptAndReference(String prompt, byte[] referenceBytes,
+    public byte[] generateImageFromPromptAndReference(String prompt, byte[] referenceBytes,
                                                        String referenceContentType, String size) {
         if (prompt == null || prompt.isBlank()) {
             throw new OpenAiImageGenerationException("Image prompt must not be blank");
@@ -122,7 +127,7 @@ public class OpenAiImageService implements ImageGenerationService {
                     .body(BodyInserters.fromMultipartData(multipart.build()))
                     .retrieve()
                     .onStatus(status -> status.isError(), clientResponse ->
-                            clientResponse.bodyToMono(String.class).map(body ->
+                            clientResponse.bodyToMono(String.class).defaultIfEmpty("").map(body ->
                                     providerError(clientResponse.statusCode().value(),body,clientResponse.headers().asHttpHeaders().getFirst("Retry-After"))))
                     .bodyToMono(OpenAiImageResponse.class)
                     .block(Duration.ofSeconds(props.getReadTimeoutSeconds()));
@@ -132,7 +137,7 @@ public class OpenAiImageService implements ImageGenerationService {
         } catch (Exception e) {
             throw new OpenAiImageGenerationException(
                     "Unexpected error calling OpenAI image edits: " + e.getMessage(), e);
-        }
+        } finally { imageRequestInFlight.set(false); }
     }
 
     @Override
@@ -140,7 +145,7 @@ public class OpenAiImageService implements ImageGenerationService {
         return true;
     }
 
-    private synchronized byte[] generateImageInternal(String prompt, String subject, String size) {
+    private byte[] generateImageInternal(String prompt, String subject, String size) {
         log.info("[OpenAI] Starting image generation for '{}' (category={}) | model={} | prompt={}",
                 subject, "custom", props.getImageModel(), prompt);
 
@@ -198,7 +203,7 @@ public class OpenAiImageService implements ImageGenerationService {
         } catch (Exception e) {
             log.error("[OpenAI] Unexpected error for '{}': {}", subject, e.getMessage(), e);
             throw new OpenAiImageGenerationException("Unexpected error calling OpenAI: " + e.getMessage(), e);
-        }
+        } finally { imageRequestInFlight.set(false); }
     }
 
     @Override

@@ -56,7 +56,7 @@ public class MenuImageBatchService {
         Map<String,Object> result=new LinkedHashMap<>();
         int eligible=jdbc.queryForObject("SELECT count(*) FROM menu_item m WHERE "+ELIGIBLE,Integer.class,locationId);
         int excluded=jdbc.queryForObject("SELECT count(*) FROM menu_item m WHERE m.location_id=? AND m.is_deleted=false AND (m.image_url IS NULL OR btrim(m.image_url)='') AND (m.product_id IS NOT NULL OR m.product_type<>'PREPARED_FOOD')",Integer.class,locationId);
-        result.put("eligible",eligible); result.put("excludedRetail",excluded);
+        result.put("locationId",locationId); result.put("eligible",eligible); result.put("excludedRetail",excluded);
         result.put("model",props.getImageModel());result.put("quality",props.getImageQuality());result.put("imageSize",props.getImageSize());
         result.put("unitOutputUsd",estimateUnit(props.getImageModel(),props.getImageQuality(),props.getImageSize()));
         result.put("minIntervalSeconds",MIN_INTERVAL_SECONDS);
@@ -77,7 +77,7 @@ public class MenuImageBatchService {
         tx.executeWithoutResult(status->{
             jdbc.queryForObject("SELECT id FROM locations WHERE id=? FOR UPDATE",Long.class,locationId);
             Integer active=jdbc.queryForObject("SELECT count(*) FROM menu_image_batch WHERE location_id=? AND state IN ('RUNNING','PAUSED')",Integer.class,locationId);
-            if(active>0)return;
+            if(active>0 || jdbc.queryForObject("SELECT count(*) FROM menu_image_batch_item i JOIN menu_image_batch b ON b.id=i.batch_id WHERE b.location_id=? AND i.state='RUNNING'",Integer.class,locationId)>0)return;
             List<Map<String,Object>> rows=jdbc.queryForList("SELECT m.id,m.name FROM menu_item m WHERE "+ELIGIBLE+" ORDER BY m.id LIMIT ?",locationId,Math.max(1,limit));
             if(rows.isEmpty())return;
             Long id=jdbc.queryForObject("INSERT INTO menu_image_batch(location_id,state,model,quality,image_size) VALUES (?,'RUNNING',?,?,?) RETURNING id",Long.class,locationId,props.getImageModel(),props.getImageQuality(),props.getImageSize());
@@ -148,8 +148,19 @@ public class MenuImageBatchService {
             });
             for(String name:List.of("menu","menuRecommended")){var cache=caches.getCache(name);if(cache!=null)cache.clear();}
         }catch(ImageProviderThrottleException ex){
-            if(ex.isOperatorAction()){pause(t,ex.getMessage());}
-            else if(!ex.isLocal()&&t.attempts()>=MAX_RATE_REJECTIONS){terminal(t,"FAILED","Rate limit retry budget reached; review before restarting",null);}
+            if(ex.isOperatorAction()){
+                tx.executeWithoutResult(status->{
+                    jdbc.update("UPDATE menu_image_batch_gate SET next_request_at=greatest(next_request_at,?) WHERE id=1",Timestamp.from(Instant.now().plusSeconds(Math.max(60,ex.getRetrySeconds()))));
+                    jdbc.update("UPDATE menu_image_batch SET state='PAUSED',reason=?,updated_at=now() WHERE state='RUNNING'",ex.getMessage());
+                    jdbc.update("UPDATE menu_image_batch_item SET state=CASE WHEN EXISTS(SELECT 1 FROM menu_image_batch b WHERE b.id=batch_id AND b.state='CANCELLED') THEN 'CANCELLED' ELSE 'WAITING' END,message=?,updated_at=now() WHERE id=? AND state='RUNNING'",ex.getMessage(),t.id());
+                });
+            }
+            else if(!ex.isLocal()&&t.attempts()>=MAX_RATE_REJECTIONS){
+                tx.executeWithoutResult(status->{
+                    jdbc.update("UPDATE menu_image_batch_gate SET next_request_at=greatest(next_request_at,?) WHERE id=1",Timestamp.from(Instant.now().plusSeconds(backoffSeconds(t.attempts(),ex.getRetrySeconds()))));
+                    terminalInTransaction(t,"FAILED","Rate limit retry budget reached; review before restarting",null);
+                });
+            }
             else{
                 long delay=backoffSeconds(t.attempts(),ex.getRetrySeconds());
                 tx.executeWithoutResult(status->{

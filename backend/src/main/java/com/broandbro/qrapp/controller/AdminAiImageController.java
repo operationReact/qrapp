@@ -52,7 +52,7 @@ public class AdminAiImageController {
         locationAccessService.requireLocationAccess(user,locationId);
     }
     private void requireNotQueued(Long locationId,Long id){
-        if(imageBatches.hasActiveItem(locationId,id))throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Item is already in an image generation batch. Pause or cancel the batch before manual generation.");
+        if(imageBatches.hasActiveItem(locationId,id))throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Item is already in an image generation batch. Cancel pending batch work before manual AI generation.");
     }
     @GetMapping("/image-batch")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')")
