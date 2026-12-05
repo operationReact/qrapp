@@ -70,7 +70,7 @@ export function SectionHeader({ eyebrow, title, action, to }) {
 
 export function PanelHeader({ children, action, to }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3 sm:px-5">
+    <div className="adp-panel-header flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3 sm:px-5">
       <h2 className="text-[15px] font-bold tracking-tight text-zinc-950">{children}</h2>
       {action && to && (
         <Link
@@ -101,10 +101,12 @@ export function LoadingRows({ count = 3 }) {
 
 export function EmptyState({ icon: Icon = CheckCircle2, title, description, compact = false }) {
   return (
-    <div className={cn("flex flex-col items-center justify-center px-4 text-center", compact ? "min-h-[150px] py-5" : "min-h-32 py-7")}>
-      {createElement(Icon, { size: 20, className: "mb-2 text-zinc-300", "aria-hidden": true })}
-      <p className="text-sm font-semibold text-zinc-700">{title}</p>
-      {description && <p className="mt-1 max-w-xs text-xs text-zinc-400">{description}</p>}
+    <div className={cn("flex flex-col items-center justify-center px-4 text-center", compact ? "adp-empty-compact" : "min-h-32 py-7")}>
+      {createElement(Icon, { size: 20, className: "adp-empty-icon text-zinc-400", "aria-hidden": true })}
+      <div className="min-w-0">
+        <p className="text-sm font-semibold text-zinc-700">{title}</p>
+        {description && <p className="mt-1 text-xs text-zinc-500">{description}</p>}
+      </div>
     </div>
   );
 }
