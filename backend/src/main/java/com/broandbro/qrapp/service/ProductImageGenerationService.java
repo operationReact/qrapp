@@ -73,8 +73,8 @@ public class ProductImageGenerationService {
             session.setSourceKey(sourceStored.key());
             sessionRepository.save(session);
 
-            byte[] generatedBytes = imageGenerationService.generateImageFromPromptAndReference(
-                    prompt, sourceData.bytes, sourceData.contentType, openAiProperties.getImageSize());
+            byte[] generatedBytes = com.broandbro.qrapp.cost.ImageSpendContext.with(null,"SHARED_PRODUCT",productId,null,()->imageGenerationService.generateImageFromPromptAndReference(
+                    prompt, sourceData.bytes, sourceData.contentType, openAiProperties.getImageSize()));
             ImageData generatedData = validateGenerated(generatedBytes);
             ImageStorageService.StoredImage generatedStored = imageStorageService.uploadImageWithKey(
                     generatedData.bytes, "products/ai-generated/" + productId + "/" + session.getId(),

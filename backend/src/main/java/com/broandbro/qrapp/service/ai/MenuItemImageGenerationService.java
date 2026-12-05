@@ -122,8 +122,8 @@ public class MenuItemImageGenerationService {
         try {
             log.info("[ImgGen] Calling AI provider '{}' for menuItemId={}", imageGenerationService.getProviderName(), menuItemId);
 
-            byte[] imageBytes = imageGenerationService.generateFoodImage(
-                    menuItem.getName(), categoryName, menuItem.getIsVeg(), menuItem.getDescription());
+            byte[] imageBytes = com.broandbro.qrapp.cost.ImageSpendContext.with(menuItem.getLocation().getId(),"MENU_DIRECT",menuItemId,null,()->imageGenerationService.generateFoodImage(
+                    menuItem.getName(), categoryName, menuItem.getIsVeg(), menuItem.getDescription()));
 
             log.info("[ImgGen] AI image received ({} KB). Uploading to storage...", imageBytes.length / 1024);
 
@@ -204,8 +204,8 @@ public class MenuItemImageGenerationService {
         List<CompletableFuture<String>> futures = IntStream.range(0, cappedCount)
                 .mapToObj(i -> CompletableFuture.supplyAsync(() -> {
                     log.info("[ImgGen] ▶ Starting parallel option {}/{} for menuItemId={}", i + 1, cappedCount, menuItemId);
-                    byte[] imageBytes = imageGenerationService.generateFoodImage(
-                            itemName, categoryName, isVeg, description, additionalPrompt);
+                    byte[] imageBytes = com.broandbro.qrapp.cost.ImageSpendContext.with(locationId,"MENU_PREVIEW",menuItemId,null,()->imageGenerationService.generateFoodImage(
+                            itemName, categoryName, isVeg, description, additionalPrompt));
                     String url = uploadValidatedImage(imageBytes, menuItemId, locationId);
                     log.info("[ImgGen] ✔ Completed option {}/{} for menuItemId={} url={}", i + 1, cappedCount, menuItemId, url);
                     return url;

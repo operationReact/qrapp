@@ -34,7 +34,7 @@ class MenuImageBatchDatabaseTest {
   db.execute("CREATE TABLE locations(id BIGINT PRIMARY KEY)");
   db.execute("CREATE TABLE category(id BIGINT PRIMARY KEY,name TEXT)");
   db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY,location_id BIGINT,category_id BIGINT,name TEXT,description TEXT,is_veg BOOLEAN,is_deleted BOOLEAN DEFAULT FALSE,product_id BIGINT,product_type TEXT DEFAULT 'PREPARED_FOOD',image_url TEXT,image_generation_status TEXT,ai_generated_image BOOLEAN,image_generation_error TEXT,image_prompt TEXT,image_prompt_hash TEXT,image_generation_requested_at TIMESTAMPTZ,image_generation_completed_at TIMESTAMPTZ,updated_at TIMESTAMPTZ)");
-  new ResourceDatabasePopulator(new ClassPathResource("db/migration/V172__menu_image_batch_queue.sql")).execute(ds);
+  new ResourceDatabasePopulator(new ClassPathResource("db/migration/V172__menu_image_batch_queue.sql"),new ClassPathResource("db/migration/V173__image_spend_ledger.sql")).execute(ds);
   db.execute("INSERT INTO locations VALUES (1),(2)");
   db.execute("INSERT INTO menu_item(id,location_id,name,is_veg) VALUES (1,1,'Dosa',true),(2,1,'Idli',true),(3,2,'Juice',true),(4,1,'Existing photo',true),(5,1,'Packaged',true)");
   db.execute("UPDATE menu_item SET image_url='original' WHERE id=4");
