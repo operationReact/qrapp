@@ -5,11 +5,6 @@ import { menuOptions, categoriesOptions } from "@/query/options/menu";
 import Navbar from "../components/shared/Navbar";
 import CategoryTabs from "../components/CategoryTabs";
 import MenuItemCard from "../components/MenuItemCard";
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-} from "@/components/ui/carousel";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useAuth } from "@/context/AuthContext";
 import MobileMenu from "../components/shared/MobileMenu";
@@ -303,38 +298,13 @@ function MenuPage() {
                 )}
               </div>
 
-              {items.length === 1 ? (
-                <div className="customer-menu-single md:hidden"><MenuItemCard item={items[0]} compact horizontal /></div>
-              ) : items.length === 2 ? (
-                <div className="customer-home-pair md:hidden">{items.map(item => <MenuItemCard key={item.id} item={item} compact />)}</div>
-              ) : (
-                <div className="customer-menu-rail md:hidden" role="region" aria-label={`${catName} products`} tabIndex={0}>
-                  {items.map((item) => (
-                    <div key={item.id} className="customer-menu-slide">
-                      <MenuItemCard item={item} compact />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="customer-menu-tablet hidden grid-cols-2 gap-3 md:grid lg:hidden">
+              <div className="customer-menu-rail" role="region" aria-label={`${catName} products`} tabIndex={0}>
                 {items.map((item) => (
-                  <MenuItemCard key={item.id} item={item} />
+                  <div key={item.id} className="customer-menu-slide">
+                    <MenuItemCard item={item} compact />
+                  </div>
                 ))}
               </div>
-
-              <Carousel opts={{ dragFree: true }} className="customer-menu-desktop hidden lg:block">
-                <CarouselContent className="-ml-2 pr-3">
-                  {items.map((item) => (
-                    <CarouselItem
-                      key={item.id}
-                      className="pl-2 basis-1/3 sm:basis-1/4 md:basis-1/5 lg:basis-1/6"
-                    >
-                      <MenuItemCard item={item} />
-                    </CarouselItem>
-                  ))}
-                </CarouselContent>
-              </Carousel>
             </section>
           ))}
         </div>
