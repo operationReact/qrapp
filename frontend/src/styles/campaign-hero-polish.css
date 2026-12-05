@@ -1,0 +1,64 @@
+/* Shared hero presentation: content stays admin-driven; no fabricated offer text.
+ * Non-hero placements and empty fallback canvases are deliberately unaffected. */
+.campaign-placement-hero[data-has-copy="true"] {
+  isolation:isolate;
+  background:#392326;
+}
+.campaign-placement-hero[data-has-copy="true"] .campaign-scrim {
+  background:linear-gradient(90deg,rgba(22,11,15,.84) 0%,rgba(22,11,15,.53) 35%,rgba(22,11,15,.06) 84%),
+    linear-gradient(180deg,rgba(22,11,15,.48),transparent 38%,rgba(22,11,15,.18)) !important;
+  pointer-events:none;
+}
+.campaign-placement-hero[data-has-copy="true"] .campaign-title {
+  letter-spacing:-.035em;
+  line-height:1.04;
+  text-wrap:balance;
+  overflow-wrap:anywhere;
+  text-shadow:0 2px 18px #0005;
+}
+.campaign-placement-hero[data-has-copy="true"] .campaign-badge {
+  background:#fff3e7;
+  color:#7c2433;
+  border:1px solid #fff6;
+  box-shadow:none;
+  border-radius:999px;
+  letter-spacing:.065em;
+}
+.campaign-placement-hero[data-has-copy="true"] .campaign-cta {
+  background:#fff;
+  color:#9c1931;
+  border:1px solid #fff;
+  box-shadow:0 4px 18px #0002;
+  font-weight:700;
+}
+.campaign-placement-hero[data-has-copy="true"] .campaign-cta:hover {background:#fff0e7;color:#86142b;}
+.campaign-placement-hero[data-has-copy="true"] .campaign-subtitle {text-wrap:pretty;overflow-wrap:anywhere;}
+/* Preserve admin NONE and all existing presets; a single restrained artwork
+ * accent adds depth to animated campaigns, with no motion on inactive slides. */
+.campaign-placement-hero[data-has-copy="true"][data-campaign-active="true"]:not([data-animation="NONE"])::after {
+  content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
+  background:radial-gradient(ellipse at 85% 48%,rgba(255,226,180,.22),transparent 55%);
+  animation:bb-campaign-light 1.15s ease-out both;
+}
+@keyframes bb-campaign-light {
+  from {opacity:0;transform:scale(.97);}
+  to {opacity:1;transform:scale(1);}
+}
+@media (max-width:639px) {
+ .campaign-placement-hero[data-has-copy="true"] .campaign-scrim {
+   background:linear-gradient(0deg,rgba(22,11,15,.86) 0%,rgba(22,11,15,.39) 50%,rgba(22,11,15,.52) 100%) !important;
+ }
+}
+.hero-campaign-navigation {pointer-events:none;}
+.hero-campaign-dot,.hero-campaign-pause {
+  pointer-events:auto; display:grid;place-items:center;min-width:24px;height:24px;
+  border:0; background:transparent;color:white;cursor:pointer;
+}
+.hero-campaign-dot span {width:7px;height:4px;border-radius:99px;background:#ffffff80;transition:width .2s,background .2s;}
+.hero-campaign-dot[aria-current="true"] span {width:22px;background:white;}
+.hero-campaign-pause {background:#0005;border-radius:50%;font-size:11px;line-height:1;}
+.hero-campaign-dot:focus-visible,.hero-campaign-pause:focus-visible {outline:2px solid white;outline-offset:1px;}
+@media (prefers-reduced-motion:reduce) {
+ .campaign-placement-hero[data-has-copy="true"]::after {animation:none!important;}
+ .hero-campaign-dot span {transition:none;}
+}
