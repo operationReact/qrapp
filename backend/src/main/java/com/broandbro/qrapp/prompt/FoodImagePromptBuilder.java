@@ -45,7 +45,9 @@ public class FoodImagePromptBuilder {
     // -------------------------------------------------------------------------
 
     private static final List<DishProfile> DISH_PROFILES = List.of(
-        new DishProfile(Set.of("combo", "thali", "meal"), "show the named components together in their actual stated portions, distinguish each component"),
+        new DishProfile(Set.of("combo", "thali"), "show the named components together in their actual stated portions, distinguish each component"),
+        new DishProfile(Set.of("puri bhaji", "poori bhaji"), "authentic puffed golden puri with the named bhaji, visibly airy crisp surface and realistic curry texture"),
+        new DishProfile(Set.of("peanut butter toast"), "golden toasted bread with the named peanut butter spread, visible toasted crumb and creamy spread texture"),
         new DishProfile(Set.of("milkshake", "milk shake", "shake", "smoothie"), "smooth creamy drink in a clear glass, natural colour of the named flavour, chilled appearance"),
         new DishProfile(Set.of("juice", "lemon soda", "butter milk", "buttermilk", "coconut water"), "refreshing drink in a clear glass, accurate natural colour and translucency, subtle condensation if chilled"),
         new DishProfile(Set.of("sandwich"), "toasted or soft bread as specified, actual filling visible at the cut edge"),
@@ -63,7 +65,8 @@ public class FoodImagePromptBuilder {
         new DishProfile(Set.of("brownie", "chocolava", "choco lava"), "rich chocolate texture, preserve the named serving and toppings"),
         new DishProfile(Set.of("bun", "puff", "donut", "doughnut", "biscuit", "cookie", "cake", "dil kish", "dil pasand"), "recognisable bakery item with realistic crumb or flaky texture"),
         new DishProfile(Set.of("coffee", "latte", "cappuccino", "espresso", "tea", "chai"), "recognisable drink in a cup or glass, natural beverage colour"),
-        new DishProfile(Set.of("oat", "oats", "oatmeal", "porridge"), "realistic creamy oats with only the stated toppings"),
+        new DishProfile(Set.of("oat", "oats", "oatmeal", "porridge"), "realistic creamy oats in a bowl, visible cooked oat texture with only the stated toppings"),
+        new DishProfile(Set.of("meal"), "show the named components together in their actual stated portions, distinguish each component"),
         new DishProfile(Set.of("fruit bowl", "yogurt", "sprouts", "sweet corn", "salad"), "fresh natural ingredients and realistic portion, appetising colour without extra ingredients"),
         new DishProfile(Set.of("burger", "pizza", "roll", "wrap"), "recognisable shape and actual named filling or toppings"),
         new DishProfile(Set.of("curry", "gravy", "paneer", "chicken", "fish", "prawn"), "authentic preparation and texture of the named dish"),
@@ -106,28 +109,59 @@ public class FoodImagePromptBuilder {
         String categoryLower = category.toLowerCase(Locale.ROOT);
         boolean packaged = categoryLower.contains("packaged") || categoryLower.contains("mrp")
                 || categoryLower.contains("retail") || nameLower.matches(".*\\b(oreo|coca-cola|coca cola|pepsi|sprite|fanta)\\b.*");
-        StringBuilder prompt = new StringBuilder("Bro & Bro food photography V2. ");
+        StringBuilder prompt = new StringBuilder("Bro & Bro food photography V3 — mobile menu composition. ");
         prompt.append("Subject: ").append(menuItemName.trim()).append(". ");
         if (!category.isBlank()) prompt.append("Menu category: ").append(category).append(". ");
         if (!details.isBlank()) prompt.append("Actual item description (preserve quantities, ingredients and exclusions): ").append(details).append(". ");
         if (packaged) {
-            prompt.append("Single packaged product of the named brand, flavour and stated size, front-facing studio composition. ")
+            prompt.append("Single packaged product of the named brand, flavour and stated size, front-facing studio composition. Keep the complete package upright and centered, with its edges and label unobstructed. Never depict it as a plated dish or unwrapped serving. ")
                     .append("Do not invent barcodes, pricing, regulatory marks or package details. Treat as illustrative until the admin verifies it against the real package. ");
         } else {
             String appearance = resolveDishAppearance(nameLower);
+            String composition = resolveComposition(nameLower, categoryLower);
+            prompt.append("Camera and composition: ").append(composition).append(". ");
             if (!appearance.isBlank()) prompt.append("Visual cue, only when consistent with the item description: ").append(appearance).append(". ");
             String style = buildCuisineStyle(category);
             if (!style.isBlank()) prompt.append("Presentation context: ").append(style).append(". ");
             if (Boolean.TRUE.equals(isVeg)) prompt.append("Vegetarian ingredients only; no meat, fish or eggs; do not add vegetables as decoration. ");
-            prompt.append("Show the actual menu portion, not an oversized serving. Do not add unlisted sides, ingredients, toppings or garnish. ");
+            prompt.append("Show the actual menu portion, not an oversized serving. Do not add unlisted sides, ingredients, toppings or garnish. ")
+                    .append("If the description is absent or incomplete, depict only the clearly named food and its inherent preparation; never guess separate combo components, counts, flavours or optional extras. ");
         }
         if (!hint.isBlank()) prompt.append("Admin styling preference, only if consistent with the actual item and bright photography: ").append(hint).append(". ");
-        prompt.append("Premium realistic food-commerce photography. Bright soft natural daylight, warm ivory or light neutral background, ")
-                .append("gentle shadows, fresh appetising natural colours, crisp realistic textures, balanced contrast. ")
-                .append("Simple authentic cafe tableware where applicable, one clear subject, centered square composition with safe crop margins. ")
-                .append("Avoid dim or dark backgrounds, heavy shadows, grey colour grading, excessive saturation, plastic shine, ")
-                .append("unrealistic portions, decorative clutter, hands, watermarks and promotional text. ");
+        prompt.append("Premium realistic food-commerce photography for a compact mobile menu card. Square source image displayed in a landscape 1.45:1 thumbnail. ")
+                .append("Keep the entire edible serving, every important component and any glass or package rim within the central 64 percent of image height and central 88 percent of width, centered vertically and horizontally; outer margins are expendable background. ")
+                .append("Fill that safe area generously without oversized portions; no awkward cropping, cut-off glasses, clipped food or excessive empty space. ")
+                .append("Bright soft natural daylight from one side, gentle directional shadows, natural white balance, crisp food texture and realistic colour contrast. ")
+                .append("Use subtle warm ivory, clean off-white or pale neutral stone surfaces, with simple matte cafe tableware where applicable. Avoid an overall beige colour cast; preserve the food's true colours, even naturally neutral dishes. ")
+                .append("Freshly prepared appearance appropriate to the dish, sharp focus across the main serving, no fake steam, decorative ingredients or artificial gloss. ")
+                .append("Avoid dim or dark backgrounds, heavy shadows, grey colour grading, excessive saturation, plastic shine, unrealistic portions, decorative clutter, hands, watermarks and promotional text. ");
         return prompt.toString();
+    }
+
+    private boolean matchesAny(String text, String... terms) {
+        for (String term : terms) {
+            if (Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(term) + "(?![\\p{L}\\p{N}])").matcher(text).find()) return true;
+        }
+        return false;
+    }
+
+    private String resolveComposition(String name, String category) {
+        // Specific dish identity takes precedence over broad category names.
+        if (matchesAny(name, "smoothie", "milkshake", "milk shake", "shake", "juice", "coffee", "tea", "chai", "buttermilk", "butter milk", "lemon soda", "lassi", "coconut water"))
+            return "eye-level or slightly elevated front three-quarter view, complete upright glass or cup from rim to base, realistic beverage texture and highlights, no extra fruit, ice or garnish unless specified";
+        if (matchesAny(name, "combo", "thali") || matchesAny(name, "puri bhaji", "poori bhaji"))
+            return "elevated 60-degree three-quarter or overhead view with all specified components clearly separated and visible, compact balanced plate arrangement, no invented accompaniments";
+        if (matchesAny(name, "toast", "sandwich", "burger", "wrap", "roll"))
+            return "low 35-to-45-degree three-quarter view to reveal bread texture and named spread or filling, entire serving visible, no extra sides";
+        if (matchesAny(name, "oat", "oats", "oatmeal", "porridge", "salad", "fruit bowl", "rice", "biryani", "maggi", "noodles", "pasta", "soup", "curry"))
+            return "elevated 45-to-60-degree view, visible food surface and bowl contents, realistic texture, entire portion within the crop-safe area";
+        if (matchesAny(name, "puri", "poori", "dosa", "idli", "chapathi", "chapati", "roti", "naan", "paratha", "samosa", "pakora", "pakoda", "fries", "puff", "kebab", "tikka"))
+            return "three-quarter view with distinct shapes and authentic freshly cooked texture, keep every named piece visible, no extra dip or sides";
+        if (matchesAny(category, "beverages", "drinks", "juices", "milk shakes"))
+            return "slightly elevated front three-quarter view, complete serving vessel visible, authentic liquid colour and texture";
+        if (matchesAny(category, "lunch", "combos", "meals"))
+            return "elevated three-quarter view, compact balanced arrangement of only the specified serving components";
+        return "natural three-quarter view suited to the food, clear silhouette, realistic textures and centered full serving";
     }
 
     private String cleanContext(String value, int limit) {

@@ -18,7 +18,10 @@ public class ProductAiImageProperties {
             Create a single front-facing package product image for product name "{{productName}}", brand "{{brand}}", variant "{{variant}}".
             Use the supplied reference image as the identity source. Produce a realistic studio render with even lighting,
             accurate package proportions and legible packaging. Show exactly one product, centered, isolated with no extra
-            products and no distracting background. Preserve the package design where possible. Return a transparent PNG
-            when supported. Do not invent prices, barcodes, logos, regulatory marks, or additional text.
+            products and no distracting background. Preserve the reference package design, colours, branding, size and
+            variant; do not reconstruct unreadable details. Keep the entire package inside the central 64 percent of
+            image height and central 88 percent of width for a square image displayed in a 1.45:1 landscape menu card.
+            Keep the front label unobstructed, upright and sharp, with realistic reflections and neutral background.
+            Return a transparent PNG when supported. Do not invent prices, barcodes, logos, regulatory marks, or additional text.
             """;
 }
