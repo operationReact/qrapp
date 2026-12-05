@@ -14,3 +14,23 @@ test("image import only allows public HTTPS addresses",()=>{
  assert.equal(parseMrpPhotoUrl("https://images.example.com/photo.png").hostname,"images.example.com");
  for(const v of ["http://example.com/x","https://user:pass@example.com/x","https://127.0.0.1/x","https://localhost/x","https://test.internal/x","https://example.com:8080/x"]) assert.throws(()=>parseMrpPhotoUrl(v));
 });
+
+test("inventory settings use narrow payloads and never resend pricing",()=>{
+ assert.match(route,/updateCatalogLocationSettings\(id, locationId, payload\)/);
+ assert.match(route,/payload: \{ visible: !assignment.visible \}/);
+ assert.match(route,/payload: \{ lowStockThreshold: Number\(/);
+ assert.doesNotMatch(route,/error\?\.response\?\.data\?\.message/);
+ assert.match(route,/role="switch" aria-checked/);
+});
+test("inventory actions are progressive and product edits do not overwrite stock",()=>{
+ for(const key of ["count","alert","history","ADD_STOCK","REDUCE_STOCK"])assert.ok(route.includes('inventoryAction==="'+key+'"'),key);
+ assert.match(route,/availableQuantity: _availableQuantity/);
+ assert.match(route,/visible: editingProduct.assignment.visible/);
+ assert.match(route,/getCatalogHistory\(product.id,locationId\)/);
+});
+test("image studio reveals preview only after generation and retains explicit approval",()=>{
+ assert.match(route,/generating\|\|regenerating\|\|session\?\.generatedUrl\|\|session\?\.error/);
+ assert.match(route,/capture="environment"/);
+ assert.match(route,/Approve & publish/);
+ assert.match(route,/Nothing is published until approval/);
+});
