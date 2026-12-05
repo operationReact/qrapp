@@ -50,3 +50,26 @@ test("canSelectAllLocations is false for admin / manager / kitchen staff / custo
   assert.equal(canSelectAllLocations(asUser([ROLE.CUSTOMER])), false);
   assert.equal(canSelectAllLocations(null), false);
 });
+
+import { workspaceHome, restoredWorkspaceRedirect } from "./roles.js";
+test("restored partner session on app launch reaches partner workspace",()=>{
+ for(const role of [ROLE.PARTNER_ADMIN,ROLE.PARTNER_USER]){
+   const user={token:"test-token",role};
+   assert.equal(workspaceHome(user),"/partner");
+   for(const path of ["/","/home","/cart","/profile","/orders","/login","/vendor"])assert.equal(restoredWorkspaceRedirect(user,true,path),"/partner");
+   for(const path of ["/partner","/partner/","/partner/performance","/change-password"])assert.equal(restoredWorkspaceRedirect(user,true,path),null);
+ }
+});
+test("vendor restoration is isolated and customer/admin behavior is preserved",()=>{
+ const vendor={token:"test",info:{roles:["ROLE_VENDOR"]}};
+ assert.equal(restoredWorkspaceRedirect(vendor,true,"/"),"/vendor");
+ assert.equal(restoredWorkspaceRedirect(vendor,true,"/vendor/profile"),null);
+ assert.equal(restoredWorkspaceRedirect({token:"test",role:ROLE.SUPER_ADMIN},true,"/home"),"/admin");
+ assert.equal(restoredWorkspaceRedirect({token:"test",role:ROLE.CUSTOMER},true,"/"),null);
+ assert.equal(restoredWorkspaceRedirect({token:"test",role:ROLE.CUSTOMER},true,"/cart"),null);
+});
+test("routing waits for validated authentication and never trusts a missing token",()=>{
+ assert.equal(restoredWorkspaceRedirect({token:"test",role:ROLE.PARTNER_ADMIN},false,"/"),null);
+ assert.equal(restoredWorkspaceRedirect({role:ROLE.PARTNER_ADMIN},true,"/"),null);
+ assert.equal(restoredWorkspaceRedirect(null,true,"/"),null);
+});

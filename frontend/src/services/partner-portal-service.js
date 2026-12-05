@@ -15,6 +15,7 @@ export const getPartnerPortal = () => apiClient.get("/api/v1/partner/me").then((
     },
   };
 });
+export const getPartnerDemoAvailability = () => apiClient.get("/api/v1/partner/demo/availability").then(r => r.data);
 export const getPartnerDashboard = () => apiClient.get("/api/v1/partner/dashboard").then((response) => response.data);
 export const getPartnerPortalLocation = (id) => apiClient.get(`/api/v1/partner/locations/${id}`).then((response) => response.data);
 export const getPartnerLocationUsers = (id) => apiClient.get(`/api/v1/partner/locations/${id}/users`).then((response) => response.data);

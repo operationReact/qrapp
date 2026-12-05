@@ -42,10 +42,7 @@ public class PartnerService {
     }
 
     public PartnerResponse create(CreatePartnerRequest request, String actor) {
-        String code = clean(request.getPartnerCode()).toUpperCase();
-        if (partnerRepository.existsByPartnerCodeIgnoreCase(code)) {
-            throw new DataIntegrityViolationException("partner_code_taken");
-        }
+        String code = generatePartnerCode(request.getDisplayName());
         Partner partner = new Partner();
         copy(partner, request);
         partner.setPartnerCode(code);
@@ -56,10 +53,8 @@ public class PartnerService {
 
     public PartnerResponse update(Long id, UpdatePartnerRequest request, String actor) {
         Partner partner = findPartner(id);
-        String code = clean(request.getPartnerCode()).toUpperCase();
-        if (partnerRepository.existsByPartnerCodeIgnoreCaseAndIdNot(code, id)) {
-            throw new DataIntegrityViolationException("partner_code_taken");
-        }
+        // Existing identifiers are immutable, even when a partner is renamed.
+        String code = partner.getPartnerCode();
         String existingAccountNumber = partner.getAccountNumber();
         copy(partner, request);
         if (clean(request.getAccountNumber()) == null) {
@@ -68,6 +63,22 @@ public class PartnerService {
         partner.setPartnerCode(code);
         partner.setUpdatedBy(actor);
         return PartnerResponse.from(partnerRepository.save(partner));
+    }
+
+    private String generatePartnerCode(String displayName) {
+        String prefix = java.text.Normalizer.normalize(displayName == null ? "" : displayName,
+                java.text.Normalizer.Form.NFKD).toUpperCase(java.util.Locale.ROOT)
+                .replaceAll("[^A-Z0-9]", "");
+        if (prefix.isEmpty()) prefix = "PARTNER";
+        prefix = prefix.substring(0, Math.min(12, prefix.length()));
+        // Random 80-bit suffix avoids sequential-code races; the database also enforces uniqueness.
+        for (int attempt = 0; attempt < 5; attempt++) {
+            String suffix = java.util.UUID.randomUUID().toString().replace("-", "")
+                    .substring(0, 20).toUpperCase(java.util.Locale.ROOT);
+            String code = prefix + "-" + suffix;
+            if (!partnerRepository.existsByPartnerCodeIgnoreCase(code)) return code;
+        }
+        throw new DataIntegrityViolationException("partner_code_taken");
     }
 
     public PartnerResponse setStatus(Long id, PartnerStatus status, String actor) {

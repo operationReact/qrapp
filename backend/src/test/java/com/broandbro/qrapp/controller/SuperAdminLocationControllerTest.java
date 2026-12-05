@@ -54,12 +54,13 @@ class SuperAdminLocationControllerTest {
                 User.builder().phone("user").role(UserRole.SUPER_ADMIN).build()));
         when(userRepository.findAllByLocationId(3L)).thenReturn(List.of(
                 User.builder().id(2L).phone("9876543210").name("Location User")
-                        .role(UserRole.MANAGER).build()));
+                        .role(UserRole.MANAGER).active(false).build()));
 
         mockMvc.perform(get("/api/admin/users").param("locationId", "3"))
                 .andExpect(status().isOk())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
-                        .jsonPath("$[0].name").value("Location User"));
+                        .jsonPath("$[0].name").value("Location User"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].active").value(false));
 
         verify(userRepository).findAllByLocationId(3L);
         verify(userRepository, never()).findAll();
@@ -204,4 +205,17 @@ class SuperAdminLocationControllerTest {
                         .jsonPath("$.roles[2]").value("KITCHEN_STAFF"));
     }
 
+    @Test
+    @WithMockUser(roles = "SUPER_ADMIN")
+    void globalSuperAdminLocationGrantsCannotBeEdited() throws Exception {
+        User actor = User.builder().id(1L).phone("user").role(UserRole.SUPER_ADMIN).build();
+        User target = User.builder().id(2L).phone("target").role(UserRole.SUPER_ADMIN).build();
+        when(userService.findByPhone("user")).thenReturn(Optional.of(actor));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(target));
+        mockMvc.perform(put("/api/admin/users/2/locations/3")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"active\":true,\"role\":\"ADMIN\"}"))
+                .andExpect(status().isConflict());
+        mockMvc.perform(delete("/api/admin/users/2/locations/3")).andExpect(status().isConflict());
+        verifyNoInteractions(accessRepository);
+    }
 }

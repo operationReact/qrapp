@@ -1,0 +1,41 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {rememberGoogleLink,getPendingGoogleLink,clearPendingGoogleLink,confirmSocialLocation} from "./pendingGoogleLink.js";
+test("pending provider ticket is not a full session and can be cleared",()=>{
+ rememberGoogleLink({ticket:"test-ticket",provider:"Apple",name:"Test"});
+ assert.equal(getPendingGoogleLink().provider,"Apple");
+ assert.equal(getPendingGoogleLink().token,undefined);
+ clearPendingGoogleLink();
+ assert.equal(getPendingGoogleLink(),null);
+});
+test("expired provider tickets require a fresh sign-in",()=>{
+ const original=Date.now;
+ try {Date.now=()=>1000;rememberGoogleLink({ticket:"test-ticket"});Date.now=()=>3601001;assert.equal(getPendingGoogleLink(),null);}
+ finally{Date.now=original;clearPendingGoogleLink();}
+});
+test("new social identity goes to menu unless already at checkout",()=>{
+ const login=readFileSync(new URL("../routes/(auth)/login.jsx",import.meta.url),"utf8");
+ assert.match(login,/from === "\/cart" \? "\/register" : "\/"/);
+ const cart=readFileSync(new URL("../routes/cart.jsx",import.meta.url),"utf8");
+ assert.match(cart,/getPendingGoogleLink\(\) \? "\/register" : "\/login"/);
+ assert.match(cart,/Verify & continue/);
+});
+
+test("social identity has a separate state and records food court confirmation",()=>{
+ rememberGoogleLink({ticket:"test-ticket",provider:"Google",name:"Test"});
+ try {assert.equal(getPendingGoogleLink().locationConfirmed,false);confirmSocialLocation();assert.equal(getPendingGoogleLink().locationConfirmed,true);assert.equal(getPendingGoogleLink().token,undefined);}
+ finally {clearPendingGoogleLink();}
+});
+test("social account UI avoids login loops, and homepage has no confirmation banner",()=>{
+ const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
+ assert.match(read("../context/AuthContext.jsx"),/useSyncExternalStore\(subscribePendingGoogleLink/);
+ assert.match(read("../components/shared/MobileMenu.jsx"),/socialIdentity \? \(/);
+ assert.match(read("../components/shared/Navbar.jsx"),/!user && !socialIdentity/);
+ assert.match(read("../routes/profile.jsx"),/if \(socialIdentity\) return/);
+ assert.match(read("../routes/index.jsx"),/!user\?\.token && !socialIdentity/);
+ assert.match(read("../components/home/GuestOrderNotice.jsx"),/if \(social\) return null/);
+ assert.match(read("../components/home/SocialLocationDialog.jsx"),/confirmSocialLocation\(\)/);
+ assert.match(read("../components/home/SocialLocationDialog.jsx"),/navigator\.geolocation\.getCurrentPosition/);
+ assert.match(read("../styles/auth-login.css"),/background:#fb2c37/);
+});

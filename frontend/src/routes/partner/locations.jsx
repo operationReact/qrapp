@@ -1,12 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { usePartner } from "@/context/PartnerContext";
 import { MapPin } from "lucide-react";
 import { getPartnerPortal } from "@/services/partner-portal-service";
 import { PartnerEmptyState, PartnerLocationCard, SectionHeader } from "@/routes/partner";
 
 export const Route = createFileRoute("/partner/locations")({ component: Locations });
 function Locations() {
-  const query = useQuery({ queryKey: ["partner-portal-me"], queryFn: getPartnerPortal, retry: false });
+  const query = usePartner();
   if (query.isLoading) return <div className="partner-page-skeleton"><div /><div /></div>;
   if (query.isError) return <p className="partner-inline-error">Locations are temporarily unavailable.</p>;
   const locations = query.data?.locations || [];

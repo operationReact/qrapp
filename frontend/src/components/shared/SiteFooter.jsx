@@ -100,6 +100,7 @@ function MobileFooterAccordion({ section, isOpen, onToggle, index }) {
       </button>
       <div
         id={contentId}
+        inert={!isOpen ? true : undefined}
         className={`grid transition-[grid-template-rows] duration-200 ease-out ${
           isOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
         }`}
@@ -132,7 +133,7 @@ function MobileSiteFooter() {
       className="border-t border-border/70 bg-card/95 pb-[calc(var(--app-mobile-menu-height)+var(--app-safe-bottom)+1rem)] backdrop-blur supports-[backdrop-filter]:bg-card/85"
     >
       <div className="w-full px-5 py-5">
-        <section aria-labelledby="mobile-footer-brand" className="space-y-2.5">
+        <section aria-labelledby="mobile-footer-brand" className="space-y-2.5 loc-footer-brand">
           <div className="flex items-center gap-3">
             <img
               src="/bro-logo.png"
@@ -146,10 +147,10 @@ function MobileSiteFooter() {
               >
                 BRO &amp; BRO
               </h2>
-              <p className="text-xs text-muted-foreground">Food Court</p>
+              <p className="text-xs text-muted-foreground loc-footer-brand-sub">Food Court</p>
             </div>
           </div>
-          <p className="max-w-[320px] text-[12px] leading-[18px] text-muted-foreground">
+          <p className="max-w-[320px] text-[12px] leading-[18px] text-muted-foreground loc-footer-description">
             {companyProfile.businessDescription}
           </p>
         </section>
@@ -342,10 +343,10 @@ function DesktopSiteFooter() {
 export default function SiteFooter() {
   return (
     <>
-      <div className="md:hidden">
+      <div className="md:hidden loc-landing-footer-mobile">
         <MobileSiteFooter />
       </div>
-      <div className="hidden md:block">
+      <div className="hidden md:block loc-landing-footer-desktop">
         <DesktopSiteFooter />
       </div>
     </>

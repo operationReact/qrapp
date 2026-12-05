@@ -1,93 +1,33 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, ChevronDown, MapPin } from "lucide-react";
-import { useMemo, useState } from "react";
+import { CalendarDays } from "lucide-react";
 import { usePartner } from "@/context/PartnerContext";
 import { getPartnerAnalyticsOverview } from "@/services/partner-portal-service";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  PartnerComparisonIndicator,
-  PartnerLocationPerformance,
-  PartnerOrderStatusChart,
-  PartnerPeakHours,
-  PartnerSalesKpiGrid,
-  PartnerSalesTrendChart,
-  PartnerTopItems,
-  PartnerVendorPerformance,
-} from "@/components/partner/PartnerAnalyticsComponents";
-
-export const Route = createFileRoute("/partner/performance")({ component: PartnerPerformance });
-
-function businessToday() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
-}
-function shiftDate(date, days) {
-  const value = new Date(`${date}T12:00:00Z`);
-  value.setUTCDate(value.getUTCDate() + days);
-  return value.toISOString().slice(0, 10);
-}
-const presets = [
-  ["today", "Today", 0],
-  ["yesterday", "Yesterday", -1],
-  ["last7", "Last 7 days", -6],
-  ["last30", "Last 30 days", -29],
-];
-
-function PartnerFilterDropdown({ icon, value, options, onChange, label }) {
-  const Icon = icon;
-  const selectedOption = options.find(([optionValue]) => optionValue === value);
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button type="button" className="partner-analytics-filter" aria-label={label}>
-          <Icon className="size-4 shrink-0" />
-          <span>{selectedOption?.[1] || label}</span>
-          <ChevronDown className="size-3 shrink-0" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-[min(20rem,calc(100vw-1rem))]">
-        {options.map(([optionValue, optionLabel]) => (
-          <DropdownMenuItem
-            key={optionValue}
-            onClick={() => onChange(optionValue)}
-            className="min-w-0"
-          >
-            <span className="min-w-0 truncate">{optionLabel}</span>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function PartnerPerformance() {
-  const { selectedLocationId, locations } = usePartner();
-  const today = businessToday();
-  const [preset, setPreset] = useState("last7");
-  const [custom, setCustom] = useState({ startDate: shiftDate(today, -6), endDate: today });
-  const [location, setLocation] = useState(selectedLocationId || "");
-  const range = useMemo(() => {
-    const selected = presets.find(([key]) => key === preset);
-    if (!selected) return custom;
-    const end = preset === "yesterday" ? shiftDate(today, -1) : today;
-    return { startDate: shiftDate(end, selected[2]), endDate: end };
-  }, [custom, preset, today]);
-  const query = useQuery({
-    queryKey: ["partner-analytics", location || null, range.startDate, range.endDate],
-    queryFn: () => getPartnerAnalyticsOverview({ locationId: location || undefined, ...range }),
-    retry: false,
-  });
-  const selectPreset = (value) => {
-    setPreset(value);
-    if (value === "custom") setCustom(range);
-  };
-  return <section className="partner-analytics-page">
-    <div className="partner-analytics-heading"><div><p className="partner-eyebrow">Performance</p><h1>Sales & business analytics</h1><p>Understand how your accessible locations are performing.</p></div><div className="partner-analytics-filters"><PartnerFilterDropdown icon={MapPin} label="Location" value={location} options={[["", "All accessible locations"], ...locations.map((item) => [String(item.locationId), item.locationName])]} onChange={setLocation} /><PartnerFilterDropdown icon={CalendarDays} label="Date range" value={preset} options={[...presets, ["custom", "Custom range"]]} onChange={selectPreset} />{preset === "custom" && <div className="partner-custom-dates"><input type="date" value={custom.startDate} max={custom.endDate} onChange={(event) => setCustom({ ...custom, startDate: event.target.value })} /><span>to</span><input type="date" value={custom.endDate} min={custom.startDate} max={today} onChange={(event) => setCustom({ ...custom, endDate: event.target.value })} /></div>}</div></div>
-    {query.isLoading ? <div className="partner-analytics-loading-grid"><div /><div /><div /><div /></div> : query.isError ? <div className="partner-inline-error">Analytics are temporarily unavailable. Please retry.</div> : <><PartnerSalesKpiGrid summary={query.data?.summary} /><div className="partner-analytics-comparison"><PartnerComparisonIndicator label="sales vs previous period" value={query.data?.comparison?.salesChangePercent} /><PartnerComparisonIndicator label="orders vs previous period" value={query.data?.comparison?.ordersChangePercent} /><PartnerComparisonIndicator label="AOV vs previous period" value={query.data?.comparison?.aovChangePercent} /></div><div className="partner-analytics-main-grid"><PartnerSalesTrendChart trend={query.data?.trend} /><PartnerOrderStatusChart statuses={query.data?.orderStatus} /></div><div className="partner-analytics-main-grid"><PartnerLocationPerformance locations={query.data?.locations} /><PartnerPeakHours hourlyDistribution={query.data?.hourlyDistribution} /></div><div className="partner-analytics-main-grid"><PartnerTopItems items={query.data?.topItems} /><PartnerVendorPerformance vendors={query.data?.vendors} /></div></>}
-  </section>;
+import { InsightFilter } from "@/components/partner/PartnerInsightsComponents";
+import { SectionTabs, Disclosure } from "@/components/partner/PartnerCompactNavigation";
+import { PartnerComparisonIndicator, PartnerLocationPerformance, PartnerOrderStatusChart, PartnerPeakHours, PartnerSalesTrendChart, PartnerTopItems, PartnerVendorPerformance } from "@/components/partner/PartnerAnalyticsComponents";
+import { businessToday, resolveRange, REPORT_PRESETS, validateRange, formatRangeLabel } from "@/lib/partnerReports";
+import { money,count,percent,revenueBridge,signedMoney,hourlyBuckets,peakHour,hourLabel,orderMix,strongestDay,dateLabel } from "@/lib/partnerExecutive";
+const sections=[["sales","Sales"],["orders","Orders"],["menu","Menu"],["vendors","Vendors"],["locations","Locations"]];
+export const Route=createFileRoute("/partner/performance")({validateSearch:search=>({section:sections.some(([id])=>id===search.section)?search.section:"sales"}),component:PartnerPerformance});
+function PartnerPerformance(){
+ const {analyticsLocationId,analyticsPreset,setAnalyticsPreset,analyticsCustom,setAnalyticsCustom}=usePartner();
+ const today=businessToday(), range=resolveRange(analyticsPreset,today,analyticsCustom||resolveRange("last7",today));
+ const error=validateRange(range,today);
+ const {section}=Route.useSearch(),navigate=Route.useNavigate();
+ const query=useQuery({queryKey:["bb-bi-current",analyticsLocationId||undefined,range.startDate,range.endDate],queryFn:()=>getPartnerAnalyticsOverview({...range,locationId:analyticsLocationId||undefined}),enabled:!error,retry:false});
+ const d=query.data,s=d?.summary,cmp=d?.comparison,bridge=revenueBridge(cmp),peak=peakHour(hourlyBuckets(d?.hourlyDistribution)),mix=orderMix(d?.orderStatus),best=strongestDay(d?.trend);
+ const selectPreset=value=>{if(value==="custom")setAnalyticsCustom(range);setAnalyticsPreset(value)};
+ return <section className="partner-analytics-page bb-compact-page"><div className="bb-mobile-title"><div><h1>Business</h1><p>{formatRangeLabel(range)}</p></div><InsightFilter icon={CalendarDays} label="Date range" value={analyticsPreset} options={REPORT_PRESETS} onChange={selectPreset}/></div>
+ {analyticsPreset==="custom"&&<div className="partner-custom-dates"><input aria-label="Start date" type="date" value={range.startDate} max={range.endDate} onChange={e=>setAnalyticsCustom({...range,startDate:e.target.value})}/><span>to</span><input aria-label="End date" type="date" value={range.endDate} min={range.startDate} max={today} onChange={e=>setAnalyticsCustom({...range,endDate:e.target.value})}/></div>}
+ <nav className="bb-business-switch" aria-label="Business destinations"><Link to="/partner/performance" search={{section:"sales"}} className="is-active">Performance</Link><Link to="/partner/insights" search={{section:"adoption"}} className="">Employees</Link><Link to="/partner/reports" className="">Reports</Link></nav><SectionTabs options={sections} value={section} onChange={section=>navigate({search:{section},replace:true})} label="Analytics topics"/>
+ {error?<p role="alert">{error}</p>:query.isLoading?<p>Loading analytics…</p>:query.isError?<p role="alert">Analytics unavailable. <button onClick={()=>query.refetch()}>Retry</button></p>:<>
+ {section==="sales"&&<><section className="bb-topic-panel"><span>Gross sales</span><h2>{money(s?.grossSales)}</h2><PartnerComparisonIndicator label="vs prior period" value={cmp?.salesChangePercent}/>{bridge&&<div className="bb-topic-matrix"><div>Previous period <b>{money(bridge.previousSales)}</b></div><div>Revenue difference <b>{signedMoney(bridge.delta)}</b></div><div>Order volume effect <b>{signedMoney(bridge.volume)}</b></div><div>Average spend effect <b>{signedMoney(bridge.spend)}</b></div></div>}<div className="bb-topic-matrix"><div>Average order value <b>{Number(s?.orders)>0?money(s.averageOrderValue):"—"}</b></div>{best&&<div>Best day <b>{dateLabel(best.date)} · {money(best.sales)}</b></div>}</div><small>Revenue effects are arithmetic contributions, not proof of underlying causes.</small></section><Disclosure title="Daily revenue chart"><PartnerSalesTrendChart trend={d?.trend}/></Disclosure></>}
+ {section==="orders"&&<><section className="bb-topic-panel"><span>Recorded orders</span><h2>{count(mix.total)}</h2><div className="bb-topic-matrix">{mix.rows.map(r=><div key={r.status}><span>{r.status.replaceAll("_"," ").toLowerCase()}</span><b>{count(r.orders)} · {percent(r.share)}</b></div>)}<div>Peak hour (IST) <b>{peak?hourLabel(peak.hour)+" · "+count(peak.orders):"—"}</b></div></div></section><Disclosure title="Hourly demand chart"><PartnerPeakHours hourlyDistribution={d?.hourlyDistribution}/></Disclosure></>}
+ {section==="menu"&&<><PartnerTopItems items={d?.topItems?.slice(0,5)}/>{d?.topItems?.length>5&&<Disclosure title="Remaining ranked items"><PartnerTopItems items={d.topItems.slice(5)}/></Disclosure>}</>}
+ {section==="vendors"&&<><p className="bb-topic-note">Vendor order counts may overlap when one customer order contains items from multiple vendors.</p><PartnerVendorPerformance vendors={d?.vendors?.slice(0,5)}/>{d?.vendors?.length>5&&<Disclosure title="More vendors"><PartnerVendorPerformance vendors={d.vendors.slice(5)}/></Disclosure>}</>}
+ {section==="locations"&&<PartnerLocationPerformance locations={d?.locations}/>}
+ <Disclosure title="Operational tools"><div className="bb-business-tools"><Link to="/partner/orders">Order records</Link><Link to="/partner/menu">Menu catalogue</Link><Link to="/partner/feedback">Feedback</Link></div></Disclosure>
+ </>}
+ </section>;
 }

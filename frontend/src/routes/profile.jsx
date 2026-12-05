@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Navbar from "@/components/shared/Navbar";
+import SocialAccount from "@/components/SocialAccount";
+import MobileMenu from "@/components/shared/MobileMenu";
 import { updateCurrentUser, deleteCurrentUser } from "@/services/auth-service";
 import { getAccountDeletionErrorMessage } from "@/lib/accountDeletion";
 import { currentUserOptions } from "@/query/options/auth";
@@ -29,6 +31,11 @@ export const Route = createFileRoute("/profile")({
 });
 
 function ProfilePage() {
+  const { socialIdentity } = useAuth();
+  if (socialIdentity) return <div className="page-shell bg-page pb-mobile-nav"><Navbar/><MobileMenu/><main className="mx-auto w-full max-w-lg py-5"><h1 className="px-4 pb-3 text-xl font-bold">My Account</h1><SocialAccount/></main></div>;
+  return <VerifiedProfilePage/>;
+}
+function VerifiedProfilePage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user, setUser } = useAuth();

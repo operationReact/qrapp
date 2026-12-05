@@ -24,17 +24,20 @@ import {
   useComboboxAnchor,
 } from "@/components/ui/combobox";
 import { useAuth } from "@/context/AuthContext";
+import { useLocation as useFoodCourt } from "@/context/LocationContext";
 import { extractApiError } from "@/lib/apiError";
 import { getSafeRedirect } from "@/lib/safeRedirect";
 import { SPECIAL_DAY_TYPES } from "@/content/specialDayOptions";
 import { RegistrationPurposeControl } from "@/components/registration-purpose-control";
 import { getPendingGoogleLink, clearPendingGoogleLink } from "@/lib/pendingGoogleLink";
+import "@/styles/google-workplace-onboarding.css";
 import { normalizeIndianMobileInput, validateLocationCompanySelection, validateCustomerDetails } from "@/lib/authRegistrationFlow";
 
 export const Route = createFileRoute("/(auth)/register")({
   component: function Register() {
     const navigate = useNavigate();
     const { setUser } = useAuth();
+    const { activeLocationId, setActiveLocation } = useFoodCourt();
     const search = useSearch({ strict: false });
     const location = useLocation();
     const from = getSafeRedirect(location.state?.from);
@@ -53,7 +56,7 @@ export const Route = createFileRoute("/(auth)/register")({
     const [specialDayCustomLabel, setSpecialDayCustomLabel] = useState("");
     const [password, setPassword] = useState("");
     const [defaultLocationId, setDefaultLocationId] = useState(() =>
-      search?.location ? String(search.location) : "",
+      search?.location ? String(search.location) : String(activeLocationId ?? ""),
     );
     const [customerCompanyId, setCustomerCompanyId] = useState("");
     const [termsAccepted, setTermsAccepted] = useState(false);
@@ -62,6 +65,7 @@ export const Route = createFileRoute("/(auth)/register")({
     const locationComboboxAnchor = useComboboxAnchor();
     const occasionComboboxAnchor = useComboboxAnchor();
     const [error, setError] = useState(null);
+    const [phoneTaken, setPhoneTaken] = useState(false);
     const locationsQuery = useQuery({
       queryKey: ["locations", "registration-selectable"],
       queryFn: async () => {
@@ -99,12 +103,19 @@ export const Route = createFileRoute("/(auth)/register")({
         navigate({ to: "/register", search: { verify: true }, state: from ? { from } : undefined });
       },
       onError: (err) => {
-        const code = err?.response?.data;
-        const message = code === "invalid_phone_number"
-          ? "Enter a valid WhatsApp Number."
-          : code === "phone_taken"
-            ? "This WhatsApp Number is already registered."
-            : extractApiError(err, "Failed to send WhatsApp OTP");
+        const code = err?.response?.data?.message ?? err?.response?.data;
+        const messages = {
+          invalid_phone_number: "Enter a valid WhatsApp number.",
+          phone_taken: "This number already has an account. Verify it to link your social sign-in.",
+          google_link_expired: "Your sign-in has expired. Sign in again to continue. Your cart is saved.",
+          apple_link_expired: "Your sign-in has expired. Sign in again to continue. Your cart is saved.",
+          too_many_requests: "Too many verification attempts. Please try again later.",
+          resend_cooldown: "Please wait before requesting another code.",
+          customer_company_required: "Choose your company.",
+          "OTP delivery unavailable": "WhatsApp verification is temporarily unavailable. Your cart is saved. Try again."
+        };
+        const message = messages[code] || extractApiError(err, "Unable to send verification code. Please try again.");
+        setPhoneTaken(code === "phone_taken");
         setError(message);
       },
     });
@@ -128,6 +139,7 @@ export const Route = createFileRoute("/(auth)/register")({
       const selected = locationsQuery.data?.find((item) => String(item.id) === String(defaultLocationId));
       if (selected) {
         localStorage.setItem("active-location", JSON.stringify({ ...selected, selectedByUser: true }));
+        setActiveLocation(selected);
       }
       if (from) window.location.assign(from);
       else navigate({ to: "/" });
@@ -152,6 +164,7 @@ export const Route = createFileRoute("/(auth)/register")({
     const handleGenerateOTP = (e) => {
       e.preventDefault();
       setError(null);
+      setPhoneTaken(false);
       if (!termsAccepted) {
         setError("Please accept the Terms & Conditions and Privacy Policy to create your account.");
         return;
@@ -176,23 +189,72 @@ export const Route = createFileRoute("/(auth)/register")({
       (company) => String(company.id) === customerCompanyId,
     )?.name || "";
 
+    if (googleLink) return (
+      <main className="mx-auto w-full max-w-lg min-w-0 px-4 py-5 sm:py-10">
+        <Link to={from || "/"} className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-[#c51e30]"><CaretLeftIcon/> Back {from === "/cart" ? "to checkout" : "to menu"}</Link>
+        <section className="space-y-4 rounded-2xl border border-[#e6dfda] bg-card p-4 sm:p-6">
+          <div className="flex items-center gap-3"><img src="/bro-logo.png" alt="Bro & Bro" className="h-9 w-10 object-contain"/><div><h1 className="text-xl font-bold">Complete your profile</h1><p className="text-sm text-muted-foreground">One-time setup for your first order.</p></div></div>
+          {!linkWarning && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{googleLink.provider || "Google"} account confirmed</p>}
+          {error && <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}
+            {phoneTaken && <div className="mt-2"><Link to="/login" state={{ from: from || "/cart", socialLinkPhone: phone }} className="font-semibold underline">Verify existing account</Link></div>}
+            {/expired/i.test(error) && <div className="mt-2"><Link to="/login" state={{from: from || "/cart"}} onClick={clearPendingGoogleLink} className="font-semibold underline">Sign in again</Link></div>}
+          </div>}
+          {linkWarning && <div role="alert" className="rounded-lg bg-amber-50 p-3 text-sm">Your mobile is verified, but social account linking failed. <button type="button" className="underline" onClick={()=>handleOTPVerified(linkWarning)}>Continue with mobile</button></div>}
+          <form onSubmit={handleGenerateOTP} className="space-y-4">
+            <div className="space-y-1.5"><label htmlFor="social-location" className="text-sm font-semibold">Default food court</label>
+            <select id="social-location" value={defaultLocationId} onChange={e=>{setDefaultLocationId(e.target.value);setCustomerCompanyId("");setError(null);}} required className="h-11 w-full rounded-lg border bg-background px-3 text-sm" disabled={locationsQuery.isLoading || (from === "/cart" && !!activeLocationId)}>
+              <option value="">Choose a food court</option>{(locationsQuery.data || []).map(l=><option key={l.id} value={String(l.id)}>{l.name || l.title}</option>)}
+            </select>
+            {locationsQuery.isError && <button type="button" onClick={()=>locationsQuery.refetch()} className="text-sm text-[#c51e30] underline">Locations unavailable. Retry</button>}</div>
+            <div className="space-y-1.5"><label htmlFor="social-company" className="text-sm font-semibold">Company</label>
+            <select id="social-company" value={customerCompanyId} onChange={e=>{setCustomerCompanyId(e.target.value);setError(null);}} required disabled={!defaultLocationId || companiesQuery.isLoading || companiesQuery.isError} className="h-11 w-full rounded-lg border bg-background px-3 text-sm">
+              <option value="">{companiesQuery.isLoading ? "Loading companies…" : "Choose your company"}</option>{(companiesQuery.data || []).map(c=><option key={c.id} value={String(c.id)}>{c.name}</option>)}
+            </select>
+            {companiesQuery.isError && <button type="button" onClick={()=>companiesQuery.refetch()} className="text-sm text-[#c51e30] underline">Companies unavailable. Retry</button>}
+            {companiesQuery.isSuccess && !companiesQuery.data.length && <p className="text-sm text-muted-foreground">No companies are configured for this food court. Contact the food court team.</p>}</div>
+            <div className="space-y-1.5"><label htmlFor="social-name" className="text-sm font-semibold">Full name</label><Input id="social-name" value={name} onChange={e=>setName(e.target.value)} autoComplete="name" maxLength={120} required className="h-11"/></div>
+            <div className="space-y-1.5"><label htmlFor="social-mobile" className="text-sm font-semibold">WhatsApp number</label><PhoneInput icon={WhatsappLogoIcon} id="social-mobile" value={phone} onChange={e=>{setPhone(normalizeIndianMobileInput(e.target.value));setError(null);setPhoneTaken(false);}} type="tel" inputMode="numeric" autoComplete="tel-national" required placeholder="10-digit number" className="h-11"/><p className="text-xs text-muted-foreground">We'll send a one-time verification code.</p></div>
+            <div className="flex items-start gap-2"><Checkbox id="social-terms" checked={termsAccepted} onCheckedChange={v=>setTermsAccepted(v===true)}/><label htmlFor="social-terms" className="text-sm">I agree to the <a href="/terms-and-conditions" target="_blank" rel="noreferrer" className="underline">Terms &amp; Conditions</a> and <a href="/privacy-policy" target="_blank" rel="noreferrer" className="underline">Privacy Policy</a>.</label></div>
+            <Button type="submit" disabled={otpMutation.isPending || !!linkWarning || !termsAccepted || !name.trim() || !/^[6-9]\d{9}$/.test(phone) || !defaultLocationId || !customerCompanyId || !companiesQuery.isSuccess} className="h-11 w-full rounded-lg bg-[#fb2c37] text-white">{otpMutation.isPending ? "Sending code…" : "Verify & continue"}</Button>
+            <p className="text-center text-xs text-muted-foreground">Your cart stays saved. No password required.</p>
+          </form>
+        </section>
+        <OTPVerifyDialog open={"verify" in search && !!phone} onOpenChange={next=>{if(!next)navigate({to:"/register",search:{},state:from?{from}:undefined});}} phone={phone} contactLabel="WhatsApp number" onVerified={handleOTPVerified} verifyOtp={args=>verifyRegistrationOTP({...args,googleLinkTicket:googleLink.ticket})} onResend={handleResendOTP}/>
+      </main>
+    );
+
     return (
-      <div className="auth-register-page flex w-full min-w-0 flex-1 items-center justify-center overflow-x-hidden py-6 sm:px-4">
-        <div className="w-full min-w-0 max-w-md">
+      <div className={`auth-register-page flex w-full min-w-0 flex-1 items-center justify-center overflow-x-hidden py-6 sm:px-4 ${googleLink ? "google-workplace-page google-workplace-page--signup" : ""}`}>
+        {googleLink && registrationStep === "location" && (
+          <aside className="google-workplace-aside" aria-label="Google account onboarding">
+            <span className="google-workplace-aside-kicker">YOUR WORKPLACE, READY TO ORDER</span>
+            <h2>Almost ready to order.</h2>
+            <p>Choose your workplace, then verify your WhatsApp number once. We’ll create your Bro & Bro account and take you straight to the menu.</p>
+            <div className="google-workplace-aside-steps">
+              <span><i>1</i> Choose your food court</span>
+              <span><i>2</i> Select your company</span>
+              <span><i>3</i> Verify your number once</span>
+            </div>
+          </aside>
+        )}
+        <div className={`w-full min-w-0 ${googleLink ? "google-workplace-layout google-workplace-card-wrap" : "max-w-md"}`}>
+          
           <div className="auth-register-topbar">
             <img src="/bro-logo.png" alt="Bro & Bro" className="auth-register-logo" />
-            <Link className={buttonVariants({ size: "sm", variant: "ghost" })} to="/" title="Back to locations">
-              <CaretLeftIcon weight="bold" />
-              <span>Back</span>
-            </Link>
+            {!googleLink && (
+              <Link className={buttonVariants({ size: "sm", variant: "ghost" })} to="/" title="Back to locations">
+                <CaretLeftIcon weight="bold" />
+                <span>Back</span>
+              </Link>
+            )}
           </div>
           <div className="auth-register-panel">
             <div className="auth-register-heading">
-              <span className="auth-register-eyebrow">JOIN BRO & BRO</span>
-              <h1 ref={headingRef} tabIndex={-1}>{registrationStep === "location" ? "Find your food court" : "Create your account"}</h1>
+              <span className="auth-register-eyebrow">{googleLink && registrationStep === "location" ? "BRO & BRO FOOD COURT" : "JOIN BRO & BRO"}</span>
+              <h1 ref={headingRef} tabIndex={-1}>{registrationStep === "location" ? (googleLink ? "Choose your workplace" : "Find your food court") : "Create your account"}</h1>
               <p>{registrationStep === "location"
-                ? "Select your location and company for the right menu and offers."
-                : "Almost there! Verify your mobile number to get started."}</p>
+                ? (googleLink ? "Choose your food court and company. Then verify your WhatsApp number once." : "Select your location and company for the right menu and offers.")
+                : googleLink ? "Add your WhatsApp number and verify it once to finish creating your account." : "Almost there! Verify your mobile number to get started."}</p>
               <div className="auth-step-label" aria-live="polite"><span>Step {registrationStep === "location" ? 1 : 2} of 2</span><span>{registrationStep === "location" ? "Food court & company" : "Your details"}</span></div>
               <div className="auth-register-progress" aria-hidden="true">
                 <span className="is-active" />
@@ -201,11 +263,20 @@ export const Route = createFileRoute("/(auth)/register")({
             </div>
             {error && (
               <div role="alert" className="mb-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-                {error}
+                <span>{error}</span>
+                {phoneTaken && googleLink && (
+                  <Link
+                    to="/login"
+                    state={{ ...(from ? { from } : {}), socialLinkPhone: phone }}
+                    className="mt-2 block font-semibold underline"
+                  >
+                    Sign in to link your {googleLink.provider ?? "Google"} account
+                  </Link>
+                )}
               </div>
             )}
             {linkWarning && <div role="alert" className="auth-login-error">Your account is verified but your social account could not be linked. <button type="button" className="auth-inline-retry" onClick={() => handleOTPVerified(linkWarning)}>Continue with mobile</button></div>}
-            {googleLink && !linkWarning && <p role="status" className="auth-google-link-notice">Your {googleLink.provider ?? "Google"} account will be connected after WhatsApp verification.</p>}
+            {googleLink && !linkWarning && <p role="status" className="auth-google-link-notice">Google account confirmed.</p>}
             {registrationStep === "location" && (
               <div className="auth-register-location-step">
                 <Field>
@@ -250,12 +321,12 @@ export const Route = createFileRoute("/(auth)/register")({
                         />
                       </RegistrationPurposeControl>
                     </div>
-                    <ComboboxContent anchor={locationComboboxAnchor}>
+                    <ComboboxContent className="auth-register-dropdown" anchor={locationComboboxAnchor} className="google-workplace-options">
                       <ComboboxEmpty>No matching locations.</ComboboxEmpty>
                       <ComboboxList>
                         {locationsQuery.data.map((location) => {
                           const label = location.name || location.title || `Location ${location.id}`;
-                          return <ComboboxItem key={location.id} value={label}>{label}</ComboboxItem>;
+                          return <ComboboxItem key={location.id} value={label} className="google-workplace-option">{label}</ComboboxItem>;
                         })}
                       </ComboboxList>
                     </ComboboxContent>
@@ -266,7 +337,7 @@ export const Route = createFileRoute("/(auth)/register")({
             <Field>
               <FieldLabel>  Company <span className="text-red-600">*</span></FieldLabel>
               <FieldContent>
-                {!defaultLocationId && <p className="rounded-xl border border-muted px-3 py-3 text-sm text-muted-foreground">Select a Location first.</p>}
+                {!defaultLocationId && <><div className="google-workplace-disabled" aria-disabled="true">Choose your company <span aria-hidden="true">⌄</span></div><p className="google-workplace-hint">Choose a location first.</p></>}
                 {defaultLocationId && companiesQuery.isLoading && <div className="min-h-12 animate-pulse rounded-xl border bg-muted" aria-label="Loading customer companies" />}
                 {defaultLocationId && companiesQuery.isError && (
                   <p className="auth-form-error" role="alert" aria-live="polite">
@@ -295,11 +366,11 @@ export const Route = createFileRoute("/(auth)/register")({
                         />
                       </RegistrationPurposeControl>
                     </div>
-                    <ComboboxContent anchor={companyComboboxAnchor}>
+                    <ComboboxContent className="auth-register-dropdown" anchor={companyComboboxAnchor} className="google-workplace-options">
                       <ComboboxEmpty>No matching Customer Companies.</ComboboxEmpty>
                       <ComboboxList>
                         {companiesQuery.data.map((company) => (
-                          <ComboboxItem key={company.id} value={company.name}>
+                          <ComboboxItem key={company.id} value={company.name} className="google-workplace-option">
                             {company.name}
                           </ComboboxItem>
                         ))}
@@ -309,10 +380,10 @@ export const Route = createFileRoute("/(auth)/register")({
                 )}
               </FieldContent>
             </Field>
-                <Button type="button" className="auth-primary-action auth-register-continue"
+                <Button type="button" className="auth-primary-action auth-register-continue google-workplace-continue"
                   onClick={handleContinue}
-                  disabled={locationsQuery.isLoading || companiesQuery.isLoading}>
-                  Continue
+                  disabled={locationsQuery.isLoading || companiesQuery.isLoading || !defaultLocationId || !customerCompanyId}>
+                  <span>Continue</span><span className="google-workplace-continue-arrow" aria-hidden="true">→</span>
                 </Button>
                 <p className="auth-register-footnote">Already have an account?{" "}
                   <Link to="/login" state={from ? { from } : undefined}>Sign in</Link>
@@ -349,12 +420,48 @@ export const Route = createFileRoute("/(auth)/register")({
                   </RegistrationPurposeControl>
                 </FieldContent>
               </Field>
+              <Field>
+                <FieldLabel htmlFor="registration-mobile">WhatsApp number <span className="text-red-600">*</span></FieldLabel>
+                <FieldContent>
+                  <PhoneInput
+                    icon={WhatsappLogoIcon}
+                    value={phone}
+                    onChange={(e) => setPhone(normalizeIndianMobileInput(e.target.value))}
+                    id="registration-mobile"
+                    type="tel"
+                    inputMode="numeric"
+                    autoComplete="tel-national"
+                    required
+                    placeholder="Enter mobile number"
+                    aria-label="WhatsApp Number"
+                    className="h-10"
+                  />
+                  <p className="auth-field-hint">We will send a 6-digit code to verify your number.</p>
+                </FieldContent>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="registration-password">Password {googleLink ? "(optional)" : <span className="text-red-600">*</span>}</FieldLabel>
+                <FieldContent>
+                  <RegistrationPurposeControl type="password" label="Password">
+                    <PasswordInput
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="h-10 [&>input]:!pl-10"
+                      id="registration-password"
+                      placeholder="Create your password"
+                      autoComplete="new-password"
+                      required={!googleLink}
+                    />
+                  </RegistrationPurposeControl>
+                  <p className="auth-field-hint">{googleLink ? "Optional when using social sign-in. Use at least 8 characters if you set one." : "Use at least 8 characters. No required symbols or numbers."}</p>
+                </FieldContent>
+              </Field>
               <button type="button" className="auth-celebration-toggle"
-                aria-expanded={showCelebrations} onClick={() => setShowCelebrations((open) => !open)}>
+                aria-expanded={showCelebrations} aria-controls="registration-celebration-fields" onClick={() => setShowCelebrations((open) => !open)}>
                 <span><strong>Celebrate with Bro & Bro</strong><small>Birthday and special-day offers (optional)</small></span>
                 <span aria-hidden="true">{showCelebrations ? "−" : "+"}</span>
               </button>
-              {showCelebrations && <div className="auth-celebration-fields">
+              {showCelebrations && <div id="registration-celebration-fields" className="auth-celebration-fields">
                 <Field>
                 <FieldLabel>Birth Date</FieldLabel>
                 <p className="-mt-1 mb-2 text-xs leading-relaxed text-muted-foreground">
@@ -405,7 +512,7 @@ export const Route = createFileRoute("/(auth)/register")({
                           />
                         </RegistrationPurposeControl>
                       </div>
-                      <ComboboxContent anchor={occasionComboboxAnchor}>
+                      <ComboboxContent className="auth-register-dropdown" anchor={occasionComboboxAnchor}>
                         <ComboboxEmpty>No matching occasions.</ComboboxEmpty>
                         <ComboboxList>
                           {SPECIAL_DAY_TYPES.map((type) => (
@@ -430,42 +537,7 @@ export const Route = createFileRoute("/(auth)/register")({
                 </FieldContent>
               </Field>
               </div>}
-              <Field>
-                <FieldLabel htmlFor="registration-mobile">WhatsApp number <span className="text-red-600">*</span></FieldLabel>
-                <FieldContent>
-                  <PhoneInput
-                    icon={WhatsappLogoIcon}
-                    value={phone}
-                    onChange={(e) => setPhone(normalizeIndianMobileInput(e.target.value))}
-                    id="registration-mobile"
-                    type="tel"
-                    inputMode="numeric"
-                    autoComplete="tel-national"
-                    required
-                    placeholder="Enter your WhatsApp number"
-                    aria-label="WhatsApp Number"
-                    className="h-10"
-                  />
-                  <p className="auth-field-hint">We will send a 6-digit code to verify your number.</p>
-                </FieldContent>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="registration-password">Password {googleLink ? "(optional)" : <span className="text-red-600">*</span>}</FieldLabel>
-                <FieldContent>
-                  <RegistrationPurposeControl type="password" label="Password">
-                    <PasswordInput
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="h-10 [&>input]:!pl-10"
-                      id="registration-password"
-                      autoComplete="new-password"
-                      required={!googleLink}
-                    />
-                  </RegistrationPurposeControl>
-                  <p className="auth-field-hint">{googleLink ? "Optional when using social sign-in. Use at least 8 characters if you set one." : "Use at least 8 characters. No required symbols or numbers."}</p>
-                </FieldContent>
-              </Field>
-              <div className="flex mt-5 flex-col gap-2">
+              <div className="flex mt-1 flex-col gap-2">
                 <div className="flex items-start gap-3 rounded-xl border border-muted bg-muted/20 p-3 text-sm">
                   <Checkbox
                     id="terms-accepted"

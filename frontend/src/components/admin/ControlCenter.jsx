@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { toast } from "sonner";
-import { Bell, Building2, Check, ChevronDown, Eye, EyeOff, Filter, IndianRupee, KeyRound, MapPin, Menu, MoreHorizontal, MoreVertical, Plus, Search, ShieldCheck, UserRound, Wallet } from "lucide-react";
+import { ArrowRight, Bell, Building2, CalendarDays, Check, ChevronDown, Eye, EyeOff, FileText, Filter, Handshake, Heart, IndianRupee, KeyRound, MapPin, Menu, MoreHorizontal, MoreVertical, Plus, Search, ShieldCheck, Truck, UserRound, Users, Wallet } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +15,7 @@ import { useAdminDashboard } from "@/context/AdminDashboardContext";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { hasRole, ROLE } from "@/lib/roles";
 import { useAuth } from "@/context/AuthContext";
-import { INDIA_STATES_AND_UTS, isLocationCodeFormat, locationCodePreview } from "@/lib/indiaStates";
+import { INDIA_STATES_AND_UTS } from "@/lib/indiaStates";
 import { paymentConfigOptions } from "@/query/options/orders";
 import { adminWalletMinTopUpOptions } from "@/query/options/wallet";
 import { adminSetPaymentMethod, getAdminSettings } from "@/services/order-service";
@@ -24,7 +24,8 @@ import { partyOrdersOptions } from "@/query/options/party-orders";
 import { adminHallOfHappinessOptions } from "@/query/options/admin-hall-of-happiness";
 import { adminCreateUserOptions, adminCustomerCompaniesOptions, adminLocationsOptions, adminLocationsPageOptions, adminPartnersOptions, adminUsersOptions, adminVendorsOptions, assignCustomerCompany, createAdminLocation, createAdminUser, createManagementResource, deleteAdminLocation, grantUserLocation, resetAdminUserPassword, revokeUserLocation, setAdminLocationActive, updateAdminLocation, updateCustomerCompany, userLocationsOptions } from "@/query/options/management";
 import { baseURL } from "@/services";
-import { ControlCenterThumbnail } from "@/components/admin/ControlCenterThumbnail";
+import "@/styles/control-center-compact.css";
+import LocationMapPicker from "./LocationMapPicker";
 
 const primaryNavigation = [
   { to: "/admin/control-center", label: "Overview", roles: [ROLE.SUPER_ADMIN] },
@@ -35,13 +36,13 @@ const primaryNavigation = [
 const moreNavigation = [
   { to: "/admin/control-center/customer-companies", label: "Customer Companies", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/partners", label: "Partners", roles: [ROLE.SUPER_ADMIN] },
-  { to: "/admin/vendors", label: "Vendors", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
+  { to: "/admin/vendors", label: "Vendors", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
   { to: "/admin/control-center/access", label: "Access Management", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/control-center/payments", label: "Payment Management", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/control-center/wallet", label: "Wallet Management", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/control-center/invoice-management", label: "Invoice Management", roles: [ROLE.SUPER_ADMIN] },
-  { to: "/admin/hall-of-happiness", label: "Hall of Happiness", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
-  { to: "/admin/party-orders", label: "Party Orders", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
+  { to: "/admin/hall-of-happiness", label: "Hall of Happiness", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+  { to: "/admin/party-orders", label: "Party Orders", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
 ];
 
 // Compact 64px header: hamburger (opens the same admin sidebar), page title,
@@ -52,14 +53,14 @@ function ControlCenterHeader() {
   const { dashboard } = useAdminDashboard();
   const notifCount = Math.min((dashboard?.delayedOrders ?? 0) + (dashboard?.placedOrders ?? 0), 9);
   return (
-    <header className="control-center-header sticky top-0 z-40 w-full border-b border-[var(--cc-divider)] bg-white">
-      <div className="mx-auto grid h-14 w-full max-w-[1280px] grid-cols-[44px_minmax(0,1fr)_44px] items-center px-3 min-[360px]:px-3.5 min-[390px]:px-4 md:h-16 md:px-6">
+    <header className="control-center-header">
+      <div className="cc-header-inner">
         <button type="button" onClick={toggleSidebar} aria-label="Open menu" className="grid size-11 shrink-0 place-items-center rounded-[10px] text-[var(--cc-text)] transition-colors hover:bg-[var(--cc-primary-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-primary)]/30">
           <Menu className="size-5" strokeWidth={1.9} aria-hidden="true" />
         </button>
         <div className="control-center-title min-w-0 text-center">
-          <span className="control-center-eyebrow">Admin workspace</span>
-          <h1 className="text-[17px] font-semibold leading-5 tracking-[-0.02em] text-[var(--cc-text)]">Bro &amp; Bro</h1>
+          <span className="control-center-eyebrow">BRO &amp; BRO</span>
+          <p className="cc-header-title">Control Center</p>
         </div>
         <button type="button" aria-label="Notifications" className="relative grid size-11 shrink-0 place-items-center rounded-[10px] text-[var(--cc-text)] transition-colors hover:bg-[var(--cc-primary-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-primary)]/30">
           <Bell className="size-5" strokeWidth={1.9} aria-hidden="true" />
@@ -99,7 +100,7 @@ function ControlCenterNavigation() {
     <nav aria-label="Control Center navigation" className="control-center-nav relative z-30 mx-auto w-full min-w-0 max-w-[1200px] box-border px-3 py-3 min-[360px]:px-3.5 min-[390px]:px-4 md:px-6">
       <div className="flex min-h-11 w-full min-w-0 items-center gap-0.5 rounded-full border border-[var(--cc-border)] bg-white p-1 min-[360px]:gap-1">
         {visiblePrimary.map(({ to, label }) => {
-          const active = pathname === to;
+          const active = pathname.replace(/\/$/, "") === to;
           return <Link key={to} to={to} className={`flex min-h-10 min-w-0 flex-1 items-center justify-center rounded-full px-1 text-[11px] font-semibold transition-colors min-[360px]:px-2 min-[360px]:text-xs sm:px-3 sm:text-[13px] ${active ? "bg-[#24211F] text-white" : "text-[#24211F] hover:bg-[var(--cc-primary-light)]"}`}>{label}</Link>;
         })}
         {visibleMore.length > 0 && (
@@ -164,16 +165,16 @@ function ControlCenterLocationContext() {
   </div>;
 }
 
-function Shell({ title, description, children, showLocationContext = true }) {
+export function ControlCenterShell({ title, description, children, showLocationContext = true }) {
   return (
     <main className="admin-control-center box-border min-h-screen w-full min-w-0 max-w-[100vw] bg-[var(--cc-page)] pb-10 text-[var(--cc-text)]">
       <ControlCenterHeader />
       {showLocationContext && <ControlCenterLocationContext />}
       <ControlCenterNavigation />
-      <div className="mx-auto w-full min-w-0 max-w-[100vw] space-y-5 px-3 min-[360px]:px-3.5 min-[390px]:px-4 md:max-w-[1200px] md:px-6">
+      <div className="cc-content">
         {title && (
-          <div>
-            <h2 className="text-[22px] font-bold leading-7 text-[var(--cc-text)]">{title}</h2>
+          <div className="cc-page-heading">
+            <h2>{title === "Control Center" ? "Overview" : title}</h2>
             {description && <p className="mt-1 text-[13px] leading-[18px] text-[var(--cc-secondary-text)]">{description}</p>}
           </div>
         )}
@@ -183,31 +184,17 @@ function Shell({ title, description, children, showLocationContext = true }) {
   );
 }
 
+const Shell = ControlCenterShell;
+
 function ErrorState({ error }) { return error ? <p className="rounded-[10px] border border-[var(--cc-error)]/20 bg-[var(--cc-error-bg)] p-4 text-sm text-[var(--cc-error)]">Unable to load this data. {error.message}</p> : null; }
 
-function ManagementCard({ to, title, count, description, theme }) {
-  const isBadge = typeof count === "string";
-  return (
-    <Link to={to} className="management-card flex min-h-[92px] items-start gap-2.5 rounded-[14px] border border-[var(--cc-border)] bg-[var(--cc-card)] p-2.5 shadow-[0_1px_3px_rgba(0,0,0,0.05)] transition duration-150 hover:-translate-y-px hover:border-[var(--cc-primary)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-primary)]/30 min-[360px]:min-h-[100px] min-[360px]:gap-3 min-[360px]:p-3 md:min-h-[96px] md:max-h-[108px]">
-      <div className="flex size-10 shrink-0 items-center justify-center rounded-[12px] overflow-hidden bg-[#F8F8FA] min-[360px]:size-11 min-[390px]:size-12">
-        <ControlCenterThumbnail theme={theme} className="size-full" />
-      </div>
-      <div className="min-w-0 flex-1">
-        {isBadge ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-            <p className="min-w-0 text-[13px] font-semibold leading-[16px] text-[var(--cc-text)]">{title}</p>
-            <span className="shrink-0 rounded-full bg-[var(--cc-primary-light)] px-2 py-0.5 text-[10px] font-semibold leading-3 text-[var(--cc-primary-dark)]">{count}</span>
-          </div>
-        ) : (
-          <div className="flex min-w-0 items-start justify-between gap-1.5">
-            <p className="min-w-0 flex-1 text-[13px] font-semibold leading-[16px] text-[var(--cc-text)] [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] [overflow-wrap:break-word] [overflow:hidden]">{title}</p>
-            <p className="shrink-0 text-xl font-bold leading-6 text-[var(--cc-text)]">{count ?? 0}</p>
-          </div>
-        )}
-        <p className="mt-1.5 line-clamp-3 min-w-0 text-[10px] leading-[14px] text-[var(--cc-muted-text)] [overflow-wrap:anywhere]">{description} <span aria-hidden="true">→</span></p>
-      </div>
-    </Link>
-  );
+const managementIcons = { users: Users, locations: MapPin, customerCompanies: Building2, vendors: Truck, access: ShieldCheck, payments: IndianRupee, partyOrders: CalendarDays, hallOfHappiness: Heart, partners: Handshake, wallet: Wallet, invoices: FileText };
+function ManagementCard({ to, title, count, description, theme, wide = false }) {
+  const Icon = managementIcons[theme] || Wallet;
+  return <Link to={to} className={`management-card cc-metric${wide ? " cc-metric-wide" : ""}`}>
+    <div className="cc-metric-top"><span className="cc-metric-icon"><Icon size={19} strokeWidth={1.8} aria-hidden="true" /></span>{count == null ? <ArrowRight size={16} aria-hidden="true" style={{color:"var(--cc-muted-text)"}} /> : <span className={typeof count === "string" ? "cc-metric-status" : "cc-metric-count"}>{count}</span>}</div>
+    <div className="cc-metric-copy"><p className="cc-metric-title">{title}</p>{description && <p className="cc-metric-description">{description}</p>}</div>
+  </Link>;
 }
 
 export function ControlCenterOverview() {
@@ -216,6 +203,7 @@ export function ControlCenterOverview() {
   const { data: locations = [], error: locationsError } = useQuery(adminLocationsOptions());
   const { data: companies = [], error: companiesError } = useQuery(adminCustomerCompaniesOptions());
   const { data: vendors = [], error: vendorsError } = useQuery(adminVendorsOptions(activeLocation?.id));
+  const { data: overviewPartners, error: partnersError } = useQuery(adminPartnersOptions());
   const { data: partyOrders = [], error: partyOrdersError } = useQuery(partyOrdersOptions);
   const { data: hallData, error: hallError } = useQuery(adminHallOfHappinessOptions({ page: 0, size: 100 }));
   const { data: paymentConfig, error: paymentError } = useQuery(
@@ -227,43 +215,51 @@ export function ControlCenterOverview() {
 
   const groups = [
     {
-      label: "Organization",
+      key: "organization", label: "Organization",
       cards: [
-        { to: "/admin/control-center/users", title: "Users", count: users.length, theme: "users", description: "Manage internal accounts and access" },
-        { to: "/admin/control-center/locations", title: "Locations", count: locations.length, theme: "locations", description: "Configure operating locations" },
-        { to: "/admin/control-center/customer-companies", title: "Customer Companies", count: companies.length, theme: "customerCompanies", description: "Manage company assignments" },
-        { to: "/admin/vendors", title: "Vendors", count: vendors.length, theme: "vendors", description: "Manage vendors and costs" },
+        { to: "/admin/control-center/users", title: "Users", count: usersError ? undefined : users.length, theme: "users" },
+        { to: "/admin/control-center/locations", title: "Locations", count: locationsError ? undefined : locations.length, theme: "locations" },
+        { to: "/admin/control-center/customer-companies", title: "Customer Companies", count: companiesError ? undefined : companies.length, theme: "customerCompanies" },
+        { to: "/admin/partners", title: "Partners", count: !partnersError && Array.isArray(overviewPartners) ? overviewPartners.length : undefined, theme: "partners" },
       ],
     },
     {
-      label: "Security & Configuration",
+      key: "finance", label: "Finance & Procurement",
       cards: [
-        { to: "/admin/control-center/access", title: "Access", count: "Configured", theme: "access", description: "Manage roles" },
-        { to: "/admin/control-center/payments", title: "Payment Management", count: enabledPayments, theme: "payments", description: "Configure payment methods" },
+        { to: "/admin/vendors", title: "Vendors", count: vendorsError ? undefined : vendors.length, theme: "vendors" },
+        { to: "/admin/control-center/payments", title: "Payments", count: paymentError || !paymentConfig ? undefined : enabledPayments, theme: "payments", description: "Enabled methods" },
+        { to: "/admin/control-center/wallet", title: "Wallets", theme: "wallet" },
+        { to: "/admin/control-center/invoice-management", title: "Invoices", theme: "invoices" },
       ],
     },
     {
-      label: "Operations",
+      key: "operations", label: "Operations",
       cards: [
-        { to: "/admin/party-orders", title: "Party Orders", count: partyOrders.filter((order) => !["COMPLETED", "CANCELLED"].includes(order.status)).length, theme: "partyOrders", description: "Review Party/Event orders" },
-        { to: "/admin/hall-of-happiness", title: "Hall of Happiness", count: pendingHall, theme: "hallOfHappiness", description: pendingHall ? "Pending review" : "No pending reviews" },
+        { to: "/admin/party-orders", title: "Party Orders", count: partyOrdersError ? undefined : partyOrders.filter((order) => !["COMPLETED", "CANCELLED"].includes(order.status)).length, theme: "partyOrders", description: "Open orders" },
+        { to: "/admin/hall-of-happiness", title: "Hall of Happiness", count: hallError || !hallData ? undefined : pendingHall, theme: "hallOfHappiness", description: "Pending reviews" },
+      ],
+    },
+    {
+      key: "security", label: "Security & Access",
+      cards: [
+        { to: "/admin/control-center/access", title: "Access Management", theme: "access", description: "Roles and permissions", wide: true },
       ],
     },
   ];
 
-  const errors = [usersError, locationsError, companiesError, vendorsError, partyOrdersError, hallError, paymentError].filter(Boolean);
+  const errors = [usersError, locationsError, companiesError, vendorsError, partnersError, partyOrdersError, hallError, paymentError].filter(Boolean);
 
-  return <Shell title="Control Center" description="Manage your Bro & Bro operations." showLocationContext={false}>
+  return <Shell title="Control Center" showLocationContext={false}>
    {errors.length > 0 && (
      <div className="rounded-[10px] border border-[var(--cc-error)]/20 bg-[var(--cc-error-bg)] p-4 text-sm text-[var(--cc-error)]">
        ⚠️ Some dashboard data failed to load. Please refresh the page if counts are missing.
      </div>
    )}
-   <div className="control-center-overview space-y-6">
+   <div className="control-center-overview cc-overview-balanced">
      {groups.map((group) => (
-       <section key={group.label} className="control-center-group space-y-2.5" aria-labelledby={`control-center-${group.label}`}>
-           <h3 id={`control-center-${group.label}`} className="text-[10px] font-bold leading-[14px] uppercase tracking-[0.08em] text-[var(--cc-muted-text)]">{group.label}</h3>
-           <div className={`grid grid-cols-2 gap-2.5 ${group.label === "Organization" ? "lg:grid-cols-4" : "lg:grid-cols-2 xl:grid-cols-4"}`}>
+       <section key={group.key} className="control-center-group" data-cc-category={group.key} aria-labelledby={`control-center-${group.key}`}>
+           <h3 id={`control-center-${group.key}`}>{group.label}</h3>
+           <div className="cc-overview-grid">
            {group.cards.map((card) => <ManagementCard key={card.to} {...card} />)}
          </div>
        </section>
@@ -397,11 +393,13 @@ function UserPasswordResetDialog({ user, open, onOpenChange, mutation }) {
 }
 
 function UserCard({ user, onViewAccess, onResetPassword }) {
-  const active = user.active ?? user.enabled ?? true;
-  return <div className="flex min-h-[76px] items-center gap-3 rounded-[16px] border border-[var(--cc-border)] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-    <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--cc-primary-light)] text-[var(--cc-primary)]"><UserRound className="size-5" /></div>
-    <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-semibold text-[var(--cc-text)]">{user.name || user.fullName || user.username || "Unnamed user"}</p><p className="truncate text-xs text-[var(--cc-secondary-text)]">{user.phone || user.whatsappNumber || user.email || "No phone number"}</p></div>
-    <div className="hidden items-end gap-1.5 sm:flex sm:flex-col"><span className="rounded-full bg-[var(--cc-primary-light)] px-2.5 py-1 text-xs font-semibold text-[var(--cc-primary-dark)]">{humanRole(user.role || user.roles?.[0])}</span><span className={`text-xs ${active ? "text-[var(--cc-success)]" : "text-[var(--cc-muted-text)]"}`}>{active ? "Active" : "Inactive"}</span></div>
+  const active = user.active ?? user.enabled;
+  const displayName = user.name || user.fullName || user.username || "Unnamed user";
+  const initials = displayName.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join("");
+  return <div className="cc-user-row flex min-h-[76px] items-center gap-3 rounded-[16px] border border-[var(--cc-border)] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
+    <div className="cc-initials" aria-hidden="true">{initials}</div>
+    <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-semibold text-[var(--cc-text)]">{user.name || user.fullName || user.username || "Unnamed user"}</p><p className="truncate text-xs text-[var(--cc-secondary-text)]">{user.phone || user.whatsappNumber || user.email || "No phone number"}</p>{user.phone && !/^(?:\+91|91)?[6-9]\d{9}$/.test(String(user.phone).replace(/[\s()-]/g,"")) && <p className="bb-user-phone-warning">Review phone number</p>}</div>
+    <div className="cc-user-meta"><span className="bb-user-role" data-role={user.role || user.roles?.[0]}>{humanRole(user.role || user.roles?.[0])}</span><span className={`text-xs ${active ? "text-[var(--cc-success)]" : "text-[var(--cc-muted-text)]"}`}>{active == null ? "Status unknown" : active ? "Active" : "Inactive"}</span></div>
     <DropdownMenu><DropdownMenuTrigger className="grid size-11 shrink-0 place-items-center rounded-[10px] text-[var(--cc-muted-text)] hover:bg-[var(--cc-primary-light)]" aria-label={`Actions for ${user.name || "user"}`}><MoreVertical className="size-5" /></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-44 max-w-[calc(100vw-1rem)]"><DropdownMenuItem onClick={() => onViewAccess(user)}>View access</DropdownMenuItem><DropdownMenuItem onClick={() => onResetPassword(user)}>Reset password</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
   </div>;
 }
@@ -417,7 +415,9 @@ export function ControlCenterUsers() {
   const [createOpen, setCreateOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("ALL");
+  const [accountGroup,setAccountGroup]=useState("STAFF");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [userFiltersOpen, setUserFiltersOpen] = useState(false);
   const [accessUser, setAccessUser] = useState(null);
   const [passwordUser, setPasswordUser] = useState(null);
   const accessQuery = useQuery(userLocationsOptions(accessUser?.id, Boolean(accessUser)));
@@ -458,13 +458,16 @@ export function ControlCenterUsers() {
     const query = search.trim().toLowerCase();
     const name = String(user.name || user.fullName || user.username || "").toLowerCase();
     const phone = String(user.phone || user.whatsappNumber || "").toLowerCase();
-    const active = user.active ?? user.enabled ?? true;
-    return (!query || name.includes(query) || phone.includes(query)) && (roleFilter === "ALL" || String(user.role || user.roles?.[0]) === roleFilter) && (statusFilter === "ALL" || (statusFilter === "ACTIVE" ? active : !active));
+    const active = user.active ?? user.enabled;
+    const isCustomer = (user.role || user.roles?.[0]) === ROLE.CUSTOMER;
+    return (accountGroup === "ALL" || (accountGroup === "CUSTOMERS" ? isCustomer : !isCustomer)) && (!query || name.includes(query) || phone.includes(query)) && (roleFilter === "ALL" || String(user.role || user.roles?.[0]) === roleFilter) && (statusFilter === "ALL" || (statusFilter === "ACTIVE" ? active === true : active === false));
   });
-  return <Shell title="Users" description="Create and manage internal users." showLocationContext={false}>
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="relative w-full sm:max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--cc-muted-text)]" /><Input className="h-11 rounded-[10px] border-[var(--cc-border)] bg-white pl-10" placeholder="Search name or WhatsApp number" value={search} onChange={(event) => setSearch(event.target.value)} /></div><Button className="h-11 w-full rounded-[10px] bg-[var(--cc-primary)] text-sm font-semibold text-white hover:bg-[var(--cc-primary-dark)] sm:w-auto" onClick={() => setCreateOpen(true)}><Plus className="size-[18px]" /> Create User</Button></div>
-    <div className="grid grid-cols-1 gap-2 sm:max-w-2xl sm:grid-cols-3"><select aria-label="Filter users by location" className="h-11 rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-sm" value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)}><option value="ALL">All Locations</option>{locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select><select className="h-11 rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-sm" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}><option value="ALL">All Roles</option>{[...new Set(data.map((user) => user.role || user.roles?.[0]).filter(Boolean))].map((role) => <option key={role} value={role}>{humanRole(role)}</option>)}</select><select className="h-11 rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-sm" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="ALL">All Status</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select></div>
-    {isLoading ? <p className="text-sm text-[var(--cc-muted-text)]">Loading users...</p> : <div className="grid gap-3 lg:grid-cols-2">{filteredUsers.map((user) => <UserCard key={user.id} user={user} onViewAccess={setAccessUser} onResetPassword={setPasswordUser} />)}{!filteredUsers.length && <p className="rounded-[16px] border border-[var(--cc-border)] bg-white p-8 text-center text-sm text-[var(--cc-muted-text)] lg:col-span-2">No users match these filters.</p>}</div>}
+  return <Shell title="Users" description="Manage staff and customer accounts." showLocationContext={false}>
+    <div className="bb-account-segment">{[["STAFF","Staff"],["CUSTOMERS","Customers"],["ALL","All accounts"]].map(([key,label])=><button type="button" key={key} aria-pressed={accountGroup===key} onClick={()=>{setAccountGroup(key);setRoleFilter("ALL");}}>{label}</button>)}</div>
+    <div className="cc-user-toolbar"><div className="cc-search-field relative w-full sm:max-w-sm"><Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--cc-muted-text)]" /><Input className="h-11 rounded-[10px] border-[var(--cc-border)] bg-white pl-10" aria-label="Search users" placeholder="Search users" value={search} onChange={(event) => setSearch(event.target.value)} /></div><Button variant="outline" className="cc-filter-action" aria-expanded={userFiltersOpen} onClick={() => setUserFiltersOpen(open => !open)}><Filter size={16} /> Filters{[locationFilter, roleFilter, statusFilter].filter(value => value !== "ALL").length ? " •" : ""}</Button>{accountGroup!=="CUSTOMERS" && <Button className="cc-primary-action" onClick={() => setCreateOpen(true)}><Plus size={16} /> Create User</Button>}</div>
+    {userFiltersOpen && <div className="cc-user-filters"><select aria-label="Filter users by location" className="h-11 rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-sm" value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)}><option value="ALL">All Locations</option>{locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select><select aria-label="Filter users by role" className="h-11 rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-sm" value={roleFilter} onChange={(event) => setRoleFilter(event.target.value)}><option value="ALL">All Roles</option>{[...new Set(data.map((user) => user.role || user.roles?.[0]).filter(Boolean))].map((role) => <option key={role} value={role}>{humanRole(role)}</option>)}</select><select aria-label="Filter users by status" className="h-11 rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-sm" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="ALL">All Status</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select></div>}
+    <p className="cc-record-count">{isLoading ? "Loading users…" : `${filteredUsers.length} users`}</p>
+    {isLoading ? <p className="text-sm text-[var(--cc-muted-text)]">Loading users...</p> : <div className="cc-record-list">{filteredUsers.map((user) => <UserCard key={user.id} user={user} onViewAccess={setAccessUser} onResetPassword={setPasswordUser} />)}{!filteredUsers.length && <p className="rounded-[16px] border border-[var(--cc-border)] bg-white p-8 text-center text-sm text-[var(--cc-muted-text)] lg:col-span-2">No users match these filters.</p>}</div>}
     <ErrorState error={error} />
     <UserCreateDialog open={createOpen} onOpenChange={setCreateOpen} form={form} setForm={setForm} roles={roles} locations={locations} optionsLoading={optionsLoading} mutation={mutation} apiError={apiError} optionsError={optionsError} />
     <UserAccessDialog user={accessUser} open={Boolean(accessUser)} onOpenChange={(open) => { if (!open) setAccessUser(null); }} query={accessQuery} />
@@ -474,9 +477,9 @@ export function ControlCenterUsers() {
 
 function LocationCard({ location, onEdit, onDelete, onToggleActive }) {
   const active = location.active ?? true;
-  return <div className="group relative flex items-center gap-3 rounded-[18px] border border-[#EDE7E2] bg-gradient-to-br from-white via-white to-[#FFFAF8] p-3.5 shadow-[0_4px_18px_rgba(53,38,28,0.06)] transition duration-200 hover:-translate-y-0.5 hover:border-[#F4C9C0] hover:shadow-[0_10px_28px_rgba(53,38,28,0.1)]">
+  return <div className="cc-location-row group relative flex items-center gap-3 rounded-[18px] border border-[#EDE7E2] bg-gradient-to-br from-white via-white to-[#FFFAF8] p-3.5 shadow-[0_4px_18px_rgba(53,38,28,0.06)] transition duration-200 hover:-translate-y-0.5 hover:border-[#F4C9C0] hover:shadow-[0_10px_28px_rgba(53,38,28,0.1)]">
     <LocationThumbnail key={location.locationPhotoUrl || "location-pin"} url={location.locationPhotoUrl} locationId={location.id} name={location.name} />
-    <div className="min-w-0 flex-1 self-stretch py-0.5"><div className="flex min-w-0 items-start gap-2"><p className="min-w-0 flex-1 break-words text-[15px] font-bold leading-5 tracking-[-0.01em] text-[var(--cc-text)]">{location.name}</p><span className={`mt-0.5 shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-[0.08em] ${active ? "bg-[#E9FAF1] text-[#16834D]" : "bg-[#F3F0EE] text-[var(--cc-muted-text)]"}`}>{active ? "Active" : "Inactive"}</span></div><p className="mt-1 font-mono text-[10px] font-semibold tracking-[0.04em] text-[#A29A93]">{location.code || location.locationCode || "CODE PENDING"}</p><p className="mt-1 break-words text-[12px] leading-[16px] text-[var(--cc-secondary-text)]">{[location.addressLine1, location.city, location.stateUt, location.pinCode].filter(Boolean).join(", ") || location.address || "No address provided"}</p>{location.latitude != null && location.longitude != null ? <p className="mt-1 font-mono text-[10px] font-semibold tracking-[0.02em] text-[#A29A93]">{Number(location.latitude).toFixed(5)}, {Number(location.longitude).toFixed(5)}</p> : <p className="mt-1 text-[10px] font-semibold text-[#B7791F]">Coordinates missing · hidden from Nearby</p>}{location.partnerId && <Link to="/admin/partners" className="mt-1 inline-block max-w-full break-words text-[11px] font-semibold leading-4 text-[var(--cc-primary)] hover:underline">Primary Partner: {location.partnerName || "View partner"}{location.secondaryPartnerCount ? ` · Secondary: ${location.secondaryPartnerCount}` : ""} · {location.partnerEffectiveFrom || "Date unavailable"} to {location.partnerEffectiveTo || "ongoing"}</Link>}</div>
+    <div className="min-w-0 flex-1 self-stretch py-0.5"><div className="flex min-w-0 items-start gap-2"><p className="min-w-0 flex-1 break-words text-[15px] font-bold leading-5 tracking-[-0.01em] text-[var(--cc-text)]">{location.name}</p><span className={`cc-location-status mt-0.5 shrink-0 rounded-full px-2 py-1 text-[9px] font-bold uppercase tracking-[0.08em] ${active ? "bg-[#E9FAF1] text-[#16834D]" : "bg-[#F3F0EE] text-[var(--cc-muted-text)]"}`}>{active ? "Active" : "Inactive"}</span></div><p className="mt-1 font-mono text-[10px] font-semibold tracking-[0.04em] text-[#A29A93]">{location.code || location.locationCode || "CODE PENDING"}</p><p className="mt-1 break-words text-[12px] leading-[16px] text-[var(--cc-secondary-text)]">{[location.addressLine1, location.city, location.stateUt, location.pinCode].filter(Boolean).join(", ") || location.address || "No address provided"}</p>{location.latitude != null && location.longitude != null ? <p className="mt-1 font-mono text-[10px] font-semibold tracking-[0.02em] text-[#A29A93]">{Number(location.latitude).toFixed(5)}, {Number(location.longitude).toFixed(5)}</p> : <p className="cc-location-warning">Coordinates missing · hidden from Nearby</p>}{location.partnerId && <Link to="/admin/partners" className="mt-1 inline-block max-w-full break-words text-[11px] font-semibold leading-4 text-[var(--cc-primary)] hover:underline">Primary Partner: {location.partnerName || "View partner"}{location.secondaryPartnerCount ? ` · Secondary: ${location.secondaryPartnerCount}` : ""} · {location.partnerEffectiveFrom || "Date unavailable"} to {location.partnerEffectiveTo || "ongoing"}</Link>}</div>
     <DropdownMenu><DropdownMenuTrigger className="grid size-10 shrink-0 place-items-center self-start rounded-xl text-[var(--cc-muted-text)] transition hover:bg-[#FFF0EC] hover:text-[var(--cc-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-primary)]/25" aria-label={`Actions for ${location.name}`}><MoreVertical className="size-[18px]" /></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-44 max-w-[calc(100vw-1rem)]"><DropdownMenuItem onClick={() => onEdit(location)}>Edit location</DropdownMenuItem><DropdownMenuItem onClick={() => onToggleActive(location)}>{active ? "Deactivate location" : "Activate location"}</DropdownMenuItem><DropdownMenuItem onClick={() => onDelete(location)} className="text-[var(--cc-error)]">Delete location</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
   </div>;
 }
@@ -517,65 +520,80 @@ function parseCoordinate(value, limit) {
   return number;
 }
 
-function LocationDialog({ open, onOpenChange, initial, partners = [], onSave, pending, error }) {
-  const [form, setForm] = useState(() => ({ code: initial?.code || "", name: initial?.name || "", country: "India", addressLine1: initial?.addressLine1 || initial?.address || "", addressLine2: initial?.addressLine2 || "", landmark: initial?.landmark || "", city: initial?.city || "", district: initial?.district || "", stateUt: initial?.stateUt || "", pinCode: initial?.pinCode || "", latitude: initial?.latitude ?? "", longitude: initial?.longitude ?? "", partnerId: initial?.partnerId ? String(initial.partnerId) : "", active: initial?.active ?? true }));
-  const [coordError, setCoordError] = useState("");
-  const [locationCodeManuallyEdited, setLocationCodeManuallyEdited] = useState(
-    Boolean(initial?.codeManuallyEdited) && isLocationCodeFormat(initial?.code),
-  );
-  const [photo, setPhoto] = useState(null);
-  const [removePhoto, setRemovePhoto] = useState(false);
-  const [photoError, setPhotoError] = useState("");
-  const editing = Boolean(initial);
-  const photoPreview = useMemo(() => photo ? URL.createObjectURL(photo) : "", [photo]);
-  useEffect(() => photoPreview ? () => URL.revokeObjectURL(photoPreview) : undefined, [photoPreview]);
-  const selectPhoto = (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setPhotoError("Choose a JPG, JPEG, PNG or WEBP image up to 5 MB.");
-      return;
-    }
-    setPhotoError("");
-    setPhoto(file);
-    setRemovePhoto(false);
+function LocationDialog({ open, onOpenChange, initial, partners = [], partnersReady, onSave, pending, error }) {
+  const [form,setForm]=useState(()=>({name:initial?.name||"",country:"India",addressLine1:initial?.addressLine1||initial?.address||"",addressLine2:initial?.addressLine2||"",landmark:initial?.landmark||"",city:initial?.city||"",district:initial?.district||"",stateUt:initial?.stateUt||"",pinCode:initial?.pinCode||"",latitude:initial?.latitude??"",longitude:initial?.longitude??"",partnerId:initial?.partnerId?String(initial.partnerId):"",active:initial?.active??true}));
+  const [tab,setTab]=useState("Basic");
+  const [message,setMessage]=useState("");
+  const [photo,setPhoto]=useState(null);
+  const [removePhoto,setRemovePhoto]=useState(false);
+  const [photoError,setPhotoError]=useState("");
+  const [viewport,setViewport]=useState(null);
+  const editing=Boolean(initial);
+  const photoPreview=useMemo(()=>photo?URL.createObjectURL(photo):"",[photo]);
+  useEffect(()=>photoPreview?()=>URL.revokeObjectURL(photoPreview):undefined,[photoPreview]);
+  useEffect(()=>{
+    if(!open||!window.visualViewport)return;
+    const vv=window.visualViewport;
+    const update=()=>setViewport({height:vv.height,center:vv.offsetTop+vv.height/2});
+    update();vv.addEventListener("resize",update);vv.addEventListener("scroll",update);
+    return()=>{vv.removeEventListener("resize",update);vv.removeEventListener("scroll",update);};
+  },[open]);
+  const change=(key,value)=>{setForm(current=>({...current,[key]:value}));setMessage("");};
+  const field=(key,label,wide=false,props={})=><label className={`bb-invoice-field ${wide?"bb-invoice-wide":""}`}><span>{label}</span><Input value={form[key]} disabled={pending} onChange={e=>change(key,e.target.value)} {...props}/></label>;
+  const selectPhoto=e=>{
+    const file=e.target.files?.[0];e.target.value="";
+    if(!file)return;
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||!file.size||file.size>5*1024*1024){setPhotoError("Choose a JPG, PNG or WEBP image up to 5 MB.");return;}
+    setPhotoError("");setPhoto(file);setRemovePhoto(false);
   };
-  const existingSequence = initial?.codeSequence || Number(initial?.code?.match(/-(\d+)$/)?.[1]) || 1;
-  const previewCode = form.code;
-  const update = (key) => (event) => {
-    const value = event.target.value;
-    if (key === "name" && !locationCodeManuallyEdited) {
-      setForm((current) => ({ ...current, name: value, code: locationCodePreview(value, current.stateUt, editing ? existingSequence : 1) }));
-      return;
-    }
-    setForm((current) => ({ ...current, [key]: value }));
+  const setCoords=(latitude,longitude)=>{setForm(current=>({...current,latitude,longitude}));setMessage("");};
+  const submit=e=>{
+    e.preventDefault();if(pending||!partnersReady)return;
+    const fail=(section,msg)=>{setTab(section);setMessage(msg);};
+    if(!form.name.trim())return fail("Basic","Enter the location name.");
+    if(photoError)return fail("Basic",photoError);
+    if(!form.addressLine1.trim()||!form.city.trim()||!form.district.trim()||!INDIA_STATES_AND_UTS.includes(form.stateUt)||!/^\d{6}$/.test(form.pinCode))return fail("Address","Complete the address, city, district, state and six-digit PIN code.");
+    const latitude=parseCoordinate(form.latitude,90),longitude=parseCoordinate(form.longitude,180);
+    if(latitude===undefined||longitude===undefined||(latitude===null)!==(longitude===null))return fail("Map","Enter both valid coordinates or clear both.");
+    setMessage("");
+    const payload=Object.fromEntries(Object.entries(form).map(([key,value])=>[key,typeof value==="string"?value.trim():value]));
+    onSave({...payload,partnerId:form.partnerId?Number(form.partnerId):null,latitude,longitude,photo,removePhoto});
   };
-  const updateState = (stateUt) => {
-    setForm((current) => ({ ...current, stateUt, code: locationCodeManuallyEdited ? current.code : locationCodePreview(current.name, stateUt, editing ? existingSequence : 1) }));
-  };
-  const updateLocationCode = (event) => {
-    setLocationCodeManuallyEdited(true);
-    setForm((current) => ({ ...current, code: event.target.value }));
-  };
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="max-h-[calc(100vh-32px)] w-[calc(100vw-32px)] max-w-[calc(100vw-32px)] min-w-0 overflow-y-auto rounded-[20px] border border-[var(--cc-border)] bg-white p-5 shadow-[0_12px_40px_rgba(0,0,0,0.16)] sm:max-w-2xl"><DialogHeader className="min-w-0"><DialogTitle className="text-lg font-semibold break-words">{editing ? "Edit Location" : "Add Location"}</DialogTitle><DialogDescription className="text-sm break-words text-[var(--cc-secondary-text)]">{editing ? "Update the structured operating location details." : "Create an India-based operating location."}</DialogDescription></DialogHeader><form className="grid min-w-0 gap-4 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); const latitude = parseCoordinate(form.latitude, 90); const longitude = parseCoordinate(form.longitude, 180); if (latitude === undefined || longitude === undefined) { setCoordError("Latitude must be between -90 and 90, and longitude between -180 and 180."); return; } if ((latitude === null) !== (longitude === null)) { setCoordError("Enter both latitude and longitude, or leave both empty."); return; } setCoordError(""); onSave({ ...form, latitude, longitude, code: locationCodeManuallyEdited ? form.code : "", photo, removePhoto }); }}>
-    <Field label="Location Name" icon={MapPin}><Input required className="h-11 rounded-[10px] pl-10" value={form.name} onChange={update("name")} /></Field>
-    <div className="min-w-0 space-y-1.5 sm:col-span-2"><span className="flex items-center gap-1 text-xs font-semibold text-[var(--cc-text)]">Location Photo <span className="font-normal text-[var(--cc-muted-text)]">(optional)</span></span><div className="overflow-hidden rounded-[12px] border border-dashed border-[var(--cc-border)] bg-[#FAF8F5] p-3">{photo || (initial?.locationPhotoUrl && !removePhoto) ? <div className="flex min-w-0 flex-wrap items-center gap-3"><img src={photoPreview || locationImageProxyUrl(initial?.id)} alt={`${form.name || "Location"} preview`} className="h-20 w-32 max-w-full shrink-0 rounded-lg object-cover" /><div className="flex min-w-0 flex-wrap gap-2"><label className="inline-flex h-10 max-w-full cursor-pointer items-center rounded-lg border border-[var(--cc-border)] bg-white px-3 text-sm font-medium">Change Photo<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={selectPhoto} /></label><button type="button" className="h-10 max-w-full rounded-lg border border-[var(--cc-border)] bg-white px-3 text-sm font-medium" onClick={() => { setPhoto(null); setPhotoError(""); setRemovePhoto(true); }}>Remove Photo</button></div></div> : <label className="flex min-h-24 min-w-0 cursor-pointer flex-col items-center justify-center gap-1 text-center text-sm text-[var(--cc-muted-text)]"><span className="font-medium text-[var(--cc-text)]">Upload Photo</span><span className="break-words">JPG, JPEG, PNG or WEBP · max 5 MB · recommended 16:9</span><input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={selectPhoto} /></label>}{photoError && <p className="mt-2 break-words text-xs text-[var(--cc-error)]">{photoError}</p>}</div></div>
-    <Field label="Country"><Input readOnly className="h-11 rounded-[10px] bg-[#FAF8F5]" value="India" /></Field>
-    <Field label="Address Line 1" icon={Building2}><Input required className="h-11 rounded-[10px] pl-10" value={form.addressLine1} onChange={update("addressLine1")} /></Field>
-    <Field label="Address Line 2 (optional)"><Input className="h-11 rounded-[10px]" value={form.addressLine2} onChange={update("addressLine2")} /></Field>
-    <Field label="Landmark (optional)"><Input className="h-11 rounded-[10px]" value={form.landmark} onChange={update("landmark")} /></Field>
-    <Field label="City / Town"><Input required className="h-11 rounded-[10px]" value={form.city} onChange={update("city")} /></Field>
-    <Field label="District"><Input required className="h-11 rounded-[10px]" value={form.district} onChange={update("district")} /></Field>
-    <Field label="State / UT"><StateSelect value={form.stateUt} onChange={updateState} /></Field>
-    <Field label="PIN Code" hint="Exactly 6 digits"><Input required inputMode="numeric" pattern="\d{6}" maxLength={6} className="h-11 rounded-[10px]" value={form.pinCode} onChange={(event) => setForm((current) => ({ ...current, pinCode: event.target.value.replace(/\D/g, "").slice(0, 6) }))} /></Field>
-    <Field label="Latitude (optional)" hint="Decimal, -90 to 90"><Input type="number" inputMode="decimal" step="any" min={-90} max={90} placeholder="e.g. 17.4401" className="h-11 rounded-[10px]" value={form.latitude} onChange={update("latitude")} /></Field>
-    <Field label="Longitude (optional)" hint="Decimal, -180 to 180"><Input type="number" inputMode="decimal" step="any" min={-180} max={180} placeholder="e.g. 78.3489" className="h-11 rounded-[10px]" value={form.longitude} onChange={update("longitude")} /></Field>
-    {coordError && <p className="text-sm text-[var(--cc-error)] sm:col-span-2">{coordError}</p>}
-    <Field label="Location Code" icon={KeyRound} hint="Automatically generated. You can edit it."><Input required className="h-11 rounded-[10px] bg-[#FAF8F5] pl-10 font-semibold" value={previewCode} onChange={updateLocationCode} /></Field>
-    <label className="space-y-1.5 text-xs font-semibold sm:col-span-2"><span>Partner (optional)</span><select className="h-11 w-full rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-sm font-normal" value={form.partnerId} onChange={(event) => setForm((current) => ({ ...current, partnerId: event.target.value }))}><option value="">No partner assigned</option>{partners.filter((partner) => partner.status === "ACTIVE").map((partner) => <option key={partner.id} value={partner.id}>{partner.displayName} ({partner.partnerCode})</option>)}</select></label>
-    {editing && <label className="flex h-11 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={form.active} onChange={(event) => setForm((current) => ({ ...current, active: event.target.checked }))} /> Active</label>}
-    <Button type="submit" className="h-11 rounded-[10px] bg-[var(--cc-primary)] font-semibold text-white hover:bg-[var(--cc-primary-dark)] disabled:bg-[#F9A0A8] sm:col-span-2" disabled={pending}>{pending ? "Saving..." : editing ? "Save Location" : "Add Location"}</Button>{error && <p className="text-sm text-[var(--cc-error)] sm:col-span-2">{error}</p>}
-  </form></DialogContent></Dialog>;
+  const activePartners=partners.filter(partner=>partner.status==="ACTIVE");
+  const photoVisible=photo||initial?.locationPhotoUrl&&!removePhoto;
+  return <Dialog open={open} onOpenChange={value=>{if(!pending)onOpenChange(value);}}>
+    <DialogContent className="bb-partner-form-dialog bb-location-dialog" overlayClassName="cc-company-overlay" initialFocus={false} showCloseButton={!pending} style={viewport?{"--cc-visible-height":`${viewport.height}px`,"--cc-visible-center":`${viewport.center}px`}:undefined}>
+      <DialogHeader><DialogTitle>{editing?"Edit Location":"Add Location"}</DialogTitle><DialogDescription>Manage operating location details and customer discovery.</DialogDescription></DialogHeader>
+      <form className="bb-partner-form" noValidate onSubmit={submit}>
+        <div className="bb-partner-form-tabs bb-location-tabs" role="group" aria-label="Location details sections">{["Basic","Address","Map"].map(item=><button type="button" key={item} aria-pressed={tab===item} disabled={pending} onClick={()=>{setTab(item);setMessage("");}}>{item}</button>)}</div>
+        <div className="bb-partner-form-scroll" key={tab}>
+          {tab==="Basic"&&<>
+            <div className="bb-invoice-grid">
+              {field("name","Location name *",true,{maxLength:255})}
+              <label className="bb-invoice-field bb-invoice-wide"><span>Corporate partner (optional)</span><select disabled={pending||!partnersReady} value={form.partnerId} onChange={e=>change("partnerId",e.target.value)}><option value="">No partner assigned</option>{form.partnerId&&!activePartners.some(p=>String(p.id)===form.partnerId)&&<option value={form.partnerId}>{initial?.partnerName||"Existing partner"} (current)</option>}{activePartners.map(p=><option key={p.id} value={p.id}>{p.displayName}</option>)}</select></label>
+            </div>
+            {!partnersReady&&<p className="bb-settings-note">Partner directory is loading or unavailable. Saving is disabled until it loads to protect existing assignments.</p>}
+            <div className="bb-location-active"><div><strong>Active location</strong><p>Available for operations when enabled.</p></div><Switch aria-label="Active location" checked={form.active} disabled={pending} onCheckedChange={value=>change("active",value)}/></div>
+            <div className="bb-partner-logo-upload"><div className="bb-location-photo-preview">{photoVisible?<img src={photoPreview||locationImageProxyUrl(initial?.id)} alt="Location photo preview"/>:<MapPin size={22}/>}</div><div className="bb-partner-logo-info"><strong>Location photo (optional)</strong><p>JPG, PNG or WEBP · up to 5 MB · 16:9</p><label className="bb-partner-logo-picker">{photoVisible?"Replace photo":"Upload photo"}<input type="file" aria-label="Upload location photo" accept="image/jpeg,image/png,image/webp" disabled={pending} onChange={selectPhoto}/></label>{photoVisible&&<button type="button" disabled={pending} onClick={()=>{setPhoto(null);setRemovePhoto(Boolean(initial?.locationPhotoUrl));setPhotoError("");}}>Remove</button>}{removePhoto&&<button type="button" disabled={pending} onClick={()=>setRemovePhoto(false)}>Undo removal</button>}{photoError&&<p role="alert" className="bb-partner-field-error">{photoError} <button type="button" onClick={()=>setPhotoError("")}>Dismiss</button></p>}</div></div>
+          </>}
+          {tab==="Address"&&<div className="bb-invoice-grid">
+            {field("addressLine1","Address line 1 *",true,{maxLength:255})}{field("addressLine2","Address line 2 (optional)",true,{maxLength:255})}{field("landmark","Landmark (optional)",true,{maxLength:160})}
+            {field("city","City / Town *",false,{maxLength:120})}{field("district","District *",false,{maxLength:120})}
+            <label className="bb-invoice-field bb-invoice-wide"><span>State / UT *</span><select disabled={pending} value={form.stateUt} onChange={e=>change("stateUt",e.target.value)}><option value="">Select State / UT</option>{INDIA_STATES_AND_UTS.map(state=><option key={state} value={state}>{state}</option>)}</select></label>
+            {field("pinCode","PIN code *",false,{inputMode:"numeric",maxLength:6,onChange:e=>change("pinCode",e.target.value.replace(/\D/g,"").slice(0,6))})}{field("country","Country",false,{readOnly:true})}
+          </div>}
+          {tab==="Map"&&<><LocationMapPicker latitude={form.latitude} longitude={form.longitude} onChange={setCoords} disabled={pending} onAddress={address=>{setForm(current=>({...current,...Object.fromEntries(Object.entries(address).filter(([key,value])=>value && (key!=="stateUt"||INDIA_STATES_AND_UTS.includes(value))))}));setTab("Address");}}/>
+            <details className="bb-location-advanced"><summary>Advanced coordinates</summary><div className="bb-invoice-grid">{field("latitude","Latitude (optional)",false,{inputMode:"decimal"})}{field("longitude","Longitude (optional)",false,{inputMode:"decimal"})}</div>
+            <button type="button" className="bb-invoice-back" disabled={pending} onClick={()=>setCoords("","")}>Clear coordinates</button></details>
+            <p className="bb-settings-note">Both coordinates are optional. Without them, this location will not appear in Nearby.</p>
+          </>}
+        </div>
+        {message&&<p role="alert" className="bb-partner-field-error">{message}</p>}
+        {error&&<p role="alert" className="bb-partner-field-error">{typeof error==="string"?error:"Unable to save location. Please review and retry."}</p>}
+        <div className="bb-partner-form-footer"><Button type="button" variant="outline" disabled={pending} onClick={()=>onOpenChange(false)}>Cancel</Button><Button type="submit" className="cc-primary-action" disabled={pending||!partnersReady}>{pending?"Saving…":editing?"Save Location":"Add Location"}</Button></div>
+      </form>
+    </DialogContent>
+  </Dialog>;
 }
 
 const DEFAULT_LOCATION_FILTERS = {
@@ -702,10 +720,10 @@ export function ControlCenterLocations() {
   const totalPages = pageData?.totalPages || 1;
   const { data: filterLocations = [] } = useQuery(adminLocationsOptions({ status: "ALL" }));
   const { data: companies = [] } = useQuery(adminCustomerCompaniesOptions());
-  const { data: partners = [] } = useQuery(adminPartnersOptions());
+  const { data: partners = [], isSuccess: partnersReady } = useQuery(adminPartnersOptions());
   const [locationDialogOpen, setLocationDialogOpen] = useState(false);
   const [editingLocation, setEditingLocation] = useState(null);
-  const [generatedCode, setGeneratedCode] = useState("");
+
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [locationToDelete, setLocationToDelete] = useState(null);
   const queryClient = useQueryClient();
@@ -739,10 +757,10 @@ export function ControlCenterLocations() {
     Boolean(filters.search),
   ].filter(Boolean).length;
   const mutation = useMutation({
-    mutationFn: ({ payload, photo, previewCode }) => createAdminLocation({ ...payload, country: "India", name: payload.name.trim(), addressLine1: payload.addressLine1.trim(), addressLine2: (payload.addressLine2 || "").trim(), landmark: (payload.landmark || "").trim(), city: payload.city.trim(), district: payload.district.trim(), stateUt: payload.stateUt.trim(), pinCode: payload.pinCode.trim(), active: true }, photo).then((created) => ({ created, previewCode })),
+    mutationFn: ({ payload, photo, previewCode }) => createAdminLocation({ ...payload, country: "India", name: payload.name.trim(), addressLine1: payload.addressLine1.trim(), addressLine2: (payload.addressLine2 || "").trim(), landmark: (payload.landmark || "").trim(), city: payload.city.trim(), district: payload.district.trim(), stateUt: payload.stateUt.trim(), pinCode: payload.pinCode.trim(), active: payload.active }, photo).then((created) => ({ created, previewCode })),
     onSuccess: ({ created, previewCode }) => {
       const code = created?.code || created?.locationCode || created?.data?.code || previewCode || "";
-      setGeneratedCode(code);
+      setLocationDialogOpen(false);
       queryClient.invalidateQueries({ queryKey: ["admin", "locations"] });
       queryClient.invalidateQueries({ queryKey: ["admin", "locations-page"] });
       toast.success(code ? `Location created with code ${code}.` : "Location created.");
@@ -777,24 +795,24 @@ export function ControlCenterLocations() {
     onError: (error) => toast.error(error?.response?.data?.message || error?.message || "Unable to update location status."),
   });
   const apiError = mutation.error?.response?.status === 409
-    ? mutation.error?.response?.data?.message || "Location code already exists. Please use a different code."
+    ? mutation.error?.response?.data?.message || "Unable to create location due to a conflict. Refresh and retry."
     : mutation.error?.response?.status === 403
       ? "Only a Super Admin can add locations."
       : mutation.error?.response?.data?.message || mutation.error?.response?.data || mutation.error?.message;
   return <Shell title="Locations" description="Create and manage operating locations." showLocationContext={false}>
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex items-center justify-between rounded-[14px] border border-[#F0E9E4] bg-[#FFFDFC] px-3.5 py-3 shadow-[0_2px_10px_rgba(53,38,28,0.03)]">
-        <div><p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#A29A93]">Workspace</p><p className="mt-0.5 text-sm font-semibold text-[var(--cc-text)]">{pageData?.totalElements ?? data.length} operating locations</p></div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E9FAF1] px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.08em] text-[#16834D]"><span className="size-1.5 rounded-full bg-[#28B66B]" /> Live</span>
+      <div className="cc-location-summary">
+        <div><p className="mt-0.5 text-sm font-semibold text-[var(--cc-text)]">{pageData?.totalElements ?? data.length} operating locations</p></div>
+        
       </div>
       <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:items-center sm:justify-between">
         <Button variant="outline" className="h-11 w-full rounded-xl border-[#E8E0DB] bg-white text-[13px] font-semibold text-[var(--cc-text)] shadow-sm hover:bg-[#FFF8F5] sm:hidden" onClick={() => { setFilterDraft(filters); setFilterOpen(true); }}><Filter className="size-4 text-[var(--cc-primary)]" /> Filters{filterCount ? ` · ${filterCount}` : ""}</Button>
-        <Button className="h-11 w-full rounded-xl bg-gradient-to-r from-[var(--cc-primary)] to-[#FF4C5C] font-semibold text-white shadow-[0_6px_16px_rgba(255,36,56,0.2)] transition hover:-translate-y-px hover:shadow-[0_8px_20px_rgba(255,36,56,0.28)] sm:ml-auto sm:w-auto sm:px-5" onClick={() => { setGeneratedCode(""); setEditingLocation(null); setLocationDialogOpen(true); }}><Plus className="size-[18px]" /> Add Location</Button>
+        <Button className="cc-primary-action" onClick={() => { mutation.reset(); setEditingLocation(null); setLocationDialogOpen(true); }}><Plus className="size-[18px]" /> Add Location</Button>
       </div>
       <div className="hidden min-w-0 sm:block"><LocationFilterFields filters={filters} locations={filterLocations} companies={companies} onChange={changeFilter} />{filterCount > 0 && <Button type="button" variant="outline" className="mt-3 h-9" onClick={clearFilters}>Clear filters</Button>}</div>
     </div>
     <Dialog open={filterOpen} onOpenChange={setFilterOpen}><DialogContent className="max-h-[90vh] w-[calc(100vw-32px)] max-w-[calc(100vw-32px)] overflow-y-auto rounded-[20px] p-5 sm:max-w-lg"><DialogHeader><DialogTitle>Filters</DialogTitle><DialogDescription>Filter authorized operating locations.</DialogDescription></DialogHeader><LocationFilterFields filters={filterDraft} locations={filterLocations} companies={companies} onChange={(patch) => setFilterDraft((current) => ({ ...current, ...patch, ...(patch.state && !filterLocations.some((location) => location.stateUt === patch.state && location.city === current.city) ? { city: "" } : {}) }))} /><div className="flex flex-col gap-2 sm:flex-row sm:justify-end"><Button type="button" variant="outline" className="h-11" onClick={clearFilters}>Clear</Button><Button type="button" className="h-11 bg-[var(--cc-primary)] text-white hover:bg-[var(--cc-primary-dark)]" onClick={() => { const next = { ...filterDraft, page: 0 }; setFilterDraft(next); commitFilters(next); setFilterOpen(false); }}>Apply Filters</Button></div></DialogContent></Dialog>
-    {isLoading ? <p className="text-sm text-[var(--cc-muted-text)]">Loading locations...</p> : <><div className="grid gap-3.5 lg:grid-cols-2">{data.map((location) => <LocationCard key={location.id} location={location} onEdit={(item) => { setEditingLocation(item); setLocationDialogOpen(true); }} onToggleActive={(item) => activeMutation.mutate(item)} onDelete={(item) => { setLocationToDelete(item); setDeleteConfirmOpen(true); }} />)}{!data.length && <div className="rounded-[18px] border border-dashed border-[#E5DCD6] bg-white p-8 text-center shadow-sm lg:col-span-2"><p className="text-sm text-[var(--cc-muted-text)]">{filters.search ? `No locations found for "${filters.search}".` : filterCount ? "No locations match your filters." : filters.status === "ACTIVE" ? "No active locations found." : "No locations found."}</p><Button type="button" variant="outline" className="mt-3 h-10 rounded-xl" onClick={clearFilters}>Clear Filters</Button></div>}</div>{totalPages > 1 && <div className="flex items-center justify-center gap-3 pt-2"><Button type="button" variant="outline" className="h-10 rounded-xl" disabled={filters.page === 0} onClick={() => changeFilter({ page: filters.page - 1 })}>Previous</Button><span className="text-xs text-[var(--cc-muted-text)]">Page {filters.page + 1} of {totalPages}</span><Button type="button" variant="outline" className="h-10 rounded-xl" disabled={filters.page + 1 >= totalPages} onClick={() => changeFilter({ page: filters.page + 1 })}>Next</Button></div>}</>}
+    {isLoading ? <p className="text-sm text-[var(--cc-muted-text)]">Loading locations...</p> : <><div className="cc-record-list">{data.map((location) => <LocationCard key={location.id} location={location} onEdit={(item) => { editMutation.reset(); setEditingLocation(item); setLocationDialogOpen(true); }} onToggleActive={(item) => activeMutation.mutate(item)} onDelete={(item) => { setLocationToDelete(item); setDeleteConfirmOpen(true); }} />)}{!data.length && <div className="rounded-[18px] border border-dashed border-[#E5DCD6] bg-white p-8 text-center shadow-sm lg:col-span-2"><p className="text-sm text-[var(--cc-muted-text)]">{filters.search ? `No locations found for "${filters.search}".` : filterCount ? "No locations match your filters." : filters.status === "ACTIVE" ? "No active locations found." : "No locations found."}</p><Button type="button" variant="outline" className="mt-3 h-10 rounded-xl" onClick={clearFilters}>Clear Filters</Button></div>}</div>{totalPages > 1 && <div className="flex items-center justify-center gap-3 pt-2"><Button type="button" variant="outline" className="h-10 rounded-xl" disabled={filters.page === 0} onClick={() => changeFilter({ page: filters.page - 1 })}>Previous</Button><span className="text-xs text-[var(--cc-muted-text)]">Page {filters.page + 1} of {totalPages}</span><Button type="button" variant="outline" className="h-10 rounded-xl" disabled={filters.page + 1 >= totalPages} onClick={() => changeFilter({ page: filters.page + 1 })}>Next</Button></div>}</>}
     <ErrorState error={error} />
     <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
       <DialogContent className="rounded-[20px] border border-[var(--cc-border)] bg-white p-5 shadow-[0_12px_40px_rgba(0,0,0,0.16)] sm:max-w-md">
@@ -810,7 +828,7 @@ export function ControlCenterLocations() {
         </div>
       </DialogContent>
     </Dialog>
-    <LocationDialog key={`${editingLocation?.id || "new"}-${locationDialogOpen}-${generatedCode}`} open={locationDialogOpen} onOpenChange={setLocationDialogOpen} initial={editingLocation} partners={partners} pending={editingLocation ? editMutation.isPending : mutation.isPending} error={editingLocation ? editMutation.error?.response?.data?.message || editMutation.error?.message : apiError} onSave={(payload) => { const { photo, removePhoto, ...editablePayload } = payload; const previewCode = editablePayload.code; if (editingLocation) editMutation.mutate({ id: editingLocation.id, payload: { ...editablePayload, removePhoto }, photo }); else mutation.mutate({ payload: editablePayload, photo, previewCode }); }} />
+    <LocationDialog key={`${editingLocation?.id || "new"}-${locationDialogOpen}`} open={locationDialogOpen} onOpenChange={setLocationDialogOpen} initial={editingLocation} partners={partners} partnersReady={partnersReady} pending={editingLocation ? editMutation.isPending : mutation.isPending} error={editingLocation ? editMutation.error?.response?.data?.message || editMutation.error?.message : apiError} onSave={(payload) => { const { photo, removePhoto, ...editablePayload } = payload; const previewCode = editablePayload.code; if (editingLocation) editMutation.mutate({ id: editingLocation.id, payload: { ...editablePayload, removePhoto }, photo }); else mutation.mutate({ payload: editablePayload, photo, previewCode }); }} />
   </Shell>;
 }
 
@@ -819,7 +837,7 @@ export function ControlCenterLocations() {
 // existing location-scoping pattern used across the admin app, but scoped
 // locally to this page — it intentionally does not touch the global
 // LocationContext used for orders/menu).
-function CompanyRow({ company, subtitle, onEdit, onToggleActive, onRemove, busy }) {
+function CompanyRow({ company, subtitle, onEdit, onToggleActive, onRemove, onAssign, busy }) {
   return (
     <div className="flex min-h-[72px] items-center gap-3 border-b border-[var(--cc-divider)] px-3 py-3 last:border-0">
       <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-[var(--cc-primary-light)] text-[var(--cc-primary)]">
@@ -835,6 +853,7 @@ function CompanyRow({ company, subtitle, onEdit, onToggleActive, onRemove, busy 
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={onEdit}>Edit name</DropdownMenuItem>
+          {onAssign && company.active && <DropdownMenuItem onClick={onAssign}>Add operating locations</DropdownMenuItem>}
           <DropdownMenuItem onClick={onToggleActive}>{company.active ? "Deactivate" : "Activate"}</DropdownMenuItem>
           {onRemove && <DropdownMenuItem variant="destructive" onClick={onRemove}>Remove from location</DropdownMenuItem>}
         </DropdownMenuContent>
@@ -850,7 +869,13 @@ export function CustomerCompanies() {
   const { data: companies = [], isLoading: companiesLoading, error: companiesError } = useQuery(adminCustomerCompaniesOptions());
   const { data: locations = [], isLoading: locationsLoading, error: locationsError } = useQuery(adminLocationsOptions());
   const [name, setName] = useState("");
-  const [createLocationId, setCreateLocationId] = useState("");
+  const [companyCreateOpen, setCompanyCreateOpen] = useState(false);
+  const { activeLocation } = useActiveLocation();
+  const [selectedLocationIds, setSelectedLocationIds] = useState([]);
+  const [assignmentCompany, setAssignmentCompany] = useState(null);
+  const createdCompanyRef = useRef(null);
+  const [createdCompany, setCreatedCompany] = useState(null);
+  const [viewport, setViewport] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [editingName, setEditingName] = useState("");
   const [companyStatusFilter, setCompanyStatusFilter] = useState("ACTIVE");
@@ -858,16 +883,33 @@ export function CustomerCompanies() {
   const queryClient = useQueryClient();
 
   const activeLocations = locations.filter((location) => location.active !== false);
-  const selectedLocation = activeLocations.find((location) => String(location.id) === createLocationId);
+  const availableAssignmentLocations = activeLocations.filter(location => !assignmentCompany || !(assignmentCompany.locationIds || []).map(String).includes(String(location.id)) && !(assignmentCompany.locationNames || []).includes(location.name));
+  useEffect(() => {
+    if (!companyCreateOpen || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    const update = () => setViewport({ height: vv.height, center: vv.offsetTop + vv.height / 2 });
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => { vv.removeEventListener("resize", update); vv.removeEventListener("scroll", update); };
+  }, [companyCreateOpen]);
+  const openCompanyDialog = (company = null) => {
+    setAssignmentCompany(company);
+    setName(company?.name || "");
+    createdCompanyRef.current = null;
+    setCreatedCompany(null);
+    setViewport(null);
+    const preferred = companyLocationFilter !== "ALL" ? companyLocationFilter : String(activeLocation?.id ?? "");
+    const alreadyAssigned = company && ((company.locationIds || []).map(String).includes(preferred) || (company.locationNames || []).includes(activeLocations.find(location => String(location.id) === preferred)?.name));
+    setSelectedLocationIds(!alreadyAssigned && activeLocations.some(location => String(location.id) === preferred) ? [preferred] : []);
+    setCompanyCreateOpen(true);
+  };
   const selectedCompanyLocationName = activeLocations.find(
     (location) => String(location.id) === companyLocationFilter,
   )?.name;
   const locationCompanies = companies.filter((company) =>
     companyLocationFilter === "ALL"
-      ? activeLocations.some((location) =>
-          (company.locationIds || []).map(String).includes(String(location.id))
-          || (company.locationNames || []).includes(location.name),
-        )
+      ? true
       : (company.locationIds || []).map(String).includes(companyLocationFilter)
       || (selectedCompanyLocationName && (company.locationNames || []).includes(selectedCompanyLocationName)),
   );
@@ -888,31 +930,40 @@ export function CustomerCompanies() {
 
   const createMutation = useMutation({
     mutationFn: async () => {
-      const trimmed = name.trim();
-      const created = await createManagementResource("/api/admin/customer-companies", { name: trimmed, active: true });
-      if (createLocationId) {
-        await assignCustomerCompany(createLocationId, created.id);
+      let company = assignmentCompany || createdCompanyRef.current;
+      if (!company) {
+        company = await createManagementResource("/api/admin/customer-companies", { name: name.trim(), active: true });
+        if (!company?.id) throw new Error("Company was not returned by the server. Refresh before retrying.");
+        createdCompanyRef.current = company;
+        setCreatedCompany(company);
       }
-      return created;
+      // The existing PUT is idempotent. Retry on the same company if any assignment fails.
+      const results = await Promise.allSettled(selectedLocationIds.map(id => assignCustomerCompany(id, company.id)));
+      const failed = results.filter(result => result.status === "rejected").length;
+      if (failed) throw new Error(`${failed} location assignment(s) failed. Retry to complete the same company, or use Add operating locations later.`);
+      return company;
     },
     onSuccess: () => {
       setName("");
-      setCreateLocationId("");
-      toast.success(`Customer Company added to ${selectedLocation?.name || "location"}.`);
+      setSelectedLocationIds([]);
+      createdCompanyRef.current = null;
+      setCreatedCompany(null);
+      setCompanyCreateOpen(false);
+      toast.success("Operating locations saved.");
       refresh();
     },
-    onError: (error) => toast.error(error?.response?.data?.message || error.message || "Unable to add Customer Company."),
+    onError: (error) => { refresh(); toast.error(error?.response?.data?.message || error.message || "Unable to save company."); },
   });
   const companyMutation = useMutation({
     mutationFn: ({ company, name, active }) => updateCustomerCompany(company.id, { name, active }),
     onSuccess: refresh,
     onError: (error) => toast.error(error?.response?.data?.message || error.message || "Unable to update Customer Company."),
   });
-  const nameInputRef = useRef(null);
   const nameError = name.trim().length > 0 && (name.trim().length < COMPANY_NAME_MIN || name.trim().length > COMPANY_NAME_MAX)
     ? `Company name must be ${COMPANY_NAME_MIN}-${COMPANY_NAME_MAX} characters.`
     : null;
-  const canSubmit = name.trim().length >= COMPANY_NAME_MIN && name.trim().length <= COMPANY_NAME_MAX && Boolean(createLocationId) && !createMutation.isPending;
+  const duplicateName = !assignmentCompany && !createdCompany && companies.some(company => company.name?.trim().toLowerCase() === name.trim().toLowerCase());
+  const canSubmit = (assignmentCompany || createdCompany || (!companiesLoading && !companiesError && !duplicateName && name.trim().length >= COMPANY_NAME_MIN && name.trim().length <= COMPANY_NAME_MAX)) && selectedLocationIds.length > 0 && !locationsLoading && !createMutation.isPending;
 
   const handleSubmit = (event) => {
     event.preventDefault();
@@ -921,81 +972,40 @@ export function CustomerCompanies() {
       toast.error(`Company name must be ${COMPANY_NAME_MIN}-${COMPANY_NAME_MAX} characters.`);
       return;
     }
-    if (!createLocationId) {
-      toast.error("Select a location before adding a company.");
-      return;
-    }
+    if (!canSubmit) return;
     createMutation.mutate();
   };
 
   return <Shell title="Customer Companies" description="Manage customer companies and their operating locations." showLocationContext={false}>
-    <form onSubmit={handleSubmit} className="space-y-3 rounded-[16px] border border-[var(--cc-border)] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-      <p className="text-[15px] font-semibold text-[var(--cc-text)]">Add Customer Company</p>
-      <Input
-        ref={nameInputRef}
-        className="h-11 rounded-[10px] border-[var(--cc-border)]"
-        placeholder="Company name"
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-        maxLength={COMPANY_NAME_MAX}
-        aria-invalid={!!nameError}
-      />
-      {nameError && <p className="text-xs text-[var(--cc-error)]">{nameError}</p>}
-      <label className="block space-y-1.5 text-xs font-semibold text-[var(--cc-text)]">
-        <span>Operating Location</span>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              aria-label="Operating Location"
-              disabled={locationsLoading}
-              className="h-11 w-full min-w-0 justify-between rounded-[10px] border-[var(--cc-border)] bg-white px-3 text-sm font-normal"
-            >
-              <span className="min-w-0 truncate text-left">
-                {activeLocations.find((location) => String(location.id) === String(createLocationId))?.name || "Select operating location"}
-              </span>
-              <ChevronDown className="size-4 shrink-0 opacity-60" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            className="w-[min(28rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]"
-          >
-            <DropdownMenuItem
-              onClick={() => setCreateLocationId("")}
-              className="min-h-10 gap-2"
-            >
-              <span className="min-w-0 flex-1 truncate">Select operating location</span>
-              {!createLocationId && <Check className="size-4 shrink-0" />}
-            </DropdownMenuItem>
-            {activeLocations.map((location) => {
-              const selected = String(location.id) === String(createLocationId);
-              return (
-                <DropdownMenuItem
-                  key={location.id}
-                  onClick={() => setCreateLocationId(String(location.id))}
-                  className="min-h-10 gap-2"
-                >
-                  <MapPin className="size-4 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate">{location.name}</span>
-                  {selected && <Check className="size-4 shrink-0" />}
-                </DropdownMenuItem>
-              );
-            })}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </label>
-      <Button type="submit" disabled={!canSubmit} className="h-11 w-full rounded-[10px] bg-[var(--cc-primary)] text-sm font-semibold text-white hover:bg-[var(--cc-primary-dark)] disabled:bg-[#F9A0A8]">
-        {createMutation.isPending ? "Adding…" : "Add Customer Company"}
-      </Button>
-    </form>
+    <div className="cc-company-toolbar"><p className="cc-record-count">{visibleCount} companies</p><Button className="cc-primary-action" onClick={() => openCompanyDialog()}><Plus size={16} /> Add Company</Button></div>
+    <Dialog open={companyCreateOpen} onOpenChange={open => { if (!createMutation.isPending) setCompanyCreateOpen(open); }}>
+      <DialogContent className="cc-company-dialog" overlayClassName="cc-company-overlay" initialFocus={false} showCloseButton={!createMutation.isPending} style={viewport ? { "--cc-visible-height": `${viewport.height}px`, "--cc-visible-center": `${viewport.center}px` } : undefined}>
+        <DialogHeader><DialogTitle>{assignmentCompany ? "Add operating locations" : "Add Company"}</DialogTitle><DialogDescription>{assignmentCompany ? assignmentCompany.name : "Create one company and select its operating locations."}</DialogDescription></DialogHeader>
+        <form onSubmit={handleSubmit} className="cc-company-form">
+          {!assignmentCompany && <label className="cc-company-label" htmlFor="cc-company-name">Company name
+            <Input id="cc-company-name" className="cc-company-input" placeholder="Enter company name" value={name} onChange={event => setName(event.target.value)} maxLength={COMPANY_NAME_MAX} aria-invalid={!!nameError || duplicateName} disabled={!!createdCompany || createMutation.isPending} />
+          </label>}
+          {nameError && <p className="cc-company-error">{nameError}</p>}
+          {duplicateName && <p className="cc-company-error">Company already exists. Use its Add operating locations action instead.</p>}
+          <fieldset className="cc-company-locations" disabled={createMutation.isPending || locationsLoading}>
+            <legend>Operating locations <span>{selectedLocationIds.length} selected</span></legend>
+            <div className="cc-company-location-list">
+              {locationsLoading ? <p>Loading locations…</p> : !availableAssignmentLocations.length ? <p>No additional active locations available.</p> : availableAssignmentLocations.map(location => {
+                const id = String(location.id);
+                return <label key={id} className="cc-company-location-option"><input type="checkbox" checked={selectedLocationIds.includes(id)} onChange={event => setSelectedLocationIds(current => event.target.checked ? [...new Set([...current,id])] : current.filter(value => value !== id))} /><MapPin size={16} aria-hidden="true" /><span>{location.name}</span></label>;
+              })}
+            </div>
+          </fieldset>
+          {createdCompany && <p className="cc-company-error">Company created. Retry remaining location assignments without creating another record.</p>}
+          <Button type="submit" disabled={!canSubmit} className="cc-primary-action cc-company-submit">{createMutation.isPending ? "Saving…" : assignmentCompany || createdCompany ? "Save locations" : "Add Company"}</Button>
+        </form>
+      </DialogContent>
+    </Dialog>
 
     <div>
-      <div className="mb-2 flex flex-wrap items-center gap-2">
+      <div className="cc-company-filters mb-2 flex flex-wrap items-center gap-2">
         <div className="order-1 flex min-w-0 flex-1 items-center gap-2">
-          <h3 className="text-[15px] font-semibold text-[var(--cc-text)]">Customer Companies</h3>
-          <span className="rounded-full bg-[var(--cc-primary-light)] px-2.5 py-1 text-xs font-semibold text-[var(--cc-primary-dark)]">{visibleCount}</span>
+          <h3 className="text-[13px] font-semibold text-[var(--cc-text)]">Filter companies</h3>
         </div>
         <div className="order-2 shrink-0">
           <DropdownMenu>
@@ -1057,8 +1067,7 @@ export function CustomerCompanies() {
         {!companiesLoading && !visibleCompanies.length && (
           <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
             <p className="text-sm font-semibold text-[var(--cc-text)]">No customer companies</p>
-            <p className="text-xs text-[var(--cc-secondary-text)]">No Customer Companies have been created yet.</p>
-            <Button type="button" className="h-11 rounded-[10px] bg-[var(--cc-primary)] text-white hover:bg-[var(--cc-primary-dark)]" onClick={() => nameInputRef.current?.focus()}>Add Customer Company</Button>
+            <p className="text-xs text-[var(--cc-secondary-text)]">{companies.length ? "No companies match the selected filters." : "Add a company to get started."}</p>
           </div>
         )}
         {visibleCompanies.map((company) => (
@@ -1075,6 +1084,7 @@ export function CustomerCompanies() {
               subtitle={`${(company.locationNames || []).join(", ") || "No operating location"} · ${company.active ? "Active" : "Inactive"}`}
               busy={companyMutation.isPending}
               onEdit={() => { setEditingId(company.id); setEditingName(company.name); }}
+              onAssign={() => openCompanyDialog(company)}
               onToggleActive={() => companyMutation.mutate({ company, name: company.name, active: !company.active })}
             />
           )
@@ -1086,207 +1096,57 @@ export function CustomerCompanies() {
 }
 
 export function ControlCenterAccess() {
-  const [locationFilter, setLocationFilter] = useState("ALL");
-  const { data: users = [], isLoading: usersLoading, error: usersError } = useQuery(adminUsersOptions(
-    locationFilter === "ALL" ? undefined : { locationId: Number(locationFilter) },
-  ));
-  const { data: locations = [], isLoading: locationsLoading, error: locationsError } = useQuery(adminLocationsOptions());
-  const { data: createOptions } = useQuery(adminCreateUserOptions());
-  const [selectedId, setSelectedId] = useState(null);
-  const [userSearch, setUserSearch] = useState("");
-  const [userPickerOpen, setUserPickerOpen] = useState(false);
-  const selectedUser = users.find((item) => String(item.id) === String(selectedId)) || null;
-  const assignedQuery = useQuery(userLocationsOptions(selectedUser?.id));
-  const [locationRoles, setLocationRoles] = useState({});
-  const [feedback, setFeedback] = useState(null);
-  const queryClient = useQueryClient();
-  const assignableRoles = createOptions?.roles || defaultAssignableRoles;
-
-  useEffect(() => {
-    if (!selectedUser) return;
-    const timer = window.setTimeout(() => {
-      setSelectedId(selectedUser.id);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [selectedUser, assignableRoles]);
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setLocationRoles(Object.fromEntries((assignedQuery.data || []).map((item) => [
-        String(item.location?.id ?? item.id),
-        item.role || assignableRoles[0] || "",
-      ])));
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [assignedQuery.data, assignableRoles]);
-  useEffect(() => {
-    setFeedback(null);
-  }, [selectedUser?.id]);
-
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      const before = new Set((assignedQuery.data || []).map((item) => String(item.location?.id ?? item.id)));
-      const after = new Set(Object.keys(locationRoles));
-      await Promise.all([
-        [...after].map((id) => grantUserLocation(selectedUser.id, id, locationRoles[id])),
-        [...before].filter((id) => !after.has(id)).map((id) => revokeUserLocation(selectedUser.id, id)),
-      ].flat());
-    },
-    onSuccess: async () => {
-      setFeedback({ type: "success", text: "Access saved." });
-      await queryClient.invalidateQueries({ queryKey: ["admin", "users", selectedUser.id, "locations"] });
-      await queryClient.invalidateQueries({ queryKey: ["admin", "users"] });
-    },
-    onError: (error) => setFeedback({ type: "error", text: error.message || "Unable to save access." }),
-  });
-  const loading = usersLoading || locationsLoading;
-  const canSave = Boolean(selectedUser) && !saveMutation.isPending && !assignedQuery.isLoading;
-  const toggleLocation = (id) => setLocationRoles((current) => {
-    const key = String(id);
-    if (current[key]) {
-      const next = { ...current };
-      delete next[key];
-      return next;
-    }
-    return { ...current, [key]: assignableRoles[0] || "" };
-  });
-  const visibleUsers = users.filter((item) => `${item.name || item.fullName || item.username || ""} ${item.phone || item.email || ""}`.toLowerCase().includes(userSearch.trim().toLowerCase()));
-  const visibleLocations = locations;
-  const userName = (item) => item?.name || item?.fullName || item?.username || item?.email || "Unnamed user";
-  const userSecondary = (item) => item?.phone || item?.phoneNumber || item?.email || "";
-
-  return <Shell title="Access Management" description="Manage each user's role and authorized operating locations." showLocationContext={false}>
-    <div className="grid gap-5 lg:grid-cols-[minmax(18rem,.8fr)_minmax(0,1.2fr)]">
-      <section className="rounded-[16px] border border-[var(--cc-border)] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-        <div className="mb-4">
-          <span className="block text-[11px] font-bold uppercase tracking-[0.06em] text-[#77716D]">Location</span>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                aria-label="Filter users by location"
-                disabled={locationsLoading}
-                className="mt-2 h-11 w-full min-w-0 justify-between rounded-[10px] border-[var(--cc-border)] bg-white px-3 text-sm font-semibold normal-case tracking-normal text-[var(--cc-text)]"
-              >
-                <span className="min-w-0 truncate text-left">
-                  {locationFilter === "ALL"
-                    ? "All locations"
-                    : locations.find((location) => String(location.id) === String(locationFilter))?.name || "Select location"}
-                </span>
-                <ChevronDown className="size-4 shrink-0 opacity-60" aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="start"
-              className="w-[min(28rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]"
-            >
-              <DropdownMenuItem
-                onClick={() => {
-                  setLocationFilter("ALL");
-                  setSelectedId(null);
-                  setFeedback(null);
-                }}
-                className="min-h-10 gap-2"
-              >
-                <MapPin className="size-4 shrink-0" />
-                <span className="min-w-0 flex-1 truncate">All locations</span>
-                {locationFilter === "ALL" && <Check className="size-4 shrink-0" />}
-              </DropdownMenuItem>
-              {locations.map((location) => {
-                const value = String(location.id);
-                const selected = value === String(locationFilter);
-                return (
-                  <DropdownMenuItem
-                    key={location.id}
-                    onClick={() => {
-                      setLocationFilter(value);
-                      setSelectedId(null);
-                      setFeedback(null);
-                    }}
-                    className="min-h-10 gap-2"
-                  >
-                    <MapPin className="size-4 shrink-0" />
-                    <span className="min-w-0 flex-1 truncate">
-                      {location.name || location.title || `Location ${location.id}`}
-                    </span>
-                    {selected && <Check className="size-4 shrink-0" />}
-                  </DropdownMenuItem>
-                );
-              })}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-        <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.06em] text-[#77716D]">Select User</p>
-        <Popover open={userPickerOpen} onOpenChange={setUserPickerOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              aria-label={selectedUser ? `Selected user ${userName(selectedUser)}` : "Select a user"}
-              className="flex h-11 w-full items-center gap-2 rounded-[10px] border border-[var(--cc-border)] bg-white px-3 text-left text-[13px] transition-colors hover:border-[var(--cc-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cc-primary)]/30"
-            >
-              <UserRound className="size-4 shrink-0 text-[var(--cc-primary)]" aria-hidden="true" />
-              <span className="min-w-0 flex-1 truncate font-semibold text-[var(--cc-text)]">
-                {selectedUser ? userName(selectedUser) : "Select a user"}
-              </span>
-              <ChevronDown className="size-4 shrink-0 text-[var(--cc-muted-text)]" aria-hidden="true" />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent
-            align="start"
-            className="w-[calc(100vw-2rem)] max-w-[28rem] gap-0 overflow-hidden rounded-[12px] border-[var(--cc-border)] bg-white p-0 shadow-lg sm:w-[24rem]"
-          >
-            <div className="border-b border-[#F0ECE8] p-2">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--cc-muted-text)]" aria-hidden="true" />
-                <Input
-                  autoFocus
-                  className="h-10 rounded-[10px] border-[var(--cc-border)] pl-9 text-[13px]"
-                  placeholder="Search users..."
-                  value={userSearch}
-                  onChange={(event) => setUserSearch(event.target.value)}
-                  aria-label="Search users"
-                />
-              </div>
-            </div>
-            <div className="max-h-[min(320px,calc(100dvh-12rem))] overflow-y-auto">
-              {usersLoading ? <p className="p-4 text-center text-sm text-[var(--cc-muted-text)]">Loading users...</p> : visibleUsers.length === 0 ? (
-                <p className="p-4 text-center text-sm text-[var(--cc-muted-text)]">No matching users.</p>
-              ) : visibleUsers.map((item) => (
-                <button
-                  type="button"
-                  key={item.id}
-                  onClick={() => {
-                    setSelectedId(item.id);
-                    setUserPickerOpen(false);
-                    setUserSearch("");
-                  }}
-                  className={`flex min-h-[52px] w-full items-center gap-3 border-b border-[#F0ECE8] px-3 py-2 text-left transition-colors last:border-0 hover:bg-[var(--cc-page)] ${String(item.id) === String(selectedUser?.id) ? "bg-[var(--cc-primary-light)]" : ""}`}
-                >
-                  <UserRound className="size-4 shrink-0 text-[var(--cc-primary)]" aria-hidden="true" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-semibold text-[var(--cc-text)]">{userName(item)}</span>
-                    <span className="block truncate text-[11px] text-[var(--cc-secondary-text)]">{userSecondary(item) || "No phone or email available"}</span>
-                  </span>
-                  <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-[var(--cc-muted-text)]">{humanRole(item.role)}</span>
-                </button>
-              ))}
-            </div>
-          </PopoverContent>
-        </Popover>
-        {!selectedUser && !usersLoading && <p className="mt-3 text-sm text-[var(--cc-secondary-text)]">Select a user to manage their role and authorized locations.</p>}
-        <ErrorState error={usersError || locationsError} />
-      </section>
-      {selectedUser && <section className="rounded-[16px] border border-[var(--cc-border)] bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"><p className="mb-4 text-[11px] font-bold uppercase tracking-[0.06em] text-[#77716D]">User Access</p>
-        {loading && <p className="text-sm text-[var(--cc-muted-text)]">Loading access...</p>}
-        {selectedUser && !loading && <div className="space-y-5"><div><p className="text-base font-semibold text-[var(--cc-text)]">{selectedUser.name || selectedUser.fullName || selectedUser.username || selectedUser.email}</p><p className="mt-1 text-xs text-[var(--cc-secondary-text)]">Current access</p><div className="mt-2 flex flex-wrap gap-2">{(assignedQuery.data || []).map((item) => { const location = item.location || item; return <span key={location.id} className="inline-flex items-center gap-1.5 rounded-full bg-[var(--cc-primary-light)] px-2.5 py-1 text-xs font-semibold text-[var(--cc-primary-dark)]"><MapPin className="size-3" />{location.name || location.title || `Location ${location.id}`}: {humanRole(item.role)}</span>; })}{!(assignedQuery.data || []).length && <span className="text-xs text-[var(--cc-muted-text)]">No active location access</span>}</div></div>
-          <fieldset><legend className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#77716D]">Location Access and Role</legend><div className="mt-2 space-y-2">{visibleLocations.map((location) => { const key = String(location.id); const assigned = Boolean(locationRoles[key]); return <div key={location.id} className={`flex min-h-11 items-center gap-3 rounded-[10px] border px-3 text-sm ${assigned ? "border-[var(--cc-primary)] bg-[var(--cc-primary-light)]" : "border-[var(--cc-border)]"}`}><input type="checkbox" className="size-4 accent-[var(--cc-primary)]" checked={assigned} onChange={() => toggleLocation(location.id)} /><span className="min-w-0 flex-1 truncate">{location.name || location.title || `Location ${location.id}`}</span>{assigned && <select aria-label={`Role at ${location.name}`} className="h-9 rounded-[8px] border border-[var(--cc-border)] bg-white px-2 text-xs" value={locationRoles[key]} onChange={(event) => setLocationRoles((current) => ({ ...current, [key]: event.target.value }))}>{assignableRoles.map((value) => <option key={value} value={value}>{humanRole(value)}</option>)}</select>}</div>; })}</div></fieldset>
-          <Button className="h-11 w-full rounded-[10px] bg-[var(--cc-primary)] font-semibold text-white hover:bg-[var(--cc-primary-dark)]" disabled={!canSave} onClick={() => { setFeedback(null); saveMutation.mutate(); }}>{saveMutation.isPending ? "Saving..." : <><Check className="size-4" /> Save Access</>}</Button>
-          {feedback && <p role="status" className={feedback.type === "error" ? "text-sm text-[var(--cc-error)]" : "text-sm text-[var(--cc-success)]"}>{feedback.text}</p>}
-        </div>}
-        <ErrorState error={assignedQuery.error} />
-      </section>}
-    </div>
+  const [locationFilter,setLocationFilter]=useState("ALL");
+  const [selectedId,setSelectedId]=useState("");
+  const [search,setSearch]=useState("");
+  const {data:users=[],isLoading:usersLoading,error:usersError}=useQuery(adminUsersOptions(locationFilter==="ALL"?undefined:{locationId:Number(locationFilter)}));
+  const {data:locations=[],isLoading:locationsLoading,error:locationsError}=useQuery(adminLocationsOptions());
+  const {data:createOptions}=useQuery(adminCreateUserOptions());
+  const selected=users.find(item=>String(item.id)===selectedId);
+  const visible=users.filter(item=>String(item.id)===selectedId||`${item.name||""} ${item.phone||""}`.toLowerCase().includes(search.trim().toLowerCase()));
+  return <Shell title="Access Management" description="Manage roles and operating locations." showLocationContext={false}>
+    <section className="bb-settings-panel"><div className="bb-settings-grid">
+      <label>Filter by location<select value={locationFilter} disabled={locationsLoading} onChange={e=>{setLocationFilter(e.target.value);setSelectedId("");}}><option value="ALL">All locations</option>{locations.map(loc=><option key={loc.id} value={loc.id}>{loc.name}</option>)}</select></label>
+      <label>Search accounts<Input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name or phone"/></label>
+      <label className="bb-settings-wide">Select user<select value={selectedId} disabled={usersLoading||!!usersError} onChange={e=>setSelectedId(e.target.value)}><option value="">Select a user</option>{visible.map(item=><option key={item.id} value={item.id}>{item.name||item.phone||"Unnamed user"} · {humanRole(item.role)}</option>)}</select></label>
+    </div><ErrorState error={usersError||locationsError}/></section>
+    {selected&&<AccessEditor key={selected.id} user={selected} locations={locations} locationsLoading={locationsLoading} locationsError={locationsError} roles={createOptions?.roles||defaultAssignableRoles}/>}
   </Shell>;
+}
+function AccessEditor({user,locations,locationsLoading,locationsError,roles}) {
+  const {user:actor}=useAuth();
+  const queryClient=useQueryClient();
+  const assignedQuery=useQuery({...userLocationsOptions(user.id),refetchOnWindowFocus:false});
+  const [draft,setDraft]=useState(null);
+  const [feedback,setFeedback]=useState(null);
+  const global=hasRole(user,ROLE.SUPER_ADMIN);
+  const self=actor?.id!=null&&String(actor.id)===String(user.id);
+  const original=Object.fromEntries((assignedQuery.data||[]).map(item=>[String(item.location?.id??item.id),item.role||""]));
+  const selected=draft??original;
+  const changes=Object.entries(selected).filter(([id,role])=>role!==original[id]);
+  const removals=Object.keys(original).filter(id=>!Object.hasOwn(selected,id));
+  const changed=changes.length+removals.length>0;
+  const invalid=changes.some(([,role])=>!roles.includes(role));
+  const mutation=useMutation({
+    mutationFn:async()=>{
+      if(global||self||!assignedQuery.isSuccess||invalid)throw Error("Access cannot be changed.");
+      // Apply additions first; only revoke after all grants succeed.
+      for(const [id,role] of changes)await grantUserLocation(user.id,id,role);
+      for(const id of removals)await revokeUserLocation(user.id,id);
+    },
+    onSuccess:async()=>{await assignedQuery.refetch();setDraft(null);setFeedback("Access saved.");await queryClient.invalidateQueries({queryKey:["admin","users"]});},
+    onError:async()=>{await assignedQuery.refetch();setDraft(null);setFeedback("Some changes may have been saved. Current access has been reloaded; review before retrying.");}
+  });
+  const disabled=global||self||mutation.isPending||!assignedQuery.isSuccess||locationsLoading||!!locationsError;
+  const allLocations=[...locations,...(assignedQuery.data||[]).map(item=>item.location||item).filter(item=>!locations.some(loc=>String(loc.id)===String(item.id)))];
+  return <section className="bb-settings-panel"><div className="bb-access-heading"><ShieldCheck size={20}/><div><strong>{user.name||user.phone||"User"}</strong><p>{global?"Super Admin · global access":humanRole(user.role)}</p></div></div>
+    {global&&<p className="bb-settings-note">Super Admin automatically has access to every active location. No individual assignment is required.</p>}
+    {self&&!global&&<p className="bb-settings-note">Your own access cannot be changed here.</p>}
+    {assignedQuery.isLoading&&<p>Loading access…</p>}<ErrorState error={assignedQuery.error}/>
+    {assignedQuery.isSuccess&&<div className="bb-access-list">{allLocations.map(location=>{const id=String(location.id),checked=Object.hasOwn(selected,id);const role=selected[id];return <div key={id} className="bb-access-row"><label><input type="checkbox" aria-label={`Access to ${location.name}`} checked={global?checked:checked} disabled={disabled||(!checked&&!roles.length)} onChange={()=>setDraft(current=>{const next={...(current??original)};if(Object.hasOwn(next,id))delete next[id];else next[id]=roles[0]||"";return next;})}/><span>{location.name||`Location ${id}`}</span></label>{checked&&(global?<span className="bb-global-role">Super Admin</span>:<select aria-label={`Role at ${location.name}`} value={role} disabled={disabled} onChange={e=>setDraft(current=>({...current??original,[id]:e.target.value}))}>{!roles.includes(role)&&<option value={role}>{role?humanRole(role):"Unknown role"}</option>}{roles.map(value=><option key={value} value={value}>{humanRole(value)}</option>)}</select>)}</div>;})}</div>}
+    {!global&&!self&&<div className="bb-settings-actions"><Button variant="outline" disabled={!changed||mutation.isPending} onClick={()=>{setDraft(null);setFeedback(null);}}>Discard</Button><Button className="cc-primary-action" disabled={disabled||invalid||!changed} onClick={()=>{setFeedback(null);mutation.mutate();}}>{mutation.isPending?"Saving…":"Save access"}</Button></div>}
+    {feedback&&<p role="status" className="bb-settings-note">{feedback}</p>}
+  </section>;
 }
 
 // A single reusable row for one payment method's status/control — mirrors the
@@ -1298,7 +1158,7 @@ export function ControlCenterWallet() {
   const currentMin = data?.minAmount != null ? String(data.minAmount) : "";
   const shownValue = draft ?? currentMin;
   const parsed = Number(shownValue);
-  const valid = shownValue !== "" && Number.isFinite(parsed) && parsed > 0;
+  const valid = shownValue !== "" && Number.isFinite(parsed) && parsed > 0 && Number.isInteger(parsed);
 
   const saveMutation = useMutation({
     mutationFn: () => adminSetWalletMinTopUp(parsed),
@@ -1315,12 +1175,11 @@ export function ControlCenterWallet() {
   });
 
   return <Shell title="Wallet Management" description="Rules for customer wallet top-ups. Applies to all locations." showLocationContext={false}>
-    <Card className="rounded-[16px] border-[var(--cc-border)] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-      <CardHeader className="border-b border-[var(--cc-divider)] py-4"><CardTitle className="text-[15px] font-semibold text-[var(--cc-text)]">Top-up rules</CardTitle></CardHeader>
-      <CardContent className="flex flex-col gap-4 p-4">
+    <section className="bb-settings-panel"><div className="bb-wallet-summary"><Wallet size={22}/><div><p>Current minimum top-up</p><strong>{currentMin ? "₹"+currentMin : "—"}</strong></div></div>
+      <div className="bb-wallet-content">
         <div className="flex flex-col gap-2">
           <label htmlFor="wallet-min-top-up" className="text-sm font-semibold text-[var(--cc-text)]">Minimum top-up amount (₹)</label>
-          <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="bb-wallet-input-row">
             <Input
               id="wallet-min-top-up"
               type="number"
@@ -1334,17 +1193,17 @@ export function ControlCenterWallet() {
             />
             <Button
               type="button"
-              disabled={!valid || saveMutation.isPending || isLoading || shownValue === currentMin}
+              disabled={!valid || saveMutation.isPending || isLoading || !!error || shownValue === currentMin}
               onClick={() => saveMutation.mutate()}
-              className="h-11 rounded-[10px] bg-[var(--cc-primary)] text-white hover:bg-[var(--cc-primary-dark)]"
+              className="cc-primary-action"
             >
-              {saveMutation.isPending ? "Saving…" : "Save"}
+              {saveMutation.isPending ? "Saving…" : "Save changes"}
             </Button>
           </div>
-          <p className="text-xs text-[var(--cc-text-secondary)]">Customers cannot add less than this amount in one wallet top-up. Currently ₹{currentMin || "—"}.</p>
+          <p className="bb-settings-note">Applies to every location. Customers must add at least this amount per top-up.</p>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
     <ErrorState error={error} />
   </Shell>;
 }
@@ -1352,13 +1211,13 @@ export function ControlCenterWallet() {
 function PaymentMethodRow({ icon, title, description, enabled, onToggle, readOnly, loading }) {
   const Icon = icon;
   return (
-    <div className="flex min-h-[72px] items-center gap-3 border-b border-[var(--cc-divider)] px-4 last:border-0">
+    <div className="bb-payment-row">
       <div className={`grid size-10 shrink-0 place-items-center rounded-xl ${enabled ? "bg-[var(--cc-success-bg)] text-[var(--cc-success)]" : "bg-[var(--cc-page)] text-[var(--cc-muted-text)]"}`}>
         <Icon className="size-5" strokeWidth={1.9} aria-hidden="true" />
       </div>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-[var(--cc-text)]">{title}</p>
-        <p className="truncate text-xs text-[var(--cc-secondary-text)]">{description}</p>
+        <p className="text-xs text-[var(--cc-secondary-text)]">{description}</p>
       </div>
       {readOnly
         ? <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${enabled ? "bg-[var(--cc-success-bg)] text-[var(--cc-success)]" : "bg-[var(--cc-page)] text-[var(--cc-muted-text)]"}`}>{enabled ? "Enabled" : "Disabled"}</span>
@@ -1373,77 +1232,35 @@ export function ControlCenterPayments() {
   const { activeLocation } = useActiveLocation();
   const { data: locations = [], isLoading: locationsLoading } = useQuery(adminLocationsOptions());
   const [selectedLocationId, setSelectedLocationId] = useState("");
-  const locationId = selectedLocationId || (Number.isFinite(Number(activeLocation?.id)) ? String(activeLocation.id) : String(locations[0]?.id || ""));
+  const locationId = selectedLocationId || (locations.some(loc=>String(loc.id)===String(activeLocation?.id)) ? String(activeLocation.id) : String(locations[0]?.id || ""));
   const { data: settings, isLoading: settingsLoading, error: settingsError } = useQuery({
     queryKey: ["admin", "settings", locationId],
     enabled: Boolean(locationId),
     queryFn: () => getAdminSettings(locationId),
   });
-  const payAtStall = settings?.payAtStallEnabled ?? false;
+  const payAtStall = settings?.payAtStallEnabled;
   const toggle = (method, enabled) => adminSetPaymentMethod(method, locationId, enabled);
 
   const toggleMutation = useMutation({
     mutationFn: ({ method, enabled }) => toggle(method, enabled),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["admin", "settings", locationId] });
-      queryClient.invalidateQueries({ queryKey: ["payment", "config"] });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["admin", "settings", locationId] });
+      await queryClient.invalidateQueries({ queryKey: ["payment", "config"] });
+      toast.success("Payment method saved");
     },
   });
 
-  return <Shell title="Payment Management" description="Configure available customer payment methods.">
-    <div className="flex items-center gap-3 rounded-[16px] border border-[var(--cc-border)] bg-white p-4">
-      <MapPin className="size-4 shrink-0 text-[var(--cc-primary)]" aria-hidden="true" />
-      <div className="flex min-w-0 flex-1 items-center gap-3 text-sm font-semibold text-[var(--cc-text)]">
-        <span className="shrink-0">Location</span>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              aria-label="Select payment location"
-              disabled={locationsLoading}
-              className="h-10 min-w-0 flex-1 justify-between rounded-[10px] border-[var(--cc-border)] bg-white px-3 text-sm font-semibold"
-            >
-              <span className="min-w-0 truncate text-left">
-                {locations.find((location) => String(location.id) === String(locationId))?.name || "Select location"}
-              </span>
-              <ChevronDown className="size-4 shrink-0 opacity-60" aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="start"
-            className="w-[min(28rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]"
-          >
-            {locations.map((location) => {
-              const value = String(location.id);
-              const selected = value === String(locationId);
-              return (
-                <DropdownMenuItem
-                  key={location.id}
-                  onClick={() => setSelectedLocationId(value)}
-                  className="min-h-10 gap-2"
-                >
-                  <MapPin className="size-4 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate">
-                    {location.name || location.title || `Location ${location.id}`}
-                  </span>
-                  {selected && <Check className="size-4 shrink-0" />}
-                </DropdownMenuItem>
-              );
-            })}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </div>
-    <Card className="rounded-[16px] border-[var(--cc-border)] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-      <CardHeader className="border-b border-[var(--cc-divider)] py-4"><CardTitle className="text-[15px] font-semibold text-[var(--cc-text)]">Payment methods</CardTitle></CardHeader>
-      <CardContent className="p-0">
+  const paymentBusy=settingsLoading||toggleMutation.isPending||!!settingsError||!settings||!locationId;
+  const enabledCount=[settings?.walletEnabled,settings?.razorpayEnabled,payAtStall].filter(value=>value===true).length;
+  return <Shell title="Payment Management" description="Configure customer payment methods by location." showLocationContext={false}>
+    <section className="bb-settings-panel"><label className="bb-payment-location"><MapPin size={18}/><span>Location</span><select aria-label="Select payment location" value={locationId} disabled={locationsLoading||toggleMutation.isPending} onChange={e=>setSelectedLocationId(e.target.value)}>{!locations.length&&<option value="">No locations</option>}{locations.map(loc=><option key={loc.id} value={loc.id}>{loc.name}</option>)}</select></label></section>
+    <section className="bb-settings-panel bb-payment-panel"><div className="bb-payment-heading"><strong>Payment methods</strong><span>{settings&&!settingsError?enabledCount+" enabled":"—"}</span></div><p className="bb-settings-note">Changes save automatically for the selected location.</p><div>
         <PaymentMethodRow
           icon={Wallet}
-          title="Valid Balance (Wallet)"
+          title="Customer Wallet"
           description="Customer wallet balance payments"
           enabled={settingsLoading ? null : settings?.walletEnabled}
-          loading={settingsLoading}
+          loading={paymentBusy}
           onToggle={() => toggleMutation.mutate({ method: "wallet", enabled: !settings?.walletEnabled })}
         />
         <PaymentMethodRow
@@ -1451,7 +1268,7 @@ export function ControlCenterPayments() {
           title="Razorpay"
           description="Card, UPI & netbanking via Razorpay"
           enabled={settingsLoading ? null : settings?.razorpayEnabled}
-          loading={settingsLoading}
+          loading={paymentBusy}
           onToggle={() => toggleMutation.mutate({ method: "razorpay", enabled: !settings?.razorpayEnabled })}
         />
         <PaymentMethodRow
@@ -1459,11 +1276,11 @@ export function ControlCenterPayments() {
           title="Pay at Stall"
           description="Order now, settle the bill at the counter"
           enabled={settingsLoading ? null : payAtStall}
-          loading={toggleMutation.isPending}
+          loading={paymentBusy}
           onToggle={() => toggleMutation.mutate({ method: "pay-at-stall", enabled: !payAtStall })}
         />
-      </CardContent>
-    </Card>
+      </div>
+    </section>
     <ErrorState error={settingsError || toggleMutation.error} />
   </Shell>;
 }

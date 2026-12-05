@@ -10,6 +10,17 @@ on:
       - "frontend/src/styles/auth-login.css"
       - "frontend/src/lib/authRegistrationFlow.js"
       - "frontend/src/lib/authRegistrationFlow.test.js"
+      - "frontend/src/routes/__root.jsx"
+      - "frontend/src/routes/(auth)/forget-password.jsx"
+      - "frontend/src/components/OTPVerifyDialog.jsx"
+      - "frontend/src/lib/passwordRecovery.test.js"
+      - "frontend/src/lib/roles.js"
+      - "frontend/src/lib/roles.test.js"
+      - "frontend/src/routes/partner.jsx"
+      - "frontend/src/routes/partner/**"
+      - "frontend/src/components/partner/**"
+      - "frontend/src/lib/partnerExecutive*"
+      - "frontend/src/styles/partner-portal-revamp.css"
       - "android/**"
       - ".github/workflows/customer-auth-android-apk.yml"
   pull_request:
@@ -36,6 +47,7 @@ jobs:
       - name: Verify registration flow and location safety
         working-directory: frontend
         run: |
+          node --test src/lib/passwordRecovery.test.js src/lib/roles.test.js
           npm run test:location-code
           npm run test:all-locations
           npm run test:safe-redirect

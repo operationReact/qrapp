@@ -41,13 +41,13 @@ export function RegistrationPurposeControl({
   });
 
   return (
-    <div className={cn("relative", className)}>
+    <div className={cn("relative auth-register-purpose-control", className)}>
       {createElement(Icon, {
         size: 18,
         weight: "duotone",
         "aria-hidden": true,
         className: cn(
-          "pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2",
+          "auth-register-purpose-icon pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2",
           color,
         ),
       })}

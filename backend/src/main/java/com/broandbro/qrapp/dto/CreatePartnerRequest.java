@@ -5,7 +5,7 @@ import lombok.Data;
 
 @Data
 public class CreatePartnerRequest {
-    @NotBlank @Size(max = 40) @Pattern(regexp = "[A-Za-z0-9_-]+")
+    /** Legacy input accepted for compatibility; the server owns partner codes. */
     private String partnerCode;
     @NotBlank @Size(max = 200)
     private String legalName;

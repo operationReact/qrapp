@@ -1,10 +1,11 @@
-import { createFileRoute, useLocation } from "@tanstack/react-router";
-import { useState, useEffect, useRef } from "react";
+import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
+import { useState, useRef, useEffect } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import { setUserAuth } from "@/services";
 import { loginUser, requestLoginOTP, verifyLoginOTP } from "@/services/auth-service";
 import OTPVerifyDialog from "@/components/OTPVerifyDialog";
+import BroBites from "@/components/home/BroBites";
 import GoogleCustomerSignIn from "@/components/GoogleCustomerSignIn";
 import AppleCustomerSignIn from "@/components/AppleCustomerSignIn";
 import { normalizeIndianMobileInput } from "@/lib/authRegistrationFlow";
@@ -15,7 +16,8 @@ import {
   FieldContent,
   FieldLabel,
 } from "@/components/ui/field";
-import { CaretLeftIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
+import { WhatsappLogoIcon } from "@phosphor-icons/react";
+import { ArrowRight, ArrowLeft, Building2, Truck, UtensilsCrossed, ArrowUpRight } from "lucide-react";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   InputGroup,
@@ -24,30 +26,47 @@ import {
 } from "@/components/ui/input-group";
 import { RegistrationPurposeControl } from "@/components/registration-purpose-control";
 import { useAuth } from "@/context/AuthContext";
-import { extractApiError } from "@/lib/apiError";
-import { canAccessAdmin } from "@/lib/roles";
+import { describeLoginError, allowsPortal } from "@/lib/portalLoginErrors";
+import { canAccessAdmin, workspaceHome } from "@/lib/roles";
 import { getSafeRedirect } from "@/lib/safeRedirect";
 
 export const Route = createFileRoute("/(auth)/login")({
   component: function UserLogin() {
     const { setUser } = useAuth();
+    const navigate = useNavigate();
     const location = useLocation();
     const from = getSafeRedirect(location.state?.from);
 
-    const [identifier, setIdentifier] = useState("");
+    const [identifier, setIdentifier] = useState(() => location.state?.socialLinkPhone || "");
     const [password, setPassword] = useState("");
+    const [selectedPortal, setSelectedPortal] = useState(() =>
+      getPendingGoogleLink() || location.state?.socialLinkPhone ? "customer" : null,
+    );
     
     const [otpOpen, setOtpOpen] = useState(false);
     const [googleLink, setGoogleLink] = useState(() => getPendingGoogleLink());
-    const [linkWarning, setLinkWarning] = useState(null);
-
-    const firstFormField = useRef(null);
+    const existingAccountLinkPhone = location.state?.socialLinkPhone;
     useEffect(() => {
-      firstFormField.current?.focus();
-    }, []);
+      if (!googleLink || existingAccountLinkPhone) return;
+      navigate({ to: from === "/cart" ? "/register" : "/", replace: true,
+        state: from === "/cart" ? { from: "/cart" } : undefined });
+    }, [googleLink, existingAccountLinkPhone, navigate, from]);
+    const [linkWarning, setLinkWarning] = useState(null);
+    const [googleAvailable, setGoogleAvailable] = useState(false);
+    const [appleAvailable, setAppleAvailable] = useState(false);
+    const [phoneError, setPhoneError] = useState(null);
+
+    const loginHeading = useRef(null);
+    useEffect(() => {
+      if (selectedPortal) loginHeading.current?.focus();
+    }, [selectedPortal]);
+    useEffect(() => {
+      if (googleLink || location.state?.socialLinkPhone) setSelectedPortal("customer");
+    }, [googleLink, location.state?.socialLinkPhone]);
 
     const [noToken, setNoToken] = useState(false);
     const [loginError, setLoginError] = useState(null);
+    const [portalMismatch, setPortalMismatch] = useState(false);
 
     const completeLogin = (data) => {
         if (data.googleLinkFailed) {
@@ -63,6 +82,12 @@ export const Route = createFileRoute("/(auth)/login")({
           setLoginError(null);
           return;
         }
+        // Defence in depth for older API deployments; do not persist a mismatched session.
+        if (!allowsPortal(data.user, selectedPortal)) {
+          setPortalMismatch(true);
+          setLoginError(describeLoginError({response:{status:403,data:{code:"portal_access_denied"}}},selectedPortal).message);
+          return;
+        }
         setUserAuth(data.token);
         setUser({ ...data.user, token: data.token });
         if (!canAccessAdmin(data.user)) {
@@ -72,22 +97,24 @@ export const Route = createFileRoute("/(auth)/login")({
             localStorage.setItem("active-location", JSON.stringify({ ...defaultLocation, selectedByUser: true }));
           }
         }
+        const home = workspaceHome(data.user);
         if (data.mustChangePassword || data.user?.mustChangePassword) {
           window.location.assign("/change-password");
+        } else if (home !== "/") {
+          window.location.assign(home);
         } else if (from) {
           window.location.assign(from);
         } else {
-          const role = data.user?.role || "";
-          let target = "/";
-          if (role.startsWith("PARTNER_")) target = "/partner";
-          else if (role === "VENDOR") target = "/vendor";
-          else if (canAccessAdmin(data.user)) target = "/admin";
-          window.location.assign(target);
+          window.location.assign("/");
         }
     };
     const loginMutation = useMutation({
       mutationFn: loginUser,
-      onError: (error) => setLoginError(extractApiError(error, "Unable to sign in. Check your details and try again.")),
+      onError: (error) => {
+        const detail = describeLoginError(error, selectedPortal);
+        setPortalMismatch(detail.code === "portal_access_denied");
+        setLoginError(detail.message);
+      },
       onSuccess: completeLogin,
     });
     const otpMutation = useMutation({
@@ -96,15 +123,29 @@ export const Route = createFileRoute("/(auth)/login")({
       onError: () => setLoginError("Unable to send a verification code. Check your number or try again in a minute."),
     });
     const cancelGoogleLink = () => { clearPendingGoogleLink(); setGoogleLink(null); setLoginError(null); setNoToken(false); };
+    const choosePortal = (portal) => {
+      setLoginError(null);
+      setNoToken(false);
+      setLinkWarning(null);
+      setPortalMismatch(false);
+      setPassword("");
+      setSelectedPortal(portal);
+    };
+    const backToAccess = () => {
+      cancelGoogleLink();
+      setPortalMismatch(false);
+      setPassword("");
+      setSelectedPortal(null);
+      if (existingAccountLinkPhone) navigate({ to: "/login", replace: true });
+    };
     const handleSocialResult = (provider, result) => {
       if (result.status === "signed_in") completeLogin(result.session);
       else if (result.status === "mobile_verification_required") {
-        const pending = { ticket: result.ticket, name: result.name, provider };
-        rememberGoogleLink(pending);
-        setGoogleLink(pending);
-
+        // Browse and build a cart without issuing a full customer session.
+        rememberGoogleLink({ ticket: result.ticket, name: result.name, provider });
         setLoginError(null);
-        requestAnimationFrame(() => firstFormField.current?.focus());
+        navigate({ to: from === "/cart" ? "/register" : "/", replace: true,
+          state: from === "/cart" ? { from: "/cart" } : undefined });
       }
     };
 
@@ -112,83 +153,99 @@ export const Route = createFileRoute("/(auth)/login")({
       e.preventDefault();
       setNoToken(false);
       setLoginError(null);
-      if (googleLink) {
-        if (!/^[6-9]\d{9}$/.test(identifier)) { setLoginError("Enter a valid 10-digit Indian mobile number."); return; }
-        otpMutation.mutate();
-      } else loginMutation.mutate({ phone: identifier, password });
+      setPhoneError(null);
+      setPortalMismatch(false);
+      if (!/^[6-9]\d{9}$/.test(identifier)) {
+        setPhoneError("Enter a valid 10-digit Indian mobile number.");
+        return;
+      }
+      if (googleLink) otpMutation.mutate();
+      else loginMutation.mutate({ phone: identifier, password, portal: selectedPortal });
     };
 
-    return (
-      <div className="auth-login-page">
-        <aside className="auth-login-promo" aria-label="Bro & Bro">
-          <div className="auth-login-promo-content">
-            <img src="/bro-logo.png" alt="Bro & Bro" className="auth-login-logo" />
-            <p className="auth-login-kicker">Workplace food, made better</p>
-            <h1>Good food brings people together.</h1>
-            <p className="auth-login-promo-copy">
-              Order delicious meals for your workplace with the Bro & Bro experience.
-            </p>
-            <img
-              src="/login-banner.jpg"
-              alt="Delicious meals from Bro & Bro"
-              className="auth-login-promo-image"
-            />
+    if (!selectedPortal) {
+      const businessOptions = [
+        { portal: "partner", title: "Partner Login", description: "Sales & reports", Icon: Building2 },
+        { portal: "vendor", title: "Vendor Login", description: "Invoices and payments", Icon: Truck },
+      ];
+      return (
+        <main className="bb-access-page bb-access-premium bb-access-discovery">
+          <div className="bb-access-shell">
+            <header className="bb-access-brand">
+              <img src="/bro-logo.png" alt="" width="58" height="52" />
+              <span className="bb-access-brand-divider" aria-hidden="true" />
+              <span><strong>Bro &amp; Bro</strong><small>Food court</small></span>
+            </header>
+            <BroBites variant="login" />
+            <section className="bb-access-actions" aria-label="Choose account type">
+              <h1 className="bb-access-actions-heading">Ready for a good meal?</h1>
+              <p className="bb-access-intro">Sign in to your food court.</p>
+              <button type="button" onClick={() => choosePortal("customer")} className="bb-access-customer">
+                <UtensilsCrossed size={23} strokeWidth={1.8} aria-hidden="true" className="bb-access-primary-icon"/>
+                <span className="bb-access-customer-copy"><strong>Customer Login</strong><small>Explore menus and order</small></span>
+                <span className="bb-access-arrow"><ArrowRight size={21} aria-hidden="true"/></span>
+              </button>
+              <h2 className="bb-access-section-title">Business access</h2>
+              <div className="bb-access-business">
+                {businessOptions.map(({ portal, title, Icon }) => (
+                  <button key={portal} type="button" onClick={() => choosePortal(portal)} className="bb-access-business-row">
+                    <Icon size={19} strokeWidth={1.7} aria-hidden="true" className="bb-access-business-inline-icon"/>
+                    <span className="bb-access-business-copy"><strong>{title}</strong></span><ArrowUpRight size={15} aria-hidden="true" className="bb-access-business-arrow"/>
+                  </button>
+                ))}
+              </div>
+            </section>
           </div>
-        </aside>
+        </main>
+      );
+    }
+
+    return (
+      <div className="auth-login-page bb-role-login">
         <main className="auth-login-main">
           <div className="auth-login-card">
-            <div className="auth-login-mobile-brand">
+            <header className="auth-login-mobile-header">
               <img src="/bro-logo.png" alt="Bro & Bro" className="auth-login-logo" />
-              <p className="auth-login-mobile-copy">FOOD COURT EXPERIENCE</p>
-            </div>
-            <div className="auth-login-back">
-            <Link
-              className={buttonVariants({
-                size: "xs",
-                variant: "ghost",
-                className: "",
-              })}
-              to="/"
-              title="Back To Locations"
-            >
-              <CaretLeftIcon weight="bold" />
-              <span>Back To Locations</span>
-            </Link>
-            </div>
+              <button type="button" onClick={backToAccess} className="auth-login-mobile-back" aria-label="Change account type" title="Change account type">
+                <ArrowLeft size={23} strokeWidth={1.8} aria-hidden="true" />
+              </button>
+            </header>
             <div className="auth-login-heading">
-              <h1>Welcome back</h1>
-              <p>Your favourites are one sign-in away.</p>
+              <span className="bb-role-symbol" aria-hidden="true">
+                {selectedPortal === "partner" ? <Building2 size={28} strokeWidth={1.8} /> : selectedPortal === "vendor" ? <Truck size={28} strokeWidth={1.8} /> : <UtensilsCrossed size={28} strokeWidth={1.8} />}
+              </span>
+              <p className="auth-login-kicker">
+                {selectedPortal === "partner" ? "CORPORATE PARTNER" : selectedPortal === "vendor" ? "SUPPLIER VENDOR" : "CUSTOMER"}
+              </p>
+              <h1 ref={loginHeading} tabIndex={-1}>{selectedPortal === "partner" ? "Partner login" : selectedPortal === "vendor" ? "Vendor login" : "Welcome back"}</h1>
+              <p>{selectedPortal === "partner" ? "Manage your workplace." : selectedPortal === "vendor" ? "Manage invoices and payments." : "Your favourite meals await."}</p>
+              <span className="bb-role-accent" aria-hidden="true" />
             </div>
             {(loginError || noToken) && (
               <div className="auth-login-error" role="alert" aria-live="polite">
                 {noToken
                   ? "Sign in could not be completed because the server did not return a session."
                   : loginError || "Unable to sign in. Check your details and try again."}
+                {portalMismatch && <div><button type="button" className="auth-inline-retry" onClick={backToAccess}>Choose another sign-in option</button></div>}
               </div>
             )}
             {linkWarning && <div role="alert" className="auth-login-error">Your account could not be linked. Try signing in again or use your password. <button type="button" onClick={() => {setLinkWarning(null); cancelGoogleLink();}} className="auth-inline-retry">Return to sign-in</button></div>}
             {googleLink && <div className="auth-google-link-notice" role="status">Verify your WhatsApp number to connect your {googleLink.provider ?? "Google"} account. New customer? Create an account below.</div>}
-            {!googleLink && (
-              <div className="auth-social-buttons">
-                <GoogleCustomerSignIn onResult={(result) => handleSocialResult("Google", result)} onError={setLoginError} />
-                <AppleCustomerSignIn onResult={(result) => handleSocialResult("Apple", result)} onError={setLoginError} />
-              </div>
-            )}
-            {!googleLink && <p className="auth-login-separator auth-social-divider"><span>or use your WhatsApp number</span></p>}
             {googleLink && <button type="button" className="auth-inline-retry" onClick={cancelGoogleLink}>Back to password sign-in</button>}
             <form onSubmit={submit} className="auth-login-form">
+              <section className={`auth-whatsapp-signin${googleLink ? " auth-whatsapp-signin--verify" : ""}`} aria-labelledby="auth-whatsapp-signin-title">
+                <h2 id="auth-whatsapp-signin-title" className="sr-only">{googleLink ? "Verify your WhatsApp number" : "Sign in with WhatsApp"}</h2>
               <Field className="gap-2">
-                <FieldLabel htmlFor="identifier">Mobile / WhatsApp number</FieldLabel>
+                <FieldLabel htmlFor="identifier">WhatsApp number</FieldLabel>
                 <FieldContent>
-                  <InputGroup className="h-[52px] rounded-[14px] border-[#E6E0DB] bg-[#FFFCF9] shadow-none transition-[border-color,box-shadow] focus-within:!border-[#526A62] focus-within:!ring-2 focus-within:!ring-[#526A62]/25">
+                  <InputGroup className="auth-login-phone-field h-[52px] rounded-[14px] border-[#E6E0DB] bg-[#FFFCF9] shadow-none transition-[border-color,box-shadow]">
                     <InputGroupInput
-                      ref={firstFormField}
-                      type="tel"
-                      inputMode="tel"
-                      autoComplete="tel"
-                      enterKeyHint="next"
                       value={identifier}
-                      onChange={(e) => setIdentifier(normalizeIndianMobileInput(e.target.value))}
+                      onChange={(e) => {
+                        setIdentifier(normalizeIndianMobileInput(e.target.value));
+                        setPhoneError(null);
+                        setLoginError(null); setPortalMismatch(false);
+                      }}
                       required
                       placeholder="10-digit mobile number"
                       inputMode="numeric"
@@ -196,13 +253,16 @@ export const Route = createFileRoute("/(auth)/login")({
                       type="tel"
                       name="identifier"
                       id="identifier"
+                      aria-invalid={!!phoneError}
+                      aria-describedby={phoneError ? "identifier-error" : undefined}
                       className="h-full rounded-none border-0 bg-transparent px-3.5 py-0 text-[15px] font-medium text-[#77716D] shadow-none outline-none placeholder:text-[#77716D] placeholder:font-medium focus-visible:border-0 focus-visible:ring-0"
                     />
-                    <InputGroupAddon align="inline-start" className="pl-3.5 pr-0 text-[#6E9A85]">
-                      <WhatsappLogoIcon size={18} weight="duotone" aria-hidden />
+                    <InputGroupAddon align="inline-start" className="pl-3.5 pr-0 text-[#302824]">
+                      <WhatsappLogoIcon size={21} weight="fill" className="bb-role-whatsapp" aria-hidden="true" />
                       <span className="auth-phone-prefix">+91</span>
                     </InputGroupAddon>
                   </InputGroup>
+                  {phoneError && <p id="identifier-error" role="alert" className="auth-field-error">{phoneError}</p>}
                 </FieldContent>
               </Field>
               {!googleLink && <>
@@ -212,15 +272,16 @@ export const Route = createFileRoute("/(auth)/login")({
                   <RegistrationPurposeControl
                     type="password"
                     label="Password"
-                    className="[&>svg]:text-[#8E7670]"
+                    className="bb-role-password-control"
                   >
                     <PasswordInput
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="h-[52px] rounded-[14px] border-[#E6E0DB] bg-[#FFFCF9] shadow-none transition-[border-color,box-shadow] focus-within:!border-[#526A62] focus-within:!ring-2 focus-within:!ring-[#526A62]/25 [&>input]:h-full [&>input]:rounded-none [&>input]:border-0 [&>input]:bg-transparent [&>input]:py-0 [&>input]:text-[15px] [&>input]:font-medium [&>input]:text-[#77716D] [&>input]:shadow-none [&>input]:outline-none [&>input]:placeholder:text-[#77716D] [&>input]:placeholder:font-medium [&>input]:focus-visible:border-0 [&>input]:focus-visible:ring-0 [&>button]:mr-1 [&>button]:size-9"
+                      onChange={(e) => {setPassword(e.target.value);setLoginError(null);setPortalMismatch(false);}}
+                      className="h-[52px] rounded-[14px] border-[#E6E0DB] bg-[#FFFCF9] shadow-none transition-[border-color,box-shadow] [&>input]:h-full [&>input]:rounded-none [&>input]:border-0 [&>input]:bg-transparent [&>input]:py-0 [&>input]:text-[15px] [&>input]:font-medium [&>input]:text-[#77716D] [&>input]:shadow-none [&>input]:outline-none [&>input]:placeholder:text-[#77716D] [&>input]:placeholder:font-medium [&>input]:focus-visible:border-0 [&>input]:focus-visible:ring-0 [&>button]:mr-1 [&>button]:size-9"
                       required
                       name="password"
                       id="password"
+                      placeholder="Enter password"
                       autoComplete="current-password"
                       enterKeyHint="go"
                     />
@@ -236,10 +297,10 @@ export const Route = createFileRoute("/(auth)/login")({
                     "-mt-2 mr-0 ml-auto flex! w-fit justify-end text-[13px] font-medium",
                 })}
               >
-                Forgot Password?
+                Forgot password?
               </Link>
               </>}
-              {googleLink && <p className="auth-field-hint">We’ll send a 6-digit code to verify your WhatsApp number and connect your Google account.</p>}
+              {googleLink && <p className="auth-field-hint">We’ll send a 6-digit code to verify your WhatsApp number and connect your {googleLink.provider ?? "Google"} account.</p>}
               <div className="auth-login-actions">
                 <Button
                   type="submit"
@@ -247,20 +308,41 @@ export const Route = createFileRoute("/(auth)/login")({
                   className="auth-primary-action"
                   disabled={loginMutation.isPending || otpMutation.isPending || !!linkWarning}
                 >
-                  {googleLink ? (otpMutation.isPending ? "Sending code..." : "Verify WhatsApp number") : (loginMutation.isPending ? "Signing in..." : "Sign In")}
+                  {googleLink ? (otpMutation.isPending ? "Sending code..." : "Verify WhatsApp number") : (loginMutation.isPending ? "Signing in..." : "Sign in")}
                 </Button>
-
+              </div>
+              </section>
+            </form>
+            {selectedPortal === "customer" && !googleLink && <>
+              {(googleAvailable || appleAvailable) && (
+                <p className="auth-login-separator auth-social-divider"><span>OR</span></p>
+              )}
+              <div className="auth-social-buttons">
+                <GoogleCustomerSignIn
+                  onResult={(result) => handleSocialResult("Google", result)}
+                  onError={setLoginError}
+                  onAvailabilityChange={setGoogleAvailable}
+                />
+                <AppleCustomerSignIn
+                  onResult={(result) => handleSocialResult("Apple", result)}
+                  onError={setLoginError}
+                  onAvailabilityChange={setAppleAvailable}
+                />
+              </div>
+            </>}
+              {selectedPortal === "customer" ? (
                 <p className="auth-login-join">
                   New to Bro & Bro?{" "}
                   <Link to="/register" state={from ? { from } : undefined} className="auth-login-join-link">
                     Create an account
                   </Link>
                 </p>
-              </div>
-            </form>
+              ) : (
+                <p className="auth-login-join">Business accounts are created by your Bro & Bro administrator.</p>
+              )}
           </div>
         </main>
-        <OTPVerifyDialog open={otpOpen} onOpenChange={setOtpOpen} phone={identifier} contactLabel="WhatsApp number" onVerified={completeLogin} verifyOtp={(args) => verifyLoginOTP({ ...args, googleLinkTicket: googleLink?.ticket })} onResend={() => requestLoginOTP(identifier)} />
+        <OTPVerifyDialog open={otpOpen} onOpenChange={setOtpOpen} phone={identifier} contactLabel="WhatsApp number" onVerified={completeLogin} verifyOtp={(args) => verifyLoginOTP({ ...args, googleLinkTicket: googleLink?.ticket })} onResend={() => requestLoginOTP(identifier, googleLink?.ticket)} />
       </div>
     );
   },

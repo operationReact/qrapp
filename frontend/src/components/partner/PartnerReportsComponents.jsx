@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { isPartnerDemoMode } from "@/lib/partnerDemoMode";
+import { usePartner } from "@/context/PartnerContext";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -38,6 +40,7 @@ import { partnerReportSummaryOptions } from "@/query/options/partner-reports";
 import { getPartnerAnalyticsOverview, downloadPartnerExecutivePdf, downloadPartnerReportCsv } from "@/services/partner-portal-service";
 import { formatCurrency } from "@/lib/utils";
 import {
+  Area,
   AreaChart,
   Bar,
   BarChart,
@@ -59,7 +62,7 @@ export function ReportFilters({ locations, location, setLocation, preset, setPre
   return (
     <div className="partner-rpt-filters">
       <div className="partner-analytics-filters">
-        <InsightFilter icon={MapPin} label="Location" value={location} options={[["", "All accessible locations"], ...locations.map((item) => [String(item.locationId), item.locationName])]} onChange={setLocation} />
+        
         <InsightFilter icon={CalendarDays} label="Date range" value={preset} options={REPORT_PRESETS} onChange={selectPreset} />
         {preset === "custom" && (
           <div className="partner-custom-dates">
@@ -84,7 +87,8 @@ export function useReportExports(filters) {
     setBusy(key);
     try {
       const response = await request();
-      downloadBlob(response.data, responseFilename(response, fallbackName), mimeType);
+      const filename = responseFilename(response, fallbackName);
+      downloadBlob(response.data, isPartnerDemoMode() ? `DEMO-${filename}` : filename, mimeType);
       toast.success("Download started");
     } catch (error) {
       toast.error(reportErrorMessage(error, "The export could not be downloaded. Please try again."));
@@ -170,12 +174,15 @@ const overviewLinks = [
 
 /** Compact executive snapshot for the dashboard; full analytics stay on the linked pages. */
 export function ExecutiveOverview() {
+  const {analyticsLocationId,locations}=usePartner();
   const today = businessToday();
-  const range = resolveRange("last7", today);
-  const query = useQuery(partnerReportSummaryOptions("sales", reportParams(range, "sales")));
+  const [preset,setPreset]=useState("last7");
+  const range=resolveRange(preset,today);
+  const scopeName=locations.find(l=>String(l.locationId)===analyticsLocationId)?.locationName||"All authorized locations";
+  const query=useQuery(partnerReportSummaryOptions("sales",reportParams({...range,locationId:analyticsLocationId},"sales")));
   const analytics = useQuery({
-    queryKey: ["partner-dashboard-pulse", range.startDate, range.endDate],
-    queryFn: () => getPartnerAnalyticsOverview(range),
+    queryKey: ["partner-dashboard-pulse",analyticsLocationId,range.startDate,range.endDate],
+    queryFn: () => getPartnerAnalyticsOverview({...range,locationId:analyticsLocationId||undefined}),
   });
   const metrics = [["gross_sales", "Gross sales"], ["orders", "Orders"], ["average_order_value", "Avg. order value"], ["sales_change_percent", "Vs previous period"]];
   const trend = (analytics.data?.trend || []).map((point) => ({
@@ -191,9 +198,10 @@ export function ExecutiveOverview() {
   return (
     <section className="partner-section-card partner-exec-overview">
       <div className="partner-section-header">
-        <div><p className="partner-eyebrow">Executive overview</p><h2>Last 7 days</h2></div>
+        <div><p className="partner-eyebrow">Executive overview</p><h2>Business performance</h2></div>
         <Link to="/partner/reports" className="partner-section-action">Reports<ArrowUpRight className="size-3" /></Link>
       </div>
+      <div className="bb-partner-range"><InsightFilter icon={CalendarDays} label="Date range" value={preset} options={REPORT_PRESETS.filter(([key])=>key!=="custom")} onChange={setPreset}/></div>
       {query.isLoading ? (
         <div className="partner-rpt-skeleton"><div /><div /><div /><div /></div>
       ) : query.isError || !query.data ? (
@@ -201,9 +209,9 @@ export function ExecutiveOverview() {
       ) : (
         <>
           <dl className="partner-rpt-metrics">
-            {metrics.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{formatTotal(findTotal(query.data, key))}</dd></div>)}
+            {metrics.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{key==="average_order_value"&&Number(findTotal(query.data,"orders")?.value)===0?"—":key==="sales_change_percent"&&(analytics.isError||analytics.isLoading||!analytics.data?.comparison?.previousSales||Number(analytics.data.comparison.previousSales)===0)?"—":formatTotal(findTotal(query.data, key))}</dd></div>)}
           </dl>
-          <p className="partner-rpt-muted">{formatRangeLabel(range)} · All accessible locations</p>
+          <p className="partner-rpt-muted">{formatRangeLabel(range)} · {scopeName}</p>
         </>
       )}
       <div className="partner-exec-visuals">
@@ -213,7 +221,7 @@ export function ExecutiveOverview() {
             <span className="partner-chart-legend"><i />Sales</span>
           </div>
           <div className="partner-exec-chart">
-            {analytics.isLoading ? <div className="partner-exec-chart-loading" /> : trend.length ? (
+            {analytics.isLoading ? <div className="partner-exec-chart-loading" /> : analytics.isError ? <p className="partner-exec-chart-empty" role="alert">Chart unavailable. <button onClick={()=>analytics.refetch()}>Retry</button></p> : trend.length && trend.some(p=>p.sales!==0||p.orders!==0) ? (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={trend} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
                   <defs>
@@ -238,7 +246,7 @@ export function ExecutiveOverview() {
             {peak && <span className="partner-exec-peak">Peak {peak.hour}:00</span>}
           </div>
           <div className="partner-exec-chart">
-            {analytics.isLoading ? <div className="partner-exec-chart-loading" /> : trend.length ? (
+            {analytics.isLoading ? <div className="partner-exec-chart-loading" /> : analytics.isError ? <p className="partner-exec-chart-empty" role="alert">Chart unavailable. <button onClick={()=>analytics.refetch()}>Retry</button></p> : trend.length && trend.some(p=>p.sales!==0||p.orders!==0) ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={trend} margin={{ top: 8, right: 4, left: -18, bottom: 0 }}>
                   <CartesianGrid stroke="#f0e9e4" vertical={false} />

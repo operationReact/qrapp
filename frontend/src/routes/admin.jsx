@@ -26,10 +26,10 @@ function findNavTrail(pathname) {
   return best;
 }
 
-function SubPageHeader({ title, caption, showBack = false, trailing }) {
+function SubPageHeader({ title, caption, showBack = false, trailing, mobileOnly = false }) {
   const { toggleSidebar } = useSidebar();
   return (
-      <div className={cn("sticky top-0 z-30 shrink-0 border-b border-stone-200/70 bg-white/85 backdrop-blur-xl shadow-[0_10px_28px_-18px_rgba(70,40,15,0.35)]", !title && "md:hidden")}>
+      <div className={cn("sticky top-0 z-30 shrink-0 border-b border-stone-200/70 bg-white shadow-[0_2px_8px_rgba(70,40,15,0.06)]", (!title || mobileOnly) && "md:hidden")}>
         <header className="flex h-16 items-center gap-3 px-3.5 sm:px-5 md:h-[68px]">
           {showBack && <Button type="button" size="icon" variant="ghost" onClick={() => window.history.back()} aria-label="Go back" className="size-10 shrink-0 rounded-xl"><ArrowLeftIcon weight="bold" /></Button>}
           <Button type="button" size="icon" variant="outline" onClick={toggleSidebar} aria-label="Toggle navigation" className="size-10 shrink-0 rounded-xl border-stone-200 bg-white text-stone-700 shadow-sm hover:bg-orange-50 hover:text-orange-600"><SidebarIcon size={20} /></Button>
@@ -55,22 +55,24 @@ function AdminLayoutContent() {
   const { setOpenMobile } = useSidebar();
   useEffect(() => { setOpenMobile(false); }, [pathname, setOpenMobile]);
   const isDashboard = pathname === "/admin" || pathname === "/admin/";
+  const isPartnerManagement = pathname === "/admin/partners" || pathname.startsWith("/admin/partners/");
   const isControlCenterHome = pathname === "/admin/control-center" || pathname === "/admin/control-center/";
+  const hasControlCenterShell = isControlCenterHome || pathname.startsWith("/admin/control-center/");
   const isInvoiceManagement = pathname.startsWith("/admin/control-center/invoice-management");
   const isMrpProduct = pathname.startsWith("/admin/mrp-product") || pathname.startsWith("/admin/global-products");
   const isKitchenQueue = pathname.startsWith("/admin/kitchen-queue");
   const isFoodCourt = pathname.startsWith("/admin/food-court");
-  const hideGenericHeader = isDashboard || isControlCenterHome || isMrpProduct;
+  const hideGenericHeader = isDashboard || hasControlCenterShell || isMrpProduct;
   const pageTitle = isKitchenQueue ? "Kitchen Queue" : isFoodCourt ? "Food Court Management" : undefined;
   const { user } = useAuth();
-  const showTopBar = canAccessAdmin(user) && !isDashboard && !isControlCenterHome && !isInvoiceManagement && !pageTitle;
+  const showTopBar = canAccessAdmin(user) && !isDashboard && !hasControlCenterShell && !isInvoiceManagement && !pageTitle;
   const trail = showTopBar ? findNavTrail(pathname) : null;
   return (
       <>
         <AdminSidebar />
         <SidebarInset className={cn("admin-workspace flex min-h-svh min-w-0 flex-1 flex-col overflow-x-clip bg-[#f7f5f2]")}>
           {showTopBar && (
-            <header className="hidden md:flex sticky top-0 z-30 h-14 shrink-0 items-center justify-between gap-6 border-b border-stone-200/80 bg-white/90 px-6 backdrop-blur-xl">
+            <header className="hidden md:flex sticky top-0 z-30 h-14 shrink-0 items-center justify-between gap-6 border-b border-stone-200/80 bg-white px-6">
               <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
                 {trail && (
                   <>
@@ -80,16 +82,17 @@ function AdminLayoutContent() {
                   </>
                 )}
               </nav>
-              <div className="w-64 shrink-0">
+              {!isPartnerManagement && <div className="w-64 shrink-0">
                 <AdminLocationSelector variant="flat" />
-              </div>
+              </div>}
             </header>
           )}
           {!hideGenericHeader && (
             <SubPageHeader
               title={pageTitle ?? (showTopBar ? trail?.label : undefined)}
               caption={showTopBar && trail ? (SECTION_LABELS[trail.section] ?? trail.section) : undefined}
-              trailing={showTopBar ? <AdminLocationSelector variant="flat" /> : undefined}
+              mobileOnly={isPartnerManagement}
+              trailing={showTopBar && !isPartnerManagement ? <AdminLocationSelector variant="flat" /> : undefined}
             />
           )}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col"><Outlet /></div>

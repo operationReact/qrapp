@@ -31,6 +31,7 @@ public class PartnerAccessService {
 
     public PartnerUser currentAssociation(Authentication authentication) {
         User user = currentUser(authentication);
+        if (!Boolean.TRUE.equals(user.getActive())) throw new AccessDeniedException("partner_access_denied");
         if (user.getRole() != UserRole.PARTNER_ADMIN && user.getRole() != UserRole.PARTNER_USER) {
             throw new AccessDeniedException("partner_role_required");
         }
@@ -43,13 +44,23 @@ public class PartnerAccessService {
         PartnerUser association = currentAssociation(authentication);
         return partnerLocationRepository.findByPartnerIdAndLocationIdAndStatus(
                         association.getPartner().getId(), locationId, PartnerRelationshipStatus.ACTIVE)
+                .filter(link -> isEffective(link, businessToday()))
                 .orElseThrow(() -> new AccessDeniedException("partner_location_access_denied"));
     }
 
     public List<PartnerLocation> accessibleLocations(Authentication authentication) {
         PartnerUser association = currentAssociation(authentication);
         return partnerLocationRepository.findByPartnerIdAndStatusOrderByStatusDescEffectiveFromDesc(
-                association.getPartner().getId(), PartnerRelationshipStatus.ACTIVE);
+                association.getPartner().getId(), PartnerRelationshipStatus.ACTIVE).stream()
+                .filter(link -> isEffective(link, businessToday())).toList();
+    }
+
+    private static java.time.LocalDate businessToday() { return java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")); }
+
+    static boolean isEffective(PartnerLocation link, java.time.LocalDate today) {
+        return link.getLocation() != null && Boolean.TRUE.equals(link.getLocation().getActive())
+                && (link.getEffectiveFrom() == null || !link.getEffectiveFrom().isAfter(today))
+                && (link.getEffectiveTo() == null || !link.getEffectiveTo().isBefore(today));
     }
 
     public boolean canManageUsers(Authentication authentication) {

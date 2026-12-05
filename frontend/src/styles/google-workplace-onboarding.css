@@ -1,0 +1,881 @@
+.google-workplace-page {
+  --gw-ink: #302824;
+  --gw-muted: #77716d;
+  --gw-coral: #ff2443;
+  --gw-border: #eee4de;
+  --gw-peach: #fff1e9;
+  box-sizing: border-box;
+  min-height: 100svh;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(280px, 0.9fr) minmax(360px, 1.1fr);
+  align-items: center;
+  justify-content: center;
+  gap: clamp(28px, 6vw, 88px);
+  padding: clamp(22px, 5vw, 68px);
+  overflow-x: hidden;
+  background:
+    radial-gradient(ellipse at 10% 12%, rgba(255, 211, 188, .34), transparent 36%),
+    linear-gradient(145deg, #fffaf6 0%, #fbf1ea 100%);
+  color: var(--gw-ink);
+}
+
+.google-workplace-layout {
+  width: min(100%, 1120px);
+  margin-inline: auto;
+}
+
+.google-workplace-aside {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-width: 420px;
+  color: var(--gw-ink);
+}
+
+.google-workplace-aside img {
+  width: 58px;
+  height: auto;
+  margin-bottom: 38px;
+}
+
+.google-workplace-aside-kicker,
+.google-workplace-eyebrow {
+  color: #b44935;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.google-workplace-aside h2 {
+  max-width: 400px;
+  margin: 10px 0 14px;
+  font-size: clamp(34px, 4vw, 54px);
+  font-weight: 650;
+  letter-spacing: -.055em;
+  line-height: 1.04;
+}
+
+.google-workplace-aside p {
+  max-width: 380px;
+  color: var(--gw-muted);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.google-workplace-aside-steps {
+  display: grid;
+  gap: 12px;
+  margin-top: 28px;
+  color: #61544e;
+  font-size: 14px;
+}
+
+.google-workplace-aside-steps span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.google-workplace-aside-steps i {
+  display: inline-grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 1px solid #f0c9bb;
+  border-radius: 999px;
+  color: #b44935;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.google-workplace-card-wrap {
+  width: min(100%, 540px);
+  margin-inline: auto;
+}
+
+.google-workplace-card {
+  border: 1px solid rgba(238, 228, 222, .95);
+  border-radius: 28px;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 24px 70px rgba(89, 59, 43, .1);
+  padding: clamp(22px, 3.2vw, 36px);
+}
+
+.google-workplace-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.google-workplace-logo {
+  width: 50px;
+  height: auto;
+  object-fit: contain;
+}
+
+.google-workplace-provider {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #dcebdc;
+  border-radius: 999px;
+  background: #f6fbf4;
+  padding: 0 13px;
+  color: #397443;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.google-workplace-provider-dot {
+  display: inline-grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 999px;
+  background: #e3f3df;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.google-workplace-heading {
+  position: relative;
+  overflow: hidden;
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 104% -8%, transparent 0 84px, rgba(255,255,255,.45) 85px 86px, transparent 87px 103px, rgba(255,255,255,.3) 104px 105px, transparent 106px),
+    linear-gradient(115deg, #ffd2be 0%, #fff0e7 100%);
+  padding: 20px 20px 22px;
+  margin-bottom: 28px;
+}
+
+.google-workplace-heading .google-workplace-eyebrow {
+  display: block;
+  margin-bottom: 7px;
+  letter-spacing: .08em;
+}
+
+.google-workplace-heading h1 {
+  margin: 0;
+  color: #302824;
+  font-size: clamp(26px, 4vw, 36px);
+  font-weight: 720;
+  letter-spacing: -.045em;
+  line-height: 1.1;
+}
+
+.google-workplace-heading p {
+  margin: 8px 0 0;
+  color: #76665f;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.google-workplace-fields {
+  display: grid;
+  gap: 10px;
+}
+
+.google-workplace-field-label {
+  margin-top: 3px;
+  color: #55433d;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+}
+
+.google-workplace-select,
+.google-workplace-disabled {
+  display: flex;
+  width: 100%;
+  min-height: 54px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid #e5d8d0;
+  border-radius: 14px;
+  background: #fffdfa;
+  padding: 0 15px;
+  color: var(--gw-ink);
+  font-size: 15px;
+  text-align: left;
+}
+
+.google-workplace-select:focus-visible {
+  border-color: #8c9d91;
+  outline: 2px solid rgba(112, 137, 120, .18);
+  outline-offset: 1px;
+}
+
+.google-workplace-select:disabled,
+.google-workplace-disabled {
+  border-color: #e7e4e2;
+  background: #f5f4f3;
+  color: #9a9692;
+}
+
+.google-workplace-select svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: #9b6859;
+}
+
+.google-workplace-hint {
+  margin: -3px 0 6px;
+  color: #817a75;
+  font-size: 12px;
+}
+
+.google-workplace-note {
+  margin: 14px 0 0;
+  border-top: 1px solid #f0eae6;
+  padding-top: 14px;
+  color: var(--gw-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.google-workplace-phone-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 18px 0 4px;
+  border: 1px solid #dcebdc;
+  border-radius: 13px;
+  background: #f7fbf6;
+  padding: 11px 13px;
+  color: #397443;
+  font-size: 13px;
+}
+
+.google-workplace-phone-status strong {
+  font-weight: 700;
+}
+
+.google-workplace-phone-status span {
+  margin-left: auto;
+  color: #56765b;
+  font-variant-numeric: tabular-nums;
+}
+
+.google-workplace-action {
+  width: 100%;
+  min-height: 54px;
+  margin-top: 22px;
+  border-radius: 15px !important;
+  background: var(--gw-coral) !important;
+  color: white !important;
+  font-weight: 750 !important;
+  box-shadow: 0 10px 22px rgba(210, 37, 61, .18);
+}
+
+.google-workplace-action:disabled {
+  background: #ef969d !important;
+  box-shadow: none;
+  opacity: 1 !important;
+}
+
+.google-workplace-signout {
+  display: block;
+  margin: 15px auto 0;
+  border: 0;
+  background: transparent;
+  color: #a44336;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.google-workplace-page--signup .auth-register-panel {
+  margin: 0;
+  border: 1px solid rgba(238, 228, 222, .95);
+  border-radius: 28px;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 24px 70px rgba(89, 59, 43, .1);
+  padding: clamp(22px, 3.2vw, 36px);
+}
+
+.google-workplace-page--signup .auth-register-topbar {
+  margin-bottom: 24px;
+}
+
+.google-workplace-page--signup .auth-register-heading {
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 104% -8%, transparent 0 84px, rgba(255,255,255,.45) 85px 86px, transparent 87px 103px, rgba(255,255,255,.3) 104px 105px, transparent 106px),
+    linear-gradient(115deg, #ffd2be 0%, #fff0e7 100%);
+  padding: 20px;
+  margin-bottom: 24px;
+}
+
+.google-workplace-page--signup .auth-register-heading h1 {
+  margin-top: 5px;
+  font-size: clamp(26px, 3vw, 34px);
+}
+
+.google-workplace-page--signup .auth-step-label,
+.google-workplace-page--signup .auth-register-progress {
+  display: none;
+}
+
+.google-workplace-page--signup .auth-google-link-notice {
+  border-color: #dcebdc;
+  background: #f6fbf4;
+  color: #397443;
+}
+
+.google-workplace-page--signup .auth-register-location-step {
+  display: grid;
+  gap: 12px;
+}
+
+.google-workplace-page--signup .auth-register-location-step [data-slot="field-label"],
+.google-workplace-page--signup .auth-register-location-step label {
+  color: #55433d;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.google-workplace-page--signup .auth-register-location-step .auth-register-continue {
+  min-height: 54px;
+  margin-top: 10px;
+}
+
+.google-workplace-page--signup .auth-register-location-step .auth-register-footnote {
+  margin-top: 0;
+}
+
+@media (max-width: 820px) {
+  .google-workplace-page {
+    display: block;
+    min-height: 100svh;
+    padding: 18px 14px;
+  }
+
+  .google-workplace-aside {
+    display: none;
+  }
+
+  .google-workplace-layout,
+  .google-workplace-card-wrap {
+    width: min(100%, 520px);
+  }
+
+  .google-workplace-card {
+    min-height: 0;
+    padding: 22px 20px;
+  }
+
+  .google-workplace-page--signup .auth-register-panel {
+    padding: 22px 20px;
+  }
+}
+
+@media (max-width: 380px) {
+  .google-workplace-page {
+    padding: 12px 10px;
+  }
+
+  .google-workplace-card,
+  .google-workplace-page--signup .auth-register-panel {
+    border-radius: 22px;
+    padding: 18px 16px;
+  }
+
+  .google-workplace-provider {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+
+  .google-workplace-heading {
+    padding: 17px 16px 18px;
+    margin-bottom: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .google-workplace-page .google-workplace-card,
+  .google-workplace-page .auth-register-panel {
+    animation: google-workplace-enter .28s ease-out both;
+  }
+
+  @keyframes google-workplace-enter {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+
+/* Customer onboarding: focused, consistent, and compact on phones. */
+.google-workplace-page--signup {
+  grid-template-columns: minmax(250px, .78fr) minmax(380px, 1.22fr);
+  gap: clamp(24px, 4vw, 64px);
+  padding: clamp(18px, 3.5vw, 48px);
+}
+.google-workplace-page--signup .google-workplace-aside img {
+  display: none;
+}
+.google-workplace-page--signup .google-workplace-aside h2 {
+  font-size: clamp(32px, 3.4vw, 48px);
+}
+.google-workplace-page--signup .auth-register-panel {
+  padding: clamp(18px, 2.4vw, 28px);
+}
+.google-workplace-page--signup .auth-register-topbar {
+  align-items: center;
+  margin-bottom: 16px;
+}
+.google-workplace-page--signup .auth-register-heading {
+  padding: 18px 20px;
+  margin-bottom: 14px;
+}
+.google-workplace-page--signup .auth-register-heading p {
+  max-width: 48ch;
+  margin-top: 7px;
+}
+.google-workplace-page--signup .auth-google-link-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+  color: #566b55;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.google-workplace-page--signup .auth-google-link-notice::before {
+  content: "✓";
+  display: inline-grid;
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border-radius: 50%;
+  background: #e8f2e5;
+  color: #397443;
+  font-size: 11px;
+  font-weight: 800;
+}
+.google-workplace-page--signup .auth-register-location-step {
+  gap: 8px;
+}
+.google-workplace-page--signup .auth-register-location-step .auth-register-continue {
+  min-height: 52px;
+  margin-top: 8px;
+  border: 0 !important;
+  border-radius: 14px !important;
+  background: var(--gw-coral) !important;
+  color: #fff !important;
+  font-weight: 750 !important;
+  box-shadow: 0 8px 18px rgba(210, 37, 61, .2);
+  transition: background-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.google-workplace-page--signup .auth-register-location-step .auth-register-continue:not(:disabled):hover {
+  background: #df1533 !important;
+  box-shadow: 0 10px 22px rgba(210, 37, 61, .25);
+  transform: translateY(-1px);
+}
+.google-workplace-page--signup .auth-register-location-step .auth-register-continue:disabled {
+  background: #e4ddd8 !important;
+  color: #6e625b !important;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.google-workplace-page--signup .auth-register-footnote {
+  margin: 10px 0 0;
+}
+.google-workplace-page--signup .auth-register-footnote a {
+  color: #a52e32;
+  font-weight: 750;
+  text-underline-offset: 3px;
+}
+.google-workplace-page--signup .google-workplace-disabled {
+  min-height: 48px;
+  border-style: dashed;
+  background: #f7f5f3;
+  color: #756b65;
+}
+@media (max-width: 820px) {
+  .google-workplace-page--signup {
+    min-height: 100svh;
+    padding: 12px 14px 20px;
+  }
+  .google-workplace-page--signup .google-workplace-card-wrap {
+    width: min(100%, 560px);
+  }
+  .google-workplace-page--signup .auth-register-panel {
+    padding: 18px 18px 20px;
+    border-radius: 24px;
+    box-shadow: 0 14px 38px rgba(89, 59, 43, .09);
+  }
+  .google-workplace-page--signup .auth-register-topbar {
+    margin-bottom: 12px;
+  }
+  .google-workplace-page--signup .auth-register-logo {
+    width: 46px;
+  }
+  .google-workplace-page--signup .auth-register-heading {
+    padding: 16px 17px;
+    margin-bottom: 12px;
+    border-radius: 17px;
+  }
+  .google-workplace-page--signup .auth-register-heading h1 {
+    font-size: clamp(25px, 6vw, 32px);
+  }
+  .google-workplace-page--signup .auth-register-location-step {
+    gap: 7px;
+  }
+}
+
+
+/* Rich workplace picker refresh */
+.google-workplace-page--signup {
+  --gw-ink: #251715;
+  --gw-muted: #776764;
+  --gw-coral: #f52f49;
+  --gw-border: #f0dcd5;
+  min-height: 100svh;
+  background:
+    radial-gradient(ellipse at 4% 8%, rgba(255, 89, 73, .13), transparent 31%),
+    radial-gradient(ellipse at 93% 84%, rgba(255, 180, 136, .18), transparent 28%),
+    linear-gradient(145deg, #fff9f5 0%, #f9eee8 54%, #fff8f1 100%);
+}
+.google-workplace-page--signup .google-workplace-aside {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  max-width: 440px;
+  min-height: 410px;
+  justify-content: flex-end;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 32px;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(255, 102, 91, .72), transparent 44%),
+    linear-gradient(145deg, #281817 0%, #47201f 58%, #702b32 100%);
+  box-shadow: 0 28px 80px rgba(82, 33, 30, .2);
+  padding: clamp(28px, 4vw, 42px);
+  color: #fff8f3;
+}
+.google-workplace-page--signup .google-workplace-aside::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 38px;
+  right: -56px;
+  width: 250px;
+  height: 250px;
+  border: 1px solid rgba(255,255,255,.24);
+  border-radius: 50%;
+  box-shadow: 0 0 0 20px rgba(255,255,255,.035), 0 0 0 42px rgba(255,255,255,.025);
+}
+.google-workplace-page--signup .google-workplace-aside-kicker {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid rgba(255,255,255,.22);
+  border-radius: 999px;
+  background: rgba(255,255,255,.08);
+  padding: 8px 11px;
+  color: #ffd0b9;
+  font-size: 10px;
+}
+.google-workplace-page--signup .google-workplace-aside h2 {
+  margin-top: 20px;
+  color: #fffaf7;
+}
+.google-workplace-page--signup .google-workplace-aside p {
+  color: rgba(255,248,243,.76);
+}
+.google-workplace-page--signup .google-workplace-aside-steps {
+  gap: 10px;
+  margin-top: 22px;
+  color: rgba(255,248,243,.94);
+}
+.google-workplace-page--signup .google-workplace-aside-steps i {
+  border-color: rgba(255,207,188,.5);
+  background: rgba(255,255,255,.1);
+  color: #ffd0b9;
+}
+.google-workplace-page--signup .google-workplace-card-wrap {
+  width: min(100%, 570px);
+}
+.google-workplace-page--signup .auth-register-topbar {
+  margin-bottom: 14px;
+}
+.google-workplace-page--signup .auth-register-logo {
+  width: 52px;
+  filter: drop-shadow(0 5px 8px rgba(180,47,50,.12));
+}
+.google-workplace-page--signup .auth-register-panel {
+  border: 1px solid rgba(255,255,255,.86);
+  border-radius: 30px;
+  background: rgba(255,255,255,.91);
+  box-shadow: 0 24px 66px rgba(87, 45, 37, .13), inset 0 1px 0 rgba(255,255,255,.95);
+  backdrop-filter: blur(14px);
+}
+.google-workplace-page--signup .auth-register-heading {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 0;
+  border-radius: 23px;
+  background:
+    radial-gradient(circle at 94% 4%, rgba(255,255,255,.17) 0 66px, transparent 67px),
+    radial-gradient(circle at 100% 0%, transparent 0 103px, rgba(255,255,255,.18) 104px 105px, transparent 106px 125px, rgba(255,255,255,.12) 126px 127px, transparent 128px),
+    linear-gradient(125deg, #ff7453 0%, #fa3e4e 54%, #e92047 100%);
+  box-shadow: 0 16px 30px rgba(235,52,67,.19);
+  padding: 22px 22px 20px;
+}
+.google-workplace-page--signup .auth-register-heading::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: 18px;
+  bottom: -49px;
+  width: 120px;
+  height: 120px;
+  border: 1px solid rgba(255,255,255,.17);
+  border-radius: 50%;
+}
+.google-workplace-page--signup .auth-register-eyebrow {
+  color: rgba(255,247,241,.84);
+}
+.google-workplace-page--signup .auth-register-heading h1 {
+  color: #fffdfb;
+  font-size: clamp(27px, 3.3vw, 37px);
+  letter-spacing: -.04em;
+}
+.google-workplace-page--signup .auth-register-heading p {
+  color: rgba(255,248,244,.88);
+  font-size: 15px;
+}
+.google-workplace-page--signup .auth-step-label {
+  display: flex;
+  align-items: center;
+  margin-top: 16px;
+  color: rgba(255,248,244,.82);
+  font-size: 11px;
+}
+.google-workplace-page--signup .auth-step-label span:first-child {
+  border: 1px solid rgba(255,255,255,.38);
+  border-radius: 999px;
+  background: rgba(255,255,255,.14);
+  padding: 5px 9px;
+  color: #fff;
+}
+.google-workplace-page--signup .auth-step-label span:last-child {
+  color: rgba(255,248,244,.8);
+  font-weight: 600;
+}
+.google-workplace-page--signup .auth-register-progress {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 10px;
+}
+.google-workplace-page--signup .auth-register-progress span {
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(255,255,255,.28);
+}
+.google-workplace-page--signup .auth-register-progress span.is-active {
+  background: #fff;
+}
+.google-workplace-page--signup .auth-google-link-notice {
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  border: 1px solid #d8ebdc;
+  border-radius: 999px;
+  background: #f1faf2;
+  padding: 7px 12px 7px 8px;
+  color: #3b7147;
+  font-size: 12px;
+  font-weight: 650;
+}
+.google-workplace-page--signup .auth-google-link-notice::before {
+  flex-basis: 19px;
+  width: 19px;
+  height: 19px;
+  background: #dff0e1;
+  color: #24733a;
+}
+.google-workplace-page--signup .auth-register-location-step {
+  gap: 9px;
+}
+.google-workplace-page--signup .auth-register-location-step .auth-register-location-label,
+.google-workplace-page--signup .auth-register-location-step [data-slot="field-label"],
+.google-workplace-page--signup .auth-register-location-step label {
+  color: #493532;
+}
+.google-workplace-page--signup .auth-register-location-step .auth-register-continue {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 54px;
+  margin-top: 12px;
+  border-radius: 16px !important;
+  background: linear-gradient(100deg, #ff4a47 0%, #ed2046 100%) !important;
+  box-shadow: 0 12px 24px rgba(235, 45, 66, .24);
+  letter-spacing: .01em;
+}
+.google-workplace-page--signup .auth-register-location-step .auth-register-continue:disabled {
+  background: #e8e0dc !important;
+  color: #71625c !important;
+  box-shadow: none;
+}
+.google-workplace-continue-arrow {
+  display: inline-grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,.38);
+  border-radius: 50%;
+  font-size: 16px;
+  line-height: 1;
+}
+.google-workplace-options {
+  z-index: 80;
+  max-height: min(300px, 42svh);
+  overflow-y: auto;
+  border: 1px solid #f1d7ce;
+  border-radius: 18px;
+  background: #fffdfa;
+  box-shadow: 0 18px 42px rgba(67,34,29,.18);
+  padding: 7px;
+}
+.google-workplace-options [data-slot="combobox-list"] {
+  max-height: min(284px, 40svh);
+  padding: 2px;
+}
+.google-workplace-option {
+  min-height: 48px;
+  margin: 2px 0;
+  border-radius: 12px;
+  padding: 10px 42px 10px 13px;
+  color: #382723;
+  font-size: 15px;
+  transition: background-color .14s ease, color .14s ease, transform .14s ease;
+}
+.google-workplace-option[data-highlighted] {
+  background: #fff0ec;
+  color: #9d2d35;
+}
+.google-workplace-option[data-selected] {
+  background: #fff0ec;
+  color: #972b33;
+  font-weight: 700;
+}
+.google-workplace-option [data-slot="combobox-item-indicator"] {
+  color: #e72e46;
+}
+.google-workplace-page--signup .auth-register-location-step [data-slot="input-group"] {
+  min-height: 58px;
+  border: 1px solid #e8d8d2;
+  border-radius: 17px;
+  background: #fffdfa;
+  box-shadow: 0 3px 8px rgba(63,33,27,.035);
+  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+}
+.google-workplace-page--signup .auth-register-location-step [data-slot="input-group"]:focus-within {
+  border-color: #fb6a52;
+  box-shadow: 0 0 0 4px rgba(245,47,73,.1), 0 7px 18px rgba(63,33,27,.06);
+}
+.google-workplace-page--signup .auth-register-location-step [data-slot="input-group"] input {
+  min-height: 56px;
+  padding-left: 15px;
+  color: #2c1c19;
+  font-size: 15px;
+}
+.google-workplace-page--signup .auth-register-location-step svg {
+  color: #ee4550;
+}
+@media (max-width: 820px) {
+  .google-workplace-page--signup {
+    align-items: flex-start;
+    padding: 10px 12px 18px;
+  }
+  .google-workplace-page--signup .google-workplace-aside {
+    display: none;
+  }
+  .google-workplace-page--signup .google-workplace-layout {
+    width: min(100%, 560px);
+  }
+  .google-workplace-page--signup .auth-register-topbar {
+    margin-bottom: 10px;
+  }
+  .google-workplace-page--signup .auth-register-logo {
+    width: 47px;
+  }
+  .google-workplace-page--signup .auth-register-panel {
+    padding: 17px 16px 19px;
+    border-radius: 25px;
+  }
+  .google-workplace-page--signup .auth-register-heading {
+    padding: 18px 16px 17px;
+    margin-bottom: 15px;
+    border-radius: 19px;
+  }
+  .google-workplace-page--signup .auth-register-heading h1 {
+    font-size: clamp(24px, 6.5vw, 31px);
+  }
+  .google-workplace-page--signup .auth-register-heading p {
+    font-size: 14px;
+  }
+  .google-workplace-page--signup .auth-google-link-notice {
+    margin-bottom: 12px;
+  }
+}
+@media (max-width: 380px) {
+  .google-workplace-page--signup .auth-register-heading {
+    padding: 16px 14px;
+  }
+  .google-workplace-page--signup .auth-register-heading h1 {
+    font-size: 24px;
+  }
+  .google-workplace-page--signup .auth-register-location-step [data-slot="input-group"] {
+    min-height: 54px;
+  }
+  .google-workplace-page--signup .auth-register-location-step [data-slot="input-group"] input {
+    min-height: 52px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .google-workplace-page--signup *,
+  .google-workplace-page--signup *::before,
+  .google-workplace-page--signup *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+
+/* Keep the disabled action readable while clearly signaling that a selection is needed. */
+.google-workplace-page--signup .google-workplace-continue:disabled {
+  opacity: 1 !important;
+  border: 1px solid #d4c2b9 !important;
+  background: #e7d9d1 !important;
+  color: #59463f !important;
+}
+.google-workplace-page--signup .google-workplace-continue:disabled .google-workplace-continue-arrow {
+  border-color: #c6afa5;
+  color: #59463f;
+}

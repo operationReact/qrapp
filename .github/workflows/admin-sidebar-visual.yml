@@ -8,6 +8,14 @@ on:
       - "frontend/src/styles/admin-sidebar-compact.css"
       - "scripts/admin-sidebar-check.mjs"
       - ".github/workflows/admin-sidebar-visual.yml"
+  push:
+    branches: [main]
+    paths:
+      - "frontend/src/components/admin/AdminSidebar.jsx"
+      - "frontend/src/styles/admin-sidebar-compact.css"
+      - "frontend/src/lib/adminNavigation.js"
+      - "scripts/admin-sidebar-check.mjs"
+      - ".github/workflows/admin-sidebar-visual.yml"
   workflow_dispatch:
 permissions:
   contents: read

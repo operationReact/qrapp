@@ -89,7 +89,7 @@ public class SuperAdminLocationController {
         l.setLatitude(request.getLatitude());
         l.setLongitude(request.getLongitude());
         l.setAddress(formatAddress(l));
-        Location saved = locationCodeService.create(l, request.getCode());
+        Location saved = locationCodeService.create(l, null);
         syncPartner(saved, request.getPartnerId(), authentication);
         return ResponseEntity.status(HttpStatus.CREATED).body(locationResponse(saved));
     }
@@ -137,7 +137,7 @@ public class SuperAdminLocationController {
         l.setLongitude(request.getLongitude());
         l.setAddress(formatAddress(l));
         l.setActive(request.getActive());
-        Location saved = locationCodeService.update(l, request.getCode());
+        Location saved = locationCodeService.update(l, null);
         syncPartner(saved, request.getPartnerId(), authentication);
         return locationResponse(saved);
     }
@@ -311,6 +311,7 @@ public class SuperAdminLocationController {
         User actor = authorize(authentication);
         User user = userRepository.findById(userId).orElseThrow();
         accessService.requireNotSelf(actor, user);
+        if (isSuperAdmin(user)) throw new ResponseStatusException(HttpStatus.CONFLICT, "super_admin_access_is_global");
         Location location = locationRepository.findById(locationId).orElseThrow();
         if (!Boolean.TRUE.equals(location.getActive())) {
             throw new org.springframework.web.server.ResponseStatusException(
@@ -337,6 +338,7 @@ public class SuperAdminLocationController {
         User actor = authorize(authentication);
         User user = userRepository.findById(userId).orElseThrow();
         accessService.requireNotSelf(actor, user);
+        if (isSuperAdmin(user)) throw new ResponseStatusException(HttpStatus.CONFLICT, "super_admin_access_is_global");
         accessRepository.findByUserIdAndLocationId(userId, locationId).ifPresent(a -> {
             a.setActive(false); accessRepository.save(a);
         });
@@ -356,10 +358,16 @@ public class SuperAdminLocationController {
     private UserResponse userResponse(User u) {
         UserResponse r = new UserResponse();
         r.setId(u.getId()); r.setPhone(u.getPhone()); r.setName(u.getName());
+        r.setActive(u.getActive());
         r.setIsAdmin(u.getIsAdmin()); r.setIsSuperUser(u.getIsSuperUser());
         r.setRole(u.getRole() == null ? "CUSTOMER" : u.getRole().name());
         r.setDefaultLocation(u.getDefaultLocation() == null ? null : LocationResponse.from(u.getDefaultLocation()));
         return r;
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<String> requestedStatus(ResponseStatusException exception) {
+        return ResponseEntity.status(exception.getStatusCode()).body(exception.getReason());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

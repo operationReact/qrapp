@@ -59,6 +59,12 @@ try {
       if(baseline) continue;
       assert.equal(await nav.getByRole("link",{name:"Dashboard",exact:true}).count(),1);
       assert.equal(await nav.getByRole("link",{name:"Dashboard",exact:true}).getAttribute("aria-current"),"page");
+      assert.equal(await nav.locator('[aria-current="page"]').count(),1,"Exactly one active menu item");
+      const search = nav.getByRole("textbox",{name:"Search admin menu"});
+      await search.fill("Vendor Management");
+      await nav.getByRole("link",{name:"Vendor Management",exact:true}).waitFor();
+      assert.equal(await nav.getByRole("link",{name:"Dashboard",exact:true}).count(),0);
+      await search.fill("");
       assert.equal(await nav.getByText(/^[0-9]+ pages?$/).count(),0);
       const dims=await shell.evaluate(el=>{
         const nav=el.querySelector(".bb-admin-nav-scroll"), header=el.querySelector(".bb-admin-header"), footer=el.querySelector(".bb-admin-footer");

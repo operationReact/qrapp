@@ -73,6 +73,7 @@ public class UserAuthController {
     @PostMapping("/register/verify-otp")
     public ResponseEntity<?> verifyRegistrationOtp(@Valid @RequestBody WhatsAppOtpVerifyRequest req) {
         try {
+            if (req.getGoogleLinkTicket() != null) requireAnyLinkTicket(req.getGoogleLinkTicket());
             var response = whatsAppOtpService.verifyRegistrationOtp(req.getPhoneNumber(), req.getOtp());
             return completeSocialLink(response, req.getGoogleLinkTicket());
         } catch (OtpException ex) {
@@ -214,11 +215,37 @@ public class UserAuthController {
         }
     }
 
+    public record PasswordLoginRequest(String phone, String password, String portal) {}
+
     @PostMapping("/login")
-    public ResponseEntity<?> login(@Valid @RequestBody RegisterRequest req) {
-        var res = userService.login(req.getPhone(), req.getPassword());
-        if (res == null) return ResponseEntity.status(401).body("invalid_credentials");
-        return ResponseEntity.ok(res);
+    public ResponseEntity<?> login(@RequestBody PasswordLoginRequest req) {
+        if (req.phone() == null || req.phone().isBlank() || req.password() == null || req.password().isBlank())
+            return loginError(400, "missing_credentials", "Enter your WhatsApp number and password.");
+        try {
+            // Preserve the response contract for older installed app versions.
+            if (req.portal() == null || req.portal().isBlank()) {
+                var res = userService.login(req.phone(), req.password());
+                if (res == null) return ResponseEntity.status(401).header("Cache-Control", "no-store").body("invalid_credentials");
+                return ResponseEntity.ok().header("Cache-Control", "no-store").body(res);
+            }
+            return ResponseEntity.ok().header("Cache-Control", "no-store")
+                    .body(userService.login(req.phone(), req.password(), req.portal()));
+        } catch (UserService.PortalLoginException ex) {
+            return switch (ex.getMessage()) {
+                case "invalid_phone" -> loginError(400, "invalid_phone", "Enter a valid 10-digit Indian mobile number.");
+                case "invalid_portal" -> loginError(400, "invalid_portal", "Choose a valid sign-in option.");
+                case "portal_access_denied" -> loginError(403, "portal_access_denied", "Your account is not authorized for this portal. Choose another sign-in option.");
+                case "account_inactive" -> loginError(403, "account_inactive", "Your account is inactive. Contact your administrator.");
+                default -> loginError(401, "invalid_credentials", "WhatsApp number or password is incorrect.");
+            };
+        } catch (org.springframework.dao.DataAccessException | IllegalStateException ex) {
+            return loginError(503, "sign_in_unavailable", "Sign-in is temporarily unavailable. Please try again later.");
+        }
+    }
+
+    private ResponseEntity<?> loginError(int status, String code, String message) {
+        return ResponseEntity.status(status).header("Cache-Control", "no-store")
+                .body(Map.of("code", code, "message", message));
     }
 
     @GetMapping("/me")

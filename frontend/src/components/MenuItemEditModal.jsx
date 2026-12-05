@@ -27,6 +27,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import ClassificationSection from "@/components/admin/ClassificationSection";
+import { buildMenuEditPayload } from "@/lib/menuEditPayload";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 
 export default function MenuItemEditModal({
@@ -59,6 +60,7 @@ export default function MenuItemEditModal({
     estimatedCost: "",
   });
   const [error, setError] = useState(null);
+  const [editTab, setEditTab] = useState("details");
   const queryClient = useQueryClient();
 
   // AI image generation state — v2
@@ -113,7 +115,14 @@ export default function MenuItemEditModal({
       ),
     onSuccess: (data) => {
       setAiImageOptions(data.imageUrls || []);
+      if (selectedAiImageRef.current) {
+        const original = item.imageUrl || "";
+        setForm((f) => ({ ...f, imageUrl: original, previewUrl: original }));
+        previewRef.current = original;
+        if (onPreviewChange) onPreviewChange(original);
+      }
       setSelectedAiImage(null);
+      selectedAiImageRef.current = null;
       setAiError(null);
     },
     onError: () => setAiError("Failed to generate AI images. Please try again."),
@@ -149,6 +158,7 @@ export default function MenuItemEditModal({
       });
       previewRef.current = initialPreview || null;
       setError(null);
+      setEditTab("details");
       setAiImageOptions([]);
       setSelectedAiImage(null);
       setAiError(null);
@@ -171,15 +181,24 @@ export default function MenuItemEditModal({
   const handleChange = (key) => (e) => {
     const value =
       e.target.type === "checkbox" ? e.target.checked : e.target.value;
+    if (key === "imageUrl") {
+      setSelectedAiImage(null);
+      selectedAiImageRef.current = null;
+      previewRef.current = value;
+      setForm((f) => ({ ...f, imageUrl: value, previewUrl: value, imageFile: null }));
+      if (onPreviewChange) onPreviewChange(value);
+      return;
+    }
     setForm((f) => ({ ...f, [key]: value }));
   };
 
   const validate = () => {
     if (!form.name.trim()) return "Name is required";
-    if (form.price === "" || isNaN(Number(form.price)))
+    if (form.price.trim() === "" || !Number.isFinite(Number(form.price)) || Number(form.price) < 0)
       return "Valid price is required";
     // Profitability gate: cannot activate without an estimated cost
-    const costMissing = form.estimatedCost === "" || isNaN(Number(form.estimatedCost));
+    const costMissing = form.estimatedCost.trim() === "";
+    if (!costMissing && (!Number.isFinite(Number(form.estimatedCost)) || Number(form.estimatedCost) < 0)) return "Valid estimated cost is required";
     if (form.available && costMissing) {
       return "MISSING_COST";
     }
@@ -188,6 +207,8 @@ export default function MenuItemEditModal({
 
   // Selecting an AI thumbnail immediately updates the form so "Save Changes" picks it up
   const selectAiImage = (url) => {
+    if (previewRef.current?.startsWith("blob:")) URL.revokeObjectURL(previewRef.current);
+    if (imageFieldRef.current) imageFieldRef.current.value = "";
     if (selectedAiImage === url) {
       // Deselect — revert to previous imageUrl
       setSelectedAiImage(null);
@@ -229,6 +250,8 @@ export default function MenuItemEditModal({
         /* ignore */
       }
     }
+    setSelectedAiImage(null);
+    selectedAiImageRef.current = null;
     const preview = URL.createObjectURL(file);
     previewRef.current = preview;
     setForm((f) => ({ ...f, imageFile: file, previewUrl: preview }));
@@ -249,54 +272,22 @@ export default function MenuItemEditModal({
         /* ignore */
       }
     }
-    previewRef.current = null;
-    setForm((f) => ({ ...f, imageFile: null, previewUrl: "" }));
-    if (onPreviewChange) onPreviewChange("");
+    setSelectedAiImage(null);
+    selectedAiImageRef.current = null;
+    const restoredUrl = form.imageFile ? form.imageUrl : "";
+    previewRef.current = restoredUrl;
+    setForm((f) => ({ ...f, imageFile: null, imageUrl: restoredUrl, previewUrl: restoredUrl }));
+    if (onPreviewChange) onPreviewChange(restoredUrl);
   };
 
   const updateMutation = useMutation({
     mutationFn: () => {
       const f = formRef.current; // read latest form — never stale
-      if (f.imageFile) {
-        const fd = new FormData();
-        fd.append("name", f.name.trim());
-        fd.append("price", String(Number(f.price)));
-        if (f.categoryId != null) fd.append("categoryId", String(f.categoryId));
-        fd.append("description", f.description.trim());
-        fd.append("available", String(!!f.available));
-        fd.append("recommended", String(!!f.recommended));
-        if (f.tagId != null) fd.append("tagId", String(f.tagId));
-        fd.append("isVeg", String(!!f.isVeg));
-        fd.append("image", f.imageFile);
-        return updateMenuItem(item.id, fd, activeLocationId);
-      }
-      const payload = {
-        name: f.name.trim(),
-        price: Number(f.price),
-        categoryId: f.categoryId,
-        description: f.description.trim(),
-        // Prefer: selected AI image > form text field > existing item URL
-        imageUrl: selectedAiImageRef.current || (f.imageUrl ? f.imageUrl.trim() : item.imageUrl || ""),
-        available: !!f.available,
-        recommended: !!f.recommended,
-        tagId: f.tagId,
-        isVeg: !!f.isVeg,
-        estimatedCost: f.estimatedCost !== "" && !isNaN(Number(f.estimatedCost))
-          ? Number(f.estimatedCost)
-          : null,
-      };
-      console.log("[MenuItemEditModal] Save Changes payload:", {
-        id: item.id,
-        imageUrl: payload.imageUrl,
-        form_imageUrl: f.imageUrl,
-        selectedAiImage,
-        item_imageUrl: item.imageUrl,
-      });
-      return updateMenuItem(item.id, payload, activeLocationId);
+      return updateMenuItem(item.id, buildMenuEditPayload(f, selectedAiImageRef.current), activeLocationId);
     },
     onSuccess: async (data) => {
       // Apply selected AI image (sets aiGeneratedImage flag, status, and deletes unselected S3 files)
-      if (selectedAiImageRef.current) {
+      if (selectedAiImageRef.current && !formRef.current.imageFile) {
         const unselected = aiImageOptionsRef.current.filter(u => u !== selectedAiImageRef.current);
         try {
           await applyAiImageMutation.mutateAsync({ selectedUrl: selectedAiImageRef.current, unselectedUrls: unselected });
@@ -311,7 +302,12 @@ export default function MenuItemEditModal({
     onError: (err) => {
       console.error(err);
       const serverMsg = err?.response?.data?.message || err?.response?.data;
-      setError(serverMsg || "Failed to update menu item");
+      if (err?.response?.data?.error === "MISSING_ESTIMATED_COST") {
+        setEditTab("pricing");
+        setError("MISSING_COST");
+      } else {
+        setError(typeof serverMsg === "string" ? serverMsg : "Failed to update menu item");
+      }
     },
   });
 
@@ -319,10 +315,12 @@ export default function MenuItemEditModal({
     e.preventDefault();
     const v = validate();
     if (v === "MISSING_COST") {
+      setEditTab("pricing");
       setError("MISSING_COST");
       return;
     }
     if (v) {
+      setEditTab(v === "Valid price is required" || v === "Valid estimated cost is required" ? "pricing" : "details");
       setError(v);
       return;
     }
@@ -342,22 +340,34 @@ export default function MenuItemEditModal({
         }
       }}
     >
-      <SheetContent className="max-w-md!">
-        <SheetHeader className="border-b">
-          <SheetTitle className="font-medium">Update Menu Item</SheetTitle>
+      <SheetContent className="data-[side=right]:w-full! max-w-full! sm:max-w-2xl! gap-0 overflow-hidden">
+        <SheetHeader className="shrink-0 border-b px-4 py-3 pr-14">
+          <SheetTitle className="text-base font-semibold">Update Menu Item</SheetTitle>
+          <p className="truncate text-xs text-muted-foreground">{item.name}</p>
         </SheetHeader>
+        <nav aria-label="Edit menu item sections" className="grid shrink-0 grid-cols-4 gap-1 border-b bg-muted/30 px-2 py-2">
+          {[["details", "Details"], ["pricing", "Pricing"], ["media", "Media"], ["settings", "Settings"]].map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={editTab === id}
+              onClick={() => setEditTab(id)}
+              className={"min-h-10 rounded-md px-1 text-xs font-medium transition-colors " + (editTab === id ? "bg-background text-primary shadow-sm ring-1 ring-border" : "text-muted-foreground hover:bg-background")}>
+              {label}
+            </button>
+          ))}
+        </nav>
         <form
           id="edit-menu-form"
-          className="px-4 no-scrollbar overflow-y-auto"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
+          onInvalidCapture={(event) => { const panel = event.target.closest("[data-edit-panel]"); if (panel) setEditTab(panel.dataset.editPanel); }}
           onSubmit={handleSubmit}
         >
-          <div className="space-y-2">
-            <FieldSet>
+          <div className="space-y-3">
+            <div data-edit-panel="details" className={editTab === "details" ? "" : "hidden"}>
+            <FieldSet className="gap-3">
               <FieldLegend>Essential Details</FieldLegend>
               <FieldDescription className="mt-1 text-sm text-muted-foreground">
                 The essential information customers will see.
               </FieldDescription>
-              <FieldGroup className="mt-4 grid gap-4 md:grid-cols-2">
+              <FieldGroup className="mt-2 grid gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel>Name</FieldLabel>
                   <FieldContent>
@@ -365,36 +375,6 @@ export default function MenuItemEditModal({
                       value={form.name}
                       onChange={handleChange("name")}
                       placeholder="Item name"
-                    />
-                  </FieldContent>
-                </Field>
-
-                <Field>
-                  <FieldLabel>Price</FieldLabel>
-                  <FieldContent>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      value={form.price}
-                      onChange={handleChange("price")}
-                      placeholder="e.g. 99.50"
-                    />
-                  </FieldContent>
-                </Field>
-
-                <Field>
-                  <FieldLabel>
-                    Estimated Cost{" "}
-                    <span className="text-xs font-normal text-muted-foreground">(optional, for profit tracking)</span>
-                  </FieldLabel>
-                  <FieldContent>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={form.estimatedCost}
-                      onChange={handleChange("estimatedCost")}
-                      placeholder="e.g. 35.00"
                     />
                   </FieldContent>
                 </Field>
@@ -427,7 +407,7 @@ export default function MenuItemEditModal({
                     </FieldContent>
                   </Field>
 
-                <Field className="md:col-span-2">
+                <Field className="sm:col-span-2">
                   <FieldLabel>Description</FieldLabel>
                   <FieldContent>
                     <Textarea
@@ -441,14 +421,52 @@ export default function MenuItemEditModal({
                 </Field>
               </FieldGroup>
             </FieldSet>
+            </div>
+            <div data-edit-panel="pricing" className={editTab === "pricing" ? "" : "hidden"}>
+              <FieldSet className="gap-3">
+                <FieldLegend>Pricing &amp; cost</FieldLegend>
+                <FieldGroup className="grid gap-3 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel>Price</FieldLabel>
+                  <FieldContent>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={form.price}
+                      onChange={handleChange("price")}
+                      placeholder="e.g. 99.50"
+                    />
+                  </FieldContent>
+                </Field>
 
-            <FieldSet className="mt-6">
+                <Field>
+                  <FieldLabel>
+                    Estimated Cost{" "}
+                    <span className="text-xs font-normal text-muted-foreground">(optional, for profit tracking)</span>
+                  </FieldLabel>
+                  <FieldContent>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={form.estimatedCost}
+                      onChange={handleChange("estimatedCost")}
+                      placeholder="e.g. 35.00"
+                    />
+                  </FieldContent>
+                </Field>
+
+                </FieldGroup>
+              </FieldSet>
+            </div>
+            <div data-edit-panel="media" className={editTab === "media" ? "" : "hidden"}>
+            <FieldSet className="gap-3">
               <FieldLegend className="font-medium">Visuals</FieldLegend>
               <FieldDescription className="mt-1 text-sm text-muted-foreground">
                 Upload an image, provide an external link, or generate one with AI.
               </FieldDescription>
 
-              <FieldGroup className="mt-4 grid gap-4 md:grid-cols-2">
+              <FieldGroup className="mt-2 grid gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel>Upload Image</FieldLabel>
                   <FieldContent>
@@ -479,7 +497,7 @@ export default function MenuItemEditModal({
                 </Field>
 
                 {form.previewUrl && (
-                  <div className="md:col-span-2 flex flex-col items-start gap-3">
+                  <div className="sm:col-span-2 flex flex-col items-start gap-3">
                     <span className="text-sm font-medium">Preview</span>
                     <div className="relative">
                       <img
@@ -608,9 +626,11 @@ export default function MenuItemEditModal({
               </div>
             </FieldSet>
 
+            </div>
+            <div data-edit-panel="settings" className={editTab === "settings" ? "" : "hidden"}>
             {/* ── Meal Recommendation Classification ── */}
             {item?.id && (
-              <div className="mt-6">
+              <div className="mb-4">
                 <ClassificationSection itemId={item.id} />
               </div>
             )}
@@ -680,6 +700,7 @@ export default function MenuItemEditModal({
               </FieldGroup>
             </FieldSet>
 
+            </div>
             {error === "MISSING_COST" ? (
               <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 flex items-start gap-2">
                 <span className="text-amber-500 mt-0.5 shrink-0">⚠</span>
@@ -695,12 +716,13 @@ export default function MenuItemEditModal({
             ) : null}
           </div>
         </form>
-        <SheetFooter>
+        <SheetFooter className="shrink-0 flex-row gap-2 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <Button
             size="lg"
             type="submit"
             form="edit-menu-form"
-            disabled={updateMutation.isPending}
+            className="flex-1"
+            disabled={updateMutation.isPending || generateAiOptionsMutation.isPending}
           >
             {updateMutation.isPending ? "Saving..." : "Save Changes"}
           </Button>
@@ -708,6 +730,7 @@ export default function MenuItemEditModal({
             size="lg"
             type="button"
             variant="outline"
+            className="flex-1"
             onClick={() => {
               if (onPreviewChange) onPreviewChange("");
               onClose();

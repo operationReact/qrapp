@@ -1,0 +1,43 @@
+name: Hi-Tech City disposable database validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "scripts/demo/**"
+      - "backend/build.gradle"
+      - "backend/src/main/resources/application-prod.yml"
+      - "backend/src/main/java/com/broandbro/qrapp/config/PartnerDemoConfiguration.java"
+      - "backend/src/main/java/com/broandbro/qrapp/controller/PartnerDemoAdminController.java"
+      - "backend/src/test/java/com/broandbro/qrapp/**/*Demo*Test.java"
+      - ".github/workflows/hightech-demo-validation.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: broandbro_local
+          POSTGRES_USER: broandbro_local
+          POSTGRES_PASSWORD: brobro-local-only
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U broandbro_local -d broandbro_local" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Execute seed and lifecycle tests against disposable local database
+        env:
+          RUN_HIGH_TECH_DEMO_DB_TEST: "true"
+          AWS_EC2_METADATA_DISABLED: "true"
+        run: gradle :backend:test --tests '*PartnerDemoSeedPostgresTest' --tests '*PartnerDemoConfigurationTest' --tests '*PartnerDemoAdminControllerTest' --no-daemon

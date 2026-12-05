@@ -1,19 +1,16 @@
+import BroBites from "@/components/home/BroBites";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
-  ConciergeBell,
-  Coffee,
-  Leaf,
   LogOut,
   MapPin,
   Navigation,
   RefreshCw,
   Search,
   Store,
-  Users,
-  Utensils,
+  UserRound,
   X,
 } from "lucide-react";
 import { baseURL } from "@/services";
@@ -36,22 +33,10 @@ const SERVER_PAGE_SIZE = 12;
 const LOCAL_PAGE_SIZE = 12;
 const SEARCH_DEBOUNCE_MS = 300;
 
-// Positions are percentages of the hero; delays stagger the drift so motes never move in lockstep.
-const MOTES = [
-  { id: 0, style: { left: "6%", top: "22%", "--mote-size": "6px", "--mote-delay": "0s", "--mote-dur": "11s" } },
-  { id: 1, style: { left: "16%", top: "68%", "--mote-size": "4px", "--mote-delay": "-3s", "--mote-dur": "13s" } },
-  { id: 2, style: { left: "30%", top: "38%", "--mote-size": "5px", "--mote-delay": "-6s", "--mote-dur": "12s" } },
-  { id: 3, style: { left: "44%", top: "78%", "--mote-size": "3px", "--mote-delay": "-2s", "--mote-dur": "10s" } },
-  { id: 4, style: { left: "52%", top: "16%", "--mote-size": "5px", "--mote-delay": "-8s", "--mote-dur": "14s" } },
-  { id: 5, style: { left: "62%", top: "60%", "--mote-size": "4px", "--mote-delay": "-4s", "--mote-dur": "12s" } },
-  { id: 6, style: { left: "78%", top: "30%", "--mote-size": "6px", "--mote-delay": "-1s", "--mote-dur": "13s" } },
-  { id: 7, style: { left: "90%", top: "72%", "--mote-size": "4px", "--mote-delay": "-7s", "--mote-dur": "11s" } },
-];
-
 const FILTERS = [
   { id: "all", label: "All locations" },
   { id: "nearby", label: "Nearby" },
-  { id: "recent", label: "Recently visited" },
+  { id: "recent", label: "Recent" },
 ];
 
 function locationImage(location) {
@@ -231,11 +216,11 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
   const countLabel = totalCount
     ? `${totalCount} ${totalCount === 1 ? "location" : "locations"}`
     : "Locations";
-  const { user, setUser } = useAuth();
+  const { user, setUser, socialIdentity } = useAuth();
   const displayName = user?.name || user?.fullName || user?.username || user?.phone || "Account";
 
   return (
-    <main className="loc-landing">
+    <main className="loc-landing loc-landing-masthead loc-landing-editorial loc-landing-closing loc-landing-simple">
       <header className="loc-header">
         <div className="loc-container loc-header-inner">
           <Link to="/" className="loc-brand">
@@ -249,7 +234,7 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
             <nav className="loc-nav" aria-label="Site">
               <a href="#loc-locations" className="loc-nav-link">Locations</a>
             </nav>
-            {user?.token ? (
+            {socialIdentity ? <Link to="/profile" className="loc-signin">My Account</Link> : user?.token ? (
               <>
                 <Link to="/profile" className="loc-user" aria-label={`Signed in as ${displayName}`}>
                   <span className="loc-user-avatar" aria-hidden="true">{displayName.charAt(0).toUpperCase()}</span>
@@ -261,7 +246,7 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
               </>
             ) : (
               <Link to="/login" className="loc-signin">
-                Sign in
+                <UserRound size={16} strokeWidth={1.8} aria-hidden="true" /> Sign in
               </Link>
             )}
           </div>
@@ -269,19 +254,13 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
       </header>
 
       <section className="loc-hero" ref={heroRef}>
-        <div className="loc-hero-ring" aria-hidden="true" />
-        <div className="loc-motes" aria-hidden="true">
-          {MOTES.map((mote) => (
-            <span key={mote.id} className="loc-mote" style={mote.style} />
-          ))}
-        </div>
         <div className="loc-container loc-hero-inner">
-          <div style={{ position: "relative", zIndex: 1, minWidth: 0 }}>
-            <p className="loc-eyebrow">Welcome to</p>
+          <div className="loc-hero-copy">
+            <p className="loc-eyebrow"><span aria-hidden="true" /> Food at work</p>
             <h1 className="loc-title">
-              BRO &amp; BRO <span className="loc-title-accent">Food Court Group</span>
+              Every location.<span className="loc-title-accent">One standard.</span>
             </h1>
-            <p className="loc-lede">Every location. One standard.</p>
+            <p className="loc-lede">Find your food court. Enjoy your favourites.</p>
           </div>
           <div
             className="loc-art"
@@ -353,6 +332,7 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
               key={item.id}
               type="button"
               aria-pressed={filter === item.id}
+              aria-label={item.id === "recent" ? "Recently visited" : item.label}
               className={`loc-filter${filter === item.id ? " is-active" : ""}`}
               onClick={() => changeFilter(item.id)}
             >
@@ -363,12 +343,12 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
         </div>
 
         <div className="loc-section-head">
-          <h2 className="loc-section-title">Available locations</h2>
+          <h2 className="loc-section-title">{filter === "nearby" ? "Nearby food courts" : filter === "recent" ? "Recently visited" : "Available locations"}</h2>
           {!serverLoading && !serverFailed && (
             <span className="loc-count" aria-live="polite">{countLabel}</span>
           )}
         </div>
-        <p className="loc-section-hint">Tap a food court to view its menu and order.</p>
+        <p className="loc-section-hint">Choose your food court to explore the menu.</p>
 
         {filter === "nearby" && geo.status === "granted" && nearby.withoutCoordinates > 0 && (
           <p className="loc-note" role="status">
@@ -384,7 +364,7 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
                 <div className="loc-skeleton-body">
                   <div className="loc-skeleton-line" style={{ width: "66%" }} />
                   <div className="loc-skeleton-line" style={{ width: "83%" }} />
-                  <div className="loc-skeleton-line" style={{ height: 48, marginTop: 8 }} />
+                  <div className="loc-skeleton-line" style={{ height: 12, width: "50%" }} />
                 </div>
               </div>
             ))}
@@ -431,11 +411,12 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
 
         {rows.length > 0 && (
           <div className="loc-grid">
-            {rows.map(({ location, distanceKm }) => (
+            {rows.map(({ location, distanceKm }, index) => (
               <LocationCard
                 key={location.id}
                 location={location}
                 distanceKm={distanceKm}
+                highlight={index === 0 && !query ? (filter === "nearby" && distanceKm != null ? "Nearest" : filter === "recent" ? "Last visited" : null) : null}
                 onSelect={handleSelect}
               />
             ))}
@@ -462,48 +443,22 @@ export default function LocationLandingPage({ locations = [], onSelect }) {
           </div>
         )}
 
-        <ul className="loc-features" aria-label="Why Bro & Bro">
-          <li className="loc-feature">
-            <ConciergeBell size={24} aria-hidden="true" />
-            <p className="loc-feature-title">Multiple cuisines</p>
-            <p className="loc-feature-text">Biryani, South Indian, Burgers, Chaat &amp; more</p>
-          </li>
-          <li className="loc-feature">
-            <Users size={24} aria-hidden="true" />
-            <p className="loc-feature-title">Corporate locations</p>
-            <p className="loc-feature-text">Inside top IT parks &amp; business hubs</p>
-          </li>
-          <li className="loc-feature">
-            <Leaf size={24} aria-hidden="true" />
-            <p className="loc-feature-title">Hygienic &amp; fresh</p>
-            <p className="loc-feature-text">Quality food, every day</p>
-          </li>
-          <li className="loc-feature">
-            <Coffee size={24} aria-hidden="true" />
-            <p className="loc-feature-title">Quick &amp; convenient</p>
-            <p className="loc-feature-text">Dine-in, takeaway &amp; delivery</p>
-          </li>
-        </ul>
-
-        <div className="loc-cue">
-          <div className="loc-cue-icon" aria-hidden="true">
-            <Utensils size={20} />
-          </div>
-          <p className="loc-cue-title">Choose a location to continue</p>
-          <p className="loc-cue-sub">Your menu will be tailored to the food court you select.</p>
-          <div className="loc-cue-links">
-            <span>Already have an account?</span>{" "}
-            <Link to="/login">Sign in</Link>
-            <span className="loc-cue-sep" aria-hidden="true">·</span>
-            <Link to="/register">Create account</Link>
-          </div>
-        </div>
+        <BroBites variant="landing" />
+        {!socialIdentity && !user?.token && (
+          <aside className="loc-account-invitation" aria-label="Create or access your account">
+            <p className="loc-account-title">Your next favourite meal awaits.</p>
+            <div className="loc-account-actions">
+              <Link to="/register" className="loc-account-register">Create an account <ArrowRight size={16} aria-hidden="true"/></Link>
+              <p className="loc-account-existing">Already registered? <Link to="/login" className="loc-account-signin">Sign in</Link></p>
+            </div>
+          </aside>
+        )}
       </section>
     </main>
   );
 }
 
-function LocationCard({ location, distanceKm, onSelect }) {
+function LocationCard({ location, distanceKm, highlight, onSelect }) {
   const image = locationImage(location);
   const addressLines = locationAddressLines(location);
   const name = location.name || location.title || "Food court";
@@ -517,7 +472,7 @@ function LocationCard({ location, distanceKm, onSelect }) {
 
   return (
     <article
-      className="loc-card"
+      className={`loc-card${highlight ? " loc-card--recommended" : ""}`}
       role="button"
       tabIndex={0}
       onClick={() => onSelect(location)}
@@ -525,27 +480,23 @@ function LocationCard({ location, distanceKm, onSelect }) {
       aria-label={`Explore ${name}`}
       style={{ cursor: "pointer" }}
     >
-      <LocationImage image={image} name={name} />
+      <LocationImage key={image || name} image={image} name={name} />
       <div className="loc-card-body">
         <h3 className="loc-card-name">{name}</h3>
         {distanceKm != null && (
           <p className="loc-distance">{formatDistance(distanceKm)} away</p>
         )}
-        <div className="loc-address">
-          <MapPin size={16} className="loc-address-pin" aria-hidden="true" />
-          <p className="loc-address-lines" style={{ margin: 0 }}>
-            {addressLines.length
-              ? addressLines.map((line, index) => <span key={`${index}-${line}`}>{line}</span>)
-              : "Browse the menu at this food court"}
-          </p>
-        </div>
-        <div className="loc-card-foot">
-          <span className="loc-cta" aria-hidden="true">
-            View menu &amp; order now
-            <ArrowRight size={18} aria-hidden="true" />
-          </span>
-        </div>
+        {addressLines.length > 0 && (
+          <div className="loc-address">
+            <MapPin size={14} className="loc-address-pin" aria-hidden="true" />
+            <p className="loc-address-lines" style={{ margin: 0 }}>
+              {addressLines.map((line, index) => <span key={`${index}-${line}`}>{line}</span>)}
+            </p>
+          </div>
+        )}
+        <span className="loc-card-action">Explore menu{highlight && <span className="loc-card-context"> · {highlight}</span>}</span>
       </div>
+      <span className="loc-card-arrow" aria-hidden="true"><ArrowRight size={18} strokeWidth={1.8} /></span>
     </article>
   );
 }
@@ -570,8 +521,8 @@ function LocationImage({ image, name }) {
           onError={() => setFailed(true)}
         />
       ) : (
-        <div className="loc-media-fallback" role="img" aria-label="Food court image unavailable">
-          <Store size={36} strokeWidth={1.5} aria-hidden="true" />
+        <div className="loc-media-fallback" role="img" aria-label="Food court">
+          <Store size={24} strokeWidth={1.7} aria-hidden="true" />
         </div>
       )}
     </div>

@@ -12,10 +12,67 @@ on:
   push:
     branches: [main]
     paths:
+      - "frontend/src/components/home/BroBites.jsx"
+      - "frontend/src/styles/bro-bites.css"
+      - "frontend/src/lib/broBites.js"
+      - "frontend/src/lib/broBites.test.js"
       - "frontend/src/routes/(auth)/login.jsx"
+      - "frontend/src/routes/cart.jsx"
+      - "frontend/src/components/home/GuestOrderNotice.jsx"
+      - "frontend/src/components/SocialAccount.jsx"
+      - "frontend/src/components/home/SocialLocationDialog.jsx"
+      - "frontend/src/components/shared/MobileMenu.jsx"
+      - "frontend/src/components/shared/Navbar.jsx"
+      - "frontend/src/components/home/LocationLandingPage.jsx"
+      - "frontend/src/context/AuthContext.jsx"
+      - "frontend/src/routes/index.jsx"
+      - "frontend/src/routes/profile.jsx"
+      - "frontend/src/context/LocationContext.jsx"
+      - "frontend/src/lib/pendingGoogleLink.js"
+      - "frontend/src/lib/progressiveOnboarding.test.js"
+      - "frontend/src/lib/portalLoginErrors.js"
+      - "frontend/src/lib/portalLoginErrors.test.js"
+      - "frontend/src/services/index.js"
       - "frontend/src/routes/admin/partners.jsx"
+      - "frontend/src/routes/partner.jsx"
+      - "frontend/src/routes/partner/**"
+      - "frontend/src/components/partner/**"
+      - "frontend/src/context/PartnerContext.jsx"
+      - "frontend/src/routes/__root.jsx"
+      - "frontend/src/routes/(auth)/forget-password.jsx"
+      - "frontend/src/components/OTPVerifyDialog.jsx"
+      - "frontend/src/lib/passwordRecovery.test.js"
+      - "frontend/src/lib/roles.js"
+      - "frontend/src/lib/roles.test.js"
+      - "frontend/src/styles/partner-portal-revamp.css"
+      - "frontend/src/services/partner-service.js"
+      - "frontend/src/lib/partnerBranding.js"
+      - "frontend/src/lib/partnerBranding.test.js"
+      - "frontend/src/lib/partnerExecutive.js"
+      - "frontend/src/lib/partnerExecutive.test.js"
+      - "frontend/src/routes/admin/vendors.jsx"
+      - "frontend/src/routes/admin/vendor-bills.jsx"
+      - "frontend/src/styles/vendors-admin.css"
       - "frontend/src/routes/(auth)/register.jsx"
       - "frontend/src/styles/auth-login.css"
+      - "frontend/src/lib/accessSelection.test.js"
+      - "frontend/public/access-food.webp"
+      - "frontend/public/access-food-refined.webp"
+      - "frontend/src/components/admin/AdminSidebar.jsx"
+      - "frontend/src/styles/admin-sidebar-compact.css"
+      - "frontend/src/lib/adminNavigation.js"
+      - "frontend/src/components/admin/ControlCenter.jsx"
+      - "frontend/src/components/admin/LocationMapPicker.jsx"
+      - "frontend/src/lib/locationMap.js"
+      - "frontend/src/lib/locationMap.test.js"
+      - "frontend/src/styles/control-center-compact.css"
+      - "frontend/src/routes/admin.jsx"
+      - "frontend/src/routes/admin/control-center/invoice-management.jsx"
+      - "frontend/src/routes/admin/(menu)/menu.jsx"
+      - "frontend/src/components/MenuItemEditModal.jsx"
+      - "frontend/src/lib/menuEditPayload.js"
+      - "frontend/src/lib/menuEditPayload.test.js"
+      - "frontend/src/components/admin/AdminMenuItem.jsx"
       - ".github/workflows/frontend-deploy-prod.yml"
   workflow_dispatch:
     inputs:
@@ -68,6 +125,10 @@ jobs:
       - name: Install locked dependencies (reproducible)
         working-directory: frontend
         run: npm ci --no-audit --no-fund
+
+      - name: Test location map helpers
+        working-directory: frontend
+        run: node --test src/lib/passwordRecovery.test.js src/lib/roles.test.js src/lib/locationMap.test.js src/lib/partnerBranding.test.js src/lib/partnerReports.test.js src/lib/partnerExecutive.test.js src/lib/partnerMobileNavigation.test.js src/lib/partnerFinance.test.js src/lib/partnerNotifications.test.js src/lib/partnerShellLogoStructure.test.js src/lib/portalLoginErrors.test.js src/lib/authRegistrationFlow.test.js src/lib/progressiveOnboarding.test.js src/lib/accessSelection.test.js src/lib/broBites.test.js src/lib/menuEditPayload.test.js
 
       - name: Build Vite app
         working-directory: frontend

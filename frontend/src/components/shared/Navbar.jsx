@@ -44,7 +44,7 @@ export default function Navbar({
   onVegFilterChange,
 }) {
   const { cart, openDrawer, closeDrawer } = useCart();
-  const { user, setUser, isAdmin } = useAuth();
+  const { user, setUser, isAdmin, socialIdentity } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const shouldOpenCartDrawer = location.pathname !== "/cart";
@@ -180,7 +180,7 @@ export default function Navbar({
                 )}
               </button>
 
-              {user ? (
+              {user || socialIdentity ? (
                 <Link
                   to="/profile"
                   aria-label="Open account"
@@ -297,7 +297,8 @@ export default function Navbar({
              </button>
             )}
 
-            {!isMobile && !isAdmin && !user && (
+            {!isMobile && !isAdmin && !user && socialIdentity && <Link to="/profile" className={buttonVariants({variant:"outline",size:"lg"})}>My Account</Link>}
+            {!isMobile && !isAdmin && !user && !socialIdentity && (
              <Link
                to="/login"
                className={buttonVariants({

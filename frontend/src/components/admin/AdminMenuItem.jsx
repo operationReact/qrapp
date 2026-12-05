@@ -74,25 +74,6 @@ function getMarginTier(pct) {
   return       { cls: "bg-red-50 text-red-600 border-red-200" };
 }
 
-// ── Reusable toggle chip ───────────────────────────────────────────────────
-function ToggleChip({ active, activeClass, inactiveClass, onClick, disabled, children, title }) {
-  return (
-    <button
-      type="button"
-      title={title}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        "flex flex-1 items-center justify-center gap-1 rounded-md py-1.5 text-[11px] font-semibold transition-all active:scale-95 min-w-0 px-1 border",
-        active ? activeClass : inactiveClass,
-        disabled && "opacity-50 pointer-events-none",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
 // ── Main component ─────────────────────────────────────────────────────────
 export default function AdminMenuItem({
   item, onEdit, onDelete, onQuickUpdate, onSetCost, onImageError, isUpdating, isSavingCost,
@@ -166,7 +147,7 @@ export default function AdminMenuItem({
           className="flex gap-2.5 p-2.5 sm:p-3 cursor-pointer hover:bg-muted/40 transition-colors"
         >
           {/* Thumbnail */}
-          <div className="relative size-[68px] sm:size-[76px] shrink-0 rounded-md overflow-hidden bg-muted">
+          <div className="relative size-14 sm:size-16 shrink-0 rounded-md overflow-hidden bg-muted">
             {imageSrc && !imgError ? (
               <img
                 src={imageSrc}
@@ -178,8 +159,8 @@ export default function AdminMenuItem({
                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center bg-linear-to-br from-primary/25 to-primary">
-                <img src="/brand/white.png" alt="" className="opacity-20 object-contain size-1/2 animate-pulse" />
+              <div className="w-full h-full flex items-center justify-center bg-muted">
+                <img src="/brand/white.png" alt="" className="opacity-40 object-contain size-1/2" />
               </div>
             )}
             {/* Veg/non-veg dot */}
@@ -213,7 +194,7 @@ export default function AdminMenuItem({
             {/* Category · Tag */}
             <div className="flex gap-1 items-center">
               {item.category?.name && (
-                <span className="text-xs text-muted-foreground capitalize shrink-0">{item.category.name}</span>
+                <span className="text-xs text-muted-foreground capitalize truncate">{item.category.name}</span>
               )}
               {item.category?.name && item.tag?.name && (
                 <span className="text-[10px] text-muted-foreground shrink-0">·</span>
@@ -255,7 +236,7 @@ export default function AdminMenuItem({
                 className="mt-1 inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 text-amber-700 px-2 py-0.5 text-[11px] font-semibold hover:bg-amber-100 transition-colors"
               >
                 <WarningCircleIcon weight="fill" className="size-3" />
-                Set cost price to see profit
+                Cost missing
               </button>
             )}
 
@@ -299,7 +280,7 @@ export default function AdminMenuItem({
               </span>
 
               {/* Missing image — amber warning */}
-              {!item.imageUrl && (
+              {(!item.imageUrl || imgError) && (
                 <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 text-[10px] font-semibold leading-none">
                   <WarningCircleIcon weight="fill" className="size-2.5" />
                   Missing Image
@@ -312,52 +293,8 @@ export default function AdminMenuItem({
         {/* ══ QUICK ACTIONS ═════════════════════════════════════════════ */}
         <div className="px-2 pb-2 sm:px-3 sm:pb-3 flex flex-col gap-1">
 
-          {/* Row 1 — state toggles */}
-          <div className="flex items-stretch gap-1 rounded-lg bg-muted/50 border border-border/60 p-1">
-            {/* Available */}
-            <ToggleChip
-              active={isActive}
-              activeClass="bg-emerald-100 text-emerald-800 border-emerald-300"
-              inactiveClass="bg-background text-muted-foreground border-border hover:bg-accent hover:text-foreground"
-              disabled={isUpdating}
-              title={isActive ? "Hide from menu" : "Show on menu"}
-              onClick={() => onQuickUpdate({ available: !isActive }, item)}
-            >
-              {isActive
-                ? <><EyeIcon className="size-3 shrink-0" /><span>Available</span></>
-                : <><EyeSlashIcon className="size-3 shrink-0" /><span>Hidden</span></>
-              }
-            </ToggleChip>
-
-            {/* Recommend — distinct OFF state uses amber tones, not grey */}
-            <ToggleChip
-              active={!!item.recommended}
-              activeClass="bg-amber-100 text-amber-900 border-amber-400"
-              inactiveClass="bg-amber-50 text-amber-600 border-amber-200 hover:bg-amber-100 hover:text-amber-800"
-              disabled={isUpdating}
-              title={item.recommended ? "Remove from Recommended" : "Mark as Recommended"}
-              onClick={() => onQuickUpdate({ recommended: !item.recommended }, item)}
-            >
-              <StarIcon weight={item.recommended ? "fill" : "regular"} className="size-3 shrink-0" />
-              <span>{item.recommended ? "Recommended" : "Recommend"}</span>
-            </ToggleChip>
-
-            {/* Veg / Non-Veg */}
-            <ToggleChip
-              active={veg}
-              activeClass="bg-emerald-100 text-emerald-800 border-emerald-300"
-              inactiveClass="bg-red-50 text-red-700 border-red-200 hover:bg-red-100"
-              disabled={isUpdating}
-              title={`Currently ${veg ? "Veg" : "Non-Veg"} — tap to toggle`}
-              onClick={() => onQuickUpdate({ isVeg: !veg }, item)}
-            >
-              <LeafIcon weight={veg ? "fill" : "regular"} className="size-3 shrink-0" />
-              <span>{veg ? "Veg" : "Non-Veg"}</span>
-            </ToggleChip>
-          </div>
-
           {/* Row 2 — cost  |  edit  |  more */}
-          <div className="flex items-stretch gap-1 rounded-lg bg-muted/50 border border-border/60 p-1">
+          <div className="flex items-stretch gap-1 border-t border-border/60 pt-2">
             {/* Cost / Profit button */}
             <button
               type="button"
@@ -405,8 +342,20 @@ export default function AdminMenuItem({
                   </button>
                 }
               />
-              <DropdownMenuContent side="bottom" align="end" className="w-44">
+              <DropdownMenuContent side="bottom" align="end" className="w-52">
+                <DropdownMenuItem disabled={isUpdating} onClick={() => onQuickUpdate({ available: !isActive }, item)}>
+                  {isActive ? <EyeSlashIcon className="size-4" /> : <EyeIcon className="size-4" />}
+                  {isActive ? "Hide from menu" : "Make available"}
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={isUpdating} onClick={() => onQuickUpdate({ recommended: !item.recommended }, item)}>
+                  <StarIcon className="size-4" />{item.recommended ? "Remove recommendation" : "Recommend item"}
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={isUpdating} onClick={() => onQuickUpdate({ isVeg: !veg }, item)}>
+                  <LeafIcon className="size-4" />{veg ? "Mark non-veg" : "Mark vegetarian"}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem
+                  disabled={isUpdating}
                   onClick={() => onQuickUpdate({ available: false }, item)}
                   className="gap-2 text-xs"
                 >

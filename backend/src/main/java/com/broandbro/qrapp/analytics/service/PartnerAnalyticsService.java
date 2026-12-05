@@ -60,10 +60,10 @@ public class PartnerAnalyticsService {
         return new PartnerAnalyticsOverviewResponse(
                 new PartnerAnalyticsOverviewResponse.Summary(currentSales, number(current.getOrders()),
                         money(current.getAverageOrderValue()), accessible.size(), number(current.getOrders()), currentSales),
-                new PartnerAnalyticsOverviewResponse.Comparison(currentSales, previousSales, percent(currentSales, previousSales),
-                        number(current.getOrders()), number(previous.getOrders()), percent(number(current.getOrders()), number(previous.getOrders())),
+                new PartnerAnalyticsOverviewResponse.Comparison(currentSales, previousSales, growth(currentSales, previousSales),
+                        number(current.getOrders()), number(previous.getOrders()), growth(BigDecimal.valueOf(number(current.getOrders())), BigDecimal.valueOf(number(previous.getOrders()))),
                         money(current.getAverageOrderValue()), money(previous.getAverageOrderValue()),
-                        percent(current.getAverageOrderValue(), previous.getAverageOrderValue())),
+                        growth(current.getAverageOrderValue(), previous.getAverageOrderValue())),
                 repository.trend(from, to, locationIds).stream()
                         .map(row -> new PartnerAnalyticsOverviewResponse.TrendPoint(row.getSalesDate(), money(row.getSales()), number(row.getOrders()))).toList(),
                 repository.statuses(startOf(from), startOf(to.plusDays(1)), locationIds).stream()
@@ -93,17 +93,26 @@ public class PartnerAnalyticsService {
             long orders = row == null ? 0 : number(row.getOrders());
             return new PartnerAnalyticsOverviewResponse.LocationMetric(location.getId(), location.getName(),
                     location.getCode(), link.getRelationshipType().name(), link.getStatus().name(), sales, orders,
-                    divide(sales, orders), percent(sales, before == null ? BigDecimal.ZERO : before.getSales()));
+                    divide(sales, orders), growth(sales, before == null ? BigDecimal.ZERO : before.getSales()));
         }).toList();
     }
 
     private List<PartnerAnalyticsOverviewResponse.HourlyMetric> hourlyDistribution(
             LocalDate from, LocalDate to, Collection<Long> locationIds) {
         var rows = hourlyRepository.findHeatmapByDateRange(from, to, false, List.copyOf(locationIds));
-        long total = rows.stream().mapToLong(row -> number(row.getTotalOrderCount())).sum();
-        return rows.stream().map(row -> new PartnerAnalyticsOverviewResponse.HourlyMetric(
-                row.getHourOfDay(), number(row.getTotalOrderCount()), money(row.getTotalRevenue()),
-                percent(BigDecimal.valueOf(number(row.getTotalOrderCount())), BigDecimal.valueOf(total)))).toList();
+        // Heatmap rows are grouped by hour AND weekday. The partner endpoint is hour-only.
+        var orders = new TreeMap<Integer, Long>();
+        var revenue = new TreeMap<Integer, BigDecimal>();
+        for (var row : rows) {
+            int hour = row.getHourOfDay();
+            if (hour < 0 || hour > 23) continue;
+            orders.merge(hour, number(row.getTotalOrderCount()), Long::sum);
+            revenue.merge(hour, money(row.getTotalRevenue()), BigDecimal::add);
+        }
+        long total = orders.values().stream().mapToLong(Long::longValue).sum();
+        return orders.entrySet().stream().map(entry -> new PartnerAnalyticsOverviewResponse.HourlyMetric(
+                entry.getKey(), entry.getValue(), revenue.get(entry.getKey()),
+                share(BigDecimal.valueOf(entry.getValue()), BigDecimal.valueOf(total)))).toList();
     }
 
     private List<PartnerAnalyticsOverviewResponse.TopItemMetric> topItems(
@@ -111,13 +120,13 @@ public class PartnerAnalyticsService {
         AtomicInteger rank = new AtomicInteger();
         return rows.stream().map(row -> new PartnerAnalyticsOverviewResponse.TopItemMetric(
                 rank.incrementAndGet(), row.getItemName(), row.getVendorName(), number(row.getUnitsSold()),
-                money(row.getRevenue()), percent(money(row.getRevenue()), totalRevenue))).toList();
+                money(row.getRevenue()), share(money(row.getRevenue()), totalRevenue))).toList();
     }
 
     private PartnerAnalyticsOverviewResponse emptyResponse(LocalDate from, LocalDate to) {
         return new PartnerAnalyticsOverviewResponse(
                 new PartnerAnalyticsOverviewResponse.Summary(BigDecimal.ZERO, 0, BigDecimal.ZERO, 0, 0, BigDecimal.ZERO),
-                new PartnerAnalyticsOverviewResponse.Comparison(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0, 0, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO),
+                new PartnerAnalyticsOverviewResponse.Comparison(BigDecimal.ZERO, BigDecimal.ZERO, null, 0, 0, null, BigDecimal.ZERO, BigDecimal.ZERO, null),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     }
     private String startOf(LocalDate date) { return date.atStartOfDay().toString(); }
@@ -125,6 +134,14 @@ public class PartnerAnalyticsService {
     private long number(Number value) { return value == null ? 0 : value.longValue(); }
     private BigDecimal divide(BigDecimal sales, Number orders) { return divide(sales, number(orders)); }
     private BigDecimal divide(BigDecimal sales, long orders) { return orders == 0 ? BigDecimal.ZERO : money(sales).divide(BigDecimal.valueOf(orders), 2, RoundingMode.HALF_UP); }
+    static BigDecimal share(BigDecimal part, BigDecimal total) {
+        if (part == null || total == null || total.signum() <= 0) return null;
+        return part.multiply(BigDecimal.valueOf(100)).divide(total, 2, RoundingMode.HALF_UP);
+    }
+    private BigDecimal growth(BigDecimal current, BigDecimal previous) {
+        if (previous == null || previous.signum() == 0 || current == null) return null;
+        return percent(current, previous);
+    }
     private BigDecimal percent(Number current, Number previous) { return percent(BigDecimal.valueOf(number(current)), BigDecimal.valueOf(number(previous))); }
     private BigDecimal percent(BigDecimal current, BigDecimal previous) {
         if (previous == null || previous.signum() == 0) return current.signum() == 0 ? BigDecimal.ZERO : null;

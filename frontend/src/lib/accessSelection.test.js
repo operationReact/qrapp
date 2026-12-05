@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
+const route=readFileSync(new URL("../routes/(auth)/login.jsx",import.meta.url),"utf8");
+const css=readFileSync(new URL("../styles/auth-login.css",import.meta.url),"utf8");
+const view=route.slice(route.indexOf("if (!selectedPortal) {"),route.indexOf('className="auth-login-page bb-role-login"'));
+const premiumCss=css.slice(css.indexOf("/* Premium account chooser:"));
+test("access picker retains all three portal actions and customer priority",()=>{
+ assert.match(view,/choosePortal\("customer"\)/);
+ assert.match(view,/portal: "partner", title: "Partner Login"/);
+ assert.match(view,/portal: "vendor", title: "Vendor Login"/);
+ assert.match(view,/<strong>Customer Login<\/strong>/);
+ assert.ok(view.indexOf("bb-access-customer")<view.indexOf("bb-access-business-row"));
+ assert.match(view,/onClick=\{\(\) => choosePortal\(portal\)\}/);
+});
+test("chooser uses optional interactive discovery and retains the original rollback asset",()=>{
+ assert.match(view,/<BroBites variant="login"\s*\/>/);
+ assert.doesNotMatch(view,/bb-access-hero|bb-access-benefits|bb-access-signature/);
+ const asset=readFileSync(new URL("../../public/access-food-refined.webp",import.meta.url));
+ assert.equal(createHash("sha1").update("blob "+asset.length+"\0").update(asset).digest("hex"),"cbea9fc7c9683f4cf6a4ba494d5e4745fcbfc780");
+});
+test("customer action remains primary with brand red accents",()=>{
+ const discoveryCss=readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8");
+ assert.match(view,/bb-access-page bb-access-premium bb-access-discovery/);
+ assert.match(discoveryCss,/\.bb-access-discovery \.bb-access-customer \{[^}]*background:#e51d31/);
+ assert.match(discoveryCss,/\.bb-bites-scene-shade \{[^}]*linear-gradient/);
+ assert.match(premiumCss,/\.bb-access-premium \.bb-access-business \{[^}]*grid-template-columns: repeat\(2,minmax\(0,1fr\)\)/);
+});

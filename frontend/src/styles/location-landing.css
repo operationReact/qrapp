@@ -1367,3 +1367,327 @@
   margin-top: 20px;
 }
 
+
+
+/* Compact location landing: original building asset and animation retained.
+   All changes are scoped to the public location selector. */
+.loc-landing { --loc-font-display: inherit; padding-bottom: 0; color: #222329; }
+.loc-landing .loc-header-inner { min-height: 60px; padding-block: 7px; gap: 8px; }
+.loc-landing .loc-brand { gap: 9px; }
+.loc-landing .loc-brand-name { font-family: inherit; font-size: 17px; font-weight: 800; letter-spacing: -.025em; }
+.loc-landing .loc-brand-sub { font-size: 9px; letter-spacing: .1em; color: #c51e30; }
+.loc-landing .loc-signin { background: #ff2438; border-color: #ff2438; border-radius: 12px; padding-inline: 17px; box-shadow: 0 3px 9px #ff24381c; }
+.loc-landing .loc-signin:hover { background: #e51d31; border-color: #e51d31; }
+.loc-landing .loc-hero { background: radial-gradient(circle at 100% 0%, #ffe9ec 0%, transparent 38%), linear-gradient(135deg, #fffaf7, #fff 62%); }
+.loc-landing .loc-hero-ring { border-color: #ffe2e6; }
+.loc-landing .loc-eyebrow { margin-bottom: 6px; font-size: 11px; letter-spacing: .15em; color: #c51e30; }
+.loc-landing .loc-title { font-family: inherit; font-weight: 800; font-size: clamp(2rem, 6vw, 3.6rem); letter-spacing: -.045em; line-height: 1.08; text-shadow: none; }
+.loc-landing .loc-title-accent { white-space: normal; font-size: .8em; color: #d92334; background: none; -webkit-text-fill-color: currentColor; animation: none; }
+.loc-landing .loc-lede { margin-top: 8px; font-family: inherit; font-style: normal; font-size: 14px; font-weight: 500; color: #676870; }
+.loc-landing .loc-lede::before { width: 20px; background: #ff2438; }
+.loc-landing .loc-hero-inner { gap: 8px; padding-top: 16px; padding-bottom: 12px; }
+.loc-landing .loc-section { padding-top: 12px; padding-bottom: 16px; }
+.loc-landing .loc-search-input { min-height: 46px; border-radius: 13px; box-shadow: none; font-size: 16px; padding-left: 38px; }
+.loc-landing .loc-search-icon { left: 12px; }
+.loc-landing .loc-filters { display: flex; flex-wrap: wrap; overflow: visible; gap: 6px; margin-top: 10px; mask-image: none; -webkit-mask-image: none; }
+.loc-landing .loc-filters > :last-child { margin-right: 0; }
+.loc-landing .loc-filter { flex: 1 1 auto; justify-content: center; min-height: 44px; padding: 0 9px; border-radius: 11px; font-size: 13px; font-weight: 600; gap: 4px; }
+.loc-landing .loc-filter.is-active { background: #fff0f2; color: #c51e30; }
+.loc-landing .loc-filters + .loc-section-head { margin-top: 18px; }
+.loc-landing .loc-section-head { align-items: center; margin-bottom: 4px; }
+.loc-landing .loc-section-title { margin: 0; font-family: inherit; font-size: 21px; font-weight: 750; letter-spacing: -.035em; line-height: 1.2; }
+.loc-landing .loc-section-hint { margin-bottom: 10px; font-size: 13px; }
+.loc-landing .loc-count { font-size: 12px; }
+.loc-landing .loc-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; margin: 0; padding: 0; overflow: visible; scroll-snap-type: none; }
+.loc-landing .loc-grid > * { flex: none; width: 100%; max-width: none; min-width: 0; }
+.loc-landing .loc-card { flex-direction: row; align-items: center; gap: 11px; padding: 11px; border: 1px solid #e9e5e3; border-radius: 14px; box-shadow: 0 2px 6px #26232108; min-height: 82px; }
+.loc-landing .loc-card:hover, .loc-landing .loc-card:focus-within { transform: none; border-color: #ffc3cb; box-shadow: 0 3px 10px #ff24380d; }
+.loc-landing .loc-card:focus-visible { outline: 2px solid #ff2438; outline-offset: 2px; }
+.loc-landing .loc-media { width: 54px; height: 54px; aspect-ratio: 1; flex: 0 0 54px; border-radius: 11px; background: #fff0f2; }
+.loc-landing .loc-media--logo { background: #fff; border: 1px solid #eee8e6; }
+.loc-landing .loc-media--logo img { padding: 6px; }
+.loc-landing .loc-media-fallback { color: #d92334; }
+.loc-landing .loc-card-body { min-width: 0; padding: 0; gap: 4px; }
+.loc-landing .loc-card-name { font-size: 16px; font-weight: 750; letter-spacing: -.015em; }
+.loc-landing .loc-address { font-size: 12px; gap: 4px; line-height: 1.35; }
+.loc-landing .loc-address-lines { -webkit-line-clamp: 2; }
+.loc-landing .loc-distance { margin: 0; }
+.loc-landing .loc-card-action { color: #c51e30; font-size: 13px; font-weight: 650; }
+.loc-landing .loc-card-arrow { display: grid; place-items: center; flex: 0 0 28px; width: 28px; height: 28px; border-radius: 50%; color: #d92334; background: #fff0f2; }
+.loc-landing .loc-skeleton { display: flex; align-items: center; padding: 11px; gap: 11px; min-height: 82px; border-radius: 14px; box-shadow: none; }
+.loc-landing .loc-skeleton-media { width: 54px; height: 54px; flex: 0 0 54px; border-radius: 11px; }
+.loc-landing .loc-skeleton-body { flex: 1; padding: 0; gap: 6px; }
+.loc-landing .loc-skeleton-line { height: 12px; }
+.loc-landing .loc-features { margin-top: 16px; padding: 12px 9px; gap: 12px 8px; border-radius: 14px; background: #fff; border-color: #e9e5e3; }
+.loc-landing .loc-feature { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 3px 7px; padding: 0; text-align: left; }
+.loc-landing .loc-feature svg { width: 18px; height: 18px; margin: 0; grid-row: span 2; }
+.loc-landing .loc-feature-title { font-size: 12px; line-height: 1.3; }
+.loc-landing .loc-feature-text { font-size: 11px; text-wrap: initial; line-height: 1.3; }
+.loc-landing .loc-account-cue { margin-top: 12px; padding-top: 4px; }
+.loc-landing .loc-cue-links { margin: 0; font-size: 13px; }
+.loc-landing .loc-cue-links a { color: #c51e30; }
+@media (max-width: 639px) {
+  .loc-landing .loc-brand img { width: 40px; height: 40px; }
+  .loc-landing .loc-art { margin: 0; }
+  .loc-landing .loc-hero-inner { padding-top: 16px; padding-bottom: 8px; }
+  .loc-landing .loc-title { font-size: clamp(2rem, 8.5vw, 2.65rem); }
+}
+@media (max-width: 350px) {
+  .loc-landing .loc-brand-sub { font-size: 8px; letter-spacing: .06em; }
+  .loc-landing .loc-brand-name { font-size: 15px; }
+  .loc-landing .loc-signin { padding-inline: 11px; font-size: 13px; }
+  .loc-landing .loc-filter { font-size: 12px; padding-inline: 6px; }
+}
+@media (min-width: 768px) {
+  .loc-landing .loc-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+}
+@media (min-width: 1024px) {
+  .loc-landing .loc-hero-inner { padding-block: 22px; gap: 20px; }
+  .loc-landing .loc-section > .loc-filters { margin-top: 0; }
+  .loc-landing .loc-filters { flex-wrap: nowrap; }
+  .loc-landing .loc-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .loc-landing .loc-features { grid-template-columns: repeat(4,minmax(0,1fr)); padding: 14px; }
+  .loc-landing .loc-feature + .loc-feature { border: 0; }
+}
+
+
+/* The public location landing has no bottom tab bar. Keep all footer links and
+   FSSAI information while removing the reserved navigation gap on this page only. */
+body:has(.loc-landing) .loc-landing-footer-mobile footer { padding-bottom: env(safe-area-inset-bottom, 0px); }
+body:has(.loc-landing) .loc-landing-footer-mobile footer > div { padding: 14px 16px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer > div > section:first-child > div { gap: 8px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer > div > section:first-child img { width: 36px; height: 36px; object-fit: contain; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer > div > section:first-child > p { max-width: none; margin-top: 6px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer > div > section[aria-label="Contact information"] { margin-top: 10px; padding-block: 8px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer nav { margin-top: 4px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer section[aria-label="Food safety trust information"] { margin-top: 8px; padding: 8px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer > div > div:last-child { margin-top: 10px; padding-top: 8px; }
+
+
+/* Premium landing refinement. Keep the hero artwork and its sizing unchanged.
+   Use the vivid brand red for decorative accents and an accessible red for text. */
+.loc-landing {
+  --loc-brand-red: #ff2438;
+  --loc-readable-red: #c51e30;
+}
+.loc-landing .loc-hero {
+  background: radial-gradient(circle at 100% 0%, #fff0f2 0%, transparent 34%), linear-gradient(135deg, #fffaf7, #fff 62%);
+}
+.loc-landing .loc-hero-ring { border-color: rgba(255,36,56,.055); }
+.loc-landing .loc-title-accent { color: var(--loc-brand-red); }
+.loc-landing .loc-title { font-weight: 750; }
+.loc-landing .loc-brand-name { font-weight: 750; }
+.loc-landing .loc-section-title { font-size: 20px; font-weight: 700; letter-spacing: -.025em; }
+.loc-landing .loc-section-hint { font-size: 12px; }
+.loc-landing .loc-filters { gap: 6px; }
+.loc-landing .loc-filter { font-weight: 550; }
+.loc-landing .loc-filter.is-active { border-color: var(--loc-brand-red); background: #fff5f6; color: var(--loc-readable-red); font-weight: 650; }
+.loc-landing .loc-grid { gap: 8px; }
+.loc-landing .loc-card {
+  min-height: 70px;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border-color: #e8e5e3;
+  box-shadow: 0 1px 3px #22232906;
+}
+.loc-landing .loc-card:hover, .loc-landing .loc-card:focus-within {
+  border-color: #ffb8c0;
+  box-shadow: 0 2px 7px #ff24380d;
+}
+.loc-landing .loc-media { flex-basis: 46px; width: 46px; height: 46px; border-radius: 10px; background: #fff3f4; }
+.loc-landing .loc-media--logo { background: #fff; }
+.loc-landing .loc-media-fallback { color: var(--loc-brand-red); }
+.loc-landing .loc-media-fallback svg { width: 22px; height: 22px; }
+.loc-landing .loc-card-name { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.loc-landing .loc-card-action { font-size: 12px; font-weight: 550; color: var(--loc-readable-red); }
+.loc-landing .loc-card-arrow { background: transparent; color: var(--loc-brand-red); width: 26px; height: 26px; flex-basis: 26px; }
+.loc-landing .loc-skeleton { min-height: 70px; padding: 9px 11px; gap: 10px; border-radius: 12px; }
+.loc-landing .loc-skeleton-media { width: 46px; height: 46px; flex-basis: 46px; border-radius: 10px; }
+.loc-landing .loc-features { padding: 12px; gap: 12px 10px; border-radius: 12px; }
+.loc-landing .loc-feature { grid-template-columns: 18px minmax(0,1fr); grid-template-rows: auto 1fr; align-content: start; align-items: start; gap: 3px 6px; }
+.loc-landing .loc-feature svg { color: var(--loc-brand-red); grid-row: 1 / 3; }
+.loc-landing .loc-feature-title { font-weight: 650; }
+.loc-landing .loc-feature-text { grid-column: 2; font-size: 11px; line-height: 1.35; }
+.loc-landing .loc-account-cue { margin-top: 10px; padding-top: 0; }
+.loc-landing .loc-cue-links a { font-weight: 650; color: var(--loc-readable-red); }
+body:has(.loc-landing) .loc-landing-footer-mobile footer > div { padding-block: 12px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer > div > section[aria-label="Contact information"] { padding-block: 6px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] > div { display: grid; gap: 0 8px; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a { min-height: 44px; margin: 0; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a svg { color: #ff2438; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer nav button { font-weight: 550; }
+body:has(.loc-landing) .loc-landing-footer-mobile footer section[aria-label="Food safety trust information"] { border-radius: 10px; }
+@media (min-width: 380px) and (max-width: 767px) {
+  body:has(.loc-landing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] > div { grid-template-columns: minmax(0,1fr) auto; }
+  body:has(.loc-landing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a:first-child { grid-column: 1 / -1; }
+}
+
+
+/* Editorial masthead: retain the original building render; remove decorative
+   clutter and repeated branding above it. Only the public header is affected. */
+.loc-landing-masthead .loc-header { background: #fff; box-shadow: none; border-bottom: 1px solid #ededee; backdrop-filter: none; }
+.loc-landing-masthead .loc-header::after { content: none; }
+.loc-landing-masthead .loc-header-inner { min-height: 62px; gap: 10px; padding-block: 8px; }
+.loc-landing-masthead .loc-brand { gap: 9px; }
+.loc-landing-masthead .loc-brand img { width: 42px; height: 42px; padding: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.loc-landing-masthead .loc-brand-name { font-size: 17px; font-weight: 750; color: #18181b; letter-spacing: -.035em; }
+.loc-landing-masthead .loc-brand-sub { color: #62626b; font-size: 9px; font-weight: 550; letter-spacing: .08em; margin-top: 3px; }
+.loc-landing-masthead .loc-signin { gap: 6px; min-height: 44px; border-radius: 10px; padding-inline: 13px; font-size: 13px; font-weight: 650; border-color: #e51d31; background: #e51d31; box-shadow: none; }
+.loc-landing-masthead .loc-signin:hover { background: #d91b30; border-color: #d91b30; box-shadow: none; transform: none; }
+.loc-landing-masthead .loc-hero { background: #fff; }
+.loc-landing-masthead .loc-hero-inner { gap: 10px; padding-top: 22px; padding-bottom: 8px; }
+.loc-landing-masthead .loc-hero-copy { position: relative; z-index: 1; min-width: 0; }
+.loc-landing-masthead .loc-eyebrow { display: flex; align-items: center; gap: 6px; font-size: 10px; letter-spacing: .13em; font-weight: 650; color: #62626b; margin: 0 0 10px; }
+.loc-landing-masthead .loc-eyebrow::before { content: none; }
+.loc-landing-masthead .loc-eyebrow > span { flex: none; width: 16px; height: 3px; border-radius: 999px; background: #ff2438; }
+.loc-landing-masthead .loc-title { font-size: clamp(29px,8vw,40px); font-weight: 750; letter-spacing: -.045em; line-height: 1.12; color: #18181b; }
+.loc-landing-masthead .loc-title-accent { font-size: 1em; color: #e51d31; -webkit-text-fill-color: currentColor; margin-top: 2px; }
+.loc-landing-masthead .loc-lede { display: block; margin-top: 10px; font-size: 13px; font-weight: 450; color: #62626b; letter-spacing: 0; line-height: 1.45; }
+.loc-landing-masthead .loc-lede::before { content: none; }
+@media (max-width:350px) {
+  .loc-landing-masthead .loc-brand img { width: 36px; height: 36px; }
+  .loc-landing-masthead .loc-brand-name { font-size: 15px; }
+  .loc-landing-masthead .loc-brand-sub { font-size: 8px; letter-spacing: .045em; }
+  .loc-landing-masthead .loc-signin { padding-inline: 9px; font-size: 12px; }
+  .loc-landing-masthead .loc-title { font-size: 28px; }
+}
+@media (min-width:1024px) {
+  .loc-landing-masthead .loc-hero-inner { padding-block: 24px; gap: 24px; }
+  .loc-landing-masthead .loc-title { font-size: clamp(38px,4vw,56px); }
+  .loc-landing-masthead .loc-lede { font-size: 16px; }
+}
+
+
+/* Editorial discovery: lower landing only. The approved hero is unchanged. */
+.loc-landing-editorial .loc-section { padding-top: 16px; padding-bottom: 20px; }
+.loc-landing-editorial .loc-search-input { border-color: #e1e1e4; background: #fff; border-radius: 12px; }
+.loc-landing-editorial .loc-filters { background: #efeff1; border-radius: 12px; padding: 4px; gap: 4px; }
+.loc-landing-editorial .loc-filter { border: 1px solid transparent; background: transparent; color: #52525b; border-radius: 9px; box-shadow: none; }
+.loc-landing-editorial .loc-filter.is-active { background: #fff; border-color: #e6e6e8; color: #bc1427; box-shadow: 0 1px 3px #18181b0b; }
+.loc-landing-editorial .loc-section-title { font-size: 21px; color: #18181b; }
+.loc-landing-editorial .loc-count { font-size: 11px; font-weight: 550; color: #62626b; }
+.loc-landing-editorial .loc-grid { gap: 9px; }
+.loc-landing-editorial .loc-card { padding: 10px 12px; min-height: 72px; background: #fff; border-color: #e6e6e8; border-radius: 13px; box-shadow: none; }
+.loc-landing-editorial .loc-card-name { color: #18181b; font-size: 15px; font-weight: 650; }
+.loc-landing-editorial .loc-card-action { color: #62626b; font-size: 12px; font-weight: 500; }
+.loc-landing-editorial .loc-media { border-radius: 10px; background: #fff1f3; }
+.loc-landing-editorial .loc-media--logo { background: #fff; }
+.loc-landing-editorial .loc-card-arrow { background: transparent; color: #e51d31; }
+.loc-landing-editorial .loc-card--featured { background: #202024; color: #fff; border-color: #202024; min-height: 100px; padding: 13px 12px; gap: 12px; }
+.loc-landing-editorial .loc-card--featured:hover,.loc-landing-editorial .loc-card--featured:focus-within { background: #29292e; border-color: #45454e; box-shadow: none; }
+.loc-landing-editorial .loc-card--featured .loc-media { width: 58px; height: 58px; flex-basis: 58px; background: #ffffff14; border: 1px solid #ffffff15; }
+.loc-landing-editorial .loc-card--featured .loc-media--logo { background: #fff; }
+.loc-landing-editorial .loc-card--featured .loc-media-fallback { color: #ff8590; }
+.loc-landing-editorial .loc-card--featured .loc-card-name { color: #fff; font-size: 17px; }
+.loc-landing-editorial .loc-card--featured .loc-card-action { align-self: flex-start; color: #fff; background: #e51d31; border-radius: 7px; padding: 5px 9px; font-size: 11px; font-weight: 650; }
+.loc-landing-editorial .loc-card--featured .loc-address,.loc-landing-editorial .loc-card--featured .loc-distance { color: #e0e0e3; }
+.loc-landing-editorial .loc-card--featured .loc-card-arrow { color: #fff; }
+.loc-experience { margin-top: 26px; padding: 0; }
+.loc-experience-heading > p { margin: 0 0 5px; font-size: 10px; letter-spacing: .12em; font-weight: 650; color: #bc1427; }
+.loc-experience-heading > h2 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -.035em; color: #18181b; line-height: 1.2; }
+.loc-landing-editorial .loc-features { margin: 12px 0 0; padding: 0; border: 0; border-radius: 0; background: none; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.loc-landing-editorial .loc-feature { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 12px; gap: 8px; background: #fff; border: 1px solid #e7e7e9; border-radius: 12px; }
+.loc-landing-editorial .loc-feature-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: #fff1f3; }
+.loc-landing-editorial .loc-feature-icon svg { color: #e51d31; margin: 0; width: 19px; height: 19px; }
+.loc-landing-editorial .loc-feature-title { font-size: 12px; font-weight: 650; color: #18181b; }
+.loc-landing-editorial .loc-feature-text { margin-top: 3px; font-size: 11px; line-height: 1.4; color: #62626b; }
+.loc-account-invitation { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; margin-top: 20px; padding: 11px; border: 1px solid #f1d9dd; background: #fff5f6; border-radius: 12px; }
+.loc-account-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 9px; background: #fff; color: #e51d31; }
+.loc-account-copy { flex: 1 1 110px; min-width: 0; }
+.loc-account-copy strong { font-size: 13px; color: #18181b; font-weight: 650; }
+.loc-account-copy p { margin: 3px 0 0; font-size: 11px; line-height: 1.4; color: #62626b; }
+.loc-account-copy a { color: #bc1427; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; }
+.loc-account-register { display: inline-flex; gap: 5px; align-items: center; justify-content: center; min-height: 44px; padding: 0 9px; color: #bc1427; font-size: 12px; font-weight: 650; text-decoration: none; border: 1px solid #efc7cd; border-radius: 9px; background: #fff; }
+.loc-account-register:hover { border-color: #e51d31; }
+@media(max-width:350px) { .loc-account-register { flex: 1 0 100%; } }
+@media(min-width:768px) { .loc-landing-editorial .loc-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } .loc-landing-editorial .loc-card--featured { grid-column: 1/-1; } .loc-landing-editorial .loc-features { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+@media(min-width:1024px) { .loc-landing-editorial .loc-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } .loc-landing-editorial .loc-card--featured { grid-column: auto; } }
+
+
+/* A quieter closing section. All company, support and compliance links remain. */
+body:has(.loc-landing-editorial) :is(.loc-landing-footer-mobile,.loc-landing-footer-desktop) footer {
+  background: #f1f1f3; border-top: 1px solid #e1e1e5; backdrop-filter: none;
+}
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer > div { padding: 16px 16px 12px; }
+body:has(.loc-landing-editorial) .loc-footer-brand > div { align-items: center; }
+body:has(.loc-landing-editorial) .loc-footer-brand img { width: 30px; height: 30px; border-radius: 0; }
+body:has(.loc-landing-editorial) .loc-footer-brand h2 { font-size: 14px; font-weight: 650; line-height: 1.2; }
+body:has(.loc-landing-editorial) .loc-footer-brand-sub { font-size: 10px; line-height: 1.3; }
+body:has(.loc-landing-editorial) .loc-footer-description { font-size: 11px; line-height: 1.45; color: #62626b; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Contact information"] { border-color: #dedee2; margin-top: 9px; padding-block: 4px; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Contact information"] > p { margin: 3px 0 0; font-size: 10px; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Contact information"] > div { grid-template-columns: minmax(0,1fr); gap: 0; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a { min-height: 44px; font-size: 12px; color: #52525b; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer nav { margin-top: 2px; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer nav button { min-height: 44px; font-size: 12px; color: #222329; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer nav > div { border-color: #dedee2; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Food safety trust information"] { align-items: center; gap: 8px; background: #fff; border-color: #e1e1e5; padding: 9px; margin-top: 9px; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Food safety trust information"] a { display: inline-flex; align-items: center; min-height: 44px; color: #bc1427; }
+body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer > div > div:last-child { margin-top: 12px; border-color: #dedee2; }
+body:has(.loc-landing-editorial) .loc-landing-footer-desktop footer > div { padding-block: 22px; }
+body:has(.loc-landing-editorial) .loc-landing-footer-desktop footer > div > div:first-child { gap: 20px; }
+@media(min-width:390px) and (max-width:767px) {
+  body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Contact information"] > div { grid-template-columns: minmax(0,1fr) auto; column-gap: 10px; }
+  body:has(.loc-landing-editorial) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a:first-child { grid-column: 1/-1; }
+}
+
+
+/* Closing refinement: only the experience, account prompt and public footer. */
+.loc-landing-closing .loc-experience { margin-top: 22px; }
+.loc-landing-closing .loc-experience-heading > p { color: #d91b30; font-size: 10px; letter-spacing: .10em; }
+.loc-landing-closing .loc-experience-heading > h2 { font-size: 20px; font-weight: 700; }
+.loc-landing-closing .loc-features { gap: 0 12px; margin-top: 10px; padding: 2px 0; border-top: 1px solid #e6e6e9; border-bottom: 1px solid #e6e6e9; }
+.loc-landing-closing .loc-feature { display: grid; grid-template-columns: 28px minmax(0,1fr); gap: 8px; align-items: start; padding: 11px 0; background: none; border: 0; border-radius: 0; }
+.loc-landing-closing .loc-feature:nth-child(n+3) { border-top: 1px solid #e6e6e9; }
+.loc-landing-closing .loc-feature-icon { width: 28px; height: 28px; border-radius: 8px; background: #fff1f3; color: #ff2438; }
+.loc-landing-closing .loc-feature-icon svg { width: 17px; height: 17px; color: #ff2438; }
+.loc-landing-closing .loc-feature-title { font-size: 12px; line-height: 1.35; font-weight: 650; }
+.loc-landing-closing .loc-feature-text { margin-top: 2px; font-size: 11px; line-height: 1.4; }
+.loc-landing-closing .loc-account-invitation { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 14px; padding: 7px 10px; background: #fff; border-color: #e7e7e9; border-radius: 10px; }
+.loc-account-title { color: #18181b; font-size: 13px; font-weight: 650; }
+.loc-account-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
+.loc-account-signin { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 4px; font-size: 12px; font-weight: 600; color: #36363b; text-decoration: none; white-space: nowrap; }
+.loc-landing-closing .loc-account-register { flex: 0 0 auto; min-height: 44px; background: #e51d31; color: #fff; border-color: #e51d31; padding-inline: 10px; border-radius: 8px; white-space: nowrap; }
+.loc-landing-closing .loc-account-register:hover { background: #ce172b; border-color: #ce172b; }
+.loc-landing-closing .loc-section { padding-bottom: 18px; }
+body:has(.loc-landing-closing) :is(.loc-landing-footer-mobile,.loc-landing-footer-desktop) footer { background: #fff; border-top-color: #e7e7e9; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer > div { padding: 14px 16px 12px; }
+body:has(.loc-landing-closing) .loc-footer-brand img { width: 27px; height: 27px; }
+body:has(.loc-landing-closing) .loc-footer-brand h2 { font-size: 13px; font-weight: 650; letter-spacing: -.01em; }
+body:has(.loc-landing-closing) .loc-footer-description { margin-top: 5px; font-size: 11px; color: #62626b; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] { margin-top: 8px; padding-block: 4px; border-color: #e7e7e9; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] > div { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 0 8px; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a { min-width: 0; min-height: 44px; align-items: center; font-size: 11px; line-height: 1.4; gap: 5px; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a:first-child { grid-column: 1; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a:nth-child(2) { grid-column: 1/-1; grid-row: 2; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a:nth-child(3) { grid-column: 2; grid-row: 1; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Contact information"] a svg { color: #ff2438; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer nav > div { border-color: #e7e7e9; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer nav button { min-height: 44px; padding-block: 6px; font-weight: 600; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Food safety trust information"] { background: #fafafa; border-color: #e7e7e9; margin-top: 6px; padding: 4px 9px; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Food safety trust information"] a { color: #d91b30; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer section[aria-label="Food safety trust information"] > div { overflow-wrap: anywhere; }
+body:has(.loc-landing-closing) .loc-landing-footer-mobile footer > div > div:last-child { margin-top: 9px; border-color: #e7e7e9; }
+@media(min-width:768px) { .loc-landing-closing .loc-feature:nth-child(n+3) { border-top: 0; } }
+
+
+/* Simplified homepage: no arbitrary featured court or repeated marketing block. */
+.loc-landing-simple .loc-card { background: #fff; color: #18181b; border-color: #e6e6e8; min-height: 72px; }
+.loc-landing-simple .loc-card-action { color: #62626b; font-weight: 500; }
+.loc-landing-simple .loc-card--recommended { border-color: #f5b9c1; }
+.loc-landing-simple .loc-card-context { color: #b7192b; font-weight: 600; }
+.loc-landing-simple .loc-card--recommended .loc-card-arrow { color: #e51d31; }
+.loc-landing-simple .loc-promise { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px; margin: 18px 0 0; padding: 12px 0; list-style: none; border-bottom: 1px solid #e6e6e8; }
+.loc-landing-simple .loc-promise li { display: flex; justify-content: center; align-items: center; gap: 5px; min-width: 0; color: #52525b; font-size: 12px; font-weight: 550; }
+.loc-landing-simple .loc-promise svg { flex: none; color: #ff2438; }
+.loc-landing-simple .loc-account-invitation { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 16px 0 0; border: 0; background: none; border-radius: 0; text-align: center; }
+.loc-landing-simple .loc-account-title { margin: 0; font-size: 14px; font-weight: 650; color: #18181b; }
+.loc-landing-simple .loc-account-actions { display: flex; flex-direction: column; width: min(100%, 380px); margin: 0; gap: 2px; }
+.loc-landing-simple .loc-account-register { width: 100%; min-height: 44px; flex: none; font-size: 14px; border-radius: 10px; background: #e51d31; border-color: #e51d31; color: white; }
+.loc-landing-simple .loc-account-register:hover { background: #ce172b; border-color: #ce172b; }
+.loc-landing-simple .loc-account-existing { margin: 0; color: #62626b; font-size: 12px; line-height: 1.4; }
+.loc-landing-simple .loc-account-signin { color: #b7192b; font-size: 12px; font-weight: 650; text-decoration: underline; text-underline-offset: 2px; }
+@media(max-width:350px) { .loc-landing-simple .loc-promise li { font-size: 11px; gap: 3px; } .loc-landing-simple .loc-promise svg { width: 15px; height: 15px; } }
+@media(min-width:768px) { .loc-landing-simple .loc-promise { max-width: 520px; margin-inline: auto; } .loc-landing-simple .loc-account-invitation { padding-top: 18px; } }

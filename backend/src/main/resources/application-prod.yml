@@ -92,3 +92,7 @@ legal:
   privacy-policy-version: ${LEGAL_PRIVACY_POLICY_VERSION:2026-01}
 
 app:
+  partner:
+    demo:
+      # Availability still requires the Super Admin to enable the provisioned dataset.
+      enabled: ${APP_PARTNER_DEMO_ENABLED:true}

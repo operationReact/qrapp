@@ -1,7 +1,8 @@
-import { Link } from "@tanstack/react-router";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Field, FieldContent, FieldLabel } from "@/components/ui/field";
 import { PhoneInput } from "@/components/ui/phone-input";
+import { PasswordInput } from "@/components/ui/password-input";
+import { CaretRightIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
 
 export default function PasswordResetForm({
   phone,
@@ -14,76 +15,62 @@ export default function PasswordResetForm({
   confirmPassword,
   onNewPasswordChange,
   onConfirmPasswordChange,
+  onChangeNumber,
 }) {
   return (
-    <>
-      {error && (
-        <div className="mb-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-          {error}
-        </div>
-      )}
-      <form onSubmit={onSubmit} className="space-y-4">
-        <Field>
-          <FieldLabel>Phone Number</FieldLabel>
-          <FieldContent>
-            <PhoneInput
-              value={phone}
-              onChange={(e) => onPhoneChange(e.target.value)}
-              required
-              placeholder="9999999999"
-              className="h-10"
-              enterKeyHint={resetting ? "next" : "go"}
-            />
-          </FieldContent>
-        </Field>
-        {resetting && (
-          <>
-            <Field>
-              <FieldLabel>New Password</FieldLabel>
-              <FieldContent>
-                <input
-                  className="h-10 w-full rounded-md border px-3"
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => onNewPasswordChange(e.target.value)}
-                  required
-                  autoComplete="new-password"
-                  enterKeyHint="next"
-                />
-              </FieldContent>
-            </Field>
-            <Field>
-              <FieldLabel>Confirm Password</FieldLabel>
-              <FieldContent>
-                <input
-                  className="h-10 w-full rounded-md border px-3"
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => onConfirmPasswordChange(e.target.value)}
-                  required
-                  autoComplete="new-password"
-                  enterKeyHint="done"
-                />
-              </FieldContent>
-            </Field>
-          </>
+    <div className="auth-reset-form-wrap">
+      {error && <div className="auth-reset-error" role="alert" aria-live="polite">{error}</div>}
+      <form onSubmit={onSubmit} className="auth-reset-form">
+        {resetting ? (
+          <div className="auth-reset-verified-number">
+            <span className="auth-reset-whatsapp-icon"><WhatsappLogoIcon weight="fill" size={20} /></span>
+            <div>
+              <span className="auth-reset-field-overline">VERIFIED WHATSAPP NUMBER</span>
+              <strong>{phone.startsWith("+91") ? phone : "+91 " + phone}</strong>
+            </div>
+            <button type="button" onClick={onChangeNumber} className="auth-reset-change-number">Change</button>
+          </div>
+        ) : (
+          <Field className="auth-reset-field">
+            <FieldLabel htmlFor="reset-phone">WhatsApp number</FieldLabel>
+            <FieldContent>
+              <PhoneInput id="reset-phone" name="phone" type="tel" inputMode="numeric"
+                autoComplete="tel-national" value={phone}
+                onChange={(e) => onPhoneChange(e.target.value)} required
+                placeholder="10-digit mobile number" className="auth-reset-input" enterKeyHint="go" />
+              <p className="auth-reset-hint">We’ll send a one-time 6-digit code to this number.</p>
+            </FieldContent>
+          </Field>
         )}
-        <div className="flex mt-5 flex-col gap-2">
-          <Button
-            type="submit"
-            disabled={isPending}
-            className="h-10 text-sm! font-medium!"
-          >
-            {isPending ? "Please wait..." : resetting ? "Set New Password" : "Reset Password"}
-          </Button>
-          <Link
-            className={buttonVariants({ variant: "ghost", size: "lg" })}
-            to="/login"
-          >
-            Back To Login
-          </Link>
-        </div>
+
+        {resetting && (
+          <div className="auth-reset-password-fields">
+            <Field className="auth-reset-field">
+              <FieldLabel htmlFor="reset-new-password">New password</FieldLabel>
+              <FieldContent>
+                <PasswordInput id="reset-new-password" name="new-password" value={newPassword}
+                  onChange={(e) => onNewPasswordChange(e.target.value)} required
+                  autoComplete="new-password" enterKeyHint="next" placeholder="Enter a new password"
+                  className="auth-reset-input auth-reset-password-input" />
+              </FieldContent>
+            </Field>
+            <Field className="auth-reset-field">
+              <FieldLabel htmlFor="reset-confirm-password">Confirm new password</FieldLabel>
+              <FieldContent>
+                <PasswordInput id="reset-confirm-password" name="confirm-password" value={confirmPassword}
+                  onChange={(e) => onConfirmPasswordChange(e.target.value)} required
+                  autoComplete="new-password" enterKeyHint="done" placeholder="Re-enter your new password"
+                  className="auth-reset-input auth-reset-password-input" />
+              </FieldContent>
+            </Field>
+          </div>
+        )}
+
+        <Button type="submit" disabled={isPending} className="auth-reset-submit">
+          <span>{isPending ? (resetting ? "Updating password…" : "Sending code…") : (resetting ? "Update password" : "Send WhatsApp code")}</span>
+          {!isPending && <CaretRightIcon weight="bold" size={17} aria-hidden="true" />}
+        </Button>
       </form>
-    </>
+    </div>
   );
 }

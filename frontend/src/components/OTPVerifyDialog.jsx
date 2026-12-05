@@ -9,19 +9,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Field,
-  FieldError,
-  FieldGroup,
-} from "@/components/ui/field";
-import {
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSlot,
-} from "@/components/ui/input-otp";
-import { PencilSimpleLineIcon, SpinnerIcon } from "@phosphor-icons/react";
+import { Field, FieldError, FieldGroup } from "@/components/ui/field";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { PencilSimpleLineIcon, ShieldCheckIcon, SpinnerIcon } from "@phosphor-icons/react";
 import { extractApiError } from "@/lib/apiError";
 import { REGEXP_ONLY_DIGITS } from "input-otp";
+import "@/styles/compact-recovery.css";
 
 const OTP_LENGTH = 6;
 const RESEND_COUNTDOWN = 30;
@@ -34,6 +27,8 @@ export default function OTPVerifyDialog({
   onResend,
   verifyOtp,
   contactLabel = "mobile number",
+  passwordRecovery = false,
+  onCreateAccount,
 }) {
   const [otp, setOtp] = useState("");
   const [countdown, setCountdown] = useState(RESEND_COUNTDOWN);
@@ -42,9 +37,7 @@ export default function OTPVerifyDialog({
 
   const verifyMutation = useMutation({
     mutationFn: ({ phone, otp }) => verifyOtp({ phone, otp }),
-    onSuccess: (data) => {
-      onVerified?.(data);
-    },
+    onSuccess: (data) => onVerified?.(data),
   });
 
   const resendMutation = useMutation({
@@ -64,18 +57,15 @@ export default function OTPVerifyDialog({
 
   useEffect(() => {
     if (!open) return undefined;
-    const id = setInterval(() => {
-      setCountdown((c) => (c > 0 ? c - 1 : 0));
-    }, 1000);
+    const id = setInterval(() => setCountdown((c) => (c > 0 ? c - 1 : 0)), 1000);
     return () => clearInterval(id);
   }, [open]);
 
   const mutationError = verifyMutation.isError
-    ? getOtpError(verifyMutation.error, "Invalid OTP", contactLabel)
+    ? getOtpError(verifyMutation.error, "That code didn’t work. Check it and try again.", contactLabel)
     : resendMutation.isError
-      ? getOtpError(resendMutation.error, "Failed to resend OTP", contactLabel)
+      ? getOtpError(resendMutation.error, "We couldn’t resend the code. Please try again.", contactLabel)
       : null;
-
   const displayError = error ?? mutationError;
 
   function handleOtpChange(value) {
@@ -87,14 +77,20 @@ export default function OTPVerifyDialog({
 
   function getOtpError(error, fallback, contactLabel) {
     const code = error?.response?.data;
-    if (code === "invalid_phone_number") return `Enter a valid ${contactLabel}.`;
-    if (code === "phone_taken") return `This ${contactLabel} is already registered.`;
+    if (code === "invalid_phone_number") return "Enter a valid " + contactLabel + ".";
+    if (code === "phone_taken") return "This " + contactLabel + " is already registered.";
+    if (passwordRecovery) {
+      const status = error?.response?.status;
+      if (status === 429) return "Please wait a little before requesting another code.";
+      if (status === 400 && verifyMutation.isError) return "That code is incorrect or has expired. Check your number or request a new code.";
+      return fallback;
+    }
     return extractApiError(error, fallback);
   }
 
   function handleVerify() {
     if (otp.length !== OTP_LENGTH) return;
-    const fullPhone = phone?.startsWith("+91") ? phone : `+91${phone}`;
+    const fullPhone = phone?.startsWith("+91") ? phone : "+91" + phone;
     verifyMutation.mutate({ phone: fullPhone, otp });
   }
 
@@ -110,81 +106,77 @@ export default function OTPVerifyDialog({
   const isResending = resendMutation.isPending;
   const canVerify = otp.length === OTP_LENGTH && !isVerifying;
   const showResendButton = countdown === 0 && !isResending;
+  const destination = phone?.startsWith("+") ? phone : "+91 " + phone;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="text-base font-medium">Verify Your Account</DialogTitle>
-          <DialogDescription>
-            Enter the OTP sent to your {contactLabel} +91 {phone}
-          </DialogDescription>
+      <DialogContent showCloseButton={false} className={"auth-otp-dialog sm:max-w-[27rem]" + (passwordRecovery ? " auth-otp-dialog--recovery" : "")}>
+        <DialogHeader className="auth-otp-header">
+          <span className="auth-otp-badge" aria-hidden="true"><ShieldCheckIcon weight="fill" size={22} /></span>
+          <div className="auth-otp-heading">
+            <span className="auth-otp-eyebrow">SECURE VERIFICATION</span>
+            <DialogTitle className="auth-otp-title">{passwordRecovery ? "Verify your WhatsApp number" : "Verify your number"}</DialogTitle>
+            <DialogDescription className="auth-otp-description">
+              {passwordRecovery ? "If your number is registered, you’ll receive a verification code on WhatsApp." : <>Enter the 6-digit code sent to your {contactLabel}</>}
+              <strong>{destination}</strong>
+            </DialogDescription>
+          </div>
         </DialogHeader>
 
-        <FieldGroup>
-          <Field
-            data-invalid={!!displayError}
-            className="items-center"
-          >
-            <div className="flex w-full justify-center">
-              <InputOTP
-                pattern={REGEXP_ONLY_DIGITS}
-                value={otp}
-                onChange={handleOtpChange}
-                maxLength={OTP_LENGTH}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                enterKeyHint="done"
-                aria-invalid={!!displayError}
-              >
-                <InputOTPGroup
-                  className="mx-auto *:data-[slot=input-otp-slot]:h-12 *:data-[slot=input-otp-slot]:w-11 *:data-[slot=input-otp-slot]:text-xl"
-                >
-                  {Array.from({ length: OTP_LENGTH }).map((_, index) => (
-                    <InputOTPSlot key={index} index={index} />
-                  ))}
-                </InputOTPGroup>
-              </InputOTP>
-            </div>
+        {passwordRecovery && onCreateAccount && <p className="auth-recovery-inline">
+          <span>New to Bro &amp; Bro?</span>{" "}
+          <Button type="button" variant="link" className="auth-recovery-create" disabled={isVerifying || isResending} onClick={onCreateAccount}>Create an account</Button>
+        </p>}
+        <FieldGroup className="auth-otp-field-group">
+          <Field data-invalid={!!displayError} className="auth-otp-field">
+            <div className="auth-otp-code-label">Verification code</div>
+            <InputOTP
+              pattern={REGEXP_ONLY_DIGITS}
+              value={otp}
+              onChange={handleOtpChange}
+              maxLength={OTP_LENGTH}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              enterKeyHint="done"
+              aria-label="6-digit verification code"
+              aria-invalid={!!displayError}
+              containerClassName="auth-otp-input"
+            >
+              <InputOTPGroup className="auth-otp-slots">
+                {Array.from({ length: OTP_LENGTH }).map((_, index) => (
+                  <InputOTPSlot key={index} index={index} className="auth-otp-slot" />
+                ))}
+              </InputOTPGroup>
+            </InputOTP>
 
-            {displayError && <FieldError>{displayError}</FieldError>}
+            {displayError && <FieldError className="auth-otp-error">{displayError}</FieldError>}
 
-            <div className="flex w-full items-center justify-center text-sm">
+            <div className="auth-otp-resend">
               {showResendButton ? (
                 <Button
                   variant="link"
                   size="sm"
                   disabled={isResending}
                   onClick={handleResend}
-                  className="h-8 px-0"
+                  className="auth-otp-resend-button"
                 >
-                  Resend OTP
+                  Resend code
                 </Button>
               ) : (
-                <span className="text-muted-foreground">
-                  Resend OTP in {countdown}s
-                </span>
+                <span>{isResending ? "Sending a new code…" : "Resend code in " + countdown + "s"}</span>
               )}
             </div>
           </Field>
         </FieldGroup>
 
-        <DialogFooter className="">
-          <Button
-            variant="ghost"
-            onClick={handleBack}
-            disabled={isVerifying}
-            type="button"
-          >
-            <PencilSimpleLineIcon/> Edit Account
+        <DialogFooter className="auth-otp-footer">
+          <Button variant="ghost" onClick={handleBack} disabled={isVerifying} type="button" className="auth-otp-edit">
+            <PencilSimpleLineIcon size={16} aria-hidden="true" />
+            <span>Edit number</span>
           </Button>
-          <Button
-            onClick={handleVerify}
-            disabled={!canVerify}
-            type="button"
-          >
+          <Button onClick={handleVerify} disabled={!canVerify} type="button" className="auth-otp-verify">
             {isVerifying && <SpinnerIcon data-icon="inline-start" />}
-            Verify Your Account
+            <span>{isVerifying ? "Verifying…" : "Verify number"}</span>
           </Button>
         </DialogFooter>
       </DialogContent>

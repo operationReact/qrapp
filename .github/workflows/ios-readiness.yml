@@ -1,6 +1,37 @@
 name: iOS Readiness
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "frontend/src/routes/admin/partners.jsx"
+      - "frontend/src/routes/(auth)/login.jsx"
+      - "frontend/src/routes/cart.jsx"
+      - "frontend/src/components/home/GuestOrderNotice.jsx"
+      - "frontend/src/components/SocialAccount.jsx"
+      - "frontend/src/components/home/SocialLocationDialog.jsx"
+      - "frontend/src/components/shared/MobileMenu.jsx"
+      - "frontend/src/components/shared/Navbar.jsx"
+      - "frontend/src/components/home/LocationLandingPage.jsx"
+      - "frontend/src/context/AuthContext.jsx"
+      - "frontend/src/routes/index.jsx"
+      - "frontend/src/routes/profile.jsx"
+      - "frontend/src/styles/auth-login.css"
+      - "frontend/src/context/LocationContext.jsx"
+      - "frontend/src/lib/pendingGoogleLink.js"
+      - "frontend/src/lib/progressiveOnboarding.test.js"
+      - "frontend/src/lib/portalLoginErrors.js"
+      - "frontend/src/services/index.js"
+      - "frontend/src/routes/partner.jsx"
+      - "frontend/src/routes/partner/**"
+      - "frontend/src/components/partner/**"
+      - "frontend/src/context/PartnerContext.jsx"
+      - "frontend/src/routes/__root.jsx"
+      - "frontend/src/styles/partner-portal-revamp.css"
+      - "frontend/src/lib/partnerBranding.js"
+      - "frontend/src/services/partner-service.js"
+      - "frontend/src/styles/control-center-compact.css"
+      - ".github/workflows/ios-readiness.yml"
   pull_request:
     branches: [dev]
     paths:

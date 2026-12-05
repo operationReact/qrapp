@@ -8,14 +8,49 @@ on:
       - 'backend/src/main/resources/db/migration/V167__customer_google_identity.sql'
       - 'backend/src/main/resources/db/migration/V168__disable_insecure_seeded_logins.sql'
       - 'backend/src/main/resources/db/migration/V170__customer_apple_identity.sql'
-      - 'backend/src/main/java/com/broandbro/qrapp/service/UserService.java'
-      - 'backend/src/main/java/com/broandbro/qrapp/service/PartnerService.java'
-      - 'backend/src/main/java/com/broandbro/qrapp/service/PartnerAccessService.java'
-      - 'backend/src/main/resources/db/migration/V171__seeded_logins_no_forced_password_reset.sql'
+      - 'backend/src/main/java/com/broandbro/qrapp/service/WhatsAppOtpService.java'
+      - 'backend/src/test/java/com/broandbro/qrapp/service/WhatsAppOtpServiceTest.java'
       - 'backend/src/main/java/com/broandbro/qrapp/service/AppleCustomerAuthService.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/service/GoogleCustomerAuthService.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/service/UserService.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/controller/UserAuthController.java'
+      - 'backend/src/test/java/com/broandbro/qrapp/service/UserServiceLoginTest.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/dto/UserResponse.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/dto/VendorResponse.java'
+      - 'backend/src/test/java/com/broandbro/qrapp/dto/VendorResponseTest.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/controller/SuperAdminLocationController.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/controller/AdminLocationSearchController.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/service/LocationCodeService.java'
+      - 'backend/src/test/java/com/broandbro/qrapp/service/LocationCodeServiceTest.java'
+      - 'backend/src/test/java/com/broandbro/qrapp/controller/SuperAdminLocationControllerTest.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/service/PartnerService.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/dto/CreatePartnerRequest.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/dto/PartnerResponse.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/dto/PartnerUserResponse.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/controller/PartnerController.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/dto/PartnerSummaryResponse.java'
+      - 'backend/src/test/java/com/broandbro/qrapp/dto/PartnerReferenceTest.java'
+      - 'backend/src/test/java/com/broandbro/qrapp/service/PartnerServiceTest.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/controller/PartnerLogoController.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/service/PartnerLogoImage.java'
+      - 'backend/src/test/java/com/broandbro/qrapp/service/PartnerLogoImageTest.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/service/PartnerAccessService.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/controller/PartnerPortalController.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/analytics/service/PartnerAnalyticsService.java'
+      - 'backend/src/test/java/com/broandbro/qrapp/service/PartnerAccessServiceTest.java'
+      - 'backend/src/main/resources/db/migration/V171__seeded_logins_no_forced_password_reset.sql'
       - 'backend/src/test/java/com/broandbro/qrapp/service/AppleCustomerAuthServiceTest.java'
       - 'scripts/audit-prod-ssm.py'
       - 'scripts/deploy-backend-from-ssm.py'
+      - 'backend/build.gradle'
+      - 'backend/src/main/resources/application-prod.yml'
+      - 'scripts/demo/**'
+      - 'backend/src/main/java/com/broandbro/qrapp/config/PartnerDemoConfiguration.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/controller/PartnerDemoAdminController.java'
+      - 'backend/src/test/java/com/broandbro/qrapp/config/PartnerDemoConfigurationTest.java'
+      - 'backend/src/test/java/com/broandbro/qrapp/controller/PartnerDemoAdminControllerTest.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/controller/MenuController.java'
+      - 'backend/src/test/java/com/broandbro/qrapp/controller/MenuItemUpdateRegressionTest.java'
       - '.github/workflows/backend-deploy-prod.yml'
 
 permissions:
@@ -56,11 +91,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.7"
-      - name: Build JAR and run authentication tests
+      - name: Build JAR and run authentication and demo lifecycle tests
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if gradle :backend:test --tests '*WhatsAppOtpServiceTest' --tests '*GoogleCustomerAuthServiceTest' --tests '*AppleCustomerAuthServiceTest' :backend:bootJar --no-daemon 2>&1 | tee "$RUNNER_TEMP/backend-build.log"; then exit 0; fi
+            if gradle :backend:test --tests '*WhatsAppOtpServiceTest' --tests '*GoogleCustomerAuthServiceTest' --tests '*AppleCustomerAuthServiceTest' --tests '*PartnerLogoImageTest' --tests '*PartnerServiceTest' --tests '*SuperAdminLocationControllerTest' --tests '*LocationCodeServiceTest' --tests '*VendorResponseTest' --tests '*PartnerReferenceTest' --tests '*PartnerAccessServiceTest' --tests '*UserServiceLoginTest' --tests '*PartnerAnalyticsShareTest' --tests '*PartnerDemoConfigurationTest' --tests '*PartnerDemoAdminControllerTest' --tests '*MenuItemUpdateRegressionTest' :backend:bootJar --no-daemon 2>&1 | tee "$RUNNER_TEMP/backend-build.log"; then exit 0; fi
             if ! grep -q "Received status code 429" "$RUNNER_TEMP/backend-build.log" || [[ "$attempt" == 3 ]]; then exit 1; fi
             echo "Maven rate limited; retrying without bypassing tests"
             sleep $((attempt * 30))

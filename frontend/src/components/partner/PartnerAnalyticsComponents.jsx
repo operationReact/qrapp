@@ -1,3 +1,4 @@
+import { hourlyBuckets } from "@/lib/partnerExecutive";
 import { AlertTriangle, BarChart3, ChevronDown, RefreshCw } from "lucide-react";
 import {
   Area,
@@ -15,7 +16,7 @@ export function PartnerSalesKpiGrid({ summary }) {
   const metrics = [
     ["Gross sales", formatCurrency(summary?.grossSales), "Completed order value"],
     ["Orders", summary?.orders ?? "--", "Completed orders"],
-    ["Average order value", formatCurrency(summary?.averageOrderValue), "Eligible order revenue"],
+    ["Average order value", summary?.orders ? formatCurrency(summary.averageOrderValue) : "—", "Eligible order revenue"],
     ["Active locations", summary?.activeLocations ?? "--", "Accessible locations"],
   ];
   return <div className="partner-analytics-kpi-grid">{metrics.map(([label, value, detail]) => <article className="partner-analytics-kpi" key={label}><p>{label}</p><strong>{value}</strong><span>{detail}</span></article>)}</div>;
@@ -31,7 +32,7 @@ export function PartnerSalesTrendChart({ trend, loading, error, onRetry }) {
   if (error) return <AnalyticsError title="Sales trend unavailable" onRetry={onRetry} />;
   if (!trend?.length) return <AnalyticsEmpty title="Sales trend" description="No sales data for this period." />;
   const data = trend.map((point) => ({ ...point, label: point.date.slice(5), sales: Number(point.sales || 0) }));
-  return <section className="partner-analytics-chart-card"><div className="partner-analytics-card-head"><div><p className="partner-eyebrow">Sales trend</p><h2>Gross sales by day</h2></div><span className="partner-chart-legend"><i />Sales</span></div><div className="partner-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={data} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}><defs><linearGradient id="partnerSalesFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#b85b4f" stopOpacity={0.24} /><stop offset="100%" stopColor="#b85b4f" stopOpacity={0.02} /></linearGradient></defs><CartesianGrid stroke="#f0e9e4" vertical={false} /><XAxis dataKey="label" tick={{ fontSize: 10, fill: "#9a8981" }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 10, fill: "#9a8981" }} axisLine={false} tickLine={false} tickFormatter={(value) => `₹${Math.round(value / 1000)}k`} /><Tooltip formatter={(value) => [formatCurrency(value), "Sales"]} contentStyle={{ borderRadius: 10, borderColor: "#eaded7", fontSize: 12 }} /><Area type="monotone" dataKey="sales" stroke="#ad5146" strokeWidth={2.5} fill="url(#partnerSalesFill)" /></AreaChart></ResponsiveContainer></div></section>;
+  return <section className="partner-analytics-chart-card"><div className="partner-analytics-card-head"><div><p className="partner-eyebrow">Sales trend</p><h2>Gross sales by day</h2></div><span className="partner-chart-legend"><i />Sales</span></div><div className="partner-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={data} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}><defs><linearGradient id="partnerSalesFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#b85b4f" stopOpacity={0.24} /><stop offset="100%" stopColor="#b85b4f" stopOpacity={0.02} /></linearGradient></defs><CartesianGrid stroke="#f0e9e4" vertical={false} /><XAxis dataKey="label" tick={{ fontSize: 10, fill: "#9a8981" }} axisLine={false} tickLine={false} /><YAxis tick={{ fontSize: 10, fill: "#9a8981" }} axisLine={false} tickLine={false} width={56} tickFormatter={(value) => Math.abs(value)>=1000?`₹${Number((value/1000).toFixed(1))}k`:`₹${value}`} /><Tooltip formatter={(value) => [formatCurrency(value), "Sales"]} contentStyle={{ borderRadius: 10, borderColor: "#eaded7", fontSize: 12 }} /><Area type="linear" dataKey="sales" stroke="#ad5146" strokeWidth={2.5} fill="url(#partnerSalesFill)" /></AreaChart></ResponsiveContainer></div></section>;
 }
 
 export function PartnerOrderStatusChart({ statuses }) {
@@ -41,7 +42,7 @@ export function PartnerOrderStatusChart({ statuses }) {
 
 export function PartnerLocationPerformance({ locations }) {
   if (!locations?.length) return <AnalyticsEmpty title="Location performance" description="No location sales data for this period." />;
-  return <section className="partner-analytics-wide-card"><div className="partner-analytics-card-head"><div><p className="partner-eyebrow">Locations</p><h2>Location performance</h2></div></div><div className="partner-location-performance-list">{locations.map((location) => <div className="partner-location-performance-row" key={location.locationId}><div><strong>{location.locationName}</strong><span>{location.locationCode} · {location.relationshipType} · {location.status}</span></div><b>{formatCurrency(location.sales)}</b><span>{location.orders} orders · {formatCurrency(location.averageOrderValue)} AOV</span><PartnerComparisonIndicator label="growth" value={location.growthPercent} /></div>)}</div></section>;
+  return <section className="partner-analytics-wide-card"><div className="partner-analytics-card-head"><div><p className="partner-eyebrow">Locations</p><h2>Location performance</h2></div></div><div className="partner-location-performance-list">{locations.map((location) => <div className="partner-location-performance-row" key={location.locationId}><div><strong>{location.locationName}</strong><span>{location.relationshipType} · {location.status}</span></div><b>{formatCurrency(location.sales)}</b><span>{location.orders} orders · {formatCurrency(location.averageOrderValue)} AOV</span><PartnerComparisonIndicator label="growth" value={location.growthPercent} /></div>)}</div></section>;
 }
 
 export function PartnerTopItems({ items }) {
@@ -56,7 +57,7 @@ export function PartnerVendorPerformance({ vendors }) {
 
 export function PartnerPeakHours({ hourlyDistribution }) {
   if (!hourlyDistribution?.length) return <AnalyticsEmpty title="Peak ordering period" description="Hourly insights will appear once enough order data is available." />;
-  return <section className="partner-analytics-chart-card"><div className="partner-analytics-card-head"><div><p className="partner-eyebrow">Ordering rhythm</p><h2>Peak ordering period</h2></div></div><div className="partner-chart partner-chart-short"><ResponsiveContainer width="100%" height="100%"><BarChart data={hourlyDistribution} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}><CartesianGrid stroke="#f0e9e4" vertical={false} /><XAxis dataKey="hour" tick={{ fontSize: 10, fill: "#9a8981" }} tickFormatter={(hour) => `${hour}:00`} axisLine={false} tickLine={false} /><YAxis hide /><Tooltip formatter={(value) => [value, "Orders"]} /><Bar dataKey="orders" fill="#d18a68" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div></section>;
+  return <section className="partner-analytics-chart-card"><div className="partner-analytics-card-head"><div><p className="partner-eyebrow">Ordering rhythm</p><h2>Peak ordering period</h2></div></div><div className="partner-chart partner-chart-short"><ResponsiveContainer width="100%" height="100%"><BarChart data={hourlyBuckets(hourlyDistribution)} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}><CartesianGrid stroke="#f0e9e4" vertical={false} /><XAxis dataKey="hour" tick={{ fontSize: 10, fill: "#9a8981" }} tickFormatter={(hour) => `${hour}:00`} axisLine={false} tickLine={false} /><YAxis width={36} tick={{ fontSize: 11, fill: "#64748b" }} allowDecimals={false} axisLine={false} tickLine={false} domain={[0,"auto"]} /><Tooltip formatter={(value) => [value, "Orders"]} /><Bar dataKey="orders" fill="#d18a68" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div></section>;
 }
 
 export function AnalyticsSkeleton({ title }) {
