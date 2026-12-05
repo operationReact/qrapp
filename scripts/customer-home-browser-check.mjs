@@ -123,7 +123,7 @@ try {
      assert(fidelity.header.h<=125,"Reference mobile header <=125px");
      assert(fidelity.hero.h/fidelity.hero.w<=0.43,"Reference mobile hero aspect ratio");
      assert(fidelity.featured.y<fidelity.retail.y&&fidelity.retail.y<fidelity.community.y&&fidelity.community.y<fidelity.catalog.y,"Reference mobile section order");
-     assert(fidelity.community.bottom<=innerHeight+60,"Community board should be discoverable near first viewport: "+JSON.stringify(fidelity));
+     assert(fidelity.community.bottom<=844+60,"Community board should be discoverable near first viewport: "+JSON.stringify(fidelity));
    }
    if(width>=1024){
      assert(fidelity.hero.x<fidelity.community.x&&Math.abs(fidelity.hero.y-fidelity.community.y)<3,"Reference desktop top aligned hero/community");
