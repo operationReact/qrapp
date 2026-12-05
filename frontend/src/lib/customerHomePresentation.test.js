@@ -15,17 +15,20 @@ test("homepage keeps community memories after menu and uses the same rail regard
  assert.equal((route.match(/className="customer-menu-rail"/g)||[]).length,1);
  assert.match(route,/className="customer-menu-slide"/);
  assert.match(route,/<MenuItemCard item=\{item\} compact \/>/);
- assert.match(route,/customer-home-compact.css/);
+ assert.match(route,/customer-storefront.css/);
+ assert.match(route,/CustomerStorefrontHeader/);
+ assert.doesNotMatch(route,/<GuestOrderNotice/);
+ assert.match(route,/<ImmersiveHomeHero locationId=\{activeLocationId\} showOverlayControls=\{false\}/);
 });
 test("compact cards preserve product detail and cart actions",()=>{
  const card=read("../components/MenuItemCard.jsx");
  assert.match(card,/addItem\(item\)/);
  assert.match(card,/decreaseItem\(item\)/);
  assert.match(card,/ProductDetailDialog/);
- const css=read("../styles/customer-home-compact.css");
- assert.match(css,/--menu-card-width:140px/);
- assert.match(css,/--menu-card-height:196px/);
- assert.match(css,/--menu-image-height:84px/);
- assert.match(css,/flex:0 0 var\(--menu-card-width\)/);
+ const css=read("../styles/customer-storefront.css");
+ assert.match(css,/--store-card-width:clamp/);
+ assert.match(css,/--store-card-height:194px/);
+ assert.match(css,/--store-photo-height:88px/);
+ assert.match(css,/flex:0 0 var\(--store-card-width\)/);
  assert.doesNotMatch(css,/customer-menu-card-horizontal|customer-home-pair|customer-menu-single/);
 });
