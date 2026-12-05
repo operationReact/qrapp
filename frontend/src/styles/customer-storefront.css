@@ -99,8 +99,8 @@
  .bb-store-desktop-nav { display:flex; align-items:center; gap:25px; max-width:1440px; margin:auto; padding:0 20px; overflow:auto; }
  .bb-store-desktop-nav a { white-space:nowrap; color:#292932; font-size:13px; font-weight:600; padding:9px 3px; border-bottom:3px solid transparent; }
  .bb-store-desktop-nav .is-active { color:var(--store-red); border-color:var(--store-red); }
- .bb-store-layout { grid-template-columns:minmax(0,1fr) minmax(250px,28%); grid-template-areas:"hero community" "categories community" "menu snacks" "menu promos"; align-items:start; column-gap:16px; row-gap:13px; }
- .bb-store-hero {grid-area:hero} .bb-store-categories {grid-area:categories} .bb-store-menu {grid-area:menu} .bb-store-snacks {grid-area:snacks} .bb-store-promotions {grid-area:promos} .bb-store-community {grid-area:community}
+ .bb-store-layout { grid-template-columns:minmax(0,1fr) minmax(250px,28%); grid-template-areas:"hero community" "categories community" "featured snacks" "promos promos" "menu menu"; align-items:start; column-gap:16px; row-gap:13px; }
+ .bb-store-featured {grid-area:featured} .bb-store-hero {grid-area:hero} .bb-store-categories {grid-area:categories} .bb-store-menu {grid-area:menu} .bb-store-snacks {grid-area:snacks} .bb-store-promotions {grid-area:promos} .bb-store-community {grid-area:community}
  .bb-store-hero .customer-home-hero {height:clamp(220px,22vw,300px)}
  .bb-store-community .bb-community-carousel [data-slot=carousel-item] {flex-basis:84%;}
  .bb-storefront {--store-card-width:154px; --store-card-height:210px; --store-photo-height:104px;}
@@ -137,3 +137,9 @@
  .bb-home-footer-details > div {grid-template-columns:1fr 2fr;}
  .bb-retail-title h2 {font-size:18px;}
 }
+
+.bb-store-section-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+.bb-store-section-heading h2 { font-size:19px; font-weight:800; letter-spacing:-.035em; line-height:1.2; }
+.bb-store-featured { min-width:0; }
+.bb-store-menu { scroll-margin-top:12px; }
+.bb-storefront .bb-store-categories .category-strip__item { cursor:pointer; }
