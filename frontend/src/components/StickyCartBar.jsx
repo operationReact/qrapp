@@ -3,7 +3,6 @@ import { useNavigate, useLocation } from "@tanstack/react-router";
 import { Button } from "./ui/button";
 import { Cart } from "@boxicons/react";
 import { useAuth } from "@/context/AuthContext";
-import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { useByocDiscount } from "@/hooks/useByocDiscount";
 import { useScrollVisibility } from "@/hooks/useScrollVisibility";
 import ComboProgressBanner from "@/components/ComboProgressBanner";
@@ -25,11 +24,10 @@ function pluralOf(count) {
 const stickyCartBarVisibleRoutes = ["/search"];
 
 export default function StickyCartBar() {
-  const { cart, getTotal, openDrawer, closeDrawer } = useCart();
+  const { cart, getTotal, closeDrawer } = useCart();
   const navigate = useNavigate();
   const location = useLocation();
   const { isAdmin } = useAuth();
-  const { activeLocationId } = useActiveLocation();
   const visible = useScrollVisibility();
 
   const totalItems = cart.reduce((s, i) => s + (i.quantity || 0), 0);
@@ -42,18 +40,11 @@ export default function StickyCartBar() {
   if (location && !stickyCartBarVisibleRoutes.includes(location.pathname))
     return null;
 
-  // "/" shows the location picker until a location is selected; the cart belongs to the menu
-  if (location?.pathname === "/" && !activeLocationId) return null;
-
   if (isAdmin) return null;
 
   const handleViewCart = () => {
-    if (location.pathname === "/") {
-      openDrawer();
-    } else {
-      closeDrawer();
-      navigate({ to: "/cart" });
-    }
+    closeDrawer();
+    navigate({ to: "/cart" });
   };
 
   if (totalItems === 0) return null;
