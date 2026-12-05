@@ -35,7 +35,7 @@ try {
    const single=home.locator("section[id='Biscuits'] .customer-menu-rail article");
    await single.waitFor();
    const reference=await single.boundingBox();
-   assert(reference && reference.width>=90 && reference.width<=155 && reference.height>=190 && reference.height<=211,"Single item must use standard dimensions");
+   assert(reference && reference.width>=90 && reference.width<=165 && reference.height>=126 && reference.height<=155,"Single item must use standard dimensions");
    for (const {name:category} of categories) {
     const rail=home.locator("section[id='"+encodeURIComponent(category)+"'] .customer-menu-rail");
     await rail.waitFor();
@@ -53,7 +53,8 @@ try {
         const c=card.getBoundingClientRect(), m=card.querySelector(":scope > button").getBoundingClientRect();
         const action=card.querySelector("button[aria-label='Add to cart']").getBoundingClientRect();
         const img=card.querySelector("img");
-        return {w:c.width,h:c.height,mw:m.width,mh:m.height,inside:action.left>=c.left-1&&action.right<=c.right+1&&action.bottom<=c.bottom+1&&action.top>=c.top,photo:img?{w:img.getBoundingClientRect().width,h:img.getBoundingClientRect().height,natural:img.naturalWidth}:null};
+        const price=card.querySelector(".customer-menu-card-body > div:last-child > span:first-child").getBoundingClientRect();
+        return {w:c.width,h:c.height,mw:m.width,mh:m.height,inlinePrice:price.right<=action.left+1&&Math.abs((price.top+price.bottom)/2-(action.top+action.bottom)/2)<3,inside:action.left>=c.left-1&&action.right<=c.right+1&&action.bottom<=c.bottom+1&&action.top>=c.top,photo:img?{w:img.getBoundingClientRect().width,h:img.getBoundingClientRect().height,natural:img.naturalWidth}:null};
       })
     }));
     const expectedContentWidth=geometry.cards.length*reference.width+(geometry.cards.length-1)*8;
@@ -64,7 +65,7 @@ try {
     for(const card of geometry.cards){
       assert(Math.abs(card.w-reference.width)<1&&Math.abs(card.h-reference.height)<1,category+" same dimensions as single-item category: "+JSON.stringify(card));
       assert(Math.abs(card.w-first.w)<1&&Math.abs(card.h-first.h)<1,category+" uniform dimensions");
-      assert(card.mh<=104&&card.mw<=card.w&&card.inside,category+" thumbnail and Add button contained");
+      assert(card.mh<=91&&card.mw<=card.w&&card.inside&&card.inlinePrice,category+" thumbnail and inline price/Add must fit: "+JSON.stringify(card));
       if(card.photo)assert(card.photo.w<=card.mw+1&&card.photo.h<=card.mh+1,category+" photo contained");
     }
     await rail.evaluate(el=>el.scrollLeft=el.scrollWidth);
@@ -92,7 +93,7 @@ try {
    await cta.waitFor();
    const geometry=await Promise.all([hero.boundingBox(),cta.boundingBox(),search.boundingBox()]);
    assert(geometry.every(Boolean),"Hero controls must be visible");
-   assert(geometry[0].height<=300 && geometry[1].y>=geometry[2].y+geometry[2].height && geometry[1].y+geometry[1].height<=geometry[0].y+geometry[0].height,"Hero action must not overlap search or overflow");
+   assert(geometry[0].height<=(width<768?174:250) && geometry[1].y>=geometry[2].y+geometry[2].height && geometry[1].y+geometry[1].height<=geometry[0].y+geometry[0].height,"Hero action must not overlap search or overflow");
    await search.fill("Oreo");
    await home.locator("section[id='Biscuits'] .customer-menu-card").waitFor();
    await home.locator("section[id='Lunch%20Meals']").waitFor({state:"detached"});
@@ -107,7 +108,25 @@ try {
    await page.evaluate(()=>window.scrollTo({top:0,left:0,behavior:"instant"}));
    await page.waitForFunction(()=>window.scrollY===0);
    await page.waitForFunction(()=>{const hero=document.querySelector(".bb-store-hero .customer-home-hero");const slide=hero?.querySelector('[data-campaign-active="true"]');return hero&&slide&&Math.abs(slide.getBoundingClientRect().left-hero.getBoundingClientRect().left)<2;});
+   const fidelity=await home.evaluate(el=>{
+     const rect=s=>{const r=el.querySelector(s)?.getBoundingClientRect();return r?{x:r.x,y:r.y,w:r.width,h:r.height,bottom:r.bottom,right:r.right}:null;};
+     return {header:rect(".bb-store-header"),hero:rect(".bb-store-hero"),categories:rect(".bb-store-categories"),featured:rect(".bb-store-featured"),retail:rect(".bb-store-snacks"),community:rect(".bb-store-community"),catalog:rect(".bb-store-menu")};
+   });
+   if(width<768){
+     assert(fidelity.header.h<=125,"Reference mobile header <=125px");
+     assert(fidelity.hero.h/fidelity.hero.w<=0.43,"Reference mobile hero aspect ratio");
+     assert(fidelity.featured.y<fidelity.retail.y&&fidelity.retail.y<fidelity.community.y&&fidelity.community.y<fidelity.catalog.y,"Reference mobile section order");
+     assert(fidelity.community.bottom<=innerHeight+60,"Community board should be discoverable near first viewport: "+JSON.stringify(fidelity));
+   }
+   if(width>=1024){
+     assert(fidelity.hero.x<fidelity.community.x&&Math.abs(fidelity.hero.y-fidelity.community.y)<3,"Reference desktop top aligned hero/community");
+     assert(fidelity.featured.x<fidelity.retail.x&&Math.abs(fidelity.featured.y-fidelity.retail.y)<3,"Reference desktop side by side meal and snack rails");
+     const snack=await home.locator(".bb-store-desktop-snacks article").first().boundingBox();
+     assert(snack&&Math.abs(snack.width-reference.width)<1&&Math.abs(snack.height-reference.height)<1,"Desktop snack cards follow universal geometry");
+   }
+   console.log("Mockup geometry "+width+"px: "+JSON.stringify(fidelity));
    await page.screenshot({path:out+"/"+width+"-approved-storefront.png",animations:"disabled"});
+   await page.screenshot({path:out+"/"+width+"-full-storefront.png",fullPage:true,animations:"disabled"});
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"No horizontal page overflow");
    await single.getByRole("button",{name:"Add to cart",exact:true}).click();
    const added=await single.boundingBox();
