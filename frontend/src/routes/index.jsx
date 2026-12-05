@@ -281,7 +281,7 @@ function MenuPage() {
             <section
               key={catName}
               id={encodeURIComponent(catName)}
-              className="flex flex-col gap-1 scroll-mt-4 rounded-lg py-1 md:gap-2 md:py-2"
+              className="customer-menu-section flex flex-col gap-1 scroll-mt-4 rounded-lg py-1 md:gap-2 md:py-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-baseline gap-2 min-w-0">
@@ -304,34 +304,26 @@ function MenuPage() {
               </div>
 
               {items.length === 1 ? (
-                <div className="md:hidden"><MenuItemCard item={items[0]} compact horizontal /></div>
+                <div className="customer-menu-single md:hidden"><MenuItemCard item={items[0]} compact horizontal /></div>
               ) : items.length === 2 ? (
                 <div className="customer-home-pair md:hidden">{items.map(item => <MenuItemCard key={item.id} item={item} compact />)}</div>
               ) : (
-              <Carousel
-                opts={{ dragFree: true, align: "start" }}
-                className="w-full md:hidden"
-              >
-                <CarouselContent className="-ml-2 pr-2">
+                <div className="customer-menu-rail md:hidden" role="region" aria-label={`${catName} products`} tabIndex={0}>
                   {items.map((item) => (
-                    <CarouselItem
-                      key={item.id}
-                      className="basis-[46%] pl-2 min-[380px]:basis-[42%]"
-                    >
+                    <div key={item.id} className="customer-menu-slide">
                       <MenuItemCard item={item} compact />
-                    </CarouselItem>
+                    </div>
                   ))}
-                </CarouselContent>
-              </Carousel>
+                </div>
               )}
 
-              <div className="hidden grid-cols-2 gap-3 md:grid lg:hidden">
+              <div className="customer-menu-tablet hidden grid-cols-2 gap-3 md:grid lg:hidden">
                 {items.map((item) => (
                   <MenuItemCard key={item.id} item={item} />
                 ))}
               </div>
 
-              <Carousel opts={{ dragFree: true }} className="hidden lg:block">
+              <Carousel opts={{ dragFree: true }} className="customer-menu-desktop hidden lg:block">
                 <CarouselContent className="-ml-2 pr-3">
                   {items.map((item) => (
                     <CarouselItem
