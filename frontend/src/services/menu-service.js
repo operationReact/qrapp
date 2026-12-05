@@ -108,3 +108,7 @@ export const patchMenuItemQuick = (id, patch, locationId) =>
  */
 export const setItemCost = (id, estimatedCost, locationId) =>
   apiClient.patch(`/menu/${id}/estimated-cost`, { estimatedCost }, { params: { locationId } }).then((r) => r.data);
+
+export const getMenuImageBatch = (locationId) => apiClient.get("/admin/menu-items/image-batch", {params:{locationId}}).then(r=>r.data);
+export const startMenuImageBatch = (locationId) => apiClient.post("/admin/menu-items/image-batch",null,{params:{locationId}}).then(r=>r.data);
+export const controlMenuImageBatch = (locationId,batchId,action) => apiClient.post(`/admin/menu-items/image-batch/${batchId}/${action}`,null,{params:{locationId}}).then(r=>r.data);

@@ -14,7 +14,6 @@ import {
   patchMenuItemQuick,
   restoreMenuItem,
   setItemCost,
-  generateMissingMenuImages,
   getMenuImageGenerationSummary,
 } from "@/services/menu-service";
 import { menuOptions } from "@/query/options/menu";
@@ -26,6 +25,7 @@ import AdminMenuFilters from "@/components/admin/AdminMenuFilters";
 import BulkMenuUploadModal from "@/components/admin/BulkMenuUploadModal";
 import BulkCostEditSheet from "@/components/admin/BulkCostEditSheet";
 import MissingImagesSheet from "@/components/admin/MissingImagesSheet";
+import MenuImageBatchPanel from "@/components/admin/MenuImageBatchPanel";
 import CategoriesScroll from "@/components/admin/CategoriesScroll";
 import CategoriesManageModal from "@/components/admin/CategoriesManageModal";
 import {
@@ -106,7 +106,6 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
     const [categoriesModalOpen, setCategoriesModalOpen] = useState(false);
     const [toolsOpen, setToolsOpen] = useState(false);
     const [toolsView, setToolsView] = useState("menu"); // "menu" | "trash"
-    const [imageBatchActive, setImageBatchActive] = useState(false);
     const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
 
     const openToolsMenu  = () => { setToolsView("menu");  setToolsOpen(true); };
@@ -134,31 +133,9 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
       queryKey: ["menu-image-generation-summary", activeLocationId],
       queryFn: () => getMenuImageGenerationSummary(activeLocationId),
       enabled: Boolean(activeLocationId),
-      refetchInterval: imageBatchActive ? 2000 : false,
-      staleTime: imageBatchActive ? 0 : 30_000,
+      refetchInterval: 10000,
+      staleTime: 10000,
     });
-
-    const generateMissingImagesMutation = useMutation({
-      mutationFn: () => generateMissingMenuImages(activeLocationId, 3),
-      onSuccess: (data) => {
-        if (data.requested > 0) {
-          setImageBatchActive(true);
-          toast.success(`Started image generation for ${data.requested} menu item${data.requested === 1 ? "" : "s"}.`);
-          queryClient.invalidateQueries({ queryKey: ["menu-image-generation-summary", activeLocationId] });
-        } else {
-          toast.info("No missing menu images are waiting to be generated.");
-        }
-      },
-      onError: (err) => {
-        toast.error(err?.response?.data?.message || "Unable to start image generation.");
-      },
-    });
-
-    useEffect(() => {
-      if (!imageBatchActive) return undefined;
-      const timeout = window.setTimeout(() => setImageBatchActive(false), 30_000);
-      return () => window.clearTimeout(timeout);
-    }, [imageBatchActive]);
 
     const restoreMutation = useMutation({
       mutationFn: (id) => restoreMenuItem(id, activeLocationId),
@@ -498,13 +475,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
                   <button type="button" className="bb-catalog-issue" onClick={() => setMissingImagesOpen(true)} title="Manage missing images">
                     <ImageIcon aria-hidden="true" /><strong>{totalMissingImageCount}</strong> missing images
                   </button>
-                  <button type="button" className="bb-catalog-primary bb-catalog-generate"
-                    disabled={generateMissingImagesMutation.isPending || imageSummary.processing > 0}
-                    onClick={() => generateMissingImagesMutation.mutate()}>
-                    <SparkleIcon aria-hidden="true" />
-                    {generateMissingImagesMutation.isPending ? "Starting…" : imageSummary.processing > 0
-                      ? imageSummary.processing + " processing" : "Generate next 3"}
-                  </button>
+                  <MenuImageBatchPanel compact locationId={activeLocationId} onOpen={()=>setMissingImagesOpen(true)}/>
                   {(imageSummary.completed != null || imageSummary.failed != null) && (
                     <span className="bb-catalog-progress" role="status">
                       {imageSummary.completed || 0} completed · {imageSummary.failed || 0} failed
@@ -516,6 +487,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
           </div>
         )}
 
+        <div className="bb-batch-entry"><button type="button" className="bb-catalog-secondary" onClick={()=>setMissingImagesOpen(true)}>Image generation progress</button></div>
         {/* CONTENT */}
         <div className="bb-catalog-list">
           <CategoriesScroll

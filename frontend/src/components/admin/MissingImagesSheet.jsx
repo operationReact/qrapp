@@ -37,6 +37,7 @@ import {
   RefreshCw,
   ImageOff,
 } from "lucide-react";
+import MenuImageBatchPanel from "@/components/admin/MenuImageBatchPanel";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -481,6 +482,7 @@ ItemCard.propTypes = {
 // ─── Main sheet ────────────────────────────────────────────────────────────────
 
 export default function MissingImagesSheet({ open, onOpenChange, items = [], brokenImageIds }) {
+  const { activeLocationId } = useActiveLocation();
   const [search, setSearch] = useState("");
   const [savedIds, setSavedIds] = useState(new Set());
 
@@ -530,7 +532,7 @@ export default function MissingImagesSheet({ open, onOpenChange, items = [], bro
                 )}
               </SheetTitle>
               <SheetDescription className="text-xs mt-0.5">
-                Upload a photo or generate one with AI for each item.
+                Generate missing food images in one click, or manage individual items.
               </SheetDescription>
             </div>
           </div>
@@ -572,6 +574,7 @@ export default function MissingImagesSheet({ open, onOpenChange, items = [], bro
 
         {/* ── list ── */}
         <div className="bb-image-list">
+          <MenuImageBatchPanel locationId={activeLocationId} enabled={open}/>
 
           {totalMissing === 0 && (
             <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
