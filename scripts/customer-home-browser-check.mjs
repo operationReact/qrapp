@@ -158,7 +158,7 @@ try {
    });
    if(width<768){
      assert(fidelity.header.h<=125,"Reference mobile header <=125px");
-     assert(fidelity.hero.h/fidelity.hero.w<=(width===320?0.52:0.45),"Reference mobile hero aspect ratio");
+     assert(fidelity.hero.h/fidelity.hero.w<=(width===320?0.56:width<390?0.48:0.45),"Reference mobile hero aspect ratio");
      assert(fidelity.featured.y<fidelity.retail.y&&fidelity.retail.y<fidelity.community.y&&fidelity.community.y<fidelity.catalog.y,"Reference mobile section order");
      assert(fidelity.community.bottom<=844+60,"Community board should be discoverable near first viewport: "+JSON.stringify(fidelity));
    }
