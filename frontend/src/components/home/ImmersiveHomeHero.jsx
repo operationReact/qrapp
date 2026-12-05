@@ -18,7 +18,6 @@ import SearchBar from "@/components/shared/SearchBar";
 import SegmentedFilter from "@/components/SegmentedFilter";
 import { homeCampaignFeedOptions } from "@/query/options/home-campaigns";
 import CampaignPresentation from "./CampaignPresentationView";
-import { cn } from "@/lib/utils";
 import CombosDrawer from "@/components/CombosDrawer";
 import BuildYourOwnComboDrawer from "@/components/BuildYourOwnComboDrawer";
 import NewPartyOrder from "@/components/shared/NewPartyOrder";
@@ -43,33 +42,53 @@ const FALLBACK_IMAGE =
 function HeroDots({ count }) {
   const { api } = useCarousel();
   const [selected, setSelected] = useState(0);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     if (!api) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSelected(api.selectedScrollSnap());
-    api.on("select", () => setSelected(api.selectedScrollSnap()));
+    const sync = () => setSelected(api.selectedScrollSnap());
+    const syncPlayback = () => setPaused(!api.plugins()?.autoplay?.isPlaying());
+    sync();
+    syncPlayback();
+    api.on("select", sync);
+    api.on("reInit", sync);
+    api.on("autoplay:play", syncPlayback);
+    api.on("autoplay:stop", syncPlayback);
+    return () => {
+      api.off("select", sync);
+      api.off("reInit", sync);
+      api.off("autoplay:play", syncPlayback);
+      api.off("autoplay:stop", syncPlayback);
+    };
   }, [api]);
+
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function togglePlayback() {
+    const autoplay = api?.plugins()?.autoplay;
+    if (!autoplay) return;
+    if (paused) autoplay.play();
+    else autoplay.stop();
+  }
 
   if (count <= 1) return null;
 
   return (
     <div
-      role="tablist"
+      role="group"
       aria-label="Hero campaigns"
-      className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center gap-1.5"
+      className="hero-campaign-navigation absolute inset-x-0 bottom-1 z-20 flex items-center justify-center gap-1.5"
     >
       {Array.from({ length: count }).map((_, i) => (
-        <span
+        <button
+          type="button"
           key={i}
-          role="tab"
-          aria-selected={selected === i}
-          className={cn(
-            "h-[3px] rounded-full shadow transition-all duration-300",
-            selected === i ? "w-6 bg-white" : "w-[6px] bg-white/50",
-          )}
-        />
+          aria-label={`Show campaign ${i + 1}`}
+          aria-current={selected === i ? "true" : undefined}
+          className="hero-campaign-dot"
+          onClick={() => { api?.plugins()?.autoplay?.stop(); api?.scrollTo(i); setPaused(true); }}
+        ><span /></button>
       ))}
+      {!reducedMotion && <button type="button" className="hero-campaign-pause" aria-label={paused ? "Play campaigns" : "Pause campaigns"} onClick={togglePlayback}>{paused ? "▶" : "Ⅱ"}</button>}
     </div>
   );
 }
@@ -126,7 +145,7 @@ export default function ImmersiveHomeHero({
 
   const plugin = useMemo(
     () => Autoplay({
-      delay: 4000,
+      delay: 6000,
       playOnInit: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       stopOnInteraction: true,
       stopOnMouseEnter: true,

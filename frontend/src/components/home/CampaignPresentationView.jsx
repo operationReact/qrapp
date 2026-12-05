@@ -2,6 +2,7 @@ import PropTypes from "prop-types";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import "@/styles/campaign-hero-polish.css";
 import { isCampaignActionable, runCampaignAction } from "./campaignActions";
 import {
   DEFAULT_TYPOGRAPHY,
@@ -49,6 +50,8 @@ export default function CampaignPresentation({
     <div
       key={replayKey}
       data-placement={placement}
+      data-has-copy={Boolean(campaign?.title || campaign?.subtitle || campaign?.badge || showCta)}
+      data-campaign-active={campaign?.isActive !== false}
       data-animation={animation.value}
       data-animation-intensity={animation.intensity}
       data-animation-group={animation.group}
