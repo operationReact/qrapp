@@ -61,12 +61,12 @@ try {
       assert(primary.y+primary.height<=height,"Customer login should be above the fold");
       if(width<900)assert(primary.y+primary.height<=scene.y,"Customer access precedes optional discovery");
       else assert(primary.x+primary.width<=scene.x,"Business access sits left of discovery");
-      const originalPrimaryY=primary.y;
+      const originalPrimaryY=await page.locator(".bb-access-customer").evaluate(el=>el.getBoundingClientRect().top+scrollY);
       for(let i=0;i<13;i++) {
         assert.equal(await preview.locator(".bb-bites-inline-fact").count(),0);
         await page.getByRole("button",{name:"Reveal the answer",exact:true}).click();
         assert.ok((await preview.locator(".bb-bites-inline-fact").innerText()).length>60);
-        const bounds=await page.evaluate(()=>{const photo=document.querySelector(".bb-bites-photo").getBoundingClientRect();const copy=document.querySelector(".bb-discovery-copy").getBoundingClientRect();const fact=document.querySelector(".bb-bites-inline-fact").getBoundingClientRect();const nav=document.querySelector(".bb-bites-nav").getBoundingClientRect();const cta=document.querySelector(".bb-access-customer").getBoundingClientRect();return {photoClear:photo.bottom<=copy.top+1&&photo.height>=100,readable:fact.bottom<=nav.top+1&&fact.left>=copy.left-1&&fact.right<=copy.right+1,aboveFold:cta.bottom<=innerHeight+1,primaryY:cta.y,overflow:document.documentElement.scrollWidth>innerWidth+1};});
+        const bounds=await page.evaluate(()=>{const photo=document.querySelector(".bb-bites-photo").getBoundingClientRect();const copy=document.querySelector(".bb-discovery-copy").getBoundingClientRect();const fact=document.querySelector(".bb-bites-inline-fact").getBoundingClientRect();const nav=document.querySelector(".bb-bites-nav").getBoundingClientRect();const cta=document.querySelector(".bb-access-customer").getBoundingClientRect();return {photoClear:photo.bottom<=copy.top+1&&photo.height>=100,readable:fact.bottom<=nav.top+1&&fact.left>=copy.left-1&&fact.right<=copy.right+1,aboveFold:cta.bottom+scrollY<=innerHeight+1,primaryY:cta.y+scrollY,overflow:document.documentElement.scrollWidth>innerWidth+1};});
         assert(bounds.photoClear&&bounds.readable&&bounds.aboveFold&&!bounds.overflow,JSON.stringify(bounds));
         assert(Math.abs(bounds.primaryY-originalPrimaryY)<=1,"Revealing a fact must not shift account actions");
         await page.getByRole("button",{name:"Next food story",exact:true}).click();
