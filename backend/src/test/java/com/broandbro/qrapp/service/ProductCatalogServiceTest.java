@@ -157,6 +157,57 @@ class ProductCatalogServiceTest {
     }
 
     @Test
+    void locationSettingsPreservePricingCategoryStockAndAvailability() {
+        org.springframework.test.util.ReflectionTestUtils.setField(service, "menuRepository", null);
+        Product product = new Product();
+        product.setId(3L);
+        product.setName("Cola");
+        product.setActive(true);
+        LocationProduct assignment = assignmentOf(product, 44L);
+        assignment.setMrp(new BigDecimal("40"));
+        assignment.setCostPrice(new BigDecimal("25"));
+        assignment.setSellingPrice(new BigDecimal("40"));
+        assignment.setCategoryName("Drinks");
+        assignment.setAvailable(false);
+        ProductInventory inventory = new ProductInventory();
+        inventory.setAvailableQuantity(15L);
+        inventory.setLowStockThreshold(5L);
+        when(locationProductRepository.findByProductIdAndLocationId(3L, 11L)).thenReturn(Optional.of(assignment));
+        when(locationProductRepository.save(any(LocationProduct.class))).thenReturn(assignment);
+        when(inventoryRepository.findByLocationProductIdForUpdate(44L)).thenReturn(Optional.of(inventory));
+        when(inventoryRepository.findByLocationProductId(44L)).thenReturn(Optional.of(inventory));
+        when(taxCalculationService.calculateInclusive(any(), any()))
+                .thenAnswer(invocation -> TaxCalculationService.TaxCalculationResult.zero(invocation.getArgument(0)));
+        ProductLocationSettingsRequest alert = new ProductLocationSettingsRequest();
+        alert.setLowStockThreshold(0L);
+        service.updateLocationSettings(3L, 11L, alert, authentication);
+        assertTrue(assignment.getVisible());
+        assertEquals(0L, inventory.getLowStockThreshold());
+        ProductLocationSettingsRequest visibility = new ProductLocationSettingsRequest();
+        visibility.setVisible(false);
+        service.updateLocationSettings(3L, 11L, visibility, authentication);
+        assertFalse(assignment.getVisible());
+        assertFalse(assignment.getAvailable());
+        assertEquals(0L, inventory.getLowStockThreshold());
+        assertEquals(15L, inventory.getAvailableQuantity());
+        assertEquals(new BigDecimal("40"), assignment.getMrp());
+        assertEquals(new BigDecimal("25"), assignment.getCostPrice());
+        assertEquals("Drinks", assignment.getCategoryName());
+        verify(movementRepository, never()).save(any());
+    }
+
+    @Test
+    void locationSettingsRejectUnauthorizedLocation() {
+        doThrow(new AccessDeniedException("location_access_denied"))
+                .when(locationAccessService).requireLocationAccess(admin, 11L);
+        ProductLocationSettingsRequest request = new ProductLocationSettingsRequest();
+        request.setVisible(false);
+        assertThrows(AccessDeniedException.class,
+                () -> service.updateLocationSettings(3L, 11L, request, authentication));
+        verify(locationProductRepository, never()).save(any());
+    }
+
+    @Test
     void rejectsInvalidImageContentBeforeStorage() {
         MockMultipartFile file = new MockMultipartFile("file", "x.png", "image/png", "not-an-image".getBytes());
         assertThrows(IllegalArgumentException.class,
