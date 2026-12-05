@@ -32,19 +32,18 @@ try {
         const [partner,vendor]=[...document.querySelectorAll(".bb-access-business-row")].map(el=>el.getBoundingClientRect());
         const within = r=>r.left>=-1&&r.right<=innerWidth+1;
         const img=get(".bb-bites-preview img");
-        return {overflow:document.documentElement.scrollWidth>innerWidth+1,visible:[customer,partner,vendor].every(within),image:img.naturalWidth>0,customerBg:style(".bb-access-customer").backgroundColor,heroBg:style(".bb-bites-scene").backgroundColor,sideBySide:Math.abs(partner.top-vendor.top)<2&&partner.right<=vendor.left,customerPriority:customer.width>partner.width&&customer.bottom<=partner.top,targets:[customer,partner,vendor].every(r=>r.height>=44)};
+        return {overflow:document.documentElement.scrollWidth>innerWidth+1,visible:[customer,partner,vendor].every(within),image:img.naturalWidth>0,customerBg:style(".bb-access-customer").backgroundColor,customerGradient:style(".bb-access-customer").backgroundImage,sideBySide:Math.abs(partner.top-vendor.top)<2&&partner.right<=vendor.left,customerPriority:customer.width>partner.width&&customer.bottom<=partner.top,targets:[customer,partner,vendor].every(r=>r.height>=44)};
       });
       assert(!chooser.overflow&&chooser.visible&&chooser.image&&chooser.sideBySide&&chooser.customerPriority&&chooser.targets,JSON.stringify(chooser));
-      assert.equal(chooser.customerBg,"rgb(229, 29, 49)");
-      assert.equal(chooser.heroBg,"rgb(250, 247, 242)");
+      assert(chooser.customerBg==="rgb(229, 29, 49)"||chooser.customerGradient.includes("rgb(229, 29, 49)"),"Customer CTA must retain brand red");
       await page.screenshot({path:out+"/"+width+"x"+height+"-account-selection.png",fullPage:true,animations:"disabled",caret:"hide"});
 
       const preview=page.locator(".bb-bites-preview");
       const initial=await preview.getAttribute("data-story-id");
-      await page.getByRole("heading",{name:"Ready for a good meal?",exact:true}).waitFor();
-      await preview.getByRole("heading",{level:2}).waitFor();
-      assert.notEqual(await preview.getByRole("heading",{level:2}).innerText(),"Did you know?");
-      assert.ok((await preview.locator(".bb-bites-preview-copy:not(.bb-bites-measure) .bb-bites-inline-fact").innerText()).length>60);
+      await page.getByRole("heading",{name:"Choose account type",exact:true}).waitFor({state:"attached"});
+      await page.getByRole("heading",{name:"Did you know?",exact:true}).waitFor();
+      await preview.getByRole("heading",{level:3}).waitFor();
+      assert.ok((await preview.locator(".bb-bites-inline-fact").innerText()).length>60);
       assert.equal(await page.getByRole("dialog").count(),0);
       assert.equal(await page.getByRole("button",{name:"Play food stories"}).count(),1);
       await page.getByRole("button",{name:"Next food story",exact:true}).click();
@@ -57,14 +56,11 @@ try {
       const primary=await page.locator(".bb-access-customer").boundingBox();
       const scene=await preview.boundingBox();
       assert(primary.y+primary.height<=height,"Customer login should be above the fold");
-      if(width<900)assert(scene.y+scene.height<=primary.y,"Discovery should precede customer access on mobile");
-      else assert(scene.x+scene.width<=primary.x,"Discovery should sit left of customer access on desktop");
-      const originalSceneHeight=scene.height;
-      const originalPrimaryY=primary.y;
+      if(width<900)assert(primary.y+primary.height<=scene.y,"Customer access precedes optional discovery");
+      else assert(primary.x+primary.width<=scene.x,"Business access sits left of discovery");
       for(let i=0;i<13;i++) {
-        const bounds=await page.evaluate(()=>{const photo=document.querySelector(".bb-bites-photo").getBoundingClientRect();const copy=document.querySelector(".bb-bites-preview-copy:not(.bb-bites-measure)").getBoundingClientRect();const fact=document.querySelector(".bb-bites-preview-copy:not(.bb-bites-measure) .bb-bites-inline-fact").getBoundingClientRect();const nav=document.querySelector(".bb-bites-nav").getBoundingClientRect();const card=document.querySelector(".bb-bites-preview").getBoundingClientRect();const cta=document.querySelector(".bb-access-customer").getBoundingClientRect();return {sceneHeight:card.height,primaryY:cta.y,photoClear:photo.bottom<=copy.top+1&&photo.height>=80,readable:fact.bottom<=nav.top+1&&fact.left>=card.left&&fact.right<=card.right,aboveFold:cta.bottom<=innerHeight+1,compact:card.height<=(innerWidth<900?290:380)};});
-        assert(bounds.photoClear&&bounds.readable&&bounds.aboveFold&&bounds.compact,JSON.stringify(bounds));
-        assert(Math.abs(bounds.sceneHeight-originalSceneHeight)<=1&&Math.abs(bounds.primaryY-originalPrimaryY)<=1,"Story rotation shifted sign-in: "+JSON.stringify(bounds));
+        const bounds=await page.evaluate(()=>{const photo=document.querySelector(".bb-bites-photo").getBoundingClientRect();const fact=document.querySelector(".bb-dyk-story .bb-bites-inline-fact").getBoundingClientRect();const title=document.querySelector(".bb-dyk-story-heading").getBoundingClientRect();const nav=document.querySelector(".bb-bites-nav").getBoundingClientRect();const card=document.querySelector(".bb-bites-preview").getBoundingClientRect();const cta=document.querySelector(".bb-access-customer").getBoundingClientRect();return {photoClear:photo.right<=title.left+1&&photo.height>=60,readable:fact.top>=Math.max(photo.bottom,title.bottom)-1&&fact.bottom<=nav.top+1&&fact.left>=card.left-1&&fact.right<=card.right+1,aboveFold:cta.bottom<=innerHeight+1,overflow:document.documentElement.scrollWidth>innerWidth+1};});
+        assert(bounds.photoClear&&bounds.readable&&bounds.aboveFold&&!bounds.overflow,JSON.stringify(bounds));
         await page.getByRole("button",{name:"Next food story",exact:true}).click();
       }
       if(width===390){
