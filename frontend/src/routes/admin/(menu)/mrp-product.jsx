@@ -984,7 +984,7 @@ function ProductCategoryImages({ locationId, categoryNames, onClose }) {
       setNewCategoryName("");
       toast.success(`${name} category added`);
     } catch (error) {
-      toast.error(error?.response?.data?.message || error?.message || "Unable to add category");
+      toast.error(mrpError(error, "Unable to add category"));
     } finally {
       setBusyName("");
     }
@@ -1007,7 +1007,7 @@ function ProductCategoryImages({ locationId, categoryNames, onClose }) {
       setReuse(null);
       toast.success(`Renamed to ${nextName}`);
     } catch (error) {
-      toast.error(error?.response?.data?.message || error?.message || "Unable to rename category");
+      toast.error(mrpError(error, "Unable to rename category"));
     } finally {
       setBusyName("");
     }
@@ -1023,7 +1023,7 @@ function ProductCategoryImages({ locationId, categoryNames, onClose }) {
       await queryClient.invalidateQueries({ queryKey: ["mrp-product-category-options", locationId] });
       toast.success(`${name} image saved`);
     } catch (error) {
-      toast.error(error?.response?.data?.message || error?.message || "Unable to save category image");
+      toast.error(mrpError(error, "Unable to save category image"));
     } finally {
       setBusyName("");
     }
@@ -1038,7 +1038,7 @@ function ProductCategoryImages({ locationId, categoryNames, onClose }) {
       await queryClient.invalidateQueries({ queryKey: ["mrp-product-category-options", locationId] });
       toast.success(`${name} image removed`);
     } catch (error) {
-      toast.error(error?.response?.data?.message || error?.message || "Unable to remove category image");
+      toast.error(mrpError(error, "Unable to remove category image"));
     } finally {
       setBusyName("");
     }
@@ -1054,7 +1054,7 @@ function ProductCategoryImages({ locationId, categoryNames, onClose }) {
       await queryClient.invalidateQueries({ queryKey: ["mrp-product-category-options", locationId] });
       toast.success(`${name} deleted`);
     } catch (error) {
-      toast.error(error?.response?.data?.message || error?.message || "Unable to delete category");
+      toast.error(mrpError(error, "Unable to delete category"));
     } finally {
       setBusyName("");
     }
@@ -1076,7 +1076,7 @@ function ProductCategoryImages({ locationId, categoryNames, onClose }) {
       await queryClient.invalidateQueries({ queryKey: ["mrp-product-category-options", locationId] });
       toast.success(videoKey ? `${name} video set` : `${name} video removed`);
     } catch (error) {
-      toast.error(error?.response?.data?.message || error?.message || "Unable to save category video");
+      toast.error(mrpError(error, "Unable to save category video"));
     } finally {
       setBusyName("");
     }
@@ -1095,7 +1095,7 @@ function ProductCategoryImages({ locationId, categoryNames, onClose }) {
       }
       setReuse({ id: category.id, name });
     } catch (error) {
-      toast.error(error?.response?.data?.message || error?.message || "Unable to open image sources");
+      toast.error(mrpError(error, "Unable to open image sources"));
     }
   };
 
@@ -1108,7 +1108,7 @@ function ProductCategoryImages({ locationId, categoryNames, onClose }) {
       toast.success(`${reuse.name} image reused`);
       setReuse(null);
     } catch (error) {
-      toast.error(error?.response?.data?.message || error?.message || "Unable to reuse category image");
+      toast.error(mrpError(error, "Unable to reuse category image"));
     } finally {
       setBusyName("");
     }
