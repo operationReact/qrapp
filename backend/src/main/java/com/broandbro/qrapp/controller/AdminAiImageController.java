@@ -45,6 +45,24 @@ public class AdminAiImageController {
     private final FoodImagePromptBuilder promptBuilder;
     private final LocationAccessService locationAccessService;
     private final UserService userService;
+    private final com.broandbro.qrapp.service.ai.MenuImageBatchService imageBatches;
+
+    private void requireBatchAccess(Long locationId, java.security.Principal principal){
+        User user=userService.findByPhone(principal.getName()).orElseThrow();
+        locationAccessService.requireLocationAccess(user,locationId);
+    }
+    private void requireNotQueued(Long locationId,Long id){
+        if(imageBatches.hasActiveItem(locationId,id))throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Item is already in an image generation batch. Cancel pending batch work before manual AI generation.");
+    }
+    @GetMapping("/image-batch")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')")
+    public Map<String,Object> imageBatch(@RequestParam Long locationId,java.security.Principal principal){requireBatchAccess(locationId,principal);return imageBatches.status(locationId);}
+    @PostMapping("/image-batch")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')")
+    public ResponseEntity<Map<String,Object>> startImageBatch(@RequestParam Long locationId,java.security.Principal principal){requireBatchAccess(locationId,principal);return ResponseEntity.accepted().body(imageBatches.start(locationId,Integer.MAX_VALUE));}
+    @PostMapping("/image-batch/{batchId}/{action}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')")
+    public Map<String,Object> controlImageBatch(@RequestParam Long locationId,@PathVariable Long batchId,@PathVariable String action,java.security.Principal principal){requireBatchAccess(locationId,principal);return imageBatches.control(locationId,batchId,action);}
 
     /**
      * Manually trigger AI image generation for a menu item.
@@ -60,6 +78,7 @@ public class AdminAiImageController {
             java.security.Principal principal) {
 
         MenuItem menuItem = findMenuItemOrThrow(id, locationId, principal);
+        requireNotQueued(locationId,id);
         log.info("[AdminAiImageController] generate-image requested for id={} force={}", id, force);
 
         imageGenerationService.generateImageForMenuItem(id, force);
@@ -104,6 +123,7 @@ public class AdminAiImageController {
         MenuItem menuItem = findMenuItemOrThrow(id, locationId, principal);
         log.info("[AdminAiImageController] regenerate-image requested for id={}", id);
 
+        requireNotQueued(locationId,id);
         imageGenerationService.generateImageForMenuItem(id, true);
 
         return ResponseEntity.accepted()
@@ -120,17 +140,12 @@ public class AdminAiImageController {
         User user = userService.findByPhone(principal.getName()).orElseThrow();
         locationAccessService.requireLocationAccess(user, locationId);
 
-        int safeLimit = Math.max(1, Math.min(limit, 10));
-        List<MenuItem> candidates = menuRepository.findMissingImageCandidates(
-                locationId, com.broandbro.qrapp.enums.ImageGenerationStatus.FAILED,
-                com.broandbro.qrapp.enums.ImageGenerationStatus.COMPLETED,
-                PageRequest.of(0, safeLimit));
-        candidates.forEach(item -> imageGenerationService.generateImageForMenuItem(item.getId(), false));
-
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("requested", candidates.size());
-        response.put("limit", safeLimit);
-        response.put("itemIds", candidates.stream().map(MenuItem::getId).toList());
+        int safeLimit=Math.max(1,Math.min(limit,10));
+        Map<String,Object> batch=imageBatches.start(locationId,safeLimit);
+        Map<String,Object> response=new LinkedHashMap<>();
+        List<?> items=(List<?>)batch.getOrDefault("items",List.of());
+        response.put("requested",items.size());response.put("limit",safeLimit);
+        response.put("itemIds",items.stream().map(row->((Map<?,?>)row).get("menu_item_id")).toList());
         return ResponseEntity.accepted().body(response);
     }
 
@@ -176,6 +191,7 @@ public class AdminAiImageController {
 
         MenuItem menuItem = findMenuItemOrThrow(id, locationId, principal);
 
+        requireNotQueued(locationId,id);
         int count = 1; // always 1 for now
         String additionalPrompt = (request != null) ? request.getAdditionalPrompt() : null;
         java.util.List<String> previousUrls = (request != null) ? request.getPreviousGeneratedUrls() : null;

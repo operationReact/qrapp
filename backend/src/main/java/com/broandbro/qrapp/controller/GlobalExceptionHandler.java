@@ -104,6 +104,17 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ex.getMessage());
     }
 
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<java.util.Map<String,String>> handleResponseStatus(org.springframework.web.server.ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode()).body(java.util.Map.of("message",ex.getReason()==null?"Request rejected":ex.getReason()));
+    }
+
+    @ExceptionHandler(com.broandbro.qrapp.exception.ImageProviderThrottleException.class)
+    public ResponseEntity<java.util.Map<String,String>> handleImageThrottle(com.broandbro.qrapp.exception.ImageProviderThrottleException ex) {
+        return ResponseEntity.status(ex.isOperatorAction()?HttpStatus.SERVICE_UNAVAILABLE:HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After",Long.toString(ex.getRetrySeconds())).body(java.util.Map.of("message",ex.getMessage()));
+    }
+
     @ExceptionHandler(OpenAiImageGenerationException.class)
     public ResponseEntity<String> handleOpenAiImageGeneration(OpenAiImageGenerationException ex) {
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ex.getMessage());
