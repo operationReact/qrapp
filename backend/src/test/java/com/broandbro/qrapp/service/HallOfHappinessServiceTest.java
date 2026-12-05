@@ -191,6 +191,31 @@ class HallOfHappinessServiceTest {
     }
 
     @Test
+    void curatedCreateAndPublishRequiresPermissionAndPreservesLocationAccess() throws Exception {
+        MockMultipartFile bad = new MockMultipartFile("file","memory.jpg","image/jpeg",new byte[]{1});
+        assertThrows(IllegalArgumentException.class, () -> service.createCuratedPhoto(bad,"Caption",null,null,2L,false,"manager",true,false));
+        verifyNoInteractions(imageStorageService);
+        User manager = adminUser(UserRole.MANAGER);
+        when(userRepository.findByPhone("manager")).thenReturn(Optional.of(manager));
+        when(locationRepository.findById(2L)).thenReturn(Optional.of(location(2L,true)));
+        when(imageStorageService.uploadImage(any(),any(),any())).thenReturn("https://example.com/photo.jpg");
+        when(photoRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        BufferedImage image=new BufferedImage(8,8,BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream bytes=new ByteArrayOutputStream(); ImageIO.write(image,"jpg",bytes);
+        MockMultipartFile valid=new MockMultipartFile("file","memory.jpg","image/jpeg",bytes.toByteArray());
+        service.createCuratedPhoto(valid,"Caption",null,null,2L,false,"manager",true,true);
+        service.createCuratedPhoto(valid,"Caption",null,null,2L,false,"manager",false,true);
+        ArgumentCaptor<HallOfHappinessPhoto> captor=ArgumentCaptor.forClass(HallOfHappinessPhoto.class);
+        verify(photoRepository,times(2)).save(captor.capture());
+        var photos=captor.getAllValues();
+        org.junit.jupiter.api.Assertions.assertEquals(HallOfHappinessPhotoStatus.PUBLISHED,photos.get(0).getStatus());
+        org.junit.jupiter.api.Assertions.assertNotNull(photos.get(0).getPublishedAt());
+        org.junit.jupiter.api.Assertions.assertEquals(HallOfHappinessPhotoStatus.APPROVED,photos.get(1).getStatus());
+        org.junit.jupiter.api.Assertions.assertNull(photos.get(1).getPublishedAt());
+        verify(locationAccessService,times(2)).requireLocationAccess(manager,2L);
+    }
+
+    @Test
     void managerCannotCreateGlobalCuratedPhotoWithoutSuperAdmin() {
         User manager = adminUser(UserRole.MANAGER);
         when(userRepository.findByPhone("manager")).thenReturn(Optional.of(manager));

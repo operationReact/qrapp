@@ -145,10 +145,12 @@ public class HallOfHappinessController {
             @RequestParam(required = false) String description,
             @RequestParam(required = false) Long locationId,
             @RequestParam(defaultValue = "false") boolean global,
+            @RequestParam(defaultValue = "false") boolean publish,
+            @RequestParam(defaultValue = "false") boolean permissionConfirmed,
             Principal principal) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 service.createCuratedPhoto(file, caption, eventLabel, description, locationId, global,
-                        principal.getName()));
+                        principal.getName(), publish, permissionConfirmed));
     }
 
     @PatchMapping("/api/admin/hall-of-happiness/photos/{id}")
