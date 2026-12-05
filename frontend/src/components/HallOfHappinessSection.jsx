@@ -38,7 +38,7 @@ function SourceBadge({ sourceType }) {
 
 function meaningfulText(value) {
   const text = typeof value === "string" ? value.trim() : "";
-  return /^(caption|description|client na[me]{1,2}e?|client name|event name|test|placeholder)$/i.test(text) ? "" : text;
+  return /^(caption|description|client na[mn]e|event name|test|placeholder)$/i.test(text) ? "" : text;
 }
 
 function HappinessCard({ photo }) {
