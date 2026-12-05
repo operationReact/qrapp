@@ -251,3 +251,43 @@
 .bb-access-premium.bb-access-discovery .bb-access-brand { padding:0 0 2px; }
 .bb-access-premium.bb-access-discovery .bb-access-shell { gap:14px; }
 @media(min-width:900px) { .bb-access-premium.bb-access-discovery .bb-access-shell { gap:22px 40px; } }
+
+/* Compact login discovery: a single editorial surface, with actual story height.
+   Sizing copies remain only on the separate location landing variant. */
+.bb-access-premium.bb-access-discovery .bb-bites--login {
+  padding:13px; border-radius:16px; background:#fffdf9;
+}
+.bb-bites--login .bb-did-you-know-heading {
+  gap:8px; margin:0 0 11px; padding:0;
+}
+.bb-bites--login .bb-dyk-icon { width:32px;height:32px; }
+.bb-bites--login .bb-did-you-know-heading h2 { font-size:17px; }
+.bb-bites.bb-bites--login .bb-bites-scene {
+  background:transparent; border-radius:0; overflow:visible;
+}
+.bb-bites.bb-bites--login .bb-bites-preview {
+  display:block; min-height:0; padding:0; overflow:visible; background:transparent;
+}
+.bb-dyk-story { display:grid;gap:9px; min-width:0; animation:bb-editorial-fade .25s ease both; }
+.bb-dyk-story-top { display:grid; grid-template-columns:82px minmax(0,1fr);gap:11px;align-items:center; }
+.bb-bites.bb-bites--login .bb-dyk-story .bb-bites-photo {
+  width:100%;height:70px;border-radius:9px;overflow:hidden;
+}
+.bb-dyk-story-heading { min-width:0; display:grid; gap:5px; }
+.bb-bites.bb-bites--login .bb-dyk-story .bb-bites-kicker {
+  margin:0;color:#9b4d30; font-size:10px;font-weight:700;line-height:1.3;letter-spacing:.06em;
+}
+.bb-bites.bb-bites--login .bb-dyk-story .bb-bites-display {
+  margin:0;color:#302720; font-size:16px;font-weight:750;line-height:1.25;overflow-wrap:anywhere;
+}
+.bb-bites.bb-bites--login .bb-dyk-story .bb-bites-inline-fact {
+  margin:0;max-width:none;font-size:13px;line-height:1.5;color:#51443b;overflow-wrap:anywhere;
+}
+.bb-bites.bb-bites--login .bb-bites-nav { margin:10px 0 0; gap:0; border-top:1px solid #e9dfd7; }
+.bb-bites.bb-bites--login .bb-bites-nav button { width:44px;height:44px; }
+.bb-bites.bb-bites--login .bb-bites-progress { margin-inline:3px; }
+.bb-bites.bb-bites--login .bb-bites-meta { justify-content:flex-end; padding:0; }
+.bb-bites.bb-bites--login .bb-bites-credits summary { min-height:32px; }
+@media(max-width:350px) { .bb-dyk-story-top{grid-template-columns:68px minmax(0,1fr);gap:9px}.bb-bites.bb-bites--login .bb-dyk-story .bb-bites-photo{height:64px} }
+@media(min-width:900px) { .bb-access-premium.bb-access-discovery .bb-bites--login{padding:16px}.bb-dyk-story-top{grid-template-columns:100px minmax(0,1fr)}.bb-bites.bb-bites--login .bb-dyk-story .bb-bites-photo{height:82px}.bb-bites.bb-bites--login .bb-dyk-story .bb-bites-inline-fact{font-size:14px} }
+@media(prefers-reduced-motion:reduce) { .bb-dyk-story {animation:none!important;} }
