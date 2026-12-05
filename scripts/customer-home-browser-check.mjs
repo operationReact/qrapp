@@ -9,6 +9,10 @@ const location={id:1,name:"Meenakshi Towers",active:true,selectedByUser:true};
 const categories=[{id:1,name:"Biscuits"},{id:2,name:"Packaged Drinks"},{id:3,name:"Breakfast Specials"},{id:4,name:"Lunch Meals"},{id:5,name:"Evening Snacks"},{id:6,name:"Snacks"}];
 const names=[["Oreo Vanilla Creme 120g"],["Coca-Cola Can 300ml","Lemon Soda"],["Healthy Oat Meal","Oats Banana Smoothie","Peanut Butter Toast","Puri"],["Combo Meal","Chapathi Combo","Mini Thali","Full Meals"],["Palak Pakoda","Mirchi Bajji","Paanipuri"],Array.from({length:14},(_,i)=>i===0?"Protein Bhara Kebab with a particularly long product name (4pcs)":"Snack "+(i+1))];
 const menu=categories.flatMap((category,i)=>names[i].map((name,j)=>({id:i*10+j+1,name,category,price:40+j*10,available:true,isVeg:true,locationId:1,...(i>=2&&j<3?{imageUrl:origin+"/layout-fixture-"+["large","tall","broken"][j]+".svg"}:{})})));
+// Representative fixtures cover every populated mockup section, without
+// introducing any fake production event, promotion or product record.
+const retail=["Chips & Munchies","Cold Drinks","Biscuits & Cookies","Chocolates","Instant Food"].map((categoryName,i)=>({id:900+i,categoryName,name:categoryName,price:40,available:true,imageUrl:origin+"/category-icons/"+["snacks","beverage","bakery","dessert","noodles"][i]+".svg"}));
+const eventPhotos=[{id:1,sourceType:"ADMIN_CURATED",caption:"Caption",eventLabel:"Client Nane",imageUrl:origin+"/layout-fixture-event.svg"},{id:2,sourceType:"ADMIN_CURATED",caption:"Team celebration",imageUrl:origin+"/layout-fixture-event.svg"},{id:3,sourceType:"ADMIN_CURATED",caption:"Food court gathering",imageUrl:origin+"/layout-fixture-event.svg"}];
 const browser=await chromium.launch({headless:true});
 try {
  for(const width of [320,360,390,412,768,1440]) {
@@ -19,13 +23,14 @@ try {
     const path=new URL(route.request().url()).pathname;
     const headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET, POST, OPTIONS"};
     if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
-    const data=path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"Build Your Own Combo",subtitle:"Mix and match your favorites.",badge:"Everyday favorites",ctaLabel:"Start Building",targetType:"COMBO",targetId:"byoc",imageUrl:origin+"/bro-logo.png",animationPreset:"DYNAMIC",animationIntensity:"MEDIUM"},{id:2,type:"HERO",title:"Lunch Break",subtitle:"Explore available meals.",badge:"Today at your food court",imageUrl:origin+"/bro-logo.png",animationPreset:"NONE"}],discovery:[],promotions:[]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:[{id:1,sourceType:"ADMIN_CURATED",caption:"Caption",eventLabel:"Client Nane",imageUrl:origin+"/bro-logo.png"}]}:[];
+    const data=path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/mrp-product/products"?retail:path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"Build Your Own Combo",subtitle:"Mix and match your favorites.",badge:"Everyday favorites",ctaLabel:"Start Building",targetType:"COMBO",targetId:"byoc",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"DYNAMIC",animationIntensity:"MEDIUM"},{id:2,type:"HERO",title:"Lunch Break",subtitle:"Explore available meals.",badge:"Today at your food court",imageUrl:origin+"/bro-logo.png",animationPreset:"NONE"}],discovery:[],promotions:[{id:3,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:eventPhotos}:[];
     return route.fulfill({json:data,headers});
    });
    await context.route("**/layout-fixture-*.svg", route=>{
     const url=route.request().url();
     if(url.endsWith("broken.svg"))return route.fulfill({status:404,body:""});
     const tall=url.endsWith("tall.svg");
+    if(url.endsWith("campaign.svg")||url.endsWith("event.svg"))return route.fulfill({contentType:"image/svg+xml",body:`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="540" viewBox="0 0 900 540"><rect width="900" height="540" fill="#edcead"/><circle cx="470" cy="280" r="220" fill="#fff7e7"/><circle cx="470" cy="280" r="190" fill="#9b6337"/><circle cx="390" cy="230" r="60" fill="#e5ad3a"/><circle cx="560" cy="330" r="70" fill="#af351b"/><circle cx="530" cy="180" r="42" fill="#6b923b"/></svg>`});
     return route.fulfill({contentType:"image/svg+xml",body:`<svg xmlns="http://www.w3.org/2000/svg" width="${tall?700:4000}" height="${tall?4000:2400}"><rect width="100%" height="100%" fill="#deb887"/></svg>`});
    });
    const page=await context.newPage();
@@ -108,6 +113,8 @@ try {
    await page.evaluate(()=>window.scrollTo({top:0,left:0,behavior:"instant"}));
    await page.waitForFunction(()=>window.scrollY===0);
    await page.waitForFunction(()=>{const hero=document.querySelector(".bb-store-hero .customer-home-hero");const slide=hero?.querySelector('[data-campaign-active="true"]');return hero&&slide&&Math.abs(slide.getBoundingClientRect().left-hero.getBoundingClientRect().left)<2;});
+   assert.equal(await home.locator(".bb-retail-tile").count(),5,"All five fixture retail categories must render");
+   assert.equal(await hall.locator(".bb-community-card").count(),3,"All three fixture memories must render");
    const fidelity=await home.evaluate(el=>{
      const rect=s=>{const r=el.querySelector(s)?.getBoundingClientRect();return r?{x:r.x,y:r.y,w:r.width,h:r.height,bottom:r.bottom,right:r.right}:null;};
      return {header:rect(".bb-store-header"),hero:rect(".bb-store-hero"),categories:rect(".bb-store-categories"),featured:rect(".bb-store-featured"),retail:rect(".bb-store-snacks"),community:rect(".bb-store-community"),catalog:rect(".bb-store-menu")};
