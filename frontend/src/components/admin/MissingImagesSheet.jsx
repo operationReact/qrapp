@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useEffect } from "react";
 import PropTypes from "prop-types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -40,6 +40,10 @@ import {
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
+
+function validExternalImageUrl(value) {
+  try { return ["http:", "https:"].includes(new URL(value.trim()).protocol); } catch { return false; }
+}
 
 function computeSrc(url) {
   if (!url) return null;
@@ -161,30 +165,30 @@ function ItemCard({ item, onSaved }) {
   }
 
   // drag-and-drop
-  const handleDrop = useCallback((e) => {
+  const handleDrop = (e) => {
     e.preventDefault();
     setIsDragging(false);
     pickFile(e.dataTransfer.files?.[0]);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  };
+
+  useEffect(() => () => {
+    if (previewUrl?.startsWith("blob:")) URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
 
   function handleSaveUpload() {
     if (imageFile) {
       const fd = new FormData();
-      fd.append("name", item.name);
-      fd.append("price", String(item.price));
-      if (item.category?.id != null) fd.append("categoryId", String(item.category.id));
-      fd.append("available", String(!!item.available));
-      fd.append("recommended", String(!!item.recommended));
-      if (item.tag?.id != null) fd.append("tagId", String(item.tag.id));
-      fd.append("isVeg", String(!!item.isVeg));
+      // Image-only patch: do not resend stale product attributes or trigger activation validation.
       fd.append("image", imageFile);
       saveMutation.mutate({ itemId: item.id, payload: fd });
     } else if (urlInput.trim()) {
+      if (!validExternalImageUrl(urlInput)) { toast.error("Enter a valid HTTP or HTTPS image URL."); return; }
       saveMutation.mutate({ itemId: item.id, payload: { imageUrl: urlInput.trim() } });
     }
   }
 
   function handleModeSwitch(next) {
+    if (next === mode || isSaving || generateMutation.isPending) return;
     setMode(next);
     cleanupPreview();
     setAiOptions([]);
@@ -193,7 +197,7 @@ function ItemCard({ item, onSaved }) {
   }
 
   const isSaving = saveMutation.isPending || saveAiMutation.isPending;
-  const canSaveUpload = !!(imageFile || urlInput.trim());
+  const canSaveUpload = !!imageFile || validExternalImageUrl(urlInput);
   const canSaveAi = !!selectedAiUrl;
 
   /* ── done state ── */
@@ -212,39 +216,34 @@ function ItemCard({ item, onSaved }) {
   return (
     <div
       className={cn(
-        "rounded-xl border transition-all overflow-hidden",
-        expanded
-          ? "border-purple-200 shadow-sm shadow-purple-100"
-          : "border-border hover:border-muted-foreground/30"
+        "bb-image-card", expanded && "bb-image-card-open"
       )}
     >
       {/* ── collapsed row ── */}
       <button
         type="button"
-        className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/40 transition-colors"
+        className="bb-image-card-head"
+        aria-expanded={expanded}
         onClick={() => {
           setExpanded((v) => !v);
           if (!expanded && !mode) setMode("upload");
         }}
       >
         {/* thumb placeholder */}
-        <div className="size-12 rounded-lg bg-muted flex items-center justify-center shrink-0 border border-dashed border-muted-foreground/30">
-          <ImageOff className="size-5 text-muted-foreground/50" />
+        <div className="bb-image-thumb">
+          <ImageOff className="size-5" />
         </div>
 
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-semibold truncate">{item.name}</p>
-          <p className="text-xs text-muted-foreground truncate">
+          <p className="bb-image-name">{item.name}</p>
+          <p className="bb-image-category">
             {item.category?.name ?? "No category"}
             {item.available ? "" : " · Unavailable"}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <Badge variant="outline" className="text-[10px] gap-1 text-amber-700 border-amber-300 bg-amber-50">
-            <WarningCircleIcon weight="fill" className="size-3" />
-            No image
-          </Badge>
+        <div className="bb-image-row-end">
+          <span className="bb-image-missing"><WarningCircleIcon weight="fill" className="size-3" /> No image</span>
           {expanded
             ? <ChevronUp className="size-4 text-muted-foreground" />
             : <ChevronDown className="size-4 text-muted-foreground" />
@@ -254,15 +253,17 @@ function ItemCard({ item, onSaved }) {
 
       {/* ── expanded panel ── */}
       {expanded && (
-        <div className="border-t border-border bg-muted/20 px-4 pt-3 pb-4 space-y-4">
+        <div className="bb-image-editor">
 
           {/* mode switcher */}
-          <div className="flex gap-2">
+          <div className="bb-image-tabs">
             <button
               type="button"
               onClick={() => handleModeSwitch("upload")}
+              aria-pressed={mode === "upload"}
+              disabled={isSaving || generateMutation.isPending}
               className={cn(
-                "flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold border transition-all",
+                "bb-image-tab",
                 mode === "upload"
                   ? "bg-primary text-primary-foreground border-primary"
                   : "bg-background border-border text-foreground hover:border-primary/50"
@@ -273,8 +274,10 @@ function ItemCard({ item, onSaved }) {
             <button
               type="button"
               onClick={() => handleModeSwitch("ai")}
+              aria-pressed={mode === "ai"}
+              disabled={isSaving || generateMutation.isPending}
               className={cn(
-                "flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold border transition-all",
+                "bb-image-tab",
                 mode === "ai"
                   ? "bg-purple-600 text-white border-purple-600"
                   : "bg-background border-border text-foreground hover:border-purple-300"
@@ -293,8 +296,10 @@ function ItemCard({ item, onSaved }) {
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
+                role="button" tabIndex={0} aria-label="Choose product image"
+                onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); fileInputRef.current?.click(); } }}
                 className={cn(
-                  "relative flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed cursor-pointer transition-colors py-6 px-4",
+                  "bb-image-drop",
                   isDragging
                     ? "border-primary bg-primary/5"
                     : previewUrl
@@ -306,7 +311,7 @@ function ItemCard({ item, onSaved }) {
                   ref={fileInputRef}
                   type="file"
                   accept="image/*"
-                  className="sr-only"
+                  className="sr-only" tabIndex={-1} aria-label="Upload product image"
                   onChange={handleFileInputChange}
                 />
                 {previewUrl ? (
@@ -318,6 +323,7 @@ function ItemCard({ item, onSaved }) {
                     />
                     <button
                       type="button"
+                      aria-label="Remove selected image"
                       onClick={(e) => { e.stopPropagation(); cleanupPreview(); }}
                       className="absolute -top-2 -right-2 size-6 rounded-full bg-destructive text-destructive-foreground flex items-center justify-center shadow"
                     >
@@ -328,7 +334,7 @@ function ItemCard({ item, onSaved }) {
                   <>
                     <UploadIcon className="size-7 text-muted-foreground/60" />
                     <div className="text-center">
-                      <p className="text-xs font-medium text-foreground">Drop image here or click to browse</p>
+                      <p className="text-xs font-medium text-foreground">Choose a photo or drop it here</p>
                       <p className="text-[10px] text-muted-foreground mt-0.5">PNG, JPG, WebP · max 5 MB</p>
                     </div>
                   </>
@@ -342,13 +348,13 @@ function ItemCard({ item, onSaved }) {
                 <div className="flex-1 h-px bg-border" />
               </div>
               <Input
-                placeholder="Paste external image URL…"
+                aria-label="External image URL" placeholder="https://…"
                 value={urlInput}
-                onChange={(e) => { setUrlInput(e.target.value); setImageFile(null); setPreviewUrl(null); }}
+                onChange={(e) => { setUrlInput(e.target.value); setImageFile(null); setPreviewUrl(null); if (fileInputRef.current) fileInputRef.current.value = ""; }}
                 className="text-sm"
               />
-              {urlInput.trim() && (
-                <img
+              {validExternalImageUrl(urlInput) && (
+                <img key={urlInput.trim()}
                   src={computeSrc(urlInput.trim())}
                   alt="URL preview"
                   className="h-20 w-20 rounded-lg object-cover border"
@@ -358,7 +364,7 @@ function ItemCard({ item, onSaved }) {
 
               <Button
                 type="button"
-                className="w-full"
+                className="w-full bb-image-save"
                 disabled={!canSaveUpload || isSaving}
                 onClick={handleSaveUpload}
               >
@@ -390,7 +396,7 @@ function ItemCard({ item, onSaved }) {
                 type="button"
                 variant="outline"
                 className="w-full border-purple-300 text-purple-700 hover:bg-purple-50"
-                disabled={generateMutation.isPending}
+                disabled={generateMutation.isPending || isSaving}
                 onClick={() => generateMutation.mutate({ isRetry: aiOptions.length > 0 })}
               >
                 {generateMutation.isPending ? (
@@ -447,8 +453,8 @@ function ItemCard({ item, onSaved }) {
 
                   <Button
                     type="button"
-                    className="w-full bg-purple-600 hover:bg-purple-700 text-white"
-                    disabled={!canSaveAi || isSaving}
+                    className="w-full bb-image-save"
+                    disabled={!canSaveAi || isSaving || generateMutation.isPending}
                     onClick={() => saveAiMutation.mutate()}
                   >
                     {isSaving ? (
@@ -474,22 +480,23 @@ ItemCard.propTypes = {
 
 // ─── Main sheet ────────────────────────────────────────────────────────────────
 
-export default function MissingImagesSheet({ open, onOpenChange, items = [] }) {
+export default function MissingImagesSheet({ open, onOpenChange, items = [], brokenImageIds }) {
   const [search, setSearch] = useState("");
   const [savedIds, setSavedIds] = useState(new Set());
 
   const handleOpenChange = (next) => {
-    if (!next) setSavedIds(new Set());
+    if (!next) { setSavedIds(new Set()); setSearch(""); }
     onOpenChange(next);
   };
 
-  const missingItems = items.filter((i) => !i.imageUrl);
+  const missingItems = items.filter((i) => !i.imageUrl || brokenImageIds?.has(i.id));
   const remaining = missingItems.filter((i) => !savedIds.has(i.id));
-  const totalMissing = missingItems.length;
   const fixedCount = savedIds.size;
+  // Keep the denominator stable when refreshed items disappear from the missing list.
+  const totalMissing = fixedCount + remaining.length;
 
   const displayed = remaining.filter((i) =>
-    !search.trim() || i.name?.toLowerCase().includes(search.trim().toLowerCase())
+    !search.trim() || [i.name, i.category?.name].some((value) => value?.toLowerCase().includes(search.trim().toLowerCase()))
   );
 
   const handleSaved = (id) => setSavedIds((prev) => new Set([...prev, id]));
@@ -500,16 +507,16 @@ export default function MissingImagesSheet({ open, onOpenChange, items = [] }) {
 
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
-      <SheetContent className="flex flex-col max-w-lg! p-0 gap-0">
+      <SheetContent className="bb-image-workspace data-[side=right]:w-full! max-w-full! sm:max-w-xl! p-0 gap-0">
 
         {/* ── header ── */}
-        <SheetHeader className="px-5 pt-5 pb-4 border-b shrink-0">
+        <SheetHeader className="bb-image-header">
           <div className="flex items-center gap-3">
-            <div className="size-10 rounded-xl bg-amber-100 flex items-center justify-center shrink-0">
-              <ImageIcon weight="fill" className="size-5 text-amber-600" />
+            <div className="bb-image-header-icon">
+              <ImageIcon weight="fill" className="size-5" />
             </div>
             <div className="flex-1 min-w-0">
-              <SheetTitle className="text-base font-semibold flex items-center gap-2">
+              <SheetTitle className="bb-image-title">
                 Missing Images
                 {remaining.length > 0 && (
                   <Badge className="bg-amber-500 text-white text-[10px] px-1.5 py-0.5 leading-none rounded-full">
@@ -530,14 +537,14 @@ export default function MissingImagesSheet({ open, onOpenChange, items = [] }) {
 
           {/* progress bar */}
           {totalMissing > 0 && (
-            <div className="mt-3 space-y-1.5">
+            <div className="bb-image-progress">
               <div className="flex justify-between text-[11px] text-muted-foreground">
                 <span>{fixedCount} of {totalMissing} fixed</span>
                 <span className={cn("font-semibold", progressPct === 100 ? "text-green-600" : "text-amber-600")}>
                   {progressPct}%
                 </span>
               </div>
-              <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+              <div role="progressbar" aria-label="Images fixed" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100} className="h-1.5 w-full rounded-full bg-stone-200 overflow-hidden">
                 <div
                   className={cn(
                     "h-full rounded-full transition-all duration-500",
@@ -551,11 +558,11 @@ export default function MissingImagesSheet({ open, onOpenChange, items = [] }) {
         </SheetHeader>
 
         {/* ── search ── */}
-        <div className="px-5 py-3 border-b shrink-0">
+        <div className="bb-image-search">
           <div className="relative">
             <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
-              placeholder="Search items…"
+              aria-label="Search missing images" placeholder="Search items or categories…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="pl-9 text-sm h-9"
@@ -564,7 +571,7 @@ export default function MissingImagesSheet({ open, onOpenChange, items = [] }) {
         </div>
 
         {/* ── list ── */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+        <div className="bb-image-list">
 
           {totalMissing === 0 && (
             <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
@@ -609,4 +616,5 @@ MissingImagesSheet.propTypes = {
   open: PropTypes.bool.isRequired,
   onOpenChange: PropTypes.func.isRequired,
   items: PropTypes.array,
+  brokenImageIds: PropTypes.instanceOf(Set),
 };

@@ -770,6 +770,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
           open={missingImagesOpen}
           onOpenChange={setMissingImagesOpen}
           items={menu}
+          brokenImageIds={brokenImageIds}
         />
 
         <CategoriesManageModal
