@@ -27,6 +27,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import ClassificationSection from "@/components/admin/ClassificationSection";
+import { buildMenuEditPayload } from "@/lib/menuEditPayload";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 
 export default function MenuItemEditModal({
@@ -114,7 +115,14 @@ export default function MenuItemEditModal({
       ),
     onSuccess: (data) => {
       setAiImageOptions(data.imageUrls || []);
+      if (selectedAiImageRef.current) {
+        const original = item.imageUrl || "";
+        setForm((f) => ({ ...f, imageUrl: original, previewUrl: original }));
+        previewRef.current = original;
+        if (onPreviewChange) onPreviewChange(original);
+      }
       setSelectedAiImage(null);
+      selectedAiImageRef.current = null;
       setAiError(null);
     },
     onError: () => setAiError("Failed to generate AI images. Please try again."),
@@ -173,15 +181,24 @@ export default function MenuItemEditModal({
   const handleChange = (key) => (e) => {
     const value =
       e.target.type === "checkbox" ? e.target.checked : e.target.value;
+    if (key === "imageUrl") {
+      setSelectedAiImage(null);
+      selectedAiImageRef.current = null;
+      previewRef.current = value;
+      setForm((f) => ({ ...f, imageUrl: value, previewUrl: value, imageFile: null }));
+      if (onPreviewChange) onPreviewChange(value);
+      return;
+    }
     setForm((f) => ({ ...f, [key]: value }));
   };
 
   const validate = () => {
     if (!form.name.trim()) return "Name is required";
-    if (form.price === "" || isNaN(Number(form.price)))
+    if (form.price.trim() === "" || !Number.isFinite(Number(form.price)) || Number(form.price) < 0)
       return "Valid price is required";
     // Profitability gate: cannot activate without an estimated cost
-    const costMissing = form.estimatedCost === "" || isNaN(Number(form.estimatedCost));
+    const costMissing = form.estimatedCost.trim() === "";
+    if (!costMissing && (!Number.isFinite(Number(form.estimatedCost)) || Number(form.estimatedCost) < 0)) return "Valid estimated cost is required";
     if (form.available && costMissing) {
       return "MISSING_COST";
     }
@@ -190,6 +207,8 @@ export default function MenuItemEditModal({
 
   // Selecting an AI thumbnail immediately updates the form so "Save Changes" picks it up
   const selectAiImage = (url) => {
+    if (previewRef.current?.startsWith("blob:")) URL.revokeObjectURL(previewRef.current);
+    if (imageFieldRef.current) imageFieldRef.current.value = "";
     if (selectedAiImage === url) {
       // Deselect — revert to previous imageUrl
       setSelectedAiImage(null);
@@ -231,6 +250,8 @@ export default function MenuItemEditModal({
         /* ignore */
       }
     }
+    setSelectedAiImage(null);
+    selectedAiImageRef.current = null;
     const preview = URL.createObjectURL(file);
     previewRef.current = preview;
     setForm((f) => ({ ...f, imageFile: file, previewUrl: preview }));
@@ -251,54 +272,22 @@ export default function MenuItemEditModal({
         /* ignore */
       }
     }
-    previewRef.current = null;
-    setForm((f) => ({ ...f, imageFile: null, previewUrl: "" }));
-    if (onPreviewChange) onPreviewChange("");
+    setSelectedAiImage(null);
+    selectedAiImageRef.current = null;
+    const restoredUrl = form.imageFile ? form.imageUrl : "";
+    previewRef.current = restoredUrl;
+    setForm((f) => ({ ...f, imageFile: null, imageUrl: restoredUrl, previewUrl: restoredUrl }));
+    if (onPreviewChange) onPreviewChange(restoredUrl);
   };
 
   const updateMutation = useMutation({
     mutationFn: () => {
       const f = formRef.current; // read latest form — never stale
-      if (f.imageFile) {
-        const fd = new FormData();
-        fd.append("name", f.name.trim());
-        fd.append("price", String(Number(f.price)));
-        if (f.categoryId != null) fd.append("categoryId", String(f.categoryId));
-        fd.append("description", f.description.trim());
-        fd.append("available", String(!!f.available));
-        fd.append("recommended", String(!!f.recommended));
-        if (f.tagId != null) fd.append("tagId", String(f.tagId));
-        fd.append("isVeg", String(!!f.isVeg));
-        fd.append("image", f.imageFile);
-        return updateMenuItem(item.id, fd, activeLocationId);
-      }
-      const payload = {
-        name: f.name.trim(),
-        price: Number(f.price),
-        categoryId: f.categoryId,
-        description: f.description.trim(),
-        // Prefer: selected AI image > form text field > existing item URL
-        imageUrl: selectedAiImageRef.current || (f.imageUrl ? f.imageUrl.trim() : item.imageUrl || ""),
-        available: !!f.available,
-        recommended: !!f.recommended,
-        tagId: f.tagId,
-        isVeg: !!f.isVeg,
-        estimatedCost: f.estimatedCost !== "" && !isNaN(Number(f.estimatedCost))
-          ? Number(f.estimatedCost)
-          : null,
-      };
-      console.log("[MenuItemEditModal] Save Changes payload:", {
-        id: item.id,
-        imageUrl: payload.imageUrl,
-        form_imageUrl: f.imageUrl,
-        selectedAiImage,
-        item_imageUrl: item.imageUrl,
-      });
-      return updateMenuItem(item.id, payload, activeLocationId);
+      return updateMenuItem(item.id, buildMenuEditPayload(f, selectedAiImageRef.current), activeLocationId);
     },
     onSuccess: async (data) => {
       // Apply selected AI image (sets aiGeneratedImage flag, status, and deletes unselected S3 files)
-      if (selectedAiImageRef.current) {
+      if (selectedAiImageRef.current && !formRef.current.imageFile) {
         const unselected = aiImageOptionsRef.current.filter(u => u !== selectedAiImageRef.current);
         try {
           await applyAiImageMutation.mutateAsync({ selectedUrl: selectedAiImageRef.current, unselectedUrls: unselected });
@@ -313,7 +302,12 @@ export default function MenuItemEditModal({
     onError: (err) => {
       console.error(err);
       const serverMsg = err?.response?.data?.message || err?.response?.data;
-      setError(serverMsg || "Failed to update menu item");
+      if (err?.response?.data?.error === "MISSING_ESTIMATED_COST") {
+        setEditTab("pricing");
+        setError("MISSING_COST");
+      } else {
+        setError(typeof serverMsg === "string" ? serverMsg : "Failed to update menu item");
+      }
     },
   });
 
@@ -326,7 +320,7 @@ export default function MenuItemEditModal({
       return;
     }
     if (v) {
-      setEditTab(v === "Valid price is required" ? "pricing" : "details");
+      setEditTab(v === "Valid price is required" || v === "Valid estimated cost is required" ? "pricing" : "details");
       setError(v);
       return;
     }
@@ -728,7 +722,7 @@ export default function MenuItemEditModal({
             type="submit"
             form="edit-menu-form"
             className="flex-1"
-            disabled={updateMutation.isPending}
+            disabled={updateMutation.isPending || generateAiOptionsMutation.isPending}
           >
             {updateMutation.isPending ? "Saving..." : "Save Changes"}
           </Button>
