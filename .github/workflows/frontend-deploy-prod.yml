@@ -70,6 +70,8 @@ on:
       - "frontend/src/routes/admin/control-center/invoice-management.jsx"
       - "frontend/src/routes/admin/(menu)/menu.jsx"
       - "frontend/src/components/MenuItemEditModal.jsx"
+      - "frontend/src/lib/menuEditPayload.js"
+      - "frontend/src/lib/menuEditPayload.test.js"
       - "frontend/src/components/admin/AdminMenuItem.jsx"
       - ".github/workflows/frontend-deploy-prod.yml"
   workflow_dispatch:
@@ -126,7 +128,7 @@ jobs:
 
       - name: Test location map helpers
         working-directory: frontend
-        run: node --test src/lib/passwordRecovery.test.js src/lib/roles.test.js src/lib/locationMap.test.js src/lib/partnerBranding.test.js src/lib/partnerReports.test.js src/lib/partnerExecutive.test.js src/lib/partnerMobileNavigation.test.js src/lib/partnerFinance.test.js src/lib/partnerNotifications.test.js src/lib/partnerShellLogoStructure.test.js src/lib/portalLoginErrors.test.js src/lib/authRegistrationFlow.test.js src/lib/progressiveOnboarding.test.js src/lib/accessSelection.test.js src/lib/broBites.test.js
+        run: node --test src/lib/passwordRecovery.test.js src/lib/roles.test.js src/lib/locationMap.test.js src/lib/partnerBranding.test.js src/lib/partnerReports.test.js src/lib/partnerExecutive.test.js src/lib/partnerMobileNavigation.test.js src/lib/partnerFinance.test.js src/lib/partnerNotifications.test.js src/lib/partnerShellLogoStructure.test.js src/lib/portalLoginErrors.test.js src/lib/authRegistrationFlow.test.js src/lib/progressiveOnboarding.test.js src/lib/accessSelection.test.js src/lib/broBites.test.js src/lib/menuEditPayload.test.js
 
       - name: Build Vite app
         working-directory: frontend

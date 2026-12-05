@@ -476,15 +476,23 @@ public class MenuController {
                     String inventoryModeStr = mreq.getParameter("inventoryMode");
                     String vendorIdStr = mreq.getParameter("vendorId");
                     String fulfillmentTypeStr = mreq.getParameter("fulfillmentType");
+                    String availableStr = mreq.getParameter("available");
+                    boolean costProvided = mreq.getParameterMap().containsKey("estimatedCost");
+                    BigDecimal nextCost = parseMenuUpdateCost(mreq.getParameter("estimatedCost"), costProvided, existing.getEstimatedCost());
+                    BigDecimal nextPrice = parseMenuUpdatePrice(priceStr);
+                    Boolean nextAvailable = availableStr == null ? null : Boolean.parseBoolean(availableStr);
+                    if (Boolean.TRUE.equals(nextAvailable) && nextCost == null) return missingEstimatedCost();
+
+                    // Store the file before applying any database mutations.
+                    MultipartFile file = mreq.getFile("image");
+                    String uploadedUrl = file != null && !file.isEmpty() ? storeUploadedFile(file) : null;
+                    if (costProvided) existing.setEstimatedCost(nextCost);
+                    if (nextAvailable != null) existing.setAvailable(nextAvailable);
 
                     if (name != null) existing.setName(name);
-                    if (priceStr != null && !priceStr.isBlank()) {
-                        try {
-                            java.math.BigDecimal newPrice = new java.math.BigDecimal(priceStr);
-                            repo.save(existing); // ensure item is persisted before price update
-                            pricingService.setSellingPrice(new com.broandbro.qrapp.dto.pricing.PriceSetRequest(
-                                    existing.getId(), newPrice, null, "Price updated via admin"));
-                        } catch (Exception ex) { /* ignore */ }
+                    if (nextPrice != null) {
+                        pricingService.setSellingPrice(new com.broandbro.qrapp.dto.pricing.PriceSetRequest(
+                                existing.getId(), nextPrice, null, "Price updated via admin"));
                     }
 
                     if (categoryIdStr != null && !categoryIdStr.isBlank()) {
@@ -514,16 +522,7 @@ public class MenuController {
                     if (isVegStr != null) existing.setIsVeg(Boolean.parseBoolean(isVegStr));
                     applyVendorFields(existing, vendorIdStr, fulfillmentTypeStr);
 
-                    org.springframework.web.multipart.MultipartFile file = mreq.getFile("image");
-                    if (file != null && !file.isEmpty()) {
-                        try {
-                            String url = storeUploadedFile(file);
-                            existing.setImageUrl(url);
-                        } catch (IOException ioe) {
-                            log.error("Failed to store multipart file", ioe);
-                            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to store image");
-                        }
-                    }
+                    if (uploadedUrl != null) existing.setImageUrl(uploadedUrl);
 
                     MenuItem saved = repo.save(existing);
                     return ResponseEntity.ok(saved);
@@ -538,6 +537,13 @@ public class MenuController {
                 com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
                 java.util.Map<String, Object> payload = mapper.readValue(request.getInputStream(), new com.fasterxml.jackson.core.type.TypeReference<>(){});
 
+                boolean costProvided = payload.containsKey("estimatedCost");
+                BigDecimal nextCost = parseMenuUpdateCost(payload.get("estimatedCost"), costProvided, existing.getEstimatedCost());
+                BigDecimal nextPrice = parseMenuUpdatePrice(payload.get("price"));
+                Boolean nextAvailable = payload.containsKey("available")
+                        ? Boolean.parseBoolean(String.valueOf(payload.get("available"))) : null;
+                if (Boolean.TRUE.equals(nextAvailable) && nextCost == null) return missingEstimatedCost();
+
                 // ── Payload audit log ──────────────────────────────────────────────────────
                 log.info("[MenuUpdate] PUT /menu/{} — received payload keys: {}", id, payload.keySet());
                 log.info("[MenuUpdate] Payload imageUrl value: '{}' (present={}, null={})",
@@ -547,13 +553,9 @@ public class MenuController {
                 // ──────────────────────────────────────────────────────────────────────────
                 // reuse defensive update logic
                 if (payload.containsKey("name")) existing.setName((String) payload.getOrDefault("name", existing.getName()));
-                if (payload.containsKey("price")) {
-                    Object p = payload.get("price");
-                    try {
-                        double pd = p instanceof Number ? ((Number)p).doubleValue() : Double.parseDouble(String.valueOf(p));
-                        pricingService.setSellingPrice(new com.broandbro.qrapp.dto.pricing.PriceSetRequest(
-                                existing.getId(), java.math.BigDecimal.valueOf(pd), null, "Price updated via admin JSON"));
-                    } catch (Exception ex) { /* ignore invalid price */ }
+                if (nextPrice != null) {
+                    pricingService.setSellingPrice(new com.broandbro.qrapp.dto.pricing.PriceSetRequest(
+                            existing.getId(), nextPrice, null, "Price updated via admin JSON"));
                 }
                 if (payload.containsKey("categoryId")) {
                     Object c = payload.get("categoryId");
@@ -606,22 +608,8 @@ public class MenuController {
                     applyVendorFields(existing, payload.containsKey("vendorId") && vendorId == null ? "null" : (vendorId == null ? null : String.valueOf(vendorId)),
                             payload.get("fulfillmentType") == null ? null : String.valueOf(payload.get("fulfillmentType")));
                 }
-                if (payload.containsKey("available")) {
-                    Object a = payload.get("available");
-                    boolean av = a instanceof Boolean ? (Boolean)a : Boolean.parseBoolean(String.valueOf(a));
-                    existing.setAvailable(av);
-                }
-
-                if (payload.containsKey("estimatedCost")) {
-                    Object ec = payload.get("estimatedCost");
-                    if (ec == null) {
-                        existing.setEstimatedCost(null);
-                    } else {
-                        try {
-                            existing.setEstimatedCost(new java.math.BigDecimal(String.valueOf(ec)));
-                        } catch (Exception ex) { /* ignore invalid format */ }
-                    }
-                }
+                if (nextAvailable != null) existing.setAvailable(nextAvailable);
+                if (costProvided) existing.setEstimatedCost(nextCost);
                 if (payload.containsKey("imageUrl") && payload.get("imageUrl") != null) {
                     String newUrl = ((String) payload.get("imageUrl")).trim();
                     String oldUrl = existing.getImageUrl();
@@ -638,21 +626,6 @@ public class MenuController {
                 } else {
                     log.debug("[MenuUpdate] imageUrl not in payload or null for menuItemId={} — keeping existing '{}'", id, existing.getImageUrl());
                 }
-
-                // ── Profitability gate: cannot activate without an estimated cost ─────────
-                if (payload.containsKey("available")) {
-                    Object av = payload.get("available");
-                    boolean activating = av instanceof Boolean ? (Boolean) av : Boolean.parseBoolean(String.valueOf(av));
-                    if (activating && existing.getEstimatedCost() == null) {
-                        return ResponseEntity.unprocessableEntity().body(Map.of(
-                                "error", "MISSING_ESTIMATED_COST",
-                                "message", "Estimated cost is required to activate this menu item. " +
-                                           "Set an estimated cost (₹) and try again.",
-                                "field", "estimatedCost"
-                        ));
-                    }
-                }
-                // ─────────────────────────────────────────────────────────────────────────
 
                 MenuItem saved = repo.save(existing);
                 return ResponseEntity.ok(saved);
@@ -675,10 +648,42 @@ public class MenuController {
                 return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to store image");
             }
 
+        } catch (InvalidMenuUpdateValue ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", "INVALID_MENU_VALUE", "message", ex.getMessage()));
         } catch (IOException ex) {
             log.error("Failed to process update request", ex);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to process request");
         }
+    }
+
+    private static final class InvalidMenuUpdateValue extends IllegalArgumentException {
+        InvalidMenuUpdateValue(String message) { super(message); }
+    }
+
+    private static BigDecimal parseMenuUpdateCost(Object raw, boolean provided, BigDecimal current) {
+        if (!provided) return current;
+        if (raw == null || raw.toString().isBlank()) return null;
+        return parseNonNegativeAmount(raw, "Estimated cost");
+    }
+
+    private static BigDecimal parseMenuUpdatePrice(Object raw) {
+        if (raw == null || raw.toString().isBlank()) return null;
+        return parseNonNegativeAmount(raw, "Price");
+    }
+
+    private static BigDecimal parseNonNegativeAmount(Object raw, String field) {
+        try {
+            BigDecimal amount = new BigDecimal(raw.toString().trim());
+            if (amount.signum() >= 0) return amount;
+        } catch (NumberFormatException ignored) { }
+        throw new InvalidMenuUpdateValue(field + " must be a valid non-negative amount.");
+    }
+
+    private static ResponseEntity<?> missingEstimatedCost() {
+        return ResponseEntity.unprocessableEntity().body(Map.of(
+                "error", "MISSING_ESTIMATED_COST",
+                "message", "Estimated cost is required to activate this menu item. Set an estimated cost (₹) and try again.",
+                "field", "estimatedCost"));
     }
 
     private void applyVendorFields(MenuItem item, String vendorIdValue, String fulfillmentTypeValue) {
