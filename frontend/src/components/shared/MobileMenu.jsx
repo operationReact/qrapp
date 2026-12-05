@@ -18,6 +18,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useScrollVisibility } from "@/hooks/useScrollVisibility";
 import {
   CompassIcon,
+  HouseIcon,
   ConfettiIcon,
   CubeIcon,
   LockKeyIcon,
@@ -165,7 +166,7 @@ function UserUnauthorizedDrawerContent() {
   );
 }
 
-export default function MobileMenu() {
+export default function MobileMenu({ storefront = false } = {}) {
   const location = useLocation();
   const isMobile = useIsMobile();
   const { user, socialIdentity } = useAuth();
@@ -185,14 +186,15 @@ export default function MobileMenu() {
       className={cn(
         "fixed inset-x-0 bottom-0 z-40 mx-auto flex min-h-[60px] w-full max-w-md isolate items-end justify-between border-x border-t border-border bg-card px-2 pb-[calc(0.3rem+var(--app-safe-bottom))] pt-1 shadow-[0_8px_28px_rgba(0,0,0,0.05)] transition-transform duration-300 ease-out will-change-transform md:min-h-0 md:py-3",
         visible ? "translate-y-0" : "translate-y-full",
+        storefront && "bb-store-bottom-nav",
       )}
     >
-      {items.slice(0, -2).map((item) => {
+      {(storefront ? [{...items[0], icon:HouseIcon}, items[1], {key:"orders",label:"Orders",icon:CubeIcon,path:"/orders"}] : items.slice(0, -2)).map((item) => {
         const isActive = location.pathname === item.path;
         return (
           <Link
             key={item.key}
-            to={item.path}
+            to={item.key==="orders" && !user?.token && !socialIdentity ? "/login" : item.path}
             className={cn(navItemClass, isActive && "after:scale-y-100")}
             aria-label={item.label}
             aria-current={isActive ? "page" : undefined}
@@ -219,7 +221,7 @@ export default function MobileMenu() {
             closeDrawer();
           }
         }}
-        className={cn(navItemClass, location.pathname === "/cart" && "after:scale-y-100")}
+        className={cn(navItemClass, storefront && "bb-store-nav-cart", location.pathname === "/cart" && "after:scale-y-100")}
         aria-label="Cart"
         aria-current={location.pathname === "/cart" ? "page" : undefined}
       >
@@ -230,7 +232,7 @@ export default function MobileMenu() {
           />
           {cart.length > 0 && (
             <span className="absolute will-change-transform origin-center -right-1 -top-1 align-middle h-4 min-w-[1rem] animate-in-scaled rounded-full grid place-items-center text-center text-[11px] font-semibold bg-primary text-secondary">
-              {cart.length}
+              {storefront ? cart.reduce((sum,item)=>sum+(Number(item.quantity)||0),0) : cart.length}
             </span>
           )}
         </span>
