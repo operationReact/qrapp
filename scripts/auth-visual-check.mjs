@@ -138,8 +138,11 @@ try {
       if (process.env.EXPECT_NEW_AUTH === "1") {
         await page.evaluate(() => localStorage.setItem("user",JSON.stringify({id:500,role:"CUSTOMER",token:"visual-fixture-token",name:"Visual Customer"})));
         await page.reload();
-        await page.getByRole("heading",{name:"Complete your profile"}).waitFor();
+        await page.getByRole("heading",{name:"Choose your workplace",exact:true}).waitFor();
+        await page.getByRole("status").filter({hasText:"WhatsApp number verified"}).waitFor();
+        await page.locator("#required-location option[value=\"1\"]").waitFor({state:"attached"});
         await page.locator("#required-location").selectOption("1");
+        await page.locator("#required-company option[value=\"10\"]").waitFor({state:"attached"});
         await page.locator("#required-company").selectOption("10");
         await capture("required-workplace-profile");
         await page.locator("#required-location").selectOption("2");
