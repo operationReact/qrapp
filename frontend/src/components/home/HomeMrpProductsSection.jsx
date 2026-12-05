@@ -234,7 +234,7 @@ export default function HomeMrpProductsSection({ locationId }) {
       <div className="relative overflow-hidden rounded-[20px] border border-[#f4cfc3] bg-[radial-gradient(circle_at_90%_0%,rgba(255,224,211,0.8),transparent_34%),linear-gradient(120deg,#fffaf6_0%,#ffebe2_100%)] px-2.5 py-2 shadow-[0_14px_36px_rgba(143,70,42,0.08)] sm:rounded-[28px] sm:px-6 sm:py-6 lg:rounded-[32px] lg:px-8 lg:py-7">
         <div aria-hidden="true" className="pointer-events-none absolute -right-14 -top-20 size-52 rounded-full border-[18px] border-white/35" />
         <div aria-hidden="true" className="pointer-events-none absolute bottom-[-72px] left-[28%] size-40 rounded-full bg-[#ffd7c8]/35 blur-2xl" />
-        <div className="relative flex min-h-[86px] items-center justify-between gap-2 sm:min-h-[168px] lg:min-h-[190px]">
+        <div className="home-snacks-intro relative flex min-h-[68px] items-center justify-between gap-2 sm:min-h-[128px] lg:min-h-[150px]">
           <div className="relative z-10 max-w-[620px] lg:max-w-[390px]">
             <p className="font-sans text-[11px] font-extrabold uppercase tracking-[0.18em] sm:text-xs" style={{ color: "#d91d34" }}>
               EVERYDAY FAVOURITES
@@ -247,6 +247,8 @@ export default function HomeMrpProductsSection({ locationId }) {
             </p>
           </div>
 
+          <div className="home-snacks-action">
+          {categories.find(category => category.image)?.image && <img className="home-snacks-thumb" src={categories.find(category => category.image).image} alt="" loading="lazy" onError={event => { event.currentTarget.hidden = true; }} />}
           <Link
             to="/essentials"
             className="relative z-10 inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 font-sans text-[11px] font-bold shadow-[0_8px_18px_rgba(239,35,60,0.2)] transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ef233c] focus-visible:ring-offset-2 sm:gap-2 sm:px-6 sm:py-3.5 sm:text-base"
@@ -254,10 +256,11 @@ export default function HomeMrpProductsSection({ locationId }) {
           >
             Shop Now
           </Link>
+          </div>
         </div>
 
-        <Carousel
-          opts={{ align: "start", loop: true }}
+        {categories.length > 0 && <Carousel
+          opts={{ align: "start", loop: categories.length > 1 }}
           plugins={autoplay ? [autoplay] : undefined}
           className="hmp-carousel relative mt-2 sm:mt-6 lg:mt-4"
         >
@@ -317,7 +320,7 @@ export default function HomeMrpProductsSection({ locationId }) {
             ))}
           </CarouselContent>
           <CarouselStatus count={categories.length} />
-        </Carousel>
+        </Carousel>}
       </div>
     </section>
   );
