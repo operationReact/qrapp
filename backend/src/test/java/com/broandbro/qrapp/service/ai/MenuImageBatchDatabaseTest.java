@@ -34,7 +34,7 @@ class MenuImageBatchDatabaseTest {
   db.execute("CREATE TABLE locations(id BIGINT PRIMARY KEY)");
   db.execute("CREATE TABLE category(id BIGINT PRIMARY KEY,name TEXT)");
   db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY,location_id BIGINT,category_id BIGINT,name TEXT,description TEXT,is_veg BOOLEAN,is_deleted BOOLEAN DEFAULT FALSE,product_id BIGINT,product_type TEXT DEFAULT 'PREPARED_FOOD',image_url TEXT,image_generation_status TEXT,ai_generated_image BOOLEAN,image_generation_error TEXT,image_prompt TEXT,image_prompt_hash TEXT,image_generation_requested_at TIMESTAMPTZ,image_generation_completed_at TIMESTAMPTZ,updated_at TIMESTAMPTZ)");
-  new ResourceDatabasePopulator(new ClassPathResource("db/migration/V172__menu_image_batch_queue.sql"),new ClassPathResource("db/migration/V173__image_spend_ledger.sql")).execute(ds);
+  new ResourceDatabasePopulator(new ClassPathResource("db/migration/V172__menu_image_batch_queue.sql"),new ClassPathResource("db/migration/V173__image_spend_ledger.sql"),new ClassPathResource("db/migration/V174__image_batch_single_probe.sql")).execute(ds);
   db.execute("INSERT INTO locations VALUES (1),(2)");
   db.execute("INSERT INTO menu_item(id,location_id,name,is_veg) VALUES (1,1,'Dosa',true),(2,1,'Idli',true),(3,2,'Juice',true),(4,1,'Existing photo',true),(5,1,'Packaged',true)");
   db.execute("UPDATE menu_item SET image_url='original' WHERE id=4");
@@ -70,6 +70,15 @@ class MenuImageBatchDatabaseTest {
   assertThat(db.queryForObject("SELECT state FROM menu_image_batch WHERE id=?",String.class,batch)).isEqualTo("PAUSED");
   assertThat(db.queryForObject("SELECT count(*) FROM menu_image_batch WHERE state='PAUSED'",Integer.class)).isEqualTo(2);
   worker.control(1,batch,"cancel");assertThat(state(1)).isEqualTo("CANCELLED");assertThat(state(2)).isEqualTo("CANCELLED");
+ }
+ @Test void diagnosticAttemptsOnlyOneImageAndLeavesQueuePaused(){
+  long batch=id(worker.start(1,100));worker.control(1,batch,"pause");
+  when(ai.generateImageFromPrompt(anyString(),anyString())).thenThrow(new ImageProviderThrottleException("OpenAI HTTP 403 · denied",60,true,false));
+  worker.control(1,batch,"probe");worker.workOne();releaseGate();worker.workOne();
+  verify(ai,times(1)).generateImageFromPrompt(anyString(),anyString());
+  assertThat(state(1)).isEqualTo("WAITING");assertThat(state(2)).isEqualTo("PENDING");
+  assertThat(db.queryForObject("SELECT state FROM menu_image_batch WHERE id=?",String.class,batch)).isEqualTo("PAUSED");
+  assertThat(db.queryForObject("SELECT reason FROM menu_image_batch WHERE id=?",String.class,batch)).contains("HTTP 403");
  }
  @Test void interruptedAttemptIsNotAutomaticallyReplayed(){
   worker.start(1,100);db.execute("UPDATE menu_image_batch_item SET state='RUNNING',started_at=now()-interval '16 minutes' WHERE menu_item_id=1");
