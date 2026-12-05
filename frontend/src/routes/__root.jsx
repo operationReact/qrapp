@@ -17,14 +17,17 @@ import PropTypes from "prop-types";
 import SiteFooter from "../components/shared/SiteFooter";
 import { HeadContent } from "@tanstack/react-router";
 import { useAuth } from "../context/AuthContext";
-import { LocationProvider } from "../context/LocationContext";
+import { LocationProvider, useLocation as useActiveLocation } from "../context/LocationContext";
 import { restoredWorkspaceRedirect } from "@/lib/roles";
 
 function SafeAreaWrapper({ children }) {
   const { cart } = useCart();
+  const { pathname } = useLocation();
+  const { activeLocationId } = useActiveLocation();
+  const needsCartClearance = cart?.length > 0 && (pathname === "/search" || (pathname === "/" && activeLocationId));
   const style =
-    cart && cart.length > 0
-      ? { paddingBottom: "calc(var(--app-mobile-menu-height) + 86px + env(safe-area-inset-bottom))" }
+    needsCartClearance
+      ? { paddingBottom: "calc(86px + env(safe-area-inset-bottom))" }
       : undefined;
   return <div className="flex min-h-screen w-full min-w-0 flex-col" style={style}>{children}</div>;
 }
