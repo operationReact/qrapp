@@ -1,8 +1,9 @@
 import React from "react";
+import { CameraIcon } from "@phosphor-icons/react";
 import { MemoryCard } from "./MemoryCard";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export function MemoryGrid({ submissions, isLoading, onSelectSubmission }) {
+export function MemoryGrid({ submissions, isLoading, onSelectSubmission, filtered, onClear, onAdd }) {
   if (isLoading) {
     return (
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
@@ -15,12 +16,11 @@ export function MemoryGrid({ submissions, isLoading, onSelectSubmission }) {
 
   if (!submissions || submissions.length === 0) {
     return (
-      <div className="col-span-full rounded-2xl border border-dashed border-[var(--cc-border)] p-8 md:p-12 text-center">
-        <div className="text-4xl mb-3">📸</div>
-        <p className="font-semibold text-[var(--cc-text)] mb-1">No memories yet</p>
-        <p className="text-sm text-[var(--cc-secondary-text)]">
-          Memories will appear here as customers and admins share their Bro & Bro moments.
-        </p>
+      <div className="col-span-full rounded-xl border border-dashed border-[var(--cc-border)] p-5 text-center">
+        <CameraIcon className="mx-auto mb-2 size-7 text-muted-foreground"/>
+        <p className="font-semibold text-[var(--cc-text)] mb-1">{filtered?"No matching memories":"No memories yet"}</p>
+        <p className="text-xs text-muted-foreground">{filtered?"Try a different search or clear the filters.":"Add a photo to celebrate your Bro & Bro moments."}</p>
+        <button type="button" onClick={filtered?onClear:onAdd} className="hoh-primary mt-3 rounded-lg px-4 py-2 text-xs font-semibold text-white">{filtered?"Clear filters":"Add memory"}</button>
       </div>
     );
   }
