@@ -28,10 +28,10 @@ test("customer action remains primary with brand red accents",()=>{
  assert.match(premiumCss,/\.bb-access-premium \.bb-access-business \{[^}]*grid-template-columns: repeat\(2,minmax\(0,1fr\)\)/);
 });
 
-test("Did you know is secondary to customer and business login, with source credits intact",()=>{
+test("Bro Bites is secondary to customer and business login, with source credits intact",()=>{
  const discovery=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
  assert.ok(view.indexOf("bb-access-business-row")<view.indexOf('<BroBites variant="login"'));
- assert.match(discovery,/<h2>Did you know\?<\/h2>/);
+ assert.match(discovery,/<h2>Bro Bites<\/h2>/);
  assert.match(discovery,/variant === "login"/);
  assert.match(discovery,/Sources & credits/);
  for(const action of ["choosePortal", "Customer Login", "Partner Login", "Vendor Login"]) assert.ok(view.includes(action));
@@ -45,9 +45,10 @@ test("chooser opens directly with login actions, without redundant welcome sloga
 
 test("login discovery renders only the current story with natural-height, full-width fact",()=>{
  const discovery=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
- const loginStory=discovery.slice(discovery.indexOf('<div className="bb-dyk-story"'),discovery.indexOf(') : (',discovery.indexOf('<div className="bb-dyk-story"')));
- assert.match(loginStory,/\{story\.fact\}/);
- assert.match(loginStory,/\{story\.title\}/);
+ const loginStory=discovery.slice(discovery.indexOf('<div className="bb-dyk-story bb-discovery-story"'),discovery.indexOf(') : (',discovery.indexOf('<div className="bb-dyk-story bb-discovery-story"')));
+ assert.match(loginStory,/revealed && <p[^>]*>\{story\.fact\}/);
+ assert.match(loginStory,/LOGIN_QUESTIONS\[story.id\] \|\| story.title/);
+ assert.match(loginStory,/Reveal the answer/);
  assert.doesNotMatch(loginStory,/BRO_BITES\.map|measure/);
  assert.match(discovery,/BRO_BITES\.map/);
  for(const action of ["Pause food stories","Previous food story","Next food story","Sources & credits"]) assert.ok(discovery.includes(action),action);

@@ -326,3 +326,43 @@
  .bb-access-premium.bb-access-discovery .bb-access-brand {justify-content:flex-start;}
  .bb-access-premium.bb-access-discovery .bb-bites--login {padding:20px;}
 }
+
+/* Optional editorial discovery: access stays anchored, discovery has its own identity. */
+.bb-access-page.bb-access-premium.bb-access-discovery {align-items:flex-start;}
+.bb-access-premium.bb-access-discovery .bb-access-shell {margin:0 auto;align-items:start;gap:20px;}
+.bb-access-premium.bb-access-discovery .bb-access-brand {justify-content:flex-start;}
+.bb-access-premium.bb-access-discovery .bb-bites--login {
+ margin-top:16px;padding:22px 0 0;border:0;border-top:1px solid #e8ded5;
+ border-radius:0;background:transparent;box-shadow:none;
+}
+.bb-bites--login .bb-did-you-know-heading {justify-content:space-between;align-items:center;margin-bottom:13px;}
+.bb-bites--login .bb-did-you-know-heading h2 {font:400 27px/1.1 "DM Serif Display",Georgia,serif;letter-spacing:-.03em;color:#443324;}
+.bb-bites--login .bb-did-you-know-heading p {font-size:12px;line-height:1.4;margin-top:5px;}
+.bb-discovery-count {font-size:11px;letter-spacing:.07em;color:#71645d;font-variant-numeric:tabular-nums;}
+.bb-bites.bb-bites--login .bb-bites-scene {background:#2a2923;border-radius:15px;overflow:hidden;}
+.bb-bites.bb-bites--login .bb-bites-preview {background:transparent;}
+.bb-dyk-story.bb-discovery-story {display:grid;gap:0;}
+.bb-bites.bb-bites--login .bb-discovery-story .bb-bites-photo {height:clamp(132px,40vw,210px);border-radius:0;}
+.bb-discovery-copy {display:grid;gap:10px;padding:15px 16px 16px;}
+.bb-bites.bb-bites--login .bb-discovery-story .bb-bites-kicker {color:#e8be86;font-size:10px;letter-spacing:.09em;}
+.bb-bites.bb-bites--login .bb-discovery-story .bb-bites-display {color:#fff8eb;font:400 clamp(22px,6vw,30px)/1.17 "DM Serif Display",Georgia,serif;letter-spacing:-.02em;}
+.bb-bites.bb-bites--login .bb-discovery-story .bb-bites-inline-fact {color:#f3e7d6;font-size:13px;line-height:1.55;}
+.bb-discovery-reveal {display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;margin-top:2px;padding:9px 12px;border-radius:8px;background:#f4e7d1;color:#3b3023;font-size:13px!important;font-weight:700!important;}
+.bb-discovery-reveal[aria-expanded=true] {background:transparent;color:#f4e7d1;border:1px solid #8b7e68;}
+.bb-bites.bb-bites--login .bb-bites-nav {margin:0 16px;border-color:#ffffff25;justify-content:space-between;color:#fff8eb;}
+.bb-bites.bb-bites--login .bb-bites-nav button {color:#fff8eb;}
+.bb-bites.bb-bites--login .bb-bites-nav .bb-bites-count {color:#e8dbc7;font-size:11px;}
+.bb-bites.bb-bites--login .bb-bites-meta {justify-content:flex-end;}
+@media(max-width:350px) {
+ .bb-access-premium.bb-access-discovery .bb-access-shell {gap:13px;}
+ .bb-access-premium.bb-access-discovery .bb-bites--login {margin-top:12px;padding-top:17px;}
+ .bb-discovery-copy {padding:13px;}
+ .bb-bites.bb-bites--login .bb-discovery-story .bb-bites-photo {height:120px;}
+}
+@media(min-width:900px) {
+ .bb-access-page.bb-access-premium.bb-access-discovery {align-items:flex-start;}
+ .bb-access-premium.bb-access-discovery .bb-access-shell {grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:28px 48px;}
+ .bb-access-premium.bb-access-discovery .bb-bites--login {margin:0;padding:0 0 0 30px;border-top:0;border-left:1px solid #e8ded5;}
+ .bb-bites.bb-bites--login .bb-discovery-story .bb-bites-photo {height:clamp(180px,25vh,250px);}
+ .bb-bites.bb-bites--login .bb-discovery-story .bb-bites-display {font-size:30px;}
+}
