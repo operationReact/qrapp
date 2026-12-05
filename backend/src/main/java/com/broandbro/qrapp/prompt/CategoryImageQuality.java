@@ -36,6 +36,17 @@ public final class CategoryImageQuality {
         throw new OpenAiImageGenerationException("Generated category image was rejected: " + problem + ". Please regenerate.");
     }
 
+    /** One paid generation only. Reject unusable or overly dark output, let admin explicitly retry. */
+    public static byte[] requireAcceptable(byte[] bytes, boolean category) {
+        detectContentType(bytes);
+        String problem = findProblem(bytes);
+        // Natural neutral foods (milk, rice, cream) can legitimately have low saturation.
+        if ("image is washed out or grey".equals(problem)) problem = null;
+        if (!category && ("image is too dark".equals(problem) || "image is dominated by dark areas".equals(problem))) problem = null;
+        if (problem != null) throw new OpenAiImageGenerationException("Generated image rejected: " + problem + ". Regenerate if needed.");
+        return bytes;
+    }
+
     /** Returns the detected content type, or throws if the bytes are not a usable image. */
     public static String detectContentType(byte[] bytes) {
         if (bytes != null && bytes.length > 8) {

@@ -72,11 +72,8 @@ public class CategoryImageGenerationService {
 
         try {
             // Generate image bytes
-            byte[] imageBytes = imageGenerationService.generateFoodImage(
-                    category.getName(),
-                    null, // categoryName not applicable (category IS the context)
-                    null  // veg/non-veg not applicable
-            );
+            byte[] imageBytes = CategoryImageQuality.requireAcceptable(
+                    imageGenerationService.generateImageFromPrompt(prompt, CategoryImagePromptBuilder.CATEGORY_IMAGE_SIZE), true);
 
             log.info("[CategoryImgGen] AI image received ({} KB). Uploading to storage...", imageBytes.length / 1024);
 

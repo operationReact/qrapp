@@ -34,11 +34,14 @@ public class CategoryImagePromptBuilder {
     private static final Map<String, String> CUES = new LinkedHashMap<>();
 
     static {
-        CUES.put("biryani", "a heaped plate of fragrant biryani with vibrant saffron-orange and white rice grains, visible fresh green coriander and mint, golden fried onions and a boiled-egg or meat piece, rich natural colours");
+        CUES.put("biryani", "a heaped plate of fragrant biryani with vibrant saffron-orange and white rice grains, visible fresh green coriander and mint, golden fried onions and only ingredients specified for the category, rich natural colours");
         CUES.put("coffee", "a clearly recognisable ceramic cup of warm brown coffee with creamy foam and latte art on a bright neutral background, a few coffee beans beside it");
         CUES.put("hot milk", "a glass or cup of warm creamy milk with subtle gentle steam, bright warm cream-and-honey toned background");
+        CUES.put("milk shake", "a recognisable chilled creamy milkshake in a clear glass, natural flavour colour");
+        CUES.put("milkshake", "a recognisable chilled creamy milkshake in a clear glass, natural flavour colour");
         CUES.put("milk", "a glass of fresh creamy milk with a soft glow, bright warm cream-toned background");
         CUES.put("tea", "a clear glass cup of fresh herbal tea in fresh green and golden tones with lemon slice and mint leaves, bright clean presentation");
+        CUES.put("healthy bowl", "a fresh appetising bowl with representative fruit or sprouts, matching the category");
         CUES.put("health", "fresh green and herbal tones with lemon, mint and herbs, bright clean wellness presentation");
         CUES.put("juice", "a tall glass of vividly coloured fresh juice with ice and a fruit slice, juicy fruits beside it");
         CUES.put("shake", "a thick colourful milkshake in a tall glass with whipped cream and toppings");
@@ -46,6 +49,10 @@ public class CategoryImagePromptBuilder {
         CUES.put("burger", "a juicy stacked burger with a glossy sesame bun, fresh green lettuce, red tomato and melted yellow cheese");
         CUES.put("pizza", "a whole pizza with bubbling melted cheese, red tomato sauce, green basil and colourful toppings");
         CUES.put("pasta", "a bowl of pasta in a vivid red or creamy sauce with fresh basil and parmesan");
+        CUES.put("maggi", "a bowl of recognisable cooked Maggi-style noodles with realistic textures");
+        CUES.put("lunch", "an authentic Indian cafe meal with components specified by the category");
+        CUES.put("biscuit", "a recognisable biscuit or cookie with crisp texture, without invented branding");
+        CUES.put("packaged drink", "a representative sealed drink container, no invented branding or label text");
         CUES.put("noodle", "a bowl of glossy stir-fried noodles with colourful vegetables and spring onion");
         CUES.put("chinese", "a bowl of glossy stir-fried noodles with colourful vegetables and spring onion");
         CUES.put("dosa", "a golden crispy dosa with small bowls of white coconut chutney, red chutney and orange sambar");
@@ -60,7 +67,7 @@ public class CategoryImagePromptBuilder {
         CUES.put("cake", "a slice of cake with glossy frosting and fresh berries");
         CUES.put("snack", "a crunchy golden assorted snack with a bright green chutney dip");
         CUES.put("starter", "golden crispy starters with a bright chutney dip and lemon wedge");
-        CUES.put("breakfast", "a bright appetising breakfast plate with golden toast, egg and fresh fruit");
+        CUES.put("breakfast", "a bright appetising breakfast plate with representative breakfast foods from the category description");
         CUES.put("curry", "a bowl of rich orange-red curry with a cream swirl and fresh green coriander");
         CUES.put("north indian", "a bowl of rich orange-red curry with a cream swirl and fresh green coriander, with golden naan");
         CUES.put("rice", "a bowl of fluffy rice with colourful vegetables and fresh herbs");
@@ -96,9 +103,10 @@ public class CategoryImagePromptBuilder {
         p.append("Bright high-key lighting, soft diffused daylight, soft gentle shadows, and a clean light background ");
         p.append("(white, cream or a soft pastel). ");
         p.append("Strong separation between the food and the background while the whole image stays bright and colourful. ");
-        p.append("Simple composition that is instantly recognisable at 56-72px: a single hero dish, centred, ");
+        p.append("Simple composition that is instantly recognisable at 56-72px: one representative hero subject or clearly defined combo, centred, ");
         p.append("filling about 65-80% of the square frame, fully inside the frame with no cropping of the main subject, ");
         p.append("shot from a slightly elevated three-quarter angle, minimal props. ");
+        p.append("Do not invent specific ingredients, dietary attributes or sides; respect the category description. ");
         p.append("Clean premium food-commerce aesthetic for a modern Indian food delivery application. ");
 
         if (creativeDirection != null && !creativeDirection.isBlank()) {

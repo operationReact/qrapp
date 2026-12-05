@@ -48,7 +48,7 @@ public class OpenAiImageService implements ImageGenerationService {
     @Override
     @Retryable(
             retryFor = {OpenAiImageGenerationException.class},
-            maxAttemptsExpression = "#{@openAiProperties.maxRetries}",
+            maxAttempts = 1,
             backoff = @Backoff(delay = 2000, multiplier = 2.0, maxDelay = 30000)
     )
     public byte[] generateFoodImage(String menuItemName, String categoryName, Boolean isVeg,
@@ -61,7 +61,7 @@ public class OpenAiImageService implements ImageGenerationService {
     @Override
     @Retryable(
             retryFor = {OpenAiImageGenerationException.class},
-            maxAttemptsExpression = "#{@openAiProperties.maxRetries}",
+            maxAttempts = 1,
             backoff = @Backoff(delay = 2000, multiplier = 2.0, maxDelay = 30000)
     )
     public byte[] generateImageFromPrompt(String prompt, String size) {
@@ -74,7 +74,7 @@ public class OpenAiImageService implements ImageGenerationService {
     @Override
     @Retryable(
             retryFor = {OpenAiImageGenerationException.class},
-            maxAttemptsExpression = "#{@openAiProperties.maxRetries}",
+            maxAttempts = 1,
             backoff = @Backoff(delay = 2000, multiplier = 2.0, maxDelay = 30000)
     )
     public byte[] generateImageFromPromptAndReference(String prompt, byte[] referenceBytes,
@@ -182,7 +182,7 @@ public class OpenAiImageService implements ImageGenerationService {
             throw e;
         } catch (WebClientResponseException e) {
             if (e.getStatusCode() == HttpStatus.TOO_MANY_REQUESTS) {
-                log.warn("[OpenAI] Rate limit hit for '{}'. Will retry.", subject);
+                log.warn("[OpenAI] Rate limit hit for '{}'. Explicit retry required.", subject);
                 throw new OpenAiImageGenerationException("OpenAI rate limit exceeded", e);
             }
             log.error("[OpenAI] HTTP error for '{}': {}", subject, e.getMessage());
