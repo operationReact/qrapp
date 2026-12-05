@@ -64,15 +64,30 @@ export default function BroBites({ variant="login" }) {
   return <section ref={root} className={"bb-bites bb-bites--"+variant} aria-label={variant === "login" ? "Did you know? Food stories" : "Bro Bites food discovery"}
     onPointerEnter={e=>{if(e.pointerType==="mouse")setHover(true);}} onPointerLeave={()=>setHover(false)}
     onFocusCapture={()=>setFocused(true)} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocused(false);}}>
-    {variant === "login" && <header className="bb-did-you-know-heading"><span className="bb-dyk-icon"><BookOpen size={19} aria-hidden="true"/></span><div><h2>Did you know?</h2><p>A little food history with every visit.</p></div></header>}
+    {variant === "login" && <header className="bb-did-you-know-heading"><span className="bb-dyk-icon"><BookOpen size={19} aria-hidden="true"/></span><h2>Did you know?</h2></header>}
     <div className="bb-bites-scene" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchCancel={()=>{touch.current=null;setTouching(false);}}>
       <article className="bb-bites-preview" aria-live="off" data-story-id={story.id} data-reading-ms={duration}>
-        <StoryPhoto key={story.id} story={story} eager={variant==="login"}/>
-        <div className="bb-bites-scene-shade" aria-hidden="true"/>
-        <div className="bb-bites-inline-copy">
-          {BRO_BITES.map(s=><StoryCopy key={"measure-"+s.id} story={s} measure/>)}
-          <StoryCopy key={story.id} story={story}/>
-        </div>
+        {variant === "login" ? (
+          <div className="bb-dyk-story" key={story.id}>
+            <div className="bb-dyk-story-top">
+              <StoryPhoto story={story} eager />
+              <div className="bb-dyk-story-heading">
+                <p className="bb-bites-kicker">{story.category}</p>
+                <h3 className="bb-bites-display">{story.title}</h3>
+              </div>
+            </div>
+            <p className="bb-bites-inline-fact">{story.fact}</p>
+          </div>
+        ) : (
+          <>
+            <StoryPhoto key={story.id} story={story}/>
+            <div className="bb-bites-scene-shade" aria-hidden="true"/>
+            <div className="bb-bites-inline-copy">
+              {BRO_BITES.map(s=><StoryCopy key={"measure-"+s.id} story={s} measure/>)}
+              <StoryCopy key={story.id} story={story}/>
+            </div>
+          </>
+        )}
       </article>
       <div className="bb-bites-nav">
         <button type="button" aria-label={playing?"Pause food stories":"Play food stories"} onClick={()=>setPlaying(v=>!v)}>{playing?<Pause size={17}/>:<Play size={17}/>}</button>
@@ -82,7 +97,7 @@ export default function BroBites({ variant="login" }) {
         <button type="button" aria-label="Next food story" onClick={()=>move(1)}><ChevronRight size={20}/></button>
       </div>
     </div>
-    <div className="bb-bites-meta"><span>{variant === "login" ? "Food stories" : "India, one bite at a time"}</span><details className="bb-bites-credits" open={credits} onToggle={e=>setCredits(e.currentTarget.open)}>
+    <div className="bb-bites-meta">{variant !== "login" && <span>India, one bite at a time</span>}<details className="bb-bites-credits" open={credits} onToggle={e=>setCredits(e.currentTarget.open)}>
       <summary><Info size={13} aria-hidden="true"/> Sources & credits</summary>
       <div className="bb-bites-credits-body">
         <span>Photo: <a href={story.photoPage} target="_blank" rel="noreferrer">{story.photoAuthor}</a> · <a href={story.licenseUrl} target="_blank" rel="noreferrer">{story.license}</a> · cropped display.</span>
