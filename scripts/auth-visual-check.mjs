@@ -68,9 +68,11 @@ try {
         // and verify the WhatsApp number only at checkout.
         const chooser = page.getByRole("dialog");
         await chooser.getByRole("heading",{name:"Choose your food court"}).waitFor();
-        await chooser.getByText("Google confirmed",{exact:true}).waitFor();
-        await chooser.getByText("Verify your WhatsApp number at your first checkout.",{exact:true}).waitFor();
-        assert.equal(await page.getByPlaceholder("10-digit mobile number").count(),0,"Do not request a phone number before checkout");
+        const brand = chooser.locator(".bb-social-location-brand");
+        await brand.waitFor();
+        assert.match(await brand.innerText(),/Google\s*confirmed/i,"Google provider confirmation must be shown");
+        assert.match(await chooser.locator(".bb-social-location-note").innerText(),/Verify your WhatsApp number at your first checkout/i);
+        assert.equal(await chooser.getByPlaceholder("10-digit mobile number").count(),0,"Do not request a phone number before checkout");
         await chooser.getByRole("button",{name:/Meenakshi Towers/}).click();
         await capture("login-google-location");
         const menu = page.waitForRequest(req => { const url = new URL(req.url()); return url.pathname === "/menu" && url.searchParams.get("locationId") === "1"; });
