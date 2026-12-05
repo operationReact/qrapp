@@ -12,7 +12,6 @@ import { useLocation } from "@tanstack/react-router";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import ImmersiveHomeHero from "@/components/home/ImmersiveHomeHero";
 import HomeCampaignRails from "@/components/home/HomeCampaignRails";
-import HallOfHappinessSection from "@/components/HallOfHappinessSection";
 import HomeMrpProductsSection from "@/components/home/HomeMrpProductsSection";
 import LocationLandingPage from "@/components/home/LocationLandingPage";
 import GuestOrderNotice from "@/components/home/GuestOrderNotice";
@@ -309,7 +308,6 @@ function MenuPage() {
           ))}
         </div>
       </main>
-      <HallOfHappinessSection />
     </div>
   );
 }
