@@ -11,6 +11,7 @@
   .customer-home-compact .category-strip .category-tile.is-active { box-shadow:0 0 0 2px #fff,0 0 0 3px var(--primary); }
   .customer-home-compact .category-strip__item > span:last-child { font-size:11px; }
   .customer-home-compact .home-snacks-intro h2 { font-size:21px; }
+  .customer-home-compact [data-testid="hall-of-happiness-section"] { padding-bottom:16px; }
 }
 @media (min-width:768px) {
   .customer-home-compact .home-snacks-thumb { width:100px; height:70px; }
@@ -19,7 +20,7 @@
 /* Keep location/search controls and campaign actions clear of each other. */
 .customer-home-compact .customer-home-hero { height:clamp(300px,82vw,360px); min-height:0; }
 @media (max-width:1023px) {
-  .customer-home-compact .customer-home-hero .campaign-content { top:auto; bottom:24px; translate:none; transform:none; padding-inline:16px; }
+  .customer-home-compact .customer-home-hero .campaign-content { top:auto; bottom:32px; translate:none; transform:none; padding-inline:16px; }
   .customer-home-compact .customer-home-hero .campaign-title { font-size:clamp(22px,6.2vw,28px); line-height:1.08; max-width:92%; }
   .customer-home-compact .customer-home-hero .campaign-subtitle { font-size:12px; line-height:1.35; max-width:90%; }
   .customer-home-compact .customer-home-hero .campaign-badge { margin-bottom:5px; font-size:10px; }
