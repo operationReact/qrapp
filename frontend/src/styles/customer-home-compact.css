@@ -28,3 +28,17 @@
 @media (min-width:768px) {
   .customer-home-compact .home-snacks-thumb { width:100px; height:70px; }
 }
+
+/* Keep location/search controls and campaign actions clear of each other. */
+.customer-home-compact .customer-home-hero { height:clamp(300px,82vw,360px); min-height:0; }
+@media (max-width:1023px) {
+  .customer-home-compact .customer-home-hero .campaign-content { top:auto; bottom:24px; translate:none; transform:none; padding-inline:16px; }
+  .customer-home-compact .customer-home-hero .campaign-title { font-size:clamp(22px,6.2vw,28px); line-height:1.08; max-width:92%; }
+  .customer-home-compact .customer-home-hero .campaign-subtitle { font-size:12px; line-height:1.35; max-width:90%; }
+  .customer-home-compact .customer-home-hero .campaign-badge { margin-bottom:5px; font-size:10px; }
+  .customer-home-compact .customer-home-hero .campaign-cta { margin-top:8px; min-height:40px; }
+}
+@media (min-width:1024px) { .customer-home-compact .customer-home-hero { height:320px; } }
+@media (min-width:1280px) { .customer-home-compact .customer-home-hero { height:340px; } }
+@media (min-width:1536px) { .customer-home-compact .customer-home-hero { height:360px; } }
+@media (prefers-reduced-motion:reduce) { .customer-home-compact .customer-home-hero * { animation-duration:0.01ms !important; transition-duration:0.01ms !important; } }
