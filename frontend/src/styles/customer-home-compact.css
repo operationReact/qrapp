@@ -10,7 +10,6 @@
   .customer-home-compact .category-strip .category-strip__item { width:64px; min-width:64px; }
   .customer-home-compact .category-strip .category-tile.is-active { box-shadow:0 0 0 2px #fff,0 0 0 3px var(--primary); }
   .customer-home-compact .category-strip__item > span:last-child { font-size:11px; }
-  .customer-home-compact [data-testid="hall-of-happiness-section"] { padding-bottom:16px; }
   .customer-home-compact .home-snacks-intro h2 { font-size:21px; }
 }
 @media (min-width:768px) {
