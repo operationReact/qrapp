@@ -176,25 +176,28 @@ export const Route = createFileRoute("/(auth)/login")({
               <span className="bb-access-brand-divider" aria-hidden="true" />
               <span><strong>Bro &amp; Bro</strong><small>Food court</small></span>
             </header>
-            <BroBites variant="login" />
             <section className="bb-access-actions" aria-label="Choose account type">
-              <h1 className="bb-access-actions-heading">Ready for a good meal?</h1>
-              <p className="bb-access-intro">Sign in to your food court.</p>
+              <div className="bb-welcome-copy">
+                <p className="bb-welcome-kicker">YOUR FOOD COURT</p>
+                <h1 className="bb-access-actions-heading">Good food.<br/>Good mood.</h1>
+                <p className="bb-access-intro">Your next favourite meal is just a tap away.</p>
+              </div>
               <button type="button" onClick={() => choosePortal("customer")} className="bb-access-customer">
-                <UtensilsCrossed size={23} strokeWidth={1.8} aria-hidden="true" className="bb-access-primary-icon"/>
+                <span className="bb-welcome-customer-icon"><UtensilsCrossed size={24} strokeWidth={1.8} aria-hidden="true" className="bb-access-primary-icon"/></span>
                 <span className="bb-access-customer-copy"><strong>Customer Login</strong><small>Explore menus and order</small></span>
                 <span className="bb-access-arrow"><ArrowRight size={21} aria-hidden="true"/></span>
               </button>
               <h2 className="bb-access-section-title">Business access</h2>
               <div className="bb-access-business">
-                {businessOptions.map(({ portal, title, Icon }) => (
+                {businessOptions.map(({ portal, title, description, Icon }) => (
                   <button key={portal} type="button" onClick={() => choosePortal(portal)} className="bb-access-business-row">
-                    <Icon size={19} strokeWidth={1.7} aria-hidden="true" className="bb-access-business-inline-icon"/>
-                    <span className="bb-access-business-copy"><strong>{title}</strong></span><ArrowUpRight size={15} aria-hidden="true" className="bb-access-business-arrow"/>
+                    <span className="bb-welcome-business-icon"><Icon size={19} strokeWidth={1.7} aria-hidden="true" className="bb-access-business-inline-icon"/></span>
+                    <span className="bb-access-business-copy"><strong>{title}</strong><small>{description}</small></span><ArrowUpRight size={15} aria-hidden="true" className="bb-access-business-arrow"/>
                   </button>
                 ))}
               </div>
             </section>
+            <BroBites variant="login" />
           </div>
         </main>
       );
