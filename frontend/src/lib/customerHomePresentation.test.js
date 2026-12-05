@@ -8,9 +8,9 @@ test("memory captions suppress only editorial placeholders",()=>{
  assert.equal(meaningfulMemoryText(" Family celebration "),"Family celebration");
  assert.equal(meaningfulMemoryText("Client name announcement"),"Client name announcement");
 });
-test("homepage puts menu before memories and uses the same rail regardless of category size",()=>{
+test("homepage removes memories and uses the same rail regardless of category size",()=>{
  const route=read("../routes/index.jsx");
- assert.ok(route.indexOf("<HallOfHappinessSection />")>route.indexOf("</main>"));
+ assert.doesNotMatch(route,/HallOfHappinessSection/);
  assert.doesNotMatch(route,/customer-menu-single|customer-home-pair|customer-menu-tablet|customer-menu-desktop|compact horizontal/);
  assert.equal((route.match(/className="customer-menu-rail"/g)||[]).length,1);
  assert.match(route,/className="customer-menu-slide"/);
