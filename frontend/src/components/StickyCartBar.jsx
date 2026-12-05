@@ -60,9 +60,13 @@ export default function StickyCartBar() {
 
   return (
     <div
+      data-testid="sticky-cart-bar"
+      aria-hidden={!visible}
+      inert={!visible}
+      style={visible ? undefined : { transform: "translateY(calc(100% + var(--app-mobile-menu-height) + env(safe-area-inset-bottom) + 1rem))" }}
       className={cn(
         "fixed inset-x-0 bottom-[calc(var(--app-mobile-menu-height)+env(safe-area-inset-bottom)+0.5rem)] z-[45] pointer-events-auto px-2 transition-transform duration-300 ease-out will-change-transform lg:bottom-2.5 lg:px-2.5",
-        visible ? "translate-y-0" : "translate-y-[150%]",
+        visible ? "translate-y-0" : "pointer-events-none",
       )}
     >
       {/* BYOC compact nudge strip — shown above the bar when progress exists */}
@@ -71,7 +75,7 @@ export default function StickyCartBar() {
           <ComboProgressBanner campaign={primaryByoc} compact />
         </div>
       )}
-      <div className="mx-auto max-w-md rounded-xl border border-border bg-card/95 backdrop-blur-sm shadow-lg md:rounded-2xl lg:max-w-1/2 lg:rounded-xl lg:border-b pb-[calc(env(safe-area-inset-bottom)*0.5)]">
+      <div className="mx-auto max-w-md rounded-xl border border-border bg-card/95 backdrop-blur-sm shadow-lg md:rounded-2xl lg:max-w-1/2 lg:rounded-xl lg:border-b ">
         <div className="w-full px-3 md:px-4">
           <div className="flex min-h-11 items-center py-1 md:min-h-14 md:py-1.5 lg:min-h-[68px] lg:py-2">
             <div className="flex w-full items-center justify-between gap-3">
@@ -93,7 +97,7 @@ export default function StickyCartBar() {
               </div>
 
               <Button
-                className="h-8 rounded-full px-3 text-[12px] font-semibold touch-manipulation md:h-10 md:px-4 md:text-sm"
+                className="min-h-10 rounded-full px-3 text-[12px] font-semibold touch-manipulation md:h-10 md:px-4 md:text-sm"
                 onClick={handleViewCart}
                 aria-label="View cart"
               >
