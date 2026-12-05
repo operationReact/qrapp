@@ -6,9 +6,9 @@ const out=process.env.SCREENSHOT_DIR;
 assert(out);
 await mkdir(out,{recursive:true});
 const location={id:1,name:"Meenakshi Towers",active:true,selectedByUser:true};
-const categories=[{id:1,name:"Biscuits"},{id:2,name:"Packaged Drinks"},{id:3,name:"Breakfast Specials"},{id:4,name:"Lunch Meals"}];
-const names=[["Oreo Vanilla Creme 120g"],["Coca-Cola Can 300ml","Lemon Soda"],["Healthy Oat Meal","Oats Banana Smoothie","Peanut Butter Toast","Puri"],["Combo Meal","Chapathi Combo","Mini Thali","Full Meals"]];
-const menu=categories.flatMap((category,i)=>names[i].map((name,j)=>({id:i*10+j+1,name,category,price:40+j*10,available:true,isVeg:true,locationId:1})));
+const categories=[{id:1,name:"Biscuits"},{id:2,name:"Packaged Drinks"},{id:3,name:"Breakfast Specials"},{id:4,name:"Lunch Meals"},{id:5,name:"Evening Snacks"},{id:6,name:"Snacks"}];
+const names=[["Oreo Vanilla Creme 120g"],["Coca-Cola Can 300ml","Lemon Soda"],["Healthy Oat Meal","Oats Banana Smoothie","Peanut Butter Toast","Puri"],["Combo Meal","Chapathi Combo","Mini Thali","Full Meals"],["Palak Pakoda","Mirchi Bajji","Paanipuri"],Array.from({length:14},(_,i)=>i===0?"Protein Bhara Kebab with a particularly long product name (4pcs)":"Snack "+(i+1))];
+const menu=categories.flatMap((category,i)=>names[i].map((name,j)=>({id:i*10+j+1,name,category,price:40+j*10,available:true,isVeg:true,locationId:1,...(i>=2&&j<3?{imageUrl:origin+"/layout-fixture-"+["large","tall","broken"][j]+".svg"}:{})})));
 const browser=await chromium.launch({headless:true});
 try {
  for(const width of [320,390,412]) {
@@ -22,6 +22,12 @@ try {
     const data=path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"Build Your Own Combo",subtitle:"Mix and match your favorites.",badge:"Everyday favorites",ctaLabel:"Start Building",targetType:"COMBO",targetId:"byoc",imageUrl:origin+"/bro-logo.png"}],discovery:[],promotions:[]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:[{id:1,sourceType:"ADMIN_CURATED",caption:"Caption",eventLabel:"Client Nane",imageUrl:origin+"/bro-logo.png"}]}:[];
     return route.fulfill({json:data,headers});
    });
+   await context.route("**/layout-fixture-*.svg", route=>{
+    const url=route.request().url();
+    if(url.endsWith("broken.svg"))return route.fulfill({status:404,body:""});
+    const tall=url.endsWith("tall.svg");
+    return route.fulfill({contentType:"image/svg+xml",body:`<svg xmlns="http://www.w3.org/2000/svg" width="${tall?700:4000}" height="${tall?4000:2400}"><rect width="100%" height="100%" fill="#deb887"/></svg>`});
+   });
    const page=await context.newPage();
    await page.goto(origin+"/");
    const home=page.locator(".customer-home-compact");
@@ -32,6 +38,37 @@ try {
    const pair=home.locator("section[id='Packaged%20Drinks'] .customer-home-pair");
    await pair.waitFor();
    assert.equal(await pair.locator("article").count(),2);
+   for (const category of ["Breakfast Specials","Lunch Meals","Evening Snacks","Snacks"]) {
+    const rail=home.locator("section[id='"+encodeURIComponent(category)+"'] .customer-menu-rail");
+    await rail.waitFor();
+    await rail.scrollIntoViewIfNeeded();
+    const cards=rail.locator("article");
+    assert.equal(await cards.count(),names[categories.findIndex(c=>c.name===category)].length);
+    await cards.first().locator("img").evaluate(img=>img.decode());
+    await cards.nth(1).locator("img").evaluate(img=>img.decode());
+    const geometry=await rail.evaluate(el=>({
+      width:el.clientWidth, scrollWidth:el.scrollWidth,
+      cards:[...el.querySelectorAll("article")].map(card=>{
+        const c=card.getBoundingClientRect(), m=card.querySelector(":scope > button").getBoundingClientRect();
+        const action=card.querySelector("button[aria-label='Add to cart']").getBoundingClientRect();
+        const img=card.querySelector("img");
+        return {w:c.width,h:c.height,mw:m.width,mh:m.height,inside:action.left>=c.left-1&&action.right<=c.right+1&&action.bottom<=c.bottom+1&&action.top>=c.top,photo:img?{w:img.getBoundingClientRect().width,h:img.getBoundingClientRect().height,natural:img.naturalWidth}:null};
+      })
+    }));
+    assert(geometry.scrollWidth>geometry.width,category+" must remain horizontally scrollable");
+    const first=geometry.cards[0];
+    assert(first.photo?.natural>=4000,"large image fixture must actually load");
+    for(const card of geometry.cards){
+      assert(card.w>=110&&card.w<=156&&card.h<=196&&card.h>=194,category+" bounded card: "+JSON.stringify(card));
+      assert(Math.abs(card.w-first.w)<1&&Math.abs(card.h-first.h)<1,category+" uniform dimensions");
+      assert(card.mh<=84&&card.mw<=card.w&&card.inside,category+" thumbnail and Add button contained");
+      if(card.photo)assert(card.photo.w<=card.mw+1&&card.photo.h<=card.mh+1,category+" photo contained");
+    }
+    await rail.evaluate(el=>el.scrollLeft=el.scrollWidth);
+    await rail.evaluate(el=>el.scrollLeft=0);
+    await page.screenshot({path:out+"/"+width+"-"+category.replaceAll(" ","-")+".png",animations:"disabled"});
+   }
+   await page.evaluate(()=>window.scrollTo(0,0));
    const hero=home.locator(".customer-home-hero:visible");
    const cta=hero.getByRole("button",{name:"Start Building"});
    await cta.waitFor();
