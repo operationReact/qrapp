@@ -33,7 +33,10 @@ test("social account UI avoids login loops, and homepage has no confirmation ban
  assert.match(read("../components/shared/MobileMenu.jsx"),/socialIdentity \? \(/);
  assert.match(read("../components/shared/Navbar.jsx"),/!user && !socialIdentity/);
  assert.match(read("../routes/profile.jsx"),/if \(socialIdentity\) return/);
- assert.match(read("../routes/index.jsx"),/!user\?\.token && !socialIdentity/);
+ assert.doesNotMatch(read("../routes/index.jsx"),/<GuestOrderNotice/);
+ const header=read("../components/home/CustomerStorefrontHeader.jsx");
+ assert.match(header,/user \|\| socialIdentity \? "\/profile" : "\/login"/);
+ assert.match(header,/user \|\| socialIdentity \? "Open account" : "Sign in"/);
  assert.match(read("../components/home/GuestOrderNotice.jsx"),/if \(social\) return null/);
  assert.match(read("../components/home/SocialLocationDialog.jsx"),/confirmSocialLocation\(\)/);
  assert.match(read("../components/home/SocialLocationDialog.jsx"),/navigator\.geolocation\.getCurrentPosition/);

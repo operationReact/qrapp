@@ -178,10 +178,13 @@ function MenuPage() {
   const availableForDiscovery = filtered.filter(item =>
     ![false, "false", 0, "0"].includes(item.available) &&
     item.stockStatus !== "OUT_OF_STOCK" && item.tag?.name !== "PreOrderOnly");
+  const isSnack = item => /snack|sandwich|beverage|drink|juice|coffee|tea|biscuit|bakery|cake/i.test(getCategoryName(item));
+  const discoveryPool = [...availableForDiscovery.filter(item=>!isSnack(item)), ...availableForDiscovery.filter(isSnack)];
+  const snackItems = availableForDiscovery.filter(isSnack).slice(0,3);
   const featuredItems = [];
   const featuredIds = new Set();
   const featuredCategories = new Set();
-  for (const item of availableForDiscovery) {
+  for (const item of discoveryPool) {
     const key = getCategoryName(item);
     if (featuredCategories.has(key)) continue;
     featuredCategories.add(key);
@@ -189,7 +192,7 @@ function MenuPage() {
     featuredItems.push(item);
     if (featuredItems.length === 8) break;
   }
-  for (const item of availableForDiscovery) {
+  for (const item of discoveryPool) {
     if (featuredItems.length === 8) break;
     if (!featuredIds.has(String(item.id))) {
       featuredIds.add(String(item.id));
@@ -232,17 +235,25 @@ function MenuPage() {
         </section>
         {!searchQuery.trim() && featuredItems.length > 0 && <section className="bb-store-featured" aria-labelledby="bb-featured-heading">
           <div className="bb-store-section-heading">
-            <h2 id="bb-featured-heading">Today's menu</h2>
+            <h2 id="bb-featured-heading">Today's Specials</h2>
             <Link to="/" hash="All" className="bb-store-view-all">View All <CaretRightIcon size={14} weight="bold"/></Link>
           </div>
-          <div className="customer-menu-rail" role="region" aria-label="Today's menu products" tabIndex={0}>
+          <div className="customer-menu-rail" role="region" aria-label="Today's specials products" tabIndex={0}>
             {featuredItems.map(item=><div key={item.id} className="customer-menu-slide"><MenuItemCard item={item} compact /></div>)}
           </div>
         </section>}
 
-        <div className="bb-store-snacks"><HomeMrpProductsSection locationId={activeLocationId} /></div>
-        <div className="bb-store-promotions"><HomeCampaignRails locationId={activeLocationId} /></div>
+        <div className="bb-store-snacks">
+          {!searchQuery.trim() && snackItems.length > 0 && <section className="bb-store-desktop-snacks" aria-labelledby="bb-snack-menu-heading">
+            <div className="bb-store-section-heading"><h2 id="bb-snack-menu-heading">Snacks &amp; More</h2><Link to="/essentials" className="bb-store-view-all">View All <CaretRightIcon size={14}/></Link></div>
+            <div className="customer-menu-rail" role="region" aria-label="Snack menu products" tabIndex={0}>
+              {snackItems.map(item=><div key={item.id} className="customer-menu-slide"><MenuItemCard item={item} compact /></div>)}
+            </div>
+          </section>}
+          <HomeMrpProductsSection locationId={activeLocationId} />
+        </div>
         <aside className="bb-store-community"><HallOfHappinessSection /></aside>
+        <div className="bb-store-promotions"><HomeCampaignRails locationId={activeLocationId} /></div>
       <main className="bb-store-menu" id="All">
         <div className="bb-menu-stack">
           <h2 className="bb-menu-heading">{searchQuery.trim() ? "Search results" : "Explore the full menu"}</h2>
