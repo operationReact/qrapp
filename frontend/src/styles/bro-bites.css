@@ -208,8 +208,6 @@
 .bb-access-premium.bb-access-discovery .bb-access-brand img { width:50px;height:46px;object-fit:contain; }
 .bb-access-premium.bb-access-discovery .bb-access-brand strong { color:var(--bb-welcome-ink); }
 .bb-access-premium.bb-access-discovery .bb-access-actions { grid-column:1;grid-row:2; display:flex; flex-direction:column;gap:12px; min-width:0; }
-.bb-welcome-copy { padding:2px 0 3px; }
-.bb-welcome-kicker { color:#a62a34; font-size:10px;font-weight:750; letter-spacing:.13em; margin:0 0 7px; }
 .bb-access-premium.bb-access-discovery .bb-access-actions-heading { font-family:inherit; font-weight:800; font-size:clamp(32px,9vw,43px); line-height:1.03; letter-spacing:-.045em; color:var(--bb-welcome-ink); margin:0; }
 .bb-access-premium.bb-access-discovery .bb-access-intro { margin:8px 0 0;color:#6c625d;font-size:13px;line-height:1.45; }
 .bb-access-premium.bb-access-discovery .bb-access-customer { min-height:78px; gap:12px; border:1px solid #cb182a; border-radius:17px; background:linear-gradient(120deg,#e51d31,#c9162c); box-shadow:0 6px 16px #b5162625; padding:13px; }
@@ -248,3 +246,8 @@
 .bb-access-discovery button:focus-visible { outline:2px solid #b91529;outline-offset:3px; }
 @media(max-width:350px) { .bb-access-page.bb-access-premium.bb-access-discovery{padding-inline:13px}.bb-access-premium.bb-access-discovery .bb-access-shell{gap:12px}.bb-bites.bb-bites--login .bb-bites-preview{grid-template-columns:64px minmax(0,1fr);gap:8px}.bb-bites.bb-bites--login .bb-bites-photo{height:80px}.bb-access-premium.bb-access-discovery .bb-access-customer-copy strong{font-size:16px} }
 @media(min-width:900px) { .bb-access-page.bb-access-premium.bb-access-discovery{padding:clamp(32px,6vw,72px)}.bb-access-premium.bb-access-discovery .bb-access-shell{max-width:940px;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:26px 40px;align-items:center}.bb-access-premium.bb-access-discovery .bb-bites--login{grid-column:2;grid-row:2;padding:16px}.bb-bites.bb-bites--login .bb-bites-preview{grid-template-columns:110px minmax(0,1fr)}.bb-bites.bb-bites--login .bb-bites-photo{height:132px}.bb-bites.bb-bites--login .bb-bites-inline-fact{font-size:13px}.bb-access-premium.bb-access-discovery .bb-access-actions-heading{font-size:48px} }
+
+/* Keep the chooser compact: brand, account actions, then food discovery. */
+.bb-access-premium.bb-access-discovery .bb-access-brand { padding:0 0 2px; }
+.bb-access-premium.bb-access-discovery .bb-access-shell { gap:14px; }
+@media(min-width:900px) { .bb-access-premium.bb-access-discovery .bb-access-shell { gap:22px 40px; } }

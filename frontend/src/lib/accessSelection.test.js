@@ -36,3 +36,9 @@ test("Did you know is secondary to customer and business login, with source cred
  assert.match(discovery,/Sources & credits/);
  for(const action of ["choosePortal", "Customer Login", "Partner Login", "Vendor Login"]) assert.ok(view.includes(action));
 });
+
+test("chooser opens directly with login actions, without redundant welcome slogans",()=>{
+ assert.doesNotMatch(view,/YOUR FOOD COURT|Good food\.|Good mood\.|Your next favourite meal|bb-welcome-copy/);
+ assert.match(view,/<h1 className="sr-only">Choose account type<\/h1>/);
+ assert.ok(view.indexOf('bb-access-brand')<view.indexOf('bb-access-customer'));
+});
