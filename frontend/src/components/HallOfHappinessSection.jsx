@@ -36,15 +36,20 @@ function SourceBadge({ sourceType }) {
   );
 }
 
-function HappinessCard({ photo, dominant }) {
+function meaningfulText(value) {
+  const text = typeof value === "string" ? value.trim() : "";
+  return /^(caption|description|client na[me]{1,2}e?|client name|event name|test|placeholder)$/i.test(text) ? "" : text;
+}
+
+function HappinessCard({ photo }) {
   const [failed, setFailed] = useState(false);
-  const title = photo.caption || photo.description || photo.eventLabel || photo.eventType || "A Bro & Bro celebration";
+  const title = [photo.caption, photo.description, photo.eventLabel, photo.eventType].map(meaningfulText).find(Boolean) || "A Bro & Bro celebration";
   const eventDate = formatEventDate(photo.eventDateTime);
-  const context = photo.eventLabel || photo.eventType;
+  const context = meaningfulText(photo.eventLabel) || meaningfulText(photo.eventType);
 
   return (
-    <article className="group relative overflow-hidden rounded-[28px] bg-neutral-900 shadow-[0_18px_40px_-24px_rgba(120,53,15,0.55)]">
-      <div className={`relative w-full overflow-hidden ${dominant ? "aspect-[4/5] sm:aspect-[16/11]" : "aspect-[4/5] sm:aspect-[16/11]"}`}>
+    <article className="group relative overflow-hidden rounded-[18px] bg-neutral-900 shadow-[0_18px_40px_-24px_rgba(120,53,15,0.55)]">
+      <div className="relative w-full overflow-hidden aspect-[16/10] sm:aspect-[16/11]">
         {failed ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 bg-muted p-4 text-center text-muted-foreground">
             <HeartIcon size={28} weight="duotone" className="text-rose-400" />
@@ -64,11 +69,11 @@ function HappinessCard({ photo, dominant }) {
           <>
             <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
             {photo.sourceType && (
-              <div className="absolute left-4 top-4">
+              <div className="absolute left-2 top-2">
                 <SourceBadge sourceType={photo.sourceType} />
               </div>
             )}
-            <div className="absolute inset-x-0 bottom-0 px-5 pb-5 pt-10 text-white">
+            <div className="absolute inset-x-0 bottom-0 px-3 pb-3 pt-6 text-white">
               <p className="text-base font-semibold leading-snug drop-shadow-sm sm:text-lg">{title}</p>
               <div className="mt-1 flex items-center gap-2 text-[11px] text-white/75">
                 {context && <span>{context}</span>}
@@ -166,7 +171,7 @@ export default function HallOfHappinessSection() {
       )}
       {query.isLoading && (
         <div className="flex gap-3 overflow-hidden">
-          <Skeleton className="aspect-[4/5] w-[82%] shrink-0 rounded-[28px] sm:aspect-[16/11]" />
+          <Skeleton className="aspect-[16/10] w-[82%] shrink-0 rounded-[18px] sm:aspect-[16/11]" />
         </div>
       )}
       {!query.isLoading && photos.length > 0 && (
@@ -175,12 +180,12 @@ export default function HallOfHappinessSection() {
           plugins={photos.length > 1 ? [autoplay] : []}
         >
           <CarouselContent className="no-scrollbar hall-carousel-content overflow-visible px-0">
-            {photos.map((photo, index) => (
+            {photos.map((photo) => (
               <CarouselItem
                 key={photo.id}
-                className="basis-[86%] pl-3 sm:basis-[62%] md:basis-[48%] lg:basis-[38%]"
+                className="basis-[82%] pl-3 sm:basis-[48%] md:basis-[38%] lg:basis-[30%]"
               >
-                <HappinessCard photo={photo} dominant={index === 0} />
+                <HappinessCard photo={photo} />
               </CarouselItem>
             ))}
           </CarouselContent>
