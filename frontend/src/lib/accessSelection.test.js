@@ -42,3 +42,13 @@ test("chooser opens directly with login actions, without redundant welcome sloga
  assert.match(view,/<h1 className="sr-only">Choose account type<\/h1>/);
  assert.ok(view.indexOf('bb-access-brand')<view.indexOf('bb-access-customer'));
 });
+
+test("login discovery renders only the current story with natural-height, full-width fact",()=>{
+ const discovery=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
+ const loginStory=discovery.slice(discovery.indexOf('<div className="bb-dyk-story"'),discovery.indexOf(') : (',discovery.indexOf('<div className="bb-dyk-story"')));
+ assert.match(loginStory,/\{story\.fact\}/);
+ assert.match(loginStory,/\{story\.title\}/);
+ assert.doesNotMatch(loginStory,/BRO_BITES\.map|measure/);
+ assert.match(discovery,/BRO_BITES\.map/);
+ for(const action of ["Pause food stories","Previous food story","Next food story","Sources & credits"]) assert.ok(discovery.includes(action),action);
+});
