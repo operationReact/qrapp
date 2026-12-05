@@ -50,9 +50,9 @@ public class MenuImageBatchService {
     public static BigDecimal estimateUnit(String model,String quality,String size) {
         return "gpt-image-2".equals(model)&&"low".equals(quality)&&"1024x1024".equals(size)?new BigDecimal("0.006"):null;
     }
-    private record Task(long id,long batchId,long itemId,long locationId,int attempts,String model,String quality,String size){}
+    private record Task(long id,long batchId,long itemId,long locationId,int attempts,String model,String quality,String size,boolean diagnostic){}
     public Map<String,Object> status(long locationId) {
-        List<Map<String,Object>> jobs=jdbc.queryForList("SELECT id,state,reason,model,quality,image_size,created_at,updated_at FROM menu_image_batch WHERE location_id=? ORDER BY CASE WHEN state IN ('RUNNING','PAUSED') THEN 0 ELSE 1 END,id DESC LIMIT 1",locationId);
+        List<Map<String,Object>> jobs=jdbc.queryForList("SELECT id,state,reason,model,quality,image_size,created_at,updated_at,diagnostic_requested FROM menu_image_batch WHERE location_id=? ORDER BY CASE WHEN state IN ('RUNNING','PAUSED') THEN 0 ELSE 1 END,id DESC LIMIT 1",locationId);
         Map<String,Object> result=new LinkedHashMap<>();
         int eligible=jdbc.queryForObject("SELECT count(*) FROM menu_item m WHERE "+ELIGIBLE,Integer.class,locationId);
         int excluded=jdbc.queryForObject("SELECT count(*) FROM menu_item m WHERE m.location_id=? AND m.is_deleted=false AND (m.image_url IS NULL OR btrim(m.image_url)='') AND (m.product_id IS NOT NULL OR m.product_type<>'PREPARED_FOOD')",Integer.class,locationId);
@@ -99,11 +99,15 @@ public class MenuImageBatchService {
             if(states.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Batch not found");
             String state=states.get(0);
             if("pause".equals(action)&&"RUNNING".equals(state)) jdbc.update("UPDATE menu_image_batch SET state='PAUSED',reason='Paused by administrator',updated_at=now() WHERE id=?",id);
-            else if("resume".equals(action)&&"PAUSED".equals(state)) jdbc.update("UPDATE menu_image_batch SET state='RUNNING',reason=NULL,updated_at=now() WHERE id=?",id);
+            else if("resume".equals(action)&&"PAUSED".equals(state)) jdbc.update("UPDATE menu_image_batch SET state='RUNNING',reason=NULL,diagnostic_requested=false,updated_at=now() WHERE id=?",id);
+            else if("probe".equals(action)&&"PAUSED".equals(state)){
+                if(jdbc.queryForObject("SELECT count(*) FROM menu_image_batch_item WHERE batch_id=? AND state='RUNNING'",Integer.class,id)>0)throw new ResponseStatusException(HttpStatus.CONFLICT,"An image request is already in progress");
+                jdbc.update("UPDATE menu_image_batch SET diagnostic_requested=true,reason='One diagnostic image requested; remaining queue stays paused',updated_at=now() WHERE id=?",id);
+            }
             else if("cancel".equals(action)&&List.of("RUNNING","PAUSED").contains(state)){
-                jdbc.update("UPDATE menu_image_batch SET state='CANCELLED',reason='Cancelled by administrator; in-flight image may finish',updated_at=now() WHERE id=?",id);
+                jdbc.update("UPDATE menu_image_batch SET state='CANCELLED',diagnostic_requested=false,reason='Cancelled by administrator; in-flight image may finish',updated_at=now() WHERE id=?",id);
                 jdbc.update("UPDATE menu_image_batch_item SET state='CANCELLED',message='Cancelled before generation',updated_at=now() WHERE batch_id=? AND state IN ('PENDING','WAITING')",id);
-            } else if(!List.of("pause","resume","cancel").contains(action))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Unsupported batch action");
+            } else if(!List.of("pause","resume","cancel","probe").contains(action))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Unsupported batch action");
         });
         return status(locationId);
     }
@@ -121,10 +125,11 @@ public class MenuImageBatchService {
             finishJobs();
             if(jdbc.queryForObject("SELECT count(*) FROM menu_image_batch_item WHERE state='RUNNING'",Integer.class)>0)return null;
             if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT next_request_at<=now() FROM menu_image_batch_gate WHERE id=1",Boolean.class)))return null;
-            List<Task> rows=jdbc.query("SELECT i.id,i.batch_id,i.menu_item_id,b.location_id,i.attempts,b.model,b.quality,b.image_size FROM menu_image_batch_item i JOIN menu_image_batch b ON b.id=i.batch_id WHERE b.state='RUNNING' AND i.state IN ('PENDING','WAITING') AND i.next_attempt_at<=now() ORDER BY i.batch_id,i.id LIMIT 1 FOR UPDATE OF b,i SKIP LOCKED",
-                (r,n)->new Task(r.getLong(1),r.getLong(2),r.getLong(3),r.getLong(4),r.getInt(5)+1,r.getString(6),r.getString(7),r.getString(8)));
+            List<Task> rows=jdbc.query("SELECT i.id,i.batch_id,i.menu_item_id,b.location_id,i.attempts,b.model,b.quality,b.image_size,b.diagnostic_requested FROM menu_image_batch_item i JOIN menu_image_batch b ON b.id=i.batch_id WHERE (b.state='RUNNING' OR (b.state='PAUSED' AND b.diagnostic_requested)) AND i.state IN ('PENDING','WAITING') AND i.next_attempt_at<=now() ORDER BY b.diagnostic_requested DESC,CASE WHEN i.state='WAITING' THEN 0 ELSE 1 END,i.batch_id,i.id LIMIT 1 FOR UPDATE OF b,i SKIP LOCKED",
+                (r,n)->new Task(r.getLong(1),r.getLong(2),r.getLong(3),r.getLong(4),r.getInt(5)+1,r.getString(6),r.getString(7),r.getString(8),r.getBoolean(9)));
             if(rows.isEmpty())return null;
             Task t=rows.get(0);
+            if(t.diagnostic()) jdbc.update("UPDATE menu_image_batch SET diagnostic_requested=false,reason='One diagnostic attempt in progress; remaining queue paused',updated_at=now() WHERE id=?",t.batchId());
             jdbc.update("UPDATE menu_image_batch_item SET state='RUNNING',attempts=attempts+1,started_at=now(),updated_at=now(),message=NULL WHERE id=?",t.id());
             jdbc.update("UPDATE menu_image_batch_gate SET next_request_at=now()+interval '20 seconds' WHERE id=1");
             return t;
@@ -153,6 +158,10 @@ public class MenuImageBatchService {
             });
             for(String name:List.of("menu","menuRecommended")){var cache=caches.getCache(name);if(cache!=null)cache.clear();}
         }catch(ImageProviderThrottleException ex){
+            if(t.diagnostic()){
+                pause(t,ex.getMessage());
+                return;
+            }
             if(ex.isOperatorAction()){
                 tx.executeWithoutResult(status->{
                     jdbc.update("UPDATE menu_image_batch_gate SET next_request_at=greatest(next_request_at,?) WHERE id=1",Timestamp.from(Instant.now().plusSeconds(Math.max(60,ex.getRetrySeconds()))));
@@ -176,19 +185,20 @@ public class MenuImageBatchService {
             }
         }catch(Exception ex){
             log.warn("Image batch item {} failed",t.itemId(),ex);
-            terminal(t,"FAILED","Generation, validation or storage failed; review before retry (may have incurred API cost)",null);
+            String detail=ex instanceof com.broandbro.qrapp.exception.OpenAiImageGenerationException && ex.getMessage()!=null && ex.getMessage().startsWith("OpenAI HTTP ")?ex.getMessage():"Generation, validation or storage failed; review before retry (may have incurred API cost)";
+            if(t.diagnostic()) pause(t,detail); else terminal(t,"FAILED",detail,null);
         }
     }
     private void pause(Task t,String reason){
         tx.executeWithoutResult(status->{
-            jdbc.update("UPDATE menu_image_batch SET state='PAUSED',reason=?,updated_at=now() WHERE id=? AND state='RUNNING'",reason,t.batchId());
+            jdbc.update("UPDATE menu_image_batch SET state='PAUSED',reason=?,updated_at=now() WHERE id=? AND state IN ('RUNNING','PAUSED')",reason,t.batchId());
             jdbc.update("UPDATE menu_image_batch_item SET state=CASE WHEN EXISTS(SELECT 1 FROM menu_image_batch b WHERE b.id=batch_id AND b.state='CANCELLED') THEN 'CANCELLED' ELSE 'WAITING' END,message=?,next_attempt_at=now()+interval '60 seconds',updated_at=now() WHERE id=? AND state='RUNNING'",reason,t.id());
         });
     }
     private void terminal(Task t,String state,String message,String url){tx.executeWithoutResult(status->terminalInTransaction(t,state,message,url));}
     private void terminalInTransaction(Task t,String state,String message,String url){
         jdbc.update("UPDATE menu_image_batch_item SET state=?,message=?,image_url=?,updated_at=now() WHERE id=? AND state='RUNNING'",state,message,url,t.id());
-        jdbc.update("UPDATE menu_image_batch SET updated_at=now() WHERE id=?",t.batchId());
+        jdbc.update("UPDATE menu_image_batch SET updated_at=now(),reason=CASE WHEN state='PAUSED' AND ? THEN ? ELSE reason END WHERE id=?",t.diagnostic(),"Diagnostic result: "+message,t.batchId());
         finishJobs();
     }
 }
