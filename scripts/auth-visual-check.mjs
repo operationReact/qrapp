@@ -31,6 +31,8 @@ try {
           : path === "/auth/login/request-otp" ? {success:true,message:"Code sent"}
           : path === "/api/locations/public"
           ? [{id:1,name:"Meenakshi Towers",active:true},{id:2,name:"Mindspace",active:true}]
+          : path === "/api/locations/public/search"
+            ? {content:[{id:1,name:"Meenakshi Towers",active:true},{id:2,name:"Mindspace",active:true}],totalElements:2,page:0,hasNext:false}
           : path === "/api/locations/1/customer-companies"
             ? [{id:10,name:"Example Company",active:true}]
             : path === "/api/locations/2/customer-companies"
@@ -64,16 +66,33 @@ try {
         await capture("login-password-google");
         assert.equal(await page.getByRole("button",{name:"Continue with WhatsApp",exact:true}).count(),0,"Standalone OTP sign-in must be absent");
         await page.getByRole("button",{name:"Continue with Google",exact:true}).click();
-        await page.getByRole("status").filter({hasText:/Verify your WhatsApp number to connect/}).waitFor();
-        await capture("login-google-link");
-        await page.getByPlaceholder("10-digit mobile number").fill("9876543210");
-        await page.getByRole("button",{name:"Verify WhatsApp number",exact:true}).click();
-        await page.getByRole("dialog").waitFor();
-        await capture("login-otp-dialog");
-        await page.getByRole("button",{name:/Edit Account/}).click();
-        await page.getByRole("dialog").waitFor({state:"hidden"});
-        await page.getByRole("button",{name:"Back to password sign-in",exact:true}).click();
-        await page.getByPlaceholder("10-digit mobile number").fill("");
+        // Social identity is provisional: choose a food court, browse first,
+        // and verify the WhatsApp number only at checkout.
+        // Verify the identity contract separately from the dialog's decorative markup.
+        await page.waitForFunction(()=> {
+          const identity = JSON.parse(sessionStorage.getItem("bb-social-link-v1")||"null");
+          return identity?.ticket === "visual-test-ticket" && identity?.provider === "Google" && identity?.locationConfirmed === false;
+        });
+        const chooser = page.getByRole("dialog",{name:"Choose your food court"});
+        await chooser.waitFor();
+        assert.equal(await chooser.getByPlaceholder("10-digit mobile number").count(),0,"Do not request a phone number before checkout");
+        await chooser.getByRole("button",{name:/Meenakshi Towers/}).click();
+        await capture("login-google-location");
+        const menu = page.waitForRequest(req => { const url = new URL(req.url()); return url.pathname === "/menu" && url.searchParams.get("locationId") === "1"; });
+        await chooser.getByRole("button",{name:"Continue to menu",exact:true}).click();
+        await chooser.waitFor({state:"hidden"});
+        await menu;
+        await page.waitForFunction(()=>JSON.parse(localStorage.getItem("active-location")||"null")?.id===1);
+        const identity = await page.evaluate(()=>JSON.parse(sessionStorage.getItem("bb-social-link-v1")||"null"));
+        assert.equal(identity?.locationConfirmed,true);
+        assert.equal(identity?.ticket,"visual-test-ticket");
+        assert.equal(identity?.provider,"Google");
+        assert.equal(await page.evaluate(()=>Boolean(JSON.parse(localStorage.getItem("user")||"null")?.token)),false,"Browsing must not create a full customer session");
+        // Reset fixture state so registration and password-login checks remain independent.
+        await page.evaluate(()=>{sessionStorage.clear();localStorage.clear();});
+        await page.goto(origin + "/login");
+        await page.getByRole("button",{name:/^Customer Login/}).click();
+        await welcomeHeading.waitFor();
       }
       await passwordButton.waitFor();
       await page.getByPlaceholder("10-digit mobile number").waitFor();
@@ -119,8 +138,11 @@ try {
       if (process.env.EXPECT_NEW_AUTH === "1") {
         await page.evaluate(() => localStorage.setItem("user",JSON.stringify({id:500,role:"CUSTOMER",token:"visual-fixture-token",name:"Visual Customer"})));
         await page.reload();
-        await page.getByRole("heading",{name:"Complete your profile"}).waitFor();
+        await page.getByRole("heading",{name:"Choose your workplace",exact:true}).waitFor();
+        await page.getByRole("status").filter({hasText:"WhatsApp number verified"}).waitFor();
+        await page.locator("#required-location option[value=\"1\"]").waitFor({state:"attached"});
         await page.locator("#required-location").selectOption("1");
+        await page.locator("#required-company option[value=\"10\"]").waitFor({state:"attached"});
         await page.locator("#required-company").selectOption("10");
         await capture("required-workplace-profile");
         await page.locator("#required-location").selectOption("2");
@@ -128,6 +150,12 @@ try {
         assert.equal(await page.locator("#required-company").inputValue(),"","Changing location must clear company");
       }
       console.log("Auth layout checks and screenshots: " + prefix);
+    } catch (error) {
+      for (const failedPage of context.pages()) {
+        console.error("Visual regression failed:", failedPage.url(), await failedPage.locator("body").innerText().catch(()=>"<body unavailable>"));
+        await failedPage.screenshot({path:out+"/"+width+"x"+height+"-failure.png",fullPage:true}).catch(()=>{});
+      }
+      throw error;
     } finally { await context.close(); }
   }
 } finally { await browser.close(); }

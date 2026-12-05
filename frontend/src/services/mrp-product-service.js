@@ -21,6 +21,10 @@ export const updateCatalogAssignment = (id, locationId, payload) =>
     locationId,
   }).then((response) => response.data);
 
+export const updateCatalogLocationSettings = (id, locationId, payload) =>
+  apiClient.patch(`/api/mrp-product/products/${id}/assignments/${locationId}/settings`, payload)
+    .then((response) => response.data);
+
 export const assignCatalogProduct = (id, payload) =>
   apiClient.post(`/api/mrp-product/products/${id}/assignments`, payload).then((response) => response.data);
 

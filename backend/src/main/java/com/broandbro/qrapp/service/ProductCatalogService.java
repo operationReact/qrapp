@@ -311,6 +311,27 @@ public class ProductCatalogService {
     }
 
     @Transactional
+    public ProductResponse updateLocationSettings(Long productId, Long locationId,
+            ProductLocationSettingsRequest request, Authentication authentication) {
+        User actor = actor(authentication);
+        requireLocation(actor, locationId);
+        if (request.getVisible() == null && request.getLowStockThreshold() == null)
+            throw new IllegalArgumentException("Choose a location setting to update");
+        if (request.getLowStockThreshold() != null && request.getLowStockThreshold() < 0)
+            throw new IllegalArgumentException("Stock alert cannot be negative");
+        LocationProduct assignment = assignment(productId, locationId);
+        ProductInventory inventory = inventoryRepository.findByLocationProductIdForUpdate(assignment.getId())
+                .orElseThrow(() -> new IllegalStateException("Inventory is not configured for this assignment"));
+        if (request.getVisible() != null) assignment.setVisible(request.getVisible());
+        if (request.getLowStockThreshold() != null) {
+            inventory.setLowStockThreshold(request.getLowStockThreshold());
+            inventoryRepository.save(inventory);
+        }
+        syncProjection(assignment);
+        return toResponse(locationProductRepository.save(assignment));
+    }
+
+    @Transactional
     public ProductResponse uploadImage(Long productId, Long locationId, MultipartFile file,
                                        Authentication authentication) {
         User actor = actor(authentication);

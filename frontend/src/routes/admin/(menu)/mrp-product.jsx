@@ -28,7 +28,8 @@ import {
   createCatalogProduct,
   updateCatalogProduct,
   getCatalogProducts,
-  updateCatalogAssignment,
+  updateCatalogLocationSettings,
+  getCatalogHistory,
   recordCatalogMovement,
   setCatalogProductActive,
   uploadCatalogImage,
@@ -68,6 +69,14 @@ import {
 export const Route = createFileRoute("/admin/(menu)/mrp-product")({
   component: ProductCatalogPage,
 });
+function mrpError(error, fallback) {
+  const status = error?.response?.status;
+  if (status === 401) return "Please sign in again.";
+  if (status === 403) return "You do not have permission for this location.";
+  if (status === 409) return "This product has changed. Refresh and try again.";
+  if (status === 404) return "Product or location not found. Refresh and try again.";
+  return fallback;
+}
 const EMPTY = {
   variantIdentity: "", name: "", brand: "", categoryName: "", description: "", isVeg: "true",
   mrp: "", costPrice: "", locationId: "", initialStock: "0", stockQuantity: "", lowStockThreshold: "5",
@@ -170,6 +179,7 @@ function ProductCatalogPage() {
   const similarProducts = (similarQuery.data || []).filter((item) => String(item.productId) !== String(editingId));
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ["mrp-products"] });
+    queryClient.invalidateQueries({ queryKey: ["mrp-stock-history"] });
     queryClient.invalidateQueries({ queryKey: ["mrp-product-summary", effectiveLocationId] });
   };
   const create = useMutation({
@@ -186,7 +196,7 @@ function ProductCatalogPage() {
       if (variables.imageFile && product?.id) image.mutate({ id: product.id, selected: variables.imageFile });
       toast.success("Product created for this location");
     },
-    onError: (error) => toast.error(error?.response?.data?.message || "Unable to create product"),
+    onError: (error) => toast.error(mrpError(error, "Unable to create product")),
   });
   const edit = useMutation({
     mutationFn: ({ id, payload }) => updateCatalogProduct(id, payload),
@@ -199,12 +209,12 @@ function ProductCatalogPage() {
       if (variables.imageFile) image.mutate({ id: variables.id, selected: variables.imageFile });
       toast.success("Product updated");
     },
-    onError: (error) => toast.error(error?.response?.data?.message || "Unable to update product"),
+    onError: (error) => toast.error(mrpError(error, "Unable to update product")),
   });
   const update = useMutation({
-    mutationFn: ({ id, locationId, payload }) => updateCatalogAssignment(id, locationId, payload),
+    mutationFn: ({ id, locationId, payload }) => updateCatalogLocationSettings(id, locationId, payload),
     onSuccess: () => { invalidate(); toast.success("Location inventory settings saved"); },
-    onError: (error) => toast.error(error?.response?.data?.message || "Unable to update location settings"),
+    onError: (error) => toast.error(mrpError(error, "Unable to update location settings")),
   });
   const movement = useMutation({
     mutationFn: ({ id, payload }) => recordCatalogMovement(id, payload),
@@ -215,12 +225,12 @@ function ProductCatalogPage() {
       if (assignment) setStock((all) => ({ ...all, [assignment.locationProductId]: { ...(all[assignment.locationProductId] || {}), quantity: "", reason: "" } }));
       toast.success("Stock movement recorded");
     },
-    onError: (error) => toast.error(error?.response?.data?.message || "Unable to update stock"),
+    onError: (error) => toast.error(mrpError(error, "Unable to update stock")),
   });
   const status = useMutation({
     mutationFn: ({ id, active }) => setCatalogProductActive(id, active, effectiveLocationId),
     onSuccess: invalidate,
-    onError: (error) => toast.error(error?.response?.data?.message || "Unable to change product status"),
+    onError: (error) => toast.error(mrpError(error, "Unable to change product status")),
   });
   const image = useMutation({
     mutationFn: ({ id, selected }) => uploadCatalogImage(id, effectiveLocationId, selected),
@@ -246,7 +256,7 @@ function ProductCatalogPage() {
       queryClient.invalidateQueries({ queryKey: ["mrp-similar"] });
       toast.success("Existing product added to this location");
     },
-    onError: (error) => toast.error(error?.response?.data?.message || "Unable to add product to this location"),
+    onError: (error) => toast.error(mrpError(error, "Unable to add product to this location")),
   });
   const reuseImage = useMutation({
     mutationFn: ({ id, sourceProductId }) => reuseCatalogProductImage(id, effectiveLocationId, sourceProductId),
@@ -255,12 +265,12 @@ function ProductCatalogPage() {
       queryClient.invalidateQueries({ queryKey: ["mrp-similar"] });
       toast.success("Image reused from the similar product");
     },
-    onError: (error) => toast.error(error?.response?.data?.message || "Unable to reuse image"),
+    onError: (error) => toast.error(mrpError(error, "Unable to reuse image")),
   });
   const aiGenerate = useMutation({
     mutationFn: ({ id, source }) => generateProductAiImage(id, source),
     onSuccess: (session) => setAiStudio((current) => ({ ...current, session })),
-    onError: (error) => toast.error(error?.response?.data?.message || "AI image generation is unavailable"),
+    onError: (error) => toast.error(mrpError(error, "AI image generation is unavailable")),
   });
   const aiApprove = useMutation({
     mutationFn: ({ id, sessionId }) => approveProductAiImage(id, sessionId),
@@ -269,17 +279,17 @@ function ProductCatalogPage() {
       invalidate();
       toast.success("AI image approved and published");
     },
-    onError: (error) => toast.error(error?.response?.data?.message || "Approval failed"),
+    onError: (error) => toast.error(mrpError(error, "Approval failed")),
   });
   const aiRegenerate = useMutation({
     mutationFn: ({ id, sessionId }) => regenerateProductAiImage(id, sessionId),
     onSuccess: (session) => setAiStudio((current) => ({ ...current, session })),
-    onError: (error) => toast.error(error?.response?.data?.message || "Regeneration failed"),
+    onError: (error) => toast.error(mrpError(error, "Regeneration failed")),
   });
   const aiDiscard = useMutation({
     mutationFn: ({ id, sessionId }) => discardProductAiImage(id, sessionId),
     onSuccess: () => setAiStudio(null),
-    onError: (error) => toast.error(error?.response?.data?.message || "Discard failed"),
+    onError: (error) => toast.error(mrpError(error, "Discard failed")),
   });
   const setField = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
   const products = (query.data?.content || [])
@@ -348,8 +358,13 @@ function ProductCatalogPage() {
       lowStockThreshold: Number(form.lowStockThreshold || 0),
     };
     if (editingId) {
-      const { initialStock: _initialStock, stockQuantity: _stockQuantity, ...updatePayload } = payload;
-      edit.mutate({ id: editingId, payload: updatePayload, imageFile });
+      const { initialStock: _initialStock, stockQuantity: _stockQuantity, availableQuantity: _availableQuantity, ...updatePayload } = payload;
+      if (!editingProduct?.assignment) { toast.error("Product location changed. Reopen the form."); return; }
+      edit.mutate({ id: editingId, payload: { ...updatePayload,
+        active: editingProduct.active, visible: editingProduct.assignment.visible, available: editingProduct.assignment.available,
+        taxProfileId: editingProduct.taxProfileId, hsnSac: editingProduct.hsnSac,
+        lowStockThreshold: editingProduct.assignment.lowStockThreshold ?? 5,
+      }, imageFile });
     } else {
       create.mutate({ ...payload, imageFile });
     }
@@ -726,11 +741,7 @@ function ProductCatalogPage() {
                   <h3 className={sectionTitleClass}>Pricing</h3>
                   <div className="grid grid-cols-2 gap-2.5">{[['mrp','MRP (₹)'],['costPrice','Cost price (₹)']].map(([name,label]) => <label key={name} className={labelClass}>{label} <span className="text-[#d92334]">*</span><div className="mrp-money"><span className="pl-3 text-sm text-[#858079]">₹</span><input name={name} value={form[name]} onChange={setField} required type="number" min="0" step="0.01" className="mrp-money-input" placeholder="0.00" /></div></label>)}</div>
                 </section>
-                {editingId && <section className="space-y-2">
-                  <h3 className={sectionTitleClass}>Location inventory</h3>
-                  <p className="text-xs text-[#77736f]">Set the current stock quantity for the selected location. The change is recorded as an audited adjustment.</p>
-                  <div className="grid grid-cols-2 gap-2.5"><label className={labelClass}>Stock quantity<input name="stockQuantity" value={form.stockQuantity} onChange={setField} type="number" min="0" step="1" required className={fieldClass} /></label><label className={labelClass}>Low-stock threshold<input name="lowStockThreshold" value={form.lowStockThreshold} onChange={setField} type="number" min="0" step="1" className={fieldClass} /></label></div>
-                </section>}
+                {editingId && <p className="text-xs text-[#77736f]">Manage stock and replenishment alerts from Inventory, separately from product details.</p>}
                 {!editingId && <section className="space-y-2">
                   <h3 className={sectionTitleClass}>Opening inventory</h3>
                   <p className="text-xs text-[#77736f]">Stock applies to this location only.</p>
@@ -754,12 +765,14 @@ function ProductCatalogPage() {
 
 function ProductManageDrawer({ product, onClose, locationId, stock, setStock, update, movement, onEdit, onReplace, onAiImage, onToggleStatus, statusPending }) {
   const [activePanel, setActivePanel] = useState("inventory");
+  const [inventoryAction, setInventoryAction] = useState(null);
+  const history = useQuery({queryKey:["mrp-stock-history",product.id,locationId],queryFn:()=>getCatalogHistory(product.id,locationId),enabled:inventoryAction==="history"&&Boolean(locationId)});
   const assignment = selectedAssignment(product, locationId);
   const stockDraft = assignment ? (stock[assignment.locationProductId] || {}) : {};
   const imageSource = productImageSource(product);
   const productStock = stockState(product.quantity, product.threshold);
   const threshold = Number(assignment?.lowStockThreshold ?? product.threshold ?? 5);
-  const fillPercent = Math.min(100, Math.round((Number(product.quantity || 0) / Math.max(threshold * 3, 1)) * 100));
+  
   const setDraft = (patch) => {
     if (!assignment) return;
     setStock((all) => ({ ...all, [assignment.locationProductId]: { ...(all[assignment.locationProductId] || {}), ...patch } }));
@@ -816,7 +829,7 @@ function ProductManageDrawer({ product, onClose, locationId, stock, setStock, up
                 ["inventory", "Inventory", "Stock & movements"],
                 ["details", "Product details", "Pricing, image & status"],
               ].map(([panel, label, description]) => (
-                <button key={panel} type="button" onClick={() => setActivePanel(panel)} className={`rounded-xl px-3 py-2.5 text-left transition-all duration-200 ${activePanel === panel ? "bg-white text-[#d92334] shadow-md border border-[#ece8e2]" : "text-[#77736f] hover:text-[#242220]"}`}>
+                <button key={panel} type="button" onClick={() => { setActivePanel(panel); setInventoryAction(null); }} className={`rounded-xl px-3 py-2.5 text-left transition-all duration-200 ${activePanel === panel ? "bg-white text-[#d92334] shadow-md border border-[#ece8e2]" : "text-[#77736f] hover:text-[#242220]"}`}>
                   <span className="block text-sm font-bold">{label}</span>
                   <span className="mt-0.5 block text-[11px] leading-4 opacity-80">{description}</span>
                 </button>
@@ -835,48 +848,34 @@ function ProductManageDrawer({ product, onClose, locationId, stock, setStock, up
                   {assignment && <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-bold ${productStock.className}`}>{stockLabel(product.quantity)} · {productStock.label}</span>}
                 </div>
                 {assignment ? <>
-                  <div className="mrp-dw-hero mt-4 p-4 text-[#242220]">
-                    <div className="relative flex items-end justify-between gap-3">
-                      <div>
-                        <p className="mrp-dw-label">Current stock</p>
-                        <p className="mt-1 text-4xl font-extrabold tabular-nums leading-none tracking-tight">{product.quantity == null ? "—" : product.quantity}<span className="ml-2 text-sm font-medium text-[#77736f]">{product.quantity == null ? "not configured" : "units"}</span></p>
-                      </div>
-                      <div className="text-right">
-                        <p className="mrp-dw-label">Alert at</p>
-                        <p className="mt-1 text-lg font-bold">{threshold} units</p>
-                      </div>
-                    </div>
-                    <div className="relative mt-4 h-2.5 overflow-hidden rounded-full bg-[#f1e4e4]">
-                      <div className="h-full rounded-full transition-all duration-700 ease-out" style={{ width: `${fillPercent}%`, background: "linear-gradient(90deg,#ff2438 0%,#ff8a95 100%)", boxShadow: "0 0 12px rgba(255,36,56,.35)" }} />
-                    </div>
-                    <p className="relative mt-2 text-[11px] text-[#a19b93]">Bar shows stock against three times the alert level.</p>
+                  <div className="mrp-inventory-metrics">
+                    <div><small>Stock</small><strong className={product.quantity == null?"":product.quantity<=0?"text-red-700":product.quantity<=threshold?"text-amber-700":"text-emerald-700"}>{product.quantity ?? "—"}</strong><small>units</small></div>
+                    <div><small>MRP</small><strong>₹{product.mrp ?? "—"}</strong><small>per unit</small></div>
+                    <div><small>Alert at</small><strong>{threshold}</strong><small>units</small></div>
                   </div>
-
-                  <div className="mt-4 grid grid-cols-2 gap-3">
-                    <div className="mrp-dw-tile"><p className="mrp-dw-label">Stock status</p><span className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${productStock.className}`}>{productStock.label}</span></div>
-                    <div className="mrp-dw-tile"><p className="mrp-dw-label">Visibility</p><span className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${assignment.visible ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>{assignment.visible ? "Visible" : "Hidden"}</span></div>
+                  <div className="mrp-inventory-actions">
+                    <button type="button" aria-expanded={inventoryAction==="ADD_STOCK"} onClick={()=>setInventoryAction(inventoryAction==="ADD_STOCK"?null:"ADD_STOCK")} className="mrp-btn-brand">+ Receive stock</button>
+                    <button type="button" aria-expanded={inventoryAction==="REDUCE_STOCK"} onClick={()=>setInventoryAction(inventoryAction==="REDUCE_STOCK"?null:"REDUCE_STOCK")} className="mrp-dw-ghost">− Remove stock</button>
+                  </div>
+                  <div className="mrp-inventory-links">
+                    {[["count","Reconcile stock"],["alert","Stock alert settings"],["history","Movement history"]].map(([key,label])=><button key={key} type="button" aria-expanded={inventoryAction===key} onClick={()=>setInventoryAction(inventoryAction===key?null:key)}><span>{label}</span><span aria-hidden="true">{inventoryAction===key?"−":"›"}</span></button>)}
                   </div>
                 </> : <div className="mt-4 rounded-xl border border-dashed border-[#ddd8d1] bg-[#faf9f7] p-4"><p className="text-sm font-semibold">Not assigned to this location</p><p className="mt-1 text-xs leading-5 text-[#77736f]">This product has no inventory assignment for the selected location. Use the existing assignment workflow to make it available here.</p></div>}
               </section>
 
               {assignment && <>
-                <section className={cardClass}>
+                {(inventoryAction==="ADD_STOCK"||inventoryAction==="REDUCE_STOCK") && <section className={cardClass}>
                   <div className="flex items-start justify-between gap-3">
-                    <div><h4 className="text-sm font-bold text-[#242220]">Stock adjustment</h4><p className="mt-1 text-xs leading-5 text-[#77736f]">Record stock received or removed. Every movement needs a reason.</p></div>
+                    <div><h4 className="text-sm font-bold text-[#242220]">{inventoryAction==="ADD_STOCK"?"Receive stock":"Remove stock"}</h4><p className="mt-1 text-xs leading-5 text-[#77736f]">Record stock received or removed. Every movement needs a reason.</p></div>
                     <span className="mrp-dw-badge shrink-0">Audited</span>
                   </div>
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
                     <label className="space-y-1.5 text-xs font-semibold text-[#514d48]">Quantity to move<input type="number" min="1" step="1" inputMode="numeric" value={stockDraft.quantity || ""} onChange={(event) => setDraft({ quantity: event.target.value })} placeholder="e.g. 24" className={inputClass} /></label>
                     <label className="space-y-1.5 text-xs font-semibold text-[#514d48]">Reason <span className="text-[#d92334]">*</span><input value={stockDraft.reason || ""} onChange={(event) => setDraft({ reason: event.target.value })} placeholder="Purchase receipt, damaged goods…" className={inputClass} /></label>
                   </div>
-                  <div className="mt-4 grid grid-cols-2 gap-2">
-                    <button type="button" disabled={movement.isPending} onClick={() => submitMovement("ADD_STOCK")} style={brandButton} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold shadow-sm shadow-[#ff2438]/20 transition hover:brightness-105 active:scale-[0.98] disabled:opacity-50"><PlusIcon className="size-4" weight="bold" />{movement.isPending ? "Saving…" : "Receive stock"}</button>
-                    <button type="button" disabled={movement.isPending} onClick={() => submitMovement("REDUCE_STOCK")} className="mrp-dw-ghost active:scale-[0.98]"><MinusIcon className="size-4" weight="bold" />Remove stock</button>
-                  </div>
-                  <p className="mrp-dw-note mt-3">This records a stock movement; it does not overwrite the current balance. The backend rejects invalid or excessive reductions.</p>
-                </section>
-
-                <section className={cardClass}>
+                  <button type="button" disabled={movement.isPending} onClick={()=>submitMovement(inventoryAction)} style={brandButton} className="mt-3 h-11 w-full rounded-xl text-sm font-bold disabled:opacity-50">{movement.isPending?"Saving…":inventoryAction==="ADD_STOCK"?"Confirm receipt":"Confirm removal"}</button>
+                </section>}
+                {inventoryAction==="count" && <section className={cardClass}>
                   <h4 className="text-sm font-bold text-[#242220]">Set exact stock quantity</h4>
                   <p className="mt-1 text-xs leading-5 text-[#77736f]">Enter the physical count from your shelf. Only the difference is recorded as an audited movement.</p>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -892,20 +891,20 @@ function ProductManageDrawer({ product, onClose, locationId, stock, setStock, up
                     if (delta === 0) { toast.info("Count matches the current stock"); return; }
                     movement.mutate({ id: product.id, payload: { locationId: assignment.locationId, movementType: delta > 0 ? "ADD_STOCK" : "REDUCE_STOCK", quantity: Math.abs(delta), reason: `Stock reconciliation: ${String(stockDraft.targetReason).trim()} (counted ${target}; previous ${current})` } });
                   }} className="mrp-dw-ghost mt-4 w-full active:scale-[0.99]">{movement.isPending ? "Saving stock count…" : "Save counted quantity"}</button>
-                </section>
+                </section>}
 
-                <section className={cardClass}>
+                {inventoryAction==="alert" && <section className={cardClass}>
                   <h4 className="text-sm font-bold text-[#242220]">Low-stock alert</h4>
                   <p className="mt-1 text-xs leading-5 text-[#77736f]">Set the quantity at which this location should be flagged for replenishment.</p>
                   <div className="mt-3 flex items-end gap-3">
                     <label className="flex-1 space-y-1.5 text-xs font-semibold text-[#514d48]">Alert threshold (units)<input type="number" min="0" step="1" inputMode="numeric" value={stockDraft.threshold ?? String(assignment.lowStockThreshold ?? product.threshold ?? 5)} onChange={(event) => setDraft({ threshold: event.target.value })} className={inputClass} /></label>
-                    <button type="button" disabled={update.isPending || !Number.isInteger(Number(stockDraft.threshold ?? assignment.lowStockThreshold ?? product.threshold)) || Number(stockDraft.threshold ?? assignment.lowStockThreshold ?? product.threshold) < 0} onClick={() => update.mutate({ id: product.id, locationId: assignment.locationId, payload: { locationId: assignment.locationId, visible: assignment.visible, available: assignment.available, lowStockThreshold: Number(stockDraft.threshold ?? assignment.lowStockThreshold ?? product.threshold) } })} className="mrp-dw-ghost shrink-0 px-5">{update.isPending ? "Saving…" : "Save alert"}</button>
+                    <button type="button" disabled={update.isPending || (stockDraft.threshold === "" || !Number.isInteger(Number(stockDraft.threshold ?? assignment.lowStockThreshold ?? product.threshold))) || Number(stockDraft.threshold ?? assignment.lowStockThreshold ?? product.threshold) < 0} onClick={() => update.mutate({ id: product.id, locationId: assignment.locationId, payload: { lowStockThreshold: Number(stockDraft.threshold ?? assignment.lowStockThreshold ?? product.threshold) } })} className="mrp-dw-ghost shrink-0 px-5">{update.isPending ? "Saving…" : "Save alert"}</button>
                   </div>
-                </section>
-
+                </section>}
+                {inventoryAction==="history" && <section className={cardClass}><h4 className="text-sm font-bold">Recent stock movements</h4>{history.isPending?<p>Loading…</p>:history.isError?<p>Could not load movement history. <button type="button" onClick={()=>history.refetch()}>Retry</button></p>:history.data?.content?.length?<ul className="mrp-history-list">{history.data.content.map(row=><li key={row.id}><div><strong>{String(row.movementType||"Movement").replaceAll("_"," ")}</strong><small>{row.reason}</small></div><b>{row.quantityDelta>0?"+":""}{row.quantityDelta}</b></li>)}</ul>:<p className="text-sm">No movements recorded.</p>}</section>}
                 <section className={`${cardClass} flex items-center justify-between gap-3`}>
                   <div><p className="text-sm font-bold text-[#242220]">Visible in this location</p><p className="mt-0.5 text-xs text-[#77736f]">Controls MRP product visibility for this location.</p></div>
-                  <button type="button" disabled={update.isPending} aria-pressed={Boolean(assignment.visible)} onClick={() => update.mutate({ id: product.id, locationId: assignment.locationId, payload: { locationId: assignment.locationId, visible: !assignment.visible, available: assignment.available, lowStockThreshold: assignment.lowStockThreshold } })} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors duration-300 disabled:opacity-50 ${assignment.visible ? "bg-[#ff2438] shadow-inner shadow-black/10" : "bg-[#d6d3cf]"}`}><span className={`absolute top-1 size-5 rounded-full bg-white shadow-md transition-all duration-300 ${assignment.visible ? "left-6" : "left-1"}`} /></button>
+                  <button type="button" disabled={update.isPending} aria-label="Visible in this location" role="switch" aria-checked={Boolean(assignment.visible)} onClick={() => update.mutate({ id: product.id, locationId: assignment.locationId, payload: { visible: !assignment.visible } })} className={`mrp-location-toggle relative h-7 w-12 shrink-0 rounded-full transition-colors duration-300 disabled:opacity-50 ${assignment.visible ? "bg-[#ff2438] shadow-inner shadow-black/10" : "bg-[#d6d3cf]"}`}><span className={`absolute top-1 size-5 rounded-full bg-white shadow-md transition-all duration-300 ${assignment.visible ? "left-6" : "left-1"}`} /></button>
                 </section>
               </>}
             </>}
@@ -1414,39 +1413,33 @@ function ProductAiStudio({ studio, setStudio, generating, approving, regeneratin
   const session = studio.session;
   const working = generating || approving || regenerating || discarding;
   return <div className="fixed inset-x-0 top-14 bottom-0 z-30 flex items-end justify-center bg-[#1f1614]/40 backdrop-blur-sm p-0 sm:top-16 sm:items-center sm:p-2">
-    <section className="flex h-[calc(100dvh-3.5rem)] max-h-[calc(100dvh-3.5rem)] w-full min-w-0 max-w-3xl flex-col overflow-hidden rounded-none bg-white shadow-2xl sm:h-auto sm:max-h-[calc(100dvh-5rem)] sm:rounded-3xl sm:p-6">
+    <section role="dialog" aria-modal="true" aria-label="Create product image" className="mrp-image-studio flex h-[calc(100dvh-3.5rem)] max-h-[calc(100dvh-3.5rem)] w-full min-w-0 max-w-3xl flex-col overflow-hidden rounded-none bg-white shadow-2xl sm:h-auto sm:max-h-[calc(100dvh-5rem)] sm:rounded-3xl sm:p-6">
       <div className="sticky top-0 z-10 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#f1ede8] bg-white px-4 sm:h-12 sm:border-0 sm:px-0">
         <div className="min-w-0">
           <h2 className="truncate text-base font-bold">Create product image</h2>
           <p className="truncate text-xs text-[#77736f]">{studio.product.name} · {studio.product.brand || "No brand"} · {studio.product.variantIdentity}</p>
         </div>
-        <button type="button" onClick={() => setStudio(null)} className="grid size-9 shrink-0 place-items-center rounded-full border border-[#ece8e2] text-xl leading-none hover:bg-[#f8f7f4]" aria-label="Close image studio">×</button>
+        <button type="button" disabled={working} onClick={() => setStudio(null)} className="grid size-9 shrink-0 place-items-center rounded-full border border-[#ece8e2] text-xl leading-none hover:bg-[#f8f7f4]" aria-label="Close image studio">×</button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-0">
-        <button type="button" onClick={() => setStudio(null)} className="mb-3 rounded-full border border-[#ece8e2] px-3 py-2 text-sm font-semibold hover:bg-[#f8f7f4]">
-          ← Back to catalog
-        </button>
-        <div className="mt-0 rounded-lg border border-[#ece8e2] border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 sm:mt-4">
-          AI may alter package text, logos, prices, barcodes and regulatory marks. Review the result against the source before publishing.
-        </div>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div className="rounded-xl border border-[#ece8e2] p-3">
-            <h3 className="font-semibold">Source reference</h3>
-            {studio.preview ? <img src={studio.preview} alt="Source reference preview" className="mt-2 aspect-[4/3] w-full rounded-lg object-contain bg-[#f8f7f4] sm:aspect-square" /> :
-                <div className="mt-2 flex aspect-[4/3] items-center justify-center rounded-lg bg-[#f8f7f4] text-center text-sm text-[#77736f] sm:aspect-square">Take a package photo or choose a file</div>}
-            <label className="mt-3 block cursor-pointer rounded-lg border border-[#ece8e2] px-3 py-2 text-center text-sm font-semibold">
-              {studio.source ? "Retake / replace source" : "Choose or take source photo"}
-              <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="hidden" onChange={chooseSource} />
-            </label>
-            {studio.source && <button type="button" className="mt-2 w-full text-xs text-[#d92334]" onClick={() => setStudio((current) => ({ ...current, source: null, preview: null, session: null }))}>Remove source</button>}
+        <div className="mrp-studio-steps" aria-label="Image creation steps"><span className={!studio.source?"is-current":""}>1. Source</span><span className={studio.source&&!session?.generatedUrl?"is-current":""}>2. Generate</span><span className={session?.generatedUrl?"is-current":""}>3. Review</span></div>
+        <div className="mrp-studio-grid">
+          <div className="mrp-studio-source">
+            <h3 className="text-sm font-bold">Source photo</h3>
+            {studio.preview ? <img src={studio.preview} alt="Source reference preview" className="mrp-studio-photo" /> : <div className="mrp-studio-empty"><ImageIcon className="size-7"/><strong>Add a package photo</strong><p>Use a clear photo of the actual product.</p></div>}
+            <div className="mrp-studio-choose">
+              <label className="mrp-dw-ghost">Take photo<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="sr-only" disabled={working||Boolean(session?.generatedUrl)} onChange={chooseSource}/></label>
+              <label className="mrp-dw-ghost">Upload<input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={working||Boolean(session?.generatedUrl)} onChange={chooseSource}/></label>
+            </div>
+            {studio.source && !session?.generatedUrl && <button type="button" disabled={working} className="mt-2 text-xs text-[#d92334]" onClick={() => setStudio(current=>({...current,source:null,preview:null,session:null}))}>Remove source</button>}
           </div>
-          <div className="rounded-xl border border-[#ece8e2] p-3">
-            <h3 className="font-semibold">Generated preview</h3>
-            {session?.generatedUrl ? <img src={session.generatedUrl} alt="Generated product preview" className="mt-2 aspect-[4/3] w-full rounded-lg object-contain bg-[#f8f7f4] sm:aspect-square" /> :
-                <div className="mt-2 flex aspect-[4/3] items-center justify-center rounded-lg bg-[#f8f7f4] text-center text-sm text-[#77736f] sm:aspect-square">{generating ? "Generating…" : "Your unpublished preview appears here"}</div>}
-            {session?.error && <p className="mt-2 text-sm text-[#d92334]">{session.error}</p>}
-          </div>
+          {(generating||regenerating||session?.generatedUrl||session?.error) && <div className="mrp-studio-result">
+            <h3 className="text-sm font-bold">Generated preview</h3>
+            {session?.generatedUrl ? <img src={session.generatedUrl} alt="Generated product preview" className="mrp-studio-photo"/> : <p role="status" className="mrp-studio-empty">{generating||regenerating?"Generating preview…":"Preview unavailable"}</p>}
+            {session?.error&&<p className="mt-2 text-xs text-[#d92334]">Could not generate the preview. Please try again.</p>}
+          </div>}
         </div>
+        {session?.generatedUrl && session.status==="GENERATED" && <p className="mrp-studio-warning">Compare both images. AI may alter package text, logos, prices, barcodes or regulatory marks. Approve only if accurate.</p>}
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           {!session?.generatedUrl && <button type="button" disabled={!studio.source || working} onClick={onGenerate} className="rounded-lg mrp-btn-brand px-4 py-2 text-sm font-semibold disabled:opacity-50">{generating ? "Generating…" : "Generate preview"}</button>}
           {session?.generatedUrl && session.status === "GENERATED" && <>
