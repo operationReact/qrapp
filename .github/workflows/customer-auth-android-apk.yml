@@ -51,7 +51,7 @@ jobs:
           npm run test:location-code
           npm run test:all-locations
           npm run test:safe-redirect
-          node --test src/lib/authRegistrationFlow.test.js
+          node --test src/lib/authRegistrationFlow.test.js src/lib/customerHomePresentation.test.js
       - name: Build production frontend
         working-directory: frontend
         run: npm run build
