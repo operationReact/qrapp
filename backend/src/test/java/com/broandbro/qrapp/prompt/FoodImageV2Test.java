@@ -41,6 +41,9 @@ class FoodImageV2Test {
         for (int y=0;y<256;y++) for(int x=0;x<256;x++) image.setRGB(x,y,Color.WHITE.getRGB());
         out.reset();
         ImageIO.write(image, "png", out);
+        assertThatThrownBy(() -> CategoryImageQuality.requireAcceptable(out.toByteArray(), true)).hasMessageContaining("nearly uniform");
+        for (int y=64;y<192;y++) for(int x=64;x<192;x++) image.setRGB(x,y,new Color(190,190,190).getRGB());
+        out.reset(); ImageIO.write(image,"png",out);
         assertThat(CategoryImageQuality.requireAcceptable(out.toByteArray(), true)).isNotEmpty();
     }
 }

@@ -42,7 +42,7 @@ public final class CategoryImageQuality {
         String problem = findProblem(bytes);
         // Natural neutral foods (milk, rice, cream) can legitimately have low saturation.
         if ("image is washed out or grey".equals(problem)) problem = null;
-        if (!category && ("image is too dark".equals(problem) || "image is dominated by dark areas".equals(problem))) problem = null;
+        if (!category && "image is dominated by dark areas".equals(problem)) problem = null;
         if (problem != null) throw new OpenAiImageGenerationException("Generated image rejected: " + problem + ". Regenerate if needed.");
         return bytes;
     }
@@ -68,7 +68,7 @@ public final class CategoryImageQuality {
         if (image.getWidth() < MIN_DIMENSION || image.getHeight() < MIN_DIMENSION) return "image is too small";
 
         int step = Math.max(1, Math.min(image.getWidth(), image.getHeight()) / 64);
-        double luma = 0, saturation = 0;
+        double luma = 0, saturation = 0, lumaSquared = 0;
         long dark = 0, count = 0;
         for (int y = 0; y < image.getHeight(); y += step) {
             for (int x = 0; x < image.getWidth(); x += step) {
@@ -77,6 +77,7 @@ public final class CategoryImageQuality {
                 double max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b));
                 double l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
                 luma += l;
+                lumaSquared += l * l;
                 saturation += max == 0 ? 0 : (max - min) / max;
                 if (l < 0.18) dark++;
                 count++;
@@ -87,6 +88,7 @@ public final class CategoryImageQuality {
         double darkShare = (double) dark / count;
         if (luma < MIN_MEAN_LUMA) return "image is too dark";
         if (darkShare > MAX_DARK_PIXEL_SHARE) return "image is dominated by dark areas";
+        if (lumaSquared / count - luma * luma < 0.0002) return "image is nearly uniform";
         if (saturation < MIN_MEAN_SATURATION) return "image is washed out or grey";
         return null;
     }

@@ -59,7 +59,6 @@ on:
       - 'backend/src/main/java/com/broandbro/qrapp/service/ai/MenuItemImageGenerationService.java'
       - 'backend/src/main/java/com/broandbro/qrapp/config/OpenAiProperties.java'
       - 'backend/src/main/resources/application.yml'
-      - 'backend/src/main/resources/application-prod.yml'
       - 'backend/src/main/java/com/broandbro/qrapp/service/ai/impl/OpenAiImageService.java'
       - 'backend/src/test/java/com/broandbro/qrapp/prompt/FoodImageV2Test.java'
       - 'backend/src/test/java/com/broandbro/qrapp/service/CategoryGenerationRoutingTest.java'

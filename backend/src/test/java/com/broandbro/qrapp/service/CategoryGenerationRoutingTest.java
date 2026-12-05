@@ -36,7 +36,7 @@ class CategoryGenerationRoutingTest {
         CategoryImagePromptBuilder builder = new CategoryImagePromptBuilder();
         String prompt = builder.buildCategoryFoodImagePrompt("Fresh Juices","Fruit juices","clear glass");
         BufferedImage image = new BufferedImage(256,256,BufferedImage.TYPE_INT_RGB);
-        for (int y=0;y<256;y++) for(int x=0;x<256;x++) image.setRGB(x,y,Color.ORANGE.getRGB());
+        for (int y=0;y<256;y++) for(int x=0;x<256;x++) image.setRGB(x,y,(x>48 && x<208 && y>48 && y<208 ? Color.ORANGE : Color.WHITE).getRGB());
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ImageIO.write(image,"png",out);
         byte[] bytes = out.toByteArray();
