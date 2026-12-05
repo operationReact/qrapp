@@ -59,6 +59,7 @@ export default function MenuItemEditModal({
     estimatedCost: "",
   });
   const [error, setError] = useState(null);
+  const [editTab, setEditTab] = useState("details");
   const queryClient = useQueryClient();
 
   // AI image generation state — v2
@@ -149,6 +150,7 @@ export default function MenuItemEditModal({
       });
       previewRef.current = initialPreview || null;
       setError(null);
+      setEditTab("details");
       setAiImageOptions([]);
       setSelectedAiImage(null);
       setAiError(null);
@@ -319,10 +321,12 @@ export default function MenuItemEditModal({
     e.preventDefault();
     const v = validate();
     if (v === "MISSING_COST") {
+      setEditTab("pricing");
       setError("MISSING_COST");
       return;
     }
     if (v) {
+      setEditTab(v === "Valid price is required" ? "pricing" : "details");
       setError(v);
       return;
     }
@@ -342,22 +346,34 @@ export default function MenuItemEditModal({
         }
       }}
     >
-      <SheetContent className="max-w-md!">
-        <SheetHeader className="border-b">
-          <SheetTitle className="font-medium">Update Menu Item</SheetTitle>
+      <SheetContent className="data-[side=right]:w-full! max-w-full! sm:max-w-2xl! gap-0 overflow-hidden">
+        <SheetHeader className="shrink-0 border-b px-4 py-3 pr-14">
+          <SheetTitle className="text-base font-semibold">Update Menu Item</SheetTitle>
+          <p className="truncate text-xs text-muted-foreground">{item.name}</p>
         </SheetHeader>
+        <nav aria-label="Edit menu item sections" className="grid shrink-0 grid-cols-4 gap-1 border-b bg-muted/30 px-2 py-2">
+          {[["details", "Details"], ["pricing", "Pricing"], ["media", "Media"], ["settings", "Settings"]].map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={editTab === id}
+              onClick={() => setEditTab(id)}
+              className={"min-h-10 rounded-md px-1 text-xs font-medium transition-colors " + (editTab === id ? "bg-background text-primary shadow-sm ring-1 ring-border" : "text-muted-foreground hover:bg-background")}>
+              {label}
+            </button>
+          ))}
+        </nav>
         <form
           id="edit-menu-form"
-          className="px-4 no-scrollbar overflow-y-auto"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4"
+          onInvalidCapture={(event) => { const panel = event.target.closest("[data-edit-panel]"); if (panel) setEditTab(panel.dataset.editPanel); }}
           onSubmit={handleSubmit}
         >
-          <div className="space-y-2">
-            <FieldSet>
+          <div className="space-y-3">
+            <div data-edit-panel="details" className={editTab === "details" ? "" : "hidden"}>
+            <FieldSet className="gap-3">
               <FieldLegend>Essential Details</FieldLegend>
               <FieldDescription className="mt-1 text-sm text-muted-foreground">
                 The essential information customers will see.
               </FieldDescription>
-              <FieldGroup className="mt-4 grid gap-4 md:grid-cols-2">
+              <FieldGroup className="mt-2 grid gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel>Name</FieldLabel>
                   <FieldContent>
@@ -365,36 +381,6 @@ export default function MenuItemEditModal({
                       value={form.name}
                       onChange={handleChange("name")}
                       placeholder="Item name"
-                    />
-                  </FieldContent>
-                </Field>
-
-                <Field>
-                  <FieldLabel>Price</FieldLabel>
-                  <FieldContent>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      value={form.price}
-                      onChange={handleChange("price")}
-                      placeholder="e.g. 99.50"
-                    />
-                  </FieldContent>
-                </Field>
-
-                <Field>
-                  <FieldLabel>
-                    Estimated Cost{" "}
-                    <span className="text-xs font-normal text-muted-foreground">(optional, for profit tracking)</span>
-                  </FieldLabel>
-                  <FieldContent>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={form.estimatedCost}
-                      onChange={handleChange("estimatedCost")}
-                      placeholder="e.g. 35.00"
                     />
                   </FieldContent>
                 </Field>
@@ -427,7 +413,7 @@ export default function MenuItemEditModal({
                     </FieldContent>
                   </Field>
 
-                <Field className="md:col-span-2">
+                <Field className="sm:col-span-2">
                   <FieldLabel>Description</FieldLabel>
                   <FieldContent>
                     <Textarea
@@ -441,14 +427,52 @@ export default function MenuItemEditModal({
                 </Field>
               </FieldGroup>
             </FieldSet>
+            </div>
+            <div data-edit-panel="pricing" className={editTab === "pricing" ? "" : "hidden"}>
+              <FieldSet className="gap-3">
+                <FieldLegend>Pricing &amp; cost</FieldLegend>
+                <FieldGroup className="grid gap-3 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel>Price</FieldLabel>
+                  <FieldContent>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={form.price}
+                      onChange={handleChange("price")}
+                      placeholder="e.g. 99.50"
+                    />
+                  </FieldContent>
+                </Field>
 
-            <FieldSet className="mt-6">
+                <Field>
+                  <FieldLabel>
+                    Estimated Cost{" "}
+                    <span className="text-xs font-normal text-muted-foreground">(optional, for profit tracking)</span>
+                  </FieldLabel>
+                  <FieldContent>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={form.estimatedCost}
+                      onChange={handleChange("estimatedCost")}
+                      placeholder="e.g. 35.00"
+                    />
+                  </FieldContent>
+                </Field>
+
+                </FieldGroup>
+              </FieldSet>
+            </div>
+            <div data-edit-panel="media" className={editTab === "media" ? "" : "hidden"}>
+            <FieldSet className="gap-3">
               <FieldLegend className="font-medium">Visuals</FieldLegend>
               <FieldDescription className="mt-1 text-sm text-muted-foreground">
                 Upload an image, provide an external link, or generate one with AI.
               </FieldDescription>
 
-              <FieldGroup className="mt-4 grid gap-4 md:grid-cols-2">
+              <FieldGroup className="mt-2 grid gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel>Upload Image</FieldLabel>
                   <FieldContent>
@@ -479,7 +503,7 @@ export default function MenuItemEditModal({
                 </Field>
 
                 {form.previewUrl && (
-                  <div className="md:col-span-2 flex flex-col items-start gap-3">
+                  <div className="sm:col-span-2 flex flex-col items-start gap-3">
                     <span className="text-sm font-medium">Preview</span>
                     <div className="relative">
                       <img
@@ -608,9 +632,11 @@ export default function MenuItemEditModal({
               </div>
             </FieldSet>
 
+            </div>
+            <div data-edit-panel="settings" className={editTab === "settings" ? "" : "hidden"}>
             {/* ── Meal Recommendation Classification ── */}
             {item?.id && (
-              <div className="mt-6">
+              <div className="mb-4">
                 <ClassificationSection itemId={item.id} />
               </div>
             )}
@@ -680,6 +706,7 @@ export default function MenuItemEditModal({
               </FieldGroup>
             </FieldSet>
 
+            </div>
             {error === "MISSING_COST" ? (
               <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800 flex items-start gap-2">
                 <span className="text-amber-500 mt-0.5 shrink-0">⚠</span>
@@ -695,11 +722,12 @@ export default function MenuItemEditModal({
             ) : null}
           </div>
         </form>
-        <SheetFooter>
+        <SheetFooter className="shrink-0 flex-row gap-2 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <Button
             size="lg"
             type="submit"
             form="edit-menu-form"
+            className="flex-1"
             disabled={updateMutation.isPending}
           >
             {updateMutation.isPending ? "Saving..." : "Save Changes"}
@@ -708,6 +736,7 @@ export default function MenuItemEditModal({
             size="lg"
             type="button"
             variant="outline"
+            className="flex-1"
             onClick={() => {
               if (onPreviewChange) onPreviewChange("");
               onClose();

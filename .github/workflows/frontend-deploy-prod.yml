@@ -68,6 +68,9 @@ on:
       - "frontend/src/styles/control-center-compact.css"
       - "frontend/src/routes/admin.jsx"
       - "frontend/src/routes/admin/control-center/invoice-management.jsx"
+      - "frontend/src/routes/admin/(menu)/menu.jsx"
+      - "frontend/src/components/MenuItemEditModal.jsx"
+      - "frontend/src/components/admin/AdminMenuItem.jsx"
       - ".github/workflows/frontend-deploy-prod.yml"
   workflow_dispatch:
     inputs:
