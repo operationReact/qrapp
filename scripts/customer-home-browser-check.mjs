@@ -19,7 +19,7 @@ try {
     const path=new URL(route.request().url()).pathname;
     const headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET, POST, OPTIONS"};
     if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
-    const data=path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"Build Your Own Combo",subtitle:"Mix and match your favorites.",badge:"Everyday favorites",ctaLabel:"Start Building",targetType:"COMBO",targetId:"byoc",imageUrl:origin+"/bro-logo.png"}],discovery:[],promotions:[]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:[{id:1,sourceType:"ADMIN_CURATED",caption:"Caption",eventLabel:"Client Nane",imageUrl:origin+"/bro-logo.png"}]}:[];
+    const data=path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"Build Your Own Combo",subtitle:"Mix and match your favorites.",badge:"Everyday favorites",ctaLabel:"Start Building",targetType:"COMBO",targetId:"byoc",imageUrl:origin+"/bro-logo.png",animationPreset:"DYNAMIC",animationIntensity:"MEDIUM"},{id:2,type:"HERO",title:"Lunch Break",subtitle:"Explore available meals.",badge:"Today at your food court",imageUrl:origin+"/bro-logo.png",animationPreset:"NONE"}],discovery:[],promotions:[]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:[{id:1,sourceType:"ADMIN_CURATED",caption:"Caption",eventLabel:"Client Nane",imageUrl:origin+"/bro-logo.png"}]}:[];
     return route.fulfill({json:data,headers});
    });
    await context.route("**/layout-fixture-*.svg", route=>{
@@ -74,6 +74,14 @@ try {
    await page.evaluate(()=>window.scrollTo(0,0));
    if(width<768){
    const hero=home.locator(".customer-home-hero:visible");
+   const second=hero.getByRole("button",{name:"Show campaign 2",exact:true});
+   await second.click();
+   await page.waitForFunction(()=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign 2']")?.getAttribute("aria-current")==="true");
+   assert.equal(await hero.locator('[data-campaign-active="true"][data-animation="NONE"]').count(),1,"Admin NONE preset must be preserved");
+   const first=hero.getByRole("button",{name:"Show campaign 1",exact:true});
+   await first.click();
+   await page.waitForFunction(()=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign 1']")?.getAttribute("aria-current")==="true");
+   assert.equal(await hero.getByRole("button",{name:"Pause campaigns"}).count(),0,"Reduced motion must disable autoplay controls");
    const cta=hero.getByRole("button",{name:"Start Building"});
    await cta.waitFor();
    const header=hero.locator("input[placeholder='Biryani..']:visible");
