@@ -45,7 +45,7 @@ const statusMeta = {
   CANCELLED: { label: "Cancelled", color: "text-[#DC2626]", bg: "bg-[#FEF2F2]", icon: TriangleAlert },
 };
 
-export function KpiStrip({ summary, comparison, retailGst, periodLabel = "Today", loading, error, onRetry }) {
+export function KpiStrip({ summary, comparison, retailGst, periodLabel = "Today", loading, error, retailError, onRetry }) {
   const current = summary ?? {};
   const previous = comparison ?? {};
   const retail = retailGst ?? {};
@@ -102,6 +102,7 @@ export function KpiStrip({ summary, comparison, retailGst, periodLabel = "Today"
     },
     {
       label: "MRP units",
+      icon: Package,
       value: formatNumber(retail.mrpUnitsSold ?? 0),
       note: "Items sold",
       iconColor: "text-[#2563EB]",
@@ -116,14 +117,17 @@ export function KpiStrip({ summary, comparison, retailGst, periodLabel = "Today"
       iconBg: "bg-[#ECFDF3]",
     },
   ];
-  const displayCards = error ? cards.map((card) => ({ ...card, value: "—", trend: null })) : cards;
+  const displayCards = cards.map((card) => {
+    const unavailable = error || (retailError && ["MRP sales", "MRP units", "Total GST"].includes(card.label));
+    return unavailable ? { ...card, value: "—", trend: null, note: "Data unavailable" } : card;
+  });
 
   return (
     <section className="adp-kpi">
       <div className="adp-kpi-head">
         <div>
-          <p className="adp-kpi-eyebrow">{periodLabel}</p>
-          <p className="adp-kpi-sub">Current business performance</p>
+          <h2 className="adp-kpi-heading">Business performance</h2>
+          <p className="adp-kpi-sub">{periodLabel} · Completed orders</p>
         </div>
         <TrendingUp className="size-4 text-[#8A8580]" strokeWidth={1.9} aria-hidden="true" />
       </div>
@@ -132,8 +136,8 @@ export function KpiStrip({ summary, comparison, retailGst, periodLabel = "Today"
       <KpiCard key={card.label} card={card} loading={loading} />
       ))}
       </div>
-      {error && <div className="adp-kpi-error">
-        <span>Unable to load performance metrics.</span>
+      {(error || retailError) && <div className="adp-kpi-error" role="alert">
+        <span>{error ? "Unable to load performance metrics." : "Unable to load retail and GST metrics."}</span>
         {onRetry && <button type="button" onClick={onRetry} className="font-semibold underline underline-offset-2">Retry</button>}
       </div>}
     </section>
@@ -143,8 +147,8 @@ export function KpiStrip({ summary, comparison, retailGst, periodLabel = "Today"
 function KpiCard({ card, loading }) {
   const Icon = card.icon;
   return (
-    <div className={cn("adp-kpi-card", card.hero && "adp-kpi-card--hero")}>
-      <div className="flex items-center justify-between gap-2">
+    <div className={cn("adp-kpi-card", card.hero && "adp-kpi-card--hero")} data-metric={card.label}>
+      <div className="adp-kpi-card-head">
         <p className="adp-kpi-label">{card.label}</p>
         {Icon && <span className={cn("adp-icon-chip", card.iconBg)}>
           <Icon className={cn("size-[17px]", card.iconColor)} strokeWidth={2} aria-hidden="true" />
@@ -157,7 +161,7 @@ function KpiCard({ card, loading }) {
           card.value === "Not available" && "adp-kpi-value--muted",
         )}>{card.value ?? "—"}</p>
       )}
-      {card.note ? <p className="adp-kpi-note">{card.note}</p> : card.trend != null ? <Trend value={card.trend} /> : null}
+      {!loading && (card.note ? <p className="adp-kpi-note">{card.note}</p> : card.trend != null ? <Trend value={card.trend} /> : null)}
     </div>
   );
 }
@@ -176,14 +180,13 @@ export function RevenueOrdersPanel({ query, data, metric, setMetric, rangeLabel 
   const hasData = rows.some((row) => row.revenue || row.orders);
 
   return (
-    <Panel className="lg:col-span-8 rounded-[16px] border-[#E8E2DD] shadow-none">
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EEE9E5] px-4 py-3.5 sm:px-5">
+    <Panel className="adp-chart-panel lg:col-span-8 rounded-[16px] border-[#E8E2DD] shadow-none">
+      <div className="adp-chart-header">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.07em] text-[#817A75]">Business snapshot</p>
-          <h2 className="mt-1 text-base font-bold leading-5 tracking-tight text-[#171717]">Revenue &amp; orders</h2>
+          <h2 className="adp-section-heading">Revenue &amp; orders</h2>
           <p className="mt-0.5 text-[11px] text-[#8A8580]">{rangeLabel} · completed orders</p>
         </div>
-        <div className="flex rounded-lg border border-[#E8E2DD] bg-[#FAF8F5] p-0.5" role="tablist" aria-label="Revenue chart metric">
+        <div className="adp-chart-tabs" role="tablist" aria-label="Revenue chart metric">
           {[
             ["revenue", "Revenue"],
             ["orders", "Orders"],
@@ -230,13 +233,13 @@ export function LiveOperations({ dashboard, loading, error, onRetry }) {
   ];
 
   return (
-    <Panel className="lg:col-span-4 rounded-[16px] border-[#E8E2DD] shadow-none">
+    <Panel className="adp-live-panel lg:col-span-4 rounded-[16px] border-[#E8E2DD] shadow-none">
       <PanelHeader action="Kitchen queue" to="/admin/kitchen-queue">Live operations</PanelHeader>
       {loading ? <LoadingRows count={3} /> : error ? <ErrorState message="Unable to load live operations." onRetry={onRetry} /> : <>
       <div className="adp-stat-row">
         {counts.map(([label, value, Icon, classes]) => (
           <Link key={label} to="/admin/kitchen-queue" className="adp-stat focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FF2438]/30">
-            <span className={cn("mb-0.5 grid size-8 place-items-center rounded-[10px]", classes)}>
+            <span className={cn("adp-stat-icon", classes)}>
               {createElement(Icon, { className: "size-[17px]", strokeWidth: 2, "aria-hidden": true })}
             </span>
             <p className="adp-stat-value">{formatNumber(value)}</p>
@@ -244,9 +247,10 @@ export function LiveOperations({ dashboard, loading, error, onRetry }) {
           </Link>
         ))}
       </div>
-      </>}
-      <div className="mt-4 divide-y divide-[#EEE9E5] border-t border-[#EEE9E5] px-4 sm:px-5">
-        {queue.length === 0 ? <EmptyState icon={CheckCircle2} title="Kitchen is clear" description="No active orders need attention right now." /> : queue.map((order) => {
+      <div className="adp-queue-list divide-y divide-[#EEE9E5]">
+        {queue.length === 0 ? (
+          <EmptyState compact icon={CheckCircle2} title={counts.some(([, value]) => Number(value) > 0) ? "Orders in progress" : "Kitchen is clear"} description={counts.some(([, value]) => Number(value) > 0) ? "Open the kitchen queue for current orders." : "No active orders need attention right now."} />
+        ) : queue.map((order) => {
           const meta = statusMeta[order.status] ?? statusMeta.ORDER_PLACED;
           const StatusIcon = meta.icon;
           return (
@@ -262,6 +266,7 @@ export function LiveOperations({ dashboard, loading, error, onRetry }) {
           );
         })}
       </div>
+      </>}
     </Panel>
   );
 }
