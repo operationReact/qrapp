@@ -122,12 +122,18 @@ try {
    const geometry=await Promise.all([hero.boundingBox(),cta.boundingBox(),search.boundingBox()]);
    assert(geometry.every(Boolean),"Hero controls must be visible");
    assert(geometry[0].height<=(width<768?174:250) && geometry[1].y>=geometry[2].y+geometry[2].height && geometry[1].y+geometry[1].height<=geometry[0].y+geometry[0].height,"Hero action must not overlap search or overflow");
-   if(width<768){
-     const diet=header.getByRole("combobox",{name:"Dietary preference"});
-     await diet.selectOption("nonveg");
+   {
+     const diet=header.getByRole("group",{name:"Dietary preference"});
+     assert.equal(await diet.getByRole("button").count(),3);
+     assert.equal(await header.getByRole("combobox",{name:"Dietary preference"}).count(),0);
+     await diet.getByRole("button",{name:"Non-Veg",exact:true}).click();
+     assert.equal(await diet.getByRole("button",{name:"Non-Veg",exact:true}).getAttribute("aria-pressed"),"true");
      await home.locator("section[id='Lunch%20Meals'] article").waitFor();
      assert.equal(await home.locator("section[id='Biscuits']").count(),0,"Nonveg filter must hide vegetarian products");
-     await diet.selectOption("all");
+     await diet.getByRole("button",{name:"Veg",exact:true}).click();
+     assert.equal(await diet.getByRole("button",{name:"Veg",exact:true}).getAttribute("aria-pressed"),"true");
+     await diet.getByRole("button",{name:"All food",exact:true}).click();
+     assert.equal(await diet.getByRole("button",{name:"All food",exact:true}).getAttribute("aria-pressed"),"true");
      await single.waitFor();
    }
    await search.fill("Oreo");
