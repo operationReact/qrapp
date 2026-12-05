@@ -48,3 +48,11 @@ test("public location landing never renders food stories; chooser retains them",
  assert.match(login,/<BroBites variant="login"/);
  assert.ok(login.indexOf('className="bb-access-customer"')<login.indexOf('<BroBites variant="login"'));
 });
+
+test("login discovery has a question for every curated story and reveals facts only on request",()=>{
+ const source=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
+ for(const story of BRO_BITES)assert.ok(source.includes('"'+story.id+'":'),story.id);
+ assert.match(source,/revealed && <p id="bb-discovery-answer"/);
+ assert.match(source,/variant!=="login"&&!window.matchMedia/);
+ assert.match(source,/variant==="login"&&!revealed/);
+});
