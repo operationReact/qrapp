@@ -52,6 +52,7 @@ on:
       - 'backend/src/main/java/com/broandbro/qrapp/controller/MenuController.java'
       - 'backend/src/test/java/com/broandbro/qrapp/controller/MenuItemUpdateRegressionTest.java'
       - 'backend/src/main/java/com/broandbro/qrapp/prompt/FoodImagePromptBuilder.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/config/ProductAiImageProperties.java'
       - 'backend/src/main/java/com/broandbro/qrapp/prompt/CategoryImagePromptBuilder.java'
       - 'backend/src/main/java/com/broandbro/qrapp/prompt/CategoryImageQuality.java'
       - 'backend/src/main/java/com/broandbro/qrapp/service/CategoryService.java'

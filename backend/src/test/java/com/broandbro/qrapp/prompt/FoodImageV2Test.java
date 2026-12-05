@@ -25,6 +25,17 @@ class FoodImageV2Test {
         assertThat(builder.buildFoodImagePrompt("Coca-Cola Can 300ml", "Packaged Drinks", true))
                 .contains("Single packaged product", "300ml", "admin verifies");
     }
+    @Test void mobileCropSafeCompositionAndDishSpecificAngles() {
+        String drink=builder.buildFoodImagePrompt("Oats Banana Smoothie","Breakfast Specials",true);
+        assertThat(drink).contains("V3","1.45:1","central 64 percent","complete upright glass","natural white balance","creamy drink").doesNotContain("cooked oat texture");
+        assertThat(builder.buildFoodImagePrompt("Healthy Oat Meal","Breakfast Specials",true)).contains("cooked oat texture","visible food surface");
+        assertThat(builder.buildFoodImagePrompt("Peanut Butter Toast","Breakfast Specials",true)).contains("named peanut butter spread","35-to-45-degree","no extra sides");
+        assertThat(builder.buildFoodImagePrompt("Puri Bhaji","Breakfast Specials",true)).contains("puffed golden puri","60-degree","no invented accompaniments");
+        assertThat(builder.buildFoodImagePrompt("Chapathi Combo","Lunch Meals",true,"2 chapathis, dal only, no rice")).contains("2 chapathis, dal only, no rice","specified components","central 64 percent");
+        assertThat(builder.buildFoodImagePrompt("Combo Meal","Lunch Meals",false)).contains("never guess separate combo components");
+        assertThat(builder.buildFoodImagePrompt("Oreo Vanilla Creme 120g","Packaged Snacks",true)).contains("120g","complete package","admin verifies").doesNotContain("Camera and composition:");
+        assertThat(new com.broandbro.qrapp.config.ProductAiImageProperties().getPromptTemplate()).contains("reference package design","central 64 percent","front label unobstructed");
+    }
     @Test void economicalDefaults() {
         OpenAiProperties props = new OpenAiProperties();
         assertThat(props.getImageModel()).isEqualTo("gpt-image-2");
