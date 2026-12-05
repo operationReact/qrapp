@@ -48,7 +48,7 @@ export default function Toast() {
       className="pointer-events-none fixed bottom-mobile-nav md:bottom-24 inset-x-0 mx-auto z-50 md:w-[calc(100vw-1.5rem)] max-w-md md:bottom-6 md:left-auto md:right-6 md:w-auto md:max-w-none md:translate-x-0"
     >
       <div
-        className={`pointer-events-none bg-white min-h-[52.8px] md:min-h-[auto] flex gap-3 rounded-t-2xl md:rounded-xl bg-brand-600 px-4 py-3 text-black border border-b-0 md:border-b border-gray-200 md:shadow-sm transition-all duration-300 ease-out ${visible ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"}`}
+        className={`pointer-events-none bg-white min-h-[52.8px] md:min-h-[auto] flex gap-3 ${storefront ? "rounded-xl border shadow-md" : "rounded-t-2xl md:rounded-xl border border-b-0 md:border-b md:shadow-sm"} px-4 py-3 text-black border-gray-200 transition-all duration-300 ease-out ${visible ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0"}`}
         role="status"
         aria-live="polite"
       >
