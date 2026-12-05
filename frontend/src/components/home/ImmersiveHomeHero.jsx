@@ -141,7 +141,7 @@ export default function ImmersiveHomeHero({
   });
   const walletBalance = walletData?.balance ?? null;
   const heroCampaigns = data?.hero ?? [];
-  const slides = heroCampaigns.length > 0 ? heroCampaigns : [{ id: "fallback", title: null }];
+  const slides = heroCampaigns.length > 0 ? heroCampaigns : [{ id: "fallback", title: "Good food. Great breaks.", subtitle: "Explore your food court menu.", badge: "BRO & BRO", animationPreset: "NONE" }];
 
   const plugin = useMemo(
     () => Autoplay({
