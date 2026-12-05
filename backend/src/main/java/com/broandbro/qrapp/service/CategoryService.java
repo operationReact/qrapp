@@ -299,10 +299,10 @@ public class CategoryService {
 
         String categoryName = category.getName();
         String prompt = categoryPromptBuilder.buildCategoryFoodImagePrompt(categoryName, category.getDescription(), additionalPrompt);
-        byte[] imageBytes = imageGenerationService.generateFoodImage(categoryName, categoryName, null, null, additionalPrompt);
+        byte[] imageBytes = CategoryImageQuality.requireAcceptable(imageGenerationService.generateImageFromPrompt(prompt, CategoryImagePromptBuilder.CATEGORY_IMAGE_SIZE), true);
 
         String folder = "categories/" + category.getId() + "/ai";
-        ImageStorageService.StoredImage stored = imageStorage.uploadImageWithKey(imageBytes, folder, "image/jpeg");
+        ImageStorageService.StoredImage stored = imageStorage.uploadImageWithKey(imageBytes, folder, CategoryImageQuality.detectContentType(imageBytes));
 
         return new CategoryImageOption(category.getId(), stored.url(), prompt);
     }
@@ -314,14 +314,9 @@ public class CategoryService {
         Category category = categoryRepository.findByIdAndLocationIdAndIsDeletedFalse(id, locationId)
                 .orElseThrow(() -> new RuntimeException("Category not found: " + id));
 
+        if (Objects.equals(category.getImageUrl(), imageUrl)) return category;
         deleteExistingImage(category);
-        if (previousGeneratedUrl != null && !previousGeneratedUrl.equals(imageUrl)) {
-            try {
-                imageStorage.deleteImageByUrl(previousGeneratedUrl);
-            } catch (Exception e) {
-                log.warn("Failed to delete discarded AI-generated category image {}: {}", previousGeneratedUrl, e.getMessage());
-            }
-        }
+        // Do not trust client-provided previous preview URLs for storage deletion.
 
         category.setImageUrl(imageUrl);
         category.setImageKey(null);

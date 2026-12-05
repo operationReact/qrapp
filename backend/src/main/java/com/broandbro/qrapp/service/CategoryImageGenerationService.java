@@ -72,11 +72,8 @@ public class CategoryImageGenerationService {
 
         try {
             // Generate image bytes
-            byte[] imageBytes = imageGenerationService.generateFoodImage(
-                    category.getName(),
-                    null, // categoryName not applicable (category IS the context)
-                    null  // veg/non-veg not applicable
-            );
+            byte[] imageBytes = CategoryImageQuality.requireAcceptable(
+                    imageGenerationService.generateImageFromPrompt(prompt, CategoryImagePromptBuilder.CATEGORY_IMAGE_SIZE), true);
 
             log.info("[CategoryImgGen] AI image received ({} KB). Uploading to storage...", imageBytes.length / 1024);
 
@@ -120,17 +117,8 @@ public class CategoryImageGenerationService {
 
         locationAccessService.requireLocationAccess(actor, locationId);
 
-        // Delete old image before applying new one (but keep it safe – best-effort)
-        String oldImageUrl = category.getImageUrl();
-        if (oldImageUrl != null && !oldImageUrl.isBlank()) {
-            try {
-                imageStorageService.deleteImageByUrl(oldImageUrl);
-                log.info("[CategoryImgGen] Deleted old image for categoryId={} url={}", categoryId, oldImageUrl);
-            } catch (Exception e) {
-                log.warn("[CategoryImgGen] Failed to delete old image for categoryId={}: {}", categoryId, e.getMessage());
-                // Continue anyway – new image is already uploaded
-            }
-        }
+        // Preserve existing/shared files and ignore arbitrary client-supplied deletion URLs.
+        // Storage cleanup requires ownership-aware asset lifecycle handling.
 
         // Update category with new image
         category.setImageUrl(selectedUrl);
@@ -139,19 +127,5 @@ public class CategoryImageGenerationService {
 
         log.info("[CategoryImgGen] Applied AI image for categoryId={}. Cache invalidated.", categoryId);
 
-        // Clean up unselected options (best-effort)
-        if (allGeneratedUrls != null) {
-            allGeneratedUrls.stream()
-                    .filter(url -> url != null && !url.equals(selectedUrl))
-                    .forEach(url -> {
-                        try {
-                            imageStorageService.deleteImageByUrl(url);
-                            log.debug("[CategoryImgGen] Deleted unselected option for categoryId={} url={}", categoryId, url);
-                        } catch (Exception e) {
-                            log.warn("[CategoryImgGen] Failed to delete unselected option url={}: {}", url, e.getMessage());
-                        }
-                    });
-        }
     }
 }
-

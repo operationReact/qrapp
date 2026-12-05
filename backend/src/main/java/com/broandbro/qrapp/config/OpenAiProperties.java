@@ -19,7 +19,7 @@ public class OpenAiProperties {
     private String apiKey;
 
     /** Model identifier for image generation. */
-    private String imageModel = "gpt-image-1";
+    private String imageModel = "gpt-image-2";
 
     /** Image quality: "low" | "medium" | "high" — "low" is cheapest. */
     private String imageQuality = "low";
@@ -37,5 +37,5 @@ public class OpenAiProperties {
     private int readTimeoutSeconds = 120;
 
     /** Maximum number of retry attempts on transient failures. */
-    private int maxRetries = 3;
+    private int maxRetries = 1;
 }
