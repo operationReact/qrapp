@@ -11,8 +11,8 @@ const names=[["Oreo Vanilla Creme 120g"],["Coca-Cola Can 300ml","Lemon Soda"],["
 const menu=categories.flatMap((category,i)=>names[i].map((name,j)=>({id:i*10+j+1,name,category,price:40+j*10,available:true,isVeg:true,locationId:1,...(i>=2&&j<3?{imageUrl:origin+"/layout-fixture-"+["large","tall","broken"][j]+".svg"}:{})})));
 const browser=await chromium.launch({headless:true});
 try {
- for(const width of [320,390,412]) {
-  const context=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:1,hasTouch:true,reducedMotion:"reduce",locale:"en-IN",serviceWorkers:"block"});
+ for(const width of [320,360,390,412,768,1440]) {
+  const context=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:1,hasTouch:width<1024,reducedMotion:"reduce",locale:"en-IN",serviceWorkers:"block"});
   try {
    await context.addInitScript(loc=>localStorage.setItem("active-location",JSON.stringify(loc)),location);
    await context.route("https://api.broandbro.in/**",async route=>{
@@ -32,20 +32,21 @@ try {
    await page.goto(origin+"/");
    const home=page.locator(".customer-home-compact");
    await home.waitFor();
-   const single=home.locator("section[id='Biscuits'] .customer-menu-card-horizontal");
+   const single=home.locator("section[id='Biscuits'] .customer-menu-rail article");
    await single.waitFor();
-   assert.equal(await single.evaluate(el=>getComputedStyle(el).display),"grid");
-   const pair=home.locator("section[id='Packaged%20Drinks'] .customer-home-pair");
-   await pair.waitFor();
-   assert.equal(await pair.locator("article").count(),2);
-   for (const category of ["Breakfast Specials","Lunch Meals","Evening Snacks","Snacks"]) {
+   const reference=await single.boundingBox();
+   assert(reference && Math.abs(reference.width-140)<1 && Math.abs(reference.height-196)<1,"Single item must use standard dimensions");
+   for (const {name:category} of categories) {
     const rail=home.locator("section[id='"+encodeURIComponent(category)+"'] .customer-menu-rail");
     await rail.waitFor();
     await rail.scrollIntoViewIfNeeded();
     const cards=rail.locator("article");
     assert.equal(await cards.count(),names[categories.findIndex(c=>c.name===category)].length);
-    await cards.first().locator("img").evaluate(img=>img.decode());
-    await cards.nth(1).locator("img").evaluate(img=>img.decode());
+    const hasImages=categories.findIndex(c=>c.name===category)>=2;
+    if(hasImages){
+      await cards.first().locator("img").evaluate(img=>img.decode());
+      await cards.nth(1).locator("img").evaluate(img=>img.decode());
+    }
     const geometry=await rail.evaluate(el=>({
       width:el.clientWidth, scrollWidth:el.scrollWidth,
       cards:[...el.querySelectorAll("article")].map(card=>{
@@ -55,11 +56,13 @@ try {
         return {w:c.width,h:c.height,mw:m.width,mh:m.height,inside:action.left>=c.left-1&&action.right<=c.right+1&&action.bottom<=c.bottom+1&&action.top>=c.top,photo:img?{w:img.getBoundingClientRect().width,h:img.getBoundingClientRect().height,natural:img.naturalWidth}:null};
       })
     }));
-    assert(geometry.scrollWidth>geometry.width,category+" must remain horizontally scrollable");
+    const expectedContentWidth=geometry.cards.length*140+(geometry.cards.length-1)*8;
+    if(expectedContentWidth>geometry.width+1)assert(geometry.scrollWidth>geometry.width,category+" must remain horizontally scrollable");
+    else assert(geometry.scrollWidth<=geometry.width+1,category+" must fit without stretching");
     const first=geometry.cards[0];
-    assert(first.photo?.natural>=4000,"large image fixture must actually load");
+    if(hasImages)assert(first.photo?.natural>=4000,"large image fixture must actually load");
     for(const card of geometry.cards){
-      assert(card.w>=110&&card.w<=156&&card.h<=196&&card.h>=194,category+" bounded card: "+JSON.stringify(card));
+      assert(Math.abs(card.w-reference.width)<1&&Math.abs(card.h-reference.height)<1,category+" same dimensions as single-item category: "+JSON.stringify(card));
       assert(Math.abs(card.w-first.w)<1&&Math.abs(card.h-first.h)<1,category+" uniform dimensions");
       assert(card.mh<=84&&card.mw<=card.w&&card.inside,category+" thumbnail and Add button contained");
       if(card.photo)assert(card.photo.w<=card.mw+1&&card.photo.h<=card.mh+1,category+" photo contained");
@@ -69,6 +72,7 @@ try {
     await page.screenshot({path:out+"/"+width+"-"+category.replaceAll(" ","-")+".png",animations:"disabled"});
    }
    await page.evaluate(()=>window.scrollTo(0,0));
+   if(width<768){
    const hero=home.locator(".customer-home-hero:visible");
    const cta=hero.getByRole("button",{name:"Start Building"});
    await cta.waitFor();
@@ -76,21 +80,26 @@ try {
    const geometry=await Promise.all([hero.boundingBox(),cta.boundingBox(),header.boundingBox()]);
    assert(geometry.every(Boolean),"Hero controls must be visible");
    assert(geometry[0].height<=360 && geometry[1].y>=geometry[2].y+geometry[2].height && geometry[1].y+geometry[1].height<=geometry[0].y+geometry[0].height,"Hero action must not overlap search or overflow");
+   }
    const hall=home.getByTestId("hall-of-happiness-section");
    await hall.getByText("A Bro & Bro celebration",{exact:true}).waitFor();
    assert.equal(await hall.getByText("Client Nane",{exact:true}).count(),0);
    assert(await hall.evaluate(el=>Boolean(document.querySelector(".customer-home-compact main").compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING)));
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"No horizontal page overflow");
    await single.getByRole("button",{name:"Add to cart",exact:true}).click();
+   const added=await single.boundingBox();
+   assert(added&&Math.abs(added.width-reference.width)<1&&Math.abs(added.height-reference.height)<1,"Quantity control must not resize product card");
    const cart=page.getByTestId("sticky-cart-bar");
    await page.evaluate(()=>window.scrollTo(0,0));
    await cart.getByRole("button",{name:"View cart"}).waitFor();
    await page.screenshot({path:out+"/"+width+"-home.png",animations:"disabled"});
+   if(width<768){
    await page.evaluate(()=>window.scrollTo(0,Math.min(600,document.documentElement.scrollHeight-innerHeight)));
    await page.waitForFunction(()=>document.querySelector('[data-testid="sticky-cart-bar"]')?.getAttribute("aria-hidden")==="true");
    await page.waitForFunction(()=>document.querySelector('[data-testid="sticky-cart-bar"]').getBoundingClientRect().top>=innerHeight-1);
    await page.screenshot({path:out+"/"+width+"-scroll.png",animations:"disabled"});
-   console.log("Verified compact customer home, cart and hero at "+width+"px");
+   }
+   console.log("Verified uniform menu card dimensions across every category at "+width+"px");
   } finally {await context.close();}
  }
 } finally {await browser.close();}
