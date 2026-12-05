@@ -11,7 +11,7 @@ import "@/styles/hall-of-happiness.css";
 import { meaningfulMemoryText } from "@/lib/customerHomePresentation";
 
 function formatEventDate(value) {
-  if (!value) return "";
+  if (!value || !Number.isFinite(new Date(value).getTime())) return "";
   return new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
     month: "short",
@@ -68,6 +68,7 @@ export default function HallOfHappinessSection() {
   return (
     <section
       data-testid="hall-of-happiness-section"
+      data-memory-count={photos.length}
       aria-labelledby="hall-of-happiness-heading"
       className="home-desktop-align mx-auto w-full min-w-0 max-w-[1280px] overflow-hidden px-[15px] pt-3 sm:px-6 sm:pt-5 lg:overflow-visible lg:px-8"
     >
@@ -93,7 +94,8 @@ export default function HallOfHappinessSection() {
           <Skeleton className="aspect-[16/10] w-[82%] shrink-0 rounded-[18px] sm:aspect-[16/11]" />
         </div>
       )}
-      {!query.isLoading && photos.length > 0 && (
+      {!query.isLoading && photos.length === 1 && <HappinessCard photo={photos[0]} />}
+      {!query.isLoading && photos.length > 1 && (
         <Carousel className="bb-community-carousel"
           opts={{ align: "start", loop: photos.length > 1 }}
           plugins={photos.length > 1 ? [autoplay] : []}
@@ -110,7 +112,7 @@ export default function HallOfHappinessSection() {
           </CarouselContent>
         </Carousel>
       )}
-      {!query.isLoading && photos.length === 0 && (
+      {!query.isLoading && !query.isError && photos.length === 0 && (
         <div className="bb-community-empty flex items-center gap-3">
           <ConfettiIcon size={32} weight="duotone" className="shrink-0 text-rose-400" />
           <p className="text-xs text-muted-foreground">New memories from this food court will appear here.</p>

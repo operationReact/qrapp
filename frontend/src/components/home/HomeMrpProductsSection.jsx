@@ -75,7 +75,7 @@ export default function HomeMrpProductsSection({ locationId }) {
   }, [backendCategories, productCategoryImages, products]);
 
   return (
-    <section className="bb-retail-section" aria-labelledby="home-mrp-products-heading">
+    <section className="bb-retail-section" data-category-count={categories.length} aria-labelledby="home-mrp-products-heading">
       <div className="bb-retail-header">
         <div className="bb-retail-title"><span className="bb-retail-symbol"><ShoppingBagIcon size={22} weight="bold"/></span>
           <div><h2 id="home-mrp-products-heading">Snacks &amp; More</h2><p>Everyday favourites, at Bro &amp; Bro</p></div>

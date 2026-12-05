@@ -171,8 +171,10 @@ export default function MobileMenu({ storefront = false } = {}) {
   const isMobile = useIsMobile();
   const { user, socialIdentity } = useAuth();
   const [accountOpen,setAccountOpen] = useState(false);
-  const { cart, openDrawer, closeDrawer } = useCart();
-  const visible = useScrollVisibility();
+  const { cart, getTotal, openDrawer, closeDrawer } = useCart();
+  const scrollVisible = useScrollVisibility();
+  const visible = storefront || scrollVisible;
+  const totalItems = cart.reduce((sum,item)=>sum+(Number(item.quantity)||0),0);
 
   const shouldOpenCartDrawer = location.pathname !== "/cart";
 
@@ -183,6 +185,9 @@ export default function MobileMenu({ storefront = false } = {}) {
 
   return (
     <nav
+      data-testid={storefront ? "storefront-bottom-nav" : undefined}
+      aria-hidden={!visible}
+      inert={!visible}
       className={cn(
         "fixed inset-x-0 bottom-0 z-40 mx-auto flex min-h-[60px] w-full max-w-md isolate items-end justify-between border-x border-t border-border bg-card px-2 pb-[calc(0.3rem+var(--app-safe-bottom))] pt-1 shadow-[0_8px_28px_rgba(0,0,0,0.05)] transition-transform duration-300 ease-out will-change-transform md:min-h-0 md:py-3",
         visible ? "translate-y-0" : "translate-y-full",
@@ -222,7 +227,7 @@ export default function MobileMenu({ storefront = false } = {}) {
           }
         }}
         className={cn(navItemClass, storefront && "bb-store-nav-cart", location.pathname === "/cart" && "after:scale-y-100")}
-        aria-label="Cart"
+        aria-label={storefront ? `Cart, ${totalItems} items, ₹${getTotal().toFixed(2)}` : "Cart"}
         aria-current={location.pathname === "/cart" ? "page" : undefined}
       >
         <span className="relative">
@@ -239,7 +244,7 @@ export default function MobileMenu({ storefront = false } = {}) {
         <span
           className={`h-full overflow-y-clip text-[10px] font-medium ${location.pathname === "/cart" ? "text-primary" : "text-zinc-400"}`}
         >
-          Cart
+          {storefront && totalItems > 0 ? `₹${getTotal().toFixed(2)}` : "Cart"}
         </span>
       </button>
 

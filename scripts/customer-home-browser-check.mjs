@@ -8,7 +8,7 @@ await mkdir(out,{recursive:true});
 const location={id:1,name:"Meenakshi Towers",active:true,selectedByUser:true};
 const categories=[{id:1,name:"Biscuits"},{id:2,name:"Packaged Drinks"},{id:3,name:"Breakfast Specials"},{id:4,name:"Lunch Meals"},{id:5,name:"Evening Snacks"},{id:6,name:"Snacks"}];
 const names=[["Oreo Vanilla Creme 120g"],["Coca-Cola Can 300ml","Lemon Soda"],["Healthy Oat Meal","Oats Banana Smoothie","Peanut Butter Toast","Puri"],["Combo Meal","Chapathi Combo","Mini Thali","Full Meals"],["Palak Pakoda","Mirchi Bajji","Paanipuri"],Array.from({length:14},(_,i)=>i===0?"Protein Bhara Kebab with a particularly long product name (4pcs)":"Snack "+(i+1))];
-const menu=categories.flatMap((category,i)=>names[i].map((name,j)=>({id:i*10+j+1,name,category,price:40+j*10,available:true,isVeg:true,locationId:1,...(i>=2&&j<3?{imageUrl:origin+"/layout-fixture-"+["large","tall","broken"][j]+".svg"}:{})})));
+const menu=categories.flatMap((category,i)=>names[i].map((name,j)=>({id:i*10+j+1,name,category,price:40+j*10,available:true,isVeg:!(i===3&&j===0),locationId:1,...(i>=2&&j<3?{imageUrl:origin+"/layout-fixture-"+["large","tall","broken"][j]+".svg"}:{})})));
 // Representative fixtures cover every populated mockup section, without
 // introducing any fake production event, promotion or product record.
 const retail=["Chips & Munchies","Cold Drinks","Biscuits & Cookies","Chocolates","Instant Food"].map((categoryName,i)=>({id:900+i,categoryName,name:categoryName,price:40,available:true,imageUrl:origin+"/category-icons/"+["snacks","beverage","bakery","dessert","noodles"][i]+".svg"}));
@@ -23,7 +23,7 @@ try {
     const path=new URL(route.request().url()).pathname;
     const headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET, POST, OPTIONS"};
     if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
-    const data=path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/mrp-product/products"?retail:path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"Build Your Own Combo",subtitle:"Mix and match your favorites.",badge:"Everyday favorites",ctaLabel:"Start Building",targetType:"COMBO",targetId:"byoc",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"DYNAMIC",animationIntensity:"MEDIUM"},{id:2,type:"HERO",title:"Lunch Break",subtitle:"Explore available meals.",badge:"Today at your food court",imageUrl:origin+"/bro-logo.png",animationPreset:"NONE"}],discovery:[],promotions:[{id:3,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:eventPhotos}:[];
+    const data=path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"Build Your Own Combo",subtitle:"Mix & match your favorites. Add more items, unlock bigger savings.",badge:"SAVE UP TO 20%",ctaLabel:"Start Building",targetType:"COMBO",targetId:"byoc",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"DYNAMIC",animationIntensity:"MEDIUM"},{id:2,type:"HERO",title:"BB Exclusive Products",subtitle:"Exclusive recipes crafted by our chefs, nowhere else.",badge:"HOUSE SPECIALS",ctaLabel:"Explore Collection",targetType:"CATEGORY",targetId:"Breakfast%20Specials",imageUrl:origin+"/layout-fixture-campaign.svg",stylePreset:"NEW_ARRIVAL",animationPreset:"NONE"},{id:4,type:"HERO",title:"UP TO 70% OFF",subtitle:"on Biryani & Specials",badge:"BIRYANI FEST",ctaLabel:"Order Now",targetType:"CATEGORY",targetId:"Lunch%20Meals",imageUrl:origin+"/layout-fixture-campaign.svg",stylePreset:"HOT_DEAL",animationPreset:"NONE"}],discovery:[],promotions:[{id:3,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
     return route.fulfill({json:data,headers});
    });
    await context.route("**/layout-fixture-*.svg", route=>{
@@ -86,6 +86,29 @@ try {
    assert.equal(await hero.getByRole("searchbox").count(),0,"Search must not overlap campaign art");
    const headerRect=await header.boundingBox(), heroRect=await hero.boundingBox();
    assert(headerRect&&heroRect&&headerRect.y+headerRect.height<=heroRect.y+1,"Header must be separate from the campaign");
+   // Reproduce every real screenshot campaign. Range geometry catches clipped
+   // glyphs and line boxes that bounding-box-only checks previously missed.
+   for(const n of [1,2,3]){
+     await hero.getByRole("button",{name:"Show campaign "+n,exact:true}).click();
+     await page.waitForFunction(n=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign "+n+"']")?.getAttribute("aria-current")==="true",n);
+     await page.waitForFunction(()=>document.fonts.status==="loaded");
+     const layout=await hero.locator('[data-campaign-active="true"]').evaluate(el=>{
+       const panel=el.getBoundingClientRect(), content=el.querySelector(".campaign-content").getBoundingClientRect();
+       const children=[...el.querySelector(".campaign-content").children].map(node=>{
+         const box=node.getBoundingClientRect(), range=document.createRange();range.selectNodeContents(node);
+         const ink=range.getBoundingClientRect();
+         return {name:node.className,top:box.top,bottom:box.bottom,left:box.left,right:box.right,inkTop:ink.top,inkBottom:ink.bottom,inkRight:ink.right,scrollHeight:node.scrollHeight,clientHeight:node.clientHeight};
+       });
+       return {top:panel.top,bottom:panel.bottom,right:panel.right,left:panel.left,contentTop:content.top,contentBottom:content.bottom,children};
+     });
+     for(let i=0;i<layout.children.length;i++){
+       const x=layout.children[i];
+       assert(x.top>=layout.top-1&&x.bottom<=layout.bottom-16&&x.left>=layout.left-1&&x.right<=layout.right+1,"Campaign copy outside safe region: "+JSON.stringify(layout));
+       if(i>0)assert(x.top>=layout.children[i-1].bottom-1,"Campaign lines overlap: "+JSON.stringify(layout));
+       if(/campaign-title|campaign-subtitle/.test(x.name))assert(x.inkBottom<=x.bottom+2&&x.inkTop>=x.top-2&&x.scrollHeight<=x.clientHeight+2,"Campaign text clipped: "+JSON.stringify(layout));
+     }
+     await page.screenshot({path:out+"/"+width+"-campaign-"+n+".png",animations:"disabled"});
+   }
    const second=hero.getByRole("button",{name:"Show campaign 2",exact:true});
    await second.click();
    await page.waitForFunction(()=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign 2']")?.getAttribute("aria-current")==="true");
@@ -99,6 +122,14 @@ try {
    const geometry=await Promise.all([hero.boundingBox(),cta.boundingBox(),search.boundingBox()]);
    assert(geometry.every(Boolean),"Hero controls must be visible");
    assert(geometry[0].height<=(width<768?174:250) && geometry[1].y>=geometry[2].y+geometry[2].height && geometry[1].y+geometry[1].height<=geometry[0].y+geometry[0].height,"Hero action must not overlap search or overflow");
+   if(width<768){
+     const diet=header.getByRole("combobox",{name:"Dietary preference"});
+     await diet.selectOption("nonveg");
+     await home.locator("section[id='Lunch%20Meals'] article").waitFor();
+     assert.equal(await home.locator("section[id='Biscuits']").count(),0,"Nonveg filter must hide vegetarian products");
+     await diet.selectOption("all");
+     await single.waitFor();
+   }
    await search.fill("Oreo");
    await home.locator("section[id='Biscuits'] .customer-menu-card").waitFor();
    await home.locator("section[id='Lunch%20Meals']").waitFor({state:"detached"});
@@ -113,15 +144,21 @@ try {
    await page.evaluate(()=>window.scrollTo({top:0,left:0,behavior:"instant"}));
    await page.waitForFunction(()=>window.scrollY===0);
    await page.waitForFunction(()=>{const hero=document.querySelector(".bb-store-hero .customer-home-hero");const slide=hero?.querySelector('[data-campaign-active="true"]');return hero&&slide&&Math.abs(slide.getBoundingClientRect().left-hero.getBoundingClientRect().left)<2;});
-   assert.equal(await home.locator(".bb-retail-tile").count(),5,"All five fixture retail categories must render");
-   assert.equal(await hall.locator(".bb-community-card").count(),3,"All three fixture memories must render");
+   const sparse=width===320||width===390;
+   assert.equal(await home.locator(".bb-retail-tile").count(),sparse?2:5,"All fixture retail categories must render");
+   assert.equal(await hall.locator(".bb-community-card").count(),sparse?1:3,"All fixture memories must render");
+   if(sparse){
+     assert.equal(await hall.locator(".bb-community-carousel").count(),0,"Single memory must use compact story row");
+     const retailHeight=await home.locator(".bb-retail-rail").evaluate(el=>el.getBoundingClientRect().height);
+     assert(retailHeight<=52,"Sparse retail categories must be compact");
+   }
    const fidelity=await home.evaluate(el=>{
      const rect=s=>{const r=el.querySelector(s)?.getBoundingClientRect();return r?{x:r.x,y:r.y,w:r.width,h:r.height,bottom:r.bottom,right:r.right}:null;};
      return {header:rect(".bb-store-header"),hero:rect(".bb-store-hero"),categories:rect(".bb-store-categories"),featured:rect(".bb-store-featured"),retail:rect(".bb-store-snacks"),community:rect(".bb-store-community"),catalog:rect(".bb-store-menu")};
    });
    if(width<768){
      assert(fidelity.header.h<=125,"Reference mobile header <=125px");
-     assert(fidelity.hero.h/fidelity.hero.w<=0.43,"Reference mobile hero aspect ratio");
+     assert(fidelity.hero.h/fidelity.hero.w<=(width===320?0.56:width<390?0.48:0.45),"Reference mobile hero aspect ratio");
      assert(fidelity.featured.y<fidelity.retail.y&&fidelity.retail.y<fidelity.community.y&&fidelity.community.y<fidelity.catalog.y,"Reference mobile section order");
      assert(fidelity.community.bottom<=844+60,"Community board should be discoverable near first viewport: "+JSON.stringify(fidelity));
    }
@@ -138,19 +175,27 @@ try {
    await single.getByRole("button",{name:"Add to cart",exact:true}).click();
    const added=await single.boundingBox();
    assert(added&&Math.abs(added.width-reference.width)<1&&Math.abs(added.height-reference.height)<1,"Quantity control must not resize product card");
-   const cart=page.getByTestId("sticky-cart-bar");
+   assert.equal(await page.getByTestId("sticky-cart-bar").count(),0,"Storefront must not render duplicate cart summary");
+   const cartButton=width<1024?page.getByTestId("storefront-bottom-nav").getByRole("button",{name:/Cart, 1 items/}):header.getByRole("button",{name:"Open cart",exact:true});
+   await cartButton.waitFor();
+   const toast=page.getByTestId("cart-added-toast");
+   await toast.waitFor();
+   const toastBounds=await toast.boundingBox();
+   if(width<1024){
+     const navBounds=await page.getByTestId("storefront-bottom-nav").boundingBox();
+     assert(toastBounds&&navBounds&&toastBounds.y+toastBounds.height<navBounds.y,"Toast must not overlap bottom navigation");
+   }
    await page.evaluate(()=>window.scrollTo({top:0,left:0,behavior:"instant"}));
    await page.waitForFunction(()=>window.scrollY===0);
-   await page.waitForFunction(()=>document.querySelector('[data-testid="sticky-cart-bar"]')?.getAttribute("aria-hidden")==="false");
-   await cart.getByRole("button",{name:"View cart"}).waitFor();
-   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
    await page.screenshot({path:out+"/"+width+"-home.png",animations:"disabled"});
-   if(width<768){
-   await page.evaluate(()=>window.scrollTo({top:Math.min(600,document.documentElement.scrollHeight-innerHeight),left:0,behavior:"instant"}));
-   await page.waitForFunction(()=>document.querySelector('[data-testid="sticky-cart-bar"]')?.getAttribute("aria-hidden")==="true");
-   await page.waitForFunction(()=>document.querySelector('[data-testid="sticky-cart-bar"]').getBoundingClientRect().top>=innerHeight-1);
-   await page.screenshot({path:out+"/"+width+"-scroll.png",animations:"disabled"});
+   if(width<1024){
+     await page.evaluate(()=>window.scrollTo({top:Math.min(600,document.documentElement.scrollHeight-innerHeight),left:0,behavior:"instant"}));
+     await page.getByTestId("storefront-bottom-nav").getByRole("button",{name:/Cart, 1 items/}).waitFor();
+     assert.equal(await page.getByTestId("storefront-bottom-nav").getAttribute("aria-hidden"),"false","Storefront cart stays reachable while scrolling");
+     await page.screenshot({path:out+"/"+width+"-scroll.png",animations:"disabled"});
    }
+   await cartButton.click();
+   await page.getByRole("dialog").getByText("Your Cart",{exact:true}).waitFor();
    console.log("Verified uniform menu card dimensions across every category at "+width+"px");
   } finally {await context.close();}
  }

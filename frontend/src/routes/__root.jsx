@@ -23,8 +23,7 @@ import { restoredWorkspaceRedirect } from "@/lib/roles";
 function SafeAreaWrapper({ children }) {
   const { cart } = useCart();
   const { pathname } = useLocation();
-  const { activeLocationId } = useActiveLocation();
-  const needsCartClearance = cart?.length > 0 && (pathname === "/search" || (pathname === "/" && activeLocationId));
+  const needsCartClearance = cart?.length > 0 && pathname === "/search";
   const style =
     needsCartClearance
       ? { paddingBottom: "calc(86px + env(safe-area-inset-bottom))" }
@@ -71,7 +70,7 @@ function AuthenticatedRoot() {
         {!isAdminRoute && !isPartnerRoute && !isVendorRoute && !isOrdersRoute && !isAuthRoute && <SiteFooter storefront={location.pathname === "/" && Boolean(activeLocationId)} />}
       </SafeAreaWrapper>
       <Toast />
-      <Toaster />
+      <Toaster position={location.pathname === "/" && activeLocationId ? "top-center" : "bottom-right"} />
       {!isPartnerRoute && !isVendorRoute && <StickyCartBar />}
     </PreferencesProvider>
   );

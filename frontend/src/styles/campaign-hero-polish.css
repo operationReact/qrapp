@@ -109,3 +109,29 @@
  .bb-campaign-artboard.campaign-placement-hero[data-has-copy="true"] .campaign-content {gap:7px;width:55%;}
  .bb-campaign-artboard.campaign-placement-hero[data-has-copy="true"] .campaign-cta {min-height:40px;padding:0 18px;}
 }
+
+/* Honour existing admin-selected visual presets; custom remains brand red. */
+.bb-campaign-artboard[data-style-preset="ROYAL_FEAST"] {--hero-base:#653021;--hero-deep:#35170f;--hero-light:#c47b32;--hero-accent:#ffe1a2;}
+.bb-campaign-artboard[data-style-preset="MODERN_GOURMET"] {--hero-base:#263b49;--hero-deep:#13232f;--hero-light:#53768a;--hero-accent:#f5deb3;}
+.bb-campaign-artboard[data-style-preset="STREET_FOOD"] {--hero-base:#a73715;--hero-deep:#712316;--hero-light:#ed812d;--hero-accent:#ffed98;}
+.bb-campaign-artboard[data-style-preset="NEW_ARRIVAL"] {--hero-base:#135d70;--hero-deep:#123c56;--hero-light:#2e97a2;--hero-accent:#dcf5d4;}
+.bb-campaign-artboard[data-style-preset="FAMILY_FEAST"] {--hero-base:#9b3a28;--hero-deep:#62201c;--hero-light:#db7950;--hero-accent:#ffe4b2;}
+.bb-campaign-artboard[data-style-preset="ELEGANT_MOMENTS"] {--hero-base:#70415e;--hero-deep:#43263d;--hero-light:#aa6a8e;--hero-accent:#ffe4ec;}
+.bb-campaign-artboard[data-style-preset="BRO_AND_BRO_SIGNATURE"] {--hero-base:#c40932;--hero-deep:#8e102b;--hero-light:#f93a4c;--hero-accent:#ffce43;}
+.bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-content > * {flex-shrink:0;}
+.bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-title {line-height:1.12;padding-bottom:1px;}
+.bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-subtitle {line-height:1.2;}
+.bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-badge {color:#371e1c;}
+.bb-store-hero .bb-campaign-artboard[data-copy-length="long"] .campaign-title {font-size:clamp(15px,4.5cqw,32px);}
+.bb-store-hero .bb-campaign-artboard[data-campaign-active=true]:not([data-animation=NONE])::before {
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+ background:radial-gradient(ellipse at 4% 95%,#ffffff20,transparent 42%);
+ animation:bb-campaign-glow .8s ease-out both;
+}
+@keyframes bb-campaign-glow {from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.bb-store-hero .bb-campaign-artboard::before{animation:none!important;}}
+
+/* Unthemed custom campaigns vary by actual action; explicit admin style presets always win. */
+.bb-campaign-artboard[data-style-preset="CUSTOM"][data-target-type="COMBO"] {--hero-base:#11664c;--hero-deep:#064332;--hero-light:#2fa976;--hero-accent:#f3e58a;}
+.bb-campaign-artboard[data-style-preset="CUSTOM"][data-target-type="PARTY_ORDER"] {--hero-base:#6e2d93;--hero-deep:#391c63;--hero-light:#c05bb0;--hero-accent:#ffe1a2;}
+.bb-campaign-artboard[data-style-preset="CUSTOM"][data-target-type="EXTERNAL"],.bb-campaign-artboard[data-style-preset="CUSTOM"][data-target-type="CAMPAIGN"] {--hero-base:#254c86;--hero-deep:#193260;--hero-light:#497ccc;--hero-accent:#ffe1a2;}
