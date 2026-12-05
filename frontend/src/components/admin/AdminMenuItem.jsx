@@ -26,6 +26,7 @@ import {
   EyeIcon,
   EyeSlashIcon,
   LeafIcon,
+  ImageIcon,
   PencilSimpleLineIcon,
   StarIcon,
   TrashIcon,
@@ -85,7 +86,7 @@ export default function AdminMenuItem({
   const costInputRef = useRef(null);
 
   const openCostEditor = () => {
-    setCostInput(item.estimatedCost != null ? String(Number(item.estimatedCost).toFixed(0)) : "");
+    setCostInput(item.estimatedCost != null ? String(item.estimatedCost) : "");
     setCostOpen(true);
   };
 
@@ -108,6 +109,7 @@ export default function AdminMenuItem({
   };
 
   const imageSrc = computeImageSrc(item.imageUrl);
+  useEffect(() => { setImgError(false); }, [imageSrc]);
   const veg =
     item.isVeg === true || item.isVeg === "true" ||
     item.isVeg === 1    || item.isVeg === "1";
@@ -134,7 +136,7 @@ export default function AdminMenuItem({
     <>
       <article
         className={cn(
-          "group bg-card border border-border rounded-lg overflow-hidden transition-colors hover:border-primary/20 hover:shadow-sm",
+          "bb-catalog-product group",
           !isActive && "opacity-75",
         )}
       >
@@ -143,11 +145,11 @@ export default function AdminMenuItem({
           role="button"
           tabIndex={0}
           onClick={() => onEdit(item)}
-          onKeyDown={(e) => e.key === "Enter" && onEdit(item)}
-          className="flex gap-2.5 p-2.5 sm:p-3 cursor-pointer hover:bg-muted/40 transition-colors"
+          onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onEdit(item); } }}
+          className="bb-catalog-product-head"
         >
           {/* Thumbnail */}
-          <div className="relative size-14 sm:size-16 shrink-0 rounded-md overflow-hidden bg-muted">
+          <div className="bb-catalog-thumbnail">
             {imageSrc && !imgError ? (
               <img
                 src={imageSrc}
@@ -159,9 +161,7 @@ export default function AdminMenuItem({
                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center bg-muted">
-                <img src="/brand/white.png" alt="" className="opacity-40 object-contain size-1/2" />
-              </div>
+              <div className="bb-catalog-placeholder" aria-label="No product image"><ImageIcon size={24} weight="duotone" aria-hidden="true" /></div>
             )}
             {/* Veg/non-veg dot */}
             <div
@@ -178,16 +178,16 @@ export default function AdminMenuItem({
           <div className="flex-1 min-w-0 flex flex-col gap-0.5">
             {/* Name row + quality badge */}
             <div className="flex items-start justify-between gap-1">
-              <h3 className="font-semibold text-sm sm:text-base leading-snug line-clamp-2 flex-1 min-w-0">
+              <h3 className="bb-catalog-product-name">
                 {item.name}
               </h3>
               {/* Quality score badge */}
-              <span className={cn(
-                "shrink-0 inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[9px] font-bold leading-none ml-1",
+              <span title={`Catalog quality: ${qualityScore}/100 · ${tier.label}`} className={cn(
+                "bb-catalog-quality",
                 tier.chipCls,
               )}>
                 <span className={cn("size-1.5 rounded-full", tier.dotCls)} />
-                {qualityScore}
+                <span>Quality <strong>{qualityScore}</strong></span>
               </span>
             </div>
 
@@ -205,7 +205,7 @@ export default function AdminMenuItem({
             </div>
 
             {/* ── Selling price (prominent) ─────────────────────── */}
-            <p className="text-base font-bold leading-none mt-0.5">₹{item.price}</p>
+            <p className="bb-catalog-price">₹{item.price}</p>
 
             {/* ── Profit & Margin (primary business metric) ─────── */}
             {hasCost ? (
@@ -215,33 +215,25 @@ export default function AdminMenuItem({
                   "inline-flex items-center gap-0.5 rounded-md border px-2 py-0.5 text-[11px] font-bold leading-none",
                   marginTier?.cls ?? "bg-zinc-100 text-zinc-600 border-zinc-200",
                 )}>
-                  💰 +₹{profitAmount != null ? profitAmount.toFixed(0) : "–"} profit
+                  {profitAmount != null && profitAmount < 0 ? "−" : "+"}₹{profitAmount != null ? Math.abs(profitAmount).toFixed(2) : "–"} profit
                 </span>
                 {/* Margin chip */}
                 <span className={cn(
                   "inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold leading-none",
                   marginTier?.cls ?? "bg-zinc-100 text-zinc-600 border-zinc-200",
                 )}>
-                  📈 {marginPct != null ? marginPct.toFixed(1) : "–"}% margin
+                  {marginPct != null ? marginPct.toFixed(1) : "–"}% margin
                 </span>
                 <span className="text-[10px] text-muted-foreground leading-none">
                   cost ₹{Number(item.estimatedCost).toFixed(0)}
                 </span>
               </div>
             ) : (
-              /* Cost not set — nudge to fill */
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); openCostEditor(); }}
-                className="mt-1 inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 text-amber-700 px-2 py-0.5 text-[11px] font-semibold hover:bg-amber-100 transition-colors"
-              >
-                <WarningCircleIcon weight="fill" className="size-3" />
-                Cost missing
-              </button>
+              <span className="bb-catalog-cost-missing"><WarningCircleIcon weight="fill" aria-hidden="true" /> Cost missing</span>
             )}
 
             {/* ── Status chips row ──────────────────────────────── */}
-            <div className="flex flex-wrap gap-1 mt-1.5">
+            <div className="bb-catalog-product-status">
               {/* Live / Hidden */}
               <span className={cn(
                 "inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold leading-none",
@@ -291,10 +283,10 @@ export default function AdminMenuItem({
         </div>
 
         {/* ══ QUICK ACTIONS ═════════════════════════════════════════════ */}
-        <div className="px-2 pb-2 sm:px-3 sm:pb-3 flex flex-col gap-1">
+        <div className="bb-catalog-product-footer">
 
           {/* Row 2 — cost  |  edit  |  more */}
-          <div className="flex items-stretch gap-1 border-t border-border/60 pt-2">
+          <div className="bb-catalog-product-actions">
             {/* Cost / Profit button */}
             <button
               type="button"
@@ -302,10 +294,10 @@ export default function AdminMenuItem({
               disabled={isSavingCost}
               title={hasCost ? "Edit cost price" : "Set cost to track profit margin"}
               className={cn(
-                "flex flex-1 items-center justify-center gap-1.5 rounded-md py-1.5 text-[11px] font-semibold transition-all active:scale-95 px-2 border",
+                "bb-catalog-cost-action",
                 hasCost
                   ? cn(marginTier?.cls, "hover:opacity-80")
-                  : "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100",
+                  : "bb-catalog-primary",
                 isSavingCost && "opacity-50 pointer-events-none",
               )}
             >
@@ -316,14 +308,14 @@ export default function AdminMenuItem({
               }
             </button>
 
-            <div className="w-px bg-border/60 mx-0.5 self-stretch" />
+
 
             {/* Edit */}
             <button
               type="button"
               onClick={() => onEdit(item)}
               title="Edit item details"
-              className="flex items-center justify-center gap-1 rounded-md py-1.5 text-[11px] font-semibold transition-all active:scale-95 px-3 bg-background text-muted-foreground border border-border hover:text-foreground hover:bg-accent"
+              className="bb-catalog-secondary"
             >
               <PencilSimpleLineIcon className="size-3 shrink-0" />
               <span>Edit</span>
@@ -336,7 +328,7 @@ export default function AdminMenuItem({
                   <button
                     type="button"
                     title="More actions"
-                    className="flex items-center justify-center rounded-md py-1.5 px-2 text-muted-foreground border border-border bg-background hover:text-foreground hover:bg-accent transition-all active:scale-95"
+                    aria-label="More item actions" className="bb-catalog-secondary bb-catalog-overflow"
                   >
                     <DotsThreeVerticalIcon className="size-4" weight="bold" />
                   </button>
