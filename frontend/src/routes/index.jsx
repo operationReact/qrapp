@@ -23,6 +23,7 @@ import LocationLandingPage from "@/components/home/LocationLandingPage";
 import GuestOrderNotice from "@/components/home/GuestOrderNotice";
 import SocialLocationDialog from "@/components/home/SocialLocationDialog";
 import React from "react";
+import "@/styles/customer-home-compact.css";
 import { BowlFoodIcon, CaretRightIcon } from "@phosphor-icons/react";
 import {
   Empty,
@@ -180,7 +181,7 @@ function MenuPage() {
   }, {});
 
   return (
-    <div className="page-shell bg-background pb-mobile-nav! lg:pb-[initial]!">
+    <div className="page-shell customer-home-compact bg-background pb-mobile-nav! lg:pb-[initial]!">
       <Navbar
         homeHeader
         immersive
@@ -243,7 +244,6 @@ function MenuPage() {
       </div>
       <HomeMrpProductsSection locationId={activeLocationId} />
       <HomeCampaignRails locationId={activeLocationId} />
-      <HallOfHappinessSection />
 
       <main className="container-premium py-2 md:py-4 lg:py-5">
         <div className="page-stack gap-2!">
@@ -303,6 +303,11 @@ function MenuPage() {
                 )}
               </div>
 
+              {items.length === 1 ? (
+                <div className="md:hidden"><MenuItemCard item={items[0]} compact horizontal /></div>
+              ) : items.length === 2 ? (
+                <div className="customer-home-pair md:hidden">{items.map(item => <MenuItemCard key={item.id} item={item} compact />)}</div>
+              ) : (
               <Carousel
                 opts={{ dragFree: true, align: "start" }}
                 className="w-full md:hidden"
@@ -311,13 +316,14 @@ function MenuPage() {
                   {items.map((item) => (
                     <CarouselItem
                       key={item.id}
-                      className="basis-[33%] pl-2 min-[380px]:basis-[30%]"
+                      className="basis-[46%] pl-2 min-[380px]:basis-[42%]"
                     >
                       <MenuItemCard item={item} compact />
                     </CarouselItem>
                   ))}
                 </CarouselContent>
               </Carousel>
+              )}
 
               <div className="hidden grid-cols-2 gap-3 md:grid lg:hidden">
                 {items.map((item) => (
@@ -341,6 +347,7 @@ function MenuPage() {
           ))}
         </div>
       </main>
+      <HallOfHappinessSection />
     </div>
   );
 }
