@@ -85,8 +85,31 @@ try {
           const artwork = page.locator(".bb-premium-food img");
           await artwork.waitFor();
           await artwork.evaluate(img => img.decode());
-          assert.equal(await artwork.evaluate(img => img.naturalWidth),160,"Generated artwork must decode");
+          assert.equal(await artwork.evaluate(img => img.naturalWidth),320,"High-resolution artwork must decode");
+          assert.equal(await page.locator(".bb-live-garnish").count(),4);
+          const heroBounds = await page.evaluate(() => {
+            const food=document.querySelector(".bb-live-food").getBoundingClientRect();
+            const title=document.querySelector(".auth-login-heading h1").getBoundingClientRect();
+            return {food:food.left,title:title.right};
+          });
+          assert(heroBounds.title<=heroBounds.food+1,"Copy and food scene must not overlap");
+          assert.equal(await page.locator(".bb-live-garnish").first().evaluate(el=>getComputedStyle(el).animationName),"none","Reduced motion must stop garnish");
           assert.equal(await page.locator(".bb-role-symbol").count(),0);
+          if(width===412) {
+            await page.emulateMedia({reducedMotion:"no-preference"});
+            const garnish=page.locator(".bb-live-mint");
+            await page.waitForTimeout(1000);
+            const before=await garnish.evaluate(el=>getComputedStyle(el).transform);
+            await page.waitForTimeout(450);
+            const after=await garnish.evaluate(el=>getComputedStyle(el).transform);
+            assert.notEqual(before,after,"Garnish must continue moving after entrance");
+            assert.equal(await garnish.evaluate(el=>getComputedStyle(el).animationIterationCount),"infinite");
+            await page.getByRole("button",{name:"Pause food animation",exact:true}).click();
+            assert.equal(await garnish.evaluate(el=>getComputedStyle(el).animationPlayState),"paused");
+            await page.getByRole("button",{name:"Resume food animation",exact:true}).click();
+            assert.equal(await garnish.evaluate(el=>getComputedStyle(el).animationPlayState),"running");
+            await page.emulateMedia({reducedMotion:"reduce"});
+          }
         } else {
           await page.locator(".bb-role-symbol svg.lucide-" + icon).waitFor();
           assert.equal(await page.locator(".bb-premium-food").count(),0);
