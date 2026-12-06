@@ -1840,3 +1840,10 @@
 .bb-role-login.bb-premium-customer .auth-social-buttons .auth-apple-button svg { width:22px; height:22px; }
 .bb-role-login.bb-premium-customer .auth-social-divider span { text-transform:none; letter-spacing:0; background:transparent; border:0; }
 @media (max-width:350px) { .bb-role-login.bb-premium-customer .auth-login-heading { min-height:144px; } .bb-role-login.bb-premium-customer .auth-login-heading h1 { font-size:26px; } }
+
+/* Keep hero copy in its own column; artwork must never cover text. */
+.bb-role-login.bb-premium-customer .auth-login-heading { flex-direction:column; align-items:flex-start; justify-content:center; gap:8px; }
+.bb-role-login.bb-premium-customer .auth-login-heading .auth-login-kicker { max-width:57%; white-space:nowrap; width:fit-content; margin:0; }
+.bb-role-login.bb-premium-customer .auth-login-heading h1 { width:57%; max-width:57%; margin:0; text-align:left; overflow-wrap:normal; }
+.bb-role-login.bb-premium-customer .auth-login-heading h1 + p { width:57%; max-width:57%; margin:0; text-align:left; }
+.bb-role-login.bb-premium-customer .bb-premium-food { width:40%; max-width:160px; right:4px; bottom:8px; }
