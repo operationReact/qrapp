@@ -1802,3 +1802,24 @@
   .bb-access-premium .bb-access-description { font-size: 15px; }
   .bb-access-premium .bb-access-signature { grid-column: 1/-1; }
 }
+
+/* Customer-only entrance; business portals retain their existing presentation. */
+.bb-premium-customer .auth-login-card { background:#fffdf9; }
+.bb-premium-customer .auth-login-heading { position:relative; overflow:hidden; text-align:left; align-items:flex-start; padding:24px 14px; border:0; border-radius:24px; background:linear-gradient(135deg,#fff8ed,#ffe6e8); }
+.bb-premium-customer .auth-login-heading h1 { font-size:clamp(26px,7vw,34px); max-width:65%; }
+.bb-premium-customer .auth-login-heading p { max-width:60%; }
+.bb-premium-customer .bb-role-accent { display:none; }
+.bb-premium-food { position:absolute; right:10px; bottom:12px; width:34%; text-align:center; animation:bb-food-enter .65s cubic-bezier(.2,.75,.25,1) both; }
+.bb-premium-bowl { display:block; font-size:clamp(54px,18vw,110px); line-height:1.1; filter:drop-shadow(0 8px 8px #71341b26); }
+.bb-premium-steam { display:block; color:#b97558; opacity:.6; font-size:32px; }
+.bb-premium-customer .auth-login-mobile-header { animation:bb-login-enter .35s ease-out both; }
+.bb-premium-customer .auth-login-heading > :not(.bb-premium-food) { animation:bb-login-enter .4s .12s ease-out both; }
+.bb-premium-customer .auth-login-form { animation:bb-login-enter .4s .22s ease-out both; }
+.bb-premium-customer .auth-social-buttons,.bb-premium-customer .auth-login-join { animation:bb-login-enter .4s .32s ease-out both; }
+.bb-premium-customer .auth-social-buttons { display:flex; justify-content:center; align-items:center; gap:12px; }
+.bb-premium-customer .auth-apple-sign-in,.bb-premium-customer .auth-google-sign-in { width:auto; flex:0 0 auto; }
+.bb-premium-customer .auth-apple-button { width:48px; height:44px; padding:0; justify-content:center; }
+.bb-premium-customer .auth-apple-button span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+@keyframes bb-food-enter { from { opacity:0; transform:translateX(36px) scale(.88); } to { opacity:1; transform:none; } }
+@keyframes bb-login-enter { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+@media(prefers-reduced-motion:reduce) { .bb-premium-customer * { animation:none!important; } }
