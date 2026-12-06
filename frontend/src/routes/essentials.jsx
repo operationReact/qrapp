@@ -8,7 +8,8 @@ import { useCart } from "@/context/CartContext";
 import { LocationSelector } from "@/components/LocationSelector";
 import MobileMenu from "@/components/shared/MobileMenu";
 import RetailProductCard from "@/components/RetailProductCard";
-import { essentialsAsset } from "@/lib/essentialsAssets";
+import "@/styles/retail-storefront.css";
+import "@/styles/customer-storefront.css";
 import { getCategories } from "@/services/category-service";
 import { getCatalogProducts } from "@/services/mrp-product-service";
 
@@ -28,16 +29,11 @@ const categoryNames = [
   ["Others", "other"],
 ];
 
-const categoryBannerFiles = {
-  drinks: "essentials-drinks-banner.png",
-  snacks: "essentials-snacks-banner.png",
-  chocolates: "essentials-chocolates-banner.png",
-};
-
 function EssentialsPage() {
   const { activeLocationId } = useLocation();
   const { hash } = useRouterLocation();
-  const { cart } = useCart();
+  const { cart, openDrawer, getTotal } = useCart();
+  const totalItems=cart.reduce((sum,line)=>sum+Number(line.quantity||0),0);
   const [search, setSearch] = useState("");
   const hashCategory = (() => {
     try {
@@ -102,17 +98,14 @@ function EssentialsPage() {
   const categoryHasItems = (value) => value === "all"
       || availableCategoryKeys.has(value)
       || (value === "drinks" && availableCategoryKeys.has("packaged drinks"));
-  const visibleCategoryNames = [
+  const visibleCategoryNames = Array.from(new Map([
     ...categoryNames,
     ...adminCategoryNames.map((name) => [name, name.toLowerCase()]),
     ...dynamicCategoryNames.map((name) => [name, name.toLowerCase()]),
-  ].filter(([, value]) => categoryHasItems(value));
+  ].filter(([, value]) => categoryHasItems(value) && !(value==="packaged drinks" && categoryHasItems("drinks"))).map(([label,value])=>[value,[label,value]])).values());
   const selectedCategory = pickedCategory === "all" || visibleCategoryNames.some(([, value]) => value === pickedCategory)
       ? pickedCategory
       : "all";
-  const categoryBanner = categoryBannerFiles[selectedCategory]
-      ? essentialsAsset("hero", categoryBannerFiles[selectedCategory])
-      : null;
 
   const filteredProducts = products.filter((item) => {
     const haystack = [item.name, item.barcode, item.category?.name].filter(Boolean).join(" ").toLowerCase();
@@ -127,71 +120,25 @@ function EssentialsPage() {
   });
 
   return (
-      <div className="min-h-screen bg-background pb-32">
-        <header className="sticky top-0 z-30 border-b border-border bg-background/95 px-4 py-3 backdrop-blur">
-          <div className="mx-auto flex max-w-5xl items-center gap-3 lg:max-w-7xl lg:px-2">
-            <Link to="/" aria-label="Back to home" className="rounded-full p-1.5 hover:bg-muted">
-              <ArrowLeftIcon className="size-5" />
-            </Link>
-            <div className="min-w-0 flex-1">
-              <h1 className="text-lg font-bold">Snacks &amp; More</h1>
-              <LocationSelector className="max-w-[220px] text-xs" />
-            </div>
-            <Link to="/cart" aria-label="Open cart" className="relative rounded-full p-2 hover:bg-muted">
-              <ShoppingCartSimpleIcon className="size-5" />
-              {cart.length > 0 && <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">{cart.length}</span>}
-            </Link>
-          </div>
-        </header>
-
-        <main className="mx-auto max-w-5xl space-y-4 px-3 py-3 lg:max-w-7xl lg:space-y-6 lg:px-8 lg:py-5">
-          <label className="flex h-11 items-center gap-2 rounded-full border border-border bg-card px-4 shadow-sm">
-            <MagnifyingGlassIcon className="size-5 text-muted-foreground" />
-            <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search biscuits, drinks, snacks..." className="min-w-0 flex-1 bg-transparent text-sm outline-none" />
-          </label>
-
-          {categoryBanner && (
-              <img
-                  src={categoryBanner}
-                  alt={`${visibleCategoryNames.find(([, value]) => value === selectedCategory)?.[0]} essentials`}
-                  className="block h-auto max-h-[130px] w-full rounded-2xl bg-[#fff7f1] object-contain lg:h-[160px] lg:max-h-none"
-              />
-          )}
-
-          <section aria-label="Shop by category" className="rounded-2xl border border-border/70 bg-card/80 p-1.5 shadow-[0_8px_24px_rgba(30,20,15,0.06)]">
-            <div className="no-scrollbar flex gap-1 overflow-x-auto">
-              {visibleCategoryNames.map(([label, value]) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={selectedCategory === value}
-                  onClick={() => setPickedCategory(value)}
-                  className={`min-h-10 shrink-0 rounded-xl px-4 text-xs font-semibold transition ${
-                    selectedCategory === value
-                      ? "bg-foreground text-background shadow-sm"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section>
-            <div className="mb-2 flex items-center justify-between">
-              <h2 className="text-lg font-bold sm:text-xl">Popular Picks</h2>
-              <span className="text-xs font-semibold text-primary sm:text-sm">{filteredProducts.length} items</span>
-            </div>
-            {isLoading ? <p className="py-8 text-center text-sm text-muted-foreground">Loading snacks &amp; more...</p> : (
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5 lg:gap-4">
-                  {filteredProducts.map((item) => <RetailProductCard key={item.id} item={item} />)}
-                </div>
-            )}
-            {!isLoading && filteredProducts.length === 0 && <p className="rounded-2xl border border-dashed p-8 text-center text-sm text-muted-foreground">No snacks &amp; more found.</p>}
-          </section>
-        </main>
-        <MobileMenu />
-      </div>
+    <div className="bb-retail-page bb-storefront">
+      <header className="bb-retail-header">
+        <div className="bb-retail-header-inner">
+          <Link to="/" aria-label="Back to home" className="bb-retail-back"><ArrowLeftIcon size={21}/></Link>
+          <div className="bb-retail-heading"><h1>Snacks &amp; More</h1><LocationSelector className="max-w-[220px] text-xs"/></div>
+          <button type="button" onClick={openDrawer} aria-label={`Open cart, ${totalItems} items`} className="bb-retail-desktop-cart"><ShoppingCartSimpleIcon size={21}/><span>{totalItems} · ₹{getTotal().toFixed(2)}</span></button>
+        </div>
+      </header>
+      <main className="bb-retail-main">
+        <label className="bb-retail-search"><MagnifyingGlassIcon size={19}/><input type="search" aria-label="Search snacks and drinks" value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search snacks, drinks, biscuits"/></label>
+        <section aria-label="Shop by category" className="bb-retail-tabs">
+          {visibleCategoryNames.map(([label,value])=><button key={value} type="button" aria-pressed={selectedCategory===value} onClick={()=>setPickedCategory(value)}>{label}</button>)}
+        </section>
+        <section aria-label="Available products">
+          <div className="bb-retail-section-heading"><h2>{search.trim()?"Search results":selectedCategory==="all"?"Shop all products":visibleCategoryNames.find(([,value])=>value===selectedCategory)?.[0]}</h2><span>{filteredProducts.length} {filteredProducts.length===1?"item":"items"}</span></div>
+          {isLoading ? <p role="status" className="bb-retail-empty">Loading snacks &amp; more...</p> : filteredProducts.length ? <div className={`bb-retail-grid${filteredProducts.length===1?" is-single":""}`}>{filteredProducts.map(item=><RetailProductCard key={item.id} item={item}/>)}</div> : <div className="bb-retail-empty"><p>No products match your selection.</p><button type="button" onClick={()=>{setSearch("");setPickedCategory("all");}}>View all products</button></div>}
+        </section>
+      </main>
+      <MobileMenu storefront/>
+    </div>
   );
 }
