@@ -1826,3 +1826,17 @@
 
 .bb-premium-customer .bb-premium-bowl { width:100%; height:auto; }
 .bb-premium-customer .auth-google-sign-in[hidden] { display:none; }
+
+/* Generated 3D food artwork, locally bundled; no runtime image service. */
+.bb-role-login.bb-premium-customer .auth-login-heading { min-height:156px; display:flex; justify-content:center; padding:18px 14px; }
+.bb-role-login.bb-premium-customer .auth-login-heading .auth-login-kicker { align-self:flex-start; background:#ffe0e5; color:#a81a2c; border-radius:999px; padding:5px 10px; font-size:11px; font-weight:750; letter-spacing:.01em; }
+.bb-role-login.bb-premium-customer .auth-login-heading h1 { max-width:65%; line-height:1.08; }
+.bb-role-login.bb-premium-customer .auth-login-heading h1 + p { max-width:58%; line-height:1.4; }
+.bb-role-login.bb-premium-customer .bb-premium-food { width:min(42%,160px); right:4px; bottom:4px; pointer-events:none; }
+.bb-role-login.bb-premium-customer .bb-premium-bowl { aspect-ratio:1; object-fit:contain; }
+.bb-role-login.bb-premium-customer .auth-social-buttons { flex-direction:row; flex-wrap:wrap; gap:12px; }
+.bb-role-login.bb-premium-customer .auth-social-buttons .auth-google-sign-in,.bb-role-login.bb-premium-customer .auth-social-buttons .auth-apple-sign-in { width:auto; max-width:100%; flex:0 0 auto; }
+.bb-role-login.bb-premium-customer .auth-social-buttons .auth-apple-button { width:48px; min-width:48px; height:44px; padding:0; border-radius:8px; }
+.bb-role-login.bb-premium-customer .auth-social-buttons .auth-apple-button svg { width:22px; height:22px; }
+.bb-role-login.bb-premium-customer .auth-social-divider span { text-transform:none; letter-spacing:0; background:transparent; border:0; }
+@media (max-width:350px) { .bb-role-login.bb-premium-customer .auth-login-heading { min-height:144px; } .bb-role-login.bb-premium-customer .auth-login-heading h1 { font-size:26px; } }

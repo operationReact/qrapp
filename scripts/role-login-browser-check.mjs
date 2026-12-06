@@ -10,7 +10,7 @@ try {
     const context = await browser.newContext({ viewport:{width,height}, deviceScaleFactor:1, colorScheme:"light", serviceWorkers:"block", reducedMotion:"reduce" });
     try {
       await context.route(/https:\/\/(?:thumb|upload)\.wikimedia\.org\//, route=>route.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#e4e4e7"/></svg>'}));
-      await context.route("https://accounts.google.com/gsi/client", route => route.fulfill({contentType:"application/javascript",body:`window.google={accounts:{id:{initialize(){},renderButton(host){const button=document.createElement("button");button.type="button";button.textContent="Continue with Google";button.style.cssText="width:100%;height:32px;background:white;border:1px solid #ddd";host.append(button)}}}}`}));
+      await context.route("https://accounts.google.com/gsi/client", route => route.fulfill({contentType:"application/javascript",body:`window.google={accounts:{id:{initialize(){},renderButton(host,options){const button=document.createElement("button");button.type="button";button.setAttribute("aria-label","Continue with Google");button.textContent=options.type==="icon"?"G":"Continue with Google";button.style.cssText=options.type==="icon"?"width:44px;height:44px;background:white;border:1px solid #ddd":"width:100%;height:32px;background:white;border:1px solid #ddd";host.append(button)}}}}`}));
       await context.route("https://appleid.cdn-apple.com/**", route => route.fulfill({contentType:"application/javascript",body:"window.AppleID={auth:{init(){}}}"}));
       await context.route("https://api.broandbro.in/**", async route => {
         const path = new URL(route.request().url()).pathname;
@@ -81,8 +81,16 @@ try {
         await page.goto((process.env.TEST_ORIGIN || "http://127.0.0.1:4173") + "/login");
         await page.getByRole("button",{name:new RegExp("^" + role + " Login")}).click();
         await page.getByRole("heading",{name:title,exact:true}).waitFor();
-        const symbol = page.locator(".bb-role-symbol svg.lucide-" + icon);
-        await symbol.waitFor();
+        if (role === "Customer") {
+          const artwork = page.locator(".bb-premium-food img");
+          await artwork.waitFor();
+          await artwork.evaluate(img => img.decode());
+          assert.equal(await artwork.evaluate(img => img.naturalWidth),160,"Generated artwork must decode");
+          assert.equal(await page.locator(".bb-role-symbol").count(),0);
+        } else {
+          await page.locator(".bb-role-symbol svg.lucide-" + icon).waitFor();
+          assert.equal(await page.locator(".bb-premium-food").count(),0);
+        }
         await page.getByPlaceholder("Enter password").waitFor();
         const password = page.getByPlaceholder("Enter password");
         await password.fill("fixture-password");
@@ -95,6 +103,9 @@ try {
           await page.getByRole("button",{name:"Continue with Google",exact:true}).waitFor();
           await page.getByRole("button",{name:"Continue with Apple",exact:true}).waitFor();
           await page.getByRole("link",{name:"Create an account"}).waitFor();
+          const g=await page.getByRole("button",{name:"Continue with Google",exact:true}).boundingBox();
+          const a=await page.getByRole("button",{name:"Continue with Apple",exact:true}).boundingBox();
+          assert(g && a && g.width>=40 && a.width>=44 && Math.abs(g.y-a.y)<=4 && g.x+g.width<=a.x+1,"Provider icons must be accessible and side by side");
           assert(await page.getByRole("button",{name:"Sign in",exact:true}).evaluate(el => el.compareDocumentPosition(document.querySelector(".auth-social-buttons")) & Node.DOCUMENT_POSITION_FOLLOWING));
         } else {
           assert.equal(await page.locator(".auth-social-buttons").count(),0);
@@ -105,7 +116,8 @@ try {
           return {overflow:document.documentElement.scrollWidth > innerWidth + 1, headerBg:style(".auth-login-heading").backgroundImage, cardBorder:style(".auth-whatsapp-signin").borderTopWidth, mainCardBorder:style(".auth-login-card").borderTopWidth, fields:[...document.querySelectorAll(".auth-login-form [data-slot=input-group]")].map(el => ({height:el.getBoundingClientRect().height,border:getComputedStyle(el).borderTopWidth,inner:getComputedStyle(el.querySelector("input")).backgroundColor}))};
         });
         assert(!layout.overflow, "horizontal overflow");
-        assert.equal(layout.headerBg,"none");
+        if (role === "Customer") assert(layout.headerBg.includes("linear-gradient"),"Premium customer hero must have gradient");
+        else assert.equal(layout.headerBg,"none");
         assert.equal(layout.cardBorder,"0px");
         assert.equal(layout.mainCardBorder,"0px");
         for (const f of layout.fields) {assert(f.height>=48);assert.equal(f.border,"1px");assert.equal(f.inner,"rgba(0, 0, 0, 0)");}

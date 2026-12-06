@@ -210,7 +210,7 @@ export const Route = createFileRoute("/(auth)/login")({
               </button>
             </header>
             <div className="auth-login-heading">
-              {selectedPortal === "customer" ? <div className="bb-premium-food" aria-hidden="true"><img src="/customer-login-bowl.svg" alt="" width="240" height="200" className="bb-premium-bowl" /></div> : <span className="bb-role-symbol" aria-hidden="true">
+              {selectedPortal === "customer" ? <div className="bb-premium-food" aria-hidden="true"><img src="/customer-login-bowl.webp" alt="" width="160" height="160" fetchPriority="high" className="bb-premium-bowl" /></div> : <span className="bb-role-symbol" aria-hidden="true">
                 {selectedPortal === "partner" ? <Building2 size={28} strokeWidth={1.8} /> : selectedPortal === "vendor" ? <Truck size={28} strokeWidth={1.8} /> : <UtensilsCrossed size={28} strokeWidth={1.8} />}
               </span>}
               <p className="auth-login-kicker">
@@ -314,7 +314,7 @@ export const Route = createFileRoute("/(auth)/login")({
             </form>
             {selectedPortal === "customer" && !googleLink && <>
               {(googleAvailable || appleAvailable) && (
-                <p className="auth-login-separator auth-social-divider"><span>OR</span></p>
+                <p className="auth-login-separator auth-social-divider"><span>or continue with</span></p>
               )}
               <div className="auth-social-buttons">
                 <GoogleCustomerSignIn
