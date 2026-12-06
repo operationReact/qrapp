@@ -88,7 +88,7 @@ function HeroDots({ count }) {
           onClick={() => { api?.plugins()?.autoplay?.stop(); api?.scrollTo(i, reducedMotion); setPaused(true); }}
         ><span /></button>
       ))}
-      {!reducedMotion && <button type="button" className="hero-campaign-pause" aria-label={paused ? "Play campaigns" : "Pause campaigns"} onClick={togglePlayback}>{paused ? "▶" : "Ⅱ"}</button>}
+      {!reducedMotion && <button type="button" className="hero-campaign-pause bb-motion-control" aria-label={paused ? "Play campaigns" : "Pause campaigns"} title={paused ? "Resume slideshow" : "Pause slideshow"} onClick={togglePlayback}><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">{paused ? <path d="M5 3l8 5-8 5z"/> : <><rect x="4" y="3" width="2.5" height="10" rx="1"/><rect x="9.5" y="3" width="2.5" height="10" rx="1"/></>}</svg></button>}
     </div>
   );
 }
