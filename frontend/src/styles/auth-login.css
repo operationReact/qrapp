@@ -1823,3 +1823,6 @@
 @keyframes bb-food-enter { from { opacity:0; transform:translateX(36px) scale(.88); } to { opacity:1; transform:none; } }
 @keyframes bb-login-enter { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
 @media(prefers-reduced-motion:reduce) { .bb-premium-customer * { animation:none!important; } }
+
+.bb-premium-customer .bb-premium-bowl { width:100%; height:auto; }
+.bb-premium-customer .auth-google-sign-in[hidden] { display:none; }
