@@ -17,7 +17,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { WhatsappLogoIcon } from "@phosphor-icons/react";
-import { ArrowRight, ArrowLeft, Building2, Truck, UtensilsCrossed, ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowLeft, Building2, Truck, UtensilsCrossed, ArrowUpRight, Pause, Play } from "lucide-react";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   InputGroup,
@@ -43,6 +43,7 @@ export const Route = createFileRoute("/(auth)/login")({
       getPendingGoogleLink() || location.state?.socialLinkPhone ? "customer" : null,
     );
     
+    const [artworkPaused, setArtworkPaused] = useState(false);
     const [otpOpen, setOtpOpen] = useState(false);
     const [googleLink, setGoogleLink] = useState(() => getPendingGoogleLink());
     const existingAccountLinkPhone = location.state?.socialLinkPhone;
@@ -210,7 +211,12 @@ export const Route = createFileRoute("/(auth)/login")({
               </button>
             </header>
             <div className="auth-login-heading">
-              {selectedPortal === "customer" ? <div className="bb-premium-food" aria-hidden="true"><img src="/customer-login-bowl.webp" alt="" width="160" height="160" fetchPriority="high" className="bb-premium-bowl" /></div> : <span className="bb-role-symbol" aria-hidden="true">
+              {selectedPortal === "customer" ? <><div className={`bb-premium-food bb-food-layers${artworkPaused ? " bb-food-paused" : ""}`} aria-hidden="true">
+                  <img src="/customer-login-bowl-v2.webp" alt="" width="640" height="640" fetchPriority="high" className="bb-premium-bowl bb-food-layer bb-food-layer-bowl" />
+                  {["steam", "mint", "onion", "anise", "tomato", "coriander", "onion-left"].map(layer => (
+                    <img key={layer} src={`/customer-login-${layer}-v2.webp`} alt="" width="640" height="640" className={`bb-food-layer bb-food-layer-${layer}`} />
+                  ))}
+                </div><button type="button" className="bb-food-motion-toggle" aria-label={artworkPaused ? "Play food animation" : "Pause food animation"} title={artworkPaused ? "Play food animation" : "Pause food animation"} onClick={() => setArtworkPaused(value => !value)}>{artworkPaused ? <Play size={13} aria-hidden="true" /> : <Pause size={13} aria-hidden="true" />}</button></> : <span className="bb-role-symbol" aria-hidden="true">
                 {selectedPortal === "partner" ? <Building2 size={28} strokeWidth={1.8} /> : selectedPortal === "vendor" ? <Truck size={28} strokeWidth={1.8} /> : <UtensilsCrossed size={28} strokeWidth={1.8} />}
               </span>}
               <p className="auth-login-kicker">

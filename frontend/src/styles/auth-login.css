@@ -1847,3 +1847,31 @@
 .bb-role-login.bb-premium-customer .auth-login-heading h1 { width:57%; max-width:57%; margin:0; text-align:left; overflow-wrap:normal; }
 .bb-role-login.bb-premium-customer .auth-login-heading h1 + p { width:57%; max-width:57%; margin:0; text-align:left; }
 .bb-role-login.bb-premium-customer .bb-premium-food { width:40%; max-width:160px; right:4px; bottom:8px; }
+
+/* High-density photo-real food layers: 640px source, <=176px layout.
+   The entrance runs once; garnish and steam continue independently. */
+.bb-role-login.bb-premium-customer .auth-login-heading { min-height:168px; background:radial-gradient(ellipse at 83% 65%,#ffddce 0%,transparent 58%),linear-gradient(135deg,#fff9ef,#ffe7ea); }
+.bb-role-login.bb-premium-customer .bb-premium-food.bb-food-layers { width:min(42%,176px); aspect-ratio:1; right:4px; bottom:4px; isolation:isolate; }
+.bb-premium-customer .bb-food-layer { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:none; object-fit:contain; pointer-events:none; transform-origin:50% 50%; }
+.bb-premium-customer .bb-food-layer-bowl { z-index:2; filter:drop-shadow(0 7px 5px #71341b26); }
+.bb-premium-customer .bb-food-layer-steam { z-index:1; animation:bb-food-steam 3.8s ease-in-out infinite; }
+.bb-premium-customer .bb-food-layer-mint { z-index:3; --dx:3px; --dy:-5px; --turn:5deg; transform-origin:30% 15%; animation:bb-food-drift 4.4s ease-in-out -1s infinite alternate; }
+.bb-premium-customer .bb-food-layer-onion { z-index:3; --dx:-3px; --dy:-5px; --turn:-8deg; transform-origin:63% 18%; animation:bb-food-drift 3.7s ease-in-out -.6s infinite alternate; }
+.bb-premium-customer .bb-food-layer-anise { z-index:3; --dx:2px; --dy:-3px; --turn:9deg; transform-origin:36% 24%; animation:bb-food-drift 4.9s ease-in-out -2s infinite alternate; }
+.bb-premium-customer .bb-food-layer-tomato { z-index:3; --dx:2px; --dy:-4px; --turn:6deg; transform-origin:78% 27%; animation:bb-food-drift 4.2s ease-in-out -1.6s infinite alternate; }
+.bb-premium-customer .bb-food-layer-coriander { z-index:3; --dx:-3px; --dy:-4px; --turn:-7deg; transform-origin:86% 36%; animation:bb-food-drift 5s ease-in-out -.7s infinite alternate; }
+.bb-premium-customer .bb-food-layer-onion-left { z-index:3; --dx:2px; --dy:-4px; --turn:-6deg; transform-origin:19% 35%; animation:bb-food-drift 4.6s ease-in-out -2.1s infinite alternate; }
+@keyframes bb-food-drift { from {transform:translate3d(0,0,0) rotate(0)} to {transform:translate3d(var(--dx),var(--dy),0) rotate(var(--turn))} }
+@keyframes bb-food-steam { 0%,100% {opacity:.48;transform:translate3d(0,2px,0)} 50% {opacity:.88;transform:translate3d(0,-5px,0)} }
+.bb-premium-customer .bb-food-paused .bb-food-layer { animation-play-state:paused; }
+.bb-role-login.bb-premium-customer .auth-login-heading .bb-food-motion-toggle { position:absolute; z-index:4; right:7px; top:7px; display:grid; place-items:center; width:28px; height:28px; border:1px solid #e7c7c3; border-radius:50%; background:#fffaf6ed; color:#80534e; cursor:pointer; }
+.bb-food-motion-toggle:focus-visible { outline:2px solid #e51d31; outline-offset:2px; }
+.bb-role-login.bb-premium-customer .auth-social-buttons .auth-google-sign-in { width:52px; min-width:52px; flex:0 0 52px; }
+.bb-role-login.bb-premium-customer .auth-social-buttons .auth-google-sign-in > div { width:52px; min-width:52px; min-height:44px; overflow:visible; }
+.bb-role-login.bb-premium-customer .auth-social-buttons .auth-google-sign-in iframe { max-width:none; flex-shrink:0; }
+.bb-role-login.bb-premium-customer .auth-social-buttons .auth-apple-button { width:44px; min-width:44px; height:44px; border-radius:4px; }
+.bb-role-login.bb-premium-customer .auth-social-buttons .auth-apple-button svg { position:static; }
+.bb-role-login.bb-premium-customer .auth-social-buttons .auth-apple-button span { width:1px; height:1px; }
+.bb-role-login.bb-premium-customer .auth-login-form input:-webkit-autofill { -webkit-box-shadow:0 0 0 1000px #fff inset; -webkit-text-fill-color:#292524; }
+@media(max-width:350px) { .bb-role-login.bb-premium-customer .auth-login-heading {min-height:150px} }
+@media(prefers-reduced-motion:reduce) { .bb-role-login.bb-premium-customer .auth-login-heading .bb-food-motion-toggle {display:none} .bb-premium-customer .bb-food-layer {animation:none!important;transform:none!important;} }

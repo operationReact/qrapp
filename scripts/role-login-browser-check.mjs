@@ -82,10 +82,27 @@ try {
         await page.getByRole("button",{name:new RegExp("^" + role + " Login")}).click();
         await page.getByRole("heading",{name:title,exact:true}).waitFor();
         if (role === "Customer") {
-          const artwork = page.locator(".bb-premium-food img");
+          const artwork = page.locator(".bb-premium-food img.bb-premium-bowl");
           await artwork.waitFor();
           await artwork.evaluate(img => img.decode());
-          assert.equal(await artwork.evaluate(img => img.naturalWidth),160,"Generated artwork must decode");
+          assert.equal(await artwork.evaluate(img => img.naturalWidth),640,"High-density bowl artwork must decode");
+          const layers = page.locator(".bb-food-layer");
+          assert.equal(await layers.count(),8,"Eight independent food layers");
+          assert(await layers.evaluateAll(async imgs => { await Promise.all(imgs.map(img => img.decode())); return imgs.every(img => img.naturalWidth===640 && img.naturalHeight===640); }),"Every layer must decode at high density");
+          assert(await layers.evaluateAll(imgs=>imgs.every(img=>getComputedStyle(img).animationName==="none")),"Reduced motion must disable all layer motion");
+          if(width===412){
+            await page.emulateMedia({reducedMotion:"no-preference"});
+            const mint=page.locator(".bb-food-layer-mint");
+            await page.waitForFunction(()=>document.querySelector(".bb-food-layer-mint").getAnimations().some(a=>a.effect.getTiming().iterations===Infinity && a.playState==="running"));
+            const before=await mint.evaluate(el=>getComputedStyle(el).transform);
+            await page.waitForTimeout(700);
+            assert.notEqual(await mint.evaluate(el=>getComputedStyle(el).transform),before,"Garnish must actually move");
+            await page.getByRole("button",{name:"Pause food animation"}).click();
+            await page.waitForFunction(()=>document.querySelector(".bb-food-layer-mint").getAnimations().every(a=>a.playState==="paused"));
+            await page.getByRole("button",{name:"Play food animation"}).click();
+            await page.waitForFunction(()=>document.querySelector(".bb-food-layer-mint").getAnimations().some(a=>a.playState==="running"));
+            await page.emulateMedia({reducedMotion:"reduce"});
+          }
           assert.equal(await page.locator(".bb-role-symbol").count(),0);
         } else {
           await page.locator(".bb-role-symbol svg.lucide-" + icon).waitFor();
