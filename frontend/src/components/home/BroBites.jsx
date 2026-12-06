@@ -3,10 +3,28 @@ import { ChevronLeft, ChevronRight, BookOpen, Info, Pause, Play } from "lucide-r
 import { BRO_BITES, storyOrder, recordStory, nextStory, readingTimeMs } from "@/lib/broBites";
 import "../../styles/bro-bites.css";
 
-function StoryPhoto({ story, eager=false }) {
+const PREMIUM_ART = Object.freeze({
+  harappa:"Ancient clay cooking pot, brinjals, ginger and turmeric",
+  samosa:"Golden samosas with chutney in a royal-kitchen-inspired scene",
+  pepper:"Black peppercorns, historic coins and a trading port",
+  chilli:"Red and green chillies beside an illustrative maritime map",
+  haleem:"A bowl of haleem with Hyderabad-inspired architecture",
+  flavour:"Colourful spices arranged in spoons",
+  puri:"Stacked earthen cooking pots over wood fires",
+  cashew:"Cashew apples and nuts in a Goa-inspired landscape",
+  sugar:"Sugarcane and golden jaggery",
+  assamtea:"Fresh tea leaves and a bowl of tea-leaf pickle",
+  darjeeling:"A steaming glass of amber tea and loose tea leaves",
+  pineapple:"Pineapple beside an illustrated historic trading harbour",
+  mulligatawny:"A bowl of pepper broth with herbs and peppercorns"
+});
+function StoryPhoto({ story, eager=false, premium=false, onArtworkLoad }) {
   const [failed,setFailed]=useState(false);
+  const [artFailed,setArtFailed]=useState(false);
+  const illustrated=premium && Boolean(PREMIUM_ART[story.id]) && !artFailed;
+  const src=illustrated ? "/premium-artwork/"+story.id+".webp" : story.image;
   return <div className="bb-bites-photo">
-    {!failed ? <img src={story.image} alt={story.imageAlt} loading={eager?"eager":"lazy"} decoding="async" referrerPolicy="no-referrer" style={{objectPosition:story.imagePosition || "center 50%"}} onError={()=>setFailed(true)}/> : <span className="bb-bites-photo-fallback"><BookOpen size={24} aria-hidden="true"/> Indian culinary heritage</span>}
+    {!failed ? <img key={src} src={src} alt={illustrated?PREMIUM_ART[story.id]:story.imageAlt} loading={eager?"eager":"lazy"} decoding="async" referrerPolicy="no-referrer" style={{objectPosition:illustrated?"center":story.imagePosition || "center 50%"}} onLoad={()=>{if(illustrated)onArtworkLoad?.(story.id);}} onError={()=>{if(illustrated){setArtFailed(true);onArtworkLoad?.(null);}else setFailed(true);}}/> : <span className="bb-bites-photo-fallback"><BookOpen size={24} aria-hidden="true"/> Indian culinary heritage</span>}
   </div>;
 }
 const HISTORY_KEY = "bb-bites-viewed-v1";
@@ -23,6 +41,7 @@ export default function BroBites({ variant="login" }) {
   const [hover,setHover]=useState(false);
   const [focused,setFocused]=useState(false);
   const [credits,setCredits]=useState(false);
+  const [artworkLoadedFor,setArtworkLoadedFor]=useState(null);
   const [visible,setVisible]=useState(false);
   const [pageVisible,setPageVisible]=useState(()=>!document.hidden);
   const [touching,setTouching]=useState(false);
@@ -69,7 +88,7 @@ export default function BroBites({ variant="login" }) {
       <article className="bb-bites-preview" aria-live="off" data-story-id={story.id} data-reading-ms={duration}>
         {variant === "login" ? (
           <div className="bb-dyk-story bb-discovery-story" key={story.id}>
-            <StoryPhoto story={story} eager />
+            <StoryPhoto story={story} eager premium onArtworkLoad={setArtworkLoadedFor} />
             <div className="bb-discovery-copy">
               <p className="bb-bites-kicker">{story.category}</p>
               <h3 className="bb-bites-display">{story.title}</h3>
@@ -99,7 +118,7 @@ export default function BroBites({ variant="login" }) {
     <div className="bb-bites-meta">{variant !== "login" && <span>India, one bite at a time</span>}<details className="bb-bites-credits" open={credits} onToggle={e=>setCredits(e.currentTarget.open)}>
       <summary><Info size={13} aria-hidden="true"/> Sources & credits</summary>
       <div className="bb-bites-credits-body">
-        <span>Photo: <a href={story.photoPage} target="_blank" rel="noreferrer">{story.photoAuthor}</a> · <a href={story.licenseUrl} target="_blank" rel="noreferrer">{story.license}</a> · cropped display.</span>
+        {variant==="login" && artworkLoadedFor===story.id ? <span>Artwork: AI-generated editorial illustration for Bro &amp; Bro; illustrative, not documentary.</span> : <span>Photo: <a href={story.photoPage} target="_blank" rel="noreferrer">{story.photoAuthor}</a> · <a href={story.licenseUrl} target="_blank" rel="noreferrer">{story.license}</a> · cropped display.</span>}
         <a href={story.source} target="_blank" rel="noreferrer">Read more: {story.sourceLabel}</a>
       </div>
     </details></div>

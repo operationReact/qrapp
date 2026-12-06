@@ -183,6 +183,7 @@ export const Route = createFileRoute("/(auth)/login")({
                 <div className="bb-immersive-layers" aria-hidden="true">
                   <div className="bb-immersive-backdrop" />
                   <div className="bb-immersive-glow" />
+                  <img className="bb-immersive-composition" src="/premium-artwork/hero.webp" width="941" height="312" alt="" decoding="async" fetchPriority="high" onLoad={e=>{e.currentTarget.dataset.ready="true";}} onError={e=>{e.currentTarget.dataset.ready="false";}} />
                   <div className="bb-immersive-bowl"><img src="/customer-login-food-live-v2.webp" alt="" width="320" height="320" fetchPriority="high" /></div>
                   <svg className="bb-immersive-steam" viewBox="0 0 180 120" fill="none">
                     <path d="M55 118 C25 88 85 76 54 49 S65 13 51 0" />
