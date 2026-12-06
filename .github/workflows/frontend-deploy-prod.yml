@@ -12,91 +12,9 @@ on:
   push:
     branches: [main]
     paths:
-      - "frontend/src/components/home/BroBites.jsx"
-      - "frontend/src/styles/bro-bites.css"
-      - "frontend/src/lib/broBites.js"
-      - "frontend/src/lib/broBites.test.js"
-      - "frontend/src/routes/(auth)/login.jsx"
-      - "frontend/src/routes/cart.jsx"
-      - "frontend/src/components/home/GuestOrderNotice.jsx"
-      - "frontend/src/components/SocialAccount.jsx"
-      - "frontend/src/components/home/SocialLocationDialog.jsx"
-      - "frontend/src/components/shared/MobileMenu.jsx"
-      - "frontend/src/components/shared/Navbar.jsx"
-      - "frontend/src/components/home/LocationLandingPage.jsx"
-      - "frontend/src/context/AuthContext.jsx"
-      - "frontend/src/routes/index.jsx"
-      - "frontend/src/routes/profile.jsx"
-      - "frontend/src/context/LocationContext.jsx"
-      - "frontend/src/lib/pendingGoogleLink.js"
-      - "frontend/src/lib/progressiveOnboarding.test.js"
-      - "frontend/src/lib/portalLoginErrors.js"
-      - "frontend/src/lib/portalLoginErrors.test.js"
-      - "frontend/src/services/index.js"
-      - "frontend/src/routes/admin/partners.jsx"
-      - "frontend/src/routes/partner.jsx"
-      - "frontend/src/routes/partner/**"
-      - "frontend/src/components/partner/**"
-      - "frontend/src/context/PartnerContext.jsx"
-      - "frontend/src/routes/__root.jsx"
-      - "frontend/src/routes/(auth)/forget-password.jsx"
-      - "frontend/src/components/OTPVerifyDialog.jsx"
-      - "frontend/src/lib/passwordRecovery.test.js"
-      - "frontend/src/lib/roles.js"
-      - "frontend/src/lib/roles.test.js"
-      - "frontend/src/styles/partner-portal-revamp.css"
-      - "frontend/src/services/partner-service.js"
-      - "frontend/src/lib/partnerBranding.js"
-      - "frontend/src/lib/partnerBranding.test.js"
-      - "frontend/src/lib/partnerExecutive.js"
-      - "frontend/src/lib/partnerExecutive.test.js"
-      - "frontend/src/routes/admin/vendors.jsx"
-      - "frontend/src/routes/admin/vendor-bills.jsx"
-      - "frontend/src/styles/vendors-admin.css"
-      - "frontend/src/routes/(auth)/register.jsx"
-      - "frontend/src/styles/auth-login.css"
-      - "frontend/src/lib/accessSelection.test.js"
-      - "frontend/public/access-food.webp"
-      - "frontend/public/access-food-refined.webp"
-      - "frontend/src/components/admin/AdminSidebar.jsx"
-      - "frontend/src/styles/admin-sidebar-compact.css"
-      - "frontend/src/lib/adminNavigation.js"
-      - "frontend/src/components/admin/ControlCenter.jsx"
-      - "frontend/src/components/admin/LocationMapPicker.jsx"
-      - "frontend/src/lib/locationMap.js"
-      - "frontend/src/lib/locationMap.test.js"
-      - "frontend/src/styles/control-center-compact.css"
-      - "frontend/src/routes/admin.jsx"
-      - "frontend/src/routes/admin/index.jsx"
-      - "frontend/src/components/admin/dashboard/**"
-      - "frontend/src/styles/admin-dashboard-premium.css"
-      - "frontend/src/lib/adminDashboardPresentation.test.js"
-      - "frontend/src/routes/admin/control-center/invoice-management.jsx"
-      - "frontend/src/routes/admin/(menu)/menu.jsx"
-      - "frontend/src/components/MenuItemEditModal.jsx"
-      - "frontend/src/lib/menuEditPayload.js"
-      - "frontend/src/lib/menuEditPayload.test.js"
-      - "frontend/src/components/admin/AdminMenuItem.jsx"
-      - "frontend/src/components/admin/MissingImagesSheet.jsx"
-      - "frontend/src/lib/missingImagesPresentation.test.js"
-      - "frontend/src/components/admin/CategoriesScroll.jsx"
-      - "frontend/src/styles/menu-catalog-premium.css"
-      - "frontend/src/lib/menuCatalogPresentation.test.js"
-      - "frontend/src/services/menu-service.js"
-      - "frontend/src/components/admin/MenuImageBatchPanel.jsx"
-      - "frontend/src/lib/menuImageBatch.test.js"
-      - "frontend/src/components/admin/dashboard/CostCenterPanel.jsx"
-      - "frontend/src/lib/adminCostCenter.test.js"
-      - "frontend/src/routes/admin/(menu)/mrp-product.jsx"
-      - "frontend/src/styles/mrp-product-premium.css"
-      - "frontend/src/lib/mrpCatalogCompact.test.js"
-      - "frontend/src/lib/mrpPhotoImport.js"
-      - "frontend/src/routes/admin/(orders)/hall-of-happiness.jsx"
-      - "frontend/src/components/admin/hall-of-happiness/**"
-      - "frontend/src/services/hall-of-happiness-service.js"
-      - "frontend/src/styles/hall-of-happiness-admin.css"
-      - "frontend/src/lib/hallOfHappinessAdmin.test.js"
+      - "frontend/**"
       - ".github/workflows/frontend-deploy-prod.yml"
+      - ".github/workflows/production-mobile-release.yml"
   workflow_dispatch:
     inputs:
       reason:
@@ -460,3 +378,30 @@ jobs:
           echo "- **Bucket:** ${{ env.S3_BUCKET }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Commit:** ${{ github.sha }}" >> "$GITHUB_STEP_SUMMARY"
           echo "- **Public main-domain release:** Exact deployed HTML and entry assets verified; no DNS changes performed" >> "$GITHUB_STEP_SUMMARY"
+
+      # Publish only after the existing exact public-release checks pass.
+      - name: Package verified production bundle for mobile release
+        env:
+          RELEASE_API: ${{ vars.API_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/brobro-release"
+          tar -C frontend/dist -czf "$RUNNER_TEMP/brobro-release/web-bundle.tar.gz" .
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          root = Path(os.environ["RUNNER_TEMP"]) / "brobro-release"
+          def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
+          metadata = {"source_sha": os.environ["GITHUB_SHA"], "web_run_id": os.environ["GITHUB_RUN_ID"],
+                      "api_url": os.environ["RELEASE_API"], "index_sha256": sha(Path("frontend/dist/index.html")),
+                      "bundle_sha256": sha(root / "web-bundle.tar.gz")}
+          (root / "release.json").write_text(json.dumps(metadata, indent=2) + "\n")
+          PY
+
+      - name: Upload verified web release bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-production-web-bundle
+          path: ${{ runner.temp }}/brobro-release/
+          if-no-files-found: error
+          retention-days: 14

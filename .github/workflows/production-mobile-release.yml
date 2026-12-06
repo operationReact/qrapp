@@ -1,0 +1,236 @@
+name: Production Mobile Release
+
+on:
+  workflow_run:
+    workflows: ["Frontend Deploy-Prod"]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      web_run_id:
+        description: Successful Frontend Deploy-Prod run ID (with verified bundle)
+        required: true
+        type: string
+      upload_ios:
+        description: Upload signed iOS build to App Store Connect (requires ios-release environment)
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+
+# Do not cancel an upload that has already started.
+concurrency:
+  group: production-mobile-release
+  cancel-in-progress: false
+
+jobs:
+  source:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+      run_id: ${{ steps.source.outputs.run_id }}
+      version_code: ${{ steps.source.outputs.version_code }}
+      ios_build: ${{ steps.source.outputs.ios_build }}
+      version: ${{ steps.source.outputs.version }}
+      index_sha: ${{ steps.validate.outputs.index_sha }}
+    steps:
+      - name: Resolve trusted web deployment
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ github.event.workflow_run.id || inputs.web_run_id }}
+          RELEASE_VERSION: ${{ vars.MOBILE_RELEASE_VERSION || '1.0' }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" > "$RUNNER_TEMP/source.json"
+          jq -e --arg repo "$GITHUB_REPOSITORY" '.conclusion == "success" and .head_branch == "main" and .head_repository.full_name == $repo and .path == ".github/workflows/frontend-deploy-prod.yml" and (.event == "push" or .event == "workflow_dispatch")' "$RUNNER_TEMP/source.json"
+          SHA="$(jq -r .head_sha "$RUNNER_TEMP/source.json")"
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]
+          CODE=$((1000 + GITHUB_RUN_NUMBER))
+          test "$CODE" -le 9999
+          test "$GITHUB_RUN_ATTEMPT" -le 99
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "run_id=$SOURCE_RUN" >> "$GITHUB_OUTPUT"
+          echo "version_code=$((CODE * 100 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_OUTPUT"
+          echo "ios_build=$CODE.$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+          echo "version=$RELEASE_VERSION" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-production-web-bundle
+          repository: ${{ github.repository }}
+          run-id: ${{ steps.source.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: release
+
+      - name: Verify provenance, bundle and current public deployment
+        id: validate
+        env:
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+          SOURCE_RUN: ${{ steps.source.outputs.run_id }}
+        run: |
+          set -euo pipefail
+          jq -e --arg sha "$SOURCE_SHA" --arg run "$SOURCE_RUN" '.source_sha == $sha and .web_run_id == $run and .api_url == "https://migrate-prod-api.broandbro.in"' release/release.json
+          expected="$(jq -r .bundle_sha256 release/release.json)"
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  %s\n' "$expected" release/web-bundle.tar.gz | sha256sum -c -
+          index="$(jq -r .index_sha256 release/release.json)"
+          [[ "$index" =~ ^[0-9a-f]{64}$ ]]
+          tar -xOf release/web-bundle.tar.gz ./index.html > "$RUNNER_TEMP/index.html"
+          printf '%s  %s\n' "$index" "$RUNNER_TEMP/index.html" | sha256sum -c -
+          for host in broandbro.in www.broandbro.in; do
+            curl -fsSL --max-time 30 -H 'Cache-Control: no-cache' "https://$host/" -o "$RUNNER_TEMP/live.html"
+            printf '%s  %s\n' "$index" "$RUNNER_TEMP/live.html" | sha256sum -c -
+          done
+          echo "index_sha=$index" >> "$GITHUB_OUTPUT"
+          echo "Verified deployed source: $SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+  android:
+    needs: source
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+      - name: Build Android TWA QA APK
+        working-directory: android
+        env:
+          BROBRO_VERSION_CODE: ${{ needs.source.outputs.version_code }}
+          BROBRO_VERSION_NAME: ${{ needs.source.outputs.version }}
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          unzip -t app/build/outputs/apk/debug/app-debug.apk >/dev/null
+          sha256sum app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brobro-android-qa-${{ needs.source.outputs.sha }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  ios:
+    needs: source
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-production-web-bundle
+          repository: ${{ github.repository }}
+          run-id: ${{ needs.source.outputs.run_id }}
+          github-token: ${{ github.token }}
+          path: release
+      - name: Generate native project from exact published bundle
+        env:
+          SOURCE_SHA: ${{ needs.source.outputs.sha }}
+          RELEASE_VERSION: ${{ needs.source.outputs.version }}
+          IOS_BUILD: ${{ needs.source.outputs.ios_build }}
+        run: bash scripts/prepare-ios-release.sh
+      - name: Verify Release device compilation without credentials
+        working-directory: frontend
+        env:
+          RELEASE_VERSION: ${{ needs.source.outputs.version }}
+          IOS_BUILD: ${{ needs.source.outputs.ios_build }}
+        run: |
+          set -euo pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/brobro-derived" MARKETING_VERSION="$RELEASE_VERSION" CURRENT_PROJECT_VERSION="$IOS_BUILD" CODE_SIGNING_ALLOWED=NO build
+      - name: Save generated native project and release provenance
+        run: |
+          mkdir -p mobile-candidate
+          tar -C frontend -czf mobile-candidate/ios-project.tar.gz ios
+          cp release/release.json mobile-candidate/
+          shasum -a 256 mobile-candidate/ios-project.tar.gz > mobile-candidate/ios-project.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brobro-ios-candidate-${{ needs.source.outputs.sha }}
+          path: mobile-candidate/
+          if-no-files-found: error
+          retention-days: 14
+
+  testflight:
+    needs: [source, ios, android]
+    if: (github.event_name == 'workflow_dispatch' && inputs.upload_ios) || (github.event_name == 'workflow_run' && vars.IOS_AUTO_UPLOAD == 'true')
+    runs-on: macos-latest
+    environment: ios-release
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: brobro-ios-candidate-${{ needs.source.outputs.sha }}
+          path: mobile-candidate
+      - name: Verify and restore candidate
+        env:
+          SOURCE_SHA: ${{ needs.source.outputs.sha }}
+          INDEX_SHA: ${{ needs.source.outputs.index_sha }}
+        run: |
+          set -euo pipefail
+          shasum -a 256 -c mobile-candidate/ios-project.sha256
+          jq -e --arg sha "$SOURCE_SHA" --arg index "$INDEX_SHA" '.source_sha == $sha and .index_sha256 == $index' mobile-candidate/release.json
+          test ! -e frontend/ios
+          tar -C frontend -xzf mobile-candidate/ios-project.tar.gz
+          printf '%s  %s\n' "$INDEX_SHA" frontend/ios/App/App/public/index.html | shasum -a 256 -c -
+          curl -fsSL --max-time 30 -H 'Cache-Control: no-cache' https://broandbro.in/ -o "$RUNNER_TEMP/live.html"
+          printf '%s  %s\n' "$INDEX_SHA" "$RUNNER_TEMP/live.html" | shasum -a 256 -c -
+      - name: Sign and upload to App Store Connect (not public release)
+        env:
+          RELEASE_VERSION: ${{ needs.source.outputs.version }}
+          IOS_BUILD: ${{ needs.source.outputs.ios_build }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          IOS_CERTIFICATE_P12_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY_BASE64: ${{ secrets.ASC_PRIVATE_KEY_BASE64 }}
+        run: bash scripts/upload-ios-release.sh
+
+  report:
+    if: always()
+    needs: [source, android, ios, testflight]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          SOURCE: ${{ needs.source.result }}
+          SHA: ${{ needs.source.outputs.sha }}
+          WEB_RUN: ${{ needs.source.outputs.run_id }}
+          ANDROID: ${{ needs.android.result }}
+          IOS: ${{ needs.ios.result }}
+          UPLOAD: ${{ needs.testflight.result }}
+        run: |
+          {
+            echo "## Production mobile release"
+            echo "- Web run: $WEB_RUN"
+            echo "- Source: $SHA ($SOURCE)"
+            echo "- Android QA APK: $ANDROID"
+            echo "- iOS device compilation: $IOS"
+            echo "- App Store Connect upload: $UPLOAD"
+            echo "- Public store publication remains manual."
+            if [ "$UPLOAD" = skipped ]; then echo "- Signed upload disabled; set up ios-release and opt in."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
