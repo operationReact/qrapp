@@ -6,9 +6,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import ModeSwitcher from "@/components/ModeSwitcher";
 import SearchBar from "@/components/shared/SearchBar";
 import SegmentedFilter from "@/components/SegmentedFilter";
-import { Separator } from "@/components/ui/separator";
 import {
-  BowlFoodIcon,
   ShoppingCartSimpleIcon,
   UserCircleIcon,
   WalletIcon,
