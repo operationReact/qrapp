@@ -121,7 +121,7 @@ export default function MobileMenu({ storefront = false } = {}) {
             className={`size-5 mb-0.5 transition-all md:size-6 ${location.pathname === "/cart" ? "text-primary scale-105 md:scale-110" : "text-zinc-400"}`}
           />
           {cart.length > 0 && (
-            <span className="absolute will-change-transform origin-center -right-1 -top-1 align-middle h-4 min-w-[1rem] animate-in-scaled rounded-full grid place-items-center text-center text-[11px] font-semibold bg-primary text-secondary">
+            <span key={storefront ? totalItems : cart.length} className={cn("absolute will-change-transform origin-center -right-1 -top-1 align-middle h-4 min-w-[1rem] animate-in-scaled rounded-full grid place-items-center text-center text-[11px] font-semibold bg-primary text-secondary",storefront && "bb-live-cart-count")}>
               {storefront ? cart.reduce((sum,item)=>sum+(Number(item.quantity)||0),0) : cart.length}
             </span>
           )}
