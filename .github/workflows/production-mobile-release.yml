@@ -6,6 +6,9 @@ on:
     paths:
       - ".github/workflows/production-mobile-release.yml"
       - ".github/workflows/frontend-deploy-prod.yml"
+      - "frontend/scripts/configure-ios*.mjs"
+      - "frontend/scripts/render-ios-icon.swift"
+      - "frontend/public/brand/main.png"
       - "scripts/prepare-ios-release.sh"
       - "scripts/upload-ios-release.sh"
       - "scripts/upload_android_release.py"
@@ -61,6 +64,20 @@ jobs:
           bash -n scripts/upload-ios-release.sh
       - name: Test Google Play release guardrails
         run: python3 -m unittest discover -s scripts -p test_upload_android_release.py
+
+  ios-icon-validation:
+    if: github.event_name == 'pull_request'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Render and verify the real branded iOS icon
+        working-directory: frontend
+        run: node --test scripts/configure-ios-icon.test.mjs
 
   source:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository
