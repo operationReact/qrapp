@@ -61,3 +61,14 @@ test("login story counter is shown once and navigation remains accessible",()=>{
  assert.match(discovery,/className="bb-discovery-count" aria-live="polite"/);
  assert.match(discovery,/variant!=="login" && <span className="bb-bites-count"/);
 });
+
+test("approved hero and all thirteen editorial illustrations are present as WebP files",()=>{
+ const names=["hero","harappa","samosa","pepper","chilli","haleem","flavour","puri","cashew","sugar","assamtea","darjeeling","pineapple","mulligatawny"];
+ for(const name of names){
+  const bytes=readFileSync(new URL("../../public/premium-artwork/"+name+".webp",import.meta.url));
+  assert.ok(bytes.length>10000,"Artwork must be substantive: "+name);
+  assert.equal(bytes.toString("ascii",0,4),"RIFF");
+  assert.equal(bytes.toString("ascii",8,12),"WEBP");
+ }
+ assert.match(view,/src="\/premium-artwork\/hero.webp"/);
+});

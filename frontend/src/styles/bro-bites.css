@@ -448,3 +448,23 @@
 .bb-bites--login .bb-dyk-dots .is-active {width:7px;height:7px;align-self:center;}
 @media(max-width:350px){.bb-immersive-hero{height:147px;}.bb-bites--login .bb-dyk-dots{gap:2px;}.bb-access-premium.bb-access-discovery .bb-access-business-row{min-height:76px;}}
 @media(min-width:900px){.bb-immersive-hero{height:235px;}.bb-access-premium.bb-access-discovery .bb-access-shell{gap:20px 40px;}}
+
+/* Approved full multi-dish food composition. The original bowl remains an error fallback.
+   Keep independent steam/garnish layers, and respect the existing motion pause preference. */
+.bb-immersive-composition {
+ position:absolute;z-index:1;left:50%;bottom:0;width:calc(100% + 36px);max-width:none;height:auto;
+ display:block;transform:translateX(-50%);opacity:0;pointer-events:none;
+ mask-image:linear-gradient(180deg,transparent 0%,#000 14%,#000 91%,transparent 100%);
+}
+.bb-immersive-composition[data-ready="true"] {opacity:1;}
+.bb-immersive-layers:has(.bb-immersive-composition[data-ready="true"]) .bb-immersive-bowl,
+.bb-immersive-layers:has(.bb-immersive-composition[data-ready="true"]) .bb-immersive-backdrop,
+.bb-immersive-layers:has(.bb-immersive-composition[data-ready="true"]) .bb-immersive-glow {visibility:hidden;}
+.bb-immersive-layers:has(.bb-immersive-composition[data-ready="true"]) .bb-immersive-steam {left:36%;top:-4%;width:34%;height:61%;}
+.bb-immersive-layers:has(.bb-immersive-composition[data-ready="true"]) .bb-immersive-garnish {width:8%;}
+.bb-immersive-layers:has(.bb-immersive-composition[data-ready="true"]) .bb-immersive-mint {left:24%;top:20%;}
+.bb-immersive-layers:has(.bb-immersive-composition[data-ready="true"]) .bb-immersive-onion {right:24%;top:13%;width:9%;}
+.bb-immersive-layers:has(.bb-immersive-composition[data-ready="true"]) .bb-immersive-anise {left:12%;top:56%;width:5%;}
+.bb-immersive-layers:has(.bb-immersive-composition[data-ready="true"]) .bb-immersive-tomato {right:8%;top:45%;width:6%;}
+.bb-bites.bb-bites--login .bb-discovery-story .bb-bites-photo img {filter:none;}
+@media(min-width:900px){.bb-immersive-composition{width:calc(100% + 24px);}}
