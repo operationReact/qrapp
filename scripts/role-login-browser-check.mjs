@@ -43,24 +43,23 @@ try {
         const panel=document.querySelector(".bb-bites--login").getBoundingClientRect();
         const business=document.querySelector(".bb-access-business").getBoundingClientRect();
         const image=document.querySelector(".bb-bites--login .bb-bites-photo").getBoundingClientRect();
-        const button=document.querySelector(".bb-discovery-reveal").getBoundingClientRect();
+        const fact=document.querySelector(".bb-bites-inline-fact").getBoundingClientRect();
         const prev=document.querySelector('[aria-label="Previous food story"]').getBoundingClientRect();
         const next=document.querySelector('[aria-label="Next food story"]').getBoundingClientRect();
-        return {gap:panel.top-business.bottom,imageHeight:image.height,targets:[button,prev,next].every(r=>r.height>=44&&r.width>=44),buttonVisible:button.bottom<=innerHeight+1};
+        return {gap:panel.top-business.bottom,imageHeight:image.height,targets:[prev,next].every(r=>r.height>=44&&r.width>=44),factVisible:fact.height>0&&fact.top<innerHeight};
       });
       assert(editorial.targets&&editorial.imageHeight>=100,"Discovery must keep image and accessible controls");
       if(width<900)assert(editorial.gap>=0&&editorial.gap<=24,"Avoid wasted space before food discovery");
-      if(width>=360&&width<900)assert(editorial.buttonVisible,"First story reveal should fit in the initial viewport");
+      if(width>=360&&width<900)assert(editorial.factVisible,"First food fact should begin in the initial viewport");
       assert.equal(await page.locator(".bb-bites--login .bb-bites-count").count(),1,"Do not duplicate the story count");
       assert.equal(await page.locator(".bb-bites-story-track span[data-current=true]").count(),1);
       const initial=await preview.getAttribute("data-story-id");
       await page.getByRole("heading",{name:"Choose account type",exact:true}).waitFor({state:"attached"});
-      await page.getByRole("heading",{name:"Bro Bites",exact:true}).waitFor();
+      await page.getByRole("heading",{name:"Did you know?",exact:true}).waitFor();
       await preview.getByRole("heading",{level:3}).waitFor();
-      assert.equal(await preview.locator(".bb-bites-inline-fact").count(),0);
-      await page.getByRole("button",{name:"Reveal the answer",exact:true}).click();
+      assert.equal(await preview.locator(".bb-bites-inline-fact").count(),1);
       assert.ok((await preview.locator(".bb-bites-inline-fact").innerText()).length>60);
-      await page.getByRole("button",{name:"Hide the answer",exact:true}).click();
+      assert.equal(await page.getByRole("button",{name:/Reveal the answer|Hide the answer/}).count(),0);
       assert.equal(await page.getByRole("dialog").count(),0);
       assert.equal(await page.getByRole("button",{name:"Play food stories"}).count(),0);
       await page.getByRole("button",{name:"Next food story",exact:true}).click();
@@ -77,12 +76,12 @@ try {
       else assert(primary.x+primary.width<=scene.x,"Business access sits left of discovery");
       const originalPrimaryY=await page.locator(".bb-access-customer").evaluate(el=>el.getBoundingClientRect().top+scrollY);
       for(let i=0;i<13;i++) {
-        assert.equal(await preview.locator(".bb-bites-inline-fact").count(),0);
-        await page.getByRole("button",{name:"Reveal the answer",exact:true}).click();
+        assert.equal(await preview.locator(".bb-bites-inline-fact").count(),1);
+        await preview.locator(".bb-bites-inline-fact").waitFor({state:"visible"});
         assert.ok((await preview.locator(".bb-bites-inline-fact").innerText()).length>60);
         const bounds=await page.evaluate(()=>{const photo=document.querySelector(".bb-bites-photo").getBoundingClientRect();const copy=document.querySelector(".bb-discovery-copy").getBoundingClientRect();const fact=document.querySelector(".bb-bites-inline-fact").getBoundingClientRect();const nav=document.querySelector(".bb-bites-nav").getBoundingClientRect();const cta=document.querySelector(".bb-access-customer").getBoundingClientRect();return {photoClear:photo.bottom<=copy.top+1&&photo.height>=100,readable:fact.bottom<=nav.top+1&&fact.left>=copy.left-1&&fact.right<=copy.right+1,aboveFold:cta.bottom+scrollY<=innerHeight+1,primaryY:cta.y+scrollY,overflow:document.documentElement.scrollWidth>innerWidth+1};});
         assert(bounds.photoClear&&bounds.readable&&bounds.aboveFold&&!bounds.overflow,JSON.stringify(bounds));
-        assert(Math.abs(bounds.primaryY-originalPrimaryY)<=1,"Revealing a fact must not shift account actions");
+        assert(Math.abs(bounds.primaryY-originalPrimaryY)<=1,"Changing facts must not shift account actions");
         await page.getByRole("button",{name:"Next food story",exact:true}).click();
       }
       if(width===390){

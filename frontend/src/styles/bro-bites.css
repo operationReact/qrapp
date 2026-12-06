@@ -347,8 +347,6 @@
 .bb-bites.bb-bites--login .bb-discovery-story .bb-bites-kicker {color:#e8be86;font-size:10px;letter-spacing:.09em;}
 .bb-bites.bb-bites--login .bb-discovery-story .bb-bites-display {color:#fff8eb;font:400 clamp(22px,6vw,30px)/1.17 "DM Serif Display",Georgia,serif;letter-spacing:-.02em;}
 .bb-bites.bb-bites--login .bb-discovery-story .bb-bites-inline-fact {color:#f3e7d6;font-size:13px;line-height:1.55;}
-.bb-discovery-reveal {display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;margin-top:2px;padding:9px 12px;border-radius:8px;background:#f4e7d1;color:#3b3023;font-size:13px!important;font-weight:700!important;}
-.bb-discovery-reveal[aria-expanded=true] {background:transparent;color:#f4e7d1;border:1px solid #8b7e68;}
 .bb-bites.bb-bites--login .bb-bites-nav {margin:0 16px;border-color:#ffffff25;justify-content:space-between;color:#fff8eb;}
 .bb-bites.bb-bites--login .bb-bites-nav button {color:#fff8eb;}
 .bb-bites.bb-bites--login .bb-bites-nav .bb-bites-count {color:#e8dbc7;font-size:11px;}
@@ -402,8 +400,6 @@
 .bb-bites.bb-bites--login .bb-discovery-story .bb-bites-kicker {font-size:9px;letter-spacing:.09em;color:#a14b32;}
 .bb-bites.bb-bites--login .bb-discovery-story .bb-bites-display {font:400 clamp(20px,5.2vw,25px)/1.18 "DM Serif Display",Georgia,serif;color:#302720;letter-spacing:-.025em;}
 .bb-bites.bb-bites--login .bb-discovery-story .bb-bites-inline-fact {color:#51443b;font-size:13px;line-height:1.55;}
-.bb-discovery-reveal {min-height:44px;margin:0;border:1px solid #ddcbb9;border-radius:9px;color:#8c352d;background:#fffdf9;padding:9px 11px;font-size:12px!important;}
-.bb-discovery-reveal[aria-expanded=true] {color:#8c352d;background:#f5e8da;border-color:#ddcbb9;}
 .bb-bites.bb-bites--login .bb-bites-nav {margin:0 10px;border-color:#e5d9cc;justify-content:space-between;gap:8px;color:#51443b;}
 .bb-bites.bb-bites--login .bb-bites-nav button {color:#8c352d;width:44px;height:44px;}
 .bb-bites-position {display:grid;gap:4px;align-items:center;justify-items:center;min-width:0;}
@@ -432,6 +428,14 @@
  .bb-bites.bb-bites--login .bb-discovery-story .bb-bites-display {font-size:26px;}
 }
 @media(hover:hover) {
- .bb-discovery-reveal:hover {background:#f5e8da;}
  .bb-bites.bb-bites--login .bb-bites-nav button:hover {background:#f1e4d6;border-radius:8px;}
 }
+
+/* Full food facts, visible without any reveal interaction. */
+.bb-bites--login .bb-did-you-know-heading h2 {font-family:inherit;font-size:23px;font-weight:780;letter-spacing:-.04em;color:#272321;}
+.bb-bites--login .bb-dyk-icon {background:#fff0ed;color:#c51e30;}
+.bb-bites.bb-bites--login .bb-bites-scene {background:#fff;border-color:#e9e4de;}
+.bb-bites.bb-bites--login .bb-discovery-story .bb-bites-kicker {color:#b42335;}
+.bb-bites.bb-bites--login .bb-discovery-story .bb-bites-display {font-family:inherit;font-weight:750;font-size:clamp(18px,4.8vw,23px);line-height:1.22;}
+.bb-bites.bb-bites--login .bb-discovery-story .bb-bites-inline-fact {color:#4f4943;max-width:none;overflow:visible;display:block;line-height:1.55;}
+.bb-bites.bb-bites--login .bb-bites-nav {border-color:#ece7e2;}
