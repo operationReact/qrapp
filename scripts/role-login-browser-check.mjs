@@ -106,19 +106,21 @@ try {
             const after=await garnish.evaluate(el=>getComputedStyle(el).transform);
             assert.notEqual(before,after,"Garnish must continue moving after entrance");
             assert.equal(await garnish.evaluate(el=>getComputedStyle(el).animationIterationCount),"infinite");
-            const motion=await page.locator(".bb-live-garnish").evaluateAll(items=>items.map(el=>{
-              const style=getComputedStyle(el);
+            const motion=await page.locator(".bb-live-garnish").evaluateAll(async items=>Promise.all(items.map(async el=>{
               const animation=el.getAnimations()[0];
-              const duration=animation.effect.getTiming().duration;
+              const {duration,delay,iterations}=animation.effect.getTiming();
               animation.pause();
-              const points=[0,.25,.5,.75].map(f=>{
-                animation.currentTime=duration*f-style.animationDelay.replace("s","")*1000;
+              await animation.ready;
+              const points=[];
+              // Sample exact keyframe phases in a full active iteration, accounting for negative CSS delays.
+              for (const phase of [0,.125,.25,.375,.5,.625,.75,.875]) {
+                animation.currentTime=duration*(1+phase)+delay;
                 const matrix=new DOMMatrix(getComputedStyle(el).transform);
-                return {x:matrix.e,y:matrix.f};
-              });
+                points.push({x:matrix.e,y:matrix.f});
+              }
               animation.play();
-              return {xRange:Math.max(...points.map(p=>p.x))-Math.min(...points.map(p=>p.x)),yRange:Math.max(...points.map(p=>p.y))-Math.min(...points.map(p=>p.y)),infinite:style.animationIterationCount==="infinite"};
-            }));
+              return {xRange:Math.max(...points.map(p=>p.x))-Math.min(...points.map(p=>p.x)),yRange:Math.max(...points.map(p=>p.y))-Math.min(...points.map(p=>p.y)),infinite:iterations===Infinity};
+            })));
             for(const item of motion) assert(item.infinite&&item.xRange>=14&&item.yRange>=14,"Every garnish needs clearly visible continuous travel: "+JSON.stringify(item));
             assert.equal(await page.locator(".bb-live-steam span").count(),3);
             assert.equal(await page.locator(".bb-live-steam span").first().evaluate(el=>getComputedStyle(el).animationIterationCount),"infinite");
