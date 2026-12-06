@@ -210,7 +210,7 @@ export const Route = createFileRoute("/(auth)/login")({
               </button>
             </header>
             <div className="auth-login-heading">
-              {selectedPortal === "customer" ? <div className="bb-premium-food" aria-hidden="true"><span className="bb-premium-steam">〰</span><span className="bb-premium-bowl">🍲</span></div> : <span className="bb-role-symbol" aria-hidden="true">
+              {selectedPortal === "customer" ? <div className="bb-premium-food" aria-hidden="true"><img src="/customer-login-bowl.svg" alt="" width="240" height="200" className="bb-premium-bowl" /></div> : <span className="bb-role-symbol" aria-hidden="true">
                 {selectedPortal === "partner" ? <Building2 size={28} strokeWidth={1.8} /> : selectedPortal === "vendor" ? <Truck size={28} strokeWidth={1.8} /> : <UtensilsCrossed size={28} strokeWidth={1.8} />}
               </span>}
               <p className="auth-login-kicker">
