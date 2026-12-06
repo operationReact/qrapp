@@ -179,9 +179,23 @@ export const Route = createFileRoute("/(auth)/login")({
             </header>
             <section className="bb-access-actions" aria-label="Choose account type">
               <h1 className="sr-only">Choose account type</h1>
+              <div className="bb-immersive-hero" data-motion-paused={foodMotionPaused}>
+                <div className="bb-immersive-layers" aria-hidden="true">
+                  <div className="bb-immersive-backdrop" />
+                  <div className="bb-immersive-glow" />
+                  <div className="bb-immersive-bowl"><img src="/customer-login-food-live-v2.webp" alt="" width="320" height="320" fetchPriority="high" /></div>
+                  <svg className="bb-immersive-steam" viewBox="0 0 180 120" fill="none">
+                    <path d="M55 118 C25 88 85 76 54 49 S65 13 51 0" />
+                    <path d="M92 118 C128 91 66 64 105 38 S95 14 111 0" />
+                    <path d="M128 120 C151 91 112 79 145 48 S137 21 150 7" />
+                  </svg>
+                  {["mint","onion","anise","tomato"].map(item=><span key={item} className={"bb-immersive-garnish bb-immersive-"+item}/>)}
+                </div>
+                <button type="button" className="bb-immersive-pause" onClick={()=>setFoodMotionPaused(v=>!v)} aria-label={foodMotionPaused?"Resume hero animation":"Pause hero animation"}>{foodMotionPaused?<Play size={14}/>:<Pause size={14}/>}</button>
+              </div>
               <button type="button" onClick={() => choosePortal("customer")} className="bb-access-customer">
                 <span className="bb-welcome-customer-icon"><UtensilsCrossed size={24} strokeWidth={1.8} aria-hidden="true" className="bb-access-primary-icon"/></span>
-                <span className="bb-access-customer-copy"><strong>Customer Login</strong><small>Explore menus and order</small></span>
+                <span className="bb-access-customer-copy"><strong>Let’s Eat</strong><small>Explore menus, order your favourites</small></span>
                 <span className="bb-access-arrow"><ArrowRight size={21} aria-hidden="true"/></span>
               </button>
               <h2 className="bb-access-section-title">Business access</h2>
