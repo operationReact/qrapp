@@ -263,9 +263,8 @@ function MenuPage() {
           <CategoryTabs categories={categoriesWithItems} active={category} />
         </section>
         {!searchQuery.trim() && featuredItems.length > 0 && <section className="bb-store-featured" aria-labelledby="bb-featured-heading">
-          <div className="bb-live-intro" aria-label="Meal-time discovery"><div className="bb-live-intro-copy"><small>{period.subtitle}</small><strong>{period.title}</strong><p>Selected from your food court menu</p></div><span className="bb-live-intro-icon"><BowlFoodIcon size={24} weight="duotone"/></span></div>
-          <div className="bb-store-section-heading">
-            <h2 id="bb-featured-heading">Explore today's menu</h2>
+          <div className="bb-store-section-heading bb-live-intro" aria-label="Meal-time discovery">
+            <div className="bb-live-intro-copy"><small>{period.subtitle}</small><h2 id="bb-featured-heading">Explore today's menu</h2></div>
             <Link to="/" hash="All" className="bb-store-view-all">View All <CaretRightIcon size={14} weight="bold"/></Link>
           </div>
           <div className="customer-menu-rail" role="region" aria-label="Today's menu products" tabIndex={0}>
