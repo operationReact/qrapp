@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { mealPeriod, prioritizeForPeriod, foodIllustration } from "./storefrontExperience.js";
+import { mealPeriod, prioritizeForPeriod, foodIllustration, productArtwork, categoryShortLabel } from "./storefrontExperience.js";
 test("food court time uses Indian local time, including day boundaries",()=>{
  const day="2026-12-06T";
  for(const [time,key] of [["01:29:00Z","evening"],["01:30:00Z","breakfast"],["05:30:00Z","lunch"],["09:30:00Z","snacks"],["13:30:00Z","evening"]])assert.equal(mealPeriod(new Date(day+time)).key,key);
@@ -27,4 +27,14 @@ test("storefront motion is scoped, reduced-motion aware, and only follows succes
  assert.match(home,/prioritizeForPeriod/);
  assert.match(css,/prefers-reduced-motion:reduce/);
  assert.match(css,/:not\(\[data-animation="NONE"\]\)/);
+});
+
+import { artworkDataUri } from "./storefrontArtwork.js";
+test("distinct, local, transparent-about-source representative artwork",()=>{
+ const names=[["Cream Bun","cream-bun"],["Dil Kish","dil-kish"],["Dil Pasand","dil-pasand"],["Protein Bhara Kebab (4pcs)","kebab"],["Chapathi Combo","chapathi"],["Mini Thali","thali"],["Pasta","pasta"],["Fried Maggi","noodles"],["Oreo Vanilla Creme","cookies"]];
+ const data=names.map(([name,key])=>{assert.equal(productArtwork({name}),key);const src=artworkDataUri(key);assert(src?.startsWith("data:image/svg+xml,"));assert.match(decodeURIComponent(src),/<svg[^>]+viewBox="0 0 240 140"/);return src;});
+ assert.equal(new Set(data).size,names.length);
+ assert.equal(productArtwork({name:"Unknown"}),null);
+ assert.equal(artworkDataUri("unknown"),null);
+ assert.equal(categoryShortLabel("Evening Quick Snack Bites"),"Quick bites");
 });

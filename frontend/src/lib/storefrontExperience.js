@@ -23,3 +23,21 @@ export function foodIllustration(item) {
   const fromName=resolveCategoryIconKey(name);
   return fromName==="generic-food"?resolveCategoryIconKey(category):fromName;
 }
+
+/** Artwork is representative, never a claim about exact ingredients or serving size. */
+export function productArtwork(item) {
+  const n=String(item?.name||"").toLowerCase();
+  const rules=[
+    [/cream\s*bun/,"cream-bun"],[/dil\s*(kish|khush|kush)/,"dil-kish"],[/dil\s*pasand/,"dil-pasand"],
+    [/kebab|kabab/,"kebab"],[/chapati|chapathi|roti combo/,"chapathi"],[/\bthali\b/,"thali"],
+    [/maggi|noodle|ramen/,"noodles"],[/\bpasta\b/,"pasta"],[/palak.*pak|pakoda|pakora/,"pakoda"],
+    [/mirchi.*baj|chilli.*baj/,"bajji"],[/paani\s*puri|pani\s*puri|golgappa/,"pani-puri"],
+    [/onion ring/,"onion-rings"],[/veggie finger/,"veggie-fingers"],
+    [/milk\s*shake|smoothie/,"milkshake"],[/sandwich|toast/,"sandwich"],[/oreo|biscuit|cookie/,"cookies"],
+    [/cola|soda/,"beverage"],[/biryani|rice/,"rice"],[/dosa/,"dosa"],[/idli/,"idli"],[/oat/,"oats"]
+  ];
+  return rules.find(([p])=>p.test(n))?.[1]||null;
+}
+export function categoryShortLabel(name) {
+  return /evening quick snack bites/i.test(name)?"Quick bites":name;
+}

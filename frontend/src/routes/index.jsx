@@ -264,7 +264,7 @@ function MenuPage() {
         </section>
         {!searchQuery.trim() && featuredItems.length > 0 && <section className="bb-store-featured" aria-labelledby="bb-featured-heading">
           <div className="bb-store-section-heading bb-live-intro" aria-label="Meal-time discovery">
-            <div className="bb-live-intro-copy"><small>{period.subtitle}</small><h2 id="bb-featured-heading">Explore today's menu</h2></div>
+            <div className="bb-live-intro-copy"><h2 id="bb-featured-heading">{period.title}</h2></div>
             <Link to="/" hash="All" className="bb-store-view-all">View All <CaretRightIcon size={14} weight="bold"/></Link>
           </div>
           <div className="customer-menu-rail" role="region" aria-label="Today's menu products" tabIndex={0}>
@@ -285,7 +285,7 @@ function MenuPage() {
         <div className="bb-store-promotions"><HomeCampaignRails locationId={activeLocationId} /></div>
       <main className="bb-store-menu" id="All">
         <div className="bb-menu-stack">
-          <h2 className="bb-menu-heading">{searchQuery.trim() ? "Search results" : "Explore the full menu"}</h2>
+          <h2 className="bb-menu-heading">{searchQuery.trim() ? "Search results" : "Full menu"}</h2>
           <div className="space-y-2 sr-only">
             <h1 className="text-2xl font-bold sm:text-3xl">Menu</h1>
             <p className="text-gray-500 text-sm">
@@ -318,18 +318,18 @@ function MenuPage() {
             <section
               key={catName}
               id={encodeURIComponent(catName)}
-              className="customer-menu-section"
+              className={`customer-menu-section${items.length === 1 ? " bb-single-category" : ""}`}
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-baseline gap-2 min-w-0">
-                  <h2 className="bb-menu-category-heading truncate">
+                  <h2 className="bb-menu-category-heading">
                     {catName}
                   </h2>
                   <span className="bb-menu-count">
                     {items.length} {items.length === 1 ? "item" : "items"}
                   </span>
                 </div>
-                {items[0]?.category?.id && (
+                {items.length > 1 && items[0]?.category?.id && (
                   <Link
                     to={`/categories/${items[0].category.id}`}
                     className="bb-store-view-all"
@@ -340,10 +340,10 @@ function MenuPage() {
                 )}
               </div>
 
-              <div className="customer-menu-rail" role="region" aria-label={`${catName} products`} tabIndex={0}>
+              <div className={`customer-menu-rail${items.length === 1 ? " bb-single-rail" : ""}`} role="region" aria-label={`${catName} products`} tabIndex={0}>
                 {items.map((item) => (
                   <div key={item.id} className="customer-menu-slide">
-                    <MenuItemCard item={item} compact />
+                    <MenuItemCard item={item} compact horizontal={items.length === 1} />
                   </div>
                 ))}
               </div>

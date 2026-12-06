@@ -42,8 +42,14 @@ try {
    assert.equal(await single.locator(".bb-live-fallback").getAttribute("data-food-kind"),"bakery","Missing biscuit photo must use a distinct illustration");
    assert.equal(await home.locator(".bb-live-intro").count(),1,"Time-aware discovery is visible");
    assert.match(await home.getAttribute("data-meal-period"),/^(breakfast|lunch|snacks|evening)$/);
-   const reference=await single.boundingBox();
-   assert(reference && reference.width>=90 && reference.width<=165 && reference.height>=126 && reference.height<=155,"Single item must use standard dimensions");
+   const singleReference=await single.boundingBox();
+   const reference=await home.locator("section[id='Packaged%20Drinks'] article").first().boundingBox();
+   assert(singleReference && singleReference.width>=Math.min(280,width-26) && singleReference.height===84,"Single item must occupy a compact horizontal row");
+   assert(reference && reference.width>=90 && reference.width<=165 && reference.height>=126 && reference.height<=155,"Multi-item cards retain standard dimensions");
+   assert.equal(await single.locator(".bb-live-fallback").getAttribute("data-artwork"),"cookies");
+   assert.equal(await single.getByText("Illustration",{exact:true}).count(),0);
+   assert(await single.locator(".bb-premium-art-image").evaluate(el=>getComputedStyle(el).backgroundImage.startsWith('url("data:image/svg+xml')));
+   assert.equal(await home.locator("section[id='Biscuits']").getByRole("link",{name:"See all"}).count(),0);
    for (const {name:category} of categories) {
     const rail=home.locator("section[id='"+encodeURIComponent(category)+"'] .customer-menu-rail");
     await rail.waitFor();
@@ -65,13 +71,14 @@ try {
         return {w:c.width,h:c.height,mw:m.width,mh:m.height,inlinePrice:price.right<=action.left+1&&Math.abs((price.top+price.bottom)/2-(action.top+action.bottom)/2)<3,inside:action.left>=c.left-1&&action.right<=c.right+1&&action.bottom<=c.bottom+1&&action.top>=c.top,photo:img?{w:img.getBoundingClientRect().width,h:img.getBoundingClientRect().height,natural:img.naturalWidth}:null};
       })
     }));
-    const expectedContentWidth=geometry.cards.length*reference.width+(geometry.cards.length-1)*8;
+    const expectedContentWidth=geometry.cards.length*(geometry.cards.length===1?singleReference.width:reference.width)+(geometry.cards.length-1)*8;
     if(expectedContentWidth>geometry.width+1)assert(geometry.scrollWidth>geometry.width,category+" must remain horizontally scrollable");
     else assert(geometry.scrollWidth<=geometry.width+1,category+" must fit without stretching");
     const first=geometry.cards[0];
     if(hasImages)assert(first.photo?.natural>=4000,"large image fixture must actually load");
     for(const card of geometry.cards){
-      assert(Math.abs(card.w-reference.width)<1&&Math.abs(card.h-reference.height)<1,category+" same dimensions as single-item category: "+JSON.stringify(card));
+      const expected=geometry.cards.length===1?singleReference:reference;
+      assert(Math.abs(card.w-expected.width)<1&&Math.abs(card.h-expected.height)<1,category+" correct layout dimensions: "+JSON.stringify(card));
       assert(Math.abs(card.w-first.w)<1&&Math.abs(card.h-first.h)<1,category+" uniform dimensions");
       assert(card.mh<=91&&card.mw<=card.w&&card.inside&&card.inlinePrice,category+" thumbnail and inline price/Add must fit: "+JSON.stringify(card));
       if(card.photo)assert(card.photo.w<=card.mw+1&&card.photo.h<=card.mh+1,category+" photo contained");
@@ -147,6 +154,20 @@ try {
    const hall=home.getByTestId("hall-of-happiness-section");
    await hall.getByText("A Bro & Bro celebration",{exact:true}).waitFor();
    assert.equal(await hall.getByText("Client Nane",{exact:true}).count(),0);
+   await hall.getByRole("button",{name:"View memory: A Bro & Bro celebration"}).click();
+   const story=page.getByRole("dialog",{name:"Hall of Happiness"});
+   await story.waitFor();
+   assert.equal(await story.getByText("A Bro & Bro celebration",{exact:true}).count(),1);
+   assert.equal(await story.getByRole("button",{name:"Previous",exact:true}).isEnabled(),false);
+   if(width!==320&&width!==390){
+      await story.getByRole("button",{name:"Next",exact:true}).click();
+      await story.getByText("Team celebration",{exact:true}).waitFor();
+      await story.getByRole("button",{name:"Previous",exact:true}).click();
+      await story.getByText("A Bro & Bro celebration",{exact:true}).waitFor();
+   }else assert.equal(await story.getByRole("button",{name:"Next",exact:true}).isEnabled(),false);
+   await page.screenshot({path:out+"/"+width+"-story.png",animations:"disabled"});
+   await story.getByRole("button",{name:"Close",exact:true}).click();
+   await story.waitFor({state:"hidden"});
    assert(await hall.evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector(".customer-home-compact main"))&Node.DOCUMENT_POSITION_FOLLOWING)));
    const featuredCard=await home.locator(".bb-store-featured article").first().boundingBox();
    assert(featuredCard&&Math.abs(featuredCard.width-reference.width)<1&&Math.abs(featuredCard.height-reference.height)<1,"Discovery and category cards must be identical in size");
@@ -189,7 +210,7 @@ try {
    await single.getByRole("button",{name:"Add to cart",exact:true}).click();
    assert.equal(await page.locator(".bb-live-flight").count(),0,"Reduced-motion must disable cart flight");
    const added=await single.boundingBox();
-   assert(added&&Math.abs(added.width-reference.width)<1&&Math.abs(added.height-reference.height)<1,"Quantity control must not resize product card");
+   assert(added&&Math.abs(added.width-singleReference.width)<1&&Math.abs(added.height-singleReference.height)<1,"Quantity control must not resize product card");
    assert.equal(await page.getByTestId("sticky-cart-bar").count(),0,"Storefront must not render duplicate cart summary");
    const cartButton=width<1024?page.getByTestId("storefront-bottom-nav").getByRole("button",{name:/Cart, 1 items/}):header.getByRole("button",{name:"Open cart",exact:true});
    await cartButton.waitFor();

@@ -65,7 +65,7 @@ export default function CampaignPresentation({
         className,
       )}
     >
-      <picture className="absolute inset-0 block h-full w-full">
+      <picture className={cn("absolute inset-0 block h-full w-full",placement==="HERO" && "bb-cinematic-photo-layer")}>
         {mobileImage && (!preview || previewMode === "mobile") && (
           <source media="(max-width: 639px)" srcSet={mobileImage} />
         )}
@@ -83,6 +83,7 @@ export default function CampaignPresentation({
           )}
         />
       </picture>
+      {placement==="HERO" && animation.enabled && <div className="bb-cinematic-light" aria-hidden="true"/>}
       <div
         className={cn(
           "campaign-scrim absolute inset-0",

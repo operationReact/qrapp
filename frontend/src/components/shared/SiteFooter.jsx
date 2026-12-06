@@ -348,7 +348,7 @@ function StorefrontFooter() {
         <div className="bb-home-footer-links"><Link to="/about-us">About Us</Link><Link to="/help-support">Help &amp; Support</Link><Link to="/contact-us">Contact</Link></div>
       </div>
       <details className="bb-home-footer-details">
-        <summary>Company, contact and safety information</summary>
+        <summary>Company &amp; safety information</summary>
         <div>
           <div><p>{companyProfile.businessDescription}</p><p>{companyProfile.city}, {companyProfile.state}</p><a href={`mailto:${companyProfile.email}`}>{companyProfile.email}</a><br/><a href={`tel:+91${companyProfile.phone}`}>{companyProfile.phone}</a><p><Link to="/fssai-information">FSSAI Registered · {companyProfile.fssaiNumber}</Link></p></div>
           <nav aria-label="Business links">{mobileFooterSections.flatMap(section=>section.items).map(item=><Link key={item.to} to={item.to}>{item.label}</Link>)}</nav>

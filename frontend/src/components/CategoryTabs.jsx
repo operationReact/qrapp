@@ -1,4 +1,5 @@
 import PropTypes from "prop-types";
+import { categoryShortLabel } from "@/lib/storefrontExperience";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "@tanstack/react-router";
@@ -146,6 +147,8 @@ export default function CategoryTabs({ categories, active }) {
         to="/"
         hash={encodeURIComponent(catName)}
         aria-current={isActive ? "true" : undefined}
+        aria-label={catName}
+        title={catName}
         tabIndex={isCopy ? -1 : undefined}
         key={category.id || catName}
         className={buttonVariants({
@@ -166,7 +169,7 @@ export default function CategoryTabs({ categories, active }) {
           <CategoryTileImage resolved={resolved} />
         </span>
         <span className="h-7 max-w-[72px] overflow-hidden text-center text-[12px] leading-[14px] whitespace-normal md:max-w-[80px] lg:max-w-[90px] md:text-[12px] [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2]">
-          {catName}
+          {categoryShortLabel(catName)}
         </span>
       </Link>
     );

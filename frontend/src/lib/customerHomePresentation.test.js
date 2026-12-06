@@ -8,13 +8,16 @@ test("memory captions suppress only editorial placeholders",()=>{
  assert.equal(meaningfulMemoryText(" Family celebration "),"Family celebration");
  assert.equal(meaningfulMemoryText("Client name announcement"),"Client name announcement");
 });
-test("homepage places discovery, retail and community before the full menu and uses one card design",()=>{
+test("homepage places discovery, retail and community before the full menu and adapts only single-item categories",()=>{
  const route=read("../routes/index.jsx");
  assert.ok(route.indexOf("<HallOfHappinessSection />")>route.indexOf("bb-store-featured"));
  assert.ok(route.indexOf("<HallOfHappinessSection />")<route.indexOf('<main className="bb-store-menu"'));
  assert.match(route,/availableForDiscovery/);
- assert.doesNotMatch(route,/customer-menu-single|customer-home-pair|customer-menu-tablet|customer-menu-desktop|compact horizontal/);
- assert.equal((route.match(/className="customer-menu-rail"/g)||[]).length,3);
+ assert.doesNotMatch(route,/customer-menu-single|customer-home-pair|customer-menu-tablet|customer-menu-desktop/);
+ assert.match(route,/horizontal=\{items.length === 1\}/);
+ assert.match(route,/items.length === 1 \? " bb-single-rail" : ""/);
+ assert.equal((route.match(/className="customer-menu-rail"/g)||[]).length,2);
+ assert.match(route,/className=\{`customer-menu-rail\$\{/);
  assert.match(route,/className="customer-menu-slide"/);
  assert.match(route,/<MenuItemCard item=\{item\} compact \/>/);
  assert.match(route,/customer-storefront.css/);
@@ -33,6 +36,9 @@ test("compact cards preserve product detail and cart actions",()=>{
  assert.match(css,/--store-photo-height:70px/);
  assert.match(css,/flex:0 0 var\(--store-card-width\)/);
  assert.doesNotMatch(css,/customer-menu-card-horizontal|customer-home-pair|customer-menu-single/);
+ const experience=read("../styles/storefront-experience.css");
+ assert.match(experience,/\.bb-single-rail \.customer-menu-card\.customer-menu-card-horizontal/);
+ assert.match(experience,/height:84px;min-height:84px;max-height:84px/);
 });
 
 test("homepage has one cart action, truthful discovery copy and compact sparse sections",()=>{
@@ -44,7 +50,8 @@ test("homepage has one cart action, truthful discovery copy and compact sparse s
  const retail=read("../components/home/HomeMrpProductsSection.jsx");
  const hall=read("../components/HallOfHappinessSection.jsx");
  const css=read("../styles/customer-storefront.css");
- assert.match(route,/Explore today's menu/);
+ assert.match(route,/id="bb-featured-heading">\{period.title\}/);
+ assert.match(route,/prioritizeForPeriod/);
  assert.doesNotMatch(route,/Today's Specials/);
  assert.match(sticky,/stickyCartBarVisibleRoutes = \["\/search"\]/);
  assert.match(nav,/visible = storefront \|\| scrollVisible/);
