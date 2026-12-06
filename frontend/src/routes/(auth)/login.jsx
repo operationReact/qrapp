@@ -195,7 +195,7 @@ export const Route = createFileRoute("/(auth)/login")({
               </div>
               <button type="button" onClick={() => choosePortal("customer")} className="bb-access-customer">
                 <span className="bb-welcome-customer-icon"><UtensilsCrossed size={24} strokeWidth={1.8} aria-hidden="true" className="bb-access-primary-icon"/></span>
-                <span className="bb-access-customer-copy"><strong>Let’s Eat</strong><small>Explore menus, order your favourites</small></span>
+                <span className="bb-access-customer-copy"><strong>Order Food</strong><small>Explore menus and order your favourites</small></span>
                 <span className="bb-access-arrow"><ArrowRight size={21} aria-hidden="true"/></span>
               </button>
               <h2 className="bb-access-section-title">Business access</h2>
