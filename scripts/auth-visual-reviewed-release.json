@@ -1,15 +1,15 @@
 {
-  "reviewedCommit": "a13827c573095b370e4643de881cb9161c891746",
-  "reviewedRun": 47606306878,
-  "artifact": 15968703638,
-  "base": "b42225937f979239245d841071820f0a01041a82",
-  "frontendTree": "3ed07dc269d79046e1c77baefd54fcdaca410f38",
+  "reviewedCommit": "31ef77c641d23d068a0e11d38f4ea6a798a40b88",
+  "reviewedRun": 47609207937,
+  "artifact": 15969974422,
+  "base": "d8e4d3f13b31b35006dee761a1c0d60a0104d6af",
+  "frontendTree": "d2c9673819c9fb75572b24e0e23f8d7e320a081c",
   "scriptBlob": "f54d092b109b362bb49f48b1be67793e86e53d66",
-  "reason": "Reviewed actual customer login captures from all six viewport sizes. Bowl and separate garnish layers render correctly, welcome copy remains clear of artwork, fields and buttons visible with scrolling at 320px. All 36 other auth screenshots unchanged above threshold. Browser role test passed continuous movement, pause/resume, and reduced-motion checks. Visual fixture uses mocked Google and does not enable Apple; no claim of live OAuth testing.",
+  "reason": "Inspected six viewport login screenshots in artifact 15969974422. Larger bowl and two-line welcome copy remain separated, form and create account visible with scrolling on smallest viewport. All 36 unrelated auth screenshots unchanged above threshold. Follow-up commit 7ea972c changes role-login test only, identical frontend tree and auth visual script; exact-head browser verification passed. Visual fixture uses mocked Google and does not enable Apple; no live OAuth or subjective motion claim.",
   "dimensions": {
     "320x568": [
-      702,
-      702,
+      707,
+      707,
       1226,
       568,
       982,
