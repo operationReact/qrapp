@@ -63,3 +63,9 @@
 
 @media(prefers-reduced-motion:no-preference){.bb-storefront .bb-live-cart-count{animation:bb-live-count .23s ease-out both}@keyframes bb-live-count{0%{scale:.82}65%{scale:1.12}100%{scale:1}}}
 @media(prefers-reduced-motion:reduce){.bb-storefront .bb-live-cart-count{animation:none!important}}
+
+/* Use the existing heading footprint; do not push community below the fold. */
+.bb-storefront .bb-store-featured .bb-live-intro{margin:0 0 5px;padding:0;gap:6px;background:transparent;border:0;border-radius:0}
+.bb-storefront .bb-live-intro-copy{min-width:0;flex:1}
+.bb-storefront .bb-live-intro-copy small{font-size:9px;line-height:11px;letter-spacing:.015em;text-transform:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bb-storefront .bb-live-intro-copy h2{margin:0;font-size:inherit;line-height:1.15}
