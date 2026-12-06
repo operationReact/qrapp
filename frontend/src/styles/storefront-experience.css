@@ -60,3 +60,6 @@
 .bb-storefront .customer-menu-slide.bb-live-revealed:nth-child(3n+3){animation-delay:50ms}
 .bb-storefront .bb-store-hero{animation:bb-live-enter .35s ease-out both}
 }
+
+@media(prefers-reduced-motion:no-preference){.bb-storefront .bb-live-cart-count{animation:bb-live-count .23s ease-out both}@keyframes bb-live-count{0%{scale:.82}65%{scale:1.12}100%{scale:1}}}
+@media(prefers-reduced-motion:reduce){.bb-storefront .bb-live-cart-count{animation:none!important}}
