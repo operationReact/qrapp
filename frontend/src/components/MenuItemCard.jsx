@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { foodIllustration } from "@/lib/storefrontExperience";
+import { foodIllustration, productArtwork } from "@/lib/storefrontExperience";
+import { artworkDataUri } from "@/lib/storefrontArtwork";
 import { useLocation } from "@tanstack/react-router";
 import { useCart } from "../context/CartContext";
 import PropTypes from "prop-types";
@@ -53,6 +54,8 @@ export default function MenuItemCard({
   const cardRef=useRef(null);
   const storefront=pathname==="/" && compact;
   const illustration=foodIllustration(item);
+  const artKey=productArtwork(item);
+  const artSrc=artKey ? artworkDataUri(artKey) : null;
   const [imgError, setImgError] = useState(false);
   const [preOrderOpen, setPreOrderOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -120,6 +123,7 @@ export default function MenuItemCard({
             if (!preOrderOnly) setDetailOpen(true);
           }}
           aria-label={preOrderOnly ? undefined : `View ${item.name} details`}
+          aria-description={storefront && (!imageSrc || imgError) ? (artSrc ? "Representative artwork; actual presentation may vary." : "Product photo unavailable.") : undefined}
           className={cn(
             "relative block aspect-[1.45] w-full text-left md:aspect-[4/3]",
             !preOrderOnly && "cursor-pointer",
@@ -138,7 +142,9 @@ export default function MenuItemCard({
               decoding="async"
             />
           ) : storefront ? (
-            <div className="bb-live-fallback" data-food-kind={illustration} aria-hidden="true"><span className="bb-live-fallback-icon" style={{backgroundImage:`url(/category-icons/${illustration}.svg)`}}/><small>Illustration</small></div>
+            <div className="bb-live-fallback bb-premium-art" data-food-kind={illustration} data-artwork={artKey || "unavailable"} title={artSrc ? "Representative artwork; actual presentation may vary" : "Product photo unavailable"} aria-hidden="true">
+              {artSrc ? <><span className="bb-premium-art-image" style={{backgroundImage:`url("${artSrc}")`}}/><span className="bb-premium-art-mark">ART</span></> : <span className="bb-premium-art-neutral"><BowlFoodIcon weight="thin" size={28}/><span>Bro &amp; Bro</span></span>}
+            </div>
           ) : (
             <div
               className="flex h-full w-full flex-col items-center justify-center gap-1.5 overflow-hidden bg-muted text-muted-foreground"
