@@ -174,7 +174,7 @@ export const BRO_BITES = [
     "id": "pineapple",
     "category": "Spice routes",
     "title": "A tropical fruit crossed oceans",
-    "fact": "Portuguese accounts document pineapples being carried from Brazil into Indian gardens in the 1500s, where the fruit became popular in Asian courts.",
+    "fact": "Portuguese accounts document pineapples reaching Indian gardens from Brazil in the 1500s, before becoming popular in Asian courts.",
     "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Sliced_Pineapple.jpg/960px-Sliced_Pineapple.jpg",
     "imageAlt": "Freshly sliced golden pineapple",
     "photoAuthor": "Don miraj",
