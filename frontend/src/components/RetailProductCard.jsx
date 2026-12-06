@@ -31,7 +31,7 @@ export default function RetailProductCard({ item }) {
   const quantity=cart.filter(entry=>String(entry.id)===String(item.id)).reduce((sum,entry)=>sum+Number(entry.quantity||0),0);
   const supplied=essentialsProductAsset(item.name);
   const art=artworkDataUri(productArtwork(item));
-  const sources=[{url:imageUrl(item),artwork:false},{url:supplied,artwork:false},{url:art,artwork:true}].filter(source=>source.url);
+  const sources=[{url:imageUrl(item),artwork:false},{url:supplied,artwork:true},{url:art,artwork:true}].filter(source=>source.url);
   const current=sources.find(source=>!failed.includes(source.url));
   const stockStatus=item.stockStatus || (item.available===false?"OUT_OF_STOCK":"IN_STOCK");
   const outOfStock=stockStatus==="OUT_OF_STOCK" || item.available===false;
