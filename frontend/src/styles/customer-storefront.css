@@ -275,6 +275,6 @@
  .bb-store-account-link,.bb-store-wallet { min-height:36px; }
  .bb-store-location button { min-height:24px; }
  .bb-store-tools { gap:4px; }
- .bb-store-layout { gap:6px; padding-top:6px; }
+ .bb-store-layout { gap:4px; padding-top:4px; }
  .bb-store-categories h2,.bb-menu-heading { margin-bottom:6px; }
 }
