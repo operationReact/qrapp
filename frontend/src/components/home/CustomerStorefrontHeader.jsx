@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { UserCircleIcon, ShoppingCartSimpleIcon, WalletIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { LocationSelector } from "@/components/LocationSelector";
-import SegmentedFilter from "@/components/SegmentedFilter";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { walletBalanceOptions } from "@/query/options/wallet";
@@ -26,8 +25,14 @@ export default function CustomerStorefrontHeader({ search, onSearch, vegFilter, 
             <input aria-label="Search menu" placeholder="Search for meals, snacks..." value={search} onChange={e=>onSearch(e.target.value)} type="search" />
             {search && <button type="button" aria-label="Clear search" onClick={()=>onSearch("")}><XIcon size={16}/></button>}
           </label>
-          <SegmentedFilter compact value={vegFilter} onChange={onVegFilterChange}/>
-          <label className="bb-store-filter-select" data-value={vegFilter}><select aria-label="Dietary preference" value={vegFilter} onChange={e=>onVegFilterChange(e.target.value)}><option value="all">All food</option><option value="veg">Veg</option><option value="nonveg">Non-Veg</option></select></label>
+          <div className="bb-store-diet" role="group" aria-label="Dietary preference">
+            {[["all", "All food"], ["veg", "Veg"], ["nonveg", "Non-Veg"]].map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={vegFilter === value} onClick={() => onVegFilterChange(value)}>
+                <span className="bb-store-diet-symbol" data-diet={value} aria-hidden="true"><span /></span>
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="bb-store-account">
           {user?.token && <Link to="/wallet" className="bb-store-wallet" aria-label="Open wallet"><WalletIcon size={18}/><span>{wallet?.balance != null ? "₹"+Number(wallet.balance).toFixed(0) : "Wallet"}</span></Link>}
