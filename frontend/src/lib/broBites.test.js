@@ -49,10 +49,16 @@ test("public location landing never renders food stories; chooser retains them",
  assert.ok(login.indexOf('className="bb-access-customer"')<login.indexOf('<BroBites variant="login"'));
 });
 
-test("login discovery has a question for every curated story and reveals facts only on request",()=>{
+test("login discovery shows full curated facts with accessible rotation controls",()=>{
  const source=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
- for(const story of BRO_BITES)assert.ok(source.includes('"'+story.id+'":'),story.id);
- assert.match(source,/revealed && <p id="bb-discovery-answer"/);
- assert.match(source,/variant!=="login"&&!window.matchMedia/);
- assert.match(source,/variant==="login"&&!revealed/);
+ assert.match(source,/variant === "login" \? \(/);
+ assert.match(source,/<h3 className="bb-bites-display">\{story.title\}<\/h3>/);
+ assert.match(source,/<p className="bb-bites-inline-fact">\{story.fact\}<\/p>/);
+ assert.doesNotMatch(source,/bb-discovery-answer|revealed &&/);
+ assert.match(source,/prefers-reduced-motion: reduce/);
+ assert.match(source,/playing&&!hover&&!focused&&!credits&&visible&&pageVisible&&!touching/);
+ assert.match(source,/window\.setTimeout\(\(\)=>setIndex/);
+ assert.match(source,/Pause food stories/);
+ assert.match(source,/Previous food story/);
+ assert.match(source,/Next food story/);
 });
