@@ -37,7 +37,8 @@ function EssentialsPage() {
   const [search, setSearch] = useState("");
   const hashCategory = (() => {
     try {
-      return decodeURIComponent(hash.replace(/^#/, "")).trim().toLowerCase();
+      const key=decodeURIComponent(hash.replace(/^#/, "")).trim().toLowerCase();
+      return key==="packaged drinks"?"drinks":key;
     } catch {
       return "";
     }
@@ -46,7 +47,7 @@ function EssentialsPage() {
   const [syncedHash, setSyncedHash] = useState(hashCategory);
   if (syncedHash !== hashCategory) {
     setSyncedHash(hashCategory);
-    if (hashCategory) setPickedCategory(hashCategory);
+    setPickedCategory(hashCategory || "all");
   }
   const catalogQuery = useQuery({
     queryKey: ["public-mrp-products", activeLocationId],
@@ -102,6 +103,7 @@ function EssentialsPage() {
     ...categoryNames,
     ...adminCategoryNames.map((name) => [name, name.toLowerCase()]),
     ...dynamicCategoryNames.map((name) => [name, name.toLowerCase()]),
+    ...Array.from(availableCategoryKeys).filter(key=>!categoryNames.some(([,value])=>value===key) && !adminCategoryNames.some(name=>name.toLowerCase()===key) && !dynamicCategoryNames.some(name=>name.toLowerCase()===key)).map(key=>[products.find(product=>product.category?.name?.trim().toLowerCase()===key)?.category.name||key,key]),
   ].filter(([, value]) => categoryHasItems(value) && !(value==="packaged drinks" && categoryHasItems("drinks"))).map(([label,value])=>[value,[label,value]])).values());
   const selectedCategory = pickedCategory === "all" || visibleCategoryNames.some(([, value]) => value === pickedCategory)
       ? pickedCategory
@@ -109,7 +111,7 @@ function EssentialsPage() {
 
   const filteredProducts = products.filter((item) => {
     const haystack = [item.name, item.barcode, item.category?.name].filter(Boolean).join(" ").toLowerCase();
-    const itemCategory = (item.category?.name || "").toLowerCase();
+    const itemCategory = (item.category?.name || "").trim().toLowerCase();
     const categoryMatches = selectedCategory === "all"
         || itemCategory === selectedCategory
         || (selectedCategory === "drinks" && itemCategory === "packaged drinks");
