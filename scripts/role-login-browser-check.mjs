@@ -39,6 +39,20 @@ try {
       await page.screenshot({path:out+"/"+width+"x"+height+"-account-selection.png",fullPage:true,animations:"disabled",caret:"hide"});
 
       const preview=page.locator(".bb-bites-preview");
+      const editorial=await page.evaluate(()=>{
+        const panel=document.querySelector(".bb-bites--login").getBoundingClientRect();
+        const business=document.querySelector(".bb-access-business").getBoundingClientRect();
+        const image=document.querySelector(".bb-bites--login .bb-bites-photo").getBoundingClientRect();
+        const button=document.querySelector(".bb-discovery-reveal").getBoundingClientRect();
+        const prev=document.querySelector('[aria-label="Previous food story"]').getBoundingClientRect();
+        const next=document.querySelector('[aria-label="Next food story"]').getBoundingClientRect();
+        return {gap:panel.top-business.bottom,imageHeight:image.height,targets:[button,prev,next].every(r=>r.height>=44&&r.width>=44),buttonVisible:button.bottom<=innerHeight+1};
+      });
+      assert(editorial.targets&&editorial.imageHeight>=100,"Discovery must keep image and accessible controls");
+      if(width<900)assert(editorial.gap>=0&&editorial.gap<=24,"Avoid wasted space before food discovery");
+      if(width>=360&&width<900)assert(editorial.buttonVisible,"First story reveal should fit in the initial viewport");
+      assert.equal(await page.locator(".bb-bites--login .bb-bites-count").count(),1,"Do not duplicate the story count");
+      assert.equal(await page.locator(".bb-bites-story-track span[data-current=true]").count(),1);
       const initial=await preview.getAttribute("data-story-id");
       await page.getByRole("heading",{name:"Choose account type",exact:true}).waitFor({state:"attached"});
       await page.getByRole("heading",{name:"Bro Bites",exact:true}).waitFor();

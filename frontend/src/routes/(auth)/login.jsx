@@ -178,7 +178,7 @@ export const Route = createFileRoute("/(auth)/login")({
               <span><strong>Bro &amp; Bro</strong><small>Food court</small></span>
             </header>
             <section className="bb-access-actions" aria-label="Choose account type">
-              <h1 className="sr-only">Choose account type</h1>
+              <div className="bb-access-welcome-copy"><p>YOUR FOOD COURT</p><h1 className="bb-access-welcome-title">Choose account type</h1></div>
               <button type="button" onClick={() => choosePortal("customer")} className="bb-access-customer">
                 <span className="bb-welcome-customer-icon"><UtensilsCrossed size={24} strokeWidth={1.8} aria-hidden="true" className="bb-access-primary-icon"/></span>
                 <span className="bb-access-customer-copy"><strong>Customer Login</strong><small>Explore menus and order</small></span>

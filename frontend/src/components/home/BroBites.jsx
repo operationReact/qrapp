@@ -80,7 +80,7 @@ export default function BroBites({ variant="login" }) {
   return <section ref={root} className={"bb-bites bb-bites--"+variant} aria-label="Bro Bites food discovery"
     onPointerEnter={e=>{if(e.pointerType==="mouse")setHover(true);}} onPointerLeave={()=>setHover(false)}
     onFocusCapture={()=>setFocused(true)} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocused(false);}}>
-    {variant === "login" && <header className="bb-did-you-know-heading"><div><h2>Bro Bites</h2><p>A little food for thought.</p></div><span className="bb-discovery-count">{String(index+1).padStart(2,"0")} / {String(order.length).padStart(2,"0")}</span></header>}
+    {variant === "login" && <header className="bb-did-you-know-heading"><div className="bb-dyk-icon"><BookOpen size={20} strokeWidth={1.7} aria-hidden="true"/></div><div><h2>Bro Bites</h2><p>Discover India's food stories.</p></div><span className="bb-discovery-edition">FOOD<br/>CULTURE</span></header>}
     <div className="bb-bites-scene" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchCancel={()=>{touch.current=null;setTouching(false);}}>
       <article className="bb-bites-preview" aria-live="off" data-story-id={story.id} data-reading-ms={duration}>
         {variant === "login" ? (
@@ -108,7 +108,7 @@ export default function BroBites({ variant="login" }) {
         {variant!=="login" && <><button type="button" aria-label={playing?"Pause food stories":"Play food stories"} onClick={()=>setPlaying(v=>!v)}>{playing?<Pause size={17}/>:<Play size={17}/>}</button>
         <div className="bb-bites-progress" aria-hidden="true"><span key={story.id+":"+rotating} className={rotating?"is-running":""} style={{"--bb-reading-time":duration+"ms"}}/></div></>}
         <button type="button" aria-label="Previous food story" onClick={()=>move(-1)}><ChevronLeft size={20}/></button>
-        <span className="bb-bites-count" aria-live="polite">{String(index+1).padStart(2,"0")} / {String(order.length).padStart(2,"0")}</span>
+        <div className="bb-bites-position"><span className="bb-bites-count" aria-live="polite">{String(index+1).padStart(2,"0")} / {String(order.length).padStart(2,"0")}</span>{variant==="login"&&<div className="bb-bites-story-track" aria-hidden="true">{order.map((entry,i)=><span key={entry.id} data-current={i===index} />)}</div>}</div>
         <button type="button" aria-label="Next food story" onClick={()=>move(1)}><ChevronRight size={20}/></button>
       </div>
     </div>
