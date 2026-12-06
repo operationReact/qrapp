@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { configureAppIcon } from "./configure-ios-icon.mjs";
 
 const plistPath = path.resolve("ios/App/App/Info.plist");
 
@@ -33,3 +34,5 @@ for (const [key, value] of entries) {
 
 fs.writeFileSync(plistPath, plist);
 console.log("[ios] Applied App Store privacy purpose strings to Info.plist");
+
+configureAppIcon();

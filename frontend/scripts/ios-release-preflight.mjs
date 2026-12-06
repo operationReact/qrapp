@@ -79,6 +79,9 @@ for (const asset of [
   "public/pwa-512.png",
   "public/pwa-maskable-512.png",
   "public/bro-logo.png",
+  "public/brand/main.png",
+  "scripts/configure-ios-icon.mjs",
+  "scripts/render-ios-icon.swift",
   "public/manifest.webmanifest",
 ]) {
   requireFile(asset);
