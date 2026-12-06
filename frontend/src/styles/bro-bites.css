@@ -558,3 +558,20 @@
 
 /* A paused scene must still display the completed artwork, even during first load. */
 .bb-immersive-hero[data-motion-paused="true"] .bb-immersive-composition[data-ready="true"] {animation:none!important;opacity:1;transform:none;}
+
+/* Keep decorative food scenes and editorial navigation free of player controls.
+   Motion preferences remain discoverable through a plain disclosure below the content. */
+.bb-motion-settings { color:#71665c; font-size:11px; min-width:0; }
+.bb-motion-settings summary { min-height:44px; display:flex; align-items:center; gap:5px; cursor:pointer; list-style:none; }
+.bb-motion-settings summary::-webkit-details-marker {display:none;}
+.bb-motion-settings summary::before { content:""; width:5px; height:5px; border-right:1px solid currentColor; border-bottom:1px solid currentColor; transform:rotate(-45deg); margin-right:2px; }
+.bb-motion-settings[open] summary::before {transform:rotate(45deg);}
+.bb-motion-settings summary:focus-visible,.bb-motion-options input:focus-visible {outline:2px solid #b91529;outline-offset:3px;}
+.bb-motion-options {display:grid;gap:3px;padding:0 8px 10px;color:#55473d;}
+.bb-motion-options label {display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-size:13px;}
+.bb-motion-options input {width:17px;height:17px;accent-color:#c71731;flex:none;}
+.bb-motion-options small {font-size:11px;line-height:1.45;}
+.bb-bites-meta .bb-motion-settings[open] {flex-basis:100%;}
+.bb-signin-motion {align-self:center;width:fit-content;max-width:100%;margin:0 auto;}
+.bb-signin-motion[open] {width:min(100%,260px);}
+.bb-signin-motion summary {justify-content:center;}

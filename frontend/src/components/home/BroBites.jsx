@@ -34,7 +34,7 @@ function StoryCopy({story,measure=false}){return <div className={"bb-bites-previ
   <h2 className="bb-bites-display">{story.title}</h2>
   <p className="bb-bites-inline-fact">{story.fact}</p>
 </div>;}
-export default function BroBites({ variant="login" }) {
+export default function BroBites({ variant="login", foodMotionPaused=false, onFoodMotionChange }) {
   const [order]=useState(()=>storyOrder(BRO_BITES,readHistory()));
   const [index,setIndex]=useState(0);
   const [playing,setPlaying]=useState(()=>!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -115,7 +115,14 @@ export default function BroBites({ variant="login" }) {
         <button type="button" aria-label="Next food story" onClick={()=>move(1)}><ChevronRight size={20}/></button>
       </div>
     </div>
-    <div className="bb-bites-meta">{variant === "login" ? <button className="bb-dyk-play" type="button" aria-label={playing?"Pause food stories":"Play food stories"} onClick={()=>setPlaying(v=>!v)}>{playing?<Pause size={13} aria-hidden="true"/>:<Play size={13} aria-hidden="true"/>}<span>{playing?"Pause stories":"Play stories"}</span></button> : <span>India, one bite at a time</span>}<details className="bb-bites-credits" open={credits} onToggle={e=>setCredits(e.currentTarget.open)}>
+    <div className="bb-bites-meta">{variant === "login" ? <details className="bb-motion-settings">
+      <summary>Motion settings</summary>
+      <div className="bb-motion-options">
+        {onFoodMotionChange && <label><input type="checkbox" checked={!foodMotionPaused} onChange={e=>onFoodMotionChange(!e.target.checked)} /> Food animations</label>}
+        <label><input type="checkbox" checked={playing} onChange={e=>setPlaying(e.target.checked)} /> Automatic stories</label>
+        <small>Device reduced-motion preferences take priority for food animations.</small>
+      </div>
+    </details> : <span>India, one bite at a time</span>}<details className="bb-bites-credits" open={credits} onToggle={e=>setCredits(e.currentTarget.open)}>
       <summary><Info size={13} aria-hidden="true"/> Sources & credits</summary>
       <div className="bb-bites-credits-body">
         {variant==="login" && artworkLoadedFor===story.id ? <span>Artwork: AI-generated editorial illustration for Bro &amp; Bro; illustrative, not documentary.</span> : <span>Photo: <a href={story.photoPage} target="_blank" rel="noreferrer">{story.photoAuthor}</a> · <a href={story.licenseUrl} target="_blank" rel="noreferrer">{story.license}</a> · cropped display.</span>}
