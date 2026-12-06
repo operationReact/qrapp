@@ -23,6 +23,7 @@ try {
       await page.goto((process.env.TEST_ORIGIN || "http://127.0.0.1:4173") + "/login");
       await page.locator(".bb-access-premium").waitFor();
       await page.locator(".bb-bites-preview img").evaluate(img => img.decode());
+      await page.locator(".bb-immersive-composition[data-ready=true]").waitFor({state:"attached"});
       await page.evaluate(() => document.fonts.ready);
       const chooser = await page.evaluate(() => {
         const get = s => document.querySelector(s);
@@ -45,8 +46,12 @@ try {
       await preview.getByRole("heading",{level:3}).waitFor();
       assert.ok((await preview.locator(".bb-bites-inline-fact").innerText()).length>60);
       assert.equal(await page.getByRole("button",{name:"Reveal the answer",exact:true}).count(),0);
-      await page.locator(".bb-immersive-bowl img").evaluate(img=>img.decode());
-      assert.equal(await page.locator(".bb-immersive-garnish").count(),4);
+      await page.locator(".bb-immersive-composition[data-ready=true]").waitFor({state:"attached"});
+      await page.locator(".bb-immersive-composition").evaluate(img=>img.decode());
+      assert.equal(await page.locator(".bb-immersive-composition").evaluate(img=>img.naturalWidth),941);
+      assert.equal(await page.locator(".bb-immersive-garnish").count(),1);
+      assert.equal(await page.locator(".bb-bites--login .bb-bites-nav button").count(),2);
+      assert.equal(await page.locator(".bb-discovery-count").count(),1);
       assert.equal(await page.locator(".bb-immersive-garnish").first().evaluate(el=>getComputedStyle(el).animationName),"none");
       assert.equal(await page.getByRole("dialog").count(),0);
       assert.equal(await page.getByRole("button",{name:"Play food stories"}).count(),1);

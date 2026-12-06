@@ -63,12 +63,23 @@ test("login story counter is shown once and navigation remains accessible",()=>{
 });
 
 test("approved hero and all thirteen editorial illustrations are present as WebP files",()=>{
- const names=["hero","harappa","samosa","pepper","chilli","haleem","flavour","puri","cashew","sugar","assamtea","darjeeling","pineapple","mulligatawny"];
+ const names=["hero","hero-v3","harappa","samosa","pepper","chilli","haleem","flavour","puri","cashew","sugar","assamtea","darjeeling","pineapple","mulligatawny"];
  for(const name of names){
   const bytes=readFileSync(new URL("../../public/premium-artwork/"+name+".webp",import.meta.url));
   assert.ok(bytes.length>10000,"Artwork must be substantive: "+name);
   assert.equal(bytes.toString("ascii",0,4),"RIFF");
   assert.equal(bytes.toString("ascii",8,12),"WEBP");
  }
- assert.match(view,/src="\/premium-artwork\/hero.webp"/);
+ assert.match(view,/src="\/premium-artwork\/hero-v3.webp"/);
+});
+
+test("approved v3 uses a clean multi-dish image, one floating garnish and unobtrusive Discovery controls",()=>{
+ const discovery=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
+ const styling=readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8");
+ assert.match(view,/src="\/premium-artwork\/hero-v3.webp"/);
+ assert.match(view,/className="bb-immersive-garnish bb-immersive-mint"/);
+ assert.doesNotMatch(view,/\["mint","onion","anise","tomato"\]/);
+ assert.match(styling,/aspect-ratio:941\/398/);
+ assert.match(discovery,/className="bb-dyk-play"/);
+ assert.match(discovery,/variant!=="login" && <><button type="button"/);
 });
