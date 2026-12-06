@@ -139,7 +139,14 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+      - name: Use preinstalled Android SDK
+        run: |
+          set -euo pipefail
+          test -d "$ANDROID_HOME"
+          command -v sdkmanager || test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+      - name: Install Android SDK platform
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
       - name: Build Android TWA QA APK
         working-directory: android
         env:
@@ -186,7 +193,14 @@ jobs:
         with:
           python-version: '3.12'
       - uses: gradle/actions/setup-gradle@v4
-      - run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+      - name: Use preinstalled Android SDK
+        run: |
+          set -euo pipefail
+          test -d "$ANDROID_HOME"
+          command -v sdkmanager || test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+      - name: Install Android SDK platform
+        run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
       - name: Install Google Play API authentication
         run: python -m pip install 'google-auth[requests]==2.40.3' 'requests==2.32.5'
       - name: Check existing Play releases and choose version code
@@ -296,8 +310,8 @@ jobs:
           retention-days: 14
 
   testflight:
-    needs: [source, ios, android]
-    if: (github.event_name == 'workflow_dispatch' && inputs.upload_ios) || (github.event_name == 'workflow_run' && vars.IOS_AUTO_UPLOAD == 'true')
+    needs: [source, ios]
+    if: (github.event_name == 'workflow_dispatch' && inputs.upload_ios) || (github.event_name == 'workflow_run' && vars.IOS_AUTO_UPLOAD != 'false')
     runs-on: macos-latest
     environment: ios-release
     steps:
@@ -358,5 +372,5 @@ jobs:
             echo "- App Store Connect upload: $UPLOAD"
             echo "- Google Play production submission: $PLAY"
             echo "- Google review and managed publishing may delay public availability; iOS public release remains manual."
-            if [ "$UPLOAD" = skipped ]; then echo "- Signed upload disabled; set up ios-release and opt in."; fi
+            if [ "$UPLOAD" = skipped ]; then echo "- iOS upload skipped: inspect source/build results or IOS_AUTO_UPLOAD setting."; fi
           } >> "$GITHUB_STEP_SUMMARY"
