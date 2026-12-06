@@ -18,6 +18,8 @@ import LocationLandingPage from "@/components/home/LocationLandingPage";
 import SocialLocationDialog from "@/components/home/SocialLocationDialog";
 import React from "react";
 import "@/styles/customer-storefront.css";
+import "@/styles/storefront-experience.css";
+import { mealPeriod, prioritizeForPeriod } from "@/lib/storefrontExperience";
 import { BowlFoodIcon, CaretRightIcon } from "@phosphor-icons/react";
 import {
   Empty,
@@ -43,6 +45,14 @@ export const Route = createFileRoute("/")({
 
 function MenuPage() {
   const [searchQuery, setSearchQuery] = useState("");
+  const [period, setPeriod] = useState(()=>mealPeriod());
+  const homeRef = useRef(null);
+  useEffect(()=>{
+    const refresh=()=>setPeriod(previous=>{const next=mealPeriod();return previous.key===next.key?previous:next;});
+    const timer=window.setInterval(refresh,60000);
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",refresh);};
+  },[]);
   const { hash } = useLocation();
   const router = useRouter();
   const navigate = useNavigate();
@@ -104,6 +114,25 @@ function MenuPage() {
   } = useQuery(menuOptions({ ...opts, locationId: activeLocationId }));
 
   const { data: categoriesData } = useQuery(categoriesOptions(activeLocationId));
+
+  useEffect(()=>{
+    const root=homeRef.current;
+    if(!root || !window.IntersectionObserver || window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    const observer=new IntersectionObserver(entries=>{
+      for(const entry of entries)if(entry.isIntersecting){entry.target.classList.add("bb-live-revealed");observer.unobserve(entry.target);}
+    },{threshold:.12});
+    root.querySelectorAll(".customer-menu-slide,.bb-store-community,.bb-store-snacks").forEach(el=>{
+      if(!el.classList.contains("bb-live-revealed"))observer.observe(el);
+    });
+    return ()=>observer.disconnect();
+  },[activeLocationId,menu,vegFilter,searchQuery]);
+  useEffect(()=>{
+    const menuEl=homeRef.current?.querySelector(".bb-store-menu");
+    if(!menuEl || window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    menuEl.classList.remove("bb-live-filter-change");
+    const frame=requestAnimationFrame(()=>menuEl.classList.add("bb-live-filter-change"));
+    return ()=>cancelAnimationFrame(frame);
+  },[vegFilter,searchQuery]);
 
   useEffect(() => {
     if (!hash || loading) return;
@@ -179,7 +208,7 @@ function MenuPage() {
     ![false, "false", 0, "0"].includes(item.available) &&
     item.stockStatus !== "OUT_OF_STOCK" && item.tag?.name !== "PreOrderOnly");
   const isSnack = item => /snack|sandwich|beverage|drink|juice|coffee|tea|biscuit|bakery|cake/i.test(getCategoryName(item));
-  const discoveryPool = [...availableForDiscovery.filter(item=>!isSnack(item)), ...availableForDiscovery.filter(isSnack)];
+  const discoveryPool = prioritizeForPeriod([...availableForDiscovery.filter(item=>!isSnack(item)), ...availableForDiscovery.filter(isSnack)],period);
   const snackItems = availableForDiscovery.filter(isSnack).slice(0,3);
   const featuredItems = [];
   const featuredIds = new Set();
@@ -201,7 +230,7 @@ function MenuPage() {
   }
 
   return (
-    <div className="page-shell customer-home-compact bb-storefront">
+    <div ref={homeRef} className="page-shell customer-home-compact bb-storefront" data-meal-period={period.key}>
       <CustomerStorefrontHeader search={searchQuery} onSearch={setSearchQuery} vegFilter={vegFilter} onVegFilterChange={handleSegmentedFilterChange} categories={categoriesWithItems} activeCategory={category}/>
       <MobileMenu storefront />
       <SocialLocationDialog onSelect={handleLocationSelect}/>
@@ -234,6 +263,7 @@ function MenuPage() {
           <CategoryTabs categories={categoriesWithItems} active={category} />
         </section>
         {!searchQuery.trim() && featuredItems.length > 0 && <section className="bb-store-featured" aria-labelledby="bb-featured-heading">
+          <div className="bb-live-intro" aria-label="Meal-time discovery"><div className="bb-live-intro-copy"><small>{period.subtitle}</small><strong>{period.title}</strong><p>Selected from your food court menu</p></div><span className="bb-live-intro-icon"><BowlFoodIcon size={24} weight="duotone"/></span></div>
           <div className="bb-store-section-heading">
             <h2 id="bb-featured-heading">Explore today's menu</h2>
             <Link to="/" hash="All" className="bb-store-view-all">View All <CaretRightIcon size={14} weight="bold"/></Link>
@@ -268,9 +298,7 @@ function MenuPage() {
           </div>
 
           {loading && (
-            <p className="rounded-2xl bg-white px-4 py-5 text-sm text-gray-500 shadow-sm">
-              Loading menu...
-            </p>
+            <div role="status" aria-label="Loading menu"><div className="bb-live-skeletons" aria-hidden="true">{[0,1,2].map(i=><div key={i} className="bb-live-skeleton"><span/><span/><span/></div>)}</div></div>
           )}
 
           {!loading && filtered.length === 0 && (
