@@ -576,26 +576,45 @@
 .bb-signin-motion[open] {width:min(100%,260px);}
 .bb-signin-motion summary {justify-content:center;}
 
-/* Visible, softly lit steam over the bright ivory hero. Three overlapping,
-   tapered wisps rise from the rice; a warm low-opacity shadow adds contrast. */
-.bb-immersive-layers:has(.bb-immersive-composition[data-ready="true"]) .bb-immersive-steam {
- left:33%;top:-21%;width:35%;height:54%;overflow:visible;z-index:2;
+
+/* Steam is a continuous train of soft, independent vapour parcels, not
+   a rigid ribbon. Each parcel moves upwards and expands for its whole life.
+   The only position reset occurs at zero opacity. */
+.bb-immersive-layers:has(.bb-immersive-composition[data-ready="true"]) .bb-immersive-steam.bb-vapour {
+ left:35%;top:-20%;width:30%;height:54%;overflow:visible;z-index:2;
 }
-.bb-immersive-steam path,
-.bb-immersive-steam path:nth-child(2),
-.bb-immersive-steam path:nth-child(3) {
- stroke:url(#bb-food-steam-tone);stroke-width:10;stroke-linecap:round;
- filter:drop-shadow(0 0 1.6px #77533e75) blur(1.3px);
- animation:bb-visible-steam 5.4s ease-in-out infinite;
- transform-origin:center bottom;
+.bb-immersive-steam.bb-vapour,.bb-live-steam.bb-vapour {pointer-events:none;overflow:visible;}
+:is(.bb-immersive-steam,.bb-live-steam).bb-vapour > .bb-vapour-wisp {
+ --source:42%;--drift:6px;--life:5.8s;--phase:-.2s;--tilt:7deg;
+ position:absolute;left:var(--source);bottom:-5%;width:24%;height:60%;
+ border-radius:44% 56% 49% 51% / 58% 43% 57% 42%;
+ background:
+  radial-gradient(ellipse at 48% 69%,#fffdf8b8 0%,#fffdf875 26%,#fffaf030 48%,transparent 72%),
+  radial-gradient(ellipse at 57% 37%,#fffdf5aa 0%,#ffffff60 27%,#fffaf025 49%,transparent 74%),
+  radial-gradient(ellipse at 34% 49%,#ffffff80 0%,#fffdf333 34%,transparent 69%);
+ mask-image:linear-gradient(to top,transparent 0%,#000 22%,#000 67%,transparent 100%);
+ filter:drop-shadow(0 0 1px #8d68553d) blur(1.05px);
+ transform-origin:50% 50%;opacity:0;
+ animation:bb-vapour-rise var(--life) linear var(--phase) infinite;
+ will-change:transform,opacity;
 }
-.bb-immersive-steam path:nth-child(2){animation-delay:-1.8s;stroke-width:12;}
-.bb-immersive-steam path:nth-child(3){animation-delay:-3.6s;stroke-width:8;}
-@keyframes bb-visible-steam {
- 0%,100% {opacity:.2;transform:translate(0,7px) scale(.82,.92);}
- 27% {opacity:.93;transform:translate(-2px,0) scale(.95,1);}
- 57% {opacity:.86;transform:translate(3px,-8px) scale(1.12,1.14);}
- 82% {opacity:.4;transform:translate(7px,-15px) scale(1.3,1.26);}
+:is(.bb-immersive-steam,.bb-live-steam).bb-vapour > .bb-vapour-wisp:nth-child(2) {--source:29%;--drift:-7px;--life:6.7s;--phase:-2.7s;--tilt:-8deg;width:21%;}
+:is(.bb-immersive-steam,.bb-live-steam).bb-vapour > .bb-vapour-wisp:nth-child(3) {--source:52%;--drift:9px;--life:5.1s;--phase:-3.5s;--tilt:8deg;width:20%;}
+:is(.bb-immersive-steam,.bb-live-steam).bb-vapour > .bb-vapour-wisp:nth-child(4) {--source:37%;--drift:-4px;--life:6.2s;--phase:-4.9s;--tilt:-5deg;width:26%;}
+:is(.bb-immersive-steam,.bb-live-steam).bb-vapour > .bb-vapour-wisp:nth-child(5) {--source:47%;--drift:5px;--life:5.6s;--phase:-1.8s;--tilt:4deg;width:21%;}
+:is(.bb-immersive-steam,.bb-live-steam).bb-vapour > .bb-vapour-wisp:nth-child(6) {--source:24%;--drift:-8px;--life:6.4s;--phase:-5.6s;--tilt:-7deg;width:19%;}
+@keyframes bb-vapour-rise {
+ 0%   {opacity:0;transform:translate3d(0,20%,0) scale(.48,.64) rotate(0deg);}
+ 12%  {opacity:.46;transform:translate3d(calc(var(--drift)*.05),0%,0) scale(.59,.72) rotate(0deg);}
+ 28%  {opacity:.88;transform:translate3d(calc(var(--drift)*.16),-26%,0) scale(.75,.86) rotate(calc(var(--tilt)*.2));}
+ 48%  {opacity:.74;transform:translate3d(calc(var(--drift)*.37),-58%,0) scale(.94,1) rotate(calc(var(--tilt)*.5));}
+ 70%  {opacity:.37;transform:translate3d(calc(var(--drift)*.66),-92%,0) scale(1.15,1.14) rotate(calc(var(--tilt)*.8));}
+ 88%  {opacity:.09;transform:translate3d(calc(var(--drift)*.87),-119%,0) scale(1.35,1.28) rotate(var(--tilt));}
+ 100% {opacity:0;transform:translate3d(var(--drift),-138%,0) scale(1.48,1.36) rotate(var(--tilt));}
 }
-.bb-immersive-hero[data-motion-paused="true"] .bb-immersive-steam path {animation:none!important;opacity:.72;transform:none;}
-@media(prefers-reduced-motion:reduce){.bb-immersive-steam path{animation:none!important;opacity:.72;transform:none;}}
+/* Decorative vapour stops entirely when motion is disabled; no frozen white ribbons. */
+.bb-immersive-hero[data-motion-paused="true"] .bb-vapour > .bb-vapour-wisp,
+.bb-live-food[data-motion-paused="true"] .bb-vapour > .bb-vapour-wisp {animation:none!important;opacity:0;}
+@media(prefers-reduced-motion:reduce){
+ .bb-vapour > .bb-vapour-wisp {animation:none!important;opacity:0!important;}
+}

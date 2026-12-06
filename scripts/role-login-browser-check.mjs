@@ -4,6 +4,36 @@ import assert from "node:assert/strict";
 const out = process.env.SCREENSHOT_DIR;
 assert(out, "SCREENSHOT_DIR required");
 await mkdir(out, { recursive: true });
+async function checkVapour(page, selector) {
+ const wisps=page.locator(selector+" .bb-vapour-wisp");
+ assert.equal(await wisps.count(),6,"Six independent vapour parcels");
+ const results=await wisps.evaluateAll(async elements=>Promise.all(elements.map(async el=>{
+  const animation=el.getAnimations().find(a=>a.animationName==="bb-vapour-rise");
+  if(!animation)throw Error("Missing vapour animation");
+  const timing=animation.effect.getTiming();
+  const duration=Number(timing.duration),delay=Number(timing.delay);
+  animation.pause();await animation.ready;
+  const samples=[];
+  for(const phase of [0,.12,.28,.48,.70,.88,.9999]){
+   animation.currentTime=delay+duration*(1+phase);
+   const style=getComputedStyle(el);
+   const m=new DOMMatrix(style.transform);
+   samples.push({y:m.f,opacity:Number(style.opacity),scale:Math.hypot(m.a,m.b)});
+  }
+  animation.play();
+  return {duration,delay,samples,infinite:timing.iterations===Infinity};
+ })));
+ assert.equal(new Set(results.map(r=>r.duration)).size,6,"Use distinct plume lifetimes");
+ for(const r of results){
+  assert(r.infinite);
+  assert(r.samples[0].opacity<.01&&r.samples.at(-1).opacity<.01,"Reset must be invisible");
+  assert(Math.max(...r.samples.map(s=>s.opacity))>.75,"Vapour should remain visible");
+  for(let i=1;i<r.samples.length;i++){
+   assert(r.samples[i].y<r.samples[i-1].y,"No downward motion: "+JSON.stringify(r.samples));
+   assert(r.samples[i].scale>=r.samples[i-1].scale-.01,"Vapour cannot collapse");
+  }
+ }
+}
 const browser = await chromium.launch({ headless: true });
 try {
   for (const [width,height] of [[320,568],[360,800],[390,844],[412,915],[768,1024],[1440,900]]) {
@@ -50,6 +80,13 @@ try {
       await page.locator(".bb-immersive-composition").evaluate(img=>img.decode());
       assert.equal(await page.locator(".bb-immersive-composition").evaluate(img=>img.naturalWidth),941);
       assert.equal(await page.locator(".bb-immersive-garnish").count(),1);
+      assert.equal(await page.locator(".bb-immersive-steam .bb-vapour-wisp").count(),6);
+      assert.equal(await page.locator(".bb-immersive-steam .bb-vapour-wisp").first().evaluate(el=>getComputedStyle(el).animationName),"none");
+      if(width===390){
+        await page.emulateMedia({reducedMotion:"no-preference"});
+        await checkVapour(page,".bb-immersive-steam");
+        await page.emulateMedia({reducedMotion:"reduce"});
+      }
       assert.equal(await page.locator(".bb-bites--login .bb-bites-nav button").count(),2);
       assert.equal(await page.locator(".bb-discovery-count").count(),1);
       assert.equal(await page.locator(".bb-immersive-garnish").first().evaluate(el=>getComputedStyle(el).animationName),"none");
@@ -139,8 +176,7 @@ try {
             for(const item of motion) assert(item.infinite&&item.xRange>=14&&item.yRange>=14&&item.loopGap<.1,"Every garnish needs visible seamless travel: "+JSON.stringify(item));
             assert.equal(new Set(motion.map(item=>item.name)).size,4,"Ingredients must use distinct trajectories");
             assert.equal(await page.locator(".bb-live-bowl-window").evaluate(el=>getComputedStyle(el).animationName),"none","The bowl should stay grounded while ingredients move");
-            assert.equal(await page.locator(".bb-live-steam span").count(),3);
-            assert.equal(await page.locator(".bb-live-steam span").first().evaluate(el=>getComputedStyle(el).animationIterationCount),"infinite");
+            await checkVapour(page,".bb-live-steam");
             assert.equal(await page.locator(".bb-live-pause").count(),0);
             await page.getByText("Motion settings",{exact:true}).click();
             await page.getByRole("checkbox",{name:"Food animations"}).uncheck();

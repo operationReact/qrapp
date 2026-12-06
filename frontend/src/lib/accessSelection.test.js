@@ -84,13 +84,18 @@ test("approved v3 uses a clean multi-dish image, one floating garnish and unobtr
  assert.match(discovery,/variant!=="login" && <><button type="button"/);
 });
 
-test("steam remains visible on light backgrounds and retains reduced-motion support",()=>{
+
+test("both food heroes share one-way vapour and invisible loop resets",()=>{
  const discoveryCss=readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8");
- assert.match(view,/id="bb-food-steam-tone"/);
- assert.match(discoveryCss,/stroke:url\(#bb-food-steam-tone\)/);
- assert.match(discoveryCss,/animation:bb-visible-steam 5\.4s ease-in-out infinite/);
- assert.match(discoveryCss,/drop-shadow\(0 0 1\.6px/);
- assert.match(discoveryCss,/prefers-reduced-motion:reduce\)\{\.bb-immersive-steam path\{animation:none!important;opacity:\.72/);
- assert.match(css,/@keyframes bb-live-visible-rise/);
+ assert.match(view,/className="bb-immersive-steam bb-vapour"/);
+ assert.match(route,/className="bb-live-steam bb-vapour"/);
+ assert.equal((route.match(/Array\.from\(\{length:6\}/g)||[]).length,2);
+ const frames=[...discoveryCss.match(/@keyframes bb-vapour-rise\s*\{([\s\S]*?)\n\}/)[1].matchAll(/(\d+)%\s*\{opacity:([\d.]+);transform:translate3d\([^,]+,(-?\d+)%/g)].map(m=>({phase:Number(m[1]),opacity:Number(m[2]),y:Number(m[3])}));
+ assert.equal(frames.length,7);
+ assert.equal(frames[0].opacity,0);
+ assert.equal(frames.at(-1).opacity,0);
+ for(let i=1;i<frames.length;i++)assert.ok(frames[i].y<frames[i-1].y,"Steam must never travel back toward the food");
+ assert.match(discoveryCss,/animation:bb-vapour-rise var\(--life\) linear var\(--phase\) infinite/);
+ assert.match(discoveryCss,/prefers-reduced-motion:reduce\)\{\s*\.bb-vapour > \.bb-vapour-wisp \{animation:none!important;opacity:0!important/);
  assert.doesNotMatch(route,/className="bb-(?:immersive|live)-pause"/);
 });
