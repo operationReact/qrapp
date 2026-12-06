@@ -55,3 +55,9 @@ test("login discovery renders only the current story with natural-height, full-w
 });
 
 test("immersive scene has independent motion layers and reduced motion",()=>{assert.match(view,/bb-immersive-hero/);assert.match(view,/bb-immersive-bowl/);assert.match(view,/bb-immersive-steam/);assert.match(view,/Pause hero animation/);assert.match(readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8"),/prefers-reduced-motion:reduce/);});
+
+test("login story counter is shown once and navigation remains accessible",()=>{
+ const discovery=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
+ assert.match(discovery,/className="bb-discovery-count" aria-live="polite"/);
+ assert.match(discovery,/variant!=="login" && <span className="bb-bites-count"/);
+});
