@@ -1,15 +1,15 @@
 {
-  "reviewedCommit": "31ef77c641d23d068a0e11d38f4ea6a798a40b88",
-  "reviewedRun": 47609207937,
-  "artifact": 15969974422,
-  "base": "d8e4d3f13b31b35006dee761a1c0d60a0104d6af",
-  "frontendTree": "d2c9673819c9fb75572b24e0e23f8d7e320a081c",
+  "reviewedCommit": "3c7422f047fb6404888ed44227619c8a28bf7163",
+  "reviewedRun": 47610985006,
+  "artifact": 15971756010,
+  "base": "fcad96558508257d4e5d677041ee9c47adb83e93",
+  "frontendTree": "4fd9cd316ab82790bce2f0d649c5c7d3e76c652e",
   "scriptBlob": "f54d092b109b362bb49f48b1be67793e86e53d66",
-  "reason": "Inspected six viewport login screenshots in artifact 15969974422. Larger bowl and two-line welcome copy remain separated, form and create account visible with scrolling on smallest viewport. All 36 unrelated auth screenshots unchanged above threshold. Follow-up commit 7ea972c changes role-login test only, identical frontend tree and auth visual script; exact-head browser verification passed. Visual fixture uses mocked Google and does not enable Apple; no live OAuth or subjective motion claim.",
+  "reason": "Reviewed actual rendered login screenshots across six viewport sizes in artifact 15971756010 and measured all 48 dimensions. Welcome back is single line at 360,390,412 and tablet; wraps at 320 without overlapping artwork. Compact hero and large bowl retained, inputs clear; 36 unrelated screenshots unchanged above threshold. Exact-head browser tests passed distinct trajectories, seamless loops, movement range and reduced-motion checks. Static fixture does not establish subjective naturalness or live OAuth.",
   "dimensions": {
     "320x568": [
-      707,
-      707,
+      695,
+      695,
       1226,
       568,
       982,
