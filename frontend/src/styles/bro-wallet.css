@@ -1,0 +1,54 @@
+
+/* Scoped wallet UI. */
+.bb-wallet-page {background:#faf7f2;color:#211b1b;min-height:100dvh;}
+.bb-wallet-main {width:min(calc(100% - 28px),600px);margin-inline:auto;padding:16px 0 calc(24px + env(safe-area-inset-bottom));display:grid;gap:14px;}
+.bb-wallet-heading {display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px;}
+.bb-wallet-heading h1 {font-size:22px;font-weight:750;letter-spacing:-.035em;margin:0;}
+.bb-wallet-back,.bb-wallet-refresh {width:44px;height:44px;display:grid;place-items:center;border:1px solid #e6dfd8;border-radius:14px;background:#fff;color:#4a3836;}
+.bb-wallet-heading-shield {justify-self:center;color:#b71930;}
+.bb-wallet-balance {overflow:hidden;background:radial-gradient(ellipse at 100% 0%,#f55362 0%,transparent 55%),linear-gradient(145deg,#d21a33,#8d0a25);color:white;border:1px solid #ca3c4d;border-radius:19px;box-shadow:inset 0 1px 1px #ffffff45,0 6px 15px #8d0a251b;padding:18px;}
+.bb-wallet-balance-top {display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.bb-wallet-balance-top>div:first-child {min-width:0;}
+.bb-wallet-balance-top p {font-size:13px;color:#fff0ed;margin:0 0 6px;}
+.bb-wallet-balance-top span {font-size:11px;color:#ffe4df;}
+.bb-wallet-amount {display:block;font-size:clamp(27px,8vw,38px);font-variant-numeric:tabular-nums;letter-spacing:-.045em;line-height:1.15;overflow-wrap:anywhere;margin-bottom:5px;}
+.bb-wallet-emblem {width:64px;height:64px;display:grid;place-items:center;flex:none;border-radius:17px;background:linear-gradient(150deg,#ffe4a8,#d9a65d);color:#842f29;box-shadow:inset 0 1px 1px #fff9,inset 0 -2px 2px #8a431c30,0 5px 11px #65051d3d;transform:rotate(-8deg);}
+.bb-wallet-summary {margin:16px 0 0;padding:13px 0 0;border-top:1px solid #ffffff3b;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+.bb-wallet-summary>div+div {padding-left:9px;border-left:1px solid #ffffff30;}
+.bb-wallet-summary dt {font-size:11px;color:#ffe4df;}
+.bb-wallet-summary dd {font-size:clamp(13px,3.9vw,17px);font-weight:650;margin:4px 0 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;}
+.bb-wallet-last {font-size:11px;color:#fff0ed;margin:12px 0 0;}
+.bb-wallet-page .bb-wallet-topup,.bb-wallet-history {background:#fff;border:1px solid #e9e1da;border-radius:17px;padding:16px;box-shadow:0 2px 8px #5e3a2910;min-width:0;}
+.bb-wallet-topup-heading h2,.bb-wallet-history-heading h2 {font-size:18px;font-weight:700;letter-spacing:-.025em;line-height:1.2;margin:0;}
+.bb-wallet-topup-heading p,.bb-wallet-history-heading p {font-size:12px;color:#756b64;line-height:1.5;margin:5px 0 0;}
+.bb-wallet-input-wrap {display:flex;align-items:center;gap:8px;padding:0 13px;margin:13px 0 9px;border:1px solid #dfd6d0;border-radius:12px;min-height:49px;background:#fff;}
+.bb-wallet-input-wrap:focus-within {border-color:#bb1830;box-shadow:0 0 0 2px #c7173120;}
+.bb-wallet-input-wrap span {font-size:20px;font-weight:650;color:#8e7168;}
+.bb-wallet-input-wrap input {width:100%;min-width:0;font-size:21px;line-height:1.4;font-weight:650;border:0;background:transparent;outline:none;padding:8px 0;color:inherit;appearance:textfield;}
+.bb-wallet-input-wrap input::-webkit-inner-spin-button,.bb-wallet-input-wrap input::-webkit-outer-spin-button {appearance:none;margin:0;}
+.bb-wallet-quick,.bb-wallet-filters {display:grid;gap:5px;grid-template-columns:repeat(5,minmax(0,1fr));}
+.bb-wallet-quick button,.bb-wallet-filters button {border:1px solid #e6ded7;border-radius:9px;background:#faf8f5;color:#594e49;min-height:44px;font-size:clamp(10px,3.1vw,13px);font-weight:600;padding:3px;white-space:nowrap;cursor:pointer;}
+.bb-wallet-quick button[aria-pressed=true],.bb-wallet-filters button[aria-pressed=true] {border-color:#bc1630;background:#fff0f1;color:#a60d28;}
+.bb-wallet-quick button:disabled {opacity:.45;cursor:not-allowed;}
+.bb-wallet-add-button {display:block;width:100%;margin-top:12px;border:1px solid #cf2039;border-radius:12px;background:linear-gradient(145deg,#ec3046,#bd102d);box-shadow:inset 0 1px 1px #fff4,0 3px 8px #bd102d25;color:white;min-height:46px;padding:9px 12px;font-weight:700;font-size:14px;cursor:pointer;}
+.bb-wallet-add-button:disabled,.bb-wallet-refresh:disabled {opacity:.65;cursor:wait;}
+.bb-wallet-payment-trust {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;font-size:11px;color:#756b64;margin-top:12px;}
+.bb-wallet-payment-trust img {height:13px;width:auto;}
+.bb-wallet-history-heading {display:flex;justify-content:space-between;align-items:center;gap:8px;}
+.bb-wallet-filters {grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px;}
+.bb-wallet-filters button {font-size:12px;}
+.bb-wallet-empty {padding:22px 8px 12px;text-align:center;display:grid;justify-items:center;gap:7px;min-height:120px;color:#312622;}
+.bb-wallet-empty-icon {width:44px;height:44px;border-radius:15px;background:#f8f1ed;color:#a46d63;display:grid;place-items:center;margin-bottom:2px;}
+.bb-wallet-empty strong {font-size:14px;}
+.bb-wallet-empty p {font-size:12px;line-height:1.5;color:#756b64;margin:0;max-width:250px;}
+.bb-wallet-transaction-list {margin-top:12px;}
+.bb-wallet-transaction-list article {overflow-wrap:anywhere;}
+.bb-wallet-error {border:1px solid #f1c9cc;background:#fff3f3;border-radius:12px;padding:12px;font-size:13px;color:#971a2c;}
+.bb-wallet-footer {text-align:center;color:#756b64;font-size:11px;display:grid;gap:3px;}
+.bb-wallet-help {display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px;min-height:44px;}
+.bb-wallet-help a {color:#b71930;font-weight:700;padding:10px 3px;}
+.bb-wallet-footer nav {display:flex;justify-content:center;flex-wrap:wrap;gap:0 12px;}
+.bb-wallet-footer nav a {display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:3px;}
+.bb-wallet-footer summary {cursor:pointer;min-height:44px;align-content:center;}
+.bb-wallet-main button:focus-visible,.bb-wallet-main a:focus-visible,.bb-wallet-footer summary:focus-visible {outline:2px solid #b71930;outline-offset:2px;}
+@media(max-width:350px){.bb-wallet-main{width:calc(100% - 20px);gap:12px}.bb-wallet-page .bb-wallet-topup,.bb-wallet-history,.bb-wallet-balance{padding:12px}.bb-wallet-summary{gap:4px}.bb-wallet-summary>div+div{padding-left:5px}.bb-wallet-quick{gap:3px}.bb-wallet-quick button{font-size:10px;}.bb-wallet-emblem{width:52px;height:52px;}.bb-wallet-emblem svg{width:30px;}}

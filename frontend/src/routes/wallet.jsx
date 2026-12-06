@@ -1,27 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { walletOverviewOptions, walletTransactionsOptions } from "@/query/options/wallet";
 import Navbar from "../components/shared/Navbar";
-import { Activity } from "lucide-react";
-import {
-  Check,
-  Clock,
-  Copy,
-  CreditCardAlt,
-  CurrencyNote,
-  MenuFilter,
-  RefreshCcw,
-  SparklesAlt,
-  WalletAlt,
-} from "@boxicons/react";
-import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-} from "@/components/ui/carousel";
+import { ArrowLeft, Wallet, ShieldCheck, ReceiptText, RefreshCw, Headphones } from "lucide-react";
+import { Check, Copy } from "@boxicons/react";
+import { Button } from "@/components/ui/button";
+import "../styles/bro-wallet.css";
 import AddMoneyForm from "@/components/wallet/AddMoneyForm";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/utils";
@@ -44,7 +30,6 @@ function useToast() {
   };
 }
 
-const QUICK_AMOUNTS = [100, 250, 500, 1000, 2000];
 const FILTERS = [
   { key: "ALL", label: "All" },
   { key: "CREDIT", label: "Credits" },
@@ -93,22 +78,21 @@ export default function WalletPage() {
   const [error, setError] = useState(null);
 
   const { data: overview, isLoading: loadingOverview, error: overviewError } = useQuery(walletOverviewOptions);
-  const { data: transactionPage, isLoading: loadingTx, isFetching: txFetching, error: txError } = useQuery({
+  const { data: transactionPage, isLoading: loadingTx, isFetching: txFetching, error: txError, isPlaceholderData } = useQuery({
     ...walletTransactionsOptions({ page, size: 10 }),
     placeholderData: keepPreviousData,
   });
 
-  const loading = loadingOverview && loadingTx;
   const refreshing = txFetching && page === 0;
   const loadingMore = txFetching && page > 0;
 
   useEffect(() => {
-    if (!transactionPage) return;
+    if (!transactionPage || isPlaceholderData) return;
     const content = Array.isArray(transactionPage?.content) ? transactionPage.content : [];
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTransactions((current) => (page === 0 ? content : [...current, ...content]));
+    setTransactions((current) => page === 0 ? content : [...new Map([...current, ...content].map(tx => [tx.id, tx])).values()]);
     setHasMore(Boolean(transactionPage && !transactionPage.last && content.length > 0));
-  }, [transactionPage, page]);
+  }, [transactionPage, page, isPlaceholderData]);
 
   useEffect(() => {
     const err = overviewError || txError;
@@ -133,14 +117,13 @@ export default function WalletPage() {
 
   const handleRefresh = async () => {
     setPage(0);
-    setTransactions([]);
     setError(null);
     await queryClient.invalidateQueries({ queryKey: ['wallet'] });
     toast.show("Wallet refreshed");
   };
 
   const handleLoadMore = () => {
-    if (!hasMore) return;
+    if (!hasMore || txFetching) return;
     setPage((p) => p + 1);
   };
 
@@ -157,215 +140,51 @@ export default function WalletPage() {
   const pendingAmount = Number(overview?.pendingAmount ?? 0);
 
   return (
-    <div className="page-shell bg-gradient-wallet">
+    <div className="page-shell bb-wallet-page">
       <Navbar />
-
-      <main className="container-premium py-4 sm:py-6">
-        <div className="mx-auto space-y-6">
-          <section className="overflow-hidden rounded-[2rem]">
-            <div className="grid place-items-center gap-6">
-              <h1 className="mt-4 text-3xl font-bold sm:text-4xl">
-                <span className="sr-only">Bro Wallet</span>
-                <img
-                  src="/bro-wallet.svg"
-                  alt="Bro Wallet"
-                  className="h-[31px] mx-auto"
-                />
-              </h1>
-
-              <div className="mt-6 mb-4 flex items-center flex-col gap-4 sm:flex-row rounded-4xl sm:items-start w-full">
-                <img
-                  src="/coin.png"
-                  alt="Coin"
-                  className="mx-auto shrink-0 grow-0 size-[128px]"
-                />
-                <div className="w-full">
-                  <div className="text-sm rounded-full font-semibold text-muted-foreground text-center sm:text-start">
-                    Available Balance
-                  </div>
-                  <div className="mt-2 text-5xl font-bold text-center sm:text-start">
-                    {loading ? "..." : formatCurrencyFromPaise(balance)}
-                  </div>
-                  {overview?.lastTransactionAt && (
-                    <div className="rounded-lg bg-amber-100/70 border border-amber-100 mx-auto sm:mx-0 w-fit text-center text-muted-foreground max-w-75 px-4 py-3 text-sm mt-4">
-                      <Activity className="inline-block size-4 mr-1" /> Last
-                      Activity on{" "}
-                      <span className="mt-1 font-medium">
-                        {new Date(overview.lastTransactionAt).toLocaleString()}
-                      </span>
-                    </div>
-                  )}
-
-                  {!loading && error && (
-                    <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 mt-4 w-fit">
-                      {error}
-                    </div>
-                  )}
-
-                  {!loading && !overview && !error && (
-                    <div className="rounded-lg bg-neutral-100/70 border mx-auto w-fit sm:mx-0 text-center sm:text-start text-muted-foreground max-w-75 px-4 py-3 text-sm mt-4">
-                      <Activity className="inline-block size-4 mr-2" />
-                      Activity Record Not Available
-                    </div>
-                  )}
-                </div>
-              </div>
+      <main className="bb-wallet-main">
+        <header className="bb-wallet-heading">
+          <Link to="/profile" aria-label="Back to account" className="bb-wallet-back"><ArrowLeft size={20} aria-hidden="true"/></Link>
+          <h1>Bro Wallet</h1>
+          <ShieldCheck size={21} className="bb-wallet-heading-shield" aria-hidden="true"/>
+        </header>
+        <section className="bb-wallet-balance" aria-label="Wallet balance and summary">
+          <div className="bb-wallet-balance-top">
+            <div>
+              <p>Available balance</p>
+              <strong className="bb-wallet-amount">{loadingOverview ? "Loading…" : overview ? formatCurrencyFromPaise(balance) : "—"}</strong>
+              <span>Your everyday food wallet</span>
             </div>
-          </section>
-
-          <AddMoneyForm onSuccess={() => queryClient.invalidateQueries({ queryKey: ['wallet'] })} />
-
-          <section className="grid gap-3 grid-cols-2 xl:grid-cols-4">
-            <div className="rounded-xl border bg-white p-4 shadow-sm shadow-gray-200/50">
-              <div className="flex items-center gap-3">
-                <CurrencyNote
-                  pack="filled"
-                  className="size-12 text-green-600"
-                />
-                <div>
-                  <div className="text-xs sm:text-sm capitalize text-muted-foreground font-medium">
-                    Total Added
-                  </div>
-                  <div className="mt-0 text-2xl font-bold">
-                    {loading
-                      ? "..."
-                      : formatCurrencyFromPaise(totalCredited, true)}
-                  </div>
-                </div>
-              </div>
+            <div className="bb-wallet-emblem" aria-hidden="true"><Wallet size={36} strokeWidth={1.5}/></div>
+          </div>
+          <dl className="bb-wallet-summary">
+            {[["Total added",totalCredited],["Total spent",totalDebited],["Pending",pendingAmount]].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{loadingOverview || !overview ? "—" : formatCurrencyFromPaise(value)}</dd></div>)}
+          </dl>
+          {overview?.lastTransactionAt && <p className="bb-wallet-last">Last activity · {formatDate(overview.lastTransactionAt)}</p>}
+        </section>
+        {error && <div role="alert" className="bb-wallet-error">{error}</div>}
+        {!loadingOverview && !overview && !error && <p role="status" className="bb-wallet-error">Wallet balance is currently unavailable.</p>}
+        <AddMoneyForm className="bb-wallet-topup" onSuccess={() => { setPage(0); return queryClient.invalidateQueries({ queryKey: ['wallet'] }); }} />
+        <section className="bb-wallet-history" aria-labelledby="bb-wallet-transactions">
+          <div className="bb-wallet-history-heading">
+            <div><h2 id="bb-wallet-transactions">Transactions</h2><p>{overview ? Number(overview.successfulCreditsCount ?? 0)+Number(overview.successfulDebitsCount ?? 0) : "—"} successful transactions</p></div>
+            <button type="button" className="bb-wallet-refresh" aria-label="Refresh wallet" onClick={handleRefresh} disabled={refreshing}><RefreshCw size={18} className={refreshing?"animate-spin":""} aria-hidden="true"/></button>
+          </div>
+          <div className="bb-wallet-filters" role="group" aria-label="Filter transactions">
+            {FILTERS.map(item=><button type="button" key={item.key} aria-pressed={filter===item.key} onClick={()=>setFilter(item.key)}>{item.label}</button>)}
+          </div>
+          {loadingTx ? (
+            <div className="bb-wallet-empty" role="status">Loading wallet activity…</div>
+          ) : txError ? (
+            <div className="bb-wallet-empty" role="status"><strong>Unable to load transactions</strong><p>Use refresh to try again.</p></div>
+          ) : filteredTransactions.length === 0 ? (
+            <div className="bb-wallet-empty">
+              <div className="bb-wallet-empty-icon"><ReceiptText size={24} strokeWidth={1.6} aria-hidden="true"/></div>
+              <strong>{filter==="ALL" ? "No transactions yet" : "No matching transactions"}</strong>
+              <p>{filter==="ALL" ? "Your top-ups and wallet payments will appear here." : hasMore ? "Load more to check earlier activity." : "Try another filter to see your wallet activity."}</p>
             </div>
-
-            <div className="rounded-xl border bg-white p-4 shadow-sm shadow-gray-200/50">
-              <div className="flex items-center gap-3">
-                <CreditCardAlt pack="filled" className="size-12 text-red-500" />
-                <div>
-                  <div className="text-sm capitalize text-muted-foreground font-medium">
-                    Total spent
-                  </div>
-                  <div className="mt-0 text-2xl font-bold">
-                    {loading
-                      ? "..."
-                      : formatCurrencyFromPaise(totalDebited, true)}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-xl border bg-white p-4 shadow-sm shadow-gray-200/50">
-              <div className="flex items-center gap-3">
-                <Clock pack="filled" className="size-12 text-yellow-600" />
-                <div>
-                  <div className="text-sm capitalize text-muted-foreground font-medium">
-                    Pending
-                  </div>
-                  <div className="mt-0 text-2xl font-bold">
-                    {loading
-                      ? "..."
-                      : formatCurrencyFromPaise(pendingAmount, true)}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="rounded-xl border bg-white p-4">
-              <div className="flex items-center gap-3">
-                <SparklesAlt pack="filled" className="size-12 text-amber-600" />
-                <div>
-                  <div className="text-sm capitalize text-muted-foreground font-medium">
-                    Transactions
-                  </div>
-                  <div className="mt-0 text-2xl font-bold">
-                    {loading
-                      ? "..."
-                      : Number(overview?.successfulDebitsCount ?? 0)}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section className="rounded-lg border bg-white shadow-sm p-4">
-            <div className="space-y-4 md:space-y-0 md:flex justify-between items-center gap-4 flex-wrap">
-              <div>
-                <h2 className="text-xl font-semibold">Activity</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Track top-ups and wallet payments in one place.
-                </p>
-              </div>
-              <Carousel opts={{ dragFree: true }}>
-                <CarouselContent className="-ml-1">
-                  <CarouselItem className="basis-auto pl-1">
-                    <div
-                      className={buttonVariants({
-                        variant: "outline",
-                        className:
-                          "rounded-md! pointer-events-none text-sm! font-medium! pl-1",
-                        size: "sm",
-                      })}
-                    >
-                      <MenuFilter />
-                      Filter
-                    </div>
-                  </CarouselItem>
-
-                  {FILTERS.map((item) => (
-                    <CarouselItem key={item.key} className="basis-auto pl-1">
-                      <Button
-                        size="sm"
-                        variant={filter === item.key ? "black" : "outline"}
-                        type="button"
-                        onClick={() => {
-                          if ("startViewTransition" in document) {
-                            document.startViewTransition(() => {
-                              setFilter(item.key);
-                            });
-                            return;
-                          }
-
-                          setFilter(item.key);
-                        }}
-                      >
-                        {item.label}
-                      </Button>
-                    </CarouselItem>
-                  ))}
-
-                  <CarouselItem className="basis-auto pl-1">
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      data-icon="inline-start"
-                      onClick={handleRefresh}
-                      disabled={refreshing}
-                    >
-                      <RefreshCcw
-                        className={`size-4 ${refreshing ? "animate-spin" : ""}`}
-                      />
-                      Refresh
-                    </Button>
-                  </CarouselItem>
-                </CarouselContent>
-              </Carousel>
-            </div>
-
-            {loading ? (
-              <div className="mt-6 rounded-xl bg-gray-50 px-6 py-14 text-center text-gray-500">
-                Loading wallet activity...
-              </div>
-            ) : filteredTransactions.length === 0 ? (
-              <div className="mt-6 rounded-xl border border-dashed border-gray-200 bg-gray-50/50 px-6 py-14 text-center">
-                <WalletAlt pack="filled" className="size-24 mx-auto" />
-                <div className="mt-4 text-lg font-semibold ">
-                  No Transactions Yet!
-                </div>
-                <div className="mt-2 text-sm text-muted-foreground">
-                  Top up your wallet to see credits and wallet checkout activity
-                  here.
-                </div>
-              </div>
             ) : (
-              <div className="mt-6">
+              <div className="bb-wallet-transaction-list">
                 {filteredTransactions.map((tx) => {
                   const isCredit = tx.type === "CREDIT";
                   const statusClass =
@@ -378,7 +197,7 @@ export default function WalletPage() {
                     <article
                       key={tx.id}
                       style={{
-                        viewTransitionName: `txn-${tx.referenceId || tx.providerOrderId}`,
+                        viewTransitionName: `txn-${tx.id}`,
                       }}
                       className="border-b last:border-b-0 space-y-3 py-2"
                     >
@@ -458,7 +277,7 @@ export default function WalletPage() {
               </div>
             )}
 
-            {hasMore && filter === "ALL" && (
+            {hasMore && (
               <div className="mt-5 text-center">
                 <Button
                   type="button"
@@ -473,7 +292,11 @@ export default function WalletPage() {
               </div>
             )}
           </section>
-        </div>
+          <footer className="bb-wallet-footer" aria-label="Wallet help and legal information">
+            <div className="bb-wallet-help"><Headphones size={18} aria-hidden="true"/><span>Need wallet assistance?</span><Link to="/help-support">Get help</Link></div>
+            <nav aria-label="Wallet policies"><Link to="/privacy-policy">Privacy</Link><Link to="/terms-and-conditions">Terms</Link><Link to="/refund-cancellation-policy">Refund policy</Link><Link to="/grievance-redressal">Grievance</Link></nav>
+            <details><summary>Company and food safety information</summary><nav><Link to="/about-us">About us</Link><Link to="/contact-us">Contact us</Link><Link to="/business-information">Business information</Link><Link to="/faqs">FAQs</Link><Link to="/food-safety">Food safety</Link><Link to="/fssai-information">FSSAI information</Link></nav></details>
+          </footer>
       </main>
 
       {toast.message && (
