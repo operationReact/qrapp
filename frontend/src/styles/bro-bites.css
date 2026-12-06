@@ -423,3 +423,28 @@
 @media(max-width:350px){ .bb-immersive-hero {height:155px;} .bb-access-premium.bb-access-discovery .bb-access-customer {min-height:66px;padding:10px;} .bb-discovery-copy{padding:9px;} .bb-dyk-dots{gap:2px;} .bb-dyk-dots span{width:4px;height:4px;} }
 @media(min-width:900px){ .bb-access-premium.bb-access-discovery .bb-access-shell{max-width:1080px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px 40px;} .bb-immersive-hero{height:250px;} .bb-access-premium.bb-access-discovery .bb-bites--login{padding:8px 0 0;} .bb-discovery-copy{padding:18px;} }
 @media(prefers-reduced-motion:reduce){.bb-immersive-hero *{animation:none!important;transition:none!important;} .bb-immersive-pause{display:none;} }
+
+/* Final entry refinements: single story count, compact controls and a cohesive warm canvas. */
+.bb-access-premium.bb-access-discovery .bb-access-shell {gap:12px;}
+.bb-access-premium.bb-access-discovery .bb-access-actions {gap:10px;}
+.bb-immersive-hero {height:clamp(150px,43vw,232px);margin:-3px 0 -13px;}
+.bb-immersive-backdrop {inset:-25px -16px 0;opacity:.29;mask-image:radial-gradient(ellipse at 60% 46%,#000 8%,#0009 38%,transparent 76%);}
+.bb-immersive-bowl {width:clamp(175px,60%,278px);bottom:2%;}
+.bb-immersive-pause {background:transparent;color:#795046;isolation:isolate;}
+.bb-immersive-pause::before {content:"";position:absolute;inset:7px;border:1px solid #79504615;border-radius:50%;background:#fffaf3b8;z-index:-1;}
+.bb-access-premium.bb-access-discovery .bb-access-customer {border-radius:17px;background-image:linear-gradient(180deg,#ff6674a0,transparent 16%),linear-gradient(150deg,#f33246 0%,#e51d31 36%,#af0921 100%);box-shadow:inset 0 1px 1px #fff9,inset 0 -3px 1px #74091e4d,0 6px 13px #a51c3029;min-height:68px;}
+.bb-access-premium.bb-access-discovery .bb-access-business-row {min-height:82px;gap:6px;}
+.bb-access-premium.bb-access-discovery .bb-bites--login {margin-top:3px;padding-top:5px;}
+.bb-bites--login .bb-did-you-know-heading {margin-bottom:9px;}
+.bb-dyk-story.bb-discovery-story {border-color:#fffaf2;box-shadow:0 3px 10px #774b2714;}
+.bb-bites.bb-bites--login .bb-discovery-story .bb-bites-photo img {filter:saturate(1.06) contrast(1.025);}
+.bb-discovery-copy {background:radial-gradient(ellipse at 100% 0%,#ffe5b580,transparent 48%),radial-gradient(ellipse at 100% 100%,#ffdca43d,transparent 55%),linear-gradient(150deg,#fffaf2,#fff0d9);}
+.bb-bites.bb-bites--login .bb-bites-nav {margin-top:4px;gap:1px;}
+.bb-bites.bb-bites--login .bb-bites-nav button {position:relative;isolation:isolate;background:transparent;box-shadow:none;}
+.bb-bites.bb-bites--login .bb-bites-nav button::before {content:"";position:absolute;inset:6px;border-radius:50%;background:#fffaf3;box-shadow:0 2px 5px #683d2112;z-index:-1;}
+.bb-bites.bb-bites--login .bb-bites-nav button svg {width:16px;height:16px;}
+.bb-bites--login .bb-dyk-dots {gap:4px;}
+.bb-bites--login .bb-dyk-dots span {width:5px;height:5px;flex:none;}
+.bb-bites--login .bb-dyk-dots .is-active {width:7px;height:7px;align-self:center;}
+@media(max-width:350px){.bb-immersive-hero{height:147px;}.bb-bites--login .bb-dyk-dots{gap:2px;}.bb-access-premium.bb-access-discovery .bb-access-business-row{min-height:76px;}}
+@media(min-width:900px){.bb-immersive-hero{height:235px;}.bb-access-premium.bb-access-discovery .bb-access-shell{gap:20px 40px;}}

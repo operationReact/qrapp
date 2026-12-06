@@ -2037,3 +2037,16 @@
 .bb-role-login.bb-premium-customer .auth-social-buttons .auth-google-sign-in > div { width:auto; min-width:44px; overflow:visible; }
 .bb-role-login.bb-premium-customer .auth-social-buttons .auth-google-sign-in iframe { min-width:40px; max-width:none; overflow:visible; }
 
+
+/* Customer sign-in shares the entry screen's warm canvas; no detached pink hero. */
+.bb-role-login.bb-premium-customer .auth-login-main {background:radial-gradient(ellipse at 90% 0%,#ffe4ca 0%,transparent 44%),#fffaf3;}
+.bb-role-login.bb-premium-customer .auth-login-card {background:transparent;}
+.bb-role-login.bb-premium-customer .auth-login-heading {min-height:168px;border-radius:0;overflow:visible;padding:12px 6px;background:linear-gradient(120deg,transparent,transparent);}
+.bb-role-login.bb-premium-customer .auth-login-heading .auth-login-kicker {display:none;}
+.bb-role-login.bb-premium-customer .auth-login-heading h1 {font-size:clamp(23px,5.7vw,31px);}
+.bb-role-login.bb-premium-customer .auth-login-heading h1 + p {font-size:14px;}
+.bb-role-login.bb-premium-customer .auth-login-actions > button {background:#e51d31;background-image:linear-gradient(180deg,#ff6d7c70,transparent 20%),linear-gradient(150deg,#f33246,#e51d31 50%,#b40b24);box-shadow:inset 0 1px 1px #fff8,inset 0 -2px 1px #8d12293d,0 5px 12px #b3193026;}
+.bb-role-login.bb-premium-customer .auth-social-buttons .auth-apple-button {width:44px;min-width:44px;height:44px;}
+.bb-role-login.bb-premium-customer .bb-live-pause {width:36px;height:36px;background:#fff8;border-color:#79504615;}
+@media(max-width:350px){.bb-role-login.bb-premium-customer .auth-login-heading {min-height:152px;}.bb-role-login.bb-premium-customer .auth-login-heading h1{font-size:21px;}.bb-role-login.bb-premium-customer .auth-login-heading h1 + p{font-size:13px;}}
+@media(prefers-reduced-motion:reduce){.bb-role-login.bb-premium-customer .bb-live-pause{display:none;}}
