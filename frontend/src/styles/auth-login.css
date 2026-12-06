@@ -1847,3 +1847,45 @@
 .bb-role-login.bb-premium-customer .auth-login-heading h1 { width:57%; max-width:57%; margin:0; text-align:left; overflow-wrap:normal; }
 .bb-role-login.bb-premium-customer .auth-login-heading h1 + p { width:57%; max-width:57%; margin:0; text-align:left; }
 .bb-role-login.bb-premium-customer .bb-premium-food { width:40%; max-width:160px; right:4px; bottom:8px; }
+
+/* Living food scene: one 320×320 local atlas, separate motion layers. */
+.bb-role-login.bb-premium-customer .auth-login-heading {
+  min-height:174px;
+  background: radial-gradient(ellipse at 87% 45%, #ffe0d5 0%, transparent 58%), linear-gradient(130deg,#fff8ec,#ffe9ed);
+}
+.bb-role-login.bb-premium-customer .bb-premium-food.bb-live-food {
+  width:40%; max-width:174px; right:4px; bottom:7px;
+  aspect-ratio:1/1.03; pointer-events:none;
+}
+.bb-live-scene { position:absolute; inset:0; isolation:isolate; }
+.bb-live-glow { position:absolute; width:84%; height:18%; left:8%; bottom:4%; border-radius:50%; background:radial-gradient(ellipse, #a44a2738, transparent 72%); }
+.bb-live-bowl-window { position:absolute; width:100%; aspect-ratio:320/253; left:0; bottom:3%; overflow:hidden; animation:bb-live-bob 5s ease-in-out infinite; z-index:2; }
+.bb-role-login.bb-premium-customer .bb-live-bowl-window .bb-premium-bowl { position:absolute; width:100%; height:auto; max-width:none; top:0; left:0; object-fit:contain; aspect-ratio:1; filter:none; }
+.bb-live-garnish {
+  position:absolute; aspect-ratio:80/64; width:23%; z-index:3;
+  background-image:url("/customer-login-food-live-v2.webp");
+  background-size:400% 500%; background-repeat:no-repeat;
+  animation:bb-live-drift var(--drift-duration) ease-in-out infinite;
+  animation-delay:var(--drift-delay);
+}
+.bb-live-mint { left:6%; top:5%; background-position:0% 100%; --drift-duration:4.8s; --drift-delay:-1.1s; --dx:4px; --dy:-5px; --rotation:11deg; }
+.bb-live-onion { right:20%; top:0%; background-position:33.333333% 100%; --drift-duration:5.2s; --drift-delay:-2.3s; --dx:-3px; --dy:5px; --rotation:-12deg; }
+.bb-live-anise { left:25%; top:22%; width:18%; background-position:66.666667% 100%; --drift-duration:4.4s; --drift-delay:-0.7s; --dx:4px; --dy:-4px; --rotation:18deg; }
+.bb-live-tomato { right:0%; top:17%; width:22%; background-position:100% 100%; --drift-duration:5.6s; --drift-delay:-3.1s; --dx:-4px; --dy:-5px; --rotation:9deg; }
+.bb-live-steam { position:absolute; z-index:1; left:30%; top:0; width:45%; height:60%; }
+.bb-live-steam span { position:absolute; bottom:5%; width:22%; height:72%; border-radius:50%; background:linear-gradient(0deg, transparent, #fff9 48%, #fff3 78%, transparent); filter:blur(3px); animation:bb-live-rise 3.6s ease-out infinite; }
+.bb-live-steam span:nth-child(1) { left:9%; animation-delay:-1.4s; }
+.bb-live-steam span:nth-child(2) { left:39%; animation-delay:-2.6s; }
+.bb-live-steam span:nth-child(3) { left:66%; animation-delay:-0.2s; }
+.bb-live-pause { position:absolute; right:0; bottom:0; z-index:4; pointer-events:auto; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; border:1px solid #a858342a; color:#795046; background:#fff9; cursor:pointer; }
+.bb-live-pause:focus-visible { outline:2px solid #e51d31; outline-offset:2px; }
+.bb-live-food[data-motion-paused="true"] .bb-live-scene * { animation-play-state:paused; }
+@keyframes bb-live-bob { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-2px); } }
+@keyframes bb-live-drift { 0%,100% { transform:translate(0,0) rotate(0); } 50% { transform:translate(var(--dx),var(--dy)) rotate(var(--rotation)); } }
+@keyframes bb-live-rise { 0% { transform:translate(0,8px) scale(.6); opacity:0; } 25% { opacity:.8; } 100% { transform:translate(4px,-21px) scale(1.25); opacity:0; } }
+@media(max-width:350px) { .bb-role-login.bb-premium-customer .auth-login-heading { min-height:158px; } }
+@media(prefers-reduced-motion:reduce) { .bb-live-pause { display:none; } .bb-live-steam span { opacity:.55; } }
+/* The SDK owns Google branding; never clip its iframe to a narrower width. */
+.bb-role-login.bb-premium-customer .auth-social-buttons .auth-google-sign-in { min-width:44px; overflow:visible; }
+.bb-role-login.bb-premium-customer .auth-social-buttons .auth-google-sign-in > div { width:auto; min-width:44px; overflow:visible; }
+.bb-role-login.bb-premium-customer .auth-social-buttons .auth-google-sign-in iframe { min-width:40px; max-width:none; overflow:visible; }

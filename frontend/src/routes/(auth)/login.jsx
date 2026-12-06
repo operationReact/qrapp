@@ -17,7 +17,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { WhatsappLogoIcon } from "@phosphor-icons/react";
-import { ArrowRight, ArrowLeft, Building2, Truck, UtensilsCrossed, ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowLeft, Building2, Truck, UtensilsCrossed, ArrowUpRight, Pause, Play } from "lucide-react";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   InputGroup,
@@ -39,6 +39,7 @@ export const Route = createFileRoute("/(auth)/login")({
 
     const [identifier, setIdentifier] = useState(() => location.state?.socialLinkPhone || "");
     const [password, setPassword] = useState("");
+    const [foodMotionPaused, setFoodMotionPaused] = useState(false);
     const [selectedPortal, setSelectedPortal] = useState(() =>
       getPendingGoogleLink() || location.state?.socialLinkPhone ? "customer" : null,
     );
@@ -210,7 +211,17 @@ export const Route = createFileRoute("/(auth)/login")({
               </button>
             </header>
             <div className="auth-login-heading">
-              {selectedPortal === "customer" ? <div className="bb-premium-food" aria-hidden="true"><img src="/customer-login-bowl.webp" alt="" width="160" height="160" fetchPriority="high" className="bb-premium-bowl" /></div> : <span className="bb-role-symbol" aria-hidden="true">
+              {selectedPortal === "customer" ? <div className="bb-premium-food bb-live-food" data-motion-paused={foodMotionPaused}>
+                <div className="bb-live-scene" aria-hidden="true">
+                  <div className="bb-live-glow" />
+                  <div className="bb-live-steam"><span/><span/><span/></div>
+                  <div className="bb-live-bowl-window">
+                    <img src="/customer-login-food-live-v2.webp" alt="" width="320" height="320" fetchPriority="high" className="bb-premium-bowl" />
+                  </div>
+                  {["mint", "onion", "anise", "tomato"].map(item => <span key={item} className={"bb-live-garnish bb-live-" + item} />)}
+                </div>
+                <button type="button" className="bb-live-pause" onClick={() => setFoodMotionPaused(value => !value)} aria-label={foodMotionPaused ? "Resume food animation" : "Pause food animation"} title={foodMotionPaused ? "Resume animation" : "Pause animation"}>{foodMotionPaused ? <Play size={13} aria-hidden="true"/> : <Pause size={13} aria-hidden="true"/>}</button>
+              </div> : <span className="bb-role-symbol" aria-hidden="true">
                 {selectedPortal === "partner" ? <Building2 size={28} strokeWidth={1.8} /> : selectedPortal === "vendor" ? <Truck size={28} strokeWidth={1.8} /> : <UtensilsCrossed size={28} strokeWidth={1.8} />}
               </span>}
               <p className="auth-login-kicker">

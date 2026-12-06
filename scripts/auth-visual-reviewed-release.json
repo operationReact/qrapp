@@ -1,11 +1,11 @@
 {
-  "reviewedCommit": "34dc92d28b53bd9ddf239dfcb30f3ca7c837abd9",
-  "reviewedRun": 47603754072,
-  "artifact": 15967948659,
-  "base": "4c3e37986e1511d7520093aa3d1ad790fa18a5d5",
-  "frontendTree": "95472f6609671420c2aa6fc4a6690407e947292a",
+  "reviewedCommit": "a13827c573095b370e4643de881cb9161c891746",
+  "reviewedRun": 47606306878,
+  "artifact": 15968703638,
+  "base": "b42225937f979239245d841071820f0a01041a82",
+  "frontendTree": "3ed07dc269d79046e1c77baefd54fcdaca410f38",
   "scriptBlob": "f54d092b109b362bb49f48b1be67793e86e53d66",
-  "reason": "Reviewed customer login screenshot montage for all six viewports from the exact head after the artwork overlap fix. Welcome copy and artwork are separated; sign-in fields, recovery and account creation remain visible, with vertical scrolling on shortest viewport. All 36 non-login screenshots have zero changed pixels above the existing comparison threshold. The 12 intentionally changed login captures retain the form; Google is mocked and Apple availability is not enabled in this visual fixture. Separate role-login browser workflow passed with both provider fixtures. This is static reduced-motion evidence, not a live OAuth or motion quality certification.",
+  "reason": "Reviewed actual customer login captures from all six viewport sizes. Bowl and separate garnish layers render correctly, welcome copy remains clear of artwork, fields and buttons visible with scrolling at 320px. All 36 other auth screenshots unchanged above threshold. Browser role test passed continuous movement, pause/resume, and reduced-motion checks. Visual fixture uses mocked Google and does not enable Apple; no claim of live OAuth testing.",
   "dimensions": {
     "320x568": [
       702,
