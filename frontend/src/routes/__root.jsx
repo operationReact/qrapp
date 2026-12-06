@@ -67,7 +67,7 @@ function AuthenticatedRoot() {
       <SafeAreaWrapper>
         <HeadContent />
         <Outlet />
-        {!isAdminRoute && !isPartnerRoute && !isVendorRoute && !isOrdersRoute && !isAuthRoute && <SiteFooter storefront={location.pathname === "/" && Boolean(activeLocationId)} />}
+        {!isAdminRoute && !isPartnerRoute && !isVendorRoute && !isOrdersRoute && !isAuthRoute && location.pathname !== "/profile" && <SiteFooter storefront={location.pathname === "/" && Boolean(activeLocationId)} />}
       </SafeAreaWrapper>
       <Toast />
       <Toaster position={location.pathname === "/" && activeLocationId ? "top-center" : "bottom-right"} />

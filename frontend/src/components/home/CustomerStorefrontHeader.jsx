@@ -36,7 +36,7 @@ export default function CustomerStorefrontHeader({ search, onSearch, vegFilter, 
         </div>
         <div className="bb-store-account">
           {user?.token && <Link to="/wallet" className="bb-store-wallet" aria-label="Open wallet"><WalletIcon size={18}/><span>{wallet?.balance != null ? "₹"+Number(wallet.balance).toFixed(0) : "Wallet"}</span></Link>}
-          <Link to={user || socialIdentity ? "/profile" : "/login"} className="bb-store-account-link" aria-label={user || socialIdentity ? "Open account" : "Sign in"}><UserCircleIcon size={27}/><span>{user || socialIdentity ? "Account" : "Sign in"}</span></Link>
+          <Link to={user || socialIdentity ? "/profile" : "/login"} search={user || socialIdentity ? {view:"account"} : undefined} className="bb-store-account-link" aria-label={user || socialIdentity ? "Open account" : "Sign in"}><UserCircleIcon size={27}/><span>{user || socialIdentity ? "Account" : "Sign in"}</span></Link>
           <button type="button" className="bb-store-desktop-cart" onClick={openDrawer} aria-label="Open cart"><ShoppingCartSimpleIcon size={19}/> Cart {count>0 && <span>· {count}</span>}</button>
         </div>
       </div>

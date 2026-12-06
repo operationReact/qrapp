@@ -6,29 +6,12 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import ModeSwitcher from "@/components/ModeSwitcher";
 import SearchBar from "@/components/shared/SearchBar";
 import SegmentedFilter from "@/components/SegmentedFilter";
-import { Separator } from "@/components/ui/separator";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  BowlFoodIcon,
-  ConfettiIcon,
-  CubeIcon,
-  LockKeyIcon,
   ShoppingCartSimpleIcon,
-  SignOutIcon,
-  TrophyIcon,
   UserCircleIcon,
-  UserGearIcon,
   WalletIcon,
 } from "@phosphor-icons/react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
@@ -44,7 +27,7 @@ export default function Navbar({
   onVegFilterChange,
 }) {
   const { cart, openDrawer, closeDrawer } = useCart();
-  const { user, setUser, isAdmin, socialIdentity } = useAuth();
+  const { user, isAdmin, socialIdentity } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const shouldOpenCartDrawer = location.pathname !== "/cart";
@@ -73,34 +56,6 @@ export default function Navbar({
   }, [queryClient]);
 
   const walletBalance = walletData?.balance ?? null;
-
-  const logout = () => {
-    setUser(null);
-    navigate({ to: "/login" });
-  };
-
-  const menuItems = [
-    {
-      to: "/profile",
-      label: "Profile",
-      icon: UserGearIcon,
-    },
-    {
-      to: "/orders",
-      label: "Orders",
-      icon: CubeIcon,
-    },
-    {
-      to: "/party-orders",
-      label: "Party Orders",
-      icon: ConfettiIcon,
-    },
-    {
-      to: "/milestones",
-      label: "Milestones & Rewards",
-      icon: TrophyIcon,
-    },
-  ];
 
   return (
     <header className={cn(
@@ -183,6 +138,7 @@ export default function Navbar({
               {user || socialIdentity ? (
                 <Link
                   to="/profile"
+                  search={{view:"account"}}
                   aria-label="Open account"
                   className="inline-flex items-center justify-center overflow-hidden rounded-full border border-border bg-card shadow-sm size-9 md:size-10"
                 >
@@ -297,7 +253,7 @@ export default function Navbar({
              </button>
             )}
 
-            {!isMobile && !isAdmin && !user && socialIdentity && <Link to="/profile" className={buttonVariants({variant:"outline",size:"lg"})}>My Account</Link>}
+            {!isMobile && !isAdmin && !user && socialIdentity && <Link to="/profile" search={{view:"account"}} className={buttonVariants({variant:"outline",size:"lg"})}>My Account</Link>}
             {!isMobile && !isAdmin && !user && !socialIdentity && (
              <Link
                to="/login"
@@ -311,74 +267,9 @@ export default function Navbar({
             )}
 
             {!isMobile && !isAdmin && user && (
-             <DropdownMenu>
-               <DropdownMenuTrigger
-                 aria-label="Open account menu"
-                 render={
-                   <Button
-                     variant="ghost"
-                     size="icon-lg"
-                     className="rounded-full"
-                   >
-                     <Avatar>
-                       <AvatarFallback>{initials}</AvatarFallback>
-                     </Avatar>
-                   </Button>
-                  }
-                />
-                <DropdownMenuContent align="end" className="min-w-56 shadow-xl">
-                  <DropdownMenuGroup>
-                    <DropdownMenuLabel className="p-2">
-                      <div className="flex items-center gap-3">
-                        <Avatar className="size-9">
-                          <AvatarFallback className="text-xs text-primary">
-                            {initials}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm line-clamp-1 font-medium text-foreground truncate">
-                            Hey, {user?.info?.name || "User"}
-                          </p>
-                          <div className="flex items-center gap-1">
-                            <Link
-                              className={buttonVariants({
-                                variant: "link",
-                                size: "xs",
-                                className: "pl-0!",
-                              })}
-                              to="/profile"
-                            >
-                              <LockKeyIcon
-                                weight="fill"
-                                data-icon="inline-start"
-                              />
-                              Change Password
-                            </Link>
-                          </div>
-                        </div>
-                      </div>
-                    </DropdownMenuLabel>
-                  </DropdownMenuGroup>
-                  <DropdownMenuSeparator />
-                  {menuItems.map(({ to, label, icon }) => {
-                    const Icon = icon;
-                    return <DropdownMenuItem
-                      key={to}
-                      render={
-                        <Link to={to}>
-                          <Icon weight="duotone" />
-                          <span>{label}</span>
-                        </Link>
-                      }
-                    />;
-                  })}
-                  <DropdownMenuSeparator className="bg-muted" />
-                  <DropdownMenuItem variant="destructive" onClick={logout}>
-                    <SignOutIcon weight="duotone" />
-                    Log out
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+             <Link to="/profile" search={{view:"account"}} aria-label="Open account" className={buttonVariants({variant:"ghost",size:"icon-lg",className:"rounded-full"})}>
+               <Avatar><AvatarFallback>{initials}</AvatarFallback></Avatar>
+             </Link>
             )}
 
             {!immersive && <ModeSwitcher />}

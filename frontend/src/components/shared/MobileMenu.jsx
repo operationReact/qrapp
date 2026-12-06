@@ -1,33 +1,14 @@
-import { useNavigate, useLocation, Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import SocialAccount from "@/components/SocialAccount";
-import { Button, buttonVariants } from "../ui/button";
+import { useLocation, Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
-import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerTrigger,
-} from "../ui/drawer";
-import { Separator } from "../ui/separator";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useScrollVisibility } from "@/hooks/useScrollVisibility";
 import {
   CompassIcon,
   HouseIcon,
-  ConfettiIcon,
   CubeIcon,
-  LockKeyIcon,
   ShoppingCartSimpleIcon,
-  SignOutIcon,
   UserCircleIcon,
-  UserGearIcon,
 } from "@phosphor-icons/react";
-import { Avatar, AvatarFallback } from "../ui/avatar";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 
@@ -71,106 +52,10 @@ const items = [
   },
 ];
 
-function UserAccountDrawerContent() {
-  const { user, setUser } = useAuth();
-  const navigate = useNavigate();
-
-  const initials = useMemo(() => {
-    const source = (user?.info?.name || user?.info?.phone || "A").trim();
-    return source.slice(0, 1).toUpperCase();
-  }, [user]);
-
-  const menuItems = [
-    { to: "/profile", label: "Profile", icon: UserGearIcon },
-    { to: "/orders", label: "Orders", icon: CubeIcon },
-    { to: "/party-orders", label: "Party Orders", icon: ConfettiIcon },
-  ];
-
-  return (
-    <div className="flex flex-col gap-0 px-4 pb-4">
-      <div className="flex shadow-sm items-center mb-2 gap-3 p-3 rounded-xl border mb-1">
-        <Avatar className="size-10">
-          <AvatarFallback className="text-primary text-sm">
-            {initials}
-          </AvatarFallback>
-        </Avatar>
-        <div className="flex flex-col min-w-0 flex-1">
-          <p className="text-sm font-medium text-foreground truncate">
-            {user?.info?.name || "User"}
-          </p>
-          <Button
-            variant="link"
-            size="xs"
-            className="gap-1 shrink-0 justify-start px-0 h-auto"
-            onClick={() => navigate({ to: "/profile" })}
-          >
-            <LockKeyIcon weight="fill" />
-            Change Password
-          </Button>
-        </div>
-      </div>
-
-      {menuItems.map(({ to, label, icon: Icon }) => (
-        <Link
-          key={to}
-          to={to}
-          className={buttonVariants({
-            variant: "ghost",
-            className: "justify-start gap-3 h-11",
-          })}
-        >
-          <Icon weight="duotone" className="size-5 text-primary shrink-0" />
-          <span>{label}</span>
-        </Link>
-      ))}
-
-      <Separator className="my-2" />
-
-      <Button
-        variant="destructive"
-        size="lg"
-        className="justify-start gap-3"
-        onClick={() => {
-          setUser(null);
-          navigate({ to: "/login" });
-        }}
-      >
-        <SignOutIcon weight="fill" className="size-5" />
-        Log out
-      </Button>
-    </div>
-  );
-}
-
-function UserUnauthorizedDrawerContent() {
-  return (
-    <>
-      <div className="p-4 grid grid-cols-2 gap-2">
-        <DrawerClose asChild><Link className={buttonVariants({size:"lg"})} to="/login">Login</Link></DrawerClose>
-
-        <DrawerClose asChild><Link className={buttonVariants({variant:"secondary",size:"lg"})} to="/register">Create Account</Link></DrawerClose>
-      </div>
-
-      <DrawerFooter>
-        <DrawerClose
-          className={buttonVariants({
-            variant: "outline",
-            size: "lg",
-            className: "border-border!",
-          })}
-        >
-          Close
-        </DrawerClose>
-      </DrawerFooter>
-    </>
-  );
-}
-
 export default function MobileMenu({ storefront = false } = {}) {
   const location = useLocation();
   const isMobile = useIsMobile();
   const { user, socialIdentity } = useAuth();
-  const [accountOpen,setAccountOpen] = useState(false);
   const { cart, getTotal, openDrawer, closeDrawer } = useCart();
   const scrollVisible = useScrollVisibility();
   const visible = storefront || scrollVisible;
@@ -248,47 +133,16 @@ export default function MobileMenu({ storefront = false } = {}) {
         </span>
       </button>
 
-      <Drawer open={accountOpen} onOpenChange={setAccountOpen}>
-        <DrawerTrigger asChild>
-          <button
-            type="button"
-            className={cn(navItemClass, location.pathname === "/profile" && "after:scale-y-100")}
-            aria-label="Account"
-            aria-current={location.pathname === "/profile" ? "page" : undefined}
-          >
-            <UserCircleIcon
-              weight="fill"
-              className={`size-5 mb-0.5 transition-all md:size-6 ${location.pathname === "/profile" ? "text-primary scale-105 md:scale-110" : "text-zinc-400"}`}
-            />
-            <span
-              className={`text-[10px] font-medium ${location.pathname === "/profile" ? "text-primary" : "text-zinc-400"}`}
-            >
-              Account
-            </span>
-          </button>
-        </DrawerTrigger>
-        <DrawerContent className="max-w-md mx-auto">
-          <DrawerHeader>
-            <DrawerTitle className="text-lg font-semibold">Account</DrawerTitle>
-            {user || socialIdentity ? (
-              <DrawerDescription className="text-balance mx-auto">
-                Manage your account
-              </DrawerDescription>
-            ) : (
-              <DrawerDescription className="text-balance mx-auto">
-                Login to access your order history and wallet
-              </DrawerDescription>
-            )}
-          </DrawerHeader>
-          {user ? (
-            <UserAccountDrawerContent />
-          ) : socialIdentity ? (
-            <SocialAccount onNavigate={()=>setAccountOpen(false)} />
-          ) : (
-            <UserUnauthorizedDrawerContent />
-          )}
-        </DrawerContent>
-      </Drawer>
+      <Link
+        to={user?.token || socialIdentity ? "/profile" : "/login"}
+        search={user?.token || socialIdentity ? {view:"account"} : undefined}
+        className={cn(navItemClass, location.pathname === "/profile" && "after:scale-y-100")}
+        aria-label="Account"
+        aria-current={location.pathname === "/profile" ? "page" : undefined}
+      >
+        <UserCircleIcon weight="fill" className={`size-5 mb-0.5 transition-all md:size-6 ${location.pathname === "/profile" ? "text-primary scale-105" : "text-zinc-400"}`}/>
+        <span className={`text-[10px] font-medium ${location.pathname === "/profile" ? "text-primary" : "text-zinc-400"}`}>Account</span>
+      </Link>
     </nav>
   );
 }
