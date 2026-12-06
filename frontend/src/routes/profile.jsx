@@ -33,8 +33,9 @@ export const Route = createFileRoute("/profile")({
 
 function ProfilePage() {
   const { socialIdentity } = useAuth();
+  const { view } = Route.useSearch();
   if (socialIdentity) return <div className="page-shell bg-page pb-mobile-nav"><Navbar/><MobileMenu storefront/><main className="mx-auto w-full max-w-lg px-4 pb-28 pt-5"><h1 className="px-4 pb-3 text-xl font-bold">My Account</h1><SocialAccount/></main></div>;
-  return <VerifiedProfilePage/>;
+  return <VerifiedProfilePage key={view}/>;
 }
 function VerifiedProfilePage() {
   const navigate = useNavigate();
@@ -163,8 +164,8 @@ function VerifiedProfilePage() {
     e.preventDefault();
     setError(""); setSuccess("");
     if (view === "security") {
-      if (!form.currentPassword || !form.newPassword || form.newPassword !== form.confirmPassword) {
-        setError("Enter your current password and matching new passwords."); return;
+      if (!form.currentPassword || form.newPassword.length < 8 || form.newPassword !== form.confirmPassword) {
+        setError("Enter your current password and matching new passwords of at least 8 characters."); return;
       }
       updateMutation.mutate({ currentPassword: form.currentPassword, newPassword: form.newPassword });
       return;
@@ -194,14 +195,6 @@ function VerifiedProfilePage() {
   function openView(next) {
     setError(""); setSuccess("");
     setShowDeleteAccount(false); setDeletePassword(""); setDeleteConfirmed(false); setDeleteError("");
-    if (profile) setForm({
-      name: profile.name || "", phone: profile.phone || "",
-      dateOfBirth: profile.dateOfBirth || "", specialDate: profile.specialDate || "",
-      specialDayType: profile.specialDayType || "", specialDayCustomLabel: profile.specialDayCustomLabel || "",
-      defaultLocationId: profile.defaultLocation?.id ? String(profile.defaultLocation.id) : "",
-      customerCompanyId: profile.customerCompany?.id ? String(profile.customerCompany.id) : "",
-      currentPassword: "", newPassword: "", confirmPassword: "",
-    });
     navigate({ to: "/profile", search: { view: next } });
   }
 
@@ -263,6 +256,8 @@ function VerifiedProfilePage() {
                           value={form.currentPassword}
                           onChange={handleChange("currentPassword")}
                           placeholder="Current password"
+                          autoComplete="current-password"
+                          required
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -272,6 +267,8 @@ function VerifiedProfilePage() {
                           value={form.newPassword}
                           onChange={handleChange("newPassword")}
                           placeholder="New password"
+                          autoComplete="new-password"
+                          required
                         />
                       </div>
                       <div className="space-y-1.5">
@@ -281,6 +278,8 @@ function VerifiedProfilePage() {
                           value={form.confirmPassword}
                           onChange={handleChange("confirmPassword")}
                           placeholder="Confirm password"
+                          autoComplete="new-password"
+                          required
                         />
                       </div>
                     </div>
@@ -310,7 +309,7 @@ function VerifiedProfilePage() {
                   </>}
                   {view === "celebrations" && <>
                   <div className="space-y-1.5">
-                    <label htmlFor="date-of-birth" className="text-sm font-medium">Date of Birth</label>
+                    <label htmlFor="date-of-birth" className="text-sm font-medium">Birthday <span className="text-muted-foreground">(optional)</span></label>
                     <Input
                       id="date-of-birth"
                       name="dateOfBirth"
@@ -319,6 +318,7 @@ function VerifiedProfilePage() {
                       max={new Date().toISOString().slice(0, 10)}
                       onChange={handleChange("dateOfBirth")}
                     />
+                    {!form.dateOfBirth && <p className="text-xs text-muted-foreground">Select your birthday</p>}
                   </div>
                   <div className="space-y-1.5 sm:col-span-2">
                     <label className="text-sm font-medium">
