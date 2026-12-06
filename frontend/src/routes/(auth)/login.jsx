@@ -185,20 +185,9 @@ export const Route = createFileRoute("/(auth)/login")({
                   <div className="bb-immersive-glow" />
                   <img className="bb-immersive-composition" src="/premium-artwork/hero-v3.webp" width="941" height="398" alt="" decoding="async" fetchPriority="high" onLoad={e=>{e.currentTarget.dataset.ready="true";}} onError={e=>{const image=e.currentTarget;image.dataset.ready="false";if(!image.dataset.fallback){image.dataset.fallback="true";image.src="/premium-artwork/hero.webp";}}} />
                   <div className="bb-immersive-bowl"><img src="/customer-login-food-live-v2.webp" alt="" width="320" height="320" fetchPriority="high" /></div>
-                  <svg className="bb-immersive-steam" viewBox="0 0 180 120" fill="none" aria-hidden="true" focusable="false">
-                    <defs>
-                      <linearGradient id="bb-food-steam-tone" x1="0" y1="1" x2="0" y2="0" gradientUnits="objectBoundingBox">
-                        <stop offset="0" stopColor="#fff9ef" stopOpacity=".15" />
-                        <stop offset=".23" stopColor="#fffdf7" stopOpacity=".96" />
-                        <stop offset=".55" stopColor="#ffffff" stopOpacity=".93" />
-                        <stop offset=".84" stopColor="#fffdf7" stopOpacity=".48" />
-                        <stop offset="1" stopColor="#fffdf7" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
-                    <path d="M58 120 C36 102 73 88 60 67 C41 44 77 31 61 3" />
-                    <path d="M94 120 C117 98 78 84 95 61 C121 37 85 21 103 0" />
-                    <path d="M127 120 C149 104 114 90 130 71 C149 48 118 30 140 7" />
-                  </svg>
+                  <div className="bb-immersive-steam bb-vapour" aria-hidden="true">
+                    {Array.from({length:6},(_,i)=><span className="bb-vapour-wisp" key={i}/>)}
+                  </div>
                   <span className="bb-immersive-garnish bb-immersive-mint" />
                 </div>
               </div>
@@ -237,7 +226,7 @@ export const Route = createFileRoute("/(auth)/login")({
               {selectedPortal === "customer" ? <div className="bb-premium-food bb-live-food" data-motion-paused={foodMotionPaused}>
                 <div className="bb-live-scene" aria-hidden="true">
                   <div className="bb-live-glow" />
-                  <div className="bb-live-steam"><span/><span/><span/></div>
+                  <div className="bb-live-steam bb-vapour" aria-hidden="true">{Array.from({length:6},(_,i)=><span className="bb-vapour-wisp" key={i}/>)}</div>
                   <div className="bb-live-bowl-window">
                     <img src="/customer-login-food-live-v2.webp" alt="" width="320" height="320" fetchPriority="high" className="bb-premium-bowl" />
                   </div>
