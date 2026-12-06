@@ -1,0 +1,53 @@
+name: Customer storefront browser regression
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - "scripts/customer-home-browser-check.mjs"
+      - ".github/workflows/customer-storefront-browser.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  storefront:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      VITE_API_URL: https://api.broandbro.in
+      VITE_ENV: prod
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install pinned browser and build frontend
+        run: |
+          mkdir -p "$RUNNER_TEMP/storefront-browser"
+          npm install --prefix "$RUNNER_TEMP/storefront-browser" --no-audit --no-fund --save-exact playwright@1.56.1
+          cp scripts/customer-home-browser-check.mjs "$RUNNER_TEMP/storefront-browser/"
+          "$RUNNER_TEMP/storefront-browser/node_modules/.bin/playwright" install --with-deps chromium
+          cd frontend
+          npm ci --no-audit --no-fund --include=dev
+          node --test src/lib/storefrontExperience.test.js
+          npm run build
+      - name: Verify real storefront with test fixtures
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/storefront-preview.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          SCREENSHOT_DIR="$RUNNER_TEMP/storefront-evidence" node "$RUNNER_TEMP/storefront-browser/customer-home-browser-check.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: customer-storefront-visual-evidence
+          path: |
+            ${{ runner.temp }}/storefront-evidence/
+            ${{ runner.temp }}/storefront-preview.log
+          if-no-files-found: warn
+          retention-days: 14
