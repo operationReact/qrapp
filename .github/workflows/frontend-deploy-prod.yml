@@ -15,6 +15,8 @@ on:
       - "frontend/**"
       - ".github/workflows/frontend-deploy-prod.yml"
       - ".github/workflows/production-mobile-release.yml"
+      - "android/**"
+      - "scripts/upload_android_release.py"
   workflow_dispatch:
     inputs:
       reason:

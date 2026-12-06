@@ -8,6 +8,9 @@ on:
       - ".github/workflows/frontend-deploy-prod.yml"
       - "scripts/prepare-ios-release.sh"
       - "scripts/upload-ios-release.sh"
+      - "scripts/upload_android_release.py"
+      - "scripts/test_upload_android_release.py"
+      - "android/**"
   workflow_run:
     workflows: ["Frontend Deploy-Prod"]
     branches: [main]
@@ -18,6 +21,11 @@ on:
         description: Successful Frontend Deploy-Prod run ID (with verified bundle)
         required: true
         type: string
+      upload_android:
+        description: Submit signed Android AAB to Google Play production
+        required: false
+        type: boolean
+        default: false
       upload_ios:
         description: Upload signed iOS build to App Store Connect (requires ios-release environment)
         required: false
@@ -51,6 +59,8 @@ jobs:
         run: |
           bash -n scripts/prepare-ios-release.sh
           bash -n scripts/upload-ios-release.sh
+      - name: Test Google Play release guardrails
+        run: python3 -m unittest discover -s scripts -p test_upload_android_release.py
 
   source:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository
@@ -149,6 +159,95 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  play-production:
+    needs: [source, android]
+    if: (github.event_name == 'workflow_dispatch' && inputs.upload_android) || (github.event_name == 'workflow_run' && vars.ANDROID_AUTO_UPLOAD != 'false')
+    runs-on: ubuntu-24.04
+    environment: android-release
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.source.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: release-tools
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/upload_android_release.py
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+      - name: Install Google Play API authentication
+        run: python -m pip install 'google-auth[requests]==2.40.3' 'requests==2.32.5'
+      - name: Check existing Play releases and choose version code
+        id: play-version
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PROPOSED_CODE: ${{ needs.source.outputs.version_code }}
+        run: python release-tools/scripts/upload_android_release.py preflight --code "$PROPOSED_CODE"
+      - name: Build and verify signed production AAB
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          BROBRO_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          BROBRO_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          BROBRO_UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          BROBRO_VERSION_CODE: ${{ steps.play-version.outputs.version_code }}
+          BROBRO_VERSION_NAME: ${{ needs.source.outputs.version }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export BROBRO_UPLOAD_STORE_FILE="$RUNNER_TEMP/brobro-upload.jks"
+          trap 'rm -f "$BROBRO_UPLOAD_STORE_FILE"' EXIT
+          for name in ANDROID_KEYSTORE_BASE64 BROBRO_UPLOAD_STORE_PASSWORD BROBRO_UPLOAD_KEY_ALIAS BROBRO_UPLOAD_KEY_PASSWORD; do
+            test -n "${!name}" || { echo "::error::Missing $name"; exit 1; }
+          done
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$BROBRO_UPLOAD_STORE_FILE"
+          unset ANDROID_KEYSTORE_BASE64
+          export LC_ALL=C
+          keytool -list -v -keystore "$BROBRO_UPLOAD_STORE_FILE" -alias "$BROBRO_UPLOAD_KEY_ALIAS" -storepass:env BROBRO_UPLOAD_STORE_PASSWORD > "$RUNNER_TEMP/upload-cert.txt"
+          expected="$(awk '/SHA256:/{print $2; exit}' "$RUNNER_TEMP/upload-cert.txt")"
+          test -n "$expected"
+          chmod +x gradlew
+          ./gradlew :app:bundleRelease --no-daemon
+          aab=app/build/outputs/bundle/release/app-release.aab
+          test -s "$aab"
+          unzip -t "$aab" >/dev/null
+          jarsigner -verify "$aab" > "$RUNNER_TEMP/jarsigner.txt"
+          grep -Fq 'jar verified.' "$RUNNER_TEMP/jarsigner.txt"
+          keytool -printcert -jarfile "$aab" > "$RUNNER_TEMP/aab-cert.txt"
+          actual="$(awk '/SHA256:/{print $2; exit}' "$RUNNER_TEMP/aab-cert.txt")"
+          test "$actual" = "$expected"
+          sha256sum "$aab"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brobro-android-production-${{ steps.play-version.outputs.version_code }}
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
+      - name: Submit signed AAB to Google Play production
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          VERSION_CODE: ${{ steps.play-version.outputs.version_code }}
+          SOURCE_SHA: ${{ needs.source.outputs.sha }}
+          INDEX_SHA: ${{ needs.source.outputs.index_sha }}
+        run: |
+          set -euo pipefail
+          python release-tools/scripts/upload_android_release.py publish \
+            --code "$VERSION_CODE" --bundle android/app/build/outputs/bundle/release/app-release.aab \
+            --source "$SOURCE_SHA" --index-sha "$INDEX_SHA"
+          echo "- Google Play accepted production submission: versionCode=$VERSION_CODE; review/managed publishing may remain." >> "$GITHUB_STEP_SUMMARY"
+
   ios:
     needs: source
     runs-on: macos-latest
@@ -238,7 +337,7 @@ jobs:
 
   report:
     if: always() && github.event_name != 'pull_request'
-    needs: [source, android, ios, testflight]
+    needs: [source, android, ios, testflight, play-production]
     runs-on: ubuntu-latest
     steps:
       - env:
@@ -246,6 +345,7 @@ jobs:
           SHA: ${{ needs.source.outputs.sha }}
           WEB_RUN: ${{ needs.source.outputs.run_id }}
           ANDROID: ${{ needs.android.result }}
+          PLAY: ${{ needs.play-production.result }}
           IOS: ${{ needs.ios.result }}
           UPLOAD: ${{ needs.testflight.result }}
         run: |
@@ -256,6 +356,7 @@ jobs:
             echo "- Android QA APK: $ANDROID"
             echo "- iOS device compilation: $IOS"
             echo "- App Store Connect upload: $UPLOAD"
-            echo "- Public store publication remains manual."
+            echo "- Google Play production submission: $PLAY"
+            echo "- Google review and managed publishing may delay public availability; iOS public release remains manual."
             if [ "$UPLOAD" = skipped ]; then echo "- Signed upload disabled; set up ios-release and opt in."; fi
           } >> "$GITHUB_STEP_SUMMARY"
