@@ -29,3 +29,17 @@ test("account dashboard separates editable information, security and special day
   assert.match(profile, /<MobileMenu storefront/);
   assert.match(read("../routes/__root.jsx"), /location\.pathname !== "\/profile" && <SiteFooter/);
 });
+
+test("compact account styling uses dedicated colors and aligned action rows", () => {
+  const profile = read("../routes/profile.jsx");
+  const css = read("../styles/customer-account.css");
+  assert.match(profile, /import "@\/styles\/customer-account\.css"/);
+  assert.match(profile, /className="bb-account-rewards" data-testid="account-rewards"/);
+  assert.match(css, /background:#24211f linear-gradient[^;]+!important/);
+  assert.match(css, /\.bb-account-rewards h2 \{ color:#fff !important/);
+  assert.match(css, /\.bb-account-quick \{ display:grid; grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(css, /min-height:44px/);
+  assert.match(css, /env\(safe-area-inset-bottom, 0px\)/);
+  assert.match(profile, /bb-account-date-placeholder/);
+  assert.doesNotMatch(profile, /motion-safe:fade-in/);
+});
