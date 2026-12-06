@@ -200,7 +200,7 @@ export const Route = createFileRoute("/(auth)/login")({
     }
 
     return (
-      <div className="auth-login-page bb-role-login">
+      <div className={`auth-login-page bb-role-login${selectedPortal === "customer" ? " bb-premium-customer" : ""}`}>
         <main className="auth-login-main">
           <div className="auth-login-card">
             <header className="auth-login-mobile-header">
@@ -210,11 +210,11 @@ export const Route = createFileRoute("/(auth)/login")({
               </button>
             </header>
             <div className="auth-login-heading">
-              <span className="bb-role-symbol" aria-hidden="true">
+              {selectedPortal === "customer" ? <div className="bb-premium-food" aria-hidden="true"><img src="/customer-login-bowl.webp" alt="" width="160" height="160" fetchPriority="high" className="bb-premium-bowl" /></div> : <span className="bb-role-symbol" aria-hidden="true">
                 {selectedPortal === "partner" ? <Building2 size={28} strokeWidth={1.8} /> : selectedPortal === "vendor" ? <Truck size={28} strokeWidth={1.8} /> : <UtensilsCrossed size={28} strokeWidth={1.8} />}
-              </span>
+              </span>}
               <p className="auth-login-kicker">
-                {selectedPortal === "partner" ? "CORPORATE PARTNER" : selectedPortal === "vendor" ? "SUPPLIER VENDOR" : "CUSTOMER"}
+                {selectedPortal === "partner" ? "CORPORATE PARTNER" : selectedPortal === "vendor" ? "SUPPLIER VENDOR" : "Customer Login"}
               </p>
               <h1 ref={loginHeading} tabIndex={-1}>{selectedPortal === "partner" ? "Partner login" : selectedPortal === "vendor" ? "Vendor login" : "Welcome back"}</h1>
               <p>{selectedPortal === "partner" ? "Manage your workplace." : selectedPortal === "vendor" ? "Manage invoices and payments." : "Your favourite meals await."}</p>
@@ -314,7 +314,7 @@ export const Route = createFileRoute("/(auth)/login")({
             </form>
             {selectedPortal === "customer" && !googleLink && <>
               {(googleAvailable || appleAvailable) && (
-                <p className="auth-login-separator auth-social-divider"><span>OR</span></p>
+                <p className="auth-login-separator auth-social-divider"><span>or continue with</span></p>
               )}
               <div className="auth-social-buttons">
                 <GoogleCustomerSignIn

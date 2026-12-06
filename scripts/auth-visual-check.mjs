@@ -17,7 +17,7 @@ try {
     try {
       await context.route("https://accounts.google.com/gsi/client", route => route.fulfill({
         contentType:"application/javascript",
-        body:`window.google={accounts:{id:{initialize(config){window.__googleConfig=config},renderButton(host){const button=document.createElement("button");button.type="button";button.textContent="Continue with Google";button.style.cssText="background:white;color:#333;border:1px solid #dadce0;border-radius:4px;width:100%;height:40px;font:500 14px Arial";button.onclick=()=>window.__googleConfig.callback({credential:"fixture-not-a-real-token"});host.append(button)}}}}`
+        body:`window.google={accounts:{id:{initialize(config){window.__googleConfig=config},renderButton(host,options){const button=document.createElement("button");button.type="button";button.setAttribute("aria-label","Continue with Google");button.textContent=options?.type==="icon"?"G":"Continue with Google";button.style.cssText="background:white;color:#333;border:1px solid #dadce0;border-radius:4px;width:"+(options?.type==="icon"?"44px":"100%")+";height:"+(options?.type==="icon"?"44px":"40px")+";font:500 14px Arial";button.onclick=()=>window.__googleConfig.callback({credential:"fixture-not-a-real-token"});host.append(button)}}}}`
       }));
       await context.route("https://api.broandbro.in/**", async route => {
         const path = new URL(route.request().url()).pathname;

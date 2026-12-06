@@ -1802,3 +1802,48 @@
   .bb-access-premium .bb-access-description { font-size: 15px; }
   .bb-access-premium .bb-access-signature { grid-column: 1/-1; }
 }
+
+/* Customer-only entrance; business portals retain their existing presentation. */
+.bb-premium-customer .auth-login-card { background:#fffdf9; }
+.bb-premium-customer .auth-login-heading { position:relative; overflow:hidden; text-align:left; align-items:flex-start; padding:24px 14px; border:0; border-radius:24px; background:linear-gradient(135deg,#fff8ed,#ffe6e8); }
+.bb-premium-customer .auth-login-heading h1 { font-size:clamp(26px,7vw,34px); max-width:65%; }
+.bb-premium-customer .auth-login-heading p { max-width:60%; }
+.bb-premium-customer .bb-role-accent { display:none; }
+.bb-premium-food { position:absolute; right:10px; bottom:12px; width:34%; text-align:center; animation:bb-food-enter .65s cubic-bezier(.2,.75,.25,1) both; }
+.bb-premium-bowl { display:block; font-size:clamp(54px,18vw,110px); line-height:1.1; filter:drop-shadow(0 8px 8px #71341b26); }
+.bb-premium-steam { display:block; color:#b97558; opacity:.6; font-size:32px; }
+.bb-premium-customer .auth-login-mobile-header { animation:bb-login-enter .35s ease-out both; }
+.bb-premium-customer .auth-login-heading > :not(.bb-premium-food) { animation:bb-login-enter .4s .12s ease-out both; }
+.bb-premium-customer .auth-login-form { animation:bb-login-enter .4s .22s ease-out both; }
+.bb-premium-customer .auth-social-buttons,.bb-premium-customer .auth-login-join { animation:bb-login-enter .4s .32s ease-out both; }
+.bb-premium-customer .auth-social-buttons { display:flex; justify-content:center; align-items:center; gap:12px; }
+.bb-premium-customer .auth-apple-sign-in,.bb-premium-customer .auth-google-sign-in { width:auto; flex:0 0 auto; }
+.bb-premium-customer .auth-apple-button { width:48px; height:44px; padding:0; justify-content:center; }
+.bb-premium-customer .auth-apple-button span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+@keyframes bb-food-enter { from { opacity:0; transform:translateX(36px) scale(.88); } to { opacity:1; transform:none; } }
+@keyframes bb-login-enter { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+@media(prefers-reduced-motion:reduce) { .bb-premium-customer * { animation:none!important; } }
+
+.bb-premium-customer .bb-premium-bowl { width:100%; height:auto; }
+.bb-premium-customer .auth-google-sign-in[hidden] { display:none; }
+
+/* Generated 3D food artwork, locally bundled; no runtime image service. */
+.bb-role-login.bb-premium-customer .auth-login-heading { min-height:156px; display:flex; justify-content:center; padding:18px 14px; }
+.bb-role-login.bb-premium-customer .auth-login-heading .auth-login-kicker { align-self:flex-start; background:#ffe0e5; color:#a81a2c; border-radius:999px; padding:5px 10px; font-size:11px; font-weight:750; letter-spacing:.01em; }
+.bb-role-login.bb-premium-customer .auth-login-heading h1 { max-width:65%; line-height:1.08; }
+.bb-role-login.bb-premium-customer .auth-login-heading h1 + p { max-width:58%; line-height:1.4; }
+.bb-role-login.bb-premium-customer .bb-premium-food { width:min(42%,160px); right:4px; bottom:4px; pointer-events:none; }
+.bb-role-login.bb-premium-customer .bb-premium-bowl { aspect-ratio:1; object-fit:contain; }
+.bb-role-login.bb-premium-customer .auth-social-buttons { flex-direction:row; flex-wrap:wrap; gap:12px; }
+.bb-role-login.bb-premium-customer .auth-social-buttons .auth-google-sign-in,.bb-role-login.bb-premium-customer .auth-social-buttons .auth-apple-sign-in { width:auto; max-width:100%; flex:0 0 auto; }
+.bb-role-login.bb-premium-customer .auth-social-buttons .auth-apple-button { width:48px; min-width:48px; height:44px; padding:0; border-radius:8px; }
+.bb-role-login.bb-premium-customer .auth-social-buttons .auth-apple-button svg { width:22px; height:22px; }
+.bb-role-login.bb-premium-customer .auth-social-divider span { text-transform:none; letter-spacing:0; background:transparent; border:0; }
+@media (max-width:350px) { .bb-role-login.bb-premium-customer .auth-login-heading { min-height:144px; } .bb-role-login.bb-premium-customer .auth-login-heading h1 { font-size:26px; } }
+
+/* Keep hero copy in its own column; artwork must never cover text. */
+.bb-role-login.bb-premium-customer .auth-login-heading { flex-direction:column; align-items:flex-start; justify-content:center; gap:8px; }
+.bb-role-login.bb-premium-customer .auth-login-heading .auth-login-kicker { max-width:57%; white-space:nowrap; width:fit-content; margin:0; }
+.bb-role-login.bb-premium-customer .auth-login-heading h1 { width:57%; max-width:57%; margin:0; text-align:left; overflow-wrap:normal; }
+.bb-role-login.bb-premium-customer .auth-login-heading h1 + p { width:57%; max-width:57%; margin:0; text-align:left; }
+.bb-role-login.bb-premium-customer .bb-premium-food { width:40%; max-width:160px; right:4px; bottom:8px; }

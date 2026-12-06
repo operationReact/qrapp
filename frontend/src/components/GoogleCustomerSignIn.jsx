@@ -64,10 +64,7 @@ export default function GoogleCustomerSignIn({ onResult, onError, onAvailability
           },
         });
         host.current.replaceChildren();
-        const availableWidth = host.current.clientWidth
-          || host.current.closest(".auth-social-buttons")?.clientWidth
-          || 400;
-        id.renderButton(host.current, { theme: "outline", size: "medium", text: "continue_with", shape: "rectangular", logo_alignment: "left", width: Math.min(400, Math.max(200, Math.floor(availableWidth))) });
+        id.renderButton(host.current, { type: "icon", theme: "outline", size: "large", shape: "square" });
       } catch {
         if (!cancelled) setAvailable(false);
       }
