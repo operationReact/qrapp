@@ -39,6 +39,9 @@ try {
    await home.waitFor();
    const single=home.locator("section[id='Biscuits'] .customer-menu-rail article");
    await single.waitFor();
+   assert.equal(await single.locator(".bb-live-fallback").getAttribute("data-food-kind"),"bakery","Missing biscuit photo must use a distinct illustration");
+   assert.equal(await home.locator(".bb-live-intro").count(),1,"Time-aware discovery is visible");
+   assert.match(await home.getAttribute("data-meal-period"),/^(breakfast|lunch|snacks|evening)$/);
    const reference=await single.boundingBox();
    assert(reference && reference.width>=90 && reference.width<=165 && reference.height>=126 && reference.height<=155,"Single item must use standard dimensions");
    for (const {name:category} of categories) {
@@ -184,6 +187,7 @@ try {
    await page.screenshot({path:out+"/"+width+"-full-storefront.png",fullPage:true,animations:"disabled"});
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"No horizontal page overflow");
    await single.getByRole("button",{name:"Add to cart",exact:true}).click();
+   assert.equal(await page.locator(".bb-live-flight").count(),0,"Reduced-motion must disable cart flight");
    const added=await single.boundingBox();
    assert(added&&Math.abs(added.width-reference.width)<1&&Math.abs(added.height-reference.height)<1,"Quantity control must not resize product card");
    assert.equal(await page.getByTestId("sticky-cart-bar").count(),0,"Storefront must not render duplicate cart summary");
@@ -207,6 +211,16 @@ try {
    }
    await cartButton.click();
    await page.getByRole("dialog").getByText("Your Cart",{exact:true}).waitFor();
+   if(width===390){
+     await page.emulateMedia({reducedMotion:"no-preference"});
+     await page.goto(origin+"/");
+     const motionCard=page.locator("section[id='Lunch%20Meals'] article").first();
+     await motionCard.getByRole("button",{name:"Add to cart",exact:true}).click();
+     await page.locator(".bb-live-flight").waitFor({state:"attached",timeout:5000});
+     await page.locator(".bb-live-flight").waitFor({state:"detached",timeout:5000});
+     await page.getByTestId("storefront-bottom-nav").getByRole("button",{name:/Cart, 2 items/}).waitFor();
+     console.log("Normal motion: cart flight completed and cart count updated");
+   }
    console.log("Verified uniform menu card dimensions across every category at "+width+"px");
   } finally {await context.close();}
  }

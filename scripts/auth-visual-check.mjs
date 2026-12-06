@@ -52,7 +52,7 @@ try {
       await page.goto(origin + "/login");
       // Current login starts with an account-type chooser; historical bases
       // may still open the customer form directly.
-      const customerPortal = page.getByRole("button", {name:/^Customer Login/});
+      const customerPortal = page.getByRole("button", {name:/^(Customer Login|Order Food)\b/});
       const welcomeHeading = page.getByRole("heading",{name:"Welcome back",exact:true});
       await customerPortal.or(welcomeHeading).first().waitFor();
       if (await customerPortal.isVisible()) {
@@ -117,7 +117,7 @@ try {
         // Reset fixture state so registration and password-login checks remain independent.
         await page.evaluate(()=>{sessionStorage.clear();localStorage.clear();});
         await page.goto(origin + "/login");
-        await page.getByRole("button",{name:/^Customer Login/}).click();
+        await page.getByRole("button",{name:/^(Customer Login|Order Food)\b/}).click();
         await welcomeHeading.waitFor();
       }
       await passwordButton.waitFor();

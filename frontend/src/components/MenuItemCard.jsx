@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { foodIllustration } from "@/lib/storefrontExperience";
+import { useLocation } from "@tanstack/react-router";
 import { useCart } from "../context/CartContext";
 import PropTypes from "prop-types";
 import { baseURL } from "../services";
@@ -15,6 +17,24 @@ import CustomerPreOrderDialog from "./CustomerPreOrderDialog";
 import ProductDetailDialog from "./ProductDetailDialog";
 import { useAddonItemIds } from "@/hooks/useItemAddons";
 
+function animateCartFlight(card) {
+  if (!card || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const source=card.querySelector(":scope > button > img, :scope > button > .bb-live-fallback");
+  const targets=Array.from(document.querySelectorAll(".bb-store-nav-cart,.bb-store-desktop-cart"));
+  const target=targets.find(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.top<window.innerHeight;});
+  if(!source||!target||typeof source.animate!=="function")return;
+  const a=source.getBoundingClientRect(),b=target.getBoundingClientRect();
+  if(!a.width||!a.height)return;
+  const clone=source.cloneNode(true);
+  clone.classList.add("bb-live-flight");
+  clone.setAttribute("aria-hidden","true");
+  Object.assign(clone.style,{position:"fixed",inset:"auto",left:a.left+"px",top:a.top+"px",width:a.width+"px",height:a.height+"px",margin:"0",pointerEvents:"none"});
+  document.body.appendChild(clone);
+  const x=b.left+b.width/2-a.left-a.width/2,y=b.top+b.height/2-a.top-a.height/2;
+  const flight=clone.animate([{transform:"translate(0,0) scale(1)",opacity:.95},{transform:`translate(${x*.5}px,${y*.35-30}px) scale(.72)`,opacity:.95},{transform:`translate(${x}px,${y}px) scale(.18)`,opacity:.15}],{duration:480,easing:"cubic-bezier(.2,.7,.3,1)"});
+  flight.onfinish=()=>{clone.remove();target.animate([{scale:1},{scale:1.06},{scale:1}],{duration:200});};
+  flight.oncancel=()=>clone.remove();
+}
 const PRE_ORDER_ONLY_TAG = "PreOrderOnly";
 
 function isPreOrderOnly(item) {
@@ -29,6 +49,10 @@ export default function MenuItemCard({
   horizontal = false,
 }) {
   const { cart, addItem, decreaseItem } = useCart();
+  const { pathname } = useLocation();
+  const cardRef=useRef(null);
+  const storefront=pathname==="/" && compact;
+  const illustration=foodIllustration(item);
   const [imgError, setImgError] = useState(false);
   const [preOrderOpen, setPreOrderOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -74,7 +98,7 @@ export default function MenuItemCard({
 
   return (
     <>
-      <article
+      <article ref={cardRef}
         className={cn(
           "group h-full overflow-hidden rounded-xl border border-border bg-card transition-opacity md:rounded-2xl",
           compact && "customer-menu-card",
@@ -113,6 +137,8 @@ export default function MenuItemCard({
               loading="lazy"
               decoding="async"
             />
+          ) : storefront ? (
+            <div className="bb-live-fallback" data-food-kind={illustration} aria-hidden="true"><span className="bb-live-fallback-icon" style={{backgroundImage:`url(/category-icons/${illustration}.svg)`}}/><small>Illustration</small></div>
           ) : (
             <div
               className="flex h-full w-full flex-col items-center justify-center gap-1.5 overflow-hidden bg-muted text-muted-foreground"
@@ -206,7 +232,11 @@ export default function MenuItemCard({
             ) : (
               <QuantitySelector
                 qty={qty}
-                onAdd={() => (hasAddons ? setDetailOpen(true) : addItem(item))}
+                onAdd={() => {
+                  if(hasAddons){setDetailOpen(true);return;}
+                  const result=addItem(item);
+                  if(storefront && result?.ok) animateCartFlight(cardRef.current);
+                }}
                 onRemove={() => decreaseItem(item)}
                 compact={compact}
                 className={compact ? "w-full" : undefined}
