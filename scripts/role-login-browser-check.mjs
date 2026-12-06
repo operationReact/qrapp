@@ -54,7 +54,14 @@ try {
       assert.equal(await page.locator(".bb-discovery-count").count(),1);
       assert.equal(await page.locator(".bb-immersive-garnish").first().evaluate(el=>getComputedStyle(el).animationName),"none");
       assert.equal(await page.getByRole("dialog").count(),0);
-      assert.equal(await page.getByRole("button",{name:"Play food stories"}).count(),1);
+      assert.equal(await page.locator(".bb-immersive-pause, .bb-dyk-play").count(),0);
+      await page.getByText("Motion settings",{exact:true}).click();
+      const automatic=page.getByRole("checkbox",{name:"Automatic stories"});
+      assert.equal(await automatic.isChecked(),false,"Reduced motion defaults to manual stories");
+      await automatic.check();
+      assert.equal(await automatic.isChecked(),true);
+      await automatic.uncheck();
+      await page.getByText("Motion settings",{exact:true}).click();
       await page.getByRole("button",{name:"Next food story",exact:true}).click();
       assert.notEqual(await preview.getAttribute("data-story-id"),initial);
       await page.getByRole("button",{name:"Previous food story",exact:true}).click();
@@ -134,9 +141,11 @@ try {
             assert.equal(await page.locator(".bb-live-bowl-window").evaluate(el=>getComputedStyle(el).animationName),"none","The bowl should stay grounded while ingredients move");
             assert.equal(await page.locator(".bb-live-steam span").count(),3);
             assert.equal(await page.locator(".bb-live-steam span").first().evaluate(el=>getComputedStyle(el).animationIterationCount),"infinite");
-            await page.getByRole("button",{name:"Pause food animation",exact:true}).click();
+            assert.equal(await page.locator(".bb-live-pause").count(),0);
+            await page.getByText("Motion settings",{exact:true}).click();
+            await page.getByRole("checkbox",{name:"Food animations"}).uncheck();
             assert.equal(await garnish.evaluate(el=>getComputedStyle(el).animationPlayState),"paused");
-            await page.getByRole("button",{name:"Resume food animation",exact:true}).click();
+            await page.getByRole("checkbox",{name:"Food animations"}).check();
             assert.equal(await garnish.evaluate(el=>getComputedStyle(el).animationPlayState),"running");
             await page.emulateMedia({reducedMotion:"reduce"});
           }

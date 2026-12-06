@@ -15,7 +15,7 @@ test("access picker retains all three portal actions and customer priority",()=>
  assert.match(view,/onClick=\{\(\) => choosePortal\(portal\)\}/);
 });
 test("chooser uses optional interactive discovery and retains the original rollback asset",()=>{
- assert.match(view,/<BroBites variant="login"\s*\/>/);
+ assert.match(view,/<BroBites variant="login" foodMotionPaused=\{foodMotionPaused\} onFoodMotionChange=\{setFoodMotionPaused\}\s*\/>/);
  assert.doesNotMatch(view,/bb-access-hero|bb-access-benefits|bb-access-signature/);
  const asset=readFileSync(new URL("../../public/access-food-refined.webp",import.meta.url));
  assert.equal(createHash("sha1").update("blob "+asset.length+"\0").update(asset).digest("hex"),"cbea9fc7c9683f4cf6a4ba494d5e4745fcbfc780");
@@ -54,7 +54,7 @@ test("login discovery renders only the current story with natural-height, full-w
  for(const action of ["Pause food stories","Previous food story","Next food story","Sources & credits"]) assert.ok(discovery.includes(action),action);
 });
 
-test("immersive scene has independent motion layers and reduced motion",()=>{assert.match(view,/bb-immersive-hero/);assert.match(view,/bb-immersive-bowl/);assert.match(view,/bb-immersive-steam/);assert.match(view,/Pause hero animation/);assert.match(readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8"),/prefers-reduced-motion:reduce/);});
+test("immersive scene has independent motion layers and reduced motion",()=>{assert.match(view,/bb-immersive-hero/);assert.match(view,/bb-immersive-bowl/);assert.match(view,/bb-immersive-steam/);assert.doesNotMatch(view,/className="bb-immersive-pause"/);assert.match(view,/onFoodMotionChange=\{setFoodMotionPaused\}/);assert.match(readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8"),/prefers-reduced-motion:reduce/);});
 
 test("login story counter is shown once and navigation remains accessible",()=>{
  const discovery=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
@@ -80,6 +80,6 @@ test("approved v3 uses a clean multi-dish image, one floating garnish and unobtr
  assert.match(view,/className="bb-immersive-garnish bb-immersive-mint"/);
  assert.doesNotMatch(view,/\["mint","onion","anise","tomato"\]/);
  assert.match(styling,/aspect-ratio:941\/398/);
- assert.match(discovery,/className="bb-dyk-play"/);
+ assert.doesNotMatch(discovery,/className="bb-dyk-play"/);assert.match(discovery,/Automatic stories/);assert.match(discovery,/Motion settings/);assert.doesNotMatch(route,/className="bb-live-pause"/);assert.match(route,/bb-signin-motion/);
  assert.match(discovery,/variant!=="login" && <><button type="button"/);
 });

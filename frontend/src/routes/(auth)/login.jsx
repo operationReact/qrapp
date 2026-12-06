@@ -17,7 +17,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { WhatsappLogoIcon } from "@phosphor-icons/react";
-import { ArrowRight, ArrowLeft, Building2, Truck, UtensilsCrossed, ArrowUpRight, Pause, Play } from "lucide-react";
+import { ArrowRight, ArrowLeft, Building2, Truck, UtensilsCrossed, ArrowUpRight } from "lucide-react";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   InputGroup,
@@ -192,7 +192,6 @@ export const Route = createFileRoute("/(auth)/login")({
                   </svg>
                   <span className="bb-immersive-garnish bb-immersive-mint" />
                 </div>
-                <button type="button" className="bb-immersive-pause" onClick={()=>setFoodMotionPaused(v=>!v)} aria-label={foodMotionPaused?"Resume hero animation":"Pause hero animation"}>{foodMotionPaused?<Play size={14}/>:<Pause size={14}/>}</button>
               </div>
               <button type="button" onClick={() => choosePortal("customer")} className="bb-access-customer">
                 <span className="bb-welcome-customer-icon"><UtensilsCrossed size={24} strokeWidth={1.8} aria-hidden="true" className="bb-access-primary-icon"/></span>
@@ -209,7 +208,7 @@ export const Route = createFileRoute("/(auth)/login")({
                 ))}
               </div>
             </section>
-            <BroBites variant="login" />
+            <BroBites variant="login" foodMotionPaused={foodMotionPaused} onFoodMotionChange={setFoodMotionPaused} />
           </div>
         </main>
       );
@@ -235,7 +234,6 @@ export const Route = createFileRoute("/(auth)/login")({
                   </div>
                   {["mint", "onion", "anise", "tomato"].map(item => <span key={item} className={"bb-live-garnish bb-live-" + item} />)}
                 </div>
-                <button type="button" className="bb-live-pause" onClick={() => setFoodMotionPaused(value => !value)} aria-label={foodMotionPaused ? "Resume food animation" : "Pause food animation"} title={foodMotionPaused ? "Resume animation" : "Pause animation"}>{foodMotionPaused ? <Play size={13} aria-hidden="true"/> : <Pause size={13} aria-hidden="true"/>}</button>
               </div> : <span className="bb-role-symbol" aria-hidden="true">
                 {selectedPortal === "partner" ? <Building2 size={28} strokeWidth={1.8} /> : selectedPortal === "vendor" ? <Truck size={28} strokeWidth={1.8} /> : <UtensilsCrossed size={28} strokeWidth={1.8} />}
               </span>}
@@ -365,6 +363,13 @@ export const Route = createFileRoute("/(auth)/login")({
               ) : (
                 <p className="auth-login-join">Business accounts are created by your Bro & Bro administrator.</p>
               )}
+              {selectedPortal === "customer" && <details className="bb-motion-settings bb-signin-motion">
+                <summary>Motion settings</summary>
+                <div className="bb-motion-options">
+                  <label><input type="checkbox" checked={!foodMotionPaused} onChange={e=>setFoodMotionPaused(!e.target.checked)} /> Food animations</label>
+                  <small>Device reduced-motion preferences take priority.</small>
+                </div>
+              </details>}
           </div>
         </main>
         <OTPVerifyDialog open={otpOpen} onOpenChange={setOtpOpen} phone={identifier} contactLabel="WhatsApp number" onVerified={completeLogin} verifyOtp={(args) => verifyLoginOTP({ ...args, googleLinkTicket: googleLink?.ticket })} onResend={() => requestLoginOTP(identifier, googleLink?.ticket)} />
