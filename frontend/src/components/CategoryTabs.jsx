@@ -145,6 +145,7 @@ export default function CategoryTabs({ categories, active }) {
       <Link
         to="/"
         hash={encodeURIComponent(catName)}
+        aria-current={isActive ? "true" : undefined}
         tabIndex={isCopy ? -1 : undefined}
         key={category.id || catName}
         className={buttonVariants({
