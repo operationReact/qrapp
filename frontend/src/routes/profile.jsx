@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/AuthContext";
 import { PasswordInput } from "@/components/ui/password-input";
-import { ChevronRight, KeyRound, Package, PartyPopper, Trophy } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, ChevronRight, Headphones, KeyRound, LogOut, MapPin, Package, PartyPopper, ShieldCheck, Trophy, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/services";
 import {
@@ -27,16 +27,18 @@ import {
 import { SPECIAL_DAY_TYPES } from "@/content/specialDayOptions";
 
 export const Route = createFileRoute("/profile")({
+  validateSearch: (search) => ({ view: ["edit", "celebrations", "security"].includes(search.view) ? search.view : "account" }),
   component: ProfilePage,
 });
 
 function ProfilePage() {
   const { socialIdentity } = useAuth();
-  if (socialIdentity) return <div className="page-shell bg-page pb-mobile-nav"><Navbar/><MobileMenu/><main className="mx-auto w-full max-w-lg py-5"><h1 className="px-4 pb-3 text-xl font-bold">My Account</h1><SocialAccount/></main></div>;
+  if (socialIdentity) return <div className="page-shell bg-page pb-mobile-nav"><Navbar/><MobileMenu storefront/><main className="mx-auto w-full max-w-lg px-4 pb-28 pt-5"><h1 className="px-4 pb-3 text-xl font-bold">My Account</h1><SocialAccount/></main></div>;
   return <VerifiedProfilePage/>;
 }
 function VerifiedProfilePage() {
   const navigate = useNavigate();
+  const { view } = Route.useSearch();
   const queryClient = useQueryClient();
   const { user, setUser } = useAuth();
 
@@ -46,7 +48,7 @@ function VerifiedProfilePage() {
     }
   }, [user?.token, navigate]);
 
-  const { data: profile, isLoading } = useQuery({
+  const { data: profile, isLoading, isError, refetch } = useQuery({
     ...currentUserOptions,
     enabled: !!user?.token,
   });
@@ -65,7 +67,6 @@ function VerifiedProfilePage() {
     confirmPassword: "",
   });
 
-  const [showPassword, setShowPassword] = useState(false);
 
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
@@ -142,8 +143,7 @@ function VerifiedProfilePage() {
         newPassword: "",
         confirmPassword: "",
       }));
-      setShowPassword(false);
-      setSuccess("Profile updated successfully.");
+      setSuccess(view === "security" ? "Password updated successfully." : "Changes saved successfully.");
       queryClient.invalidateQueries({ queryKey: currentUserOptions.queryKey });
     },
     onError: (err) => {
@@ -162,10 +162,14 @@ function VerifiedProfilePage() {
   const handleSubmit = (e) => {
     e.preventDefault();
     setError(""); setSuccess("");
-    if (!form.phone.trim()) { setError("Phone number is required."); return; }
-    if (form.newPassword && form.newPassword !== form.confirmPassword) {
-      setError("New password and confirm password do not match."); return;
+    if (view === "security") {
+      if (!form.currentPassword || !form.newPassword || form.newPassword !== form.confirmPassword) {
+        setError("Enter your current password and matching new passwords."); return;
+      }
+      updateMutation.mutate({ currentPassword: form.currentPassword, newPassword: form.newPassword });
+      return;
     }
+    if (!form.phone.trim()) { setError("Phone number is required."); return; }
     const payload = {
       name: form.name,
       phone: form.phone,
@@ -178,10 +182,6 @@ function VerifiedProfilePage() {
       defaultLocationId: form.defaultLocationId ? Number(form.defaultLocationId) : undefined,
       customerCompanyId: form.customerCompanyId ? Number(form.customerCompanyId) : undefined,
     };
-    if (form.newPassword) {
-      payload.currentPassword = form.currentPassword;
-      payload.newPassword     = form.newPassword;
-    }
     updateMutation.mutate(payload);
   };
 
@@ -190,62 +190,105 @@ function VerifiedProfilePage() {
     return src.slice(0, 1).toUpperCase();
   }, [profile, user]);
 
-  const quickLinks = [
-    { to: "/orders",       label: "My Orders",            icon: Package,      color: "bg-blue-50 text-blue-600" },
-    { to: "/party-orders", label: "Party Orders",          icon: PartyPopper,  color: "bg-purple-50 text-purple-600" },
-    { to: "/milestones",   label: "Milestones & Rewards",  icon: Trophy,       color: "bg-amber-50 text-amber-600" },
-  ];
+
+  function openView(next) {
+    setError(""); setSuccess("");
+    setShowDeleteAccount(false); setDeletePassword(""); setDeleteConfirmed(false); setDeleteError("");
+    if (profile) setForm({
+      name: profile.name || "", phone: profile.phone || "",
+      dateOfBirth: profile.dateOfBirth || "", specialDate: profile.specialDate || "",
+      specialDayType: profile.specialDayType || "", specialDayCustomLabel: profile.specialDayCustomLabel || "",
+      defaultLocationId: profile.defaultLocation?.id ? String(profile.defaultLocation.id) : "",
+      customerCompanyId: profile.customerCompany?.id ? String(profile.customerCompany.id) : "",
+      currentPassword: "", newPassword: "", confirmPassword: "",
+    });
+    navigate({ to: "/profile", search: { view: next } });
+  }
+
+  const info = profile || user?.info;
+  const phone = info?.phone || "";
+  const maskedPhone = phone.length > 4 ? "••••••" + phone.slice(-4) : phone;
+  const panel = "rounded-2xl border border-black/[0.06] bg-white";
+  const title = { account: "My Account", edit: "Edit profile", celebrations: "Birthdays & special days", security: "Account & security" }[view];
 
   return (
-    <div className="page-shell bg-page">
+    <div className="page-shell bg-[#faf8f4] pb-mobile-nav">
       <Navbar />
-
-      <main className="pb-10">
-        {/* ── Avatar hero ── */}
-        <div className="bg-white border-b">
-          <div className="container-premium py-6 flex items-center gap-4">
-            <div className="size-14 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-              <span className="text-xl font-bold text-primary">{initials}</span>
+      <main className="mx-auto w-full max-w-2xl space-y-4 px-4 pb-28 pt-5 sm:px-6 sm:pt-8">
+        <header className="flex items-center gap-3">
+          {view !== "account" && <button type="button" aria-label="Back to account" disabled={saving || deleteAccountMutation.isPending} onClick={() => openView("account")} className="grid size-11 shrink-0 place-items-center rounded-full border bg-white"><ArrowLeft size={20}/></button>}
+          <div><h1 className="text-2xl font-bold tracking-tight text-[#242321]">{title}</h1><p className="mt-0.5 text-sm text-muted-foreground">{view === "account" ? "Your food, your workplace, your rewards." : "Manage your account preferences."}</p></div>
+        </header>
+        {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+        {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-700">{success}</div>}
+        {isError && <div role="alert" className="rounded-xl border border-red-200 bg-white p-3 text-sm">Unable to load your profile. <button type="button" onClick={() => refetch()} className="font-semibold text-primary underline">Retry</button></div>}
+        {view === "account" ? <>
+          <section className={panel + " p-4"}>
+            <div className="flex items-center gap-3">
+              <span className="grid size-14 shrink-0 place-items-center rounded-full bg-primary/10 text-xl font-bold text-primary">{initials}</span>
+              <div className="min-w-0 flex-1"><p className="truncate text-base font-bold">{info?.name || "Your profile"}</p><p className="text-sm text-muted-foreground">{maskedPhone || "Your mobile number"}</p></div>
+              <button type="button" onClick={() => openView("edit")} className="min-h-11 shrink-0 rounded-xl border border-primary/20 px-3 text-sm font-semibold text-primary">Edit profile</button>
             </div>
-            <div className="min-w-0">
-              <p className="font-semibold text-base truncate">
-                {profile?.name || user?.info?.name || "—"}
-              </p>
-              <p className="text-sm text-muted-foreground truncate">
-                {profile?.phone || user?.info?.phone || ""}
-              </p>
-            </div>
+            <button type="button" onClick={() => openView("edit")} className="mt-3 flex min-h-12 w-full items-center gap-3 border-t border-gray-100 pt-3 text-left">
+              <MapPin size={19} className="shrink-0 text-primary"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{info?.defaultLocation?.name || "Choose your workplace"}</span><span className="block truncate text-xs text-muted-foreground">{info?.customerCompany?.name || "Select your company"}</span></span><ChevronRight size={16} className="shrink-0 text-gray-400"/>
+            </button>
+          </section>
+          <Link to="/milestones" className="relative block overflow-hidden rounded-2xl bg-[#252321] p-5 text-white motion-safe:animate-in motion-safe:fade-in">
+            <div className="relative z-10 flex items-center gap-4"><div className="min-w-0 flex-1"><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-[#e5c58d]">BRO &amp; BRO REWARDS</p><h2 className="mt-1 text-lg font-bold">Good food. Great rewards.</h2><p className="mt-1 text-xs text-[#d1ccc5]">Explore your milestones and benefits.</p><span className="mt-3 flex items-center gap-1 text-sm font-semibold text-[#e5c58d]">View my rewards <ArrowRight size={15}/></span></div><Trophy size={46} strokeWidth={1.5} className="shrink-0 text-[#e5c58d]"/></div>
+          </Link>
+          <div className="grid grid-cols-2 gap-3">
+            {[{to:"/orders",label:"My Orders",description:"Order history",Icon:Package},{to:"/party-orders",label:"Party Orders",description:"Manage celebrations",Icon:PartyPopper}].map(({to,label,description,Icon}) => <Link key={to} to={to} className={panel+" flex min-w-0 flex-col gap-1.5 p-4 transition-colors hover:border-primary/30"}><Icon size={22} className="mb-1 text-primary"/><span className="text-sm font-semibold">{label}</span><span className="text-xs text-muted-foreground">{description}</span></Link>)}
           </div>
-        </div>
-
-        <div className="container-premium py-5 space-y-4">
-
-          {/* ── Feedback banners ── */}
-          {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              {error}
+          <section aria-label="Preferences and support">
+            <h2 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Preferences &amp; support</h2>
+            <div className={panel+" divide-y divide-gray-100 overflow-hidden"}>
+              <Link to="/wallet" className="flex min-h-12 items-center gap-3 px-4 py-3 text-sm font-medium"><Wallet size={19} className="text-gray-600"/><span className="flex-1">Wallet</span><ChevronRight size={16} className="text-gray-400"/></Link>
+              {[{label:"Birthdays & special days",Icon:CalendarDays,next:"celebrations"},{label:"Account & security",Icon:ShieldCheck,next:"security"}].map(({label,Icon,next}) => <button key={next} type="button" onClick={() => openView(next)} className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium"><Icon size={19} className="text-gray-600"/><span className="flex-1">{label}</span><ChevronRight size={16} className="text-gray-400"/></button>)}
+              <a href="mailto:admin@broandbro.in" className="flex min-h-12 items-center gap-3 px-4 py-3 text-sm font-medium"><Headphones size={19} className="text-gray-600"/><span className="flex-1">Help &amp; support</span><ChevronRight size={16} className="text-gray-400"/></a>
             </div>
-          )}
-          {success && (
-            <div className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
-              {success}
-            </div>
-          )}
+          </section>
+          <button type="button" onClick={() => {setUser(null); queryClient.clear(); navigate({to:"/login"});}} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary/10 text-sm font-semibold text-primary"><LogOut size={18}/>Log out</button>
+          <p className="text-center text-xs text-muted-foreground">BRO &amp; BRO · Food Court</p>
+        </> : <>
+          {view === "celebrations" && <section className="rounded-2xl bg-[#fff0e7] p-4"><CalendarDays className="mb-2 text-primary" size={24}/><h2 className="font-bold">Every special day deserves great food.</h2><p className="mt-1 text-sm text-muted-foreground">Add your birthday and a special occasion. These details are optional.</p></section>}
+          {isLoading || !profile ? <p className="rounded-2xl bg-white p-5 text-sm text-muted-foreground">{isLoading ? "Loading your details…" : "Profile details are unavailable."}</p> : <section className={panel+" p-4 sm:p-5"}>
+            <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold">{view === "security" ? <><KeyRound size={17} className="text-primary"/>Change password</> : view === "edit" ? "Personal & workplace information" : "Your celebrations"}</h2>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {view === "security" ? (
+                    <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                      <div className="space-y-1.5">
+                        <label htmlFor="current-password" className="text-sm font-medium">Current Password</label>
+                        <PasswordInput
+                          id="current-password"
+                          value={form.currentPassword}
+                          onChange={handleChange("currentPassword")}
+                          placeholder="Current password"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label htmlFor="new-password" className="text-sm font-medium">New Password</label>
+                        <PasswordInput
+                          id="new-password"
+                          value={form.newPassword}
+                          onChange={handleChange("newPassword")}
+                          placeholder="New password"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label htmlFor="confirm-password" className="text-sm font-medium">Confirm Password</label>
+                        <PasswordInput
+                          id="confirm-password"
+                          value={form.confirmPassword}
+                          onChange={handleChange("confirmPassword")}
+                          placeholder="Confirm password"
+                        />
+                      </div>
+                    </div>
 
-          {/* ── Profile form ── */}
-          <section className="rounded-xl bg-white border border-gray-100 shadow-sm overflow-hidden">
-            <div className="px-4 pt-4 pb-1">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
-                Personal Information
-              </p>
-            </div>
-
-            {isLoading ? (
-              <div className="py-8 text-center text-sm text-muted-foreground">Loading…</div>
-            ) : (
-              <form onSubmit={handleSubmit} className="p-4 space-y-4">
+              ) : <>
                 {/* Name + Phone — stacked on mobile, 2-col on md */}
                 <div className="grid gap-3 sm:grid-cols-2">
+                  {view === "edit" && <>
                   <div className="space-y-1.5">
                     <label htmlFor="name" className="text-sm font-medium">Name</label>
                     <Input
@@ -264,6 +307,8 @@ function VerifiedProfilePage() {
                       placeholder="10-digit mobile number"
                     />
                   </div>
+                  </>}
+                  {view === "celebrations" && <>
                   <div className="space-y-1.5">
                     <label htmlFor="date-of-birth" className="text-sm font-medium">Date of Birth</label>
                     <Input
@@ -277,14 +322,14 @@ function VerifiedProfilePage() {
                   </div>
                   <div className="space-y-1.5 sm:col-span-2">
                     <label className="text-sm font-medium">
-                      ❤️ Special Day <span className="text-muted-foreground">(optional)</span>
+                      Special occasion <span className="text-muted-foreground">(optional)</span>
                     </label>
                     <div className="grid gap-2 sm:grid-cols-2">
                       <Input
                         type="date"
                         value={form.specialDate}
                         onChange={handleChange("specialDate")}
-                        aria-label="❤️ Special Day"
+                        aria-label="Special occasion date"
                       />
                       <select
                         value={form.specialDayType}
@@ -318,9 +363,10 @@ function VerifiedProfilePage() {
                       />
                     )}
                   </div>
+                  </>}
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
+                {view === "edit" && <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Location</label>
                     <Combobox
@@ -435,77 +481,18 @@ function VerifiedProfilePage() {
                       </div>
                     )}
                   </div>
-                </div>
+                </div>}
 
-                {/* Change Password toggle */}
-                <div className="border-t pt-3">
-                  <button
-                    type="button"
-                    onClick={() => { setShowPassword((v) => !v); setError(""); setSuccess(""); }}
-                    className="flex items-center gap-2 text-sm font-medium text-primary"
-                  >
-                    <KeyRound size={15} />
-                    {showPassword ? "Cancel password change" : "Change password"}
-                  </button>
-
-                  {showPassword && (
-                    <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                      <div className="space-y-1.5">
-                        <label htmlFor="current-password" className="text-sm font-medium">Current Password</label>
-                        <PasswordInput
-                          id="current-password"
-                          value={form.currentPassword}
-                          onChange={handleChange("currentPassword")}
-                          placeholder="Current password"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <label htmlFor="new-password" className="text-sm font-medium">New Password</label>
-                        <PasswordInput
-                          id="new-password"
-                          value={form.newPassword}
-                          onChange={handleChange("newPassword")}
-                          placeholder="New password"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <label htmlFor="confirm-password" className="text-sm font-medium">Confirm Password</label>
-                        <PasswordInput
-                          id="confirm-password"
-                          value={form.confirmPassword}
-                          onChange={handleChange("confirmPassword")}
-                          placeholder="Confirm password"
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <Button
-                  type="submit"
-                  disabled={saving}
-                  className="w-full sm:w-auto sm:min-w-36"
-                >
-                  {saving ? "Saving…" : "Save Changes"}
-                </Button>
-              </form>
-            )}
-          </section>
-
-          <section className="rounded-xl bg-white border border-gray-100 p-4 shadow-sm">
-            <h2 className="text-sm font-semibold">Legal documents</h2>
-            <p className="mt-1 text-xs text-muted-foreground">Review the current documents that apply to your account.</p>
-            <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
-              <a href="/terms-and-conditions" target="_blank" rel="noreferrer" className="text-primary underline">
-                Terms &amp; Conditions
-              </a>
-              <a href="/privacy-policy" target="_blank" rel="noreferrer" className="text-primary underline">
-                Privacy Policy
-              </a>
-            </div>
-          </section>
-
-          {/* ── Quick links ── */}
+              </>}
+              <Button type="submit" disabled={saving || (view === "security" && (!form.currentPassword || !form.newPassword || !form.confirmPassword))} className="min-h-11 w-full rounded-xl">{saving ? "Saving…" : view === "security" ? "Update password" : "Save changes"}</Button>
+            </form>
+          </section>}
+          {view === "security" && <>
+            <section className={panel+" divide-y divide-gray-100 overflow-hidden"}>
+              <h2 className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Legal &amp; privacy</h2>
+              <Link to="/terms-and-conditions" className="flex min-h-12 items-center justify-between px-4 text-sm font-medium">Terms &amp; conditions <ChevronRight size={16} className="text-gray-400"/></Link>
+              <Link to="/privacy-policy" className="flex min-h-12 items-center justify-between px-4 text-sm font-medium">Privacy policy <ChevronRight size={16} className="text-gray-400"/></Link>
+            </section>
           <section className="rounded-xl bg-white border border-red-100 p-4 shadow-sm">
             <h2 className="text-sm font-semibold text-red-700">Delete account</h2>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -567,27 +554,11 @@ function VerifiedProfilePage() {
             )}
           </section>
 
-          <section className="rounded-xl bg-white border border-gray-100 shadow-sm overflow-hidden divide-y divide-gray-100">
-            {quickLinks.map((quickLink) => {
-              const QuickIcon = quickLink.icon;
-              return (
-              <Link
-                key={quickLink.to}
-                to={quickLink.to}
-                className="flex items-center gap-3 px-4 py-3.5 hover:bg-gray-50 transition-colors group"
-              >
-                <span className={cn("size-9 rounded-lg flex items-center justify-center shrink-0", quickLink.color)}>
-                  <QuickIcon size={17} />
-                </span>
-                <span className="flex-1 text-sm font-medium">{quickLink.label}</span>
-                <ChevronRight size={16} className="text-gray-300 group-hover:text-gray-500 transition-colors" />
-              </Link>
-              );
-            })}
-          </section>
 
-        </div>
+          </>}
+        </>}
       </main>
+      <MobileMenu storefront />
     </div>
   );
 }
