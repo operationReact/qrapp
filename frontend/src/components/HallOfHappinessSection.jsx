@@ -27,7 +27,7 @@ function HappinessCard({ photo }) {
 
   return (
     <article className="bb-community-card overflow-hidden">
-      <div className="bb-community-photo relative w-full overflow-hidden aspect-[16/10]">
+      <Link to="/hall-of-happiness" aria-label={`View memory: ${title}`} className="bb-live-memory-link bb-community-photo relative w-full overflow-hidden aspect-[16/10]">
         {failed || !(photo.thumbnailUrl || photo.imageUrl) ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 bg-muted p-3 text-center text-muted-foreground">
             <HeartIcon size={24} weight="duotone" className="text-rose-400" />
@@ -36,7 +36,7 @@ function HappinessCard({ photo }) {
         ) : (
           <img src={photo.thumbnailUrl || photo.imageUrl} alt={title} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-full w-full object-cover" />
         )}
-      </div>
+      </Link>
       <div className="bb-community-details">
         <p>{title}</p>
         <div className="bb-community-meta">
