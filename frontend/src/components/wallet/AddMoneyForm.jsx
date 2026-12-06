@@ -4,6 +4,7 @@ import { walletCreateOrder, walletVerifyPayment } from "@/services/wallet-servic
 import { walletTopUpConfigOptions } from "@/query/options/wallet";
 import { cn } from "@/lib/utils";
 import CoinShower from "@/components/wallet/CoinShower";
+import { LockKeyhole } from "lucide-react";
 
 const QUICK_AMOUNTS = [100, 250, 500, 1000, 2000];
 const FALLBACK_MIN_TOP_UP_AMOUNT = 100;
@@ -162,62 +163,24 @@ export default function AddMoneyForm({ className, onSuccess, onError }) {
           <CoinShower key={coinBurst} onDone={() => setCoinBurst(null)} />
         )}
 
-        <div className="mb-5 flex gap-4">
-          <img src="/coin-plus.svg" alt="Plus" className="size-11 shrink-0" />
-          <div>
-            <h3 className="font-semibold">Add Money</h3>
-            <p className="text-sm text-muted-foreground mt-1">
-              Top up securely and use your wallet at checkout.
-            </p>
-          </div>
+        <div className="bb-wallet-topup-heading">
+          <h2>Add money</h2>
+          <p>Top up securely and pay at checkout.</p>
         </div>
-        <label className="sr-only mt-5 block text-sm font-medium text-gray-700">
-          Amount (₹)
-        </label>
-        <div className="mt-2 flex flex-col gap-3">
-          <input
-            type="number"
-            min={minTopUpAmount}
-            step="1"
-            inputMode="numeric"
-            value={amount}
-            onChange={(event) => {
-              setAmount(event.target.value);
-              setError(null);
-            }}
-            className="w-full rounded-lg border-2 border-gray-200 px-4 py-3 text-base outline-none transition focus:border-[#F3CE4D]"
-            placeholder="Amount (₹)"
-          />
-          <div className="mt-0 flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-            {QUICK_AMOUNTS.map((amount) => (
-              <button
-                key={amount}
-                type="button"
-                onClick={() => setAmount(String(amount))}
-                className="whitespace-nowrap rounded-sm border text-muted-foreground px-2 py-1 text-sm font-medium! hover:bg-amber-50 hover:border-amber-200 hover:text-black"
-              >
-                ₹{amount}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            onClick={handleAddMoney}
-            disabled={adding}
-            className="touch-button rounded-md bg-[#F3CE4D] px-5 py-3 text-sm font-semibold! text-black shadow-sm transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-70"
-          >
-            {adding ? "Processing..." : "Add Money"}
-          </button>
+        <label htmlFor="bb-wallet-topup-amount" className="sr-only">Amount in rupees</label>
+        <div className="bb-wallet-input-wrap">
+          <span aria-hidden="true">₹</span>
+          <input id="bb-wallet-topup-amount" type="number" min={minTopUpAmount} step="1" inputMode="numeric" value={amount}
+            onChange={event=>{setAmount(event.target.value);setError(null);}} placeholder="Enter amount"/>
         </div>
-
-        <div className="mt-4 text-center px-4 py-3 text-sm text-muted-foreground">
-          Payments secured by{" "}
-          <img
-            src="/razorpay-icon.svg"
-            alt="Razorpay"
-            className="inline-block h-4"
-          />
+        <div className="bb-wallet-quick" role="group" aria-label="Quick top-up amounts">
+          {QUICK_AMOUNTS.map(value=><button key={value} type="button" aria-pressed={Number(amount)===value} disabled={adding || value<minTopUpAmount}
+            onClick={()=>{setAmount(String(value));setError(null);}}>₹{value}</button>)}
         </div>
+        <button type="button" onClick={handleAddMoney} disabled={adding} className="bb-wallet-add-button">
+          {adding ? "Processing…" : Number(amount)>0 && Number.isFinite(Number(amount)) ? "Add "+Number(amount).toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0})+" to wallet" : "Add money"}
+        </button>
+        <div className="bb-wallet-payment-trust"><LockKeyhole size={13} aria-hidden="true"/><span>Payments secured by</span><img src="/razorpay-icon.svg" alt="Razorpay"/></div>
 
         {error && (
           <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
