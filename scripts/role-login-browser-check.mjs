@@ -90,9 +90,11 @@ try {
           const heroBounds = await page.evaluate(() => {
             const food=document.querySelector(".bb-live-food").getBoundingClientRect();
             const title=document.querySelector(".auth-login-heading h1").getBoundingClientRect();
-            return {food:food.left,title:title.right};
+            const hero=document.querySelector(".auth-login-heading").getBoundingClientRect();
+            return {food:food.left,title:title.right,foodWidth:food.width,heroWidth:hero.width};
           });
           assert(heroBounds.title<=heroBounds.food+1,"Copy and food scene must not overlap");
+          assert(heroBounds.foodWidth>=Math.min(heroBounds.heroWidth*.46,210)-1,"Food scene must occupy at least 46% of hero or reach its 210px cap");
           assert.equal(await page.locator(".bb-live-garnish").first().evaluate(el=>getComputedStyle(el).animationName),"none","Reduced motion must stop garnish");
           assert.equal(await page.locator(".bb-role-symbol").count(),0);
           if(width===412) {
@@ -104,6 +106,24 @@ try {
             const after=await garnish.evaluate(el=>getComputedStyle(el).transform);
             assert.notEqual(before,after,"Garnish must continue moving after entrance");
             assert.equal(await garnish.evaluate(el=>getComputedStyle(el).animationIterationCount),"infinite");
+            const motion=await page.locator(".bb-live-garnish").evaluateAll(async items=>Promise.all(items.map(async el=>{
+              const animation=el.getAnimations()[0];
+              const {duration,delay,iterations}=animation.effect.getTiming();
+              animation.pause();
+              await animation.ready;
+              const points=[];
+              // Sample exact keyframe phases in a full active iteration, accounting for negative CSS delays.
+              for (const phase of [0,.125,.25,.375,.5,.625,.75,.875]) {
+                animation.currentTime=duration*(1+phase)+delay;
+                const matrix=new DOMMatrix(getComputedStyle(el).transform);
+                points.push({x:matrix.e,y:matrix.f});
+              }
+              animation.play();
+              return {xRange:Math.max(...points.map(p=>p.x))-Math.min(...points.map(p=>p.x)),yRange:Math.max(...points.map(p=>p.y))-Math.min(...points.map(p=>p.y)),infinite:iterations===Infinity};
+            })));
+            for(const item of motion) assert(item.infinite&&item.xRange>=14&&item.yRange>=14,"Every garnish needs clearly visible continuous travel: "+JSON.stringify(item));
+            assert.equal(await page.locator(".bb-live-steam span").count(),3);
+            assert.equal(await page.locator(".bb-live-steam span").first().evaluate(el=>getComputedStyle(el).animationIterationCount),"infinite");
             await page.getByRole("button",{name:"Pause food animation",exact:true}).click();
             assert.equal(await garnish.evaluate(el=>getComputedStyle(el).animationPlayState),"paused");
             await page.getByRole("button",{name:"Resume food animation",exact:true}).click();
