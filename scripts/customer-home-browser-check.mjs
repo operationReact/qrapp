@@ -262,12 +262,20 @@ try {
      await item.locator(".bb-retail-media img").evaluate(async img=>{if(!img.complete)await new Promise(resolve=>{img.addEventListener("load",resolve,{once:true});img.addEventListener("error",resolve,{once:true});});}).catch(()=>{});
    }
    await page.waitForFunction(()=>Array.from(document.querySelectorAll(".bb-retail-media img")).length===2 && Array.from(document.querySelectorAll(".bb-retail-media img")).every(img=>img.complete&&img.naturalWidth>0));
+   // At 390px the prior motion test enables normal motion. Measure only once
+   // the retail grid's entrance animation has settled, not mid-transform.
+   await shop.locator(".bb-retail-grid").evaluate(async el=>{
+     await Promise.all(el.getAnimations().map(animation=>animation.finished.catch(()=>{})));
+   });
    const initial=await cards.first().boundingBox();
    await cards.first().getByRole("button",{name:"Add Coca-Cola Can 300ml to cart"}).click();
    await cards.first().getByRole("button",{name:"Remove one Coca-Cola Can 300ml"}).waitFor();
    const afterAdd=await cards.first().boundingBox();
    assert(Math.abs(initial.height-afterAdd.height)<1&&Math.abs(initial.width-afterAdd.width)<1,"Retail add must not resize cards");
-   if(width<600){const second=await cards.nth(1).boundingBox();assert(Math.abs(second.y-initial.y)<1&&second.x>initial.x,"Two retail products must fill a two-column row");}
+   if(width<600){
+     const pair=await cards.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};}));
+     assert(pair.length===2&&Math.abs(pair[1].y-pair[0].y)<1&&pair[1].x>pair[0].x&&Math.abs(pair[0].w-pair[1].w)<1,"Two retail products must fill an equal two-column row: "+JSON.stringify(pair));
+   }
    await page.screenshot({path:out+"/"+width+"-retail-all.png",animations:"disabled"});
    await shop.getByRole("button",{name:"Drinks",exact:true}).click();
    await shop.getByRole("heading",{name:"Drinks",exact:true}).waitFor();
