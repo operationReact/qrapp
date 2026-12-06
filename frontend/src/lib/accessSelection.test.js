@@ -83,3 +83,14 @@ test("approved v3 uses a clean multi-dish image, one floating garnish and unobtr
  assert.doesNotMatch(discovery,/className="bb-dyk-play"/);assert.match(discovery,/Automatic stories/);assert.match(discovery,/Motion settings/);assert.doesNotMatch(route,/className="bb-live-pause"/);assert.match(route,/bb-signin-motion/);
  assert.match(discovery,/variant!=="login" && <><button type="button"/);
 });
+
+test("steam remains visible on light backgrounds and retains reduced-motion support",()=>{
+ const discoveryCss=readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8");
+ assert.match(view,/id="bb-food-steam-tone"/);
+ assert.match(discoveryCss,/stroke:url\(#bb-food-steam-tone\)/);
+ assert.match(discoveryCss,/animation:bb-visible-steam 5\.4s ease-in-out infinite/);
+ assert.match(discoveryCss,/drop-shadow\(0 0 1\.6px/);
+ assert.match(discoveryCss,/prefers-reduced-motion:reduce\)\{\.bb-immersive-steam path\{animation:none!important;opacity:\.72/);
+ assert.match(css,/@keyframes bb-live-visible-rise/);
+ assert.doesNotMatch(route,/className="bb-(?:immersive|live)-pause"/);
+});

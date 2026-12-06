@@ -2050,3 +2050,22 @@
 .bb-role-login.bb-premium-customer .bb-live-pause {width:36px;height:36px;background:#fff8;border-color:#79504615;}
 @media(max-width:350px){.bb-role-login.bb-premium-customer .auth-login-heading {min-height:152px;}.bb-role-login.bb-premium-customer .auth-login-heading h1{font-size:21px;}.bb-role-login.bb-premium-customer .auth-login-heading h1 + p{font-size:13px;}}
 @media(prefers-reduced-motion:reduce){.bb-role-login.bb-premium-customer .bb-live-pause{display:none;}}
+
+/* Sign-in steam needs the same contrast against its pale background. */
+.bb-live-steam {z-index:3;left:27%;top:-5%;width:51%;height:61%;pointer-events:none;}
+.bb-live-steam span {
+ bottom:14%;width:24%;height:64%;filter:drop-shadow(0 0 1px #77533e66) blur(1.7px);
+ background:linear-gradient(0deg,transparent 0%,#fffdf4d9 26%,#fff 50%,#fffdf4a8 75%,transparent 100%);
+ animation-name:bb-live-visible-rise;animation-duration:4.5s;
+}
+.bb-live-steam span:nth-child(1){animation-delay:-1.5s;}
+.bb-live-steam span:nth-child(2){animation-delay:-3s;}
+.bb-live-steam span:nth-child(3){animation-delay:0s;}
+@keyframes bb-live-visible-rise {
+ 0%,100% {opacity:.17;transform:translate(0,6px) scale(.65,.85) skewX(-6deg);}
+ 25% {opacity:.93;transform:translate(-2px,0) scale(.87,1) skewX(-8deg);}
+ 55% {opacity:.85;transform:translate(3px,-12px) scale(1.1,1.12) skewX(6deg);}
+ 83% {opacity:.35;transform:translate(6px,-23px) scale(1.27,1.28) skewX(13deg);}
+}
+.bb-live-food[data-motion-paused="true"] .bb-live-steam span {animation:none!important;opacity:.65;transform:none;}
+@media(prefers-reduced-motion:reduce){.bb-live-steam span{animation:none!important;opacity:.65;transform:none;}}
