@@ -242,6 +242,47 @@ try {
      await page.getByTestId("storefront-bottom-nav").getByRole("button",{name:/Cart, 2 items/}).waitFor();
      console.log("Normal motion: cart flight completed and cart count updated");
    }
+   // Reproduce the production retail screenshot: two products, one broken and one missing photo.
+   await page.route("https://api.broandbro.in/api/mrp-product/products**",async route=>{
+     const headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET, OPTIONS"};
+     if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
+     return route.fulfill({headers,json:[
+       {id:901,name:"Coca-Cola Can 300ml",categoryName:"Drinks",sellingPrice:40,available:true,isVeg:true,availableQuantity:8,locationId:1,imageUrl:origin+"/layout-fixture-broken.svg"},
+       {id:902,name:"Oreo Vanilla Creme 120g",categoryName:"Biscuits",sellingPrice:40,available:true,isVeg:true,availableQuantity:8,locationId:1}
+     ]});
+   });
+   await page.goto(origin+"/essentials");
+   const shop=page.locator(".bb-retail-page");
+   const cards=shop.locator(".bb-retail-product");
+   await cards.nth(1).waitFor();
+   assert.equal(await cards.count(),2);
+   await shop.getByRole("heading",{name:"Shop all products",exact:true}).waitFor();
+   for(const item of await cards.all()){
+     await item.locator(".bb-retail-media img").waitFor();
+     await item.locator(".bb-retail-media img").evaluate(async img=>{if(!img.complete)await new Promise(resolve=>{img.addEventListener("load",resolve,{once:true});img.addEventListener("error",resolve,{once:true});});}).catch(()=>{});
+   }
+   await page.waitForFunction(()=>Array.from(document.querySelectorAll(".bb-retail-media img")).length===2 && Array.from(document.querySelectorAll(".bb-retail-media img")).every(img=>img.complete&&img.naturalWidth>0));
+   const initial=await cards.first().boundingBox();
+   await cards.first().getByRole("button",{name:"Add Coca-Cola Can 300ml to cart"}).click();
+   await cards.first().getByRole("button",{name:"Remove one Coca-Cola Can 300ml"}).waitFor();
+   const afterAdd=await cards.first().boundingBox();
+   assert(Math.abs(initial.height-afterAdd.height)<1&&Math.abs(initial.width-afterAdd.width)<1,"Retail add must not resize cards");
+   if(width<600){const second=await cards.nth(1).boundingBox();assert(Math.abs(second.y-initial.y)<1&&second.x>initial.x,"Two retail products must fill a two-column row");}
+   await page.screenshot({path:out+"/"+width+"-retail-all.png",animations:"disabled"});
+   await shop.getByRole("button",{name:"Drinks",exact:true}).click();
+   await shop.getByRole("heading",{name:"Drinks",exact:true}).waitFor();
+   assert.equal(await cards.count(),1);
+   await shop.getByText("1 item",{exact:true}).waitFor();
+   const row=await cards.first().boundingBox();
+   assert(row.height<=115 && row.width>row.height*2,"Single retail result must be compact and horizontal");
+   if(width<1024)await shop.getByTestId("storefront-bottom-nav").getByRole("link",{name:"Orders",exact:true}).waitFor();
+   await page.screenshot({path:out+"/"+width+"-retail-drinks.png",animations:"disabled"});
+   await shop.getByRole("searchbox",{name:"Search snacks and drinks"}).fill("not in catalogue");
+   await shop.getByText("No products match your selection.",{exact:true}).waitFor();
+   await shop.getByRole("button",{name:"View all products",exact:true}).click();
+   await cards.nth(1).waitFor();
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Retail page must not overflow");
+   console.log("Verified retail image recovery, card geometry, cart control and category filtering at "+width+"px");
    console.log("Verified uniform menu card dimensions across every category at "+width+"px");
   } finally {await context.close();}
  }
