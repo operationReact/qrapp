@@ -10,7 +10,7 @@ test("access picker retains all three portal actions and customer priority",()=>
  assert.match(view,/choosePortal\("customer"\)/);
  assert.match(view,/portal: "partner", title: "Partner Login"/);
  assert.match(view,/portal: "vendor", title: "Vendor Login"/);
- assert.match(view,/<strong>Customer Login<\/strong>/);
+ assert.match(view,/<strong>Let’s Eat<\/strong>/);
  assert.ok(view.indexOf("bb-access-customer")<view.indexOf("bb-access-business-row"));
  assert.match(view,/onClick=\{\(\) => choosePortal\(portal\)\}/);
 });
@@ -31,10 +31,10 @@ test("customer action remains primary with brand red accents",()=>{
 test("Bro Bites is secondary to customer and business login, with source credits intact",()=>{
  const discovery=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
  assert.ok(view.indexOf("bb-access-business-row")<view.indexOf('<BroBites variant="login"'));
- assert.match(discovery,/<h2>Bro Bites<\/h2>/);
+ assert.match(discovery,/<h2>Did you know\?/);
  assert.match(discovery,/variant === "login"/);
  assert.match(discovery,/Sources & credits/);
- for(const action of ["choosePortal", "Customer Login", "Partner Login", "Vendor Login"]) assert.ok(view.includes(action));
+ for(const action of ["choosePortal", "Let’s Eat", "Partner Login", "Vendor Login"]) assert.ok(view.includes(action));
 });
 
 test("chooser opens directly with login actions, without redundant welcome slogans",()=>{
@@ -46,10 +46,12 @@ test("chooser opens directly with login actions, without redundant welcome sloga
 test("login discovery renders only the current story with natural-height, full-width fact",()=>{
  const discovery=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
  const loginStory=discovery.slice(discovery.indexOf('<div className="bb-dyk-story bb-discovery-story"'),discovery.indexOf(') : (',discovery.indexOf('<div className="bb-dyk-story bb-discovery-story"')));
- assert.match(loginStory,/revealed && <p[^>]*>\{story\.fact\}/);
- assert.match(loginStory,/LOGIN_QUESTIONS\[story.id\] \|\| story.title/);
- assert.match(loginStory,/Reveal the answer/);
+ assert.match(loginStory,/<p[^>]*>\{story\.fact\}/);
+ assert.match(loginStory,/\{story\.title\}/);
+ assert.doesNotMatch(loginStory,/Reveal the answer/);
  assert.doesNotMatch(loginStory,/BRO_BITES\.map|measure/);
  assert.match(discovery,/BRO_BITES\.map/);
  for(const action of ["Pause food stories","Previous food story","Next food story","Sources & credits"]) assert.ok(discovery.includes(action),action);
 });
+
+test("immersive scene has independent motion layers and reduced motion",()=>{assert.match(view,/bb-immersive-hero/);assert.match(view,/bb-immersive-bowl/);assert.match(view,/bb-immersive-steam/);assert.match(view,/Pause hero animation/);assert.match(readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8"),/prefers-reduced-motion:reduce/);});

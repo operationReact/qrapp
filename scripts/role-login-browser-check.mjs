@@ -41,14 +41,15 @@ try {
       const preview=page.locator(".bb-bites-preview");
       const initial=await preview.getAttribute("data-story-id");
       await page.getByRole("heading",{name:"Choose account type",exact:true}).waitFor({state:"attached"});
-      await page.getByRole("heading",{name:"Bro Bites",exact:true}).waitFor();
+      await page.getByRole("heading",{name:/^Did you know\?/}).waitFor();
       await preview.getByRole("heading",{level:3}).waitFor();
-      assert.equal(await preview.locator(".bb-bites-inline-fact").count(),0);
-      await page.getByRole("button",{name:"Reveal the answer",exact:true}).click();
       assert.ok((await preview.locator(".bb-bites-inline-fact").innerText()).length>60);
-      await page.getByRole("button",{name:"Hide the answer",exact:true}).click();
+      assert.equal(await page.getByRole("button",{name:"Reveal the answer",exact:true}).count(),0);
+      await page.locator(".bb-immersive-bowl img").evaluate(img=>img.decode());
+      assert.equal(await page.locator(".bb-immersive-garnish").count(),4);
+      assert.equal(await page.locator(".bb-immersive-garnish").first().evaluate(el=>getComputedStyle(el).animationName),"none");
       assert.equal(await page.getByRole("dialog").count(),0);
-      assert.equal(await page.getByRole("button",{name:"Play food stories"}).count(),0);
+      assert.equal(await page.getByRole("button",{name:"Play food stories"}).count(),1);
       await page.getByRole("button",{name:"Next food story",exact:true}).click();
       assert.notEqual(await preview.getAttribute("data-story-id"),initial);
       await page.getByRole("button",{name:"Previous food story",exact:true}).click();
@@ -63,10 +64,8 @@ try {
       else assert(primary.x+primary.width<=scene.x,"Business access sits left of discovery");
       const originalPrimaryY=await page.locator(".bb-access-customer").evaluate(el=>el.getBoundingClientRect().top+scrollY);
       for(let i=0;i<13;i++) {
-        assert.equal(await preview.locator(".bb-bites-inline-fact").count(),0);
-        await page.getByRole("button",{name:"Reveal the answer",exact:true}).click();
         assert.ok((await preview.locator(".bb-bites-inline-fact").innerText()).length>60);
-        const bounds=await page.evaluate(()=>{const photo=document.querySelector(".bb-bites-photo").getBoundingClientRect();const copy=document.querySelector(".bb-discovery-copy").getBoundingClientRect();const fact=document.querySelector(".bb-bites-inline-fact").getBoundingClientRect();const nav=document.querySelector(".bb-bites-nav").getBoundingClientRect();const cta=document.querySelector(".bb-access-customer").getBoundingClientRect();return {photoClear:photo.bottom<=copy.top+1&&photo.height>=100,readable:fact.bottom<=nav.top+1&&fact.left>=copy.left-1&&fact.right<=copy.right+1,aboveFold:cta.bottom+scrollY<=innerHeight+1,primaryY:cta.y+scrollY,overflow:document.documentElement.scrollWidth>innerWidth+1};});
+        const bounds=await page.evaluate(()=>{const photo=document.querySelector(".bb-bites-photo").getBoundingClientRect();const copy=document.querySelector(".bb-discovery-copy").getBoundingClientRect();const fact=document.querySelector(".bb-bites-inline-fact").getBoundingClientRect();const nav=document.querySelector(".bb-bites-nav").getBoundingClientRect();const cta=document.querySelector(".bb-access-customer").getBoundingClientRect();return {photoClear:photo.right<=copy.left+1&&photo.height>=100,readable:fact.bottom<=nav.top+1&&fact.left>=copy.left-1&&fact.right<=copy.right+1,aboveFold:cta.bottom+scrollY<=innerHeight+1,primaryY:cta.y+scrollY,overflow:document.documentElement.scrollWidth>innerWidth+1};});
         assert(bounds.photoClear&&bounds.readable&&bounds.aboveFold&&!bounds.overflow,JSON.stringify(bounds));
         assert(Math.abs(bounds.primaryY-originalPrimaryY)<=1,"Revealing a fact must not shift account actions");
         await page.getByRole("button",{name:"Next food story",exact:true}).click();
@@ -79,7 +78,7 @@ try {
       }
       for (const [role,title,icon] of [["Customer","Welcome back","utensils-crossed"],["Partner","Partner login","building-2"],["Vendor","Vendor login","truck"]]) {
         await page.goto((process.env.TEST_ORIGIN || "http://127.0.0.1:4173") + "/login");
-        await page.getByRole("button",{name:new RegExp("^" + role + " Login")}).click();
+        await page.getByRole("button",{name:role==="Customer"?/^Let’s Eat/:new RegExp("^" + role + " Login")}).click();
         await page.getByRole("heading",{name:title,exact:true}).waitFor();
         if (role === "Customer") {
           const artwork = page.locator(".bb-premium-food img");
@@ -174,7 +173,7 @@ try {
         await page.evaluate(() => document.fonts.ready);
         await page.screenshot({path:out+"/"+width+"x"+height+"-"+role.toLowerCase()+".png",fullPage:true,animations:"disabled",caret:"hide"});
         await page.getByRole("button",{name:"Change account type",exact:true}).click();
-        await page.getByRole("button",{name:/^Customer Login/}).waitFor();
+        await page.getByRole("button",{name:/^Let’s Eat/}).waitFor();
       }
       console.log("Verified customer, partner and vendor at "+width+"x"+height);
     } finally {await context.close();}
