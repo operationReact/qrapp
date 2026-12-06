@@ -555,3 +555,6 @@
  .bb-immersive-steam path{animation:none!important;opacity:.3;}
  .bb-immersive-garnish{animation:none!important;}
 }
+
+/* A paused scene must still display the completed artwork, even during first load. */
+.bb-immersive-hero[data-motion-paused="true"] .bb-immersive-composition[data-ready="true"] {animation:none!important;opacity:1;transform:none;}
