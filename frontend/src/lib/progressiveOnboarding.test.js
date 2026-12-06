@@ -30,7 +30,10 @@ test("social identity has a separate state and records food court confirmation",
 test("social account UI avoids login loops, and homepage has no confirmation banner",()=>{
  const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
  assert.match(read("../context/AuthContext.jsx"),/useSyncExternalStore\(subscribePendingGoogleLink/);
- assert.match(read("../components/shared/MobileMenu.jsx"),/socialIdentity \? \(/);
+ const mobile=read("../components/shared/MobileMenu.jsx");
+ assert.match(mobile,/to=\{user\?\.token \|\| socialIdentity \? "\/profile" : "\/login"\}/);
+ assert.doesNotMatch(mobile,/UserAccountDrawerContent|DrawerTrigger/);
+ assert.match(read("../routes/profile.jsx"),/<SocialAccount\/>/);
  assert.match(read("../components/shared/Navbar.jsx"),/!user && !socialIdentity/);
  assert.match(read("../routes/profile.jsx"),/if \(socialIdentity\) return/);
  assert.doesNotMatch(read("../routes/index.jsx"),/<GuestOrderNotice/);
