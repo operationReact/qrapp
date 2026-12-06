@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/AuthContext";
 import { PasswordInput } from "@/components/ui/password-input";
-import { ArrowLeft, ArrowRight, CalendarDays, ChevronRight, Headphones, KeyRound, LogOut, MapPin, Package, PartyPopper, ShieldCheck, Trophy, Wallet } from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, CalendarDays, ChevronRight, FileText, Headphones, KeyRound, LogOut, MapPin, Package, PartyPopper, ShieldCheck, Trash2, UserRound, Wallet } from "lucide-react";
+import "@/styles/customer-account.css";
 import { cn } from "@/lib/utils";
 import { apiClient } from "@/services";
 import {
@@ -201,61 +202,72 @@ function VerifiedProfilePage() {
   const info = profile || user?.info;
   const phone = info?.phone || "";
   const maskedPhone = phone.length > 4 ? "••••••" + phone.slice(-4) : phone;
-  const panel = "rounded-2xl border border-black/[0.06] bg-white";
+  const panel = "bb-account-panel";
   const title = { account: "My Account", edit: "Edit profile", celebrations: "Birthdays & special days", security: "Account & security" }[view];
 
   return (
-    <div className="page-shell bg-[#faf8f4] pb-mobile-nav">
+    <div className="page-shell bb-account-shell">
       <Navbar />
-      <main className="mx-auto w-full max-w-2xl space-y-4 px-4 pb-28 pt-5 sm:px-6 sm:pt-8">
-        <header className="flex items-center gap-3">
-          {view !== "account" && <button type="button" aria-label="Back to account" disabled={saving || deleteAccountMutation.isPending} onClick={() => openView("account")} className="grid size-11 shrink-0 place-items-center rounded-full border bg-white"><ArrowLeft size={20}/></button>}
-          <div><h1 className="text-2xl font-bold tracking-tight text-[#242321]">{title}</h1><p className="mt-0.5 text-sm text-muted-foreground">{view === "account" ? "Your food, your workplace, your rewards." : "Manage your account preferences."}</p></div>
+      <main className="bb-account-main" data-testid="customer-account" data-view={view}>
+        <header className="bb-account-title">
+          {view !== "account" && <button type="button" aria-label="Back to account" disabled={saving || deleteAccountMutation.isPending} onClick={() => openView("account")} className="bb-account-back"><ArrowLeft size={22}/></button>}
+          <div><h1>{title}</h1><p>{{account:"Your food, your workplace, your rewards.",edit:"Update your personal and workplace details.",celebrations:"Add optional dates to personalize your celebrations.",security:"Manage password, privacy, and account actions."}[view]}</p></div>
         </header>
         {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
         {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-700">{success}</div>}
         {isError && <div role="alert" className="rounded-xl border border-red-200 bg-white p-3 text-sm">Unable to load your profile. <button type="button" onClick={() => refetch()} className="font-semibold text-primary underline">Retry</button></div>}
         {view === "account" ? <>
-          <section className={panel + " p-4"}>
-            <div className="flex items-center gap-3">
-              <span className="grid size-14 shrink-0 place-items-center rounded-full bg-primary/10 text-xl font-bold text-primary">{initials}</span>
-              <div className="min-w-0 flex-1"><p className="truncate text-base font-bold">{info?.name || "Your profile"}</p><p className="text-sm text-muted-foreground">{maskedPhone || "Your mobile number"}</p></div>
-              <button type="button" onClick={() => openView("edit")} className="min-h-11 shrink-0 rounded-xl border border-primary/20 px-3 text-sm font-semibold text-primary">Edit profile</button>
+          <section className={panel+" bb-account-profile"}>
+            <div className="bb-account-person">
+              <span className="bb-account-avatar">{initials}</span>
+              <div className="bb-account-person-copy"><strong>{info?.name || "Your profile"}</strong><small>{maskedPhone || "Your mobile number"}</small></div>
+              <button type="button" onClick={() => openView("edit")} className="bb-account-edit">Edit profile</button>
             </div>
-            <button type="button" onClick={() => openView("edit")} className="mt-3 flex min-h-12 w-full items-center gap-3 border-t border-gray-100 pt-3 text-left">
-              <MapPin size={19} className="shrink-0 text-primary"/><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{info?.defaultLocation?.name || "Choose your workplace"}</span><span className="block truncate text-xs text-muted-foreground">{info?.customerCompany?.name || "Select your company"}</span></span><ChevronRight size={16} className="shrink-0 text-gray-400"/>
+            <button type="button" onClick={() => openView("edit")} className="bb-account-work">
+              <MapPin size={19}/><span><strong>{info?.defaultLocation?.name || "Choose your workplace"}</strong><small>{info?.customerCompany?.name || "Select your company"}</small></span><ChevronRight size={16} className="bb-account-chevron"/>
             </button>
           </section>
-          <Link to="/milestones" className="relative block overflow-hidden rounded-2xl bg-[#252321] p-5 text-white motion-safe:animate-in motion-safe:fade-in">
-            <div className="relative z-10 flex items-center gap-4"><div className="min-w-0 flex-1"><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-[#e5c58d]">BRO &amp; BRO REWARDS</p><h2 className="mt-1 text-lg font-bold">Good food. Great rewards.</h2><p className="mt-1 text-xs text-[#d1ccc5]">Explore your milestones and benefits.</p><span className="mt-3 flex items-center gap-1 text-sm font-semibold text-[#e5c58d]">View my rewards <ArrowRight size={15}/></span></div><Trophy size={46} strokeWidth={1.5} className="shrink-0 text-[#e5c58d]"/></div>
-          </Link>
-          <div className="grid grid-cols-2 gap-3">
-            {[{to:"/orders",label:"My Orders",description:"Order history",Icon:Package},{to:"/party-orders",label:"Party Orders",description:"Manage celebrations",Icon:PartyPopper}].map(({to,label,description,Icon}) => <Link key={to} to={to} className={panel+" flex min-w-0 flex-col gap-1.5 p-4 transition-colors hover:border-primary/30"}><Icon size={22} className="mb-1 text-primary"/><span className="text-sm font-semibold">{label}</span><span className="text-xs text-muted-foreground">{description}</span></Link>)}
-          </div>
-          <section aria-label="Preferences and support">
-            <h2 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Preferences &amp; support</h2>
-            <div className={panel+" divide-y divide-gray-100 overflow-hidden"}>
-              <Link to="/wallet" className="flex min-h-12 items-center gap-3 px-4 py-3 text-sm font-medium"><Wallet size={19} className="text-gray-600"/><span className="flex-1">Wallet</span><ChevronRight size={16} className="text-gray-400"/></Link>
-              {[{label:"Birthdays & special days",Icon:CalendarDays,next:"celebrations"},{label:"Account & security",Icon:ShieldCheck,next:"security"}].map(({label,Icon,next}) => <button key={next} type="button" onClick={() => openView(next)} className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium"><Icon size={19} className="text-gray-600"/><span className="flex-1">{label}</span><ChevronRight size={16} className="text-gray-400"/></button>)}
-              <a href="mailto:admin@broandbro.in" className="flex min-h-12 items-center gap-3 px-4 py-3 text-sm font-medium"><Headphones size={19} className="text-gray-600"/><span className="flex-1">Help &amp; support</span><ChevronRight size={16} className="text-gray-400"/></a>
+          <Link to="/milestones" className="bb-account-rewards" data-testid="account-rewards">
+            <div className="bb-account-rewards-copy">
+              <p className="bb-account-eyebrow">BRO &amp; BRO REWARDS</p>
+              <h2>Good food. Great rewards.</h2>
+              <p className="bb-account-rewards-description">Explore your milestones and benefits</p>
+              <span className="bb-account-rewards-cta">View my rewards <ArrowRight size={14}/></span>
             </div>
+            <svg className="bb-account-trophy" viewBox="0 0 100 104" aria-hidden="true">
+              <defs><linearGradient id="bb-account-gold" x1="0" x2="1" y1="0" y2=".6"><stop stopColor="#fff2a2"/><stop offset=".42" stopColor="#e8ac34"/><stop offset=".72" stopColor="#a96816"/><stop offset="1" stopColor="#ffdb70"/></linearGradient></defs>
+              <ellipse cx="50" cy="96" rx="43" ry="5" fill="#dca34d" opacity=".27"/>
+              <path d="M28 25H17Q10 25 13 39Q16 50 32 54M72 25H83Q90 25 87 39Q84 50 68 54" stroke="#f3ca67" strokeWidth="5" fill="none"/>
+              <path d="M27 17H73L70 44Q68 61 54 65V79H63V86H70V92H30V86H37V79H46V65Q32 61 30 44Z" fill="url(#bb-account-gold)" stroke="#f9d777" strokeWidth="1.5"/>
+              <path d="M50 29L54 39L65 40L57 47L59 58L50 52L41 58L43 47L35 40L46 39Z" fill="#fff0a8"/>
+              <path d="M17 58Q19 78 35 85M83 58Q81 78 65 85" stroke="#d9a849" strokeWidth="2" fill="none"/>
+              {[0,1,2].map(i=><g key={i} fill="#e7bd61"><ellipse cx={17+i*5} cy={62+i*8} rx="3" ry="7" transform={`rotate(-36 ${17+i*5} ${62+i*8})`}/><ellipse cx={83-i*5} cy={62+i*8} rx="3" ry="7" transform={`rotate(36 ${83-i*5} ${62+i*8})`}/></g>)}
+            </svg>
+          </Link>
+          <div className="bb-account-quick">
+            {[{to:"/orders",label:"My Orders",description:"Order history",Icon:Package},{to:"/party-orders",label:"Party Orders",description:"Manage celebrations",Icon:PartyPopper}].map(({to,label,description,Icon}) => <Link key={to} to={to} className={panel}><Icon size={23}/><span className="bb-account-quick-copy"><strong>{label}</strong><small>{description}</small></span><ChevronRight size={14} className="bb-account-chevron"/></Link>)}
+          </div>
+          <section className={panel+" bb-account-group"} aria-label="Preferences and support">
+            <h2>Preferences &amp; Support</h2>
+            <Link to="/wallet" className="bb-account-row"><Wallet size={19}/><span>Wallet</span><ChevronRight size={16} className="bb-account-chevron"/></Link>
+            {[{label:"Birthdays & special days",Icon:CalendarDays,next:"celebrations"},{label:"Account & security",Icon:ShieldCheck,next:"security"}].map(({label,Icon,next}) => <button key={next} type="button" onClick={() => openView(next)} className="bb-account-row"><Icon size={19}/><span>{label}</span><ChevronRight size={16} className="bb-account-chevron"/></button>)}
+            <a href="mailto:admin@broandbro.in" className="bb-account-row"><Headphones size={19}/><span>Help &amp; support</span><ChevronRight size={16} className="bb-account-chevron"/></a>
           </section>
-          <button type="button" onClick={() => {setUser(null); queryClient.clear(); navigate({to:"/login"});}} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary/10 text-sm font-semibold text-primary"><LogOut size={18}/>Log out</button>
-          <p className="text-center text-xs text-muted-foreground">BRO &amp; BRO · Food Court</p>
+          <button type="button" onClick={() => {setUser(null); queryClient.clear(); navigate({to:"/login"});}} className="bb-account-logout"><LogOut size={18}/>Log out</button>
         </> : <>
-          {view === "celebrations" && <section className="rounded-2xl bg-[#fff0e7] p-4"><CalendarDays className="mb-2 text-primary" size={24}/><h2 className="font-bold">Every special day deserves great food.</h2><p className="mt-1 text-sm text-muted-foreground">Add your birthday and a special occasion. These details are optional.</p></section>}
-          {isLoading || !profile ? <p className="rounded-2xl bg-white p-5 text-sm text-muted-foreground">{isLoading ? "Loading your details…" : "Profile details are unavailable."}</p> : <section className={panel+" p-4 sm:p-5"}>
-            <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold">{view === "security" ? <><KeyRound size={17} className="text-primary"/>Change password</> : view === "edit" ? "Personal & workplace information" : "Your celebrations"}</h2>
+          {view === "celebrations" && <section className="bb-account-celebration"><CalendarDays size={26}/><span>Every special day deserves great food.</span></section>}
+          {isLoading || !profile ? <p className="rounded-2xl bg-white p-5 text-sm text-muted-foreground">{isLoading ? "Loading your details…" : "Profile details are unavailable."}</p> : <section className={panel+" bb-account-form"}>
+            <h2 className="bb-account-section-title">{view === "security" ? <><KeyRound/>Security</> : view === "edit" ? <><UserRound/>Personal information</> : <><CalendarDays/>Your celebrations</>}</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               {view === "security" ? (
-                    <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                    <div className="grid gap-3">
                       <div className="space-y-1.5">
                         <label htmlFor="current-password" className="text-sm font-medium">Current Password</label>
                         <PasswordInput
                           id="current-password"
                           value={form.currentPassword}
                           onChange={handleChange("currentPassword")}
-                          placeholder="Current password"
+                          placeholder="Enter current password"
                           autoComplete="current-password"
                           required
                         />
@@ -266,7 +278,7 @@ function VerifiedProfilePage() {
                           id="new-password"
                           value={form.newPassword}
                           onChange={handleChange("newPassword")}
-                          placeholder="New password"
+                          placeholder="Enter new password"
                           autoComplete="new-password"
                           required
                         />
@@ -277,7 +289,7 @@ function VerifiedProfilePage() {
                           id="confirm-password"
                           value={form.confirmPassword}
                           onChange={handleChange("confirmPassword")}
-                          placeholder="Confirm password"
+                          placeholder="Re-enter new password"
                           autoComplete="new-password"
                           required
                         />
@@ -286,7 +298,7 @@ function VerifiedProfilePage() {
 
               ) : <>
                 {/* Name + Phone — stacked on mobile, 2-col on md */}
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-3">
                   {view === "edit" && <>
                   <div className="space-y-1.5">
                     <label htmlFor="name" className="text-sm font-medium">Name</label>
@@ -300,7 +312,7 @@ function VerifiedProfilePage() {
                   <div className="space-y-1.5">
                     <label htmlFor="phone" className="text-sm font-medium">Phone</label>
                     <Input
-                      id="phone" name="phone"
+                      id="phone" name="phone" type="tel" autoComplete="tel"
                       value={form.phone}
                       onChange={handleChange("phone")}
                       placeholder="10-digit mobile number"
@@ -310,6 +322,7 @@ function VerifiedProfilePage() {
                   {view === "celebrations" && <>
                   <div className="space-y-1.5">
                     <label htmlFor="date-of-birth" className="text-sm font-medium">Birthday <span className="text-muted-foreground">(optional)</span></label>
+                    <div className="bb-account-date">
                     <Input
                       id="date-of-birth"
                       name="dateOfBirth"
@@ -318,20 +331,13 @@ function VerifiedProfilePage() {
                       max={new Date().toISOString().slice(0, 10)}
                       onChange={handleChange("dateOfBirth")}
                     />
-                    {!form.dateOfBirth && <p className="text-xs text-muted-foreground">Select your birthday</p>}
+                    {!form.dateOfBirth && <span className="bb-account-date-placeholder" aria-hidden="true">Select your birthday</span>}
+                    </div>
                   </div>
                   <div className="space-y-1.5 sm:col-span-2">
-                    <label className="text-sm font-medium">
-                      Special occasion <span className="text-muted-foreground">(optional)</span>
-                    </label>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <Input
-                        type="date"
-                        value={form.specialDate}
-                        onChange={handleChange("specialDate")}
-                        aria-label="Special occasion date"
-                      />
-                      <select
+                    <label htmlFor="special-day-type">Special day type <span className="text-muted-foreground">(optional)</span></label>
+                    <div className="grid gap-2">
+                      <select id="special-day-type"
                         value={form.specialDayType}
                         onChange={(event) => {
                           const specialDayType = event.target.value;
@@ -352,6 +358,8 @@ function VerifiedProfilePage() {
                           <option key={type} value={type}>{type}</option>
                         ))}
                       </select>
+                      <label htmlFor="special-day-date">Special day date</label>
+                      <div className="bb-account-date"><Input id="special-day-date" type="date" value={form.specialDate} onChange={handleChange("specialDate")} aria-label="Special occasion date"/>{!form.specialDate && <span className="bb-account-date-placeholder" aria-hidden="true">Select a date</span>}</div>
                     </div>
                     {form.specialDayType === "Other" && (
                       <Input
@@ -366,7 +374,8 @@ function VerifiedProfilePage() {
                   </>}
                 </div>
 
-                {view === "edit" && <div className="grid gap-3 sm:grid-cols-2">
+                {view === "edit" && <div className="grid gap-3">
+                  <h2 className="bb-account-section-title bb-account-workplace-title"><Building2/>Workplace</h2>
                   <div className="space-y-1.5">
                     <label className="text-sm font-medium">Location</label>
                     <Combobox
@@ -484,17 +493,17 @@ function VerifiedProfilePage() {
                 </div>}
 
               </>}
-              <Button type="submit" disabled={saving || (view === "security" && (!form.currentPassword || !form.newPassword || !form.confirmPassword))} className="min-h-11 w-full rounded-xl">{saving ? "Saving…" : view === "security" ? "Update password" : "Save changes"}</Button>
+              <Button type="submit" disabled={saving || (view === "security" && (!form.currentPassword || !form.newPassword || !form.confirmPassword))} className="bb-account-save">{saving ? "Saving…" : view === "security" ? "Update password" : "Save changes"}</Button>
             </form>
           </section>}
           {view === "security" && <>
-            <section className={panel+" divide-y divide-gray-100 overflow-hidden"}>
-              <h2 className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Legal &amp; privacy</h2>
-              <Link to="/terms-and-conditions" className="flex min-h-12 items-center justify-between px-4 text-sm font-medium">Terms &amp; conditions <ChevronRight size={16} className="text-gray-400"/></Link>
-              <Link to="/privacy-policy" className="flex min-h-12 items-center justify-between px-4 text-sm font-medium">Privacy policy <ChevronRight size={16} className="text-gray-400"/></Link>
+            <section className={panel+" bb-account-group"}>
+              <h2 className="bb-account-section-title"><ShieldCheck/>Legal &amp; privacy</h2>
+              <Link to="/terms-and-conditions" className="bb-account-row"><FileText size={19}/><span>Terms &amp; conditions</span><ChevronRight size={16} className="bb-account-chevron"/></Link>
+              <Link to="/privacy-policy" className="bb-account-row"><ShieldCheck size={19}/><span>Privacy policy</span><ChevronRight size={16} className="bb-account-chevron"/></Link>
             </section>
-          <section className="rounded-xl bg-white border border-red-100 p-4 shadow-sm">
-            <h2 className="text-sm font-semibold text-red-700">Delete account</h2>
+          <section className="bb-account-danger">
+            <h2 className="bb-account-section-title"><Trash2/>Delete account</h2>
             <p className="mt-1 text-xs text-muted-foreground">
               Permanently delete your account and personal details. Order, payment and tax records are kept as required by law.
             </p>
@@ -502,7 +511,7 @@ function VerifiedProfilePage() {
               <Button
                 type="button"
                 variant="outline"
-                className="mt-3 border-red-200 text-red-700 hover:bg-red-50"
+                className="mt-3 bb-account-delete"
                 onClick={() => setShowDeleteAccount(true)}
               >
                 Delete my account
