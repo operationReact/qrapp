@@ -6,7 +6,7 @@ import { useItemAddons } from "@/hooks/useItemAddons";
 import { formatCurrency } from "@/lib/utils";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
-function ProductDetailBody({ item, imageSrc, outOfStock }) {
+function ProductDetailBody({ item, imageSrc, outOfStock, representativeImage }) {
   const { cart, addItem, decreaseItem } = useCart();
   const { data: groups = [] } = useItemAddons(item.id);
   const [selection, setSelection] = useState({});
@@ -44,12 +44,13 @@ function ProductDetailBody({ item, imageSrc, outOfStock }) {
     <>
       <div className="relative aspect-square bg-[#fff1ed]">
         {imageSrc ? (
-          <img src={imageSrc} alt={item.name} className="absolute inset-0 size-full object-contain p-6" />
+          <img src={imageSrc} alt={representativeImage ? "Representative artwork" : item.name} className="absolute inset-0 size-full object-contain p-6" />
         ) : (
           <div className="size-full bg-[#faf7f3]" aria-hidden="true" />
         )}
       </div>
       <div className="space-y-3 p-5">
+        {representativeImage && <p className="text-xs text-muted-foreground">Representative artwork. Actual product packaging may vary.</p>}
         <div className="flex items-start gap-2">
           {typeof item.isVeg === "boolean" && (
             <span
@@ -161,11 +162,11 @@ function ProductDetailBody({ item, imageSrc, outOfStock }) {
   );
 }
 
-export default function ProductDetailDialog({ item, imageSrc, open, onOpenChange, outOfStock = false }) {
+export default function ProductDetailDialog({ item, imageSrc, open, onOpenChange, outOfStock = false, representativeImage = false }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] max-w-[calc(100%-1.5rem)] overflow-y-auto p-0 sm:max-w-sm">
-        <ProductDetailBody item={item} imageSrc={imageSrc} outOfStock={outOfStock} />
+        <ProductDetailBody item={item} imageSrc={imageSrc} outOfStock={outOfStock} representativeImage={representativeImage} />
       </DialogContent>
     </Dialog>
   );
@@ -177,4 +178,5 @@ ProductDetailDialog.propTypes = {
   open: PropTypes.bool.isRequired,
   onOpenChange: PropTypes.func.isRequired,
   outOfStock: PropTypes.bool,
+  representativeImage: PropTypes.bool,
 };
