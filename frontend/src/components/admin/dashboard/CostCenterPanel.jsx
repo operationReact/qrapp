@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Wallet,Cloud,Sparkles,RefreshCw,ChevronDown } from "lucide-react";
 import { apiClient } from "@/services";
+import "@/styles/admin-cost-expenses.css";
 const usd=value=>value==null?"Not recorded":new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:2,maximumFractionDigits:4}).format(Number(value));
 const labels={MENU_BATCH:"Bulk menu images",MENU_DIRECT:"Menu generation",MENU_PREVIEW:"Menu previews",CATEGORY_PREVIEW:"Category previews",SHARED_PRODUCT:"Shared product images",CAMPAIGN_PREVIEW:"Campaign images",UNATTRIBUTED:"Unattributed"};
 export default function CostCenterPanel({locationId,locations=[]}){
@@ -13,8 +14,8 @@ export default function CostCenterPanel({locationId,locations=[]}){
  const status=month?.status||aws.status;
  const known=status==="AVAILABLE"&&month?.totalUsd!=null;
  const locationRows=[...locations.filter(l=>l.id!=null&&(selected==null||Number(l.id)===selected)).map(l=>d?.locations?.find(r=>Number(r.location_id)===Number(l.id))||{location_id:l.id,location_name:l.name,responses:0,attempts:0,uncertain:0,output_estimate_usd:null}),...(d?.locations||[]).filter(r=>r.location_id==null||!locations.some(l=>String(l.id)===String(r.location_id)))];
- return <section className="adp-cost-panel" aria-label="Costs">
-  <div className="adp-cost-header"><span className="adp-cost-icon"><Wallet size={20}/></span><div><h2>Costs</h2><p>Location expenses and technology spend</p></div><button aria-label="Refresh costs" onClick={()=>q.refetch()} disabled={q.isFetching}><RefreshCw size={16}/></button></div>
+ return <section className="adp-cost-panel" aria-label="Cost overview">
+  <div className="adp-cost-header"><span className="adp-cost-icon"><Wallet size={20}/></span><div><h2>Cost overview</h2><p>Location expenses and technology spend</p></div><button aria-label="Refresh costs" onClick={()=>q.refetch()} disabled={q.isFetching}><RefreshCw size={16}/></button></div>
   <div className="adp-cost-filters"><label>Location<select value={effective} onChange={e=>setScope(e.target.value)}><option value="all">All locations</option>{locations.filter(l=>l.id!=null).map(l=><option key={l.id} value={String(l.id)}>{l.name}</option>)}</select></label><label>AI usage period<select value={period} onChange={e=>setPeriod(e.target.value)}><option value="today">Today (UTC)</option><option value="7d">Last 7 days</option><option value="month">This month</option><option value="previous">Previous month</option></select></label></div>
   {q.isLoading?<p className="adp-cost-note">Loading recorded costs…</p>:q.isError?<p role="alert" className="adp-cost-note">Cost data unavailable. <button onClick={()=>q.refetch()}>Retry</button></p>:<>
    <div className="adp-cost-grid">
