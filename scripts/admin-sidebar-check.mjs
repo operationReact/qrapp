@@ -17,13 +17,20 @@ async function fixture(width,height,role="SUPER_ADMIN") {
     localStorage.setItem("user",JSON.stringify({...profile,info:profile,token:"fixture-not-a-real-token"}));
     localStorage.setItem("active-location",JSON.stringify(location));
   },{profile,location:locations[0]});
+  let reviewStatus="PENDING";
   await context.route("https://api.broandbro.in/**",async route=>{
     const path=new URL(route.request().url()).pathname;
     const headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, PUT, PATCH, DELETE, OPTIONS","access-control-allow-headers":"*"};
     if(route.request().method()==="OPTIONS") return route.fulfill({status:204,headers});
+    if(path==="/api/admin/growth/suggestions/501/review"&&route.request().method()==="POST"){
+      reviewStatus=route.request().postDataJSON().action==="ACCEPT"?"ACCEPTED":"REJECTED";
+      return route.fulfill({json:{id:501,status:reviewStatus},headers});
+    }
     const json=path==="/auth/me"?profile:
+      path==="/api/admin/growth/suggestions"?[{id:501,itemAName:"Chicken Biryani",itemBName:"Raita",coCount:12,confidence:0.4,status:reviewStatus}]:
       path.startsWith("/api/locations")?locations:
       path==="/menu"?[{id:101,name:"Chicken Biryani",price:200,available:true},{id:102,name:"Raita",price:25,available:true}]:
+      path==="/api/admin/growth/rec-analytics"?{recommendationViews:100,overallAcceptanceRate:25,mostAcceptedPairings:[{sourceItemId:101,sourceItemName:"Chicken Biryani",recommendedItemId:102,recommendedItemName:"Raita",acceptances:25}]}:
       path==="/api/recommendations/cart"?{resolvedBy:"CONTEXTUAL",suggestions:[{itemId:102,itemName:"Raita",price:25,source:"FAMILY",sourceFamily:"BIRYANI",targetFamily:"RAITA",reason:"A classic biryani accompaniment"}]}:
       path==="/admin/cost-center"?{ai:{output_estimate_usd:0.096,responses:16,attempts:19,input_tokens:4529,output_tokens:3136,uncertain:0,unpriced:0},aws:{current:{status:"AVAILABLE",totalUsd:2.1136,from:"2026-12-01",services:{"Amazon EC2":2.1136}},previous:{status:"AVAILABLE",totalUsd:1.25,from:"2026-11-01",services:{}}},locations:[{location_id:1,location_name:"Meenakshi Towers",responses:16,attempts:19,uncertain:0,output_estimate_usd:0.096}],operations:[],recentAttempts:[]}:
       path==="/admin/orders/dashboard"?dashboard:
@@ -130,6 +137,14 @@ try {
         await nav.getByRole("link",{name:"Recommendations & Upselling",exact:true}).click();
         await page.waitForURL("**/admin/recommendations");
         const workspace=page.getByTestId("recommendations-workspace");
+        await workspace.getByRole("heading",{name:"Smart Pairings",exact:true}).waitFor();
+        const approve=workspace.getByRole("button",{name:"Approve Chicken Biryani and Raita",exact:true});
+        await approve.waitFor();
+        const reviewRequest=page.waitForRequest(req=>new URL(req.url()).pathname==="/api/admin/growth/suggestions/501/review"&&req.method()==="POST");
+        await approve.click();
+        assert.equal((await reviewRequest).postDataJSON().action,"ACCEPT");
+        await approve.waitFor({state:"detached"});
+        await workspace.getByRole("button",{name:"Test Recommendations",exact:true}).click();
         await workspace.getByRole("heading",{name:"Live basket preview",exact:true}).waitFor();
         await workspace.getByRole("checkbox",{name:/Chicken Biryani/}).check();
         const request=page.waitForRequest(req=>new URL(req.url()).pathname==="/api/recommendations/cart"&&req.method()==="POST");
@@ -139,6 +154,10 @@ try {
         assert.equal(payload.maxResults,2);
         assert.equal(payload.cartTotal,200);
         await workspace.getByText("A classic biryani accompaniment",{exact:true}).waitFor();
+        await workspace.getByRole("button",{name:"Performance",exact:true}).click();
+        await workspace.getByText("25.0%",{exact:true}).waitFor();
+        await workspace.getByText("25 adds",{exact:true}).waitFor();
+        await workspace.getByText("Advanced settings",{exact:true}).click();
         await workspace.getByRole("link",{name:/Manual pairing overrides/}).waitFor();
         assert(await workspace.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Recommendation workspace must fit viewport");
         await page.screenshot({path:out+"/"+width+"x"+height+"-recommendations.png",animations:"disabled"});
