@@ -76,3 +76,7 @@ export const deleteRecommendationRule = (id, locationId = getActiveLocationId())
 export const fetchRuleStats = (locationId) =>
   apiClient.get("/api/admin/recommendation-rules/stats", { params: { locationId } }).then((r) => r.data);
 
+
+// Recorded interactions, not paid-order revenue.
+export const fetchRecommendationAnalytics = (locationId) =>
+  apiClient.get("/api/admin/growth/rec-analytics", {params:{restaurantId:locationId}}).then(r=>r.data);
