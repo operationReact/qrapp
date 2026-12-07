@@ -58,7 +58,7 @@ export default function CartRecommendations({ open=true }) {
     <div className="divide-y divide-stone-100">
       {suggestions.map(s=><div key={s.itemId} className="flex items-center gap-3 py-2">
         <Thumbnail key={s.itemId+":"+s.imageUrl} item={s}/>
-        <div className="min-w-0 flex-1"><p className="text-sm font-semibold leading-snug">{s.itemName}</p><p className="text-xs text-muted-foreground">{formatCurrency(s.price)}</p></div>
+        <div className="min-w-0 flex-1"><p className="text-sm font-semibold leading-snug">{s.itemName}</p><p className="text-xs text-muted-foreground">{formatCurrency(s.price)}</p>{s.source==="FAMILY"&&<p className="text-[11px] leading-snug text-muted-foreground">{s.reason}</p>}</div>
         <button type="button" className="flex min-h-10 shrink-0 items-center gap-1 rounded-lg border border-primary/30 px-3 text-sm font-semibold text-primary" aria-label={"Add "+s.itemName} onClick={()=>{
           addItem({id:s.itemId,name:s.itemName,imageUrl:s.imageUrl,price:Number(s.price),isVeg:s.isVeg,productType:s.productType,locationId:activeLocationId});
           track(s,"ACCEPTED");finishRecommendations();

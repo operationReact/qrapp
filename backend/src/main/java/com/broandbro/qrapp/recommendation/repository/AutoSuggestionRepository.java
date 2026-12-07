@@ -87,6 +87,16 @@ public interface AutoSuggestionRepository extends JpaRepository<AutoSuggestion, 
            """)
     List<AutoSuggestion> findAcceptedByItemIds(@Param("itemIds") List<Long> itemIds);
 
+    @Query("""
+           SELECT a FROM AutoSuggestion a
+           JOIN FETCH a.itemA ia
+           JOIN FETCH a.itemB ib
+           WHERE ia.id IN :itemIds AND a.status = 'REJECTED'
+             AND ia.location.id = :locationId AND ib.location.id = :locationId
+           """)
+    List<AutoSuggestion> findRejectedByItemIds(@Param("itemIds") List<Long> itemIds,
+                                               @Param("locationId") Long locationId);
+
     long countByStatus(SuggestionStatus status);
 
     @Query("""

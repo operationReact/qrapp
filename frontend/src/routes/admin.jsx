@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeftIcon, CaretRightIcon, SidebarIcon } from "@phosphor-icons/react";
 import { RoleGuard } from "@/components/RoleGuard";
 import { CAN_ACCESS_ADMIN, canAccessAdmin } from "@/lib/roles";
-import { ADMIN_NAVIGATION } from "@/lib/adminNavigation";
+import { ADMIN_NAVIGATION, recommendationWorkspacePath } from "@/lib/adminNavigation";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin")({ component: AdminLayout });
@@ -16,6 +16,7 @@ export const Route = createFileRoute("/admin")({ component: AdminLayout });
 const SECTION_LABELS = { Menu: "Menu Management", Offers: "Marketing", Analytics: "Reports" };
 
 function findNavTrail(pathname) {
+  pathname = recommendationWorkspacePath(pathname);
   let best = null;
   for (const group of ADMIN_NAVIGATION) {
     for (const item of group.items) {

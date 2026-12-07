@@ -5,6 +5,7 @@ on:
     paths:
       - "frontend/src/components/admin/AdminSidebar.jsx"
       - "frontend/src/lib/adminNavigation.js"
+      - "frontend/src/routes/admin/(growth)/recommendations.jsx"
       - "frontend/src/routes/admin/cost-expenses.jsx"
       - "frontend/src/components/admin/dashboard/CostCenterPanel.jsx"
       - "frontend/src/styles/admin-cost-expenses.css"
@@ -20,6 +21,7 @@ on:
       - "frontend/src/components/admin/AdminSidebar.jsx"
       - "frontend/src/styles/admin-sidebar-compact.css"
       - "frontend/src/lib/adminNavigation.js"
+      - "frontend/src/routes/admin/(growth)/recommendations.jsx"
       - "frontend/src/routes/admin/cost-expenses.jsx"
       - "frontend/src/components/admin/dashboard/CostCenterPanel.jsx"
       - "frontend/src/styles/admin-cost-expenses.css"

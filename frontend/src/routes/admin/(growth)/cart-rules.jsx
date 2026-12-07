@@ -112,7 +112,7 @@ function CartRuleFormDialog({ onOpenChange, menuItems, categories, onSubmit, sub
         <DialogHeader>
           <DialogTitle>{initial ? "Edit Cart Rule" : "New Cart Rule"}</DialogTitle>
           <DialogDescription>
-            When the cart meets the trigger, offer one item with a discount.
+            When the cart meets the trigger, nominate a product for contextual ranking. Configure checkout discounts in Promotions.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -348,7 +348,7 @@ function RulePreviewDialog({ onOpenChange, menuItems, rules, locationId }) {
 
   const sourceLabel = (s) => {
     if (s.ruleId) return rules.find((r) => r.id === s.ruleId)?.name ?? "Cart rule";
-    return { AUTO: "Frequently bought together", BEST_SELLER: "Best seller", MANUAL: "Cart rule", UPSELL: "Cart rule" }[s.source] ?? s.source;
+    return { AUTO: "Frequently bought together", FAMILY: "Food compatibility", MANUAL: "Cart rule", UPSELL: "Cart rule" }[s.source] ?? s.source;
   };
 
   return (
@@ -637,7 +637,7 @@ function AdminCartRulesPage() {
                   <TableHead className="font-semibold text-zinc-700 text-xs uppercase tracking-wide">Rule Name</TableHead>
                   <TableHead className="font-semibold text-zinc-700 text-xs uppercase tracking-wide">Trigger</TableHead>
                   <TableHead className="font-semibold text-zinc-700 text-xs uppercase tracking-wide">Offer Item</TableHead>
-                  <TableHead className="w-28 text-center font-semibold text-zinc-700 text-xs uppercase tracking-wide">Discount</TableHead>
+                  <TableHead className="w-28 text-center font-semibold text-zinc-700 text-xs uppercase tracking-wide">Legacy discount</TableHead>
                   <TableHead className="w-20 text-center font-semibold text-zinc-700 text-xs uppercase tracking-wide">Shown</TableHead>
                   <TableHead className="w-20 text-center font-semibold text-zinc-700 text-xs uppercase tracking-wide">Added</TableHead>
                   <TableHead className="w-20 text-center font-semibold text-zinc-700 text-xs uppercase tracking-wide">Rate</TableHead>

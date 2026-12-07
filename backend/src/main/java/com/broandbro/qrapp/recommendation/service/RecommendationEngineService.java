@@ -5,6 +5,9 @@ import com.broandbro.qrapp.classification.dto.ClassificationDtos.ItemClassificat
 import com.broandbro.qrapp.classification.service.ClassificationService;
 import com.broandbro.qrapp.entity.MenuItem;
 import com.broandbro.qrapp.entity.MenuItemSellingPriceHistory;
+import com.broandbro.qrapp.enums.ProductType;
+import org.springframework.data.domain.PageRequest;
+import com.broandbro.qrapp.recommendation.service.FoodRelationshipPolicy.Family;
 import com.broandbro.qrapp.recommendation.dto.RecommendationDtos.*;
 import com.broandbro.qrapp.recommendation.entity.RecommendationRule;
 import com.broandbro.qrapp.recommendation.enums.TriggerType;
@@ -40,6 +43,7 @@ public class RecommendationEngineService {
     static final int MAX_RESULTS = 2;
     static final BigDecimal BUDGET_RATIO = new BigDecimal("0.30");
     private static final int MAX_CART_IDS = 100;
+    private static final int MAX_FAMILY_CATALOGUE = 500;
 
     record Candidate(MenuItem item, Long sourceId, String source, Long ruleId,
                      String roleOverride, double evidence) {}
@@ -67,7 +71,11 @@ public class RecommendationEngineService {
         // Never allow a client-reported total to inflate the recommendation budget.
         if (req.getCartTotal() != null && req.getCartTotal().signum() > 0)
             subtotal = subtotal.min(req.getCartTotal());
-        BigDecimal budget = subtotal.multiply(BUDGET_RATIO);
+        // Small tea/snack orders need a modest absolute allowance, not a ₹4 add-on.
+        // One suggestion only below ₹100; total suggested spend never exceeds ₹30
+        // for such small baskets.
+        boolean smallBasket = subtotal.compareTo(BigDecimal.valueOf(100)) < 0;
+        BigDecimal budget = smallBasket ? BigDecimal.valueOf(30) : subtotal.multiply(BUDGET_RATIO);
 
         List<Long> categories = cart.stream().map(MenuItem::getCategory).filter(Objects::nonNull)
                 .map(c -> c.getId()).distinct().toList();
@@ -98,10 +106,29 @@ public class RecommendationEngineService {
             candidates.add(new Candidate(pair.getItemB(), pair.getItemA().getId(), "AUTO", null,
                     null, 35 + 35 * Math.min(1, confidence)));
         }
+        // Reusable semantic evidence works even with zero manual rules or sales.
+        Map<Long, Family> basketFamilies = cart.stream().collect(Collectors.toMap(
+                MenuItem::getId, FoodRelationshipPolicy::family));
+        Set<Family> presentFamilies = new HashSet<>(basketFamilies.values());
+        if (presentFamilies.stream().anyMatch(f -> f != Family.UNKNOWN)) {
+            for (MenuItem target : menuRepo.findVisibleByLocationAndProductType(
+                    scope, ProductType.PREPARED_FOOD, PageRequest.of(0, MAX_FAMILY_CATALOGUE))) {
+                if (!eligible(target, scope) || basket.containsKey(target.getId())) continue;
+                Family targetFamily = FoodRelationshipPolicy.family(target);
+                if (presentFamilies.contains(targetFamily)) continue;
+                for (MenuItem source : cart) {
+                    var relationship = FoodRelationshipPolicy.relationship(basketFamilies.get(source.getId()), targetFamily);
+                    relationship.ifPresent(rel -> candidates.add(new Candidate(target, source.getId(),
+                            "FAMILY", null, targetFamily.role(), rel.strength())));
+                }
+            }
+        }
+        Set<Long> blockedTargets = autoSuggRepo.findRejectedByItemIds(ids, scope).stream()
+                .map(a -> a.getItemB().getId()).collect(Collectors.toSet());
         Set<Long> customizable = new HashSet<>(addonGroups.findMenuItemIdsWithActiveAddons(scope));
         boolean vegBasket = cart.stream().allMatch(i -> Boolean.TRUE.equals(i.getIsVeg()));
         candidates.removeIf(c -> !eligible(c.item(), scope) || basket.containsKey(c.item().getId())
-                || customizable.contains(c.item().getId()) || isCombo(c.item()) || (vegBasket && !Boolean.TRUE.equals(c.item().getIsVeg())));
+                || blockedTargets.contains(c.item().getId()) || customizable.contains(c.item().getId()) || isCombo(c.item()) || (vegBasket && !Boolean.TRUE.equals(c.item().getIsVeg())));
         if (candidates.isEmpty()) return empty("NO_RELEVANT_PAIRING");
         Map<Long, MenuItem> targets = candidates.stream().map(Candidate::item)
                 .collect(Collectors.toMap(MenuItem::getId, i -> i, (a,b) -> a));
@@ -112,6 +139,7 @@ public class RecommendationEngineService {
         Map<Long, ItemClassificationResponse> classes = classificationSvc.getItemClassificationBatch(classificationIds, scope);
         Set<String> present = cart.stream().map(i -> role(i, classes.get(i.getId()))).collect(Collectors.toSet());
 
+        if (present.containsAll(Set.of("PRIMARY", "ACCOMPANIMENT", "DRINK"))) return empty("COMPLETE_MEAL");
         List<Ranked> ranked = new ArrayList<>();
         for (Candidate c : candidates) {
             Long id = c.item().getId();
@@ -119,7 +147,11 @@ public class RecommendationEngineService {
             var stock = availability.get(id);
             if (stock == null || !stock.orderable() || !positive(price) || price.compareTo(budget) > 0) continue;
             String role = c.roleOverride() != null ? c.roleOverride() : role(c.item(), classes.get(id));
+            Family candidateFamily = FoodRelationshipPolicy.family(c.item());
+            if (candidateFamily != Family.UNKNOWN && presentFamilies.contains(candidateFamily)) continue;
             if (!"UNKNOWN".equals(role) && present.contains(role)) continue;
+            // Even a rule override cannot turn a known drink into a missing side.
+            if (candidateFamily != Family.UNKNOWN && present.contains(candidateFamily.role())) continue;
             // Weak category/value triggers need a known complementary role.
             if ("UPSELL".equals(c.source()) && (!Set.of("DRINK","ACCOMPANIMENT","DESSERT","SNACK").contains(role)
                     || present.stream().allMatch("UNKNOWN"::equals))) continue;
@@ -137,22 +169,31 @@ public class RecommendationEngineService {
                 .thenComparing(r -> r.candidate().item().getId()));
         Set<Long> seen = new HashSet<>();
         Set<String> roles = new HashSet<>(present);
+        Set<Family> selectedFamilies = new HashSet<>(presentFamilies);
         List<RecommendationSuggestion> results = new ArrayList<>();
         BigDecimal remaining = budget;
         int limit = req.getMaxResults() <= 0 ? MAX_RESULTS : Math.min(MAX_RESULTS, req.getMaxResults());
+        if (smallBasket) limit = 1;
         for (Ranked rank : ranked) {
             Candidate c = rank.candidate();
             Long id = c.item().getId();
-            if (seen.contains(id) || (!"UNKNOWN".equals(rank.role()) && roles.contains(rank.role()))
+            Family family = FoodRelationshipPolicy.family(c.item());
+            if (seen.contains(id) || (family != Family.UNKNOWN && (selectedFamilies.contains(family) || roles.contains(family.role()))) || (!"UNKNOWN".equals(rank.role()) && roles.contains(rank.role()))
                     || rank.price().compareTo(remaining) > 0) continue;
             results.add(RecommendationSuggestion.builder().itemId(id).itemName(c.item().getName())
                     .imageUrl(c.item().getImageUrl()).price(rank.price()).source(c.source()).ruleId(c.ruleId())
                     .sourceItemId(c.sourceId()).isVeg(c.item().getIsVeg()).productType(c.item().getProductType() == null ? null : c.item().getProductType().name())
-                    .reason("AUTO".equals(c.source()) ? "Frequently ordered together" :
+                    .sourceFamily(c.sourceId() == null ? null : basketFamilies.getOrDefault(c.sourceId(), Family.UNKNOWN).name())
+                    .targetFamily(FoodRelationshipPolicy.family(c.item()).name())
+                    .reason("FAMILY".equals(c.source()) ? FoodRelationshipPolicy.relationship(
+                            basketFamilies.get(c.sourceId()), FoodRelationshipPolicy.family(c.item()))
+                            .map(FoodRelationshipPolicy.Relationship::reason).orElse("Complements your order")
+                            : "AUTO".equals(c.source()) ? "Frequently ordered together" :
                             "MANUAL".equals(c.source()) ? "Pairs with your order" : "Complements your order")
                     .build());
             seen.add(id);
             roles.add(rank.role());
+            if (family != Family.UNKNOWN) { selectedFamilies.add(family); roles.add(family.role()); }
             remaining = remaining.subtract(rank.price());
             if (results.size() >= limit) break;
         }
@@ -178,6 +219,8 @@ public class RecommendationEngineService {
         String raw = c != null && c.getComboRole() != null ? normalize(c.getComboRole().getName()) : "";
         String role = roleName(raw);
         if (!"UNKNOWN".equals(role)) return role;
+        Family family = FoodRelationshipPolicy.family(i);
+        if (family != Family.UNKNOWN) return family.role();
         return roleName(category(i));
     }
     private static String roleName(String raw) {

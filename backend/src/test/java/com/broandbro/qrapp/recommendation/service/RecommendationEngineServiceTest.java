@@ -12,6 +12,8 @@ import com.broandbro.qrapp.recommendation.repository.AutoSuggestionRepository;
 import com.broandbro.qrapp.repository.*;
 import com.broandbro.qrapp.service.InventoryService;
 import com.broandbro.qrapp.enums.StockStatus;
+import com.broandbro.qrapp.enums.ProductType;
+import org.springframework.data.domain.Pageable;
 import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.util.*;
@@ -101,5 +103,46 @@ class RecommendationEngineServiceTest {
         when(auto.findAcceptedByItemIds(List.of(1L))).thenReturn(List.of(AutoSuggestion.builder().itemA(main).itemB(snack).confidence(new BigDecimal("0.65")).coCount(12).build()));
         var suggestion=engine.getCartSuggestions(req(1)).getSuggestions().get(0);
         assertEquals("AUTO",suggestion.getSource());assertEquals(1L,suggestion.getSourceItemId());assertEquals(2L,suggestion.getItemId());
+    }
+
+    void familyCatalogue(MenuItem... items) {
+        when(menu.findVisibleByLocationAndProductType(eq(1L),eq(ProductType.PREPARED_FOOD),any(Pageable.class))).thenReturn(List.of(items));
+    }
+    @Test void familyPairingsWorkWithoutManualRulesOrSalesHistory() {
+        var main=item(1,"Chicken Biryani","Mains",1);var raita=item(2,"Raita","Sides",1);
+        var drink=item(3,"Lemon Soda","Drinks",1);var unrelated=item(4,"Onion Rings","Snacks",1);
+        setup(main,raita,drink,unrelated);familyCatalogue(main,raita,drink,unrelated);
+        var result=engine.getCartSuggestions(req(1));
+        assertEquals(List.of(2L,3L),result.getSuggestions().stream().map(s->s.getItemId()).toList());
+        result.getSuggestions().forEach(s->{assertEquals("FAMILY",s.getSource());assertEquals("BIRYANI",s.getSourceFamily());assertNotNull(s.getReason());});
+    }
+    @Test void knownFamilyPairingDoesNotOverrideRejectedPair() {
+        var main=item(1,"Biryani","Mains",1);var raita=item(2,"Raita","Sides",1);
+        setup(main,raita);familyCatalogue(raita);
+        when(auto.findRejectedByItemIds(List.of(1L),1L)).thenReturn(List.of(AutoSuggestion.builder().itemA(main).itemB(raita).build()));
+        assertTrue(engine.getCartSuggestions(req(1)).getSuggestions().isEmpty());
+    }
+    @Test void affordableTeaBasketGetsOneNaturalSnack() {
+        var tea=item(1,"Masala Tea","Drinks",1);var snack=item(2,"Samosa","Snacks",1);
+        var biscuit=item(3,"Biscuits","Bakery",1);setup(tea,snack,biscuit);familyCatalogue(snack,biscuit);
+        when(prices.findActivePricesForItems(eq(List.of(1L)),any())).thenReturn(List.of(price(tea,15)));
+        var request=req(1);request.setCartTotal(BigDecimal.valueOf(15));
+        var results=engine.getCartSuggestions(request).getSuggestions();
+        assertEquals(1,results.size());assertEquals(2L,results.get(0).getItemId());assertEquals("FAMILY",results.get(0).getSource());
+    }
+    @Test void completeMealAndDuplicateBeverageAreNotUpsold() {
+        var main=item(1,"Biryani","Mains",1);var side=item(2,"Raita","Sides",1);
+        var drink=item(3,"Lemon Soda","Drinks",1);var dessert=item(4,"Ice Cream","Desserts",1);
+        var otherDrink=item(5,"Lassi","Drinks",1);setup(main,side,drink,dessert,otherDrink);
+        when(menu.findByIdInAndLocationId(List.of(1L,2L,3L),1L)).thenReturn(List.of(main,side,drink));
+        familyCatalogue(main,side,drink,dessert,otherDrink);
+        when(rules.mealCompanions(1L,1L)).thenReturn(List.of(rule(main,dessert,1,PairingRole.DESSERT)));
+        assertTrue(engine.getCartSuggestions(req(1,2,3)).getSuggestions().isEmpty());
+    }
+    @Test void unknownNameDoesNotInventFoodRelationship() {
+        var main=item(1,"Mystery Special","Specials",1);var snack=item(2,"Samosa","Snacks",1);
+        setup(main,snack);familyCatalogue(snack);
+        assertTrue(engine.getCartSuggestions(req(1)).getSuggestions().isEmpty());
+        assertEquals(FoodRelationshipPolicy.Family.UNKNOWN,FoodRelationshipPolicy.family(item(3,"Tea with Samosa","Snacks",1)));
     }
 }

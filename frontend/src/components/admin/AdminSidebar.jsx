@@ -8,14 +8,14 @@ import { useAuth } from "@/context/AuthContext";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { cn } from "@/lib/utils";
 import { canAccessAdmin, hasRole } from "@/lib/roles";
-import { ADMIN_NAVIGATION } from "@/lib/adminNavigation";
+import { ADMIN_NAVIGATION, recommendationWorkspacePath } from "@/lib/adminNavigation";
 import { ALL_LOCATIONS } from "@/lib/allLocations";
 import { useEffect, useId, useRef, useState } from "react";
 
 const SECTION_LABELS = { Menu: "Menu Management", Offers: "Marketing", Analytics: "Reports" };
 
 function getActiveNavPath(pathname, navPaths) {
-  const path = pathname.replace(/\/$/, "") || "/";
+  const path = recommendationWorkspacePath(pathname).replace(/\/$/, "") || "/";
   return navPaths.filter(to => path === to || (to !== "/admin" && path.startsWith(to + "/")))
     .sort((a, b) => b.length - a.length)[0];
 }
