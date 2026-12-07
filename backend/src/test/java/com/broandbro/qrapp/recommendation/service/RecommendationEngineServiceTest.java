@@ -1,0 +1,105 @@
+package com.broandbro.qrapp.recommendation.service;
+
+import com.broandbro.qrapp.addon.repository.MenuItemAddonGroupRepository;
+import com.broandbro.qrapp.classification.service.ClassificationService;
+import com.broandbro.qrapp.entity.*;
+import com.broandbro.qrapp.recommendation.dto.RecommendationDtos.CartRecommendationRequest;
+import com.broandbro.qrapp.recommendation.entity.RecommendationRule;
+import com.broandbro.qrapp.recommendation.entity.AutoSuggestion;
+import com.broandbro.qrapp.recommendation.enums.PairingRole;
+import com.broandbro.qrapp.recommendation.enums.TriggerType;
+import com.broandbro.qrapp.recommendation.repository.AutoSuggestionRepository;
+import com.broandbro.qrapp.repository.*;
+import com.broandbro.qrapp.service.InventoryService;
+import com.broandbro.qrapp.enums.StockStatus;
+import org.junit.jupiter.api.Test;
+import java.math.BigDecimal;
+import java.util.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class RecommendationEngineServiceTest {
+    final RecommendationRuleService rules = mock(RecommendationRuleService.class);
+    final AutoSuggestionRepository auto = mock(AutoSuggestionRepository.class);
+    final MenuRepository menu = mock(MenuRepository.class);
+    final MenuItemSellingPriceHistoryRepository prices = mock(MenuItemSellingPriceHistoryRepository.class);
+    final ClassificationService classification = mock(ClassificationService.class);
+    final InventoryService inventory = mock(InventoryService.class);
+    final MenuItemAddonGroupRepository addons = mock(MenuItemAddonGroupRepository.class);
+    final RecommendationEngineService engine = new RecommendationEngineService(rules,auto,menu,prices,classification,inventory,addons);
+
+    MenuItem item(long id,String name,String category,long location) {
+        var i = new MenuItem(); i.setId(id); i.setName(name); i.setAvailable(true);
+        i.setIsVeg(true); i.setLocation(Location.builder().id(location).build());
+        var c = new Category(); c.setId(100L+id); c.setName(category); i.setCategory(c); return i;
+    }
+    MenuItemSellingPriceHistory price(MenuItem item,int amount) {
+        return MenuItemSellingPriceHistory.builder().menuItem(item).sellingPrice(BigDecimal.valueOf(amount)).build();
+    }
+    CartRecommendationRequest req(long... ids) {
+        var r = new CartRecommendationRequest(); r.setItemIds(Arrays.stream(ids).boxed().toList());
+        r.setLocationId(1L); r.setCartTotal(BigDecimal.valueOf(200)); r.setMaxResults(10); return r;
+    }
+    void setup(MenuItem main, MenuItem... targets) {
+        when(menu.findByIdInAndLocationId(List.of(main.getId()),1L)).thenReturn(List.of(main));
+        when(classification.getItemClassificationBatch(anyList(),eq(1L))).thenReturn(Map.of());
+        when(addons.findMenuItemIdsWithActiveAddons(1L)).thenReturn(List.of());
+        var p = new ArrayList<MenuItemSellingPriceHistory>(); p.add(price(main,200));
+        var available = new HashMap<Long,InventoryService.MenuItemAvailability>();
+        for(var target: targets) {p.add(price(target,25));available.put(target.getId(),new InventoryService.MenuItemAvailability(true,StockStatus.UNLIMITED));}
+        when(prices.findActivePricesForItems(anyList(),any())).thenAnswer(inv -> {
+            List<Long> ids=inv.getArgument(0);return p.stream().filter(x->ids.contains(x.getMenuItem().getId())).toList();});
+        when(inventory.getAvailability(anyList())).thenReturn(available);
+    }
+    RecommendationRule rule(MenuItem source, MenuItem target, long id, PairingRole role) {
+        return RecommendationRule.builder().id(id).triggerItem(source).targetItem(target)
+                .triggerType(TriggerType.ITEM_IN_CART).mealRole(role).priority(1).rewardValue(BigDecimal.TEN).build();
+    }
+    @Test void twoCombosSuppressAllUpselling() {
+        var a=item(1,"Combo Meal","Meals",1);var b=item(2,"Evening Snack Combo","Snacks",1);
+        when(menu.findByIdInAndLocationId(List.of(1L,2L),1L)).thenReturn(List.of(a,b));
+        var result=engine.getCartSuggestions(req(1,2));
+        assertEquals("COMBO_BASKET",result.getResolvedBy());assertTrue(result.getSuggestions().isEmpty());
+        verifyNoInteractions(rules, auto, prices);
+    }
+    @Test void mixedLocationBasketFailsClosed() {
+        when(menu.findByIdInAndLocationId(List.of(1L,2L),1L)).thenReturn(List.of(item(1,"Biryani","Mains",1)));
+        assertEquals("INVALID_BASKET",engine.getCartSuggestions(req(1,2)).getResolvedBy());
+    }
+    @Test void manualMealRulesNowReachCartWithoutUnsupportedDiscounts() {
+        var main=item(1,"Biryani","Mains",1);var drink=item(2,"Lassi","Drinks",1);var side=item(3,"Raita","Sides",1);
+        var dessert=item(4,"Ice cream","Desserts",1);setup(main,drink,side,dessert);
+        when(rules.mealCompanions(1L,1L)).thenReturn(List.of(rule(main,drink,10,PairingRole.DRINK),rule(main,side,11,PairingRole.SIDE),rule(main,dessert,12,PairingRole.DESSERT)));
+        var result=engine.getCartSuggestions(req(1));
+        assertEquals(2,result.getSuggestions().size());
+        assertEquals(List.of(2L,3L),result.getSuggestions().stream().map(s->s.getItemId()).toList());
+        result.getSuggestions().forEach(s->{assertEquals(1L,s.getSourceItemId());assertNull(s.getDiscountLabel());assertNull(s.getDiscountAmount());});
+    }
+    @Test void filtersUnavailableCrossLocationNonVegAndCustomizableTargets() {
+        var main=item(1,"Biryani","Mains",1);var stock=item(2,"Lassi","Drinks",1);
+        var foreign=item(3,"Other side","Sides",2);var nonVeg=item(4,"Chicken","Sides",1);nonVeg.setIsVeg(false);
+        var hidden=item(5,"Hidden","Sides",1);hidden.setIsHidden(true);
+        var custom=item(6,"Custom tea","Drinks",1);setup(main,stock,foreign,nonVeg,hidden,custom);
+        when(addons.findMenuItemIdsWithActiveAddons(1L)).thenReturn(List.of(6L));
+        when(inventory.getAvailability(anyList())).thenReturn(Map.of());
+        when(rules.mealCompanions(1L,1L)).thenReturn(List.of(rule(main,stock,10,PairingRole.DRINK),rule(main,foreign,11,PairingRole.SIDE),rule(main,nonVeg,12,PairingRole.SIDE),rule(main,hidden,13,PairingRole.SIDE),rule(main,custom,14,PairingRole.DRINK)));
+        assertTrue(engine.getCartSuggestions(req(1)).getSuggestions().isEmpty());
+    }
+    @Test void combinedSpendLimitAndDuplicateRoleAreEnforced() {
+        var main=item(1,"Tea","Drinks",1);var snack=item(2,"Samosa","Snacks",1);
+        var snack2=item(3,"Biscuit","Snacks",1);var dessert=item(4,"Sweet","Desserts",1);setup(main,snack,snack2,dessert);
+        when(rules.mealCompanions(1L,1L)).thenReturn(List.of(rule(main,snack,1,PairingRole.SIDE),rule(main,snack2,2,PairingRole.SIDE),rule(main,dessert,3,PairingRole.DESSERT)));
+        var req=req(1);req.setCartTotal(BigDecimal.valueOf(100));
+        assertEquals(1,engine.getCartSuggestions(req).getSuggestions().size());
+    }
+    @Test void popularityWithoutPairingDoesNotProduceSuggestions() {
+        var main=item(1,"Tea","Drinks",1);setup(main);
+        assertTrue(engine.getCartSuggestions(req(1)).getSuggestions().isEmpty());
+    }
+    @Test void approvedLearnedPairIsRankedAndRetainsTrueSource() {
+        var main=item(1,"Tea","Drinks",1);var snack=item(2,"Samosa","Snacks",1);setup(main,snack);
+        when(auto.findAcceptedByItemIds(List.of(1L))).thenReturn(List.of(AutoSuggestion.builder().itemA(main).itemB(snack).confidence(new BigDecimal("0.65")).coCount(12).build()));
+        var suggestion=engine.getCartSuggestions(req(1)).getSuggestions().get(0);
+        assertEquals("AUTO",suggestion.getSource());assertEquals(1L,suggestion.getSourceItemId());assertEquals(2L,suggestion.getItemId());
+    }
+}
