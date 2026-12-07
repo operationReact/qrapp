@@ -111,12 +111,12 @@ try {
       await costPage.getByRole("heading",{name:"Cost overview",exact:true}).waitFor();
       await costPage.getByText("$0.096",{exact:true}).first().waitFor();
       await costPage.getByText("$2.1136",{exact:true}).waitFor();
+      await costPage.getByLabel("Location",{exact:true}).selectOption("all");
       const periodRequest=page.waitForRequest(req=>{const url=new URL(req.url());return url.pathname==="/admin/cost-center"&&url.searchParams.get("period")==="previous";});
       await costPage.getByLabel("AI usage period").selectOption("previous");
       await periodRequest;
       await costPage.getByText("$1.25",{exact:true}).waitFor();
       const locationRequest=page.waitForRequest(req=>{const url=new URL(req.url());return url.pathname==="/admin/cost-center"&&url.searchParams.get("period")==="previous"&&url.searchParams.get("locationId")==="1";});
-      if(await costPage.getByLabel("Location",{exact:true}).inputValue()==="1")await costPage.getByLabel("Location",{exact:true}).selectOption("all");
       await costPage.getByLabel("Location",{exact:true}).selectOption("1");
       await locationRequest;
       assert(await costPage.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Cost page must fit viewport");
