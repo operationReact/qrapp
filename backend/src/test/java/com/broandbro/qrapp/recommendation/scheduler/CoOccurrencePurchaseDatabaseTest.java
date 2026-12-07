@@ -55,7 +55,7 @@ class CoOccurrencePurchaseDatabaseTest {
         var first=result.get(0);
         assertEquals(1,n(first,"item_a"));assertEquals(2,n(first,"item_b"));
         // Both repeated lines, cancelled/unpaid/refunded sales and deleted/foreign products excluded.
-        assertEquals(5,n(first,"n"));
+        assertEquals(5,n(first,"co_count"));
         var counts=new NamedParameterJdbcTemplate(db).query(CoOccurrenceScheduler.PURCHASE_PAIRS_SQL,
           Map.of("since",Date.valueOf("2026-09-01"),"minCoCount",5),
           (rs,index)->List.of(rs.getLong(1),rs.getLong(2),rs.getLong(3),rs.getLong(4),rs.getLong(5),rs.getLong(6)));
