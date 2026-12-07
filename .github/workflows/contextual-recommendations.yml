@@ -22,11 +22,12 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
       - name: Test contextual engine and existing rules
-        working-directory: backend
-        run: bash ./gradlew test --tests '*RecommendationEngineServiceTest' --tests '*RecommendationRuleServiceTest' --no-daemon
+        run: gradle :backend:test --tests '*RecommendationEngineServiceTest' --tests '*RecommendationRuleServiceTest' --no-daemon
       - name: Upload test evidence
         if: always()
         uses: actions/upload-artifact@v4
