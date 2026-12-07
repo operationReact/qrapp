@@ -23,7 +23,7 @@ try {
     const path=new URL(route.request().url()).pathname;
     const headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET, POST, OPTIONS"};
     if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
-    const data=path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"Build Your Own Combo",subtitle:"Mix & match your favorites. Add more items, unlock bigger savings.",badge:"SAVE UP TO 20%",ctaLabel:"Start Building",targetType:"COMBO",targetId:"byoc",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"DYNAMIC",animationIntensity:"MEDIUM"},{id:2,type:"HERO",title:"BB Exclusive Products",subtitle:"Exclusive recipes crafted by our chefs, nowhere else.",badge:"HOUSE SPECIALS",ctaLabel:"Explore Collection",targetType:"CATEGORY",targetId:"Breakfast%20Specials",imageUrl:origin+"/layout-fixture-campaign.svg",stylePreset:"NEW_ARRIVAL",animationPreset:"NONE"},{id:4,type:"HERO",title:"UP TO 70% OFF",subtitle:"on Biryani & Specials",badge:"BIRYANI FEST",ctaLabel:"Order Now",targetType:"CATEGORY",targetId:"Lunch%20Meals",imageUrl:origin+"/layout-fixture-campaign.svg",stylePreset:"HOT_DEAL",animationPreset:"NONE"}],discovery:[],promotions:[{id:3,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
+    const data=path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"Build Your Own Combo",subtitle:"Mix & match your favorites. Add more items, unlock bigger savings.",badge:"SAVE UP TO 20%",ctaLabel:"Start Building",targetType:"COMBO",targetId:"byoc",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"DYNAMIC",animationIntensity:"MEDIUM"},{id:2,type:"HERO",title:"BB Exclusive Products",subtitle:"Exclusive recipes crafted by our chefs, nowhere else.",badge:"HOUSE SPECIALS",ctaLabel:"Explore Collection",targetType:"CATEGORY",targetId:"Breakfast%20Specials",imageUrl:origin+"/layout-fixture-campaign.svg",stylePreset:"NEW_ARRIVAL",animationPreset:"NONE"},{id:4,type:"HERO",title:"UP TO 70% OFF",subtitle:"on Biryani & Specials",badge:"BIRYANI FEST",ctaLabel:"Order Now",targetType:"CATEGORY",targetId:"Lunch%20Meals",imageUrl:origin+"/layout-fixture-campaign.svg",stylePreset:"HOT_DEAL",animationPreset:"NONE"}],discovery:[],promotions:[{id:3,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
     return route.fulfill({json:data,headers});
    });
    await context.route("**/layout-fixture-*.svg", route=>{
@@ -232,6 +232,14 @@ try {
    }
    await cartButton.click();
    await page.getByRole("dialog").getByText("Your Cart",{exact:true}).waitFor();
+   const recommendations=page.getByRole("region",{name:"Suggested with your order"});
+   await recommendations.getByRole("button",{name:"Add Lemon Soda",exact:true}).waitFor();
+   assert.equal(await recommendations.getByRole("button",{name:/^Add /}).count(),1);
+   await page.screenshot({path:out+"/"+width+"-cart-recommendations.png",animations:"disabled"});
+   await recommendations.getByRole("button",{name:"Dismiss recommendations"}).click();
+   await recommendations.waitFor({state:"hidden"});
+   assert.equal(await page.getByRole("dialog").getByText("Your Cart",{exact:true}).count(),1,"Dismissing recommendations must not close cart");
+
    if(width===390){
      await page.emulateMedia({reducedMotion:"no-preference"});
      await page.goto(origin+"/");
