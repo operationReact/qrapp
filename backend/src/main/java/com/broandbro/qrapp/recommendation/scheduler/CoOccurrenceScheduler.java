@@ -107,6 +107,11 @@ public class CoOccurrenceScheduler {
     public void run() {
         LocalDate since = BusinessTime.today().minusDays(LOOKBACK_DAYS);
         long startMs = System.currentTimeMillis();
+        // Prevent manual and scheduled runs from concurrently resetting evidence.
+        if (!Boolean.TRUE.equals(em.createNativeQuery("SELECT pg_try_advisory_xact_lock(730046162)").getSingleResult())) {
+            log.info("[CoOccurrenceScheduler] Another purchase learning run is active");
+            return;
+        }
 
         // One consistent location-scoped snapshot. Repeated lines/options count once
         // per order, not as separate purchases. Payment and fulfilment must both
