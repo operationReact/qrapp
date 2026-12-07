@@ -4,6 +4,7 @@ import com.broandbro.qrapp.recommendation.entity.AutoSuggestion;
 import com.broandbro.qrapp.recommendation.enums.SuggestionStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
@@ -86,6 +87,11 @@ public interface AutoSuggestionRepository extends JpaRepository<AutoSuggestion, 
            ORDER BY a.confidence DESC
            """)
     List<AutoSuggestion> findAcceptedByItemIds(@Param("itemIds") List<Long> itemIds);
+
+    /** Reset stale rolling evidence without changing review status or identity. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE AutoSuggestion a SET a.coCount = 0, a.confidence = 0 WHERE a.status <> 'REJECTED'")
+    void clearRollingEvidence();
 
     long countByStatus(SuggestionStatus status);
 
