@@ -1,5 +1,6 @@
 package com.broandbro.qrapp.recommendation.service;
 
+import com.broandbro.qrapp.addon.repository.MenuItemAddonGroupRepository;
 import com.broandbro.qrapp.classification.dto.ClassificationDtos.ItemClassificationResponse;
 import com.broandbro.qrapp.classification.service.ClassificationService;
 import com.broandbro.qrapp.entity.MenuItem;
@@ -34,6 +35,7 @@ public class RecommendationEngineService {
     private final MenuItemSellingPriceHistoryRepository priceRepo;
     private final ClassificationService classificationSvc;
     private final InventoryService inventorySvc;
+    private final MenuItemAddonGroupRepository addonGroups;
 
     static final int MAX_RESULTS = 2;
     static final BigDecimal BUDGET_RATIO = new BigDecimal("0.30");
@@ -46,7 +48,7 @@ public class RecommendationEngineService {
     @Transactional(readOnly = true)
     public CartRecommendationResponse getCartSuggestions(CartRecommendationRequest req) {
         if (req.getItemIds() == null || req.getItemIds().isEmpty()
-                || req.getItemIds().size() > MAX_CART_IDS || req.getItemIds().contains(null)) return empty("EMPTY_CART");
+                || req.getItemIds().size() > MAX_CART_IDS || req.getItemIds().stream().anyMatch(Objects::isNull)) return empty("EMPTY_CART");
         List<Long> ids = req.getItemIds().stream().distinct().toList();
         Long location = req.getLocationId();
         if (location == null) location = menuRepo.findLocationIdById(ids.get(0)).orElse(null);
@@ -96,9 +98,10 @@ public class RecommendationEngineService {
             candidates.add(new Candidate(pair.getItemB(), pair.getItemA().getId(), "AUTO", null,
                     null, 35 + 35 * Math.min(1, confidence)));
         }
+        Set<Long> customizable = new HashSet<>(addonGroups.findMenuItemIdsWithActiveAddons(scope));
         boolean vegBasket = cart.stream().allMatch(i -> Boolean.TRUE.equals(i.getIsVeg()));
         candidates.removeIf(c -> !eligible(c.item(), scope) || basket.containsKey(c.item().getId())
-                || isCombo(c.item()) || (vegBasket && !Boolean.TRUE.equals(c.item().getIsVeg())));
+                || customizable.contains(c.item().getId()) || isCombo(c.item()) || (vegBasket && !Boolean.TRUE.equals(c.item().getIsVeg())));
         if (candidates.isEmpty()) return empty("NO_RELEVANT_PAIRING");
         Map<Long, MenuItem> targets = candidates.stream().map(Candidate::item)
                 .collect(Collectors.toMap(MenuItem::getId, i -> i, (a,b) -> a));
