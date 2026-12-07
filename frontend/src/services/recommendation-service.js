@@ -16,9 +16,8 @@ export const getCartRecommendations = (payload) =>
 const EMPTY_CART_SUGGESTIONS = { meal: null, bundle: null, suggestions: [] };
 
 /**
- * Single cart upsell query. The server applies the priority:
- * meal ("Complete Your Meal") → bundle ("Frequently Bought Together") → suggestions.
- * Only one slot is populated. Errors resolve to an empty result so the cart still works.
+ * Single contextual cart upsell query. Legacy slots are kept for API compatibility.
+ * Errors resolve to an empty result so the cart still works.
  *
  * @param {{ cartItemIds: number[], categoryIds?: number[], cartTotal?: number, maxResults?: number, locationId?: number }} payload
  * @returns {Promise<{meal, bundle, suggestions: Array}>}
