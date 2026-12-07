@@ -81,7 +81,7 @@ public class CoOccurrenceScheduler {
               ON a.order_id=b.order_id AND a.location_id=b.location_id AND a.item_id<b.item_id
             GROUP BY a.location_id,a.item_id,b.item_id HAVING COUNT(*) >= :minCoCount
         )
-        SELECT p.item_a,p.item_b,p.n,ac.n,bc.n,pop.n
+        SELECT p.item_a,p.item_b,p.n AS co_count,ac.n AS a_count,bc.n AS b_count,pop.n AS population
         FROM pairs p
         JOIN item_counts ac ON ac.location_id=p.location_id AND ac.item_id=p.item_a
         JOIN item_counts bc ON bc.location_id=p.location_id AND bc.item_id=p.item_b
@@ -143,12 +143,8 @@ public class CoOccurrenceScheduler {
             // Lift uses a location-specific population of eligible completed sales.
             BigDecimal lift = BigDecimal.ZERO;
             if (aCount > 0 && bCount > 0 && totalOrders > 0) {
-                BigDecimal pAB = BigDecimal.valueOf(coCount).divide(BigDecimal.valueOf(totalOrders), 6, RoundingMode.HALF_UP);
-                BigDecimal pA  = BigDecimal.valueOf(aCount) .divide(BigDecimal.valueOf(totalOrders), 6, RoundingMode.HALF_UP);
-                BigDecimal pB  = BigDecimal.valueOf(bCount) .divide(BigDecimal.valueOf(totalOrders), 6, RoundingMode.HALF_UP);
-                if (pA.compareTo(BigDecimal.ZERO) > 0 && pB.compareTo(BigDecimal.ZERO) > 0) {
-                    lift = pAB.divide(pA.multiply(pB), 4, RoundingMode.HALF_UP);
-                }
+                lift = BigDecimal.valueOf(coCount).multiply(BigDecimal.valueOf(totalOrders))
+                        .divide(BigDecimal.valueOf(aCount).multiply(BigDecimal.valueOf(bCount)),4,RoundingMode.HALF_UP);
             }
 
             // Upsert A→B
