@@ -126,7 +126,7 @@ try {
       assert(await costPage.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Cost page must fit viewport");
       await page.screenshot({path:out+"/"+width+"x"+height+"-cost-expenses.png",animations:"disabled"});
       if(width===390||width===1440){
-        if(width<1024) await page.getByRole("button",{name:"Open admin menu",exact:true}).first().click();
+        if(width<1024) await page.getByRole("button",{name:"Toggle navigation",exact:true}).first().click();
         await nav.getByRole("link",{name:"Recommendations & Upselling",exact:true}).click();
         await page.waitForURL("**/admin/recommendations");
         const workspace=page.getByTestId("recommendations-workspace");
