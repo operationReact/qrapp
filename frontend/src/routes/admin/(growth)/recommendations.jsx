@@ -7,14 +7,14 @@ import { useLocation } from "@/context/LocationContext";
 import { ROLE } from "@/lib/roles";
 import { menuOptions } from "@/query/options/menu";
 import { recommendationRulesOptions, autoSuggestionsOptions } from "@/query/options/recommendations";
-import { getCartRecommendations, fetchRecommendationAnalytics, reviewSuggestion } from "@/services/recommendation-service";
+import { getCartRecommendations, fetchRecommendationAnalytics, reviewSuggestion, fetchRecommendationPolicy, saveRecommendationPolicy } from "@/services/recommendation-service";
 import { formatCurrency } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/(growth)/recommendations")({
   component: () => <RoleGuard roles={[ROLE.SUPER_ADMIN,ROLE.ADMIN]}><Workspace/></RoleGuard>,
 });
 const sources={FAMILY:"Food compatibility",MANUAL:"Manual pairing",AUTO:"Approved purchase pattern",UPSELL:"Cart rule"};
-const emptyReasons={COMBO_BASKET:"The basket already contains a combo.",COMPLETE_MEAL:"The main, side and drink are already present.",NO_RELEVANT_PAIRING:"No known or approved compatible pairing.",NO_ELIGIBLE_PAIRING:"No compatible product passes availability, dietary, role and budget checks.",INVALID_BASKET:"One or more products are unavailable or outside this location.",PRICE_UNAVAILABLE:"A live selling price could not be verified.",LOCATION_REQUIRED:"Select a location.",EMPTY_CART:"Add a product to the preview."};
+const emptyReasons={RECOMMENDATIONS_DISABLED:"Recommendations are off for this location.",COMBO_BASKET:"The basket already contains a combo.",COMPLETE_MEAL:"The main, side and drink are already present.",NO_RELEVANT_PAIRING:"No known or approved compatible pairing.",NO_ELIGIBLE_PAIRING:"No compatible product passes availability, dietary, role and budget checks.",INVALID_BASKET:"One or more products are unavailable or outside this location.",PRICE_UNAVAILABLE:"A live selling price could not be verified.",LOCATION_REQUIRED:"Select a location.",EMPTY_CART:"Add a product to the preview."};
 const links=[
  {to:"/admin/classification",label:"Product intelligence",description:"Review product roles, meal types and cuisines.",icon:ForkKnifeIcon},
  {to:"/admin/cart-rules",label:"Manual pairing overrides",description:"Manage exceptions and special product relationships.",icon:LightningIcon},
@@ -41,6 +41,24 @@ function LocationWorkspace({locationId}){
  const preview=useQuery({queryKey:["recommendation-workspace-preview",locationId,request],queryFn:()=>getCartRecommendations(request),enabled:!!request,staleTime:0,retry:false});
  const toggle=id=>{setRequest(null);setSelected(old=>old.includes(id)?old.filter(i=>i!==id):[...old,id]);};
  const client=useQueryClient();
+ const policyKey=["growth","recommendation-policy",locationId];
+ const policy=useQuery({queryKey:policyKey,queryFn:()=>fetchRecommendationPolicy(locationId),retry:false});
+ const [draftMode,setDraftMode]=useState(null);
+ const updatePolicy=useMutation({
+   mutationFn:mode=>saveRecommendationPolicy(locationId,mode),
+   onSuccess:data=>{
+     client.setQueryData(policyKey,data);
+     setDraftMode(null);setRequest(null);
+     client.invalidateQueries({queryKey:["contextual-cart-suggestions",locationId]});
+     client.invalidateQueries({queryKey:["recommendation-workspace-preview",locationId]});
+   },
+ });
+ const mode=draftMode??policy.data?.mode;
+ const modeOptions=[
+   {id:"BALANCED",label:"Balanced (recommended)",description:"Up to 2 relevant suggestions within 30% of the basket. Small orders: one up to ₹30."},
+   {id:"GENTLE",label:"Gentle",description:"At most 1 suggestion within 20% of the basket. Small orders: one up to ₹20."},
+   {id:"OFF",label:"Off",description:"Do not show cart recommendations at this location."},
+ ];
  const review=useMutation({
    mutationFn:({id,action})=>reviewSuggestion(id,action,locationId),
    onSuccess:()=>{client.invalidateQueries({queryKey:["growth","suggestions"]});client.invalidateQueries({queryKey:["contextual-cart-suggestions",locationId]});setRequest(null);},
@@ -50,20 +68,24 @@ function LocationWorkspace({locationId}){
  const active=rules.isSuccess ? (rules.data||[]).filter(r=>r.isActive).length : "—";
  const approved=learned.isSuccess ? (learned.data||[]).filter(s=>s.status==="ACCEPTED").length : "—";
  return <>
+  <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2.5" aria-label="Current recommendation mode">
+    <span className="text-sm font-medium">Smart recommendations</span>
+    <span className="text-sm font-semibold text-primary">{policy.isSuccess?(policy.data.mode==="OFF"?"Off":policy.data.mode==="GENTLE"?"Gentle":"Balanced"):policy.isError?"Unavailable":"Loading…"}</span>
+  </section>
   <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1" role="group" aria-label="Recommendation sections">
     {[["pairings","Smart Pairings"],["preview","Test Recommendations"],["performance","Performance"]].map(([id,label])=>
       <button type="button" key={id} aria-pressed={tab===id} onClick={()=>setTab(id)} className={"min-w-0 rounded-lg px-1.5 py-2 text-xs font-semibold leading-tight md:text-sm "+(tab===id?"bg-card text-foreground shadow-sm":"text-muted-foreground")}>{label}</button>)}
   </div>
   {tab==="pairings"&&<section className="rounded-xl border bg-card p-4 space-y-4">
     <div className="flex items-center gap-2"><SparkleIcon size={20} className="text-primary"/><h2 className="font-semibold">Smart Pairings</h2></div>
-    <p className="text-sm text-muted-foreground">Known food families are paired automatically. Review new purchase-based suggestions only when needed.</p>
+    <p className="text-sm text-muted-foreground">Known food families are paired automatically when recommendations are enabled. Review new purchase-based suggestions only when needed.</p>
     <div className="grid grid-cols-2 gap-2">
       <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Ready to review</p><p className="text-xl font-bold">{learned.isSuccess?pendingPairs.length:"—"}</p></div>
       <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Approved purchase pairs</p><p className="text-xl font-bold">{approved}</p></div>
     </div>
     {learned.isLoading&&<p role="status" className="text-sm">Checking purchase pairings…</p>}
     {learned.isError&&<p role="alert" className="text-sm text-destructive">Could not load purchase pairings.</p>}
-    {learned.isSuccess&&!pendingPairs.length&&<div className="rounded-lg bg-muted/50 p-3 text-sm">No new eligible purchase pairings to review. Automatic food-family matching still works.</div>}
+    {learned.isSuccess&&!pendingPairs.length&&<div className="rounded-lg bg-muted/50 p-3 text-sm">No new eligible purchase pairings to review. Known food families do not require approval.</div>}
     {pendingPairs.slice(0,3).map(s=><div key={s.id} className="space-y-2 rounded-lg border p-3">
       <p className="text-sm font-semibold">{s.itemAName} + {s.itemBName}</p>
       <p className="text-xs text-muted-foreground">Bought together in {s.coCount} recorded orders.</p>
@@ -116,7 +138,16 @@ function LocationWorkspace({locationId}){
   <details className="rounded-xl border bg-card p-3">
     <summary className="cursor-pointer text-sm font-semibold">Advanced settings</summary>
     <div className="mt-3 space-y-2">
-      <p className="text-xs text-muted-foreground">Current policy (read-only): at most two suggestions within 30% of the basket. Below ₹100, one suggestion up to ₹30. Complete combos are skipped. Discounts remain in Promotions.</p>
+      <fieldset className="space-y-2" disabled={!policy.isSuccess||updatePolicy.isPending}>
+        <legend className="text-sm font-semibold">Recommendation mode</legend>
+        <p className="text-xs text-muted-foreground">Applies only to the selected location. Small orders are below ₹100. Complete combos are skipped in every mode.</p>
+        {modeOptions.map(option=><label key={option.id} className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm"><input type="radio" name="recommendation-mode" value={option.id} checked={mode===option.id} onChange={()=>{setDraftMode(option.id);updatePolicy.reset();}} className="mt-1 size-4 accent-primary"/><span><span className="block font-medium">{option.label}</span><span className="block text-xs text-muted-foreground">{option.description}</span></span></label>)}
+        <button type="button" onClick={()=>updatePolicy.mutate(mode)} disabled={!mode||mode===policy.data?.mode||updatePolicy.isPending} className="w-full rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">{updatePolicy.isPending?"Saving…":"Save recommendation mode"}</button>
+      </fieldset>
+      {policy.isError&&<p role="alert" className="text-xs text-destructive">Could not load location settings. No changes have been made.</p>}
+      {updatePolicy.isError&&<p role="alert" className="text-xs text-destructive">Could not save settings. Please retry.</p>}
+      {updatePolicy.isSuccess&&<p role="status" className="text-xs text-muted-foreground">Recommendation mode saved for this location.</p>}
+      <p className="text-xs text-muted-foreground">Discounts remain in Promotions.</p>
       <p className="text-xs text-muted-foreground">Active manual rules: {active}. Existing rules are optional overrides, not required for automatic family matching.</p>
       {rules.isError&&<p role="alert" className="text-xs text-destructive">Manual rules could not be loaded.</p>}
       {links.filter(l=>l.to!=="/admin/auto-suggestions").map(({to,label,description,icon:Icon})=><Link key={to} to={to} className="flex items-center gap-3 rounded-lg border p-3 hover:bg-muted"><Icon size={20} className="shrink-0 text-primary"/><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{label}</p><p className="text-xs text-muted-foreground">{description}</p></div><CaretRightIcon size={16}/></Link>)}
