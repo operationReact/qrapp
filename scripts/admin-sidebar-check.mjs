@@ -23,6 +23,7 @@ async function fixture(width,height,role="SUPER_ADMIN") {
     if(route.request().method()==="OPTIONS") return route.fulfill({status:204,headers});
     const json=path==="/auth/me"?profile:
       path.startsWith("/api/locations")?locations:
+      path==="/admin/cost-center"?{ai:{output_estimate_usd:0.096,responses:16,attempts:19,input_tokens:4529,output_tokens:3136,uncertain:0,unpriced:0},aws:{current:{status:"AVAILABLE",totalUsd:2.1136,from:"2026-12-01",services:{"Amazon EC2":2.1136}},previous:{status:"AVAILABLE",totalUsd:1.25,from:"2026-11-01",services:{}}},locations:[{location_id:1,location_name:"Meenakshi Towers",responses:16,attempts:19,uncertain:0,output_estimate_usd:0.096}],operations:[],recentAttempts:[]}:
       path==="/admin/orders/dashboard"?dashboard:
       path==="/admin/orders"?{content:[],totalPages:0,totalElements:0,number:0}:
       path.includes("inventory")?{content:[],totalElements:0}:[];
@@ -48,15 +49,20 @@ try {
     const context=await fixture(width,height);
     try {
       const page=await context.newPage();
+      const costRequests=[];
+      page.on("request",request=>{if(new URL(request.url()).pathname==="/admin/cost-center")costRequests.push(request.url());});
       const nav=await openSidebar(page,width);
       await expand(nav,"Workspace");
       await expand(nav,"Menu Management");
       await nav.getByRole("link",{name:baseline ? /^Menu Items/ : "Menu Items",exact:!baseline}).waitFor();
-      const shell=page.locator(baseline?".admin-sidebar-shell:visible":".bb-compact-admin-sidebar:visible").first();
+      const shell=page.locator(baseline?".admin-sidebar-shell:visible, .bb-compact-admin-sidebar:visible":".bb-compact-admin-sidebar:visible").first();
       await shell.waitFor();
       await page.evaluate(()=>document.fonts.ready);
       await page.screenshot({path:out+"/"+width+"x"+height+"-sidebar.png",animations:"disabled"});
       if(baseline) continue;
+      assert.equal(await page.locator(".adp-cost-panel").count(),0,"Dashboard must not mount the cost panel");
+      assert.equal(costRequests.length,0,"Dashboard must not request cost data");
+      assert.equal(await nav.getByRole("link",{name:"Cost & Expenses",exact:true}).count(),1,"One dedicated cost sidebar link");
       assert.equal(await nav.getByRole("link",{name:"Dashboard",exact:true}).count(),1);
       assert.equal(await nav.getByRole("link",{name:"Dashboard",exact:true}).getAttribute("aria-current"),"page");
       assert.equal(await nav.locator('[aria-current="page"]').count(),1,"Exactly one active menu item");
@@ -98,7 +104,24 @@ try {
         await nav.getByRole("link",{name:"Settings",exact:true}).waitFor();
         await page.screenshot({path:out+"/"+width+"x"+height+"-collapsed.png",animations:"disabled"});
       }
-      console.log("Sidebar layout and interaction passed: "+width+"x"+height);
+      if(width<1024) await page.getByRole("button",{name:"Open admin menu",exact:true}).first().click();
+      await nav.getByRole("link",{name:"Cost & Expenses",exact:true}).click();
+      await page.waitForURL("**/admin/cost-expenses");
+      const costPage=page.getByTestId("cost-expenses-page");
+      await costPage.getByRole("heading",{name:"Cost overview",exact:true}).waitFor();
+      await costPage.getByText("$0.096",{exact:true}).first().waitFor();
+      await costPage.getByText("$2.1136",{exact:true}).waitFor();
+      const periodRequest=page.waitForRequest(req=>{const url=new URL(req.url());return url.pathname==="/admin/cost-center"&&url.searchParams.get("period")==="previous";});
+      await costPage.getByLabel("AI usage period").selectOption("previous");
+      await periodRequest;
+      await costPage.getByText("$1.25",{exact:true}).waitFor();
+      const locationRequest=page.waitForRequest(req=>{const url=new URL(req.url());return url.pathname==="/admin/cost-center"&&url.searchParams.get("period")==="previous"&&url.searchParams.get("locationId")==="1";});
+      if(await costPage.getByLabel("Location",{exact:true}).inputValue()==="1")await costPage.getByLabel("Location",{exact:true}).selectOption("all");
+      await costPage.getByLabel("Location",{exact:true}).selectOption("1");
+      await locationRequest;
+      assert(await costPage.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Cost page must fit viewport");
+      await page.screenshot({path:out+"/"+width+"x"+height+"-cost-expenses.png",animations:"disabled"});
+      console.log("Sidebar and dedicated cost page passed: "+width+"x"+height);
     } finally { await context.close(); }
   }
   if(!baseline) {
@@ -112,6 +135,13 @@ try {
       await shell.getByRole("button",{name:/Select location, currently/}).click();
       assert.equal(await shell.getByRole("button",{name:"All Locations",exact:true}).count(),0);
       assert.equal(await shell.getByRole("link",{name:"Dashboard",exact:true}).count(),0);
+      assert.equal(await shell.getByRole("link",{name:"Cost & Expenses",exact:true}).count(),0);
+      let unauthorizedCalls=0;
+      page.on("request",req=>{if(new URL(req.url()).pathname==="/admin/cost-center")unauthorizedCalls++;});
+      await page.goto(origin+"/admin/cost-expenses");
+      await page.waitForURL(url=>!url.pathname.startsWith("/admin/cost-expenses"));
+      assert.equal(await page.getByTestId("cost-expenses-page").count(),0);
+      assert.equal(unauthorizedCalls,0,"Unauthorized user must not request cost data");
       console.log("Admin role-scoped navigation and location check passed");
     } finally { await context.close(); }
   }
