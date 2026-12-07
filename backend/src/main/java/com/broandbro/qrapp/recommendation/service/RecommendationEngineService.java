@@ -122,7 +122,7 @@ public class RecommendationEngineService {
                     || present.stream().allMatch("UNKNOWN"::equals))) continue;
             // Do not offer an extra main when a main already exists, even for an explicitly learned pair.
             if ("PRIMARY".equals(role) && present.contains("PRIMARY")) continue;
-            ItemClassificationResponse source = classes.get(c.sourceId());
+            ItemClassificationResponse source = c.sourceId() == null ? null : classes.get(c.sourceId());
             ItemClassificationResponse target = classes.get(id);
             double fit = compatibility(source, target);
             if (fit < 0) continue;
