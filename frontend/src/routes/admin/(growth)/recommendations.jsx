@@ -1,13 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { SparkleIcon, ForkKnifeIcon, LightningIcon, MagicWandIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { RoleGuard } from "@/components/RoleGuard";
 import { useLocation } from "@/context/LocationContext";
 import { ROLE } from "@/lib/roles";
 import { menuOptions } from "@/query/options/menu";
 import { recommendationRulesOptions, autoSuggestionsOptions } from "@/query/options/recommendations";
-import { getCartRecommendations } from "@/services/recommendation-service";
+import { getCartRecommendations, fetchRecommendationAnalytics, reviewSuggestion } from "@/services/recommendation-service";
 import { formatCurrency } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/(growth)/recommendations")({
@@ -31,6 +31,7 @@ function LocationWorkspace({locationId}){
  const menuQuery=useQuery(menuOptions({locationId}));
  const rules=useQuery(recommendationRulesOptions(locationId));
  const learned=useQuery(autoSuggestionsOptions(locationId));
+ const [tab,setTab]=useState("pairings");
  const [search,setSearch]=useState("");
  const [selected,setSelected]=useState([]);
  const [request,setRequest]=useState(null);
@@ -39,20 +40,42 @@ function LocationWorkspace({locationId}){
  const total=chosen.reduce((sum,i)=>sum+Number(i.price),0);
  const preview=useQuery({queryKey:["recommendation-workspace-preview",locationId,request],queryFn:()=>getCartRecommendations(request),enabled:!!request,staleTime:0,retry:false});
  const toggle=id=>{setRequest(null);setSelected(old=>old.includes(id)?old.filter(i=>i!==id):[...old,id]);};
+ const client=useQueryClient();
+ const review=useMutation({
+   mutationFn:({id,action})=>reviewSuggestion(id,action,locationId),
+   onSuccess:()=>{client.invalidateQueries({queryKey:["growth","suggestions"]});client.invalidateQueries({queryKey:["contextual-cart-suggestions",locationId]});setRequest(null);},
+ });
+ const performance=useQuery({queryKey:["growth","rec-analytics",locationId],queryFn:()=>fetchRecommendationAnalytics(locationId),enabled:tab==="performance",staleTime:30000});
+ const pendingPairs=(Array.isArray(learned.data)?learned.data:[]).filter(s=>s.status==="PENDING"&&Number(s.coCount)>=5&&Number(s.confidence)>=0.25);
  const active=rules.isSuccess ? (rules.data||[]).filter(r=>r.isActive).length : "—";
- const pending=learned.isSuccess ? (learned.data||[]).filter(s=>s.status==="PENDING").length : "—";
  const approved=learned.isSuccess ? (learned.data||[]).filter(s=>s.status==="ACCEPTED").length : "—";
  return <>
-  <section className="rounded-xl border bg-card p-4 space-y-3">
-    <div className="flex items-center gap-2"><SparkleIcon size={20} className="text-primary"/><h2 className="font-semibold">How recommendations work</h2></div>
-    <p className="text-sm text-muted-foreground">Food-family relationships, manual pairings and approved purchase patterns are ranked together. Location, stock, price, rejected pairings and basket completeness are checked before anything is shown.</p>
-    <div className="grid grid-cols-3 gap-2">
-      {[["Active rules",active],["Awaiting review",pending],["Approved pairs",approved]].map(([label,value])=><div key={label} className="min-w-0 rounded-lg border p-2"><div className="text-lg font-bold tabular-nums">{value}</div><p className="text-[11px] text-muted-foreground">{label}</p></div>)}
+  <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1" role="group" aria-label="Recommendation sections">
+    {[["pairings","Smart Pairings"],["preview","Test Recommendations"],["performance","Performance"]].map(([id,label])=>
+      <button type="button" key={id} aria-pressed={tab===id} onClick={()=>setTab(id)} className={"min-w-0 rounded-lg px-1.5 py-2 text-xs font-semibold leading-tight md:text-sm "+(tab===id?"bg-card text-foreground shadow-sm":"text-muted-foreground")}>{label}</button>)}
+  </div>
+  {tab==="pairings"&&<section className="rounded-xl border bg-card p-4 space-y-4">
+    <div className="flex items-center gap-2"><SparkleIcon size={20} className="text-primary"/><h2 className="font-semibold">Smart Pairings</h2></div>
+    <p className="text-sm text-muted-foreground">Known food families are paired automatically. Review new purchase-based suggestions only when needed.</p>
+    <div className="grid grid-cols-2 gap-2">
+      <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Ready to review</p><p className="text-xl font-bold">{learned.isSuccess?pendingPairs.length:"—"}</p></div>
+      <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Approved purchase pairs</p><p className="text-xl font-bold">{approved}</p></div>
     </div>
-    {(rules.isError||learned.isError)&&<p role="alert" className="text-xs text-destructive">Some configuration data could not be loaded.</p>}
-    <p className="text-xs text-muted-foreground">Current policy: maximum two suggestions, up to 30% of the basket. Baskets under ₹100 receive at most one suggestion up to ₹30. Complete combos are skipped. Discounts remain in Promotions.</p>
-  </section>
-  <section className="rounded-xl border bg-card p-4 space-y-3">
+    {learned.isLoading&&<p role="status" className="text-sm">Checking purchase pairings…</p>}
+    {learned.isError&&<p role="alert" className="text-sm text-destructive">Could not load purchase pairings.</p>}
+    {learned.isSuccess&&!pendingPairs.length&&<div className="rounded-lg bg-muted/50 p-3 text-sm">No new eligible purchase pairings to review. Automatic food-family matching still works.</div>}
+    {pendingPairs.slice(0,3).map(s=><div key={s.id} className="space-y-2 rounded-lg border p-3">
+      <p className="text-sm font-semibold">{s.itemAName} + {s.itemBName}</p>
+      <p className="text-xs text-muted-foreground">Bought together in {s.coCount} recorded orders.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" disabled={review.isPending} aria-label={"Reject "+s.itemAName+" and "+s.itemBName} onClick={()=>review.mutate({id:s.id,action:"REJECT"})} className="rounded-lg border px-2 py-2 text-sm font-medium disabled:opacity-50">Reject</button>
+        <button type="button" disabled={review.isPending} aria-label={"Approve "+s.itemAName+" and "+s.itemBName} onClick={()=>review.mutate({id:s.id,action:"ACCEPT"})} className="rounded-lg bg-primary px-2 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">Approve</button>
+      </div>
+    </div>)}
+    {review.isError&&<p role="alert" className="text-sm text-destructive">Could not save the decision. Please retry.</p>}
+    <Link to="/admin/auto-suggestions" className="inline-flex items-center gap-1 text-sm font-medium text-primary">View all purchase pairings <CaretRightIcon size={14}/></Link>
+  </section>}
+  {tab==="preview"&&  <section className="rounded-xl border bg-card p-4 space-y-3">
     <h2 className="font-semibold">Live basket preview</h2>
     <p className="text-sm text-muted-foreground">Select menu items to test the same ranking used by the customer cart. No order is created.</p>
     <label className="block text-xs font-medium" htmlFor="rec-preview-search">Find products</label>
@@ -75,9 +98,29 @@ function LocationWorkspace({locationId}){
         {preview.data.suggestions.map(s=><div key={s.itemId} className="flex items-start justify-between gap-2 py-2"><div className="min-w-0"><p className="text-sm font-medium">{s.itemName}</p><p className="text-xs text-muted-foreground">{s.reason||sources[s.source]||s.source}</p><p className="mt-0.5 text-xs text-muted-foreground">{sources[s.source]||s.source}{s.sourceFamily&&s.targetFamily?" · "+s.sourceFamily.replaceAll("_"," ").toLowerCase()+" → "+s.targetFamily.replaceAll("_"," ").toLowerCase():""}</p></div><strong className="text-sm tabular-nums">{formatCurrency(s.price)}</strong></div>)}
       </div>}
     </div>}
-  </section>
-  <section className="rounded-xl border bg-card p-4 space-y-2"><h2 className="font-semibold">Manage intelligence</h2>
-    {links.map(({to,label,description,icon:Icon})=><Link key={to} to={to} className="flex items-center gap-3 rounded-lg border p-3 hover:bg-muted"><Icon size={20} className="shrink-0 text-primary"/><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{label}</p><p className="text-xs text-muted-foreground">{description}</p></div><CaretRightIcon size={16}/></Link>)}
-  </section>
+  </section>}
+  {tab==="performance"&&<section className="rounded-xl border bg-card p-4 space-y-3">
+    <h2 className="font-semibold">Performance</h2>
+    <p className="text-sm text-muted-foreground">Recorded recommendation interactions at this location, all time.</p>
+    {performance.isLoading&&<p role="status" className="text-sm">Loading performance…</p>}
+    {performance.isError&&<p role="alert" className="text-sm text-destructive">Performance could not be loaded.</p>}
+    {performance.isSuccess&&<><div className="grid grid-cols-2 gap-2">
+      <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Suggestions viewed</p><p className="text-xl font-bold tabular-nums">{performance.data?.recommendationViews??"—"}</p></div>
+      <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Added to cart rate</p><p className="text-xl font-bold tabular-nums">{performance.data?.overallAcceptanceRate==null?"—":Number(performance.data.overallAcceptanceRate).toFixed(1)+"%"}</p></div>
+    </div><h3 className="text-sm font-semibold">Most accepted pairings</h3>
+      {!(performance.data?.mostAcceptedPairings||[]).some(s=>s.acceptances>0)?<p className="text-sm text-muted-foreground">No recorded acceptances yet.</p>:
+        (performance.data.mostAcceptedPairings||[]).filter(s=>s.acceptances>0).slice(0,5).map(s=><div key={s.sourceItemId+":"+s.recommendedItemId} className="flex justify-between gap-3 border-b py-2 text-sm"><span>{s.sourceItemName} + {s.recommendedItemName}</span><strong className="shrink-0">{s.acceptances} adds</strong></div>)}
+    </>}
+    <p className="text-xs text-muted-foreground">An add to cart is not a paid sale. Actual attributed revenue is not measured yet.</p>
+  </section>}
+  <details className="rounded-xl border bg-card p-3">
+    <summary className="cursor-pointer text-sm font-semibold">Advanced settings</summary>
+    <div className="mt-3 space-y-2">
+      <p className="text-xs text-muted-foreground">Current policy (read-only): at most two suggestions within 30% of the basket. Below ₹100, one suggestion up to ₹30. Complete combos are skipped. Discounts remain in Promotions.</p>
+      <p className="text-xs text-muted-foreground">Active manual rules: {active}. Existing rules are optional overrides, not required for automatic family matching.</p>
+      {rules.isError&&<p role="alert" className="text-xs text-destructive">Manual rules could not be loaded.</p>}
+      {links.filter(l=>l.to!=="/admin/auto-suggestions").map(({to,label,description,icon:Icon})=><Link key={to} to={to} className="flex items-center gap-3 rounded-lg border p-3 hover:bg-muted"><Icon size={20} className="shrink-0 text-primary"/><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{label}</p><p className="text-xs text-muted-foreground">{description}</p></div><CaretRightIcon size={16}/></Link>)}
+    </div>
+  </details>
  </>;
 }
