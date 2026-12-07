@@ -22,6 +22,7 @@ export const ADMIN_NAVIGATION = [
     { to: "/admin/control-center/wallet", label: "Wallet Management", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN] },
   ] },
   { section: "Menu", icon: BowlFoodIcon, items: [
+    { to: "/admin/item-recommendations", label: "Add-on Options", icon: ListPlusIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/menu", label: "Menu Items", icon: BowlFoodIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/mrp-product", label: "MRP Product", icon: CubeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/global-products", label: "Global Products", icon: ShoppingCartSimpleIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
@@ -43,11 +44,8 @@ export const ADMIN_NAVIGATION = [
   { section: "Food Court", icon: BuildingOfficeIcon, items: [
     { to: "/admin/food-court", label: "Food Court", icon: BuildingOfficeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
   ] },
+  { section: "Recommendations & Upselling", icon: SparkleIcon, items: [{ to: "/admin/recommendations", label: "Recommendations & Upselling", icon: SparkleIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] }] },
   { section: "Growth Tools", icon: LightningIcon, items: [
-    { to: "/admin/item-recommendations", label: "Add-on Options", icon: ListPlusIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
-    { to: "/admin/auto-suggestions", label: "Auto Suggestions", icon: MagicWandIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
-    { to: "/admin/cart-rules", label: "Cart Rules", icon: LightningIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
-    { to: "/admin/classification", label: "Recommendation Setup", icon: ForkKnifeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/combo-campaigns", label: "BYOC Campaigns", icon: SparkleIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/home-content", label: "Customer Home Content", icon: ImageIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
   ] },
