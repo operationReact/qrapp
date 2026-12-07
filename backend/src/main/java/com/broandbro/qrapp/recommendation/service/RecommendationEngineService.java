@@ -1,354 +1,210 @@
 package com.broandbro.qrapp.recommendation.service;
 
-import com.broandbro.qrapp.analytics.projection.TopMenuItemProjection;
-import com.broandbro.qrapp.analytics.repository.MenuItemAnalyticsRepository;
+import com.broandbro.qrapp.addon.repository.MenuItemAddonGroupRepository;
 import com.broandbro.qrapp.classification.dto.ClassificationDtos.ItemClassificationResponse;
 import com.broandbro.qrapp.classification.service.ClassificationService;
 import com.broandbro.qrapp.entity.MenuItem;
 import com.broandbro.qrapp.entity.MenuItemSellingPriceHistory;
 import com.broandbro.qrapp.recommendation.dto.RecommendationDtos.*;
-import com.broandbro.qrapp.recommendation.entity.*;
-import com.broandbro.qrapp.recommendation.enums.RecommendationSource;
+import com.broandbro.qrapp.recommendation.entity.RecommendationRule;
 import com.broandbro.qrapp.recommendation.enums.TriggerType;
-import com.broandbro.qrapp.recommendation.repository.*;
+import com.broandbro.qrapp.recommendation.repository.AutoSuggestionRepository;
 import com.broandbro.qrapp.repository.MenuItemSellingPriceHistoryRepository;
 import com.broandbro.qrapp.repository.MenuRepository;
+import com.broandbro.qrapp.service.InventoryService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Core Recommendation Priority Engine — with Classification-Aware Scoring.
- *
- * <pre>
- * Priority (affinity) tiers — preserved unchanged:
- *   L1 MANUAL       affinity = 1000   (admin rule, ITEM_IN_CART)
- *   L2 AUTO         affinity = 800
- *   L3 UPSELL       affinity = 600    (admin rule, CATEGORY_IN_CART / CART_VALUE_EXCEEDS)
- *   L4 BEST_SELLER  affinity = 200
- *
- * Classification scoring layer (added on top of affinity):
- *   Meal Type boost    +20 per shared meal type  (cap +40)
- *   Meal Type penalty  -15 when meal times incompatible (not "Anytime")
- *   Cuisine boost      +20 per shared cuisine    (cap +40)
- *   Cuisine penalty    -20 when cuisines incompatible
- *
- * FinalScore = AffinityScore + MealTypeScore + CuisineTypeScore
- * </pre>
- *
- * The engine collects up to {@code POOL_MULTIPLIER × maxResults} candidates
- * across all tiers, applies the classification delta, then returns the
- * top {@code maxResults} by FinalScore descending.
+ * One conservative, explainable cart recommendation policy. An empty result is
+ * intentional when the basket is complete or no relevant, orderable product fits.
+ * Existing rules and approved purchase pairings are retained; no popularity-only
+ * fallback or unverified discount is advertised.
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RecommendationEngineService {
-
-    private final RecommendationRuleService         ruleSvc;
-    private final AutoSuggestionRepository          autoSuggRepo;
-    private final MenuItemAnalyticsRepository       analyticsRepo;
-    private final MenuRepository                    menuRepo;
+    private final RecommendationRuleService ruleSvc;
+    private final AutoSuggestionRepository autoSuggRepo;
+    private final MenuRepository menuRepo;
     private final MenuItemSellingPriceHistoryRepository priceRepo;
-    private final ClassificationService             classificationSvc;
+    private final ClassificationService classificationSvc;
+    private final InventoryService inventorySvc;
+    private final MenuItemAddonGroupRepository addonGroups;
 
-    // ── Tuning constants ──────────────────────────────────────────────────────
-    private static final int DEFAULT_MAX        = 8;
-    /** How many candidates to gather before classification re-ranking. */
-    private static final int POOL_MULTIPLIER    = 3;
+    static final int MAX_RESULTS = 2;
+    static final BigDecimal BUDGET_RATIO = new BigDecimal("0.30");
+    private static final int MAX_CART_IDS = 100;
 
-    // Affinity tier scores
-    private static final int TIER_MANUAL        = 1000;
-    private static final int TIER_AUTO          = 800;
-    private static final int TIER_UPSELL        = 600;
-    private static final int TIER_BEST_SELLER   = 200;
-
-    // Classification deltas
-    private static final int MEAL_TYPE_BOOST    =  20;   // per shared meal type
-    private static final int MEAL_TYPE_BOOST_CAP=  40;
-    private static final int MEAL_TYPE_PENALTY  = -15;   // incompatible meal time
-    private static final int CUISINE_BOOST      =  20;   // per shared cuisine
-    private static final int CUISINE_BOOST_CAP  =  40;
-    private static final int CUISINE_PENALTY    = -20;   // incompatible cuisine
-
-    // ── Public API ────────────────────────────────────────────────────────────
+    record Candidate(MenuItem item, Long sourceId, String source, Long ruleId,
+                     String roleOverride, double evidence) {}
+    record Ranked(Candidate candidate, BigDecimal price, String role, double score) {}
 
     @Transactional(readOnly = true)
     public CartRecommendationResponse getCartSuggestions(CartRecommendationRequest req) {
-        List<Long> cartItemIds = req.getItemIds()     != null ? req.getItemIds()     : List.of();
-        List<Long> cartCatIds  = req.getCategoryIds() != null ? req.getCategoryIds() : List.of();
-        Long locationId = req.getLocationId();
-        if (locationId == null && !cartItemIds.isEmpty()) {
-            locationId = menuRepo.findById(cartItemIds.get(0)).map(item -> item.getLocation().getId()).orElse(null);
-        }
-        final Long resolvedLocationId = locationId;
-        BigDecimal cartTotal   = req.getCartTotal()   != null ? req.getCartTotal()   : BigDecimal.ZERO;
-        int        maxResults  = req.getMaxResults() > 0      ? req.getMaxResults()  : DEFAULT_MAX;
-        int        poolSize    = maxResults * POOL_MULTIPLIER;
-        Set<Long>  cartItemSet = new HashSet<>(cartItemIds);
+        if (req.getItemIds() == null || req.getItemIds().isEmpty()
+                || req.getItemIds().size() > MAX_CART_IDS || req.getItemIds().stream().anyMatch(Objects::isNull)) return empty("EMPTY_CART");
+        List<Long> ids = req.getItemIds().stream().distinct().toList();
+        Long location = req.getLocationId();
+        if (location == null) location = menuRepo.findLocationIdById(ids.get(0)).orElse(null);
+        if (location == null) return empty("LOCATION_REQUIRED");
+        final Long scope = location;
+        List<MenuItem> cart = menuRepo.findByIdInAndLocationId(ids, scope);
+        if (cart.size() != ids.size() || cart.stream().anyMatch(i -> !eligible(i, scope)))
+            return empty("INVALID_BASKET");
+        if (cart.stream().filter(RecommendationEngineService::isCombo).count() >= 1)
+            return empty("COMBO_BASKET");
 
-        // Collect scored candidates: itemId → ScoredCandidate
-        LinkedHashMap<Long, ScoredCandidate> pool = new LinkedHashMap<>();
-        String resolvedBy = "NONE";
+        Map<Long, BigDecimal> cartPrices = prices(ids);
+        if (ids.stream().anyMatch(id -> !positive(cartPrices.get(id)))) return empty("PRICE_UNAVAILABLE");
+        BigDecimal subtotal = ids.stream().map(cartPrices::get).reduce(BigDecimal.ZERO, BigDecimal::add);
+        // Unique-item live subtotal is a conservative floor for baskets with quantities.
+        // Never allow a client-reported total to inflate the recommendation budget.
+        if (req.getCartTotal() != null && req.getCartTotal().signum() > 0)
+            subtotal = subtotal.min(req.getCartTotal());
+        BigDecimal budget = subtotal.multiply(BUDGET_RATIO);
 
-        // ── P1: Admin cart rules (item-in-cart, category-in-cart, cart-value) ──
-        // Rules are location-scoped by construction, so no cross-location item can be suggested.
-        if (resolvedLocationId != null) {
-            for (RecommendationRuleService.RuleMatch m
-                    : ruleSvc.match(resolvedLocationId, cartItemIds, cartCatIds, cartTotal)) {
-                if (pool.size() >= poolSize) break;
-                MenuItem target = m.target();
-                RecommendationRule rule = m.rule();
-                if (pool.containsKey(target.getId())) continue;
-                boolean itemRule = rule.getTriggerType() == TriggerType.ITEM_IN_CART;
-                RecommendationSuggestion suggestion = buildSuggestion(target,
-                        itemRule ? RecommendationSource.MANUAL : RecommendationSource.UPSELL,
-                        rule.getRewardValue(), rule.getRewardType().name());
-                suggestion.setRuleId(rule.getId());
-                pool.put(target.getId(), new ScoredCandidate(suggestion,
-                        itemRule ? TIER_MANUAL : TIER_UPSELL));
-            }
-            if (!pool.isEmpty()) resolvedBy = "RULE";
-        }
-
-        // ── P2: Accepted co-occurrence auto suggestions ───────────────────────
-        if (pool.size() < poolSize && !cartItemIds.isEmpty()) {
-            for (AutoSuggestion s : autoSuggRepo.findAcceptedByItemIds(cartItemIds)) {
-                MenuItem target = s.getItemB();
-                Long tid = target.getId();
-                if (!cartItemSet.contains(tid) && !pool.containsKey(tid)
-                        && belongsToLocation(target, resolvedLocationId)) {
-                    pool.put(tid, new ScoredCandidate(
-                            buildSuggestion(target, RecommendationSource.AUTO, null, null),
-                            TIER_AUTO));
-                    if (pool.size() >= poolSize) break;
-                }
-            }
-            if (resolvedBy.equals("NONE") && !pool.isEmpty()) resolvedBy = "AUTO";
-        }
-
-        // ── P5: Best sellers ─────────────────────────────────────────────────
-        if (pool.size() < poolSize) {
-            LocalDate today = LocalDate.now();
-            for (TopMenuItemProjection top : analyticsRepo.findTopItemsByQty(
-                    today.minusDays(30), today, PageRequest.of(0, poolSize + cartItemSet.size()))) {
-                if (!cartItemSet.contains(top.getMenuItemId()) && !pool.containsKey(top.getMenuItemId())) {
-                    if (resolvedLocationId == null) continue;
-                    menuRepo.findByIdAndLocationId(top.getMenuItemId(), resolvedLocationId).ifPresent(item ->
-                            pool.put(item.getId(), new ScoredCandidate(
-                                    buildSuggestion(item, RecommendationSource.BEST_SELLER, null, null),
-                                    TIER_BEST_SELLER)));
-                }
-                if (pool.size() >= poolSize) break;
-            }
-            if (resolvedBy.equals("NONE") && !pool.isEmpty()) resolvedBy = "BEST_SELLER";
-        }
-
-        // ── Classification scoring layer ──────────────────────────────────────
-        applyClassificationScoring(cartItemIds, pool, resolvedLocationId);
-
-        // ── Sort by finalScore desc, enrich with live prices, trim to maxResults ──
-        List<Long> rankedIds = pool.entrySet().stream()
-                .sorted(Comparator.comparingInt((Map.Entry<Long, ScoredCandidate> e) -> e.getValue().finalScore).reversed())
-                .map(Map.Entry::getKey)
-                .limit(maxResults)
-                .toList();
-
-        Map<Long, BigDecimal> prices = loadPrices(rankedIds);
-        List<RecommendationSuggestion> suggestions = rankedIds.stream()
-                .map(id -> pool.get(id).suggestion)
-                .peek(s -> s.setPrice(prices.getOrDefault(s.getItemId(), BigDecimal.ZERO)))
-                .toList();
-
-        return CartRecommendationResponse.builder()
-                .suggestions(suggestions)
-                .resolvedBy(resolvedBy)
-                .build();
-    }
-
-    /**
-     * True if the candidate item belongs to the resolved cart location.
-     * When {@code locationId} can't be resolved (no cart items / no location
-     * on the item), the candidate is rejected rather than risk suggesting —
-     * and letting the frontend add — a cross-location item.
-     */
-    private static boolean belongsToLocation(MenuItem item, Long locationId) {
-        if (locationId == null || item == null || item.getLocation() == null) return false;
-        return locationId.equals(item.getLocation().getId());
-    }
-
-    // ── Classification scoring ────────────────────────────────────────────────
-
-    /**
-     * Batch-loads classification for all cart items and all candidates, then
-     * adjusts each candidate's {@link ScoredCandidate#finalScore} by the
-     * classification delta.
-     *
-     * <p>FinalScore = AffinityScore + MealTypeScore + CuisineTypeScore
-     *
-     * <p>Fails silently: if classification data cannot be loaded, affinity
-     * ordering is preserved unchanged.
-     */
-    private void applyClassificationScoring(List<Long> cartItemIds,
-                                             LinkedHashMap<Long, ScoredCandidate> pool,
-                                             Long locationId) {
-        if (pool.isEmpty()) return;
-
-        // Collect all IDs that need classification data in one batch query
-        List<Long> allIds = new ArrayList<>(cartItemIds.size() + pool.size());
-        allIds.addAll(cartItemIds);
-        allIds.addAll(pool.keySet());
-
-        Map<Long, ItemClassificationResponse> classifs;
-        try {
-            classifs = classificationSvc.getItemClassificationBatch(allIds, locationId);
-        } catch (Exception ex) {
-            log.warn("[RecEngine] Classification batch load failed — skipping scoring: {}", ex.getMessage());
-            return;
-        }
-
-        // Build cart context: union of ALL cart items' meal types and cuisine types
-        Set<Long> cartMealTypeIds = cartItemIds.stream()
-                .map(classifs::get)
-                .filter(Objects::nonNull)
-                .flatMap(c -> c.getMealTypes().stream().map(mt -> mt.getId()))
-                .collect(Collectors.toSet());
-
-        Set<Long> cartCuisineIds = cartItemIds.stream()
-                .map(classifs::get)
-                .filter(Objects::nonNull)
-                .flatMap(c -> c.getCuisineTypes().stream().map(ct -> ct.getId()))
-                .collect(Collectors.toSet());
-
-        // No cart classification data → nothing to score against
-        if (cartMealTypeIds.isEmpty() && cartCuisineIds.isEmpty()) return;
-
-        log.debug("[RecEngine] Classification context — cartMealTypes={} cartCuisines={}",
-                cartMealTypeIds, cartCuisineIds);
-
-        // Apply delta to every candidate
-        for (Map.Entry<Long, ScoredCandidate> entry : pool.entrySet()) {
-            ItemClassificationResponse candClassif = classifs.get(entry.getKey());
-            int delta = computeClassificationDelta(cartMealTypeIds, cartCuisineIds, candClassif);
-            if (delta != 0) {
-                ScoredCandidate c = entry.getValue();
-                c.finalScore = c.affinityScore + delta;
-                log.debug("[RecEngine] item={} affinity={} classifDelta={} final={}",
-                        entry.getKey(), c.affinityScore, delta, c.finalScore);
+        List<Long> categories = cart.stream().map(MenuItem::getCategory).filter(Objects::nonNull)
+                .map(c -> c.getId()).distinct().toList();
+        Map<Long, MenuItem> basket = cart.stream().collect(Collectors.toMap(MenuItem::getId, i -> i));
+        List<Candidate> candidates = new ArrayList<>();
+        for (Long id : ids) {
+            for (RecommendationRule rule : ruleSvc.mealCompanions(scope, id)) {
+                String role = rule.getMealRole() == null ? null : rule.getMealRole().name();
+                candidates.add(new Candidate(rule.getTargetItem(), id, "MANUAL", rule.getId(),
+                        "SIDE".equals(role) ? "ACCOMPANIMENT" : role, 70 + priority(rule)));
             }
         }
+        for (RecommendationRuleService.RuleMatch match : ruleSvc.match(scope, ids, categories, subtotal)) {
+            RecommendationRule rule = match.rule();
+            Long sourceId = rule.getTriggerType() == TriggerType.ITEM_IN_CART && rule.getTriggerItem() != null
+                    ? rule.getTriggerItem().getId() : rule.getTriggerType() == TriggerType.CATEGORY_IN_CART
+                    && rule.getTriggerCategory() != null ? cart.stream()
+                    .filter(i -> i.getCategory() != null && Objects.equals(i.getCategory().getId(), rule.getTriggerCategory().getId()))
+                    .map(MenuItem::getId).findFirst().orElse(null) : null;
+            boolean specific = rule.getTriggerType() == TriggerType.ITEM_IN_CART;
+            candidates.add(new Candidate(match.target(), sourceId, specific ? "MANUAL" : "UPSELL",
+                    rule.getId(), null, (specific ? 65 : 30) + priority(rule)));
+        }
+        for (var pair : autoSuggRepo.findAcceptedByItemIds(ids)) {
+            if (pair.getItemA() == null || !basket.containsKey(pair.getItemA().getId())) continue;
+            double confidence = pair.getConfidence() == null ? 0 : pair.getConfidence().doubleValue();
+            if (confidence < 0.25 || pair.getCoCount() == null || pair.getCoCount() < 5) continue;
+            candidates.add(new Candidate(pair.getItemB(), pair.getItemA().getId(), "AUTO", null,
+                    null, 35 + 35 * Math.min(1, confidence)));
+        }
+        Set<Long> customizable = new HashSet<>(addonGroups.findMenuItemIdsWithActiveAddons(scope));
+        boolean vegBasket = cart.stream().allMatch(i -> Boolean.TRUE.equals(i.getIsVeg()));
+        candidates.removeIf(c -> !eligible(c.item(), scope) || basket.containsKey(c.item().getId())
+                || customizable.contains(c.item().getId()) || isCombo(c.item()) || (vegBasket && !Boolean.TRUE.equals(c.item().getIsVeg())));
+        if (candidates.isEmpty()) return empty("NO_RELEVANT_PAIRING");
+        Map<Long, MenuItem> targets = candidates.stream().map(Candidate::item)
+                .collect(Collectors.toMap(MenuItem::getId, i -> i, (a,b) -> a));
+        Map<Long, InventoryService.MenuItemAvailability> availability = inventorySvc.getAvailability(new ArrayList<>(targets.values()));
+        Map<Long, BigDecimal> prices = prices(new ArrayList<>(targets.keySet()));
+        List<Long> classificationIds = new ArrayList<>(ids);
+        classificationIds.addAll(targets.keySet());
+        Map<Long, ItemClassificationResponse> classes = classificationSvc.getItemClassificationBatch(classificationIds, scope);
+        Set<String> present = cart.stream().map(i -> role(i, classes.get(i.getId()))).collect(Collectors.toSet());
+
+        List<Ranked> ranked = new ArrayList<>();
+        for (Candidate c : candidates) {
+            Long id = c.item().getId();
+            BigDecimal price = prices.get(id);
+            var stock = availability.get(id);
+            if (stock == null || !stock.orderable() || !positive(price) || price.compareTo(budget) > 0) continue;
+            String role = c.roleOverride() != null ? c.roleOverride() : role(c.item(), classes.get(id));
+            if (!"UNKNOWN".equals(role) && present.contains(role)) continue;
+            // Weak category/value triggers need a known complementary role.
+            if ("UPSELL".equals(c.source()) && (!Set.of("DRINK","ACCOMPANIMENT","DESSERT","SNACK").contains(role)
+                    || present.stream().allMatch("UNKNOWN"::equals))) continue;
+            // Do not offer an extra main when a main already exists, even for an explicitly learned pair.
+            if ("PRIMARY".equals(role) && present.contains("PRIMARY")) continue;
+            ItemClassificationResponse source = c.sourceId() == null ? null : classes.get(c.sourceId());
+            ItemClassificationResponse target = classes.get(id);
+            double fit = compatibility(source, target);
+            if (fit < 0) continue;
+            double score = c.evidence() + fit + ("UNKNOWN".equals(role) ? 0 : 15)
+                    + 10 * (1 - price.divide(budget, 4, java.math.RoundingMode.HALF_UP).doubleValue());
+            ranked.add(new Ranked(c, price, role, score));
+        }
+        ranked.sort(Comparator.comparingDouble(Ranked::score).reversed()
+                .thenComparing(r -> r.candidate().item().getId()));
+        Set<Long> seen = new HashSet<>();
+        Set<String> roles = new HashSet<>(present);
+        List<RecommendationSuggestion> results = new ArrayList<>();
+        BigDecimal remaining = budget;
+        int limit = req.getMaxResults() <= 0 ? MAX_RESULTS : Math.min(MAX_RESULTS, req.getMaxResults());
+        for (Ranked rank : ranked) {
+            Candidate c = rank.candidate();
+            Long id = c.item().getId();
+            if (seen.contains(id) || (!"UNKNOWN".equals(rank.role()) && roles.contains(rank.role()))
+                    || rank.price().compareTo(remaining) > 0) continue;
+            results.add(RecommendationSuggestion.builder().itemId(id).itemName(c.item().getName())
+                    .imageUrl(c.item().getImageUrl()).price(rank.price()).source(c.source()).ruleId(c.ruleId())
+                    .sourceItemId(c.sourceId()).isVeg(c.item().getIsVeg()).productType(c.item().getProductType() == null ? null : c.item().getProductType().name())
+                    .reason("AUTO".equals(c.source()) ? "Frequently ordered together" :
+                            "MANUAL".equals(c.source()) ? "Pairs with your order" : "Complements your order")
+                    .build());
+            seen.add(id);
+            roles.add(rank.role());
+            remaining = remaining.subtract(rank.price());
+            if (results.size() >= limit) break;
+        }
+        return CartRecommendationResponse.builder().suggestions(results)
+                .resolvedBy(results.isEmpty() ? "NO_ELIGIBLE_PAIRING" : "CONTEXTUAL").build();
     }
 
-    /**
-     * Computes the classification score delta for one candidate.
-     *
-     * <pre>
-     * Rules:
-     *   Meal Type shared     → +20 per shared type, capped at +40
-     *   Meal Type no overlap → -15 (unless candidate has "Anytime" type)
-     *   Cuisine shared       → +20 per shared cuisine, capped at +40
-     *   Cuisine no overlap   → -20
-     *
-     * If either side has no classification data, that dimension is skipped (neutral).
-     * </pre>
-     */
-    private int computeClassificationDelta(Set<Long> cartMealTypeIds,
-                                            Set<Long> cartCuisineIds,
-                                            ItemClassificationResponse candClassif) {
-        if (candClassif == null) return 0;
-        int score = 0;
-
-        // ── Dimension 2: Meal Type ────────────────────────────────────────────
-        List<?> candMealTypes = candClassif.getMealTypes();
-        if (!cartMealTypeIds.isEmpty() && candMealTypes != null && !candMealTypes.isEmpty()) {
-
-            boolean hasAnytime = candClassif.getMealTypes().stream()
-                    .anyMatch(mt -> "Anytime".equalsIgnoreCase(mt.getName()));
-
-            long shared = candClassif.getMealTypes().stream()
-                    .filter(mt -> cartMealTypeIds.contains(mt.getId()))
-                    .count();
-
-            if (shared > 0) {
-                // Boost for contextual fit
-                score += (int) Math.min(shared * MEAL_TYPE_BOOST, MEAL_TYPE_BOOST_CAP);
-            } else if (!hasAnytime) {
-                // Penalize incompatible meal time (e.g. Pizza at Breakfast)
-                score += MEAL_TYPE_PENALTY;
-            }
-            // "Anytime" candidates with no overlap → 0 (neutral, no penalty)
-        }
-
-        // ── Dimension 3: Cuisine Type ─────────────────────────────────────────
-        List<?> candCuisines = candClassif.getCuisineTypes();
-        if (!cartCuisineIds.isEmpty() && candCuisines != null && !candCuisines.isEmpty()) {
-
-            long shared = candClassif.getCuisineTypes().stream()
-                    .filter(ct -> cartCuisineIds.contains(ct.getId()))
-                    .count();
-
-            if (shared > 0) {
-                // Boost for cuisine match (e.g. South Indian item with South Indian cart)
-                score += (int) Math.min(shared * CUISINE_BOOST, CUISINE_BOOST_CAP);
-            } else {
-                // Penalize cuisine mismatch (e.g. Pizza with Biryani)
-                score += CUISINE_PENALTY;
-            }
-        }
-
-        return score;
+    private static double priority(RecommendationRule r) {
+        return Math.max(-5, Math.min(10, r.getPriority() == null ? 0 : r.getPriority()));
     }
-
-    // ── Internal scored-candidate holder ─────────────────────────────────────
-
-    private static final class ScoredCandidate {
-        final RecommendationSuggestion suggestion;
-        final int affinityScore;
-        int finalScore;
-
-        ScoredCandidate(RecommendationSuggestion suggestion, int affinityScore) {
-            this.suggestion    = suggestion;
-            this.affinityScore = affinityScore;
-            this.finalScore    = affinityScore;   // classification delta applied later
-        }
+    private static boolean positive(BigDecimal p) { return p != null && p.signum() > 0; }
+    private static boolean eligible(MenuItem i, Long location) {
+        return i != null && i.getId() != null && i.getLocation() != null
+                && Objects.equals(i.getLocation().getId(), location) && Boolean.TRUE.equals(i.getAvailable())
+                && !Boolean.TRUE.equals(i.getIsHidden()) && !Boolean.TRUE.equals(i.getIsDeleted());
     }
-
-    // ── Helpers ───────────────────────────────────────────────────────────────
-
-    private RecommendationSuggestion buildSuggestion(MenuItem item, RecommendationSource source,
-                                                      BigDecimal rewardValue, String rewardType) {
-        String discountLabel = null;
-        if (rewardValue != null && rewardValue.compareTo(BigDecimal.ZERO) > 0) {
-            discountLabel = "PERCENT_DISCOUNT".equals(rewardType)
-                    ? rewardValue.stripTrailingZeros().toPlainString() + "% off"
-                    : "₹" + rewardValue.stripTrailingZeros().toPlainString() + " off";
-        }
-        return RecommendationSuggestion.builder()
-                .itemId(item.getId())
-                .itemName(item.getName())
-                .imageUrl(item.getImageUrl())
-                .price(BigDecimal.ZERO)
-                .source(source.name())
-                .discountAmount(rewardValue)
-                .discountLabel(discountLabel)
-                .build();
+    private static String normalize(String s) { return s == null ? "" : s.toLowerCase(Locale.ROOT).trim(); }
+    private static String category(MenuItem i) { return i.getCategory() == null ? "" : normalize(i.getCategory().getName()); }
+    static boolean isCombo(MenuItem i) {
+        return (normalize(i.getName()) + " " + category(i)).matches(".*\\b(combos?|thalis?|meal deals?|meal boxes?)\\b.*");
     }
-
-    private Map<Long, BigDecimal> loadPrices(List<Long> itemIds) {
-        if (itemIds.isEmpty()) return Map.of();
-        return priceRepo.findActivePricesForItems(itemIds, Instant.now())
-                .stream()
-                .collect(Collectors.toMap(
-                        p -> p.getMenuItem().getId(),
-                        MenuItemSellingPriceHistory::getSellingPrice,
-                        (a, b) -> a));
+    static String role(MenuItem i, ItemClassificationResponse c) {
+        String raw = c != null && c.getComboRole() != null ? normalize(c.getComboRole().getName()) : "";
+        String role = roleName(raw);
+        if (!"UNKNOWN".equals(role)) return role;
+        return roleName(category(i));
+    }
+    private static String roleName(String raw) {
+        if (raw.isBlank()) return "UNKNOWN";
+        if (raw.matches(".*\\b(drinks?|beverages?|tea|coffee|juices?|shakes?|water)\\b.*")) return "DRINK";
+        if (raw.matches(".*\\b(desserts?|sweets?|ice cream)\\b.*")) return "DESSERT";
+        if (raw.matches(".*\\b(sides?|accompaniments?|raita|salads?|add[ -]?ons?)\\b.*")) return "ACCOMPANIMENT";
+        if (raw.matches(".*\\b(snacks?|bakery|starters?)\\b.*")) return "SNACK";
+        if (raw.matches(".*\\b(primary|mains?|main course|meals?|biryani|burgers?|pizza|rice|breakfast)\\b.*")) return "PRIMARY";
+        return "UNKNOWN";
+    }
+    private static double compatibility(ItemClassificationResponse a, ItemClassificationResponse b) {
+        if (a == null || b == null) return 0;
+        var am = a.getMealTypes() == null ? List.<String>of() : a.getMealTypes().stream().map(t -> normalize(t.getName())).toList();
+        var bm = b.getMealTypes() == null ? List.<String>of() : b.getMealTypes().stream().map(t -> normalize(t.getName())).toList();
+        boolean sharedMeal = am.stream().anyMatch(bm::contains);
+        if (!am.isEmpty() && !bm.isEmpty() && !am.contains("anytime") && !bm.contains("anytime") && !sharedMeal) return -1;
+        var ac = a.getCuisineTypes() == null ? List.<Long>of() : a.getCuisineTypes().stream().map(t -> t.getId()).toList();
+        var bc = b.getCuisineTypes() == null ? List.<Long>of() : b.getCuisineTypes().stream().map(t -> t.getId()).toList();
+        return (sharedMeal ? 10 : 0) + (ac.stream().anyMatch(bc::contains) ? 10 : 0);
+    }
+    private Map<Long, BigDecimal> prices(List<Long> ids) {
+        return priceRepo.findActivePricesForItems(ids, Instant.now()).stream()
+                .filter(p -> positive(p.getSellingPrice()))
+                .collect(Collectors.toMap(p -> p.getMenuItem().getId(), MenuItemSellingPriceHistory::getSellingPrice, (a,b) -> a));
+    }
+    private static CartRecommendationResponse empty(String reason) {
+        return CartRecommendationResponse.builder().suggestions(List.of()).resolvedBy(reason).build();
     }
 }

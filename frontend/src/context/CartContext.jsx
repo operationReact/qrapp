@@ -5,6 +5,8 @@ import { useLocation } from './LocationContext';
 
 const emptyCartContext = {
   cart: [],
+  recommendationDone: false,
+  finishRecommendations: () => {},
   addItem: () => {},
   decreaseItem: () => {},
   removeItem: () => {},
@@ -101,6 +103,8 @@ export function CartProvider({ children }) {
     return readLS(key, []);
   });
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [recommendationDone, setRecommendationDone] = useState(false);
+  useEffect(() => { if (cart.length === 0) setRecommendationDone(false); }, [cart.length]);
   const [addCount, setAddCount] = useState(0);
   const [lastAdded, setLastAdded] = useState(null);
   const lastAddedTimerRef = useRef(null);
@@ -134,6 +138,7 @@ export function CartProvider({ children }) {
     if (activeLocationId !== prevLocationIdRef.current) {
       const previousLocationId = prevLocationIdRef.current;
       prevLocationIdRef.current = activeLocationId;
+      setRecommendationDone(false);
       // Re-point the sync-effect target BEFORE scheduling the state updates
       // below. If this ran after setCart/etc., the sync effects (which run
       // in the same commit, before React applies these pending updates)
@@ -303,6 +308,7 @@ export function CartProvider({ children }) {
     const byocKey = getLocationByocKey(locationId);
 
     setCart([]);
+    setRecommendationDone(false);
     setAppliedPromotion(null);
     setByocDiscount(null);
     writeLS(cartKey, null);
@@ -345,6 +351,8 @@ export function CartProvider({ children }) {
     <CartContext.Provider
       value={{
         cart,
+        recommendationDone,
+        finishRecommendations: () => setRecommendationDone(true),
         addItem,
         addItemsToLocationCart,
         decreaseItem,

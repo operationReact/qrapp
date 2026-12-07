@@ -67,6 +67,7 @@ function EssentialsPage() {
   const products = catalogQuery.data?.length
     ? catalogQuery.data.map((product) => ({
         ...product,
+        recommendationCatalogOnly: true,
         price: product.sellingPrice ?? product.mrp,
         available: product.available !== false,
         category: { name: product.categoryName || "Uncategorized" },

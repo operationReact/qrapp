@@ -1,0 +1,37 @@
+name: Contextual recommendation safety
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/src/main/java/com/broandbro/qrapp/recommendation/**'
+      - 'backend/src/test/java/com/broandbro/qrapp/recommendation/**'
+      - 'frontend/src/components/CartRecommendations.jsx'
+      - 'frontend/src/components/OffCanvasCart.jsx'
+      - 'frontend/src/routes/cart.jsx'
+      - 'frontend/src/context/CartContext.jsx'
+      - '.github/workflows/contextual-recommendations.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recommendation-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Test contextual engine and existing rules
+        run: gradle :backend:test --tests '*RecommendationEngineServiceTest' --tests '*RecommendationRuleServiceTest' --no-daemon
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contextual-engine-test-results
+          path: backend/build/test-results/test/
+          if-no-files-found: warn

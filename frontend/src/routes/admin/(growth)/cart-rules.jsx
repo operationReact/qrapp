@@ -243,7 +243,7 @@ function CartRuleFormDialog({ onOpenChange, menuItems, categories, onSubmit, sub
 
           {form.triggerType === "ITEM_IN_CART" && form.targetType === "ITEM" && (
             <div className="space-y-2">
-              <Label>Meal Role</Label>
+              <Label>Companion role</Label>
               <Select value={form.mealRole} onValueChange={(v) => set("mealRole", v)}>
                 <SelectTrigger>
                   <SelectValue />
@@ -261,7 +261,7 @@ function CartRuleFormDialog({ onOpenChange, menuItems, categories, onSubmit, sub
 
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-2">
-              <Label>Discount Type</Label>
+              <Label>Legacy discount type (not advertised)</Label>
               <Select value={form.rewardType} onValueChange={(v) => set("rewardType", v)}>
                 <SelectTrigger>
                   <SelectValue />
@@ -342,7 +342,7 @@ function RulePreviewDialog({ onOpenChange, menuItems, rules, locationId }) {
       itemIds: selected,
       categoryIds: [...new Set(picked.map((m) => m.category?.id).filter(Boolean))],
       cartTotal,
-      maxResults: 8,
+      maxResults: 2,
       locationId,
     });
 
@@ -358,7 +358,7 @@ function RulePreviewDialog({ onOpenChange, menuItems, rules, locationId }) {
           <DialogTitle>Preview cart suggestions</DialogTitle>
           <DialogDescription>
             Pick the items a customer might add. You will see the suggestions the cart engine returns and which rule produced each one.
-            Complete-meal and bundle cards take priority in the live cart, so they are not shown here.
+            The same contextual ranking is used in the customer cart. Discounts are only advertised through checkout-validated promotions.
           </DialogDescription>
         </DialogHeader>
 
@@ -411,7 +411,7 @@ function RulePreviewDialog({ onOpenChange, menuItems, rules, locationId }) {
           <div className="space-y-2">
             <Label>Suggestions for this cart</Label>
             {result.suggestions?.length === 0 && (
-              <p className="text-sm text-muted-foreground">No suggestions. Check that the rule trigger matches these items.</p>
+              <p className="text-sm text-muted-foreground">No suitable suggestion for this basket. Reason: {result.resolvedBy?.replaceAll("_", " ").toLowerCase() || "no eligible pairing"}.</p>
             )}
             <div className="divide-y rounded-xl border border-border">
               {result.suggestions?.map((s) => (
