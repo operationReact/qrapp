@@ -53,6 +53,11 @@ public interface AutoSuggestionRepository extends JpaRepository<AutoSuggestion, 
     List<AutoSuggestion> findByStatusAndLocation(
             @Param("status") SuggestionStatus status, @Param("locationId") Long locationId);
 
+    /** Reset stale rolling evidence without changing review status or identity. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE AutoSuggestion a SET a.coCount = 0, a.confidence = 0 WHERE a.status <> 'REJECTED'")
+    void clearRollingEvidence();
+
     Optional<AutoSuggestion> findByItemAIdAndItemBId(Long itemAId, Long itemBId);
 
     @Query("""
@@ -87,11 +92,6 @@ public interface AutoSuggestionRepository extends JpaRepository<AutoSuggestion, 
            ORDER BY a.confidence DESC
            """)
     List<AutoSuggestion> findAcceptedByItemIds(@Param("itemIds") List<Long> itemIds);
-
-    /** Reset stale rolling evidence without changing review status or identity. */
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
-    @Query("UPDATE AutoSuggestion a SET a.coCount = 0, a.confidence = 0 WHERE a.status <> 'REJECTED'")
-    void clearRollingEvidence();
 
     long countByStatus(SuggestionStatus status);
 
