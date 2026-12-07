@@ -31,7 +31,7 @@ export default function CartRecommendations({ open=true }) {
   const enabled=open && !!activeLocationId && cart.length>0 && !recommendationDone
     && cart.every(i=>!i.locationId || String(i.locationId)===String(activeLocationId))
     && ids.every(Number.isSafeInteger)
-    && !cart.some(i=>i.recommendationCatalogOnly || /\\b(combo|thali|meal deal|meal box)\\b/i.test(i.name||""));
+    && !cart.some(i=>i.recommendationCatalogOnly || /\b(combos?|thalis?|meal deals?|meal boxes?)\b/i.test(i.name||""));
   const {data} = useQuery({
     queryKey:["contextual-cart-suggestions",activeLocationId,key],
     queryFn:()=>getCartSuggestions({cartItemIds:ids,cartTotal:total,maxResults:2,locationId:activeLocationId}),
