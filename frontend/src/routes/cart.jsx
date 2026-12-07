@@ -1,12 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import CartItem from "@/components/shared/CartItem";
-import MenuItemCard from "@/components/MenuItemCard";
+import CartRecommendations from "@/components/CartRecommendations";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-} from "@/components/ui/carousel";
 import {
   Drawer,
   DrawerClose,
@@ -30,10 +25,6 @@ import { paymentConfigOptions } from "@/query/options/orders";
 import { formatCurrency } from "@/lib/utils";
 import { getCurrentUser } from "@/services/auth-service";
 import { walletGetBalance } from "@/services/wallet-service";
-import { getRecommendedMenu } from "@/services/menu-service";
-import {
-  getCartSuggestions,
-} from "@/services/recommendation-service";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Field,
@@ -54,13 +45,11 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { ShoppingCartIcon, SparkleIcon } from "@phosphor-icons/react";
+import { ShoppingCartIcon } from "@phosphor-icons/react";
 import { PromotionDrawer } from "@/components/PromotionDrawer";
 import { useCheckoutPromotions } from "@/hooks/useCheckoutPromotions";
 import { useByocDiscount } from "@/hooks/useByocDiscount";
 import ComboProgressBanner from "@/components/ComboProgressBanner";
-import CompleteMealCard from "@/components/CompleteMealCard";
-import RecommendedBundleCard from "@/components/RecommendedBundleCard";
 
 function loadRazorpayScript(
   src = "https://checkout.razorpay.com/v1/checkout.js",
@@ -102,18 +91,10 @@ function CartPage() {
   const { activeLocationId } = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [recommended, setRecommended] = useState([]);
-  const [recLoading, setRecLoading] = useState(false);
   const [walletBalance, setWalletBalance] = useState(null);
   const [walletLoading, setWalletLoading] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("RAZORPAY");
   const [submitting, setSubmitting] = useState(false);
-  const [mealAdded, setMealAdded] = useState(false);
-  const [mealAdding, setMealAdding] = useState(false);
-  const [bundleAdded, setBundleAdded] = useState(false);
-  const [bundleAdding, setBundleAdding] = useState(false);
-  // Session gate: once user accepts one recommendation, hide upsell block
-  const [upsellSessionDone, setUpsellSessionDone] = useState(false);
 
   // Fetch payment config via React Query — auto-retries & caches
   const { data: paymentConfig, isLoading: paymentConfigLoading } = useQuery(
@@ -189,86 +170,6 @@ function CartPage() {
   const walletCanCoverOrder =
     hasWalletBalance && walletBalance >= totalAfterDiscount;
 
-  // ── Smart upsell queries (priority-based) ──────────────────────────────
-  const cartItemsKey = cart
-    .map((i) => `${i.id}:${i.quantity}`)
-    .sort()
-    .join(",");
-  const cartItemIds = cart.map((i) => i.id);
-  const categoryIds = [
-    ...new Set(cart.filter((i) => i.category?.id).map((i) => i.category.id)),
-  ];
-
-  // One request; the server returns the meal, else the bundle, else suggestions.
-  const { data: upsell, isLoading: upsellLoading } = useQuery({
-    queryKey: ["cart-suggestions", activeLocationId, cartItemsKey],
-    queryFn: () =>
-      getCartSuggestions({ cartItemIds, categoryIds, cartTotal: total, maxResults: 5, locationId: activeLocationId }),
-    enabled: cart.length > 0,
-    staleTime: 1000 * 60 * 2,
-  });
-  const meal = upsell?.meal ?? null;
-  const bundle = upsell?.bundle ?? null;
-  const hasMeal = !!meal?.mealItems?.length;
-  const hasBundle = !!bundle?.bundleItems?.length;
-
-  // Reset upsell session when cart is cleared
-  useEffect(() => {
-    if (cart.length === 0) {
-      const t = setTimeout(() => setUpsellSessionDone(false), 0);
-      return () => clearTimeout(t);
-    }
-  }, [cart.length]);
-
-  const handleAddMeal = async () => {
-    if (!meal?.mealItems?.length) return;
-    setMealAdding(true);
-    try {
-      const cartIds = new Set(cart.map((i) => i.id));
-      meal.mealItems
-        .filter((item) => !cartIds.has(item.itemId))
-        .forEach((item) =>
-          addItem({
-            id: item.itemId,
-            name: item.itemName,
-            imageUrl: item.imageUrl ?? undefined,
-            price: Number(item.price),
-            // Backend already scopes "Complete Your Meal" candidates to the
-            // cart's own location (RecommendationEngineService) — tag the
-            // item so CartContext.addItem's location guard still applies.
-            locationId: activeLocationId,
-          }),
-        );
-      setMealAdded(true);
-      setUpsellSessionDone(true); // stop the loop
-    } finally {
-      setMealAdding(false);
-    }
-  };
-
-  const handleAddBundle = async () => {
-    if (!bundle) return;
-    setBundleAdding(true);
-    try {
-      const cartIds = new Set(cart.map((i) => i.id));
-      bundle.bundleItems
-        .filter((item) => !cartIds.has(item.itemId))
-        .forEach((item) =>
-          addItem({
-            id: item.itemId,
-            name: item.itemName,
-            imageUrl: item.imageUrl ?? undefined,
-            price: Number(item.price),
-            locationId: activeLocationId,
-          }),
-        );
-      setBundleAdded(true);
-      setUpsellSessionDone(true); // stop the loop
-    } finally {
-      setBundleAdding(false);
-    }
-  };
-
   // Auto-apply the recommended promotion on first load
   useEffect(() => {
     if (recommendedPromotion && !appliedPromotion) {
@@ -296,38 +197,6 @@ function CartPage() {
   useEffect(() => {
     if (closeDrawer) closeDrawer();
   }, [closeDrawer]);
-
-  useEffect(() => {
-    let mounted = true;
-    async function fetchRecommended() {
-      if (!activeLocationId) {
-        setRecommended([]);
-        setRecLoading(false);
-        return;
-      }
-      setRecLoading(true);
-      try {
-        const itemsForLocation = await getRecommendedMenu({
-          limit: 12,
-          locationId: activeLocationId,
-        });
-        const idsInCart = new Set(cart.map((i) => i.id));
-        const items = (itemsForLocation || [])
-          .filter((i) => !idsInCart.has(i.id))
-          .slice(0, 6);
-        if (mounted) setRecommended(items);
-      } catch (e) {
-        console.debug("Failed to fetch recommended", e);
-        if (mounted) setRecommended([]);
-      } finally {
-        if (mounted) setRecLoading(false);
-      }
-    }
-    fetchRecommended();
-    return () => {
-      mounted = false;
-    };
-  }, [activeLocationId, cart]);
 
   useEffect(() => {
     let mounted = true;
@@ -590,36 +459,7 @@ function CartPage() {
             </div>
           )}
 
-          {/* ── Smart Upsell (priority: meal > bundle, session-gated) ── */}
-          {cart.length > 0 &&
-            !upsellSessionDone &&
-                        (upsellLoading || hasMeal || hasBundle) && (
-              <section className="rounded-xl bg-card border border-border shadow-xs p-3">
-                {upsellLoading ? (
-                  <div className="h-36 rounded-2xl bg-zinc-100/70 animate-pulse" />
-                ) : hasMeal ? (
-                  <CompleteMealCard
-                    mainItemName={meal.mainItemName ?? cart[0]?.name}
-                    mealItems={meal.mealItems}
-                    savings={Number(meal.savings)}
-                    onAddMeal={handleAddMeal}
-                    isLoading={mealAdding}
-                    disabled={mealAdded}
-                  />
-                ) : hasBundle ? (
-                  <RecommendedBundleCard
-                    bundleItems={bundle.bundleItems}
-                    originalPrice={Number(bundle.originalPrice)}
-                    savings={Number(bundle.savings)}
-                    finalPrice={Number(bundle.finalPrice)}
-                    primaryItemName={cart[0]?.name}
-                    onAddBundle={handleAddBundle}
-                    isLoading={bundleAdding}
-                    disabled={bundleAdded}
-                  />
-                ) : null}
-              </section>
-            )}
+          {cart.length > 0 && <CartRecommendations />}
 
           {/* ── BYOC Combo Progress ───────────────────────────────────── */}
           {cart.length > 0 && primaryByocCampaign && (
@@ -645,41 +485,6 @@ function CartPage() {
                 }}
                 isLoading={promotionsLoading}
               />
-            </section>
-          )}
-
-          {(recLoading || recommended.length > 0) && (
-            <section className="rounded-xl bg-card border border-border shadow-xs p-4 mb-12">
-              <div className="flex items-center gap-2 mb-3">
-                <SparkleIcon weight="fill" className="size-4 text-orange-500" />
-                <h4 className="text-base font-semibold">Customers Also Love</h4>
-              </div>
-
-              {recLoading && (
-                <div className="flex gap-3 overflow-hidden">
-                  {[1, 2, 3].map((i) => (
-                    <div
-                      key={i}
-                      className="w-32 shrink-0 rounded-xl bg-zinc-100 animate-pulse h-44"
-                    />
-                  ))}
-                </div>
-              )}
-
-              {!recLoading && recommended.length > 0 && (
-                <Carousel opts={{ dragFree: true }} className="mt-2">
-                  <CarouselContent>
-                    {recommended.map((it) => (
-                      <CarouselItem
-                        key={it.id}
-                        className="basis-1/2 sm:basis-1/3 md:basis-1/4 lg:basis-1/5"
-                      >
-                        <MenuItemCard item={it} />
-                      </CarouselItem>
-                    ))}
-                  </CarouselContent>
-                </Carousel>
-              )}
             </section>
           )}
 
