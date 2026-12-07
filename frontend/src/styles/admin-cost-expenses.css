@@ -1,0 +1,34 @@
+.adp-cost-panel{background:#fff;border:1px solid #e8e2dd;border-radius:14px;padding:12px;display:grid;gap:10px;color:#262321}
+.adp-cost-header{display:flex;align-items:center;gap:9px}
+.adp-cost-icon{width:35px;height:35px;background:#fff0ed;color:#d91d31;border-radius:9px;display:grid;place-items:center;flex:none}
+.adp-cost-header>div{flex:1}
+.adp-cost-header h2{font-size:16px;font-weight:750;margin:0}
+.adp-cost-header p,.adp-cost-note{font-size:11px;color:#706663;line-height:1.45;margin:0}
+.adp-cost-header button{border:1px solid #e8e2dd;border-radius:8px;padding:8px}
+.adp-cost-filters{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.adp-cost-filters label{min-width:0;display:grid;gap:4px;font-size:11px;color:#675b55;font-weight:650}
+.adp-cost-filters select{min-width:0;width:100%;border:1px solid #e8e2dd;border-radius:8px;padding:7px;background:#fdfbf9;font-size:12px;color:#262321}
+.adp-cost-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.adp-cost-tile{min-width:0;border:1px solid #e8e2dd;background:#fdfbf9;border-radius:10px;padding:10px;display:grid;gap:5px}
+.adp-cost-tile>div{display:flex;align-items:center;gap:5px;font-size:11px;color:#675b55;font-weight:650}
+.adp-cost-tile svg{flex:none;color:#d91d31}
+.adp-cost-tile>strong{font-size:22px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.adp-cost-tile small,.adp-cost-row small,.adp-cost-mini small{font-size:10px;color:#706663;line-height:1.4}
+.adp-cost-mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.adp-cost-mini>div{background:#f8f6f3;padding:7px;border-radius:8px;display:grid;gap:3px;overflow-wrap:anywhere}
+.adp-cost-details{border-top:1px solid #eee5df;padding-top:6px}
+.adp-cost-details summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-weight:700;font-size:12px;padding:5px 0}
+.adp-cost-row{display:flex;gap:9px;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #f0eae5;font-size:12px}
+.adp-cost-row div{min-width:0}
+.adp-cost-row small{display:block;overflow-wrap:anywhere}
+.adp-cost-row>strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+/* Dedicated finance page, independent of the dashboard grid. */
+.bb-cost-expenses-page{width:100%;max-width:1100px;margin:0 auto;padding:12px;min-width:0}
+.bb-cost-expenses-page .adp-cost-panel{width:100%;min-width:0;gap:14px}
+.bb-cost-expenses-page .adp-cost-filters,.bb-cost-expenses-page .adp-cost-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bb-cost-expenses-page .adp-cost-filters select{min-height:40px}
+.bb-cost-expenses-page .adp-cost-header button{min-width:40px;min-height:40px;display:grid;place-items:center}
+.bb-cost-expenses-page .adp-cost-details summary{min-height:40px}
+.bb-cost-expenses-page .adp-cost-row>div,.bb-cost-expenses-page .adp-cost-row>span{min-width:0;overflow-wrap:anywhere}
+.bb-cost-expenses-page .adp-cost-details[open]>summary svg{transform:rotate(180deg)}
+@media(min-width:768px){.bb-cost-expenses-page{padding:20px 24px}.bb-cost-expenses-page .adp-cost-panel{padding:20px;gap:16px}.bb-cost-expenses-page .adp-cost-grid,.bb-cost-expenses-page .adp-cost-filters{gap:12px}.bb-cost-expenses-page .adp-cost-tile{padding:16px}.bb-cost-expenses-page .adp-cost-tile>strong{font-size:28px}.bb-cost-expenses-page .adp-cost-tile>div,.bb-cost-expenses-page .adp-cost-row,.bb-cost-expenses-page .adp-cost-details summary{font-size:14px}.bb-cost-expenses-page .adp-cost-note{font-size:12px}}
