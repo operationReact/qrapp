@@ -58,13 +58,15 @@ public class RecommendationDtos {
         private String itemName;
         private String imageUrl;
         private BigDecimal price;
-        private String source;            // MANUAL | AUTO | UPSELL | BEST_SELLER
+        private String source;            // MANUAL | AUTO | UPSELL | FAMILY
         private BigDecimal discountAmount; // non-null for UPSELL source
         private String discountLabel;     // e.g. "₹30 off", "50% off"
         private Long sourceItemId;
         private Boolean isVeg;
         private String productType;
         private String reason;
+        private String sourceFamily;
+        private String targetFamily;
         private Long ruleId;              // cart rule that produced this suggestion, null otherwise
     }
 
