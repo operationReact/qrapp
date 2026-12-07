@@ -63,6 +63,7 @@ function AdminLayoutContent() {
   const isMenuCatalog = pathname === "/admin/menu" || pathname === "/admin/menu/";
   const isKitchenQueue = pathname.startsWith("/admin/kitchen-queue");
   const isFoodCourt = pathname.startsWith("/admin/food-court");
+  const isCostExpenses = pathname === "/admin/cost-expenses" || pathname === "/admin/cost-expenses/";
   const isHallOfHappiness = pathname === "/admin/hall-of-happiness" || pathname === "/admin/hall-of-happiness/";
   const hideGenericHeader = isDashboard || hasControlCenterShell || isMrpProduct || isHallOfHappiness;
   const pageTitle = isKitchenQueue ? "Kitchen Queue" : isFoodCourt ? "Food Court Management" : undefined;
@@ -78,13 +79,13 @@ function AdminLayoutContent() {
               <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
                 {trail && (
                   <>
-                    <span className="truncate text-stone-500">{SECTION_LABELS[trail.section] ?? trail.section}</span>
-                    <CaretRightIcon size={12} className="shrink-0 text-stone-400" aria-hidden="true" />
+                    {trail.section !== trail.label && <><span className="truncate text-stone-500">{SECTION_LABELS[trail.section] ?? trail.section}</span>
+                    <CaretRightIcon size={12} className="shrink-0 text-stone-400" aria-hidden="true" /></>}
                     <span className="truncate font-semibold text-stone-900">{trail.label}</span>
                   </>
                 )}
               </nav>
-              {!isPartnerManagement && <div className="w-64 shrink-0">
+              {!isPartnerManagement && !isCostExpenses && <div className="w-64 shrink-0">
                 <AdminLocationSelector variant="flat" />
               </div>}
             </header>
@@ -92,10 +93,10 @@ function AdminLayoutContent() {
           {!hideGenericHeader && (
             <SubPageHeader
               title={pageTitle ?? (showTopBar ? trail?.label : undefined)}
-              caption={showTopBar && trail ? (SECTION_LABELS[trail.section] ?? trail.section) : undefined}
+              caption={showTopBar && trail && trail.section !== trail.label ? (SECTION_LABELS[trail.section] ?? trail.section) : undefined}
               mobileOnly={isPartnerManagement}
               menuCatalog={isMenuCatalog}
-              trailing={showTopBar && !isPartnerManagement ? <AdminLocationSelector variant="flat" /> : undefined}
+              trailing={showTopBar && !isPartnerManagement && !isCostExpenses ? <AdminLocationSelector variant="flat" /> : undefined}
             />
           )}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col"><Outlet /></div>

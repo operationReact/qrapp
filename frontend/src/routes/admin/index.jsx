@@ -5,7 +5,6 @@ import { Bell, CalendarDays, ChevronDown, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import "@/styles/admin-dashboard-premium.css";
-import CostCenterPanel from "@/components/admin/dashboard/CostCenterPanel";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useAuth } from "@/context/AuthContext";
 import { LocationSelector } from "@/components/LocationSelector";
@@ -339,7 +338,6 @@ function AdminDashboardPage() {
     activeLocationId,
     isLoading: locationLoading,
     setActiveLocation,
-    availableLocations,
   } = useActiveLocation();
   const hasAdminAccess = isAdmin || isSuperUser;
   const canViewAdmin = hasRole(user, "SUPER_ADMIN", activeLocationId)
@@ -474,7 +472,6 @@ function AdminDashboardPage() {
           <NeedsAttention dashboard={live} inventoryQuery={inventoryQuery} liveLoading={dashboardLoading} />
         </div>
 
-        {canViewAdmin && <div className="adp-cost"><CostCenterPanel key={activeLocationId??"all"} locationId={activeLocationId} locations={availableLocations}/></div>}
         <div className="adp-revenue">
           <RevenueOrdersPanel
             query={dailyQuery}
