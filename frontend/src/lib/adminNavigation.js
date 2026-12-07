@@ -62,3 +62,6 @@ export const ADMIN_NAVIGATION = [
     { to: "/admin/background-tasks", label: "Background Tasks", icon: ClockCounterClockwiseIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
   ] },
 ];
+
+// Keep existing bookmarked management screens within their new workspace.
+export const recommendationWorkspacePath = pathname => /^\/admin\/(classification|cart-rules|auto-suggestions)(?:\/|$)/.test(pathname) ? "/admin/recommendations" : pathname;
