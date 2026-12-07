@@ -169,6 +169,7 @@ public class RecommendationEngineService {
                 .thenComparing(r -> r.candidate().item().getId()));
         Set<Long> seen = new HashSet<>();
         Set<String> roles = new HashSet<>(present);
+        Set<Family> selectedFamilies = new HashSet<>(presentFamilies);
         List<RecommendationSuggestion> results = new ArrayList<>();
         BigDecimal remaining = budget;
         int limit = req.getMaxResults() <= 0 ? MAX_RESULTS : Math.min(MAX_RESULTS, req.getMaxResults());
@@ -176,7 +177,8 @@ public class RecommendationEngineService {
         for (Ranked rank : ranked) {
             Candidate c = rank.candidate();
             Long id = c.item().getId();
-            if (seen.contains(id) || (!"UNKNOWN".equals(rank.role()) && roles.contains(rank.role()))
+            Family family = FoodRelationshipPolicy.family(c.item());
+            if (seen.contains(id) || (family != Family.UNKNOWN && (selectedFamilies.contains(family) || roles.contains(family.role()))) || (!"UNKNOWN".equals(rank.role()) && roles.contains(rank.role()))
                     || rank.price().compareTo(remaining) > 0) continue;
             results.add(RecommendationSuggestion.builder().itemId(id).itemName(c.item().getName())
                     .imageUrl(c.item().getImageUrl()).price(rank.price()).source(c.source()).ruleId(c.ruleId())
@@ -191,6 +193,7 @@ public class RecommendationEngineService {
                     .build());
             seen.add(id);
             roles.add(rank.role());
+            if (family != Family.UNKNOWN) { selectedFamilies.add(family); roles.add(family.role()); }
             remaining = remaining.subtract(rank.price());
             if (results.size() >= limit) break;
         }
