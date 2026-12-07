@@ -187,4 +187,22 @@ class RecommendationEngineServiceTest {
         assertEquals(RecommendationPolicyService.Mode.OFF,policies.mode(1L));
         assertEquals(RecommendationPolicyService.Mode.BALANCED,policies.mode(2L));
     }
+
+    @Test void locationAdminCannotChangeAnotherLocationsPolicy() {
+        var policyService=mock(RecommendationPolicyService.class);
+        var locationRepo=mock(LocationRepository.class);
+        var access=mock(com.broandbro.qrapp.service.LocationAccessService.class);
+        var users=mock(com.broandbro.qrapp.service.UserService.class);
+        var auth=mock(org.springframework.security.core.Authentication.class);
+        var user=mock(User.class);
+        when(auth.getName()).thenReturn("fixture-admin");
+        when(users.findByPhone("fixture-admin")).thenReturn(Optional.of(user));
+        when(locationRepo.findById(2L)).thenReturn(Optional.of(Location.builder().id(2L).active(true).build()));
+        doThrow(new org.springframework.security.access.AccessDeniedException("denied")).when(access).requireLocationAccess(user,2L);
+        var controller=new com.broandbro.qrapp.recommendation.controller.RecommendationPolicyAdminController(policyService,locationRepo,access,users);
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,()->controller.get(2L,auth));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,()->controller.set(2L,
+            new com.broandbro.qrapp.recommendation.controller.RecommendationPolicyAdminController.UpdatePolicy(RecommendationPolicyService.Mode.OFF),auth));
+        verifyNoInteractions(policyService);
+    }
 }
