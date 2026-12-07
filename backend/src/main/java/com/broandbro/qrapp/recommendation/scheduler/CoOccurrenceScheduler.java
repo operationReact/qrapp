@@ -176,9 +176,10 @@ public class CoOccurrenceScheduler {
             AutoSuggestion suggestion = existing.get();
             if (suggestion.getStatus() == SuggestionStatus.REJECTED) return false;
             suggestion.setConfidence(confidence);
-            // The current serving engine checks coCount and confidence.
-            // A weak-lift pair is therefore ineligible without deleting approval.
-            suggestion.setCoCount(strong ? coCount : 0);
+            // Preserve observed counts for previously reviewed pairings.
+            // Lift gates new proposals; existing approvals remain subject to
+            // serving-time confidence and sample thresholds.
+            suggestion.setCoCount(coCount);
             autoSuggRepo.save(suggestion);
             return false;
         }
