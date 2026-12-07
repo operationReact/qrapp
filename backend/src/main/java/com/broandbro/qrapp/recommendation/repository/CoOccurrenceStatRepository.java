@@ -33,6 +33,10 @@ public interface CoOccurrenceStatRepository extends JpaRepository<CoOccurrenceSt
             @Param("minConfidence") java.math.BigDecimal minConfidence,
             @Param("minCoCount") int minCoCount);
 
+    @Modifying
+    @Query(value = "UPDATE rec_co_occurrence_stat SET co_count = 0, item_a_count = 0, confidence = 0, lift = 0, computed_at = NOW()", nativeQuery = true)
+    void clearRollingEvidence();
+
     /**
      * Native upsert for nightly computation.
      */
