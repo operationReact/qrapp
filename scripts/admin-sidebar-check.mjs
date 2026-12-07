@@ -23,6 +23,8 @@ async function fixture(width,height,role="SUPER_ADMIN") {
     if(route.request().method()==="OPTIONS") return route.fulfill({status:204,headers});
     const json=path==="/auth/me"?profile:
       path.startsWith("/api/locations")?locations:
+      path==="/menu"?[{id:101,name:"Chicken Biryani",price:200,available:true},{id:102,name:"Raita",price:25,available:true}]:
+      path==="/api/recommendations/cart"?{resolvedBy:"CONTEXTUAL",suggestions:[{itemId:102,itemName:"Raita",price:25,source:"FAMILY",sourceFamily:"BIRYANI",targetFamily:"RAITA",reason:"A classic biryani accompaniment"}]}:
       path==="/admin/cost-center"?{ai:{output_estimate_usd:0.096,responses:16,attempts:19,input_tokens:4529,output_tokens:3136,uncertain:0,unpriced:0},aws:{current:{status:"AVAILABLE",totalUsd:2.1136,from:"2026-12-01",services:{"Amazon EC2":2.1136}},previous:{status:"AVAILABLE",totalUsd:1.25,from:"2026-11-01",services:{}}},locations:[{location_id:1,location_name:"Meenakshi Towers",responses:16,attempts:19,uncertain:0,output_estimate_usd:0.096}],operations:[],recentAttempts:[]}:
       path==="/admin/orders/dashboard"?dashboard:
       path==="/admin/orders"?{content:[],totalPages:0,totalElements:0,number:0}:
@@ -63,6 +65,8 @@ try {
       assert.equal(await page.locator(".adp-cost-panel").count(),0,"Dashboard must not mount the cost panel");
       assert.equal(costRequests.length,0,"Dashboard must not request cost data");
       assert.equal(await nav.getByRole("link",{name:"Cost & Expenses",exact:true}).count(),1,"One dedicated cost sidebar link");
+      assert.equal(await nav.getByRole("link",{name:"Recommendations & Upselling",exact:true}).count(),1,"One recommendation workspace link");
+      for(const label of ["Recommendation Setup","Cart Rules","Auto Suggestions"]) assert.equal(await nav.getByRole("link",{name:label,exact:true}).count(),0,"Legacy links belong inside workspace");
       assert.equal(await nav.getByRole("link",{name:"Dashboard",exact:true}).count(),1);
       assert.equal(await nav.getByRole("link",{name:"Dashboard",exact:true}).getAttribute("aria-current"),"page");
       assert.equal(await nav.locator('[aria-current="page"]').count(),1,"Exactly one active menu item");
@@ -121,6 +125,24 @@ try {
       await locationRequest;
       assert(await costPage.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Cost page must fit viewport");
       await page.screenshot({path:out+"/"+width+"x"+height+"-cost-expenses.png",animations:"disabled"});
+      if(width===390||width===1440){
+        if(width<1024) await page.getByRole("button",{name:"Open admin menu",exact:true}).first().click();
+        await nav.getByRole("link",{name:"Recommendations & Upselling",exact:true}).click();
+        await page.waitForURL("**/admin/recommendations");
+        const workspace=page.getByTestId("recommendations-workspace");
+        await workspace.getByRole("heading",{name:"Live basket preview",exact:true}).waitFor();
+        await workspace.getByRole("checkbox",{name:/Chicken Biryani/}).check();
+        const request=page.waitForRequest(req=>new URL(req.url()).pathname==="/api/recommendations/cart"&&req.method()==="POST");
+        await workspace.getByRole("button",{name:"Preview recommendations",exact:true}).click();
+        const payload=(await request).postDataJSON();
+        assert.deepEqual(payload.itemIds,[101]);
+        assert.equal(payload.maxResults,2);
+        assert.equal(payload.cartTotal,200);
+        await workspace.getByText("A classic biryani accompaniment",{exact:true}).waitFor();
+        await workspace.getByRole("link",{name:/Manual pairing overrides/}).waitFor();
+        assert(await workspace.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Recommendation workspace must fit viewport");
+        await page.screenshot({path:out+"/"+width+"x"+height+"-recommendations.png",animations:"disabled"});
+      }
       console.log("Sidebar and dedicated cost page passed: "+width+"x"+height);
     } finally { await context.close(); }
   }
