@@ -95,6 +95,20 @@ try {
    const hero=home.locator(".customer-home-hero:visible");
    const headerRect=await header.boundingBox(), heroRect=await hero.boundingBox();
    assert(headerRect&&heroRect,"Header and campaign visible");
+   const brand=header.locator(".bb-store-brand");
+   if(width<1024){
+     assert.equal(await brand.isVisible(),false,"Selected mobile food court does not repeat the app brand lockup");
+     const locationButton=header.locator(".bb-store-location button");
+     const [locationBounds,searchBounds]=await Promise.all([locationButton.boundingBox(),search.boundingBox()]);
+     assert(locationBounds&&searchBounds&&locationBounds.height>=44&&locationBounds.y+locationBounds.height<=searchBounds.y+1,"Location remains accessible above search");
+     const wallet=header.getByRole("link",{name:"Open wallet"});
+     if(await wallet.isVisible()){
+       const walletBounds=await wallet.boundingBox();
+       assert(walletBounds&&Math.abs(walletBounds.y-locationBounds.y)<=2&&walletBounds.x>=locationBounds.x+locationBounds.width-1,"Wallet shares location row without overlap");
+     }
+   }else{
+     assert.equal(await brand.isVisible(),true,"Desktop identity is retained");
+   }
    if(width<1024){
      assert.equal(await hero.getByRole("searchbox",{name:"Search menu"}).count(),1,"Header controls belong to the campaign canvas");
      const shared=await hero.evaluate(el=>{
@@ -203,7 +217,7 @@ try {
    });
    if(width<768){
      // Approved inline selector adds a dedicated 44px touch-target row and 6px gap.
-     assert(fidelity.header.h<=178,"Mobile header must remain compact with 44px touch targets");
+     assert(fidelity.header.h<=153,"Location-first header must remain compact with 44px touch targets");
      const controls=await header.locator(".bb-store-diet button").evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right};}));
      const searchRect=await search.boundingBox();
      assert(controls.length===3 && controls.every(r=>r.h>=44 && r.w>=44 && r.y>=searchRect.y+searchRect.height && r.x>=0 && r.right<=width),"Dietary controls must fit below search with accessible touch targets");
