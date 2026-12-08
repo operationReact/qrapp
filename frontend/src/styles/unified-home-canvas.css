@@ -9,13 +9,15 @@
    --bb-hero-controls-height:160px;
  }
  .bb-unified-canvas .bb-hero-controls {position:relative;z-index:25}
- .bb-unified-canvas .bb-hero-promotion-space {height:clamp(205px,60vw,290px);pointer-events:none}
+ .bb-unified-canvas .bb-hero-promotion-space {height:clamp(156px,41vw,184px);pointer-events:none}
  .bb-unified-home .bb-unified-canvas .bb-store-header {background:transparent;border:0;color:white}
- .bb-unified-home .bb-unified-canvas .bb-store-header-grid {padding:12px 16px 5px;gap:2px 8px}
+ .bb-unified-home .bb-unified-canvas .bb-store-header-grid {padding:7px 14px 3px;gap:2px 8px}
  .bb-unified-home .bb-unified-canvas .bb-store-brand {color:white}
- .bb-unified-home .bb-unified-canvas .bb-store-brand img {background:white;border-radius:9px;padding:3px;width:36px;height:36px}
+ .bb-unified-home .bb-unified-canvas .bb-store-brand strong {font-size:16px}
+ .bb-unified-home .bb-unified-canvas .bb-store-brand small {font-size:10px}
+ .bb-unified-home .bb-unified-canvas .bb-store-brand img {background:white;border-radius:9px;padding:3px;width:32px;height:32px}
  .bb-unified-home .bb-unified-canvas .bb-store-brand small {color:#fff;opacity:.92}
- .bb-unified-home .bb-unified-canvas .bb-store-location button {color:white;background:transparent;min-height:32px}
+ .bb-unified-home .bb-unified-canvas .bb-store-location button {color:white;background:transparent;min-height:28px}
  .bb-unified-home .bb-unified-canvas .bb-store-location button > span > span {color:white}
  .bb-unified-home .bb-unified-canvas .bb-store-location button > svg {color:white}
  .bb-unified-home .bb-unified-canvas .bb-store-wallet {color:white;background:#ffffff1f;border:1px solid #ffffff65;min-height:36px;padding-inline:10px}
@@ -40,14 +42,14 @@
    opacity:1;
  }
  .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-content {
-   top:var(--bb-hero-controls-height);bottom:26px;left:0;right:auto;width:68%;padding:10px 16px;gap:5px;transform:none;translate:none;justify-content:center
+   top:var(--bb-hero-controls-height);bottom:22px;left:0;right:auto;width:78%;padding:3px 14px;gap:3px;transform:none;translate:none;justify-content:center
  }
- .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-title {font-size:clamp(21px,5.8vw,31px);line-height:1.12;color:white;padding:0;text-shadow:0 1px 6px #0004}
- .bb-unified-home .bb-unified-canvas .bb-campaign-artboard[data-copy-length=long] .campaign-title {font-size:clamp(19px,5.1vw,28px)}
- .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-subtitle {font-size:clamp(12px,3.2vw,15px);line-height:1.24;padding:0;color:#fff;text-shadow:0 1px 5px #0006}
- .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-badge {border-radius:999px;padding:4px 9px;font-size:10px}
- .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-cta {height:38px;min-height:38px;padding-inline:13px;font-size:12px}
- .bb-unified-home .bb-unified-canvas .hero-campaign-navigation {bottom:4px}
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-title {font-size:clamp(19px,5.2vw,28px);line-height:1.12;color:white;padding:0;text-shadow:0 1px 6px #0004}
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard[data-copy-length=long] .campaign-title {font-size:clamp(18px,4.8vw,26px)}
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-subtitle {font-size:clamp(11px,3vw,14px);line-height:1.2;padding:0;color:#fff;text-shadow:0 1px 5px #0006}
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-badge {border-radius:999px;padding:3px 8px;font-size:10px}
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-cta {height:36px;min-height:36px;padding-inline:12px;font-size:12px}
+ .bb-unified-home .bb-unified-canvas .hero-campaign-navigation {bottom:0}
  .bb-unified-home .bb-store-layout.bb-store-search-active > .bb-store-hero {display:block}
  .bb-unified-home .bb-unified-canvas.bb-canvas-searching .bb-hero-carousel,
  .bb-unified-home .bb-unified-canvas.bb-canvas-searching .bb-hero-promotion-space {display:none}
@@ -65,6 +67,6 @@
  .bb-unified-home .bb-store-layout.bb-store-search-active {padding-top:0}
 }
 @media(max-width:359px){
- .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-content {width:73%;padding-inline:12px;gap:3px}
- .bb-unified-canvas .bb-hero-promotion-space {height:218px}
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-content {width:84%;padding-inline:12px;gap:3px}
+ .bb-unified-canvas .bb-hero-promotion-space {height:174px}
 }

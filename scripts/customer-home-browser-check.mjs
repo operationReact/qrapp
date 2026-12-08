@@ -142,7 +142,7 @@ try {
    await cta.waitFor();
    const geometry=await Promise.all([hero.boundingBox(),cta.boundingBox(),search.boundingBox()]);
    assert(geometry.every(Boolean),"Hero controls must be visible");
-   assert(geometry[0].height<=(width<1024?490:250) && geometry[1].y>=geometry[2].y+geometry[2].height && geometry[1].y+geometry[1].height<=geometry[0].y+geometry[0].height,"Hero action must not overlap search or overflow");
+   assert(geometry[0].height<=(width<1024?365:250) && geometry[1].y>=geometry[2].y+geometry[2].height && geometry[1].y+geometry[1].height<=geometry[0].y+geometry[0].height,"Hero action must not overlap search or overflow");
    {
      const diet=header.getByRole("group",{name:"Dietary preference"});
      assert.equal(await diet.getByRole("button").count(),3);
@@ -203,14 +203,17 @@ try {
    });
    if(width<768){
      // Approved inline selector adds a dedicated 44px touch-target row and 6px gap.
-     assert(fidelity.header.h<=195,"Mobile header must remain compact with 44px touch targets");
+     assert(fidelity.header.h<=178,"Mobile header must remain compact with 44px touch targets");
      const controls=await header.locator(".bb-store-diet button").evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right};}));
      const searchRect=await search.boundingBox();
      assert(controls.length===3 && controls.every(r=>r.h>=44 && r.w>=44 && r.y>=searchRect.y+searchRect.height && r.x>=0 && r.right<=width),"Dietary controls must fit below search with accessible touch targets");
      assert(controls.every(r=>Math.abs(r.y-controls[0].y)<1),"Dietary controls must occupy one row");
-     assert(fidelity.hero.h<=465,"Combined header and hero must remain compact");
+     assert(fidelity.hero.h<=350 && fidelity.hero.h/844<=0.42,"Combined hero must not dominate the first viewport: "+JSON.stringify(fidelity));
+     const firstFoldProduct=await home.locator(".bb-store-featured article").first().boundingBox();
+     const bottomNav=await page.getByTestId("storefront-bottom-nav").boundingBox();
+     assert(firstFoldProduct&&bottomNav&&firstFoldProduct.y+firstFoldProduct.height<=bottomNav.y,"At least one complete featured food card must be visible above navigation on initial home view");
      assert(fidelity.featured.y<fidelity.retail.y&&fidelity.retail.y<fidelity.community.y&&fidelity.community.y<fidelity.catalog.y,"Reference mobile section order");
-     assert(fidelity.community.bottom<=844+300,"Community board should remain within a short scroll: "+JSON.stringify(fidelity));
+     assert(fidelity.community.bottom<=844+220,"Community board should remain within a short scroll: "+JSON.stringify(fidelity));
    }
    if(width>=1024){
      assert(fidelity.hero.x<fidelity.community.x&&Math.abs(fidelity.hero.y-fidelity.community.y)<3,"Reference desktop top aligned hero/community");
