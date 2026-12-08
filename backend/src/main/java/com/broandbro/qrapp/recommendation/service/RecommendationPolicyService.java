@@ -29,31 +29,50 @@ public class RecommendationPolicyService {
                     : subtotal.multiply(BigDecimal.valueOf(percent,2));
         }
     }
-    public record Policy(Mode mode,int maxResults,int percent,int smallBasketCap) {
-        static Policy of(Mode mode){return new Policy(mode,mode.maxResults(),mode.percent(),mode.smallBasketCap());}
+    // The existing setting remains one atomic value, retaining the preferred
+    // intensity when disabled. Legacy OFF values continue to mean disabled.
+    public record Policy(Mode mode,int maxResults,int percent,int smallBasketCap,boolean enabled,Mode preferredMode) {}
+    private record State(boolean enabled,Mode preferred) {
+        Mode effective(){return enabled?preferred:Mode.OFF;}
+        Policy response(){var m=effective();return new Policy(m,m.maxResults(),m.percent(),m.smallBasketCap(),enabled,preferred);}
+        String value(){return enabled?preferred.name():"OFF:"+preferred.name();}
     }
     private static String key(Long locationId){
         if(locationId==null||locationId<=0)throw new IllegalArgumentException("locationId_required");
         return "recommendation_policy_"+locationId;
     }
-    @Transactional(readOnly=true)
-    public Mode mode(Long locationId){
-        return settings.findById(key(locationId)).map(s->{
-            try{return Mode.valueOf(s.getValue());}
-            catch(IllegalArgumentException|NullPointerException invalid){return Mode.OFF;}
-        }).orElse(Mode.BALANCED);
+    private static State parse(String value){
+        if("BALANCED".equals(value))return new State(true,Mode.BALANCED);
+        if("GENTLE".equals(value))return new State(true,Mode.GENTLE);
+        if("OFF:GENTLE".equals(value))return new State(false,Mode.GENTLE);
+        // Includes legacy OFF, OFF:BALANCED and malformed values.
+        return new State(false,Mode.BALANCED);
+    }
+    private State read(Long locationId){
+        return settings.findById(key(locationId)).map(s->parse(s.getValue())).orElse(new State(true,Mode.BALANCED));
     }
     @Transactional(readOnly=true)
-    public Policy get(Long locationId){return Policy.of(mode(locationId));}
+    public Mode mode(Long locationId){return read(locationId).effective();}
+    @Transactional(readOnly=true)
+    public Policy get(Long locationId){return read(locationId).response();}
     @Transactional
     public Policy set(Long locationId,Mode mode){
         if(mode==null)throw new IllegalArgumentException("mode_required");
+        State previous=read(locationId);
+        // Changing intensity must never silently turn an explicitly disabled engine on.
+        return write(locationId,mode==Mode.OFF?new State(false,previous.preferred()):new State(previous.enabled(),mode));
+    }
+    @Transactional
+    public Policy setEnabled(Long locationId,boolean enabled){
+        return write(locationId,new State(enabled,read(locationId).preferred()));
+    }
+    private Policy write(Long locationId,State state){
         String key=key(locationId);
         AppSetting setting=settings.findById(key).orElseGet(AppSetting::new);
         setting.setKey(key);
-        setting.setDescription("Recommendation mode for location "+locationId);
-        setting.setValue(mode.name());
+        setting.setDescription("Recommendation master flag and preferred mode for location "+locationId);
+        setting.setValue(state.value());
         settings.save(setting);
-        return Policy.of(mode);
+        return state.response();
     }
 }
