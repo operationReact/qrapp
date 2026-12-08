@@ -19,6 +19,7 @@ async function fixture(width,height,role="SUPER_ADMIN") {
   },{profile,location:locations[0]});
   let reviewStatus="PENDING";
   const modes=new Map();
+  const blocks=new Map();
   await context.route("https://api.broandbro.in/**",async route=>{
     const path=new URL(route.request().url()).pathname;
     const headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, PUT, PATCH, DELETE, OPTIONS","access-control-allow-headers":"*"};
@@ -26,6 +27,20 @@ async function fixture(width,height,role="SUPER_ADMIN") {
     if(path==="/api/admin/growth/suggestions/501/review"&&route.request().method()==="POST"){
       reviewStatus=route.request().postDataJSON().action==="ACCEPT"?"ACCEPTED":"REJECTED";
       return route.fulfill({json:{id:501,status:reviewStatus},headers});
+    }
+    if(path==="/api/admin/growth/recommendation-blocks"){
+      const url=new URL(route.request().url());const loc=url.searchParams.get("locationId");
+      const current=blocks.get(loc)||[];
+      if(route.request().method()==="POST"){
+        const pair=route.request().postDataJSON();
+        const block={...pair,sourceName:"Chicken Biryani",targetName:"Raita"};
+        blocks.set(loc,[...current,block]);return route.fulfill({json:block,headers});
+      }
+      if(route.request().method()==="DELETE"){
+        blocks.set(loc,current.filter(b=>String(b.sourceItemId)!==url.searchParams.get("sourceItemId")||String(b.targetItemId)!==url.searchParams.get("targetItemId")));
+        return route.fulfill({status:204,headers});
+      }
+      return route.fulfill({json:current,headers});
     }
     if(path==="/api/admin/growth/recommendation-policy"){
       const loc=new URL(route.request().url()).searchParams.get("locationId");
@@ -38,7 +53,7 @@ async function fixture(width,height,role="SUPER_ADMIN") {
       path.startsWith("/api/locations")?locations:
       path==="/menu"?[{id:101,name:"Chicken Biryani",price:200,available:true},{id:102,name:"Raita",price:25,available:true}]:
       path==="/api/admin/growth/rec-analytics"?{recommendationViews:100,overallAcceptanceRate:25,mostAcceptedPairings:[{sourceItemId:101,sourceItemName:"Chicken Biryani",recommendedItemId:102,recommendedItemName:"Raita",acceptances:25}]}:
-      path==="/api/recommendations/cart"?modes.get(String(route.request().postDataJSON().locationId))==="OFF"?{resolvedBy:"RECOMMENDATIONS_DISABLED",suggestions:[]}:{resolvedBy:"CONTEXTUAL",suggestions:[{itemId:102,itemName:"Raita",price:25,source:"FAMILY",sourceFamily:"BIRYANI",targetFamily:"RAITA",reason:"A classic biryani accompaniment"}]}:
+      path==="/api/recommendations/cart"?modes.get(String(route.request().postDataJSON().locationId))==="OFF"?{resolvedBy:"RECOMMENDATIONS_DISABLED",suggestions:[]} : (blocks.get(String(route.request().postDataJSON().locationId))||[]).some(b=>b.sourceItemId===101&&b.targetItemId===102)?{resolvedBy:"NO_RELEVANT_PAIRING",suggestions:[]}:{resolvedBy:"CONTEXTUAL",suggestions:[{itemId:102,sourceItemId:101,itemName:"Raita",price:25,source:"FAMILY",sourceFamily:"BIRYANI",targetFamily:"RAITA",reason:"A classic biryani accompaniment"}]}:
       path==="/admin/cost-center"?{ai:{output_estimate_usd:0.096,responses:16,attempts:19,input_tokens:4529,output_tokens:3136,uncertain:0,unpriced:0},aws:{current:{status:"AVAILABLE",totalUsd:2.1136,from:"2026-12-01",services:{"Amazon EC2":2.1136}},previous:{status:"AVAILABLE",totalUsd:1.25,from:"2026-11-01",services:{}}},locations:[{location_id:1,location_name:"Meenakshi Towers",responses:16,attempts:19,uncertain:0,output_estimate_usd:0.096}],operations:[],recentAttempts:[]}:
       path==="/admin/orders/dashboard"?dashboard:
       path==="/admin/orders"?{content:[],totalPages:0,totalElements:0,number:0}:
@@ -160,6 +175,20 @@ try {
         assert.deepEqual(payload.itemIds,[101]);
         assert.equal(payload.maxResults,2);
         assert.equal(payload.cartTotal,200);
+        await workspace.getByText("A classic biryani accompaniment",{exact:true}).waitFor();
+        const blocked=page.waitForRequest(req=>new URL(req.url()).pathname==="/api/admin/growth/recommendation-blocks"&&req.method()==="POST");
+        await workspace.getByRole("button",{name:"Block Raita with Chicken Biryani",exact:true}).click();
+        assert.deepEqual((await blocked).postDataJSON(),{sourceItemId:101,targetItemId:102});
+        await workspace.getByText("Pairing correction saved.",{exact:true}).waitFor();
+        await workspace.getByRole("button",{name:"Preview recommendations",exact:true}).click();
+        await workspace.getByText("No known or approved compatible pairing.",{exact:true}).waitFor();
+        await workspace.getByRole("button",{name:"Smart Pairings",exact:true}).click();
+        const restored=page.waitForRequest(req=>new URL(req.url()).pathname==="/api/admin/growth/recommendation-blocks"&&req.method()==="DELETE");
+        await workspace.getByRole("button",{name:"Restore Chicken Biryani and Raita",exact:true}).click();
+        await restored;
+        await workspace.getByText("No explicit pairing blocks.",{exact:true}).waitFor();
+        await workspace.getByRole("button",{name:"Test Recommendations",exact:true}).click();
+        await workspace.getByRole("button",{name:"Preview recommendations",exact:true}).click();
         await workspace.getByText("A classic biryani accompaniment",{exact:true}).waitFor();
         await workspace.getByRole("button",{name:"Performance",exact:true}).click();
         await workspace.getByText("25.0%",{exact:true}).waitFor();

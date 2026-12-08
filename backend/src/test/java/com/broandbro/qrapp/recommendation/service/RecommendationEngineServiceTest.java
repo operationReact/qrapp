@@ -30,7 +30,9 @@ class RecommendationEngineServiceTest {
     final MenuItemAddonGroupRepository addons = mock(MenuItemAddonGroupRepository.class);
     final AppSettingRepository settingRepo = mock(AppSettingRepository.class);
     final RecommendationPolicyService policies = new RecommendationPolicyService(settingRepo);
-    final RecommendationEngineService engine = new RecommendationEngineService(rules,auto,menu,prices,classification,inventory,addons,policies);
+    final AppSettingRepository blockSettings=mock(AppSettingRepository.class);
+    final RecommendationPairBlockService pairBlocks=new RecommendationPairBlockService(blockSettings,menu);
+    final RecommendationEngineService engine = new RecommendationEngineService(rules,pairBlocks,auto,menu,prices,classification,inventory,addons,policies);
 
     MenuItem item(long id,String name,String category,long location) {
         var i = new MenuItem(); i.setId(id); i.setName(name); i.setAvailable(true);
@@ -204,5 +206,29 @@ class RecommendationEngineServiceTest {
         assertThrows(org.springframework.security.access.AccessDeniedException.class,()->controller.set(2L,
             new com.broandbro.qrapp.recommendation.controller.RecommendationPolicyAdminController.UpdatePolicy(RecommendationPolicyService.Mode.OFF),auth));
         verifyNoInteractions(policyService);
+    }
+    @Test void explicitPairBlockSuppressesSemanticAndManualCandidates() {
+        var main=item(1,"Biryani","Mains",1);var side=item(2,"Raita","Sides",1);
+        setup(main,side);familyCatalogue(side);
+        when(rules.mealCompanions(1L,1L)).thenReturn(List.of(rule(main,side,10,PairingRole.SIDE)));
+        assertFalse(engine.getCartSuggestions(req(1)).getSuggestions().isEmpty());
+        var block=new AppSetting();block.setKey("recommendation_pair_block_1_1_2");block.setValue("true");
+        when(blockSettings.findByKeyStartingWith("recommendation_pair_block_1_")).thenReturn(List.of(block));
+        assertTrue(engine.getCartSuggestions(req(1)).getSuggestions().isEmpty());
+        assertTrue(pairBlocks.blockedTargets(2L,List.of(1L)).isEmpty());
+        assertTrue(pairBlocks.blockedTargets(1L,List.of(2L)).isEmpty());
+    }
+    @Test void pairBlockRequiresBothItemsAtSelectedLocationAndCanBeRemoved() {
+        var main=item(1,"Biryani","Mains",1);var side=item(2,"Raita","Sides",1);
+        when(menu.findByIdAndLocationId(1L,1L)).thenReturn(Optional.of(main));
+        when(menu.findByIdAndLocationId(2L,1L)).thenReturn(Optional.of(side));
+        assertThrows(IllegalArgumentException.class,()->pairBlocks.block(1L,1L,3L));
+        assertThrows(IllegalArgumentException.class,()->pairBlocks.block(1L,1L,1L));
+        assertEquals("Raita",pairBlocks.block(1L,1L,2L).targetName());
+        verify(blockSettings).save(argThat(s->"recommendation_pair_block_1_1_2".equals(s.getKey())));
+        var setting=new AppSetting();setting.setKey("recommendation_pair_block_1_1_2");
+        when(blockSettings.findById(setting.getKey())).thenReturn(Optional.of(setting));
+        pairBlocks.unblock(1L,1L,2L);
+        verify(blockSettings).delete(setting);
     }
 }
