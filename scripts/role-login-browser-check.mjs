@@ -130,59 +130,50 @@ try {
         await page.getByRole("button",{name:role==="Customer"?/^Order Food/:new RegExp("^" + role + " Login")}).click();
         await page.getByRole("heading",{name:title,exact:true}).waitFor();
         if (role === "Customer") {
-          const artwork = page.locator(".bb-premium-food img");
-          await artwork.waitFor();
-          await artwork.evaluate(img => img.decode());
-          assert.equal(await artwork.evaluate(img => img.naturalWidth),320,"High-resolution artwork must decode");
-          assert.equal(await page.locator(".bb-live-garnish").count(),4);
-          const heroBounds = await page.evaluate(() => {
-            const food=document.querySelector(".bb-live-food").getBoundingClientRect();
+          const orbit=page.locator(".bb-food-orbit");
+          await orbit.waitFor();
+          const dishes=orbit.locator(".bb-orbit-dish");
+          assert.equal(await dishes.count(),3,"Three independent dishes");
+          assert.equal(await page.locator(".bb-live-garnish, .bb-live-steam, .bb-signin-motion").count(),0,"No floating garnish or visible login motion settings");
+          const asset=await orbit.evaluate(async el=>{
+            const image=new Image();
+            image.src=getComputedStyle(el.querySelector(".bb-orbit-dish")).backgroundImage.slice(5,-2);
+            await image.decode();
+            return [image.naturalWidth,image.naturalHeight];
+          });
+          assert.deepEqual(asset,[144,300],"Approved transparent artwork decodes");
+          const heroBounds=await page.evaluate(()=>{
+            const food=document.querySelector(".bb-food-orbit").getBoundingClientRect();
             const title=document.querySelector(".auth-login-heading h1").getBoundingClientRect();
             const hero=document.querySelector(".auth-login-heading").getBoundingClientRect();
             const copy=document.querySelector(".auth-login-heading h1 + p").getBoundingClientRect();
-            const range=document.createRange(); range.selectNodeContents(document.querySelector(".auth-login-heading h1"));
-            const lines=[...range.getClientRects()];
-            return {food:food.left,title:title.right,copy:copy.right,textRight:Math.max(...lines.map(r=>r.right)),foodWidth:food.width,heroWidth:hero.width,heroHeight:hero.height};
+            const range=document.createRange();range.selectNodeContents(document.querySelector(".auth-login-heading h1"));
+            return {food:food.left,title:title.right,copy:copy.right,textRight:Math.max(...[...range.getClientRects()].map(r=>r.right)),foodWidth:food.width,heroWidth:hero.width,heroHeight:hero.height};
           });
-          assert(Math.max(heroBounds.title,heroBounds.copy,heroBounds.textRight)<=heroBounds.food+1,"Copy and food scene must not overlap");
-          assert(heroBounds.heroHeight<=210,"Hero should stay compact");
-          assert(heroBounds.foodWidth>=Math.min(heroBounds.heroWidth*.46,210)-1,"Food scene must occupy at least 46% of hero or reach its 210px cap");
-          assert.equal(await page.locator(".bb-live-garnish").first().evaluate(el=>getComputedStyle(el).animationName),"none","Reduced motion must stop garnish");
+          assert(Math.max(heroBounds.title,heroBounds.copy,heroBounds.textRight)<=heroBounds.food+1,"Copy and orbit do not overlap");
+          assert(heroBounds.heroHeight<=210,"Hero remains compact");
+          assert(heroBounds.foodWidth>=Math.min(heroBounds.heroWidth*.46,210)-1,"Food retains visual prominence");
+          assert.equal(await dishes.first().evaluate(el=>getComputedStyle(el).animationName),"none","Reduced motion stops orbit");
           assert.equal(await page.locator(".bb-role-symbol").count(),0);
-          if(width===412) {
+          if(width===412){
             await page.emulateMedia({reducedMotion:"no-preference"});
-            const garnish=page.locator(".bb-live-mint");
-            await page.waitForTimeout(1000);
-            const before=await garnish.evaluate(el=>getComputedStyle(el).transform);
-            await page.waitForTimeout(450);
-            const after=await garnish.evaluate(el=>getComputedStyle(el).transform);
-            assert.notEqual(before,after,"Garnish must continue moving after entrance");
-            assert.equal(await garnish.evaluate(el=>getComputedStyle(el).animationIterationCount),"infinite");
-            const motion=await page.locator(".bb-live-garnish").evaluateAll(async items=>Promise.all(items.map(async el=>{
-              const animation=el.getAnimations()[0];
-              const {duration,delay,iterations}=animation.effect.getTiming();
-              animation.pause();
-              await animation.ready;
-              const points=[];
-              // Sample exact keyframe phases in a full active iteration, accounting for negative CSS delays.
-              for (const phase of [0,.0625,.125,.1875,.25,.3125,.375,.4375,.5,.5625,.625,.6875,.75,.8125,.875,.9375,1]) {
-                animation.currentTime=duration*(1+phase)+delay;
-                const matrix=new DOMMatrix(getComputedStyle(el).transform);
-                points.push({x:matrix.e,y:matrix.f});
+            const stages=await dishes.evaluateAll(async items=>{
+              const animations=items.map(el=>el.getAnimations()[0]);
+              for(const animation of animations)animation.pause();
+              await Promise.all(animations.map(a=>a.ready));
+              const samples=[];
+              for(const time of [16000,21000,26000,31000]){
+                animations.forEach(a=>a.currentTime=time);
+                const scales=items.map(el=>new DOMMatrix(getComputedStyle(el).transform).a);
+                samples.push({front:scales.indexOf(Math.max(...scales)),scales});
               }
-              animation.play();
-              return {xRange:Math.max(...points.map(p=>p.x))-Math.min(...points.map(p=>p.x)),yRange:Math.max(...points.map(p=>p.y))-Math.min(...points.map(p=>p.y)),infinite:iterations===Infinity,loopGap:Math.hypot(points[0].x-points.at(-1).x,points[0].y-points.at(-1).y),name:getComputedStyle(el).animationName};
-            })));
-            for(const item of motion) assert(item.infinite&&item.xRange>=14&&item.yRange>=14&&item.loopGap<.1,"Every garnish needs visible seamless travel: "+JSON.stringify(item));
-            assert.equal(new Set(motion.map(item=>item.name)).size,4,"Ingredients must use distinct trajectories");
-            assert.equal(await page.locator(".bb-live-bowl-window").evaluate(el=>getComputedStyle(el).animationName),"none","The bowl should stay grounded while ingredients move");
-            await checkVapour(page,".bb-live-steam");
-            assert.equal(await page.locator(".bb-live-pause").count(),0);
-            await page.getByText("Motion settings",{exact:true}).click();
-            await page.getByRole("checkbox",{name:"Food animations"}).uncheck();
-            assert.equal(await garnish.evaluate(el=>getComputedStyle(el).animationPlayState),"paused");
-            await page.getByRole("checkbox",{name:"Food animations"}).check();
-            assert.equal(await garnish.evaluate(el=>getComputedStyle(el).animationPlayState),"running");
+              animations.forEach(a=>a.play());
+              return samples;
+            });
+            assert.deepEqual(stages.map(s=>s.front),[0,1,2,0],"Dishes take turns at the front and loop");
+            for(const s of stages)assert(s.scales.filter(x=>x>=.95).length===1&&s.scales.filter(x=>x<=.6).length===2,"One large dish, two smaller dishes");
+            await page.getByPlaceholder("10-digit mobile number").focus();
+            assert.equal(await dishes.first().evaluate(el=>getComputedStyle(el).animationPlayState),"paused","Animation pauses while entering credentials");
             await page.emulateMedia({reducedMotion:"reduce"});
           }
         } else {
