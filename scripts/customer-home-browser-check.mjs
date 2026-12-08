@@ -194,7 +194,17 @@ try {
    const hall=home.getByTestId("hall-of-happiness-section");
    await hall.getByText("A Bro & Bro celebration",{exact:true}).waitFor();
    assert.equal(await hall.getByText("Client Nane",{exact:true}).count(),0);
-   await hall.getByRole("button",{name:"View memory: A Bro & Bro celebration"}).click();
+   const memoryAction=hall.getByRole("button",{name:"View memory: A Bro & Bro celebration"});
+   assert.equal(await hall.getByText("View story",{exact:true}).count(),0,"No redundant photo overlay button");
+   assert.equal(await memoryAction.getByText("A Bro & Bro celebration",{exact:true}).count(),1,"Title must be part of the story action");
+   assert.equal(await memoryAction.locator(".bb-community-photo").count(),1,"Photo and title share one accessible action");
+   await hall.getByRole("link",{name:"View All",exact:true}).waitFor();
+   const memoryVisual=await hall.evaluate(el=>{
+     const card=el.querySelector(".bb-memory-card"),photo=card.querySelector(".bb-community-photo"),style=getComputedStyle(el);
+     return {border:style.borderTopWidth,background:style.backgroundColor,cardWidth:card.getBoundingClientRect().width,photoWidth:photo.getBoundingClientRect().width,photoHeight:photo.getBoundingClientRect().height};
+   });
+   assert(memoryVisual.border==="0px"&&memoryVisual.background==="rgba(0, 0, 0, 0)"&&Math.abs(memoryVisual.cardWidth-memoryVisual.photoWidth)<2&&memoryVisual.photoHeight>0&&memoryVisual.photoHeight<=126,"Borderless photo-first memory layout: "+JSON.stringify(memoryVisual));
+   await memoryAction.getByText("A Bro & Bro celebration",{exact:true}).click();
    const story=page.getByRole("dialog",{name:"Hall of Happiness"});
    await story.waitFor();
    assert.equal(await story.getByText("A Bro & Bro celebration",{exact:true}).count(),1);
