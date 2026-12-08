@@ -7,7 +7,7 @@ import { useLocation } from "@/context/LocationContext";
 import { ROLE } from "@/lib/roles";
 import { menuOptions } from "@/query/options/menu";
 import { recommendationRulesOptions, autoSuggestionsOptions } from "@/query/options/recommendations";
-import { getCartRecommendations, fetchRecommendationAnalytics, reviewSuggestion, fetchRecommendationPolicy, saveRecommendationPolicy, fetchRecommendationBlocks, blockRecommendationPair, unblockRecommendationPair } from "@/services/recommendation-service";
+import { getCartRecommendations, fetchRecommendationAnalytics, reviewSuggestion, fetchRecommendationPolicy, saveRecommendationPolicy, setRecommendationEnabled, fetchRecommendationBlocks, blockRecommendationPair, unblockRecommendationPair } from "@/services/recommendation-service";
 import { formatCurrency } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/(growth)/recommendations")({
@@ -60,11 +60,21 @@ function LocationWorkspace({locationId}){
      client.invalidateQueries({queryKey:["recommendation-workspace-preview",locationId]});
    },
  });
- const mode=draftMode??policy.data?.mode;
+ const master=useMutation({
+   mutationFn:enabled=>setRecommendationEnabled(locationId,enabled),
+   onSuccess:data=>{
+     client.setQueryData(policyKey,data);
+     setDraftMode(null);setRequest(null);
+     client.invalidateQueries({queryKey:["contextual-cart-suggestions",locationId]});
+     client.invalidateQueries({queryKey:["recommendation-workspace-preview",locationId]});
+   },
+ });
+ const enabled=policy.data?.enabled ?? (policy.data?.mode==="OFF"?false:policy.isSuccess);
+ const preferred=policy.data?.preferredMode ?? (policy.data?.mode==="GENTLE"?"GENTLE":"BALANCED");
+ const mode=draftMode??preferred;
  const modeOptions=[
    {id:"BALANCED",label:"Balanced (recommended)",description:"Up to 2 relevant suggestions within 30% of the basket. Small orders: one up to ₹30."},
    {id:"GENTLE",label:"Gentle",description:"At most 1 suggestion within 20% of the basket. Small orders: one up to ₹20."},
-   {id:"OFF",label:"Off",description:"Do not show cart recommendations at this location."},
  ];
  const review=useMutation({
    mutationFn:({id,action})=>reviewSuggestion(id,action,locationId),
@@ -75,9 +85,24 @@ function LocationWorkspace({locationId}){
  const active=rules.isSuccess ? (rules.data||[]).filter(r=>r.isActive).length : "—";
  const approved=learned.isSuccess ? (learned.data||[]).filter(s=>s.status==="ACCEPTED").length : "—";
  return <>
-  <section className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2.5" aria-label="Current recommendation mode">
-    <span className="text-sm font-medium">Smart recommendations</span>
-    <span className="text-sm font-semibold text-primary">{policy.isSuccess?(policy.data.mode==="OFF"?"Off":policy.data.mode==="GENTLE"?"Gentle":"Balanced"):policy.isError?"Unavailable":"Loading…"}</span>
+  <section className="rounded-xl border bg-card p-4 space-y-2" aria-label="Current recommendation mode">
+    <div className="flex items-center justify-between gap-3">
+      <div className="min-w-0"><h2 className="text-sm font-semibold">Recommendation engine</h2><p className="text-xs text-muted-foreground">Customer recommendations at this location</p></div>
+      <button type="button" role="switch" aria-label="Enable recommendation engine" aria-checked={!!enabled}
+        disabled={!policy.isSuccess||master.isPending||updatePolicy.isPending}
+        onClick={()=>{updatePolicy.reset();master.mutate(!enabled);}}
+        className={"relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-50 "+(enabled?"bg-primary":"bg-muted-foreground/40")}>
+        <span className={"absolute top-1 size-5 rounded-full bg-white shadow transition-transform "+(enabled?"translate-x-6":"translate-x-1")+" left-0"}/>
+      </button>
+    </div>
+    <div className="flex items-center justify-between gap-2 text-xs">
+      <span className="font-semibold">{policy.isSuccess?(enabled?"Enabled":"Off"):policy.isError?"Unavailable":"Loading…"}</span>
+      {policy.isSuccess&&<span className="text-muted-foreground">Preferred mode: {preferred==="GENTLE"?"Gentle":"Balanced"}</span>}
+    </div>
+    {policy.isSuccess&&!enabled&&<p className="text-xs text-muted-foreground">No cart recommendations are served here. Your pairings and preferred mode are retained.</p>}
+    {master.isPending&&<p role="status" className="text-xs text-muted-foreground">Saving engine setting…</p>}
+    {master.isError&&<p role="alert" className="text-xs text-destructive">Could not change the engine setting. Please retry.</p>}
+    {master.isSuccess&&<p role="status" className="text-xs text-muted-foreground">Recommendation engine setting saved.</p>}
   </section>
   <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1" role="group" aria-label="Recommendation sections">
     {[["pairings","Smart Pairings"],["preview","Test Recommendations"],["performance","Performance"]].map(([id,label])=>
@@ -158,11 +183,11 @@ function LocationWorkspace({locationId}){
   <details className="rounded-xl border bg-card p-3">
     <summary className="cursor-pointer text-sm font-semibold">Advanced settings</summary>
     <div className="mt-3 space-y-2">
-      <fieldset className="space-y-2" disabled={!policy.isSuccess||updatePolicy.isPending}>
+      <fieldset className="space-y-2" disabled={!policy.isSuccess||updatePolicy.isPending||master.isPending}>
         <legend className="text-sm font-semibold">Recommendation mode</legend>
-        <p className="text-xs text-muted-foreground">Applies only to the selected location. Small orders are below ₹100. Complete combos are skipped in every mode.</p>
+        <p className="text-xs text-muted-foreground">Applies only to the selected location. Changing intensity does not enable a disabled engine. Small orders are below ₹100. Complete combos are skipped in every mode.</p>
         {modeOptions.map(option=><label key={option.id} className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm"><input type="radio" name="recommendation-mode" value={option.id} checked={mode===option.id} onChange={()=>{setDraftMode(option.id);updatePolicy.reset();}} className="mt-1 size-4 accent-primary"/><span><span className="block font-medium">{option.label}</span><span className="block text-xs text-muted-foreground">{option.description}</span></span></label>)}
-        <button type="button" onClick={()=>updatePolicy.mutate(mode)} disabled={!mode||mode===policy.data?.mode||updatePolicy.isPending} className="w-full rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">{updatePolicy.isPending?"Saving…":"Save recommendation mode"}</button>
+        <button type="button" onClick={()=>updatePolicy.mutate(mode)} disabled={!mode||mode===preferred||updatePolicy.isPending} className="w-full rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">{updatePolicy.isPending?"Saving…":"Save recommendation mode"}</button>
       </fieldset>
       {policy.isError&&<p role="alert" className="text-xs text-destructive">Could not load location settings. No changes have been made.</p>}
       {updatePolicy.isError&&<p role="alert" className="text-xs text-destructive">Could not save settings. Please retry.</p>}
