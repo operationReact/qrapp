@@ -217,7 +217,7 @@ function MenuPage() {
     item.stockStatus !== "OUT_OF_STOCK" && item.tag?.name !== "PreOrderOnly");
   const isSnack = item => /snack|sandwich|beverage|drink|juice|coffee|tea|biscuit|bakery|cake/i.test(getCategoryName(item));
   const isBestseller = item => item.tag?.name?.toLowerCase() === "bestseller";
-  const discoveryPool = prioritizeForPeriod([...availableForDiscovery].sort((a,b)=>Number(Boolean(b.imageUrl))-Number(Boolean(a.imageUrl)) || Number(isBestseller(b))-Number(isBestseller(a)) || Number(isSnack(a))-Number(isSnack(b))),period);
+  const discoveryPool = prioritizeForPeriod([...availableForDiscovery].sort((a,b)=>Number(isBestseller(b))-Number(isBestseller(a)) || Number(isSnack(a))-Number(isSnack(b))),period).sort((a,b)=>Number(Boolean(b.imageUrl))-Number(Boolean(a.imageUrl)));
   const snackItems = availableForDiscovery.filter(isSnack).slice(0,3);
   const featuredItems = [];
   const featuredIds = new Set();

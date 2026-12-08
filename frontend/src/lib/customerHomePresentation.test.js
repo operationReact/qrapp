@@ -66,4 +66,7 @@ test("homepage has one cart action, truthful discovery copy and compact sparse s
  assert.match(route,/bb-premium-home/);
  assert.match(read("../styles/premium-home.css"),/--home-theme-deep/);
  assert.match(read("../styles/customer-navigation.css"),/\.bb-customer-nav/);
+ assert.match(nav,/bb-customer-cart-label/);
+ assert.doesNotMatch(nav,/bb-store-nav-cart/);
+ assert.match(read("../routes/__root.jsx"),/location.pathname !== "\/" && <StickyCartBar/);
 });

@@ -6,3 +6,14 @@
 [data-home-cart-summary="true"] {bottom:calc(80px + var(--app-safe-bottom,0px));padding-inline:12px}
 [data-home-cart-summary="true"] > div:last-child {border-radius:20px;border:1px solid color-mix(in srgb,var(--border) 84%,transparent);box-shadow:0 5px 24px #211b201c}
 @media(prefers-reduced-motion:reduce){.bb-customer-nav > :is(a,button){transition:none}}
+
+/* Explicit contrast: the old storefront cart selector assumed a red background
+   and painted the icon/label white on the new white navigation. */
+.bb-customer-nav .bb-customer-cart {color:var(--foreground);background:transparent;}
+.bb-customer-nav .bb-customer-cart-icon {display:block;color:inherit;line-height:1}
+.bb-customer-nav .bb-customer-cart-icon > svg {display:block;width:24px;height:24px;color:inherit;fill:currentColor}
+.bb-customer-nav .bb-customer-cart-label {color:inherit;font-size:11px;white-space:nowrap}
+.bb-customer-nav .bb-customer-cart-total {font-size:10px;font-weight:700;color:var(--primary)}
+.bb-customer-nav .bb-customer-cart[aria-current="page"] {color:var(--primary)}
+.bb-customer-nav {bottom:calc(4px + var(--app-safe-bottom,0px));min-height:58px;border-radius:20px;box-shadow:0 3px 16px #211b2018}
+.bb-customer-nav > :is(a,button) {min-height:46px}

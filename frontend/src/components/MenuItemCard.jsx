@@ -20,7 +20,7 @@ import { useAddonItemIds } from "@/hooks/useItemAddons";
 function animateCartFlight(card) {
   if (!card || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const source=card.querySelector(":scope > button > img, :scope > button > .bb-live-fallback");
-  const targets=Array.from(document.querySelectorAll(".bb-store-nav-cart,.bb-store-desktop-cart"));
+  const targets=Array.from(document.querySelectorAll(".bb-customer-cart,.bb-store-desktop-cart"));
   const target=targets.find(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.top<window.innerHeight;});
   if(!source||!target||typeof source.animate!=="function")return;
   const a=source.getBoundingClientRect(),b=target.getBoundingClientRect();
@@ -140,7 +140,7 @@ export default function MenuItemCard({
             />
           ) : storefront ? (
             <div className="bb-live-fallback bb-premium-art" data-food-kind={illustration} data-artwork="unavailable" title="Product photo unavailable" aria-hidden="true">
-              <span className="bb-premium-art-neutral"><BowlFoodIcon weight="thin" size={30}/><span>Photo unavailable</span></span>
+              <span className="bb-premium-art-neutral"><BowlFoodIcon weight="thin" size={30}/><span className="sr-only">Photo unavailable</span></span>
             </div>
           ) : (
             <div
