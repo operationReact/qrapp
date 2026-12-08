@@ -74,6 +74,7 @@ const VISUAL_VARIANTS = [
   "PURPLE_PREMIUM",
   "ORANGE_FOOD",
   "DARK_LUXURY",
+  "MOTION_ARTWORK",
 ];
 
 const isValidHttpUrl = (value) => {
@@ -218,6 +219,7 @@ export default function HomeCampaignForm({
     mobileImageUrl: initialData?.mobileImageUrl ?? null,
     targetType,
     targetId,
+    visualVariant,
     stylePreset,
     titleTypographyPreset,
     subtitleTypographyPreset,
@@ -824,10 +826,11 @@ export default function HomeCampaignForm({
               <SelectContent className="max-w-[calc(100vw-1.5rem)]">
                 <SelectItem value="__AUTO__">Auto</SelectItem>
                 {VISUAL_VARIANTS.filter(Boolean).map((v) => (
-                  <SelectItem key={v} value={v}>{v}</SelectItem>
+                  <SelectItem key={v} value={v}>{v === "MOTION_ARTWORK" ? "Animated transparent artwork" : v}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {visualVariant === "MOTION_ARTWORK" && <p className="mt-1 text-xs text-[#77716D]">Upload a transparent WebP or PNG as the campaign image. The motion scene animates it as foreground artwork, not a full-screen photo. The existing mobile image can be used for a mobile-specific crop.</p>}
           </FieldContent>
         </Field>
         <Field>
