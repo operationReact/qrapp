@@ -56,8 +56,7 @@ function formatCurrency(amount) {
 
 function formatK(amount) {
   if (amount == null) return "—";
-  if (Math.abs(amount) >= 1000) return "₹" + (amount / 1000).toFixed(0) + "k";
-  return "₹" + amount;
+  return formatCurrency(amount);
 }
 
 const STATUS_STYLES = {
@@ -77,7 +76,7 @@ function StatusBadge({ status }) {
     STATUS_STYLES[status] ?? "bg-[#F3F1EF] text-[var(--cc-muted-text)] border-[var(--cc-border)]";
   return (
     <Badge className={`h-6 ${cls}`}>
-      Status: {status?.replace(/_/g, " ") ?? "—"}
+      {status?.toLowerCase().replace(/_/g, " ").replace(/^./, s => s.toUpperCase()) ?? "—"}
     </Badge>
   );
 }
@@ -120,9 +119,9 @@ export default function PartyOrderCard({ order, onEstimateSubmitted }) {
 
   return (
     <>
-      <Card className="overflow-hidden rounded-[16px] border-[var(--cc-border)] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
+      <Card data-testid="admin-party-order-card" className="gap-3 py-3 min-w-0 overflow-hidden rounded-[16px] border-[var(--cc-border)] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
         {/* ── Header: customer + status ─────────────────────────── */}
-        <CardHeader>
+        <CardHeader className="px-3 sm:px-4">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <p className="mb-1 truncate text-[15px] font-semibold">
@@ -132,7 +131,7 @@ export default function PartyOrderCard({ order, onEstimateSubmitted }) {
                 <UserIcon weight="duotone" className="text-muted-foreground" />{" "}
                 {order.userName}
               </p>
-              <div className="flex items-center gap-1">
+              <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge status={order.status} />
                 {order.userPhone && (
                   <Link
@@ -148,7 +147,7 @@ export default function PartyOrderCard({ order, onEstimateSubmitted }) {
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-3 grid grid-cols-2 place-items-start">
+        <CardContent className="px-3 sm:px-4 grid grid-cols-2 gap-x-3 gap-y-2 items-start [&>div]:min-w-0">
           {order.estimatedAmount && (
             <div className="flex items-center gap-1.5 text-sm">
               <CurrencyInrIcon weight="duotone" className="size-3.5 text-primary shrink-0" />
@@ -176,14 +175,14 @@ export default function PartyOrderCard({ order, onEstimateSubmitted }) {
           {order.venue && (
             <div className="flex items-center gap-1.5 text-sm font-medium text-secondary-foreground">
               <MapPinIcon weight="duotone" className="size-3.5 text-primary shrink-0" />
-              <span className="truncate">{order.venue}</span>
+              <span className="break-words">{order.venue}</span>
             </div>
           )}
 
           {menuItems.length > 0 && (
             <div className="col-span-full">
               <p className="text-xs font-medium text-secondary-foreground mb-1.5">Menu</p>
-              <ul className="grid pl-4 marker:text-muted-foreground/40 gap-1 list-disc">
+              <ul className="flex flex-wrap gap-1.5 list-none [&>li]:rounded-md [&>li]:bg-muted [&>li]:px-2 [&>li]:py-1 [&>li]:text-xs [&>li]:break-words">
                 {visibleItems.map((item, idx) => <li key={idx}>{item}</li>)}
                 {!showAllItems && hiddenCount > 0 && (
                   <button
@@ -219,9 +218,9 @@ export default function PartyOrderCard({ order, onEstimateSubmitted }) {
 
                 <CollapsibleContent className="bg-secondary rounded-lg p-4 pt-0 rounded-t-none data-closed:animate-collapsible-up data-open:animate-collapsible-down overflow-clip">
                   {(order.estimatedTotalAmount || order.estimatedAmount) && (
-                    <div className="rounded-lg grid gap-2 bg-muted/40 py-2 text-xs space-y-1">
+                    <div className="rounded-lg grid grid-cols-2 sm:grid-cols-3 gap-2 py-2 text-xs">
                       {/* Revenue */}
-                      <div className="flex items-center gap-2 text-sm font-medium text-secondary-foreground">
+                      <div className="flex flex-col items-start gap-1 text-xs font-medium text-secondary-foreground">
                         <span className="flex items-center gap-1">
                           <CurrencyInrIcon weight="duotone" /> Revenue:
                         </span>
@@ -229,7 +228,7 @@ export default function PartyOrderCard({ order, onEstimateSubmitted }) {
                       </div>
 
                       {order.estimatedTotalExpense != null && (
-                        <div className="flex items-center gap-2 text-sm font-medium text-secondary-foreground">
+                        <div className="flex flex-col items-start gap-1 text-xs font-medium text-secondary-foreground">
                           <span className="flex items-center gap-0.5">
                             <ReceiptIcon weight="duotone" /> Expense:
                           </span>
@@ -238,19 +237,19 @@ export default function PartyOrderCard({ order, onEstimateSubmitted }) {
                       )}
 
                       {order.estimatedTotalProfit != null && (
-                        <div className="flex items-center gap-2 text-sm font-medium text-secondary-foreground">
+                        <div className="flex flex-col items-start gap-1 text-xs font-medium text-secondary-foreground">
                           <span className="flex items-center gap-1">
                             <ChartLineIcon weight="duotone" /> Profit:
                           </span>
-                          <span className={cn("font-bold", order.estimatedTotalProfit >= 0 ? "text-[var(--cc-success)]" : "text-[var(--cc-error)]")}>
-                            {order.estimatedTotalProfit >= 0 ? "+" : ""}
+                          <span className={cn("font-bold", order.estimatedTotalProfit > 0 ? "text-[var(--cc-success)]" : order.estimatedTotalProfit < 0 ? "text-[var(--cc-error)]" : "text-foreground")}>
+                            {order.estimatedTotalProfit > 0 ? "+" : ""}
                             {formatK(order.estimatedTotalProfit)}
                           </span>
                         </div>
                       )}
 
                       {order.budgetAmount && (
-                        <div className="flex items-center gap-2 text-sm font-medium text-secondary-foreground">
+                        <div className="flex flex-col items-start gap-1 text-xs font-medium text-secondary-foreground">
                           <span className="flex items-center gap-1">
                             <MoneyIcon weight="duotone" /> Customer Budget:
                           </span>
@@ -266,7 +265,7 @@ export default function PartyOrderCard({ order, onEstimateSubmitted }) {
 
                       {/* ── Advance & Balance breakdown (shown after CONFIRMED) ── */}
                       {["CONFIRMED", "DELIVERED", "COMPLETED"].includes(order.status) && order.advancePaidAmount != null && (
-                        <div className="mt-2 pt-2 border-t border-muted-foreground/20 space-y-1.5">
+                        <div className="col-span-full mt-2 pt-2 border-t border-muted-foreground/20 space-y-1.5">
                           <div className="flex items-center justify-between text-sm">
                             <span className="text-muted-foreground">Advance Paid (30%)</span>
                             <span className="font-semibold text-[var(--cc-success)]">
@@ -339,7 +338,7 @@ export default function PartyOrderCard({ order, onEstimateSubmitted }) {
               <Button
                 size="sm"
                 variant="branded-secondary"
-                className="flex-1"
+                className="flex-1 min-h-10 whitespace-normal"
                 disabled={updateStatus.isPending}
                 onClick={() => updateStatus.mutate({ status: "UNDER_REVIEW" })}
               >
