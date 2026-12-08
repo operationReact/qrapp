@@ -7,7 +7,7 @@ import { useLocation } from "@/context/LocationContext";
 import { ROLE } from "@/lib/roles";
 import { menuOptions } from "@/query/options/menu";
 import { recommendationRulesOptions, autoSuggestionsOptions } from "@/query/options/recommendations";
-import { getCartRecommendations, fetchRecommendationAnalytics, reviewSuggestion, fetchRecommendationPolicy, saveRecommendationPolicy, setRecommendationEnabled, fetchProductFamilies, saveProductFamily, fetchRecommendationBlocks, blockRecommendationPair, unblockRecommendationPair } from "@/services/recommendation-service";
+import { getCartRecommendations, fetchRecommendationAnalytics, reviewSuggestion, fetchRecommendationPolicy, saveRecommendationPolicy, setRecommendationEnabled, fetchProductFamilies, saveProductFamily, fetchFamilyRelationships, saveFamilyRelationship, fetchRecommendationBlocks, blockRecommendationPair, unblockRecommendationPair } from "@/services/recommendation-service";
 import { formatCurrency } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/(growth)/recommendations")({
@@ -200,6 +200,7 @@ function LocationWorkspace({locationId}){
       {updatePolicy.isError&&<p role="alert" className="text-xs text-destructive">Could not save settings. Please retry.</p>}
       {updatePolicy.isSuccess&&<p role="status" className="text-xs text-muted-foreground">Recommendation mode saved for this location.</p>}
       <ProductFamilyEditor locationId={locationId} onChanged={()=>{setRequest(null);client.invalidateQueries({queryKey:["recommendation-workspace-preview",locationId]});client.invalidateQueries({queryKey:["contextual-cart-suggestions",locationId]});}}/>
+      <FamilyRelationshipEditor locationId={locationId} onChanged={()=>{setRequest(null);client.invalidateQueries({queryKey:["recommendation-workspace-preview",locationId]});client.invalidateQueries({queryKey:["contextual-cart-suggestions",locationId]});}}/>
       <p className="text-xs text-muted-foreground">Discounts remain in Promotions.</p>
       <p className="text-xs text-muted-foreground">Active manual rules: {active}. Existing rules are optional overrides, not required for automatic family matching.</p>
       {rules.isError&&<p role="alert" className="text-xs text-destructive">Manual rules could not be loaded.</p>}
@@ -249,6 +250,54 @@ function ProductFamilyEditor({locationId,onChanged}){
        </>}
        {mutation.isSuccess&&<p role="status" className="text-xs text-muted-foreground">Food family saved for this location.</p>}
        {mutation.isError&&<p role="alert" className="text-xs text-destructive">Could not save food family. Please retry.</p>}
+     </>}
+   </div>}
+ </details>;
+}
+
+function FamilyRelationshipEditor({locationId,onChanged}){
+ const [open,setOpen]=useState(false);
+ const [from,setFrom]=useState("");
+ const [to,setTo]=useState("");
+ const [draft,setDraft]=useState(null);
+ const client=useQueryClient();
+ const key=["growth","family-relationships",locationId];
+ const query=useQuery({queryKey:key,queryFn:()=>fetchFamilyRelationships(locationId),enabled:open,retry:false});
+ const families=query.data?.families||[];
+ const pairs=query.data?.relationships||[];
+ const pair=pairs.find(p=>p.from===from&&p.to===to);
+ const current=pair?.decision||"AUTOMATIC";
+ const mode=draft??current;
+ const mutation=useMutation({
+   mutationFn:()=>saveFamilyRelationship(locationId,from,to,mode),
+   onSuccess:saved=>{client.setQueryData(key,old=>({...old,relationships:[...old.relationships.filter(p=>p.from!==saved.from||p.to!==saved.to),...(saved.defaultAllowed||saved.decision!=="AUTOMATIC"?[saved]:[])]}));setDraft(null);onChanged();},
+ });
+ const choose=(a,b)=>{setFrom(a);setTo(b);setDraft(null);mutation.reset();};
+ const valid=from&&to&&from!==to;
+ return <details className="rounded-lg border p-3" onToggle={e=>setOpen(e.currentTarget.open)}>
+   <summary className="cursor-pointer text-sm font-semibold">Customize food-family relationships</summary>
+   {open&&<div className="mt-3 space-y-3">
+     <p className="text-xs text-muted-foreground">Optional location-wide corrections. A relationship applies to all products in these families, in the selected direction. Allow does not bypass stock, budget, dietary or item-level blocks.</p>
+     {query.isLoading&&<p role="status" className="text-sm">Loading relationships…</p>}
+     {query.isError&&<p role="alert" className="text-sm text-destructive">Could not load relationships.</p>}
+     {query.isSuccess&&<>
+       <fieldset disabled={mutation.isPending} className="space-y-2">
+         <label htmlFor="relationship-from" className="block text-xs font-medium">When cart contains</label>
+         <select id="relationship-from" value={from} onChange={e=>choose(e.target.value,to===e.target.value?"":to)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm"><option value="">Choose food family</option>{families.map(f=><option key={f} value={f}>{familyName(f)}</option>)}</select>
+         <label htmlFor="relationship-to" className="block text-xs font-medium">Recommend this family</label>
+         <select id="relationship-to" value={to} onChange={e=>choose(from,e.target.value)} className="w-full rounded-lg border bg-background px-3 py-2 text-sm"><option value="">Choose food family</option>{families.filter(f=>f!==from).map(f=><option key={f} value={f}>{familyName(f)}</option>)}</select>
+         {valid&&<>
+           <p className="text-xs text-muted-foreground">Default pairing: {pair?.defaultAllowed?"Recognized":"Not defined"}</p>
+           <label htmlFor="relationship-decision" className="block text-xs font-medium">Relationship preference</label>
+           <select id="relationship-decision" value={mode} onChange={e=>{setDraft(e.target.value);mutation.reset();}} className="w-full rounded-lg border bg-background px-3 py-2 text-sm"><option value="AUTOMATIC">Automatic (reset)</option><option value="ALLOW">Allow pairing</option><option value="BLOCK">Block pairing</option></select>
+           <button type="button" disabled={mode===current||mutation.isPending} onClick={()=>mutation.mutate()} className="w-full rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">{mutation.isPending?"Saving…":"Save family relationship"}</button>
+         </>}
+       </fieldset>
+       {mutation.isSuccess&&<p role="status" className="text-xs text-muted-foreground">Family relationship saved for this location.</p>}
+       {mutation.isError&&<p role="alert" className="text-xs text-destructive">Could not save. Choose distinct complementary families when allowing a pairing.</p>}
+       <h3 className="text-sm font-semibold">Your corrections</h3>
+       {!pairs.some(p=>p.decision!=="AUTOMATIC")&&<p className="text-xs text-muted-foreground">No custom family relationships. Automatic defaults apply.</p>}
+       {pairs.filter(p=>p.decision!=="AUTOMATIC").map(p=><button type="button" key={p.from+":"+p.to} disabled={mutation.isPending} onClick={()=>choose(p.from,p.to)} className="flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-sm"><span>{familyName(p.from)} → {familyName(p.to)}</span><span className="text-xs text-muted-foreground">{p.decision==="BLOCK"?"Blocked":"Allowed"}</span></button>)}
      </>}
    </div>}
  </details>;
