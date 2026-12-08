@@ -1,9 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import Autoplay from "embla-carousel-autoplay";
-import { ArrowRightIcon, ConfettiIcon, FlagIcon, HeartIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { CaretRightIcon, FlagIcon, HeartIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { hallOfHappinessConfigOptions, hallOfHappinessOptions } from "@/query/options/hall-of-happiness";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/carousel";
@@ -27,26 +26,30 @@ function HappinessCard({ photo, onView }) {
   const context = meaningfulMemoryText(photo.eventLabel) || meaningfulMemoryText(photo.eventType);
 
   return (
-    <article className="bb-community-card overflow-hidden">
-      <button type="button" onClick={onView} aria-label={`View memory: ${title}`} className="bb-live-memory-link bb-community-photo relative w-full overflow-hidden aspect-[16/10]">
+    <article className="bb-community-card bb-memory-card overflow-hidden">
+      <button type="button" onClick={onView} aria-label={`View memory: ${title}`} className="bb-live-memory-link bb-memory-action">
+        <div className="bb-community-photo relative w-full overflow-hidden aspect-[16/10]">
         {failed || !(photo.thumbnailUrl || photo.imageUrl) ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 bg-muted p-3 text-center text-muted-foreground">
             <HeartIcon size={24} weight="duotone" className="text-rose-400" />
             <span className="text-xs">Memory temporarily unavailable</span>
           </div>
         ) : (
-          <img src={photo.thumbnailUrl || photo.imageUrl} alt={title} loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-full w-full object-cover" />
+          <img src={photo.thumbnailUrl || photo.imageUrl} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} className="h-full w-full object-cover" />
         )}
-        <span className="bb-story-open" aria-hidden="true">View story</span>
-      </button>
-      <div className="bb-community-details">
-        <p>{title}</p>
-        <div className="bb-community-meta">
+        </div>
+        <div className="bb-community-details">
+          <div className="bb-memory-copy">
+            <p>{title}</p>
+            <div className="bb-community-meta">
           {context && context !== title && <span>{context}</span>}
           {eventDate && <span>{context && context !== title ? " · " : ""}{eventDate}</span>}
+            </div>
+          </div>
+          <CaretRightIcon size={16} weight="bold" aria-hidden="true" />
         </div>
-        {photo.sourceType === "CUSTOMER" && <Link to="/contact-us" className="mt-1 inline-flex items-center gap-1 text-[10px] text-primary underline" aria-label={`Report Hall of Happiness content: ${title}`}><FlagIcon size={12}/>Report</Link>}
-      </div>
+      </button>
+      {photo.sourceType === "CUSTOMER" && <Link to="/contact-us" className="bb-memory-report inline-flex items-center gap-1 text-[10px] text-primary underline" aria-label={`Report Hall of Happiness content: ${title}`}><FlagIcon size={12}/>Report</Link>}
     </article>
   );
 }
@@ -54,10 +57,6 @@ function HappinessCard({ photo, onView }) {
 export default function HallOfHappinessSection() {
   const { activeLocationId } = useActiveLocation();
   const configQuery = useQuery(hallOfHappinessConfigOptions(activeLocationId));
-  const autoplay = useMemo(
-    () => Autoplay({ delay: 5000, playOnInit: !window.matchMedia("(prefers-reduced-motion: reduce)").matches, stopOnInteraction: true, stopOnMouseEnter: true, stopOnFocusIn:true }),
-    [],
-  );
   const query = useQuery(hallOfHappinessOptions({
     size: 8,
     locationId: activeLocationId,
@@ -70,24 +69,22 @@ export default function HallOfHappinessSection() {
   const storyTitle=story ? [story.caption,story.description,story.eventLabel,story.eventType].map(meaningfulMemoryText).find(Boolean)||"A Bro & Bro celebration" : "";
   const moveStory=delta=>{const next=photos[storyIndex+delta];if(next)setStoryId(next.id);};
 
-  if (!configQuery.isLoading && configQuery.data?.enabled === false) return null;
+  if (configQuery.isLoading || configQuery.data?.enabled === false) return null;
+  if (!query.isLoading && !query.isError && photos.length === 0) return null;
 
   return (
     <section
       data-testid="hall-of-happiness-section"
       data-memory-count={photos.length}
       aria-labelledby="hall-of-happiness-heading"
-      className="home-desktop-align mx-auto w-full min-w-0 max-w-[1280px] overflow-hidden px-[15px] pt-3 sm:px-6 sm:pt-5 lg:overflow-visible lg:px-8"
+      className="bb-happiness-section home-desktop-align mx-auto w-full min-w-0 max-w-[1280px] overflow-hidden px-[15px] pt-3 sm:px-6 sm:pt-5 lg:overflow-visible lg:px-8"
     >
-      <div className="mb-3 flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-start gap-2">
-          <HeartIcon size={27} weight="fill" className="shrink-0 text-primary" aria-hidden="true" />
+      <div className="bb-memory-header flex items-center justify-between gap-2">
           <div className="min-w-0">
             <h2 id="hall-of-happiness-heading" className="text-lg font-extrabold leading-tight tracking-tight">Hall of Happiness</h2>
-            <p className="bb-community-caption">Events, celebrations &amp; memorable moments at your food court.</p>
+            <p className="bb-community-caption">Little moments. Beautiful memories.</p>
           </div>
-        </div>
-        <Link to="/hall-of-happiness" className="bb-store-view-all mt-1 whitespace-nowrap">View All <ArrowRightIcon size={13} weight="bold"/></Link>
+        <Link to="/hall-of-happiness" className="bb-store-view-all whitespace-nowrap">View All <CaretRightIcon size={14} weight="bold"/></Link>
       </div>
 
       {query.isError && (
@@ -98,14 +95,13 @@ export default function HallOfHappinessSection() {
       )}
       {query.isLoading && (
         <div className="flex gap-3 overflow-hidden">
-          <Skeleton className="aspect-[16/10] w-[82%] shrink-0 rounded-[18px] sm:aspect-[16/11]" />
+          <Skeleton className="bb-memory-skeleton w-full shrink-0 rounded-xl" />
         </div>
       )}
       {!query.isLoading && photos.length === 1 && <HappinessCard photo={photos[0]} onView={()=>setStoryId(photos[0].id)} />}
       {!query.isLoading && photos.length > 1 && (
         <Carousel className="bb-community-carousel"
-          opts={{ align: "start", loop: photos.length > 1 }}
-          plugins={photos.length > 1 ? [autoplay] : []}
+          opts={{ align: "start", loop: false }}
         >
           <CarouselContent className="no-scrollbar hall-carousel-content overflow-visible px-0">
             {photos.map((photo) => (
@@ -118,12 +114,6 @@ export default function HallOfHappinessSection() {
             ))}
           </CarouselContent>
         </Carousel>
-      )}
-      {!query.isLoading && !query.isError && photos.length === 0 && (
-        <div className="bb-community-empty flex items-center gap-3">
-          <ConfettiIcon size={32} weight="duotone" className="shrink-0 text-rose-400" />
-          <p className="text-xs text-muted-foreground">New memories from this food court will appear here.</p>
-        </div>
       )}
       <Dialog open={Boolean(story)} onOpenChange={open=>{if(!open)setStoryId(null);}}>
         <DialogContent className="bb-story-dialog" onKeyDown={event=>{if(event.key==="ArrowLeft")moveStory(-1);if(event.key==="ArrowRight")moveStory(1);}}>
