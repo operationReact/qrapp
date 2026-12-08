@@ -48,7 +48,7 @@ export default function CampaignPresentation({
   const mobileImage = campaign?.mobileImageUrl || campaign?.imageUrl || fallbackImage;
   const showCta = Boolean(campaign?.ctaLabel) && (preview || actionable);
   const scene = placement==="HERO" ? resolveCampaignScene(campaign) : null;
-  if(scene) return <CampaignMotionScene campaign={{...campaign,animationPreset:style.animationPreset}} scene={scene} handlers={handlers} preview={preview} replayKey={replayKey}/>;
+  if(scene) return <CampaignMotionScene campaign={{...campaign,animationPreset:campaign.animationPreset??(style.animationPreset==="NONE"?"PREMIUM_REVEAL":style.animationPreset)}} scene={scene} handlers={handlers} preview={preview} replayKey={replayKey}/>;
 
   return (
     <div
