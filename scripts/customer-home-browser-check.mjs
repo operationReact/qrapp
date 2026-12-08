@@ -236,8 +236,9 @@ try {
      // Approved inline selector adds a dedicated 44px touch-target row and 6px gap.
      assert(fidelity.header.h<=109,"Location-first header must remain compact with 44px touch targets");
      const controls=await header.locator(".bb-store-diet-compact button").evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right};}));
-     const searchRect=await search.boundingBox();
-     assert(controls.length===2&&controls.every(r=>r.h>=44&&r.w>=44&&Math.abs(r.y-searchRect.y)<=2&&r.x>=searchRect.x+searchRect.width&&r.right<=width),"Compact filter must share search row with accessible touch targets");
+     // Compare against the complete 44px search control, not its shorter text input.
+     const searchRect=await header.locator(".bb-store-search").boundingBox();
+     assert(searchRect&&searchRect.height>=44&&controls.length===2&&controls.every(r=>r.h>=44&&r.w>=44&&Math.abs((r.y+r.h/2)-(searchRect.y+searchRect.height/2))<=2&&r.x>=searchRect.x+searchRect.width-1&&r.right<=width),"Compact filter must share search row with accessible touch targets: "+JSON.stringify({width,searchRect,controls}));
      assert.equal(await header.locator(".bb-store-diet").isVisible(),false,"No dedicated mobile diet strip");
      assert(fidelity.hero.h<=305 && fidelity.hero.h/844<=0.37,"Combined hero must not dominate the first viewport: "+JSON.stringify(fidelity));
      const firstFoldProduct=await home.locator(".bb-store-featured article").first().boundingBox();
