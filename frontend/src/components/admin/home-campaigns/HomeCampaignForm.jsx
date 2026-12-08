@@ -64,7 +64,7 @@ const TARGET_TYPE_OPTIONS = [
   { value: "PARTY_ORDER", label: "Open Party Order form" },
   { value: "EXTERNAL", label: "Open external link" },
   { value: "MENU_ITEM", label: "Menu item (reserved)" },
-  { value: "CAMPAIGN", label: "Campaign / Pre-Order (target: preorder)" },
+  { value: "CAMPAIGN", label: "Open Pre-Order" },
 ];
 
 const VISUAL_VARIANTS = [
@@ -704,6 +704,7 @@ export default function HomeCampaignForm({
                 value={targetType}
                 onValueChange={(value) => {
                   setTargetType(value);
+                  setTargetId(value === "CAMPAIGN" ? "preorder" : value === "COMBO" ? "combos" : "");
                   setTargetError("");
                 }}
               >
@@ -803,11 +804,11 @@ export default function HomeCampaignForm({
                   id="hc-target-reserved"
                   value={targetId}
                   disabled
-                  placeholder="Target configuration coming soon"
+                  placeholder={targetType === "CAMPAIGN" ? "preorder" : "Target configuration coming soon"}
                   className="bg-muted/40 text-muted-foreground"
                 />
                 <p className="mt-1 text-xs text-[#77716D]">
-                  Coming soon — customer navigation is not implemented yet.
+                  {targetType === "CAMPAIGN" ? "Opens the existing pre-order dialog when eligible items are available." : "Coming soon — customer navigation is not implemented yet."}
                 </p>
               </FieldContent>
             </Field>
