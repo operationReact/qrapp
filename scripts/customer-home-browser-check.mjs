@@ -23,7 +23,7 @@ try {
     const path=new URL(route.request().url()).pathname;
     const headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET, POST, OPTIONS"};
     if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
-    const data=path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"Build Your Own Combo",subtitle:"Mix & match your favorites. Add more items, unlock bigger savings.",badge:"SAVE UP TO 20%",ctaLabel:"Start Building",targetType:"COMBO",targetId:"byoc",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"DYNAMIC",animationIntensity:"MEDIUM"},{id:2,type:"HERO",title:"BB Exclusive Products",subtitle:"Exclusive recipes crafted by our chefs, nowhere else.",badge:"HOUSE SPECIALS",ctaLabel:"Explore Collection",targetType:"CATEGORY",targetId:"Breakfast%20Specials",imageUrl:origin+"/layout-fixture-campaign.svg",stylePreset:"NEW_ARRIVAL",animationPreset:"NONE"},{id:4,type:"HERO",title:"UP TO 70% OFF",subtitle:"on Biryani & Specials",badge:"BIRYANI FEST",ctaLabel:"Order Now",targetType:"CATEGORY",targetId:"Lunch%20Meals",imageUrl:origin+"/layout-fixture-campaign.svg",stylePreset:"HOT_DEAL",animationPreset:"NONE"}],discovery:[],promotions:[{id:3,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
+    const data=path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/orders/pre-order/items"?[{...menu[0],tag:{name:"PreOrderOnly"}}]:path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"BroBro Combos",targetType:"COMBO",targetId:"combos",animationPreset:"NONE"},{id:2,type:"HERO",title:"Party & Team Orders",targetType:"PARTY_ORDER",animationPreset:"PREMIUM_REVEAL"},{id:3,type:"HERO",title:"Build Your Own Combo",targetType:"COMBO",targetId:"byoc",animationPreset:"DYNAMIC"},{id:4,type:"HERO",title:"Old promotion",targetType:"CATEGORY",targetId:"Lunch%20Meals",animationPreset:"NONE"}],discovery:[],promotions:[{id:5,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
     return route.fulfill({json:data,headers});
    });
    await context.route("**/layout-fixture-*.svg", route=>{
@@ -114,19 +114,22 @@ try {
      const shared=await hero.evaluate(el=>{
        const header=el.querySelector(".bb-store-header"),slide=el.querySelector('[data-campaign-active="true"]');
        const h=header.getBoundingClientRect(),s=slide.getBoundingClientRect(),p=el.getBoundingClientRect();
-       return {transparent:getComputedStyle(header).backgroundColor==="rgba(0, 0, 0, 0)",headerTop:h.top,slideTop:s.top,heroTop:p.top,slideBottom:s.bottom,heroBottom:p.bottom,headerBottom:h.bottom,artTop:slide.querySelector("picture").getBoundingClientRect().top};
+       return {transparent:getComputedStyle(header).backgroundColor==="rgba(0, 0, 0, 0)",headerTop:h.top,slideTop:s.top,heroTop:p.top,slideBottom:s.bottom,heroBottom:p.bottom,headerBottom:h.bottom,artTop:slide.querySelector(".bb-motion-background").getBoundingClientRect().top};
      });
      assert(shared.transparent&&Math.abs(shared.headerTop-shared.heroTop)<=2&&Math.abs(shared.slideTop-shared.heroTop)<=2&&Math.abs(shared.artTop-shared.heroTop)<=2&&Math.abs(shared.slideBottom-shared.heroBottom)<=2,"Single full-height artwork plane behind the transparent header: "+JSON.stringify(shared));
    }else{
      assert.equal(await hero.getByRole("searchbox").count(),0,"Desktop keeps separate navigation");
      assert(headerRect.y+headerRect.height<=heroRect.y+1,"Desktop header above campaign");
    }
+   assert.equal(await hero.locator("[data-motion-scene]").count(),3,"Exactly the three launch campaigns");
+   assert.equal(await hero.getByRole("button",{name:"Start Building",exact:true}).count(),0,"No BYOC hero");
    // Reproduce every real screenshot campaign. Range geometry catches clipped
    // glyphs and line boxes that bounding-box-only checks previously missed.
    for(const n of [1,2,3]){
      await hero.getByRole("button",{name:"Show campaign "+n,exact:true}).click();
      await page.waitForFunction(n=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign "+n+"']")?.getAttribute("aria-current")==="true",n);
      await page.waitForFunction(()=>document.fonts.status==="loaded");
+     assert.equal(await hero.locator('[data-campaign-active="true"]').getAttribute("data-motion-scene"),["preorder","combo","party"][n-1]);
      const layout=await hero.locator('[data-campaign-active="true"]').evaluate(el=>{
        const panel=el.getBoundingClientRect(), content=el.querySelector(".campaign-content").getBoundingClientRect();
        const children=[...el.querySelector(".campaign-content").children].map(node=>{
@@ -152,7 +155,7 @@ try {
    await first.click();
    await page.waitForFunction(()=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign 1']")?.getAttribute("aria-current")==="true");
    assert.equal(await hero.getByRole("button",{name:"Pause campaigns"}).count(),0,"Reduced motion must disable autoplay controls");
-   const cta=hero.getByRole("button",{name:"Start Building"});
+   const cta=hero.getByRole("button",{name:"Pre-order now",exact:true});
    await cta.waitFor();
    const geometry=await Promise.all([hero.boundingBox(),cta.boundingBox(),search.boundingBox()]);
    assert(geometry.every(Boolean),"Hero controls must be visible");
