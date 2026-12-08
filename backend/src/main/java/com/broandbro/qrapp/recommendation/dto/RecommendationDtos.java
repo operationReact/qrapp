@@ -74,6 +74,7 @@ public class RecommendationDtos {
     @Builder
     public static class CartRecommendationResponse {
         private List<RecommendationSuggestion> suggestions;
-        private String resolvedBy;   // which priority level resolved it
+        private String resolvedBy;   // decision or reason for no recommendation
+        private String mealPeriod;   // current India-local meal context
     }
 }

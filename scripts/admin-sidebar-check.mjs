@@ -67,7 +67,7 @@ async function fixture(width,height,role="SUPER_ADMIN") {
       path.startsWith("/api/locations")?locations:
       path==="/menu"?[{id:101,name:"Chicken Biryani",price:200,available:true},{id:102,name:"Raita",price:25,available:true}]:
       path==="/api/admin/growth/rec-analytics"?{recommendationViews:100,overallAcceptanceRate:25,mostAcceptedPairings:[{sourceItemId:101,sourceItemName:"Chicken Biryani",recommendedItemId:102,recommendedItemName:"Raita",acceptances:25}]}:
-      path==="/api/recommendations/cart"?modes.get(String(route.request().postDataJSON().locationId))?.enabled===false?{resolvedBy:"RECOMMENDATIONS_DISABLED",suggestions:[]} : (blocks.get(String(route.request().postDataJSON().locationId))||[]).some(b=>b.sourceItemId===101&&b.targetItemId===102)?{resolvedBy:"NO_RELEVANT_PAIRING",suggestions:[]}:{resolvedBy:"CONTEXTUAL",suggestions:[{itemId:102,sourceItemId:101,itemName:"Raita",price:25,source:"FAMILY",sourceFamily:"BIRYANI",targetFamily:"RAITA",reason:"A classic biryani accompaniment"}]}:
+      path==="/api/recommendations/cart"?modes.get(String(route.request().postDataJSON().locationId))?.enabled===false?{resolvedBy:"RECOMMENDATIONS_DISABLED",suggestions:[]} : (blocks.get(String(route.request().postDataJSON().locationId))||[]).some(b=>b.sourceItemId===101&&b.targetItemId===102)?{resolvedBy:"NO_RELEVANT_PAIRING",suggestions:[]}:{resolvedBy:"CONTEXTUAL",mealPeriod:"SNACK",suggestions:[{itemId:102,sourceItemId:101,itemName:"Raita",price:25,source:"FAMILY",sourceFamily:"BIRYANI",targetFamily:"RAITA",reason:"A classic biryani accompaniment"}]}:
       path==="/admin/cost-center"?{ai:{output_estimate_usd:0.096,responses:16,attempts:19,input_tokens:4529,output_tokens:3136,uncertain:0,unpriced:0},aws:{current:{status:"AVAILABLE",totalUsd:2.1136,from:"2026-12-01",services:{"Amazon EC2":2.1136}},previous:{status:"AVAILABLE",totalUsd:1.25,from:"2026-11-01",services:{}}},locations:[{location_id:1,location_name:"Meenakshi Towers",responses:16,attempts:19,uncertain:0,output_estimate_usd:0.096}],operations:[],recentAttempts:[]}:
       path==="/admin/orders/dashboard"?dashboard:
       path==="/admin/orders"?{content:[],totalPages:0,totalElements:0,number:0}:
@@ -190,6 +190,7 @@ try {
         assert.equal(payload.maxResults,2);
         assert.equal(payload.cartTotal,200);
         await workspace.getByText("A classic biryani accompaniment",{exact:true}).waitFor();
+        await workspace.getByText("Current meal context: snack (India time)",{exact:true}).waitFor();
         const blocked=page.waitForRequest(req=>new URL(req.url()).pathname==="/api/admin/growth/recommendation-blocks"&&req.method()==="POST");
         await workspace.getByRole("button",{name:"Block Raita with Chicken Biryani",exact:true}).click();
         assert.deepEqual((await blocked).postDataJSON(),{sourceItemId:101,targetItemId:102});
