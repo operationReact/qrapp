@@ -15,7 +15,7 @@ async function fixture(width,height,role="SUPER_ADMIN") {
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,locale:"en-IN",timezoneId:"Asia/Kolkata",reducedMotion:"reduce",serviceWorkers:"block"});
   await context.addInitScript(({profile,location})=>{
     localStorage.setItem("user",JSON.stringify({...profile,info:profile,token:"fixture-not-a-real-token"}));
-    localStorage.setItem("active-location",JSON.stringify(location));
+    if(!localStorage.getItem("active-location")) localStorage.setItem("active-location",JSON.stringify(location));
   },{profile,location:locations[0]});
   let reviewStatus="PENDING";
   const modes=new Map();
@@ -177,13 +177,8 @@ try {
         await workspace.getByRole("button",{name:"Test Recommendations",exact:true}).click();
         await workspace.getByRole("button",{name:"Preview recommendations",exact:true}).click();
         await workspace.getByText("Recommendations are off for this location.",{exact:true}).waitFor();
-        const savedLocation=new URL(saved.url()).searchParams.get("locationId");
-        // The fixture init script restores its initial location on reload. Verify
-        // persistence at the location that was actually saved, not a different location.
         await page.reload();
-        const currentMode=workspace.getByRole("region",{name:"Current recommendation mode"});
-        await currentMode.getByText(savedLocation===String(locations[0].id)?"Off":"Balanced",{exact:true}).waitFor();
-
+        await workspace.getByRole("region",{name:"Current recommendation mode"}).getByText("Off",{exact:true}).waitFor();
         assert(await workspace.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Recommendation workspace must fit viewport");
         await page.screenshot({path:out+"/"+width+"x"+height+"-recommendations.png",animations:"disabled"});
       }
