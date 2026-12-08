@@ -49,6 +49,16 @@ class ReleaseTests(unittest.TestCase):
         hosts = {e.get(android+"host") for e in launcher.findall("intent-filter/data")}
         self.assertEqual(hosts, {"broandbro.in", "www.broandbro.in"})
 
+    def test_assetlinks_order_is_not_a_security_mismatch(self):
+        source = [{"relation":["delegate_permission/common.handle_all_urls"], "target":{
+            "namespace":"android_app", "package_name":release.PACKAGE,
+            "sha256_cert_fingerprints":["AB"*32,"CD"*32]}}]
+        reordered = json.loads(json.dumps(source))
+        reordered[0]["target"]["sha256_cert_fingerprints"].reverse()
+        self.assertEqual(release.canonical_assetlinks(source), release.canonical_assetlinks(reordered))
+        reordered[0]["target"]["sha256_cert_fingerprints"].pop()
+        self.assertNotEqual(release.canonical_assetlinks(source), release.canonical_assetlinks(reordered))
+
     def test_play_certificate_not_upload_key_controls_twa(self):
         key = "AB" * 32
         other = "CD" * 32
