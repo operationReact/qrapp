@@ -41,9 +41,9 @@ function MyPartyOrdersPage() {
     <div className="page-shell pb-mobile-nav! md:pb-[initial]!">
       <Navbar />
 
-      <main className="mx-auto container-premium px-4 py-6 space-y-6">
+      <main className="mx-auto container-premium px-4 py-4 space-y-4">
         {/* Header */}
-        <div className="flex gap-2 items-center justify-between">
+        <div className="flex flex-wrap gap-2 items-center justify-between">
           <div>
             <h1 className="text-lg font-semibold sm:text-2xl">Party orders</h1>
             <p className="text-sm text-muted-foreground">
@@ -52,9 +52,9 @@ function MyPartyOrdersPage() {
           </div>
           <Link
             to="/new-party-order"
-            className={buttonVariants({ variant: "shadow-white", size: "lg" })}
+            className={buttonVariants({ variant: "default", size: "sm", class: "min-h-10" })}
           >
-            <ConfettiIcon weight="fill" /> New Party Order
+            <ConfettiIcon weight="fill" /> New Order
           </Link>
         </div>
 
@@ -88,7 +88,7 @@ function MyPartyOrdersPage() {
             </EmptyContent>
           </Empty>
         ) : (
-          <div className="space-y-4 grid md:grid-cols-2 gap-4">
+          <div className="grid md:grid-cols-2 gap-3 items-start">
             {orders.map((order) => (
               <UserPartyOrderCard key={order.id} order={order} />
             ))}
