@@ -55,6 +55,7 @@ export default function StickyCartBar() {
   return (
     <div
       data-testid="sticky-cart-bar"
+      data-home-cart-summary="true"
       aria-hidden={!visible}
       inert={!visible}
       style={visible ? undefined : { transform: "translateY(calc(100% + var(--app-mobile-menu-height) + env(safe-area-inset-bottom) + 1rem))" }}
