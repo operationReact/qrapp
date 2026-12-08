@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { CaretRightIcon } from "@phosphor-icons/react";
-import { createSceneAnimation } from "./campaignScenes";
+import { createSceneAnimation, getMotionArtwork } from "./campaignScenes";
 import { runCampaignAction } from "./campaignActions";
 import "@/styles/campaign-motion-scene.css";
 
@@ -43,6 +43,9 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
    if(observer)observer.observe(root.current);
    return ()=>{observer?.disconnect();document.removeEventListener("visibilitychange",sync);};
  },[]);
+ const artwork=getMotionArtwork(campaign);
+ const [failedArtwork,setFailedArtwork]=useState(null);
+ const artworkKey=artwork ? artwork.desktop+"|"+artwork.mobile : null;
  const active=campaign.isActive!==false;
  const enabled=campaign.animationPreset!=="NONE";
  const playing=active&&enabled&&!reduced&&visible&&inView;
@@ -57,7 +60,9 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
      {scene.key==="preorder"&&<motion.div className="bb-motion-calendar" {...entrance(.15,18)}><b>PLAN</b><span>✓</span></motion.div>}
      {scene.key==="combo"&&<motion.div className="bb-motion-ticket" {...entrance(.2,18)}>COMBO</motion.div>}
      {scene.key==="party"&&<motion.div className="bb-motion-ribbon" {...entrance(.2,18)}>CELEBRATE</motion.div>}
-     {scene.art.map((dish,i)=><motion.div key={dish} className={"bb-motion-food bb-motion-food-"+dish+" bb-motion-food-"+i} {...entrance(.12+i*.18,i===0?24:-20,i===0?14:-12)} />)}
+     {artwork && failedArtwork!==artworkKey ? <motion.div className="bb-motion-custom-art" {...entrance(.16,24,12)}>
+       <picture><source media="(max-width: 639px)" srcSet={artwork.mobile}/><img src={artwork.desktop} alt="" decoding="async" draggable={false} loading={active?"eager":"lazy"} onError={()=>setFailedArtwork(artworkKey)}/></picture>
+     </motion.div> : scene.art.map((dish,i)=><motion.div key={dish} className={"bb-motion-food bb-motion-food-"+dish+" bb-motion-food-"+i} {...entrance(.12+i*.18,i===0?24:-20,i===0?14:-12)} />)}
    </div>
    <div className="campaign-content bb-motion-copy" key={replayKey+":"+String(playing)}>
      <motion.span className="bb-motion-eyebrow" {...entrance(0)}>{scene.key==="preorder"?"PLAN AHEAD":scene.key==="combo"?"CHEF-CURATED":"FOR GROUPS"}</motion.span>
