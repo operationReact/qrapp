@@ -53,8 +53,9 @@ test("homepage has one cart action, truthful discovery copy and compact sparse s
  assert.match(route,/id="bb-featured-heading">\{period.title\}/);
  assert.match(route,/prioritizeForPeriod/);
  assert.doesNotMatch(route,/Today's Specials/);
- assert.match(sticky,/stickyCartBarVisibleRoutes = \["\/search"\]/);
- assert.match(nav,/visible = storefront \|\| scrollVisible/);
+ assert.match(sticky,/stickyCartBarVisibleRoutes = \["\/"\]/);
+ assert.match(nav,/aria-label="Customer navigation"/);
+ assert.doesNotMatch(nav,/label="Explore"|to="\/search"/);
  assert.match(nav,/getTotal\(\)\.toFixed\(2\)/);
  assert.match(header,/aria-label="Dietary preference"/);
  assert.match(toast,/top:"max\(12px, env\(safe-area-inset-top\)\)"/);
@@ -62,4 +63,7 @@ test("homepage has one cart action, truthful discovery copy and compact sparse s
  assert.match(hall,/photos.length === 1 && <HappinessCard/);
  assert.match(css,/\.campaign-content > \* \{ flex-shrink:0; \}/);
  assert.match(css,/data-memory-count="1"/);
+ assert.match(route,/bb-premium-home/);
+ assert.match(read("../styles/premium-home.css"),/--home-theme-deep/);
+ assert.match(read("../styles/customer-navigation.css"),/\.bb-customer-nav/);
 });
