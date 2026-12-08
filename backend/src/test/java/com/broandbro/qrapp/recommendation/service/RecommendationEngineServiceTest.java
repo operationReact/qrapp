@@ -370,4 +370,46 @@ class RecommendationEngineServiceTest {
         assertThrows(IllegalArgumentException.class,()->relationships.set(1L,from,FoodRelationshipPolicy.Family.COFFEE,FamilyRelationshipService.Decision.ALLOW));
         assertThrows(IllegalArgumentException.class,()->relationships.set(1L,from,FoodRelationshipPolicy.Family.UNKNOWN,FamilyRelationshipService.Decision.ALLOW));
     }
+
+    @Test void allCorrectionEndpointsRejectUnassignedLocationBeforeMutation(){
+        var locationRepo=mock(LocationRepository.class);
+        var access=mock(com.broandbro.qrapp.service.LocationAccessService.class);
+        var users=mock(com.broandbro.qrapp.service.UserService.class);
+        var auth=mock(org.springframework.security.core.Authentication.class);
+        var user=mock(User.class);
+        when(auth.getName()).thenReturn("fixture-admin");
+        when(users.findByPhone("fixture-admin")).thenReturn(Optional.of(user));
+        when(locationRepo.findById(2L)).thenReturn(Optional.of(Location.builder().id(2L).active(true).build()));
+        doThrow(new org.springframework.security.access.AccessDeniedException("denied")).when(access).requireLocationAccess(user,2L);
+        var blocks=mock(RecommendationPairBlockService.class);
+        var products=mock(ProductFamilyService.class);
+        var rel=mock(FamilyRelationshipService.class);
+        var b=new com.broandbro.qrapp.recommendation.controller.RecommendationPairBlockAdminController(blocks,locationRepo,access,users);
+        var p=new com.broandbro.qrapp.recommendation.controller.ProductFamilyAdminController(products,locationRepo,access,users);
+        var f=new com.broandbro.qrapp.recommendation.controller.FamilyRelationshipAdminController(rel,locationRepo,access,users);
+        var denied=org.springframework.security.access.AccessDeniedException.class;
+        assertThrows(denied,()->b.list(2L,auth));
+        assertThrows(denied,()->b.block(2L,new com.broandbro.qrapp.recommendation.controller.RecommendationPairBlockAdminController.PairRequest(1L,2L),auth));
+        assertThrows(denied,()->b.unblock(2L,1L,2L,auth));
+        assertThrows(denied,()->p.list(2L,auth));
+        assertThrows(denied,()->p.set(2L,1L,new com.broandbro.qrapp.recommendation.controller.ProductFamilyAdminController.UpdateFamily(FoodRelationshipPolicy.Family.TEA),auth));
+        assertThrows(denied,()->f.list(2L,auth));
+        assertThrows(denied,()->f.set(2L,new com.broandbro.qrapp.recommendation.controller.FamilyRelationshipAdminController.Update(FoodRelationshipPolicy.Family.TEA,FoodRelationshipPolicy.Family.BAKERY,FamilyRelationshipService.Decision.ALLOW),auth));
+        verifyNoInteractions(blocks,products,rel);
+    }
+    @Test void publicCustomerContractUsesSameMasterSwitchAsAdminPreview(){
+        var main=item(1,"Biryani","Mains",1);var side=item(2,"Raita","Sides",1);
+        setup(main,side);familyCatalogue(side);
+        var request=new com.broandbro.qrapp.recommendation.dto.CartSuggestionsDtos.CartSuggestionsRequest();
+        request.setCartItemIds(List.of(1L));request.setLocationId(1L);request.setCartTotal(BigDecimal.valueOf(200));request.setMaxResults(2);
+        var customer=new CartSuggestionsService(engine);
+        var preview=suggest(req(1));
+        assertEquals(preview.getSuggestions().stream().map(s->s.getItemId()).toList(),customer.getSuggestions(request).getSuggestions().stream().map(s->s.getItemId()).toList());
+        policies.setEnabled(1L,false);
+        setMode(1,RecommendationPolicyService.Mode.OFF);
+        var off=customer.getSuggestions(request);
+        assertTrue(off.getSuggestions().isEmpty());
+        assertNull(off.getMeal());assertNull(off.getBundle());
+        assertEquals("RECOMMENDATIONS_DISABLED",suggest(req(1)).getResolvedBy());
+    }
 }
