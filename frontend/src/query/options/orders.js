@@ -64,9 +64,9 @@ export const adminPreOrderDashboardOptions = (upcomingLimit = 12, locationId = n
     staleTime: 1000 * 15,
   });
 
-export const preOrderItemsOptions = queryOptions({
-  queryKey: ["pre-orders", "items"],
-  queryFn: getPreOrderItems,
+export const preOrderItemsOptions = (locationId) => queryOptions({
+  queryKey: ["pre-orders", "items", locationId ?? "global"],
+  queryFn: () => getPreOrderItems(locationId),
   staleTime: 1000 * 60 * 5, // 5 min — public, no auth needed
 });
 

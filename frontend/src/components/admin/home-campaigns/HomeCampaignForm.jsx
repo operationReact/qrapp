@@ -64,7 +64,7 @@ const TARGET_TYPE_OPTIONS = [
   { value: "PARTY_ORDER", label: "Open Party Order form" },
   { value: "EXTERNAL", label: "Open external link" },
   { value: "MENU_ITEM", label: "Menu item (reserved)" },
-  { value: "CAMPAIGN", label: "Campaign (reserved)" },
+  { value: "CAMPAIGN", label: "Open Pre-Order" },
 ];
 
 const VISUAL_VARIANTS = [
@@ -74,6 +74,7 @@ const VISUAL_VARIANTS = [
   "PURPLE_PREMIUM",
   "ORANGE_FOOD",
   "DARK_LUXURY",
+  "MOTION_ARTWORK",
 ];
 
 const isValidHttpUrl = (value) => {
@@ -218,6 +219,7 @@ export default function HomeCampaignForm({
     mobileImageUrl: initialData?.mobileImageUrl ?? null,
     targetType,
     targetId,
+    visualVariant,
     stylePreset,
     titleTypographyPreset,
     subtitleTypographyPreset,
@@ -702,6 +704,7 @@ export default function HomeCampaignForm({
                 value={targetType}
                 onValueChange={(value) => {
                   setTargetType(value);
+                  setTargetId(value === "CAMPAIGN" ? "preorder" : value === "COMBO" ? "combos" : "");
                   setTargetError("");
                 }}
               >
@@ -801,11 +804,11 @@ export default function HomeCampaignForm({
                   id="hc-target-reserved"
                   value={targetId}
                   disabled
-                  placeholder="Target configuration coming soon"
+                  placeholder={targetType === "CAMPAIGN" ? "preorder" : "Target configuration coming soon"}
                   className="bg-muted/40 text-muted-foreground"
                 />
                 <p className="mt-1 text-xs text-[#77716D]">
-                  Coming soon — customer navigation is not implemented yet.
+                  {targetType === "CAMPAIGN" ? "Opens the existing pre-order dialog when eligible items are available." : "Coming soon — customer navigation is not implemented yet."}
                 </p>
               </FieldContent>
             </Field>
@@ -824,10 +827,11 @@ export default function HomeCampaignForm({
               <SelectContent className="max-w-[calc(100vw-1.5rem)]">
                 <SelectItem value="__AUTO__">Auto</SelectItem>
                 {VISUAL_VARIANTS.filter(Boolean).map((v) => (
-                  <SelectItem key={v} value={v}>{v}</SelectItem>
+                  <SelectItem key={v} value={v}>{v === "MOTION_ARTWORK" ? "Animated transparent artwork" : v}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {visualVariant === "MOTION_ARTWORK" && <p className="mt-1 text-xs text-[#77716D]">Upload a transparent WebP or PNG as the campaign image. The motion scene animates it as foreground artwork, not a full-screen photo. The existing mobile image can be used for a mobile-specific crop.</p>}
           </FieldContent>
         </Field>
         <Field>

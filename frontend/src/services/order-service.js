@@ -156,8 +156,8 @@ export const createPreOrder = (data) =>
   apiClient.post("/orders/pre-order", data).then((r) => r.data);
 
 // Public — no auth required (used on customer-facing menu)
-export const getPreOrderItems = () =>
-  apiClient.get("/orders/pre-order/items").then((r) => r.data);
+export const getPreOrderItems = (locationId) =>
+  apiClient.get("/orders/pre-order/items", {params:locationId ? {locationId} : undefined}).then((r) => r.data);
 
 // Admin — requires ROLE_ADMIN
 export const getAdminPreOrderItems = () =>

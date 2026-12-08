@@ -25,8 +25,10 @@ export function runCampaignAction(campaign, handlers = {}) {
         window.open(campaign.targetId, "_blank", "noopener,noreferrer");
       }
       return;
-    case "MENU_ITEM":
     case "CAMPAIGN":
+      if(campaign.targetId==="preorder") handlers.openPreOrder?.();
+      return;
+    case "MENU_ITEM":
     case "NONE":
     default:
       return;

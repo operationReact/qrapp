@@ -1,0 +1,70 @@
+/* Campaign-specific motion artwork is a separate stage, not a background photo.
+   Mobile uses the existing measured header inset; desktop keeps the existing split. */
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true] {position:relative;isolation:isolate;overflow:hidden;width:100%;height:100%;container-type:inline-size;background:var(--scene-base);}
+.bb-campaign-motion[data-motion-scene=preorder]{--scene-base:#143d64;--scene-deep:#12304a;--scene-light:#4384b4;--scene-ink:#ffe6a3;--scene-accent:#f9c761;}
+.bb-campaign-motion[data-motion-scene=combo]{--scene-base:#15583f;--scene-deep:#093b2d;--scene-light:#49a86d;--scene-ink:#e5ffac;--scene-accent:#d5fa88;}
+.bb-campaign-motion[data-motion-scene=party]{--scene-base:#63236f;--scene-deep:#35163f;--scene-light:#ba608b;--scene-ink:#ffdfad;--scene-accent:#ffcb88;}
+.bb-campaign-artboard.bb-campaign-motion::before,.bb-campaign-artboard.bb-campaign-motion::after{display:none!important;}
+.bb-motion-background {position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 78% 70%,var(--scene-light),transparent 65%),linear-gradient(155deg,var(--scene-deep),var(--scene-base) 65%,var(--scene-deep));}
+.bb-motion-ring{position:absolute;width:85%;aspect-ratio:1;right:-17%;top:12%;border:clamp(7px,2cqw,14px) solid #ffffff13;border-radius:50%;box-shadow:0 0 0 20px #ffffff07,inset 0 0 0 14px #ffffff08;}
+.bb-motion-rays{position:absolute;inset:0;background:repeating-conic-gradient(from 30deg at 79% 68%,transparent 0deg 17deg,#ffffff07 17deg 29deg);opacity:.28;mask-image:radial-gradient(ellipse at 80% 70%,#000,transparent 68%);}
+.bb-motion-accents{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:.85;}
+.bb-motion-accents>svg{display:block;width:100%;height:100%;}
+.bb-motion-stage{position:absolute;z-index:2;top:8%;bottom:8%;right:0;width:52%;pointer-events:none;}
+.bb-motion-plinth{position:absolute;left:5%;right:4%;bottom:8%;height:22%;border-radius:50%;background:radial-gradient(ellipse,#0005,transparent 68%);}
+.bb-motion-food{position:absolute;aspect-ratio:144/100;background-image:url("/premium-artwork/login-food-orbit.webp");background-size:100% 300%;background-repeat:no-repeat;filter:drop-shadow(0 8px 6px #0005);}
+.bb-motion-food-dosa{background-position:center top;}
+.bb-motion-food-burger{background-position:center center;}
+.bb-motion-food-paneer{background-position:center bottom;}
+.bb-motion-food-0{width:92%;left:1%;bottom:4%;z-index:3;}
+.bb-motion-food-1{width:62%;right:-2%;top:18%;z-index:2;}
+.bb-motion-food-2{width:48%;left:-1%;top:7%;z-index:1;}
+.bb-motion-calendar,.bb-motion-ticket,.bb-motion-ribbon{position:absolute;z-index:1;top:1%;right:10%;font-weight:900;letter-spacing:.05em;font-size:clamp(9px,2.7cqw,16px);color:var(--scene-deep);background:var(--scene-accent);box-shadow:0 5px 0 #0003,0 8px 10px #0002;border-radius:5px;padding:5px 10px;rotate:-8deg;}
+.bb-motion-calendar{display:grid;place-items:center;padding:3px 12px;border-top:6px solid #fff8;}
+.bb-motion-calendar span{font-size:22px;line-height:1;}
+.bb-motion-ticket{rotate:9deg;clip-path:polygon(0 0,100% 0,100% 40%,94% 50%,100% 60%,100% 100%,0 100%,0 60%,6% 50%,0 40%);}
+.bb-motion-ribbon{rotate:5deg;}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true] .campaign-content{position:absolute;display:flex;flex-direction:column;align-items:flex-start;left:0;right:auto;box-sizing:border-box;z-index:3;width:52%;padding:8px 14px;gap:5px;top:0;bottom:24px;transform:none;translate:none;justify-content:center;}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true] .bb-motion-eyebrow{font-size:clamp(9px,2.3cqw,12px);font-weight:850;letter-spacing:.11em;color:var(--scene-ink);line-height:1.15;}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true] .campaign-title{color:white;font-family:var(--base-font),sans-serif;font-size:clamp(24px,7cqw,48px);font-weight:900;letter-spacing:-.055em;line-height:1.25;display:block;overflow:visible;text-shadow:0 2px 0 #0004,0 5px 12px #0003;text-wrap:balance;}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true] .campaign-subtitle{font-size:clamp(10px,2.8cqw,15px);line-height:1.22;font-weight:550;display:block;overflow:visible;text-shadow:none;}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true] .campaign-cta{min-height:36px;height:auto;background:white;color:var(--scene-deep);font-size:clamp(10px,2.75cqw,14px);font-weight:800;margin:0;padding:6px 11px;max-width:100%;white-space:normal;line-height:1.15;}
+.bb-motion-cta-wrap{max-width:100%;}
+.bb-campaign-motion[data-playing=true] .bb-motion-ring{animation:bb-motion-ring-enter 1.2s cubic-bezier(.19,1,.22,1) both;}
+@keyframes bb-motion-ring-enter{from{transform:scale(.8);opacity:0;}to{transform:scale(1);opacity:1;}}
+@media(max-width:1023px){
+ .bb-unified-canvas .bb-campaign-motion[data-motion-scene] .bb-motion-stage{top:var(--bb-hero-controls-height,100px);bottom:22px;}
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-motion-scene] .campaign-content{top:var(--bb-hero-controls-height,100px);bottom:22px;width:52%;padding:3px 14px;gap:4px;}
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-motion-scene] .campaign-title{font-size:clamp(22px,6.8vw,34px);line-height:1.25;}
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-motion-scene] .campaign-subtitle{font-size:clamp(10px,2.8vw,14px);line-height:1.2;}
+}
+@media(max-width:359px){.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true] .campaign-content{padding-inline:10px;}.bb-motion-food-0{width:88%;}}
+@media(prefers-reduced-motion:reduce){.bb-motion-ring{animation:none!important;}}
+
+/* Keep food proportional to the short desktop artboard instead of its width.
+   Dedicated decorative emblems stay in front of the secondary plate, above the
+   primary dish, and never cross the measured header/copy boundaries. */
+.bb-motion-stage{isolation:isolate;}
+.bb-motion-calendar,.bb-motion-ticket,.bb-motion-ribbon{z-index:4;top:2%;right:8%;pointer-events:none;}
+.bb-motion-calendar{border-top:4px solid #fff8;}
+.bb-motion-calendar span{font-size:18px;}
+@media(min-width:1024px){
+ .bb-campaign-motion .bb-motion-stage{top:6%;bottom:12%;right:3%;width:48%;max-width:410px;}
+ .bb-campaign-motion .bb-motion-food-0{height:84%;width:auto;left:14%;bottom:0;}
+ .bb-campaign-motion .bb-motion-food-1{height:63%;width:auto;right:2%;top:14%;}
+ .bb-campaign-motion .bb-motion-food-2{height:46%;width:auto;left:1%;top:2%;}
+ .bb-campaign-motion .bb-motion-calendar,.bb-campaign-motion .bb-motion-ticket,.bb-campaign-motion .bb-motion-ribbon{right:3%;top:0;font-size:11px;}
+}
+@media(max-width:1023px){
+ .bb-campaign-motion .bb-motion-calendar,.bb-campaign-motion .bb-motion-ticket,.bb-campaign-motion .bb-motion-ribbon{font-size:clamp(8px,2.1cqw,11px);padding:3px 7px;right:4%;top:0;}
+ .bb-campaign-motion .bb-motion-food-0{bottom:1%;width:88%;}
+ .bb-campaign-motion .bb-motion-food-1{top:28%;width:57%;}
+ .bb-campaign-motion .bb-motion-food-2{top:16%;width:41%;}
+}
+
+/* Explicit transparent foreground uploads keep the original scene and choreography. */
+.bb-motion-custom-art {position:absolute;z-index:3;inset:18% 0 0 0;pointer-events:none;filter:drop-shadow(0 5px 7px #0004);}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true] .bb-motion-custom-art picture {position:absolute;inset:0!important;width:100%!important;height:100%!important;mask-image:none!important;display:block;}
+.bb-motion-custom-art img {display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;}
+
+.bb-motion-accents > canvas {display:block;width:100%;height:100%;pointer-events:none;}

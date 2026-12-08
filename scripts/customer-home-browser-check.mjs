@@ -19,11 +19,16 @@ try {
   const context=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:1,hasTouch:width<1024,reducedMotion:"reduce",locale:"en-IN",serviceWorkers:"block"});
   try {
    await context.addInitScript(loc=>localStorage.setItem("active-location",JSON.stringify(loc)),location);
+   let preorderPayload=null;
    await context.route("https://api.broandbro.in/**",async route=>{
     const path=new URL(route.request().url()).pathname;
     const headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET, POST, OPTIONS"};
     if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
-    const data=path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"Build Your Own Combo",subtitle:"Mix & match your favorites. Add more items, unlock bigger savings.",badge:"SAVE UP TO 20%",ctaLabel:"Start Building",targetType:"COMBO",targetId:"byoc",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"DYNAMIC",animationIntensity:"MEDIUM"},{id:2,type:"HERO",title:"BB Exclusive Products",subtitle:"Exclusive recipes crafted by our chefs, nowhere else.",badge:"HOUSE SPECIALS",ctaLabel:"Explore Collection",targetType:"CATEGORY",targetId:"Breakfast%20Specials",imageUrl:origin+"/layout-fixture-campaign.svg",stylePreset:"NEW_ARRIVAL",animationPreset:"NONE"},{id:4,type:"HERO",title:"UP TO 70% OFF",subtitle:"on Biryani & Specials",badge:"BIRYANI FEST",ctaLabel:"Order Now",targetType:"CATEGORY",targetId:"Lunch%20Meals",imageUrl:origin+"/layout-fixture-campaign.svg",stylePreset:"HOT_DEAL",animationPreset:"NONE"}],discovery:[],promotions:[{id:3,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
+    if(path==="/orders/pre-order" && route.request().method()==="POST") {
+      preorderPayload=route.request().postDataJSON();
+      return route.fulfill({status:201,json:{orderId:999,orderNumber:"TEST-ONLY",payment:{key:"rzp_test_mock",rzpOrderId:"order_mock"}},headers});
+    }
+    const data=path==="/api/payment/config"?{razorpayEnabled:true,walletEnabled:false,payAtStallEnabled:false}:path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/orders/pre-order/items"?(new URL(route.request().url()).searchParams.get("locationId")==="1"?[{...menu[0],id:501,name:"Test Pre-Order Meal",price:120,tag:{name:"PreOrderOnly"}}]:[]):path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"BroBro Combos",targetType:"COMBO",targetId:"combos",animationPreset:width===412?"PREMIUM_REVEAL":"NONE"},{id:2,type:"HERO",title:"Party & Team Orders",targetType:"PARTY_ORDER",animationPreset:"PREMIUM_REVEAL"},{id:3,type:"HERO",title:"Build Your Own Combo",targetType:"COMBO",targetId:"byoc",animationPreset:"DYNAMIC"},{id:4,type:"HERO",title:"Old promotion",targetType:"CATEGORY",targetId:"Lunch%20Meals",animationPreset:"NONE"}],discovery:[],promotions:[{id:5,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
     return route.fulfill({json:data,headers});
    });
    await context.route("**/layout-fixture-*.svg", route=>{
@@ -34,6 +39,8 @@ try {
     return route.fulfill({contentType:"image/svg+xml",body:`<svg xmlns="http://www.w3.org/2000/svg" width="${tall?700:4000}" height="${tall?4000:2400}"><rect width="100%" height="100%" fill="#deb887"/></svg>`});
    });
    const page=await context.newPage();
+   page.on("pageerror",err=>console.error("Browser page error:",err.message));
+   await page.addInitScript(()=>{window.Razorpay=class {constructor(options){window.__mockPreorderPayment=options.order_id;} on(){} open(){window.__mockPreorderOpened=true;} };});
    await page.goto(origin+"/");
    const home=page.locator(".customer-home-compact");
    await home.waitFor();
@@ -114,19 +121,22 @@ try {
      const shared=await hero.evaluate(el=>{
        const header=el.querySelector(".bb-store-header"),slide=el.querySelector('[data-campaign-active="true"]');
        const h=header.getBoundingClientRect(),s=slide.getBoundingClientRect(),p=el.getBoundingClientRect();
-       return {transparent:getComputedStyle(header).backgroundColor==="rgba(0, 0, 0, 0)",headerTop:h.top,slideTop:s.top,heroTop:p.top,slideBottom:s.bottom,heroBottom:p.bottom,headerBottom:h.bottom,artTop:slide.querySelector("picture").getBoundingClientRect().top};
+       return {transparent:getComputedStyle(header).backgroundColor==="rgba(0, 0, 0, 0)",headerTop:h.top,slideTop:s.top,heroTop:p.top,slideBottom:s.bottom,heroBottom:p.bottom,headerBottom:h.bottom,artTop:slide.querySelector(".bb-motion-background").getBoundingClientRect().top};
      });
      assert(shared.transparent&&Math.abs(shared.headerTop-shared.heroTop)<=2&&Math.abs(shared.slideTop-shared.heroTop)<=2&&Math.abs(shared.artTop-shared.heroTop)<=2&&Math.abs(shared.slideBottom-shared.heroBottom)<=2,"Single full-height artwork plane behind the transparent header: "+JSON.stringify(shared));
    }else{
      assert.equal(await hero.getByRole("searchbox").count(),0,"Desktop keeps separate navigation");
      assert(headerRect.y+headerRect.height<=heroRect.y+1,"Desktop header above campaign");
    }
+   assert.equal(await hero.locator("[data-motion-scene]").count(),3,"Exactly the three launch campaigns");
+   assert.equal(await hero.getByRole("button",{name:"Start Building",exact:true}).count(),0,"No BYOC hero");
    // Reproduce every real screenshot campaign. Range geometry catches clipped
    // glyphs and line boxes that bounding-box-only checks previously missed.
    for(const n of [1,2,3]){
      await hero.getByRole("button",{name:"Show campaign "+n,exact:true}).click();
      await page.waitForFunction(n=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign "+n+"']")?.getAttribute("aria-current")==="true",n);
      await page.waitForFunction(()=>document.fonts.status==="loaded");
+     assert.equal(await hero.locator('[data-campaign-active="true"]').getAttribute("data-motion-scene"),["preorder","combo","party"][n-1]);
      const layout=await hero.locator('[data-campaign-active="true"]').evaluate(el=>{
        const panel=el.getBoundingClientRect(), content=el.querySelector(".campaign-content").getBoundingClientRect();
        const children=[...el.querySelector(".campaign-content").children].map(node=>{
@@ -142,18 +152,86 @@ try {
        if(i>0)assert(x.top>=layout.children[i-1].bottom-1,"Campaign lines overlap: "+JSON.stringify(layout));
        if(/campaign-title|campaign-subtitle/.test(x.name))assert(x.inkBottom<=x.bottom+2&&x.inkTop>=x.top-2&&x.scrollHeight<=x.clientHeight+2,"Campaign text clipped: "+JSON.stringify(layout));
      }
+     if(width>=1024){
+       const art=await hero.locator('[data-campaign-active="true"]').evaluate(el=>{
+         const stage=el.querySelector(".bb-motion-stage").getBoundingClientRect();
+         return [...el.querySelectorAll(".bb-motion-food")].map(node=>{
+           const r=node.getBoundingClientRect();
+           return r.height<=stage.height+2 && r.top>=stage.top-2 && r.bottom<=stage.bottom+2;
+         });
+       });
+       assert(art.every(Boolean),"Desktop food artwork stays inside the stage");
+     }
      await page.screenshot({path:out+"/"+width+"-campaign-"+n+".png",animations:"disabled"});
    }
    const second=hero.getByRole("button",{name:"Show campaign 2",exact:true});
    await second.click();
    await page.waitForFunction(()=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign 2']")?.getAttribute("aria-current")==="true");
-   assert.equal(await hero.locator('[data-campaign-active="true"][data-animation="NONE"]').count(),1,"Admin NONE preset must be preserved");
+   assert.equal(await hero.locator('[data-campaign-active="true"][data-animation="NONE"]').count(),width===412?0:1,"Admin NONE preset must be preserved");
    const first=hero.getByRole("button",{name:"Show campaign 1",exact:true});
    await first.click();
    await page.waitForFunction(()=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign 1']")?.getAttribute("aria-current")==="true");
    assert.equal(await hero.getByRole("button",{name:"Pause campaigns"}).count(),0,"Reduced motion must disable autoplay controls");
-   const cta=hero.getByRole("button",{name:"Start Building"});
+   const cta=hero.getByRole("button",{name:"Pre-order now",exact:true});
    await cta.waitFor();
+   if(width===412){
+     const selectCampaign=async n=>{
+       await hero.getByRole("button",{name:"Show campaign "+n,exact:true}).click();
+       await page.waitForFunction(n=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign "+n+"']")?.getAttribute("aria-current")==="true",n);
+     };
+     await page.emulateMedia({reducedMotion:"no-preference"});
+     for(const [n,name] of [[1,"preorder"],[2,"combo"],[3,"party"]]){
+       if(n!==1)await selectCampaign(n);
+       const activeScene=hero.locator('[data-campaign-active="true"]');
+       const canvas=activeScene.locator('.bb-motion-accents[data-engine="dotlottie"] canvas');
+       await canvas.waitFor({state:"attached",timeout:15000});
+       assert.equal(await activeScene.getAttribute("data-motion-scene"),name);
+       assert.equal(await activeScene.getAttribute("data-playing"),"true");
+       await page.waitForFunction(()=>!document.querySelector('.customer-home-hero [data-campaign-active="false"] .bb-motion-accents :is(svg,canvas)'));
+       const initialFrame=await activeScene.locator(".bb-motion-accents").getAttribute("data-frame");
+       await page.waitForFunction(before=>{
+         const node=document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-accents[data-engine="dotlottie"]');
+         if(!node||node.dataset.frame===before)return false;
+         const c=node.querySelector("canvas");if(!c?.width||!c.height)return false;
+         const pixels=c.getContext("2d")?.getImageData(0,0,c.width,c.height).data;
+         return pixels&&pixels.some((value,i)=>i%4===3&&value>0);
+       },initialFrame,{timeout:5000});
+       await page.screenshot({path:out+"/412-"+name+"-motion-frame-1.png",animations:"allow"});
+       const timing=await page.evaluate(()=>new Promise(resolve=>{
+         const intervals=[];let last=0;
+         const frame=now=>{if(last)intervals.push(now-last);last=now;
+           if(intervals.length<30)requestAnimationFrame(frame);
+           else {const sorted=[...intervals].sort((a,b)=>a-b);resolve({samples:intervals.length,meanMs:intervals.reduce((a,b)=>a+b,0)/intervals.length,p95Ms:sorted[Math.floor(sorted.length*.95)]});}
+         };requestAnimationFrame(frame);
+       }));
+       console.log("Campaign frame timing (CI Chromium, not device certification)",name,JSON.stringify(timing));
+       await page.screenshot({path:out+"/412-"+name+"-motion-frame-2.png",animations:"allow"});
+     }
+     await page.emulateMedia({reducedMotion:"reduce"});
+     await page.waitForFunction(()=>!document.querySelector('.customer-home-hero .bb-motion-accents :is(svg,canvas)'));
+     for(const [n,label,title] of [[1,"Pre-order now","Place Pre-Order"],[2,"Explore combos","Combo Deals"],[3,"Start party order","Create Party Order"]]){
+       await selectCampaign(n);
+       await hero.getByRole("button",{name:label,exact:true}).click();
+       const dialog=page.getByRole("dialog").filter({hasText:title});
+       await dialog.waitFor({state:"visible"});
+       if(n===1){
+         await dialog.getByText("Test Pre-Order Meal",{exact:true}).waitFor();
+         await dialog.getByRole("button",{name:"Add one Test Pre-Order Meal"}).click();
+         await dialog.getByRole("button",{name:"Add one Test Pre-Order Meal"}).click();
+         await dialog.getByLabel("Your phone number").fill("9999999999");
+         await dialog.getByTestId("preorder-checkout").click();
+         await page.waitForFunction(()=>window.__mockPreorderOpened===true);
+         assert.equal(preorderPayload.locationId,1);
+         assert.equal(preorderPayload.paymentMethod,"RAZORPAY");
+         assert.deepEqual(preorderPayload.items,[{itemId:501,quantity:2}]);
+         assert.ok(preorderPayload.scheduledAt,"Scheduled date required");
+         console.log("Verified mock pre-order payload and payment hand-off; no live transaction");
+       }
+       await page.keyboard.press("Escape");
+       await dialog.waitFor({state:"hidden"});
+     }
+     await selectCampaign(1);
+   }
    const geometry=await Promise.all([hero.boundingBox(),cta.boundingBox(),search.boundingBox()]);
    assert(geometry.every(Boolean),"Hero controls must be visible");
    assert(geometry[0].height<=(width<1024?365:250) && geometry[1].y>=geometry[2].y+geometry[2].height && geometry[1].y+geometry[1].height<=geometry[0].y+geometry[0].height,"Hero action must not overlap search or overflow");

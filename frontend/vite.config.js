@@ -4,6 +4,7 @@ import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
+import { campaignMotionPackages } from "./scripts/dotlottie-pack.mjs";
 import { productionProxy, PROXY_PREFIX } from "./local-prod-proxy.mjs";
 
 // https://vite.dev/config/
@@ -12,6 +13,7 @@ export default defineConfig(({ command, mode }) => {
   const localApi = command === "serve" && mode === "local-backend";
   return {
   plugins: [
+    campaignMotionPackages(),
     ...(prodApi ? [productionProxy({ allowWrites: mode === "prod-api-write" })] : []),
     TanStackRouterVite(),
     react(),
