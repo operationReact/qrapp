@@ -39,6 +39,7 @@ public class RecommendationEngineService {
     private final ClassificationService classificationSvc;
     private final InventoryService inventorySvc;
     private final MenuItemAddonGroupRepository addonGroups;
+    private final RecommendationPolicyService policies;
 
     static final int MAX_RESULTS = 2;
     static final BigDecimal BUDGET_RATIO = new BigDecimal("0.30");
@@ -61,6 +62,8 @@ public class RecommendationEngineService {
         List<MenuItem> cart = menuRepo.findByIdInAndLocationId(ids, scope);
         if (cart.size() != ids.size() || cart.stream().anyMatch(i -> !eligible(i, scope)))
             return empty("INVALID_BASKET");
+        var policy = policies.mode(scope);
+        if (policy == RecommendationPolicyService.Mode.OFF) return empty("RECOMMENDATIONS_DISABLED");
         if (cart.stream().filter(RecommendationEngineService::isCombo).count() >= 1)
             return empty("COMBO_BASKET");
 
@@ -75,7 +78,7 @@ public class RecommendationEngineService {
         // One suggestion only below ₹100; total suggested spend never exceeds ₹30
         // for such small baskets.
         boolean smallBasket = subtotal.compareTo(BigDecimal.valueOf(100)) < 0;
-        BigDecimal budget = smallBasket ? BigDecimal.valueOf(30) : subtotal.multiply(BUDGET_RATIO);
+        BigDecimal budget = policy.budget(subtotal);
 
         List<Long> categories = cart.stream().map(MenuItem::getCategory).filter(Objects::nonNull)
                 .map(c -> c.getId()).distinct().toList();
@@ -172,7 +175,7 @@ public class RecommendationEngineService {
         Set<Family> selectedFamilies = new HashSet<>(presentFamilies);
         List<RecommendationSuggestion> results = new ArrayList<>();
         BigDecimal remaining = budget;
-        int limit = req.getMaxResults() <= 0 ? MAX_RESULTS : Math.min(MAX_RESULTS, req.getMaxResults());
+        int limit = req.getMaxResults() <= 0 ? policy.maxResults() : Math.min(policy.maxResults(), req.getMaxResults());
         if (smallBasket) limit = 1;
         for (Ranked rank : ranked) {
             Candidate c = rank.candidate();

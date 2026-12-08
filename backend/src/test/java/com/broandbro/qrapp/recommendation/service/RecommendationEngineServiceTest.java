@@ -28,7 +28,9 @@ class RecommendationEngineServiceTest {
     final ClassificationService classification = mock(ClassificationService.class);
     final InventoryService inventory = mock(InventoryService.class);
     final MenuItemAddonGroupRepository addons = mock(MenuItemAddonGroupRepository.class);
-    final RecommendationEngineService engine = new RecommendationEngineService(rules,auto,menu,prices,classification,inventory,addons);
+    final AppSettingRepository settingRepo = mock(AppSettingRepository.class);
+    final RecommendationPolicyService policies = new RecommendationPolicyService(settingRepo);
+    final RecommendationEngineService engine = new RecommendationEngineService(rules,auto,menu,prices,classification,inventory,addons,policies);
 
     MenuItem item(long id,String name,String category,long location) {
         var i = new MenuItem(); i.setId(id); i.setName(name); i.setAvailable(true);
@@ -144,5 +146,63 @@ class RecommendationEngineServiceTest {
         setup(main,snack);familyCatalogue(snack);
         assertTrue(engine.getCartSuggestions(req(1)).getSuggestions().isEmpty());
         assertEquals(FoodRelationshipPolicy.Family.UNKNOWN,FoodRelationshipPolicy.family(item(3,"Tea with Samosa","Snacks",1)));
+    }
+
+    void setMode(long location,RecommendationPolicyService.Mode mode) {
+        var setting=new AppSetting();setting.setValue(mode.name());
+        when(settingRepo.findById("recommendation_policy_"+location)).thenReturn(Optional.of(setting));
+    }
+    @Test void disabledLocationDoesNotServeOrComputeAnySuggestions() {
+        var main=item(1,"Biryani","Mains",1);
+        when(menu.findByIdInAndLocationId(List.of(1L),1L)).thenReturn(List.of(main));
+        setMode(1,RecommendationPolicyService.Mode.OFF);
+        assertEquals("RECOMMENDATIONS_DISABLED",engine.getCartSuggestions(req(1)).getResolvedBy());
+        verifyNoInteractions(rules,auto,prices,classification,inventory,addons);
+    }
+    @Test void gentleModeLimitsToOneAndPreservesLocationDefaults() {
+        var main=item(1,"Biryani","Mains",1);var side=item(2,"Raita","Sides",1);var drink=item(3,"Lemon Soda","Drinks",1);
+        setup(main,side,drink);familyCatalogue(side,drink);
+        setMode(2,RecommendationPolicyService.Mode.OFF);
+        assertEquals(2,engine.getCartSuggestions(req(1)).getSuggestions().size());
+        setMode(1,RecommendationPolicyService.Mode.GENTLE);
+        assertEquals(1,engine.getCartSuggestions(req(1)).getSuggestions().size());
+        var request=req(1);request.setCartTotal(BigDecimal.valueOf(100));
+        assertTrue(engine.getCartSuggestions(request).getSuggestions().isEmpty());
+    }
+    @Test void gentleSmallBasketCapIsLowerThanBalanced() {
+        var tea=item(1,"Masala Tea","Drinks",1);var snack=item(2,"Samosa","Snacks",1);
+        setup(tea,snack);familyCatalogue(snack);
+        when(prices.findActivePricesForItems(eq(List.of(1L)),any())).thenReturn(List.of(price(tea,15)));
+        var request=req(1);request.setCartTotal(BigDecimal.valueOf(15));
+        assertEquals(1,engine.getCartSuggestions(request).getSuggestions().size());
+        setMode(1,RecommendationPolicyService.Mode.GENTLE);
+        assertTrue(engine.getCartSuggestions(request).getSuggestions().isEmpty());
+    }
+    @Test void storedPolicyPersistsOnlyItsLocationAndMalformedValueFailsClosed() {
+        assertEquals(RecommendationPolicyService.Mode.BALANCED,policies.mode(1L));
+        assertEquals(RecommendationPolicyService.Mode.GENTLE,policies.set(1L,RecommendationPolicyService.Mode.GENTLE).mode());
+        verify(settingRepo).save(argThat(s->"recommendation_policy_1".equals(s.getKey())&&"GENTLE".equals(s.getValue())));
+        var malformed=new AppSetting();malformed.setValue("garbage");
+        when(settingRepo.findById("recommendation_policy_1")).thenReturn(Optional.of(malformed));
+        assertEquals(RecommendationPolicyService.Mode.OFF,policies.mode(1L));
+        assertEquals(RecommendationPolicyService.Mode.BALANCED,policies.mode(2L));
+    }
+
+    @Test void locationAdminCannotChangeAnotherLocationsPolicy() {
+        var policyService=mock(RecommendationPolicyService.class);
+        var locationRepo=mock(LocationRepository.class);
+        var access=mock(com.broandbro.qrapp.service.LocationAccessService.class);
+        var users=mock(com.broandbro.qrapp.service.UserService.class);
+        var auth=mock(org.springframework.security.core.Authentication.class);
+        var user=mock(User.class);
+        when(auth.getName()).thenReturn("fixture-admin");
+        when(users.findByPhone("fixture-admin")).thenReturn(Optional.of(user));
+        when(locationRepo.findById(2L)).thenReturn(Optional.of(Location.builder().id(2L).active(true).build()));
+        doThrow(new org.springframework.security.access.AccessDeniedException("denied")).when(access).requireLocationAccess(user,2L);
+        var controller=new com.broandbro.qrapp.recommendation.controller.RecommendationPolicyAdminController(policyService,locationRepo,access,users);
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,()->controller.get(2L,auth));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,()->controller.set(2L,
+            new com.broandbro.qrapp.recommendation.controller.RecommendationPolicyAdminController.UpdatePolicy(RecommendationPolicyService.Mode.OFF),auth));
+        verifyNoInteractions(policyService);
     }
 }

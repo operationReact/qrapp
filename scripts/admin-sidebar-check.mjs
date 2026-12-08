@@ -15,9 +15,10 @@ async function fixture(width,height,role="SUPER_ADMIN") {
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,locale:"en-IN",timezoneId:"Asia/Kolkata",reducedMotion:"reduce",serviceWorkers:"block"});
   await context.addInitScript(({profile,location})=>{
     localStorage.setItem("user",JSON.stringify({...profile,info:profile,token:"fixture-not-a-real-token"}));
-    localStorage.setItem("active-location",JSON.stringify(location));
+    if(!localStorage.getItem("active-location")) localStorage.setItem("active-location",JSON.stringify(location));
   },{profile,location:locations[0]});
   let reviewStatus="PENDING";
+  const modes=new Map();
   await context.route("https://api.broandbro.in/**",async route=>{
     const path=new URL(route.request().url()).pathname;
     const headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, PUT, PATCH, DELETE, OPTIONS","access-control-allow-headers":"*"};
@@ -26,12 +27,18 @@ async function fixture(width,height,role="SUPER_ADMIN") {
       reviewStatus=route.request().postDataJSON().action==="ACCEPT"?"ACCEPTED":"REJECTED";
       return route.fulfill({json:{id:501,status:reviewStatus},headers});
     }
+    if(path==="/api/admin/growth/recommendation-policy"){
+      const loc=new URL(route.request().url()).searchParams.get("locationId");
+      if(route.request().method()==="PUT")modes.set(loc,route.request().postDataJSON().mode);
+      const mode=modes.get(loc)||"BALANCED";
+      return route.fulfill({json:{mode,maxResults:mode==="OFF"?0:mode==="GENTLE"?1:2,percent:mode==="OFF"?0:mode==="GENTLE"?20:30,smallBasketCap:mode==="OFF"?0:mode==="GENTLE"?20:30},headers});
+    }
     const json=path==="/auth/me"?profile:
       path==="/api/admin/growth/suggestions"?[{id:501,itemAName:"Chicken Biryani",itemBName:"Raita",coCount:12,confidence:0.4,status:reviewStatus}]:
       path.startsWith("/api/locations")?locations:
       path==="/menu"?[{id:101,name:"Chicken Biryani",price:200,available:true},{id:102,name:"Raita",price:25,available:true}]:
       path==="/api/admin/growth/rec-analytics"?{recommendationViews:100,overallAcceptanceRate:25,mostAcceptedPairings:[{sourceItemId:101,sourceItemName:"Chicken Biryani",recommendedItemId:102,recommendedItemName:"Raita",acceptances:25}]}:
-      path==="/api/recommendations/cart"?{resolvedBy:"CONTEXTUAL",suggestions:[{itemId:102,itemName:"Raita",price:25,source:"FAMILY",sourceFamily:"BIRYANI",targetFamily:"RAITA",reason:"A classic biryani accompaniment"}]}:
+      path==="/api/recommendations/cart"?modes.get(String(route.request().postDataJSON().locationId))==="OFF"?{resolvedBy:"RECOMMENDATIONS_DISABLED",suggestions:[]}:{resolvedBy:"CONTEXTUAL",suggestions:[{itemId:102,itemName:"Raita",price:25,source:"FAMILY",sourceFamily:"BIRYANI",targetFamily:"RAITA",reason:"A classic biryani accompaniment"}]}:
       path==="/admin/cost-center"?{ai:{output_estimate_usd:0.096,responses:16,attempts:19,input_tokens:4529,output_tokens:3136,uncertain:0,unpriced:0},aws:{current:{status:"AVAILABLE",totalUsd:2.1136,from:"2026-12-01",services:{"Amazon EC2":2.1136}},previous:{status:"AVAILABLE",totalUsd:1.25,from:"2026-11-01",services:{}}},locations:[{location_id:1,location_name:"Meenakshi Towers",responses:16,attempts:19,uncertain:0,output_estimate_usd:0.096}],operations:[],recentAttempts:[]}:
       path==="/admin/orders/dashboard"?dashboard:
       path==="/admin/orders"?{content:[],totalPages:0,totalElements:0,number:0}:
@@ -159,6 +166,19 @@ try {
         await workspace.getByText("25 adds",{exact:true}).waitFor();
         await workspace.getByText("Advanced settings",{exact:true}).click();
         await workspace.getByRole("link",{name:/Manual pairing overrides/}).waitFor();
+        const off=workspace.getByRole("radio",{name:/^Off/});
+        await off.check();
+        const saveRequest=page.waitForRequest(req=>new URL(req.url()).pathname==="/api/admin/growth/recommendation-policy"&&req.method()==="PUT");
+        await workspace.getByRole("button",{name:"Save recommendation mode",exact:true}).click();
+        const saved=await saveRequest;
+        assert.equal(saved.postDataJSON().mode,"OFF");
+        assert(new URL(saved.url()).searchParams.get("locationId"),"Policy save must include location");
+        await workspace.getByText("Recommendation mode saved for this location.",{exact:true}).waitFor();
+        await workspace.getByRole("button",{name:"Test Recommendations",exact:true}).click();
+        await workspace.getByRole("button",{name:"Preview recommendations",exact:true}).click();
+        await workspace.getByText("Recommendations are off for this location.",{exact:true}).waitFor();
+        await page.reload();
+        await workspace.getByRole("region",{name:"Current recommendation mode"}).getByText("Off",{exact:true}).waitFor();
         assert(await workspace.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Recommendation workspace must fit viewport");
         await page.screenshot({path:out+"/"+width+"x"+height+"-recommendations.png",animations:"disabled"});
       }
