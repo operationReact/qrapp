@@ -367,6 +367,19 @@ jobs:
           PY
           echo "- Public root, login, registration and entry assets: exact build verified" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Verify direct Digital Asset Links on both production origins
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from scripts.upload_android_release import ORIGINS, fetch_assetlinks
+          expected = json.loads(Path("frontend/dist/.well-known/assetlinks.json").read_text())
+          for origin in ORIGINS:
+              assert fetch_assetlinks(origin) == expected, f"Digital Asset Links differ at {origin}"
+              print(f"{origin}: direct HTTPS Android association matches release")
+          PY
+
       - name: Deployment summary
         run: |
           echo "## Frontend staging status (new AWS account)" >> "$GITHUB_STEP_SUMMARY"
