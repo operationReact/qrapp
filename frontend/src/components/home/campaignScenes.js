@@ -48,3 +48,12 @@ export function createSceneAnimation(scene) {
  const accents=Array.from({length:scene.key==="party"?12:7},(_,i)=>layer(i,22+(i*61)%340,35+(i*43)%156,((i%3)-1)*24,scene.key==="party"?65:-26,4+i%3*2,i*27));
  return {v:"5.12.2",fr:30,ip:0,op:180,w:380,h:220,nm:"Bro & Bro "+scene.key,ddd:0,assets:[],layers:accents};
 }
+
+// Explicit admin opt-in keeps legacy full-bleed photos out of the foreground.
+export function getMotionArtwork(campaign) {
+ if(campaign?.visualVariant!=="MOTION_ARTWORK")return null;
+ const safe=value=>typeof value==="string" && (/^https:\/\//i.test(value)||(/^\/(?!\/)/.test(value)&&!value.includes("\\"))) ? value:null;
+ const desktop=safe(campaign.imageUrl),mobile=safe(campaign.mobileImageUrl);
+ if(!desktop&&!mobile)return null;
+ return {desktop:desktop||mobile,mobile:mobile||desktop};
+}
