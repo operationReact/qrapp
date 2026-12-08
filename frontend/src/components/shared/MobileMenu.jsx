@@ -35,7 +35,7 @@ export default function MobileMenu({ storefront = false } = {}) {
         </span>
         <span className="text-[11px] font-medium">Cart</span>
       </button>
-      <Link to={user?.token||socialIdentity?"/profile":"/login"}
+      <Link to={user?.token || socialIdentity ? "/profile" : "/login"}
         search={user?.token||socialIdentity?{view:"account"}:undefined}
         aria-label="Account" aria-current={accountActive?"page":undefined}
         className={cn(itemClass,accountActive?activeClass:inactiveClass)}>
