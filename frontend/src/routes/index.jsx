@@ -208,7 +208,8 @@ function MenuPage() {
     ![false, "false", 0, "0"].includes(item.available) &&
     item.stockStatus !== "OUT_OF_STOCK" && item.tag?.name !== "PreOrderOnly");
   const isSnack = item => /snack|sandwich|beverage|drink|juice|coffee|tea|biscuit|bakery|cake/i.test(getCategoryName(item));
-  const discoveryPool = prioritizeForPeriod([...availableForDiscovery.filter(item=>!isSnack(item)), ...availableForDiscovery.filter(isSnack)],period);
+  const isBestseller = item => item.tag?.name?.toLowerCase() === "bestseller";
+  const discoveryPool = prioritizeForPeriod([...availableForDiscovery.filter(isBestseller), ...availableForDiscovery.filter(item=>!isBestseller(item)&&!isSnack(item)), ...availableForDiscovery.filter(item=>!isBestseller(item)&&isSnack(item))],period);
   const snackItems = availableForDiscovery.filter(isSnack).slice(0,3);
   const featuredItems = [];
   const featuredIds = new Set();
@@ -254,7 +255,7 @@ function MenuPage() {
         </div>
       )}
 
-      <div className="bb-store-layout">
+      <div className={`bb-store-layout${searchQuery.trim()?" bb-store-search-active":""}`}>
         <div className="bb-store-hero">
           <ImmersiveHomeHero locationId={activeLocationId} showOverlayControls={false} />
         </div>
