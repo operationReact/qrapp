@@ -188,9 +188,13 @@ public class RecommendationInteractionService {
         PairingStat topPairing           = topPairings.isEmpty()           ? null : topPairings.get(0);
         PairingStat highestConverting    = highestConversion.isEmpty()      ? null : highestConversion.get(0);
 
+        var paid = interactionRepo.findPaidAttribution(restaurantId);
         return RecommendationAnalyticsDashboard.builder()
                 // Dashboard cards
                 .recommendationViews(totalViews)
+                .attributedPaidOrders(paid==null?0:nvl(paid.getPaidOrders()))
+                .attributedPaidUnits(paid==null?0:nvl(paid.getPaidUnits()))
+                .attributedNetRevenue(paid==null||paid.getAttributedNetRevenue()==null?BigDecimal.ZERO:paid.getAttributedNetRevenue())
                 .overallAcceptanceRate(overallAcceptanceRate)
                 .topPairing(topPairing)
                 .highestConvertingPairing(highestConverting)
