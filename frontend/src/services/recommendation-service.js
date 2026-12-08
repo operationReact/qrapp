@@ -85,3 +85,10 @@ export const fetchRecommendationPolicy = locationId =>
   apiClient.get("/api/admin/growth/recommendation-policy",{params:{locationId}}).then(r=>r.data);
 export const saveRecommendationPolicy = (locationId,mode) =>
   apiClient.put("/api/admin/growth/recommendation-policy",{mode},{params:{locationId}}).then(r=>r.data);
+
+export const fetchRecommendationBlocks = locationId =>
+  apiClient.get("/api/admin/growth/recommendation-blocks",{params:{locationId}}).then(r=>r.data);
+export const blockRecommendationPair = (locationId,sourceItemId,targetItemId) =>
+  apiClient.post("/api/admin/growth/recommendation-blocks",{sourceItemId,targetItemId},{params:{locationId}}).then(r=>r.data);
+export const unblockRecommendationPair = (locationId,sourceItemId,targetItemId) =>
+  apiClient.delete("/api/admin/growth/recommendation-blocks",{params:{locationId,sourceItemId,targetItemId}}).then(r=>r.data);
