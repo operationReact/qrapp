@@ -88,10 +88,10 @@
  .bb-diet-track {display:flex;align-items:center;width:34px;height:18px;border-radius:99px;background:#b6b8ba;box-shadow:inset 0 0 0 1px #ffffff35;padding:2px;transition:background .15s}
  .bb-diet-track > span {width:14px;height:14px;flex:none;border-radius:50%;background:white;box-shadow:0 1px 3px #0003;transition:transform .15s}
  .bb-diet-switch[aria-checked=true] .bb-diet-track {background:#16883f}
- .bb-diet-switch[data-mode=nonveg] .bb-diet-track {background:#c92346}
+
  .bb-diet-switch[aria-checked=true] .bb-diet-track > span {transform:translateX(16px)}
- .bb-diet-more {display:grid;place-items:center;min-width:44px;min-height:44px;color:inherit;background:transparent;border:0;cursor:pointer}
- .bb-diet-switch:focus-visible,.bb-diet-more:focus-visible {outline:2px solid currentColor;outline-offset:1px;border-radius:8px}
+
+ .bb-diet-switch:focus-visible {outline:2px solid currentColor;outline-offset:1px;border-radius:8px}
  .bb-unified-home .bb-unified-canvas.bb-canvas-searching .bb-store-diet-compact {color:#302b30}
 }
 @media(prefers-reduced-motion:reduce){.bb-diet-track,.bb-diet-track > span {transition:none}}
