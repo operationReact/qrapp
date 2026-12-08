@@ -21,7 +21,7 @@ export default function MobileMenu({ storefront = false } = {}) {
   return (
     <nav data-testid={storefront ? "storefront-bottom-nav" : "customer-bottom-nav"}
       aria-label="Customer navigation" aria-hidden={false}
-      className="fixed inset-x-0 bottom-0 z-40 mx-auto flex min-h-[60px] w-full max-w-md items-center gap-1 border-t border-border bg-card px-3 pb-[calc(0.3rem+var(--app-safe-bottom))] pt-1 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+      className="bb-customer-nav fixed inset-x-0 bottom-0 z-40 mx-auto flex min-h-[60px] w-full max-w-md items-center gap-1 border-t border-border bg-card px-3 pb-[calc(0.3rem+var(--app-safe-bottom))] pt-1 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
       <Link to="/" hash="" aria-label="Home" aria-current={homeActive?"page":undefined} className={cn(itemClass,homeActive?activeClass:inactiveClass)}>
         <HouseIcon weight={homeActive?"fill":"regular"} className="size-6"/>
         <span className="text-[11px] font-medium">Home</span>
