@@ -1,4 +1,6 @@
 import PropTypes from "prop-types";
+import CampaignMotionScene from "./CampaignMotionScene";
+import { resolveCampaignScene } from "./campaignScenes";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -45,6 +47,8 @@ export default function CampaignPresentation({
   const image = getCampaignImage(campaign, preview ? previewMode : "desktop") || fallbackImage;
   const mobileImage = campaign?.mobileImageUrl || campaign?.imageUrl || fallbackImage;
   const showCta = Boolean(campaign?.ctaLabel) && (preview || actionable);
+  const scene = placement==="HERO" ? resolveCampaignScene(campaign) : null;
+  if(scene) return <CampaignMotionScene campaign={{...campaign,animationPreset:style.animationPreset}} scene={scene} handlers={handlers} preview={preview} replayKey={replayKey}/>;
 
   return (
     <div
