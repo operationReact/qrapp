@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SCENES, resolveCampaignScene, selectLaunchCampaigns, createSceneAnimation, getMotionArtwork, getSceneTrack, getSceneMotion } from "./campaignScenes.js";
+import { SCENES, resolveCampaignScene, selectLaunchCampaigns, createSceneAnimation, getMotionArtwork, getSceneTrack, getSceneMotion, getBundledArtwork } from "./campaignScenes.js";
 import { runCampaignAction } from "./campaignActions.js";
 test("launch contains preorder, curated combos and party only; no duplicate or BYOC",()=>{
  const raw=[{id:1,type:"HERO",targetType:"COMBO",targetId:"byoc"},{id:2,type:"HERO",targetType:"COMBO",targetId:"combos"},{id:3,type:"HERO",targetType:"PARTY_ORDER"},{id:4,type:"HERO",targetType:"CATEGORY"},{id:5,type:"HERO",targetType:"PARTY_ORDER"}];
@@ -45,4 +47,19 @@ test("distinct finite storyboards settle into identical static layouts",()=>{
   }
  }
  assert.equal(new Set(signatures).size,3);
+});
+
+test("all three bundled premium artwork files preserve their original bytes",()=>{
+ const expected=[{"key":"preorder","size":51790,"hash":"9bb26a69391dea891bdf7cab6e9ee43b9eb67dd3395198ca7ca23e4f2403d817"},{"key":"combo","size":62028,"hash":"56fea4b63b3aac3ce16923b00a51cb625dc267962c93c1445afe9832fc6673ce"},{"key":"party","size":67226,"hash":"a4748169194d3bbea1bced05cf3e4cf27825b306c493b59188f36115f381d0d2"}];
+ for(const item of expected){
+   const art=getBundledArtwork(item.key);
+   assert.equal(art.desktop,art.mobile);
+   const bytes=readFileSync(new URL("../../../public"+art.desktop,import.meta.url));
+   assert.equal(bytes.length,item.size);
+   assert.equal(bytes.subarray(0,4).toString(),"RIFF");
+   assert.equal(bytes.subarray(8,12).toString(),"WEBP");
+   assert.equal(createHash("sha256").update(bytes).digest("hex"),item.hash);
+ }
+ assert.equal(getBundledArtwork("unknown"),null);
+ assert.equal(getBundledArtwork("constructor"),null);
 });

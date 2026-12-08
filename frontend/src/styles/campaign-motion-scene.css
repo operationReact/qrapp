@@ -68,3 +68,9 @@
 .bb-motion-custom-art img {display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;}
 
 .bb-motion-accents > canvas {display:block;width:100%;height:100%;pointer-events:none;}
+
+/* The dedicated transparent food composition occupies the independent right
+   stage. Keep clear of the left copy, header and carousel navigation. */
+.bb-campaign-motion .bb-motion-custom-art[data-artwork-source="bundled"] {inset:18% 4% 3% 3%;}
+.bb-campaign-motion .bb-motion-custom-art picture > img {position:static!important;width:100%!important;height:100%!important;object-fit:contain!important;object-position:center bottom!important;mask-image:none!important;transform:none!important;}
+@media(min-width:1024px){.bb-campaign-motion .bb-motion-custom-art[data-artwork-source="bundled"]{inset:11% 4% 1% 1%;}}
