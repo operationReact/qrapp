@@ -169,7 +169,7 @@ try {
        assert.equal(await veg.getAttribute("aria-checked"),"false");
        assert.equal(await diet.getByRole("button",{name:"More dietary options"}).count(),0,"No dropdown on mobile");
        assert.equal(await diet.getByRole("switch").count(),1);
-       await home.locator("section[id='Lunch%20Meals'] article").waitFor();
+       await home.locator("section[id='Lunch%20Meals'] article").filter({hasText:"Combo Meal"}).first().waitFor();
      }else{
        const diet=header.getByRole("group",{name:"Dietary preference"});
        assert.equal(await diet.getByRole("button").count(),3);
