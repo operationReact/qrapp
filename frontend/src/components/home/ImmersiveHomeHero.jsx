@@ -196,8 +196,8 @@ export default function ImmersiveHomeHero({
           if (!v) setPartyCreated(false);
         }}
       >
-        <DrawerContent className="px-4 md:max-w-md md:mx-auto">
-          <DrawerHeader>
+        <DrawerContent className="max-h-[90dvh] min-h-0 px-3 md:max-w-lg md:mx-auto">
+          <DrawerHeader className="shrink-0 gap-1 px-2 py-2">
             <DrawerTitle className="text-center text-lg font-semibold">
               Create Party Order
             </DrawerTitle>
@@ -208,7 +208,7 @@ export default function ImmersiveHomeHero({
             </DrawerDescription>
           </DrawerHeader>
           <div
-            className="no-scrollbar flex-1 overflow-y-auto px-1 py-4"
+            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 py-2 scroll-pb-4"
             style={{ WebkitOverflowScrolling: "touch" }}
           >
             <NewPartyOrder
@@ -220,7 +220,7 @@ export default function ImmersiveHomeHero({
             />
           </div>
           {!partyCreated && (
-            <DrawerFooter className="px-2">
+            <DrawerFooter className="shrink-0 gap-1 border-t px-2 py-2">
               <Button type="submit" form={FORM_ID} size="lg" className="w-full" disabled={partyPending}>
                 {partyPending ? "Submitting…" : "Request Estimate"}
               </Button>
