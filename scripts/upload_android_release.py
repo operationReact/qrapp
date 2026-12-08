@@ -90,6 +90,25 @@ def fetch_assetlinks(origin):
         require(response.headers.get_content_type() == "application/json", "Invalid Digital Asset Links MIME: " + origin)
         return json.loads(response.read(262144))
 
+def canonical_assetlinks(statements):
+    """Digital Asset Links arrays contain unordered statements, relations and certs.
+    Preserve every field; only normalize ordering of those three known arrays.
+    """
+    require(isinstance(statements, list), "Invalid Digital Asset Links JSON.")
+    normalized = []
+    for statement in statements:
+        require(isinstance(statement, dict), "Invalid Digital Asset Links statement.")
+        record = dict(statement)
+        if isinstance(record.get("relation"), list):
+            record["relation"] = sorted(record["relation"])
+        if isinstance(record.get("target"), dict):
+            target = dict(record["target"])
+            if isinstance(target.get("sha256_cert_fingerprints"), list):
+                target["sha256_cert_fingerprints"] = sorted(target["sha256_cert_fingerprints"])
+            record["target"] = target
+        normalized.append(json.dumps(record, sort_keys=True, separators=(",", ":")))
+    return sorted(normalized)
+
 def verify_twa_trust(session, version_code):
     keys = play_signing_fingerprints(session, version_code)
     for origin in ORIGINS:

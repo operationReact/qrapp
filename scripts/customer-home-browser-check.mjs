@@ -39,16 +39,16 @@ try {
    await home.waitFor();
    const single=home.locator("section[id='Biscuits'] .customer-menu-rail article");
    await single.waitFor();
-   assert.equal(await single.locator(".bb-live-fallback").getAttribute("data-food-kind"),"bakery","Missing biscuit photo must use a distinct illustration");
+   assert.equal(await single.locator(".bb-live-fallback").getAttribute("data-food-kind"),"bakery","Missing photo retains its semantic family without inventing a product image");
    assert.equal(await home.locator(".bb-live-intro").count(),1,"Time-aware discovery is visible");
    assert.match(await home.getAttribute("data-meal-period"),/^(breakfast|lunch|snacks|evening)$/);
    const singleReference=await single.boundingBox();
    const reference=await home.locator("section[id='Packaged%20Drinks'] article").first().boundingBox();
    assert(singleReference && singleReference.width>=Math.min(280,width-26) && singleReference.height===84,"Single item must occupy a compact horizontal row");
-   assert(reference && reference.width>=90 && reference.width<=165 && reference.height>=126 && reference.height<=155,"Multi-item cards retain standard dimensions");
-   assert.equal(await single.locator(".bb-live-fallback").getAttribute("data-artwork"),"cookies");
+   assert(reference && reference.width>=125 && reference.width<=169 && reference.height>=173 && reference.height<=187,"Multi-item cards retain standard dimensions");
+   assert.equal(await single.locator(".bb-live-fallback").getAttribute("data-artwork"),"unavailable");
    assert.equal(await single.getByText("Illustration",{exact:true}).count(),0);
-   assert(await single.locator(".bb-premium-art-image").evaluate(el=>getComputedStyle(el).backgroundImage.startsWith('url("data:image/svg+xml')));
+   await single.getByText("Photo unavailable",{exact:true}).waitFor();
    assert.equal(await home.locator("section[id='Biscuits']").getByRole("link",{name:"See all"}).count(),0);
    for (const {name:category} of categories) {
     const rail=home.locator("section[id='"+encodeURIComponent(category)+"'] .customer-menu-rail");
@@ -80,7 +80,7 @@ try {
       const expected=geometry.cards.length===1?singleReference:reference;
       assert(Math.abs(card.w-expected.width)<1&&Math.abs(card.h-expected.height)<1,category+" correct layout dimensions: "+JSON.stringify(card));
       assert(Math.abs(card.w-first.w)<1&&Math.abs(card.h-first.h)<1,category+" uniform dimensions");
-      assert(card.mh<=91&&card.mw<=card.w&&card.inside&&card.inlinePrice,category+" thumbnail and inline price/Add must fit: "+JSON.stringify(card));
+      assert(card.mh<=116&&card.mw<=card.w&&card.inside&&card.inlinePrice,category+" thumbnail and inline price/Add must fit: "+JSON.stringify(card));
       if(card.photo)assert(card.photo.w<=card.mw+1&&card.photo.h<=card.mh+1,category+" photo contained");
     }
     await rail.evaluate(el=>el.scrollLeft=el.scrollWidth);
@@ -95,7 +95,8 @@ try {
    const hero=home.locator(".customer-home-hero:visible");
    assert.equal(await hero.getByRole("searchbox").count(),0,"Search must not overlap campaign art");
    const headerRect=await header.boundingBox(), heroRect=await hero.boundingBox();
-   assert(headerRect&&heroRect&&headerRect.y+headerRect.height<=heroRect.y+1,"Header must be separate from the campaign");
+   if(width<1024)assert(Math.abs(headerRect.y+headerRect.height-heroRect.y)<=2,"Header and hero form a continuous mobile canvas");
+   assert(headerRect&&heroRect&&headerRect.y+headerRect.height<=heroRect.y+1,"Header controls must remain above the campaign action");
    // Reproduce every real screenshot campaign. Range geometry catches clipped
    // glyphs and line boxes that bounding-box-only checks previously missed.
    for(const n of [1,2,3]){
@@ -131,7 +132,7 @@ try {
    await cta.waitFor();
    const geometry=await Promise.all([hero.boundingBox(),cta.boundingBox(),search.boundingBox()]);
    assert(geometry.every(Boolean),"Hero controls must be visible");
-   assert(geometry[0].height<=(width<768?174:250) && geometry[1].y>=geometry[2].y+geometry[2].height && geometry[1].y+geometry[1].height<=geometry[0].y+geometry[0].height,"Hero action must not overlap search or overflow");
+   assert(geometry[0].height<=(width<768?246:250) && geometry[1].y>=geometry[2].y+geometry[2].height && geometry[1].y+geometry[1].height<=geometry[0].y+geometry[0].height,"Hero action must not overlap search or overflow");
    {
      const diet=header.getByRole("group",{name:"Dietary preference"});
      assert.equal(await diet.getByRole("button").count(),3);
@@ -147,6 +148,8 @@ try {
      await single.waitFor();
    }
    await search.fill("Oreo");
+   await home.getByRole("heading",{name:"Search results",exact:true}).waitFor();
+   assert.equal(await home.locator(".bb-store-hero").isVisible(),false,"Search results must not be buried below promotions");
    await home.locator("section[id='Biscuits'] .customer-menu-card").waitFor();
    await home.locator("section[id='Lunch%20Meals']").waitFor({state:"detached"});
    await search.fill("");
@@ -188,14 +191,14 @@ try {
    });
    if(width<768){
      // Approved inline selector adds a dedicated 44px touch-target row and 6px gap.
-     assert(fidelity.header.h<=175,"Mobile header including dietary row must remain <=175px");
+     assert(fidelity.header.h<=195,"Mobile header must remain compact with 44px touch targets");
      const controls=await header.locator(".bb-store-diet button").evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right};}));
      const searchRect=await search.boundingBox();
      assert(controls.length===3 && controls.every(r=>r.h>=44 && r.w>=44 && r.y>=searchRect.y+searchRect.height && r.x>=0 && r.right<=width),"Dietary controls must fit below search with accessible touch targets");
      assert(controls.every(r=>Math.abs(r.y-controls[0].y)<1),"Dietary controls must occupy one row");
-     assert(fidelity.hero.h/fidelity.hero.w<=(width===320?0.56:width<390?0.48:0.45),"Reference mobile hero aspect ratio");
+     assert(fidelity.hero.h/fidelity.hero.w<=0.59,"Immersive campaign remains a landscape panel");
      assert(fidelity.featured.y<fidelity.retail.y&&fidelity.retail.y<fidelity.community.y&&fidelity.community.y<fidelity.catalog.y,"Reference mobile section order");
-     assert(fidelity.community.bottom<=844+60,"Community board should be discoverable near first viewport: "+JSON.stringify(fidelity));
+     assert(fidelity.community.bottom<=844+220,"Community board should remain within a short scroll: "+JSON.stringify(fidelity));
    }
    if(width>=1024){
      assert(fidelity.hero.x<fidelity.community.x&&Math.abs(fidelity.hero.y-fidelity.community.y)<3,"Reference desktop top aligned hero/community");
@@ -211,7 +214,20 @@ try {
    assert.equal(await page.locator(".bb-live-flight").count(),0,"Reduced-motion must disable cart flight");
    const added=await single.boundingBox();
    assert(added&&Math.abs(added.width-singleReference.width)<1&&Math.abs(added.height-singleReference.height)<1,"Quantity control must not resize product card");
-   assert.equal(await page.getByTestId("sticky-cart-bar").count(),0,"Storefront must not render duplicate cart summary");
+   assert.equal(await page.getByTestId("sticky-cart-bar").count(),width<1024?1:0,"One mobile cart summary, none on desktop");
+   if(width<1024){
+     const nav=page.getByTestId("storefront-bottom-nav");
+     assert.equal(await nav.locator("a,button").count(),3,"Exactly three primary tabs");
+     await nav.getByRole("link",{name:"Home",exact:true}).waitFor();
+     await nav.getByRole("link",{name:"Account",exact:true}).waitFor();
+     assert.equal(await nav.getByRole("link",{name:"Explore",exact:true}).count(),0);
+     assert.equal(await header.getByRole("button",{name:"Open cart",exact:true}).count(),0);
+     assert.equal(await header.getByRole("link",{name:"Sign in",exact:true}).count(),0);
+     const bar=page.getByTestId("sticky-cart-bar");
+     await bar.getByRole("button",{name:"View cart",exact:true}).waitFor();
+     const [b,n]=await Promise.all([bar.boundingBox(),nav.boundingBox()]);
+     assert(b&&n&&b.y+b.height<=n.y+1,"Cart summary must not overlap navigation");
+   }
    const cartButton=width<1024?page.getByTestId("storefront-bottom-nav").getByRole("button",{name:/Cart, 1 items/}):header.getByRole("button",{name:"Open cart",exact:true});
    await cartButton.waitFor();
    const toast=page.getByTestId("cart-added-toast");
@@ -301,13 +317,19 @@ try {
    await shop.getByText("1 item",{exact:true}).waitFor();
    const row=await cards.first().boundingBox();
    assert(row.height<=115 && row.width>row.height*2,"Single retail result must be compact and horizontal");
-   if(width<1024)await shop.getByTestId("storefront-bottom-nav").getByRole("link",{name:"Orders",exact:true}).waitFor();
+   if(width<1024){const nav=shop.getByTestId("storefront-bottom-nav");await nav.getByRole("link",{name:"Account",exact:true}).waitFor();assert.equal(await nav.locator("a,button").count(),3);}
    await page.screenshot({path:out+"/"+width+"-retail-drinks.png",animations:"disabled"});
    await shop.getByRole("searchbox",{name:"Search snacks and drinks"}).fill("not in catalogue");
    await shop.getByText("No products match your selection.",{exact:true}).waitFor();
    await shop.getByRole("button",{name:"View all products",exact:true}).click();
    await cards.nth(1).waitFor();
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Retail page must not overflow");
+   if(width===390){
+     await page.goto(origin+"/search");
+     await page.waitForURL(url=>url.pathname==="/");
+     await page.getByRole("searchbox",{name:"Search menu"}).waitFor();
+     assert.equal(await page.getByTestId("storefront-bottom-nav").locator("a,button").count(),3);
+   }
    console.log("Verified retail image recovery, card geometry, cart control and category filtering at "+width+"px");
    console.log("Verified uniform menu card dimensions across every category at "+width+"px");
   } finally {await context.close();}

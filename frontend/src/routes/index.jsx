@@ -19,7 +19,9 @@ import SocialLocationDialog from "@/components/home/SocialLocationDialog";
 import React from "react";
 import "@/styles/customer-storefront.css";
 import "@/styles/storefront-experience.css";
+import "@/styles/premium-home.css";
 import { mealPeriod, prioritizeForPeriod } from "@/lib/storefrontExperience";
+import { baseURL } from "@/services";
 import { BowlFoodIcon, CaretRightIcon } from "@phosphor-icons/react";
 import {
   Empty,
@@ -151,12 +153,18 @@ function MenuPage() {
   }, [categoriesData]);
 
   const menuItems = menu || [];
+  // Category artwork uses approved category photos first, otherwise a real
+  // photo from a visible product in this category and location.
 
   const categoriesWithItems = useMemo(() => {
     const populated = new Set(
       (menu || []).map((item) => (item.category?.name || "").trim().toLowerCase()).filter(Boolean),
     );
-    return categories.filter((category) => populated.has(category.name.trim().toLowerCase()));
+    return categories.filter((category) => populated.has(category.name.trim().toLowerCase())).map(category=>{
+      if(category.imageUrl)return category;
+      const photo=(menu||[]).find(item=>item.category?.name?.trim().toLowerCase()===category.name.trim().toLowerCase() && item.imageUrl && ![false,"false",0,"0"].includes(item.available) && item.stockStatus!=="OUT_OF_STOCK")?.imageUrl;
+      return photo?{...category,imageUrl:photo.startsWith("http")?photo:`${baseURL}${photo}`} : category;
+    });
   }, [categories, menu]);
 
   if (!activeLocationId) {
@@ -208,7 +216,8 @@ function MenuPage() {
     ![false, "false", 0, "0"].includes(item.available) &&
     item.stockStatus !== "OUT_OF_STOCK" && item.tag?.name !== "PreOrderOnly");
   const isSnack = item => /snack|sandwich|beverage|drink|juice|coffee|tea|biscuit|bakery|cake/i.test(getCategoryName(item));
-  const discoveryPool = prioritizeForPeriod([...availableForDiscovery.filter(item=>!isSnack(item)), ...availableForDiscovery.filter(isSnack)],period);
+  const isBestseller = item => item.tag?.name?.toLowerCase() === "bestseller";
+  const discoveryPool = prioritizeForPeriod([...availableForDiscovery].sort((a,b)=>Number(Boolean(b.imageUrl))-Number(Boolean(a.imageUrl)) || Number(isBestseller(b))-Number(isBestseller(a)) || Number(isSnack(a))-Number(isSnack(b))),period);
   const snackItems = availableForDiscovery.filter(isSnack).slice(0,3);
   const featuredItems = [];
   const featuredIds = new Set();
@@ -230,7 +239,7 @@ function MenuPage() {
   }
 
   return (
-    <div ref={homeRef} className="page-shell customer-home-compact bb-storefront" data-meal-period={period.key}>
+    <div ref={homeRef} className="page-shell customer-home-compact bb-storefront bb-premium-home" data-meal-period={period.key}>
       <CustomerStorefrontHeader search={searchQuery} onSearch={setSearchQuery} vegFilter={vegFilter} onVegFilterChange={handleSegmentedFilterChange} categories={categoriesWithItems} activeCategory={category}/>
       <MobileMenu storefront />
       <SocialLocationDialog onSelect={handleLocationSelect}/>
@@ -254,7 +263,7 @@ function MenuPage() {
         </div>
       )}
 
-      <div className="bb-store-layout">
+      <div className={`bb-store-layout${searchQuery.trim()?" bb-store-search-active":""}`}>
         <div className="bb-store-hero">
           <ImmersiveHomeHero locationId={activeLocationId} showOverlayControls={false} />
         </div>

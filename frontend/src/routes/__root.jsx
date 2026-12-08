@@ -23,7 +23,8 @@ import { restoredWorkspaceRedirect } from "@/lib/roles";
 function SafeAreaWrapper({ children }) {
   const { cart } = useCart();
   const { pathname } = useLocation();
-  const needsCartClearance = cart?.length > 0 && pathname === "/search";
+  const { activeLocationId } = useActiveLocation();
+  const needsCartClearance = cart?.length > 0 && pathname === "/" && !!activeLocationId;
   const style =
     needsCartClearance
       ? { paddingBottom: "calc(86px + env(safe-area-inset-bottom))" }

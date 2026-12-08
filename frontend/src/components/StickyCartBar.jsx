@@ -4,7 +4,8 @@ import { Button } from "./ui/button";
 import { Cart } from "@boxicons/react";
 import { useAuth } from "@/context/AuthContext";
 import { useByocDiscount } from "@/hooks/useByocDiscount";
-import { useScrollVisibility } from "@/hooks/useScrollVisibility";
+import { useLocation as useActiveLocation } from "@/context/LocationContext";
+import { useIsMobile } from "@/hooks/use-mobile";
 import ComboProgressBanner from "@/components/ComboProgressBanner";
 import { cn } from "@/lib/utils";
 
@@ -21,14 +22,16 @@ function pluralOf(count) {
   return `${count} ${words[rule]}`;
 }
 
-const stickyCartBarVisibleRoutes = ["/search"];
+const stickyCartBarVisibleRoutes = ["/"];
 
 export default function StickyCartBar() {
   const { cart, getTotal, closeDrawer } = useCart();
   const navigate = useNavigate();
   const location = useLocation();
   const { isAdmin } = useAuth();
-  const visible = useScrollVisibility();
+  const { activeLocationId } = useActiveLocation();
+  const isMobile = useIsMobile();
+  const visible = true;
 
   const totalItems = cart.reduce((s, i) => s + (i.quantity || 0), 0);
   const totalPrice = getTotal();
@@ -40,7 +43,7 @@ export default function StickyCartBar() {
   if (location && !stickyCartBarVisibleRoutes.includes(location.pathname))
     return null;
 
-  if (isAdmin) return null;
+  if (isAdmin || !activeLocationId || !isMobile) return null;
 
   const handleViewCart = () => {
     closeDrawer();
@@ -52,6 +55,7 @@ export default function StickyCartBar() {
   return (
     <div
       data-testid="sticky-cart-bar"
+      data-home-cart-summary="true"
       aria-hidden={!visible}
       inert={!visible}
       style={visible ? undefined : { transform: "translateY(calc(100% + var(--app-mobile-menu-height) + env(safe-area-inset-bottom) + 1rem))" }}

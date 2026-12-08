@@ -1,0 +1,105 @@
+/* Mobile-first visual system. No changes to menu, prices, campaign actions or checkout. */
+.bb-premium-home {
+  --store-red:#df1741;
+  --store-ink:#211b20;
+  --store-muted:#69626a;
+  --home-theme:#8d1731;
+  --home-theme-deep:#55132a;
+  --store-card-width:clamp(126px,calc((100vw - 48px)/2.35),168px);
+  --store-card-height:174px;
+  --store-photo-height:104px;
+  background:#fff;
+}
+.bb-premium-home:has(.bb-store-hero [data-campaign-active="true"][data-style-preset="FESTIVE_GLOW"]),
+.bb-premium-home:has(.bb-store-hero [data-campaign-active="true"][data-style-preset="HOT_DEAL"]) {--home-theme:#b13924;--home-theme-deep:#7c1922}
+.bb-premium-home:has(.bb-store-hero [data-campaign-active="true"][data-style-preset="GRAND_CELEBRATION"]),
+.bb-premium-home:has(.bb-store-hero [data-campaign-active="true"][data-target-type="PARTY_ORDER"]) {--home-theme:#643881;--home-theme-deep:#3d205c}
+.bb-premium-home:has(.bb-store-hero [data-campaign-active="true"][data-style-preset="FRESH_DELICIOUS"]) {--home-theme:#246347;--home-theme-deep:#194735}
+.bb-premium-home:has(.bb-store-hero [data-campaign-active="true"][data-style-preset="ROYAL_FEAST"]) {--home-theme:#87502e;--home-theme-deep:#502d24}
+.bb-premium-home .bb-store-layout {gap:14px;padding-top:12px;}
+.bb-premium-home .bb-store-header {border:0}
+.bb-premium-home .bb-store-search {height:44px;border-radius:14px;padding:0 12px;box-shadow:0 1px 4px #17121d0b}
+.bb-premium-home .bb-store-search input {font-size:14px}
+.bb-premium-home .bb-store-search svg {color:var(--store-red)}
+.bb-premium-home .bb-store-diet {gap:4px}
+.bb-premium-home .bb-store-diet button {border-radius:999px;min-height:44px;padding:3px 6px;font-size:12px;font-weight:650}
+.bb-premium-home .bb-store-section-heading h2,.bb-premium-home .bb-menu-heading {font-size:20px;line-height:1.23;letter-spacing:-.035em}
+.bb-premium-home .bb-store-view-all {font-size:12px;font-weight:700}
+.bb-premium-home .bb-store-featured .bb-live-intro-copy h2 {font-size:20px;line-height:1.2}
+.bb-premium-home .customer-menu-card {border-color:#eee9e8;border-radius:16px;box-shadow:0 3px 10px #281e2010}
+.bb-premium-home .customer-menu-card > button {background:#f5f2ef}
+.bb-premium-home .customer-menu-card-body {grid-template-rows:28px minmax(0,1fr);padding:5px 7px;gap:2px}
+.bb-premium-home .customer-menu-card h3 {font-size:12px;line-height:14px;max-height:28px;font-weight:700}
+.bb-premium-home .customer-menu-card-body > div:last-child {grid-template-rows:30px;gap:3px}
+.bb-premium-home .customer-menu-card-body > div:last-child > span:first-child {font-size:13px;font-weight:750}
+.bb-premium-home .customer-menu-card-body > div:last-child > :last-child {height:30px;max-height:30px}
+.bb-premium-home .customer-menu-card-body > div:last-child > button {background:#fff5f6;border-color:#f1ccd3;font-size:12px;min-width:50px;border-radius:10px}
+.bb-premium-home .customer-menu-card-body > div:last-child > div {width:58px;min-width:58px;max-width:58px}
+.bb-premium-home .bb-live-fallback.bb-premium-art {background:linear-gradient(145deg,#f9f6f2,#efe9e4)!important}
+.bb-premium-home .bb-premium-art-neutral {color:#817571;text-transform:none;font-size:9px;letter-spacing:0;gap:5px}
+.bb-premium-home .bb-store-categories .category-strip__item {width:66px;min-width:66px}
+.bb-premium-home .bb-store-categories .category-tile {width:60px;height:60px;background:#f7f3ef;border-radius:18px;border:0;box-shadow:none}
+.bb-premium-home .bb-store-categories .category-tile__img {border-radius:18px;object-fit:cover}
+.bb-premium-home .bb-store-categories .category-tile__icon {width:35px;height:35px}
+.bb-premium-home .bb-store-categories .category-strip__item > span:last-child {font-size:11px;line-height:13px;font-weight:650;height:28px}
+.bb-premium-home .bb-store-categories .category-tile.is-active {background:#fff2f3;box-shadow:inset 0 0 0 1.5px var(--store-red)}
+.bb-premium-home .bb-store-categories .category-strip__item[aria-current="true"] {border-bottom:2px solid var(--store-red);padding-bottom:3px}
+.bb-premium-home .bb-store-community > section,.bb-premium-home .bb-retail-section {background:#faf7f4;border:1px solid #f1eae6;border-radius:18px}
+.bb-premium-home .bb-retail-symbol {background:#f8e2e6;color:var(--store-red)}
+.bb-premium-home .bb-retail-tile {background:#fff;border:1px solid #eee9e4}
+.bb-premium-home .bb-retail-title h2,.bb-premium-home #hall-of-happiness-heading {font-size:17px}
+.bb-premium-home .bb-store-menu {scroll-margin-top:16px}
+.bb-premium-home .bb-store-layout.bb-store-search-active {padding-top:14px}
+@media(max-width:1023px) {
+  .bb-premium-home .bb-store-header {background:linear-gradient(155deg,var(--home-theme-deep),var(--home-theme));color:white}
+  .bb-premium-home .bb-store-header-grid {padding:10px 14px 8px;gap:4px 8px}
+  .bb-premium-home .bb-store-brand {color:white}
+  .bb-premium-home .bb-store-brand img {background:white;border-radius:10px;padding:3px;width:34px;height:34px}
+  .bb-premium-home .bb-store-brand strong {font-size:17px}
+  .bb-premium-home .bb-store-brand small {color:#fff;opacity:.8}
+  .bb-premium-home .bb-store-location button {min-height:31px;color:#fff}
+  .bb-premium-home .bb-store-location button > span > span {color:white}
+  .bb-premium-home .bb-store-location button > svg {color:white}
+  .bb-premium-home .bb-store-wallet {color:white;background:#ffffff20;border-radius:999px;padding:0 10px;min-height:34px}
+  .bb-premium-home .bb-store-diet {background:#ffffff18;border-radius:999px;padding:2px}
+  .bb-premium-home .bb-store-diet button {background:transparent;color:#fff;border:1px solid transparent}
+  .bb-premium-home .bb-store-diet button[aria-pressed=true] {background:white;color:var(--home-theme-deep);border-color:white}
+  .bb-premium-home .bb-store-diet-symbol {background:white;border-color:#16803a}
+  .bb-premium-home .bb-store-diet-symbol[data-diet=nonveg] {border-color:#b52232}
+  .bb-premium-home .bb-store-diet-symbol[data-diet=all] {background:transparent;border-color:transparent;color:#fff}
+  .bb-premium-home .bb-store-diet button[aria-pressed=true] .bb-store-diet-symbol[data-diet=all] {color:var(--home-theme-deep)}
+  .bb-premium-home .bb-store-diet button:focus-visible {outline-color:white}
+  .bb-premium-home .bb-store-layout {padding:0 14px 20px}
+  .bb-premium-home .bb-store-hero {margin:0 -14px;background:var(--home-theme);padding:0 0 1px}
+  .bb-premium-home .bb-store-hero .customer-home-hero {height:clamp(176px,47vw,245px);border-radius:0 0 22px 22px}
+  .bb-premium-home .bb-store-hero .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-content {width:68%;padding:12px 16px;gap:4px}
+  .bb-premium-home .bb-store-hero .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-title {font-size:clamp(20px,5.6vw,30px);line-height:1.12}
+  .bb-premium-home .bb-store-hero .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-subtitle {font-size:12px;line-height:1.2}
+  .bb-premium-home .bb-store-hero .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-cta {min-height:30px;height:30px;font-size:11px}
+  .bb-premium-home .bb-store-layout.bb-store-search-active {padding-top:14px}
+  .bb-premium-home .bb-store-categories {padding-top:1px}
+}
+@media(max-width:359px) {
+  .bb-premium-home .bb-store-hero .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-content {width:72%;padding:8px 12px;gap:3px}
+  .bb-premium-home .bb-store-hero .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-subtitle {font-size:11px}
+}
+@media(min-width:768px) {
+ .bb-premium-home {--store-card-width:156px;--store-card-height:182px;--store-photo-height:112px}
+ .bb-premium-home .bb-store-categories .category-strip__item {width:82px;min-width:82px}
+ .bb-premium-home .bb-store-categories .category-tile {width:72px;height:68px}
+}
+@media(min-width:1024px) {
+ .bb-premium-home {--store-card-width:clamp(136px,11vw,168px);--store-card-height:186px;--store-photo-height:116px}
+ .bb-premium-home .bb-store-layout {gap:16px}
+ .bb-premium-home .bb-store-categories .category-strip__item {width:90px;min-width:90px}
+ .bb-premium-home .bb-store-categories .category-tile {width:80px;height:72px}
+}
+@media(prefers-reduced-motion:no-preference) {
+ .bb-premium-home .bb-store-header {transition:background-color .3s ease}
+}
+
+/* Keep the community board discoverable without shrinking readable product cards. */
+@media(max-width:767px) {
+ .bb-premium-home .bb-store-layout {gap:10px;}
+ .bb-premium-home .bb-store-community .bb-community-card .bb-community-photo {aspect-ratio:16/9;}
+}

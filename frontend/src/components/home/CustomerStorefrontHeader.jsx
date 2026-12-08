@@ -22,7 +22,7 @@ export default function CustomerStorefrontHeader({ search, onSearch, vegFilter, 
         <div className="bb-store-tools">
           <label className="bb-store-search">
             <MagnifyingGlassIcon size={19} aria-hidden="true"/>
-            <input aria-label="Search menu" placeholder="Search for meals, snacks..." value={search} onChange={e=>onSearch(e.target.value)} type="search" />
+            <input aria-label="Search menu" placeholder="What are you craving?" value={search} onChange={e=>onSearch(e.target.value)} type="search" />
             {search && <button type="button" aria-label="Clear search" onClick={()=>onSearch("")}><XIcon size={16}/></button>}
           </label>
           <div className="bb-store-diet" role="group" aria-label="Dietary preference">
