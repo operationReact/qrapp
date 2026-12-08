@@ -12,15 +12,20 @@
  .bb-unified-canvas .bb-hero-promotion-space {height:clamp(156px,41vw,184px);pointer-events:none}
  .bb-unified-home .bb-unified-canvas .bb-store-header {background:transparent;border:0;color:white}
  .bb-unified-home .bb-unified-canvas .bb-store-header-grid {padding:7px 14px 3px;gap:2px 8px}
- .bb-unified-home .bb-unified-canvas .bb-store-brand {color:white}
- .bb-unified-home .bb-unified-canvas .bb-store-brand strong {font-size:16px}
- .bb-unified-home .bb-unified-canvas .bb-store-brand small {font-size:10px}
- .bb-unified-home .bb-unified-canvas .bb-store-brand img {background:white;border-radius:9px;padding:3px;width:32px;height:32px}
- .bb-unified-home .bb-unified-canvas .bb-store-brand small {color:#fff;opacity:.92}
- .bb-unified-home .bb-unified-canvas .bb-store-location button {color:white;background:transparent;min-height:28px}
+ /* Inside the selected mobile food court, location is the primary identity.
+    The app icon, sign-in, landing and desktop branding stay unchanged. */
+ .bb-unified-home .bb-unified-canvas .bb-store-brand {display:none}
+ .bb-unified-home .bb-unified-canvas .bb-store-location {grid-row:1;grid-column:1;min-width:0}
+ .bb-unified-home .bb-unified-canvas .bb-store-account {grid-row:1;grid-column:2;align-self:center}
+ .bb-unified-home .bb-unified-canvas .bb-store-tools {grid-row:2;grid-column:1/-1}
+ .bb-unified-home .bb-unified-canvas .bb-store-location button {color:white;background:transparent;min-height:44px;width:100%;max-width:100%;justify-content:flex-start;text-align:left}
+ .bb-unified-home .bb-unified-canvas .bb-store-location button > span {display:grid;gap:2px;min-width:0;text-align:left}
+ .bb-unified-home .bb-unified-canvas .bb-store-location button > span > span:first-child {font-size:10px;font-weight:500;opacity:.92}
+ .bb-unified-home .bb-unified-canvas .bb-store-location button > span > span:last-child {font-size:15px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .bb-unified-home .bb-unified-canvas .bb-store-location button > svg {flex-shrink:0}
  .bb-unified-home .bb-unified-canvas .bb-store-location button > span > span {color:white}
  .bb-unified-home .bb-unified-canvas .bb-store-location button > svg {color:white}
- .bb-unified-home .bb-unified-canvas .bb-store-wallet {color:white;background:#ffffff1f;border:1px solid #ffffff65;min-height:36px;padding-inline:10px}
+ .bb-unified-home .bb-unified-canvas .bb-store-wallet {color:white;background:#ffffff1f;border:1px solid #ffffff65;min-height:44px;padding-inline:10px}
  .bb-unified-home .bb-unified-canvas .bb-store-search {border:1px solid #ffffffc0;box-shadow:none;background:#fff;color:#343039;height:44px;border-radius:16px}
  .bb-unified-home .bb-unified-canvas .bb-store-diet {background:#ffffff16;border:1px solid #ffffff55;border-radius:999px;gap:1px;padding:1px}
  .bb-unified-home .bb-unified-canvas .bb-store-diet button {color:#fff;background:transparent;border:0;border-radius:999px;min-height:44px}
