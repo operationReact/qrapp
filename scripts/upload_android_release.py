@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import sys
 from contextlib import contextmanager
@@ -11,6 +12,8 @@ PACKAGE = "in.broandbro.app"
 ROOT = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" + PACKAGE + "/edits"
 UPLOAD = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/" + PACKAGE + "/edits"
 LIMIT = 2100000000
+ORIGINS = ("https://broandbro.in", "https://www.broandbro.in")
+GENERATED = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/" + PACKAGE + "/generatedApks/"
 
 def require(condition, message):
     if not condition:
@@ -63,10 +66,50 @@ def next_code(proposed, maximum):
     require(0 < result <= LIMIT, "Version code exceeds Google Play limit.")
     return result
 
+def fingerprint(value):
+    result = str(value or "").replace(":", "").upper()
+    require(re.fullmatch(r"[0-9A-F]{64}", result) is not None, "Invalid SHA-256 app signing fingerprint.")
+    return result
+
+def play_signing_fingerprints(session, version_code):
+    data = call(session, "GET", GENERATED + str(int(version_code)))
+    keys = {fingerprint(item.get("certificateSha256Hash")) for item in data.get("generatedApks", [])}
+    require(keys, "Play signing certificates unavailable for active production bundle; inspect Play Console.")
+    return keys
+
+def fetch_assetlinks(origin):
+    import urllib.request
+    # Redirected statements are not valid Digital Asset Links.
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            raise RuntimeError("Digital Asset Links must return HTTP 200 without redirects: " + origin)
+    url = origin + "/.well-known/assetlinks.json"
+    opener = urllib.request.build_opener(NoRedirect())
+    with opener.open(urllib.request.Request(url, headers={"Cache-Control": "no-cache"}), timeout=30) as response:
+        require(response.status == 200 and response.geturl() == url, "Invalid Digital Asset Links response: " + origin)
+        require(response.headers.get_content_type() == "application/json", "Invalid Digital Asset Links MIME: " + origin)
+        return json.loads(response.read(262144))
+
+def verify_twa_trust(session, version_code):
+    keys = play_signing_fingerprints(session, version_code)
+    for origin in ORIGINS:
+        statements = fetch_assetlinks(origin)
+        require(isinstance(statements, list), "Invalid Digital Asset Links JSON: " + origin)
+        declared = set()
+        for record in statements:
+            target = record.get("target", {})
+            if ("delegate_permission/common.handle_all_urls" in record.get("relation", [])
+                    and target.get("namespace") == "android_app" and target.get("package_name") == PACKAGE):
+                declared.update(fingerprint(value) for value in target.get("sha256_cert_fingerprints", []))
+        missing = keys - declared
+        require(not missing, "Missing Play app-signing SHA-256 fingerprint(s) at " + origin + ": " + ", ".join(sorted(missing)))
+        print("Verified Play signing certificate association: " + origin)
+
 def preflight(session, proposed):
     with edit(session) as current:
         maximum, releases = inventory(session, current["url"])
         production_ready(releases)
+        verify_twa_trust(session, releases[0]["versionCodes"][0])
         return next_code(proposed, maximum)
 
 def verify_live(index_sha):
@@ -86,6 +129,7 @@ def publish(session, code, bundle, source, index_sha):
         maximum, releases = inventory(session, url)
         production_ready(releases)
         require(code > maximum, "Version code is stale or already used; start a fresh release.")
+        verify_twa_trust(session, releases[0]["versionCodes"][0])
         verify_live(index_sha)
         with bundle.open("rb") as body:
             uploaded = call(session, "POST", UPLOAD + "/" + current["id"] + "/bundles",
@@ -101,6 +145,7 @@ def publish(session, code, bundle, source, index_sha):
                     for item in result.get("releases", [])), "Play did not confirm production track update.")
         call(session, "POST", url + ":validate")
         verify_live(index_sha)
+        verify_twa_trust(session, releases[0]["versionCodes"][0])
         call(session, "POST", url + ":commit",
              params={"changesNotSentForReview": "false", "changesInReviewBehavior": "ERROR_IF_IN_REVIEW"})
         current["committed"] = True
