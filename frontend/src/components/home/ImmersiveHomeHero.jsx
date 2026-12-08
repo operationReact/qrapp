@@ -42,6 +42,14 @@ const FORM_ID = "home-hero-party-order-form";
 const FALLBACK_IMAGE =
   "https://images.unsplash.com/photo-1601050690597-df0568f70950?q=80&w=1200&auto=format&fit=crop";
 
+const reducedMotionQuery="(prefers-reduced-motion: reduce)";
+function subscribeReducedMotion(listener){
+ const media=window.matchMedia(reducedMotionQuery);
+ media.addEventListener("change",listener);
+ return ()=>media.removeEventListener("change",listener);
+}
+function readReducedMotion(){return window.matchMedia(reducedMotionQuery).matches;}
+
 function HeroDots({ count }) {
   const { api } = useCarousel();
   const [selected, setSelected] = useState(0);
@@ -65,7 +73,10 @@ function HeroDots({ count }) {
     };
   }, [api]);
 
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reducedMotion = useSyncExternalStore(subscribeReducedMotion,readReducedMotion,()=>true);
+  useEffect(()=>{
+    if(reducedMotion)api?.plugins()?.autoplay?.stop();
+  },[api,reducedMotion]);
   function togglePlayback() {
     const autoplay = api?.plugins()?.autoplay;
     if (!autoplay) return;

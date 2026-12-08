@@ -23,7 +23,7 @@ try {
     const path=new URL(route.request().url()).pathname;
     const headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET, POST, OPTIONS"};
     if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
-    const data=path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/orders/pre-order/items"?[{...menu[0],tag:{name:"PreOrderOnly"}}]:path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"BroBro Combos",targetType:"COMBO",targetId:"combos",animationPreset:"NONE"},{id:2,type:"HERO",title:"Party & Team Orders",targetType:"PARTY_ORDER",animationPreset:"PREMIUM_REVEAL"},{id:3,type:"HERO",title:"Build Your Own Combo",targetType:"COMBO",targetId:"byoc",animationPreset:"DYNAMIC"},{id:4,type:"HERO",title:"Old promotion",targetType:"CATEGORY",targetId:"Lunch%20Meals",animationPreset:"NONE"}],discovery:[],promotions:[{id:5,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
+    const data=path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/orders/pre-order/items"?[{...menu[0],tag:{name:"PreOrderOnly"}}]:path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"BroBro Combos",targetType:"COMBO",targetId:"combos",animationPreset:width===412?"PREMIUM_REVEAL":"NONE"},{id:2,type:"HERO",title:"Party & Team Orders",targetType:"PARTY_ORDER",animationPreset:"PREMIUM_REVEAL"},{id:3,type:"HERO",title:"Build Your Own Combo",targetType:"COMBO",targetId:"byoc",animationPreset:"DYNAMIC"},{id:4,type:"HERO",title:"Old promotion",targetType:"CATEGORY",targetId:"Lunch%20Meals",animationPreset:"NONE"}],discovery:[],promotions:[{id:5,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
     return route.fulfill({json:data,headers});
    });
    await context.route("**/layout-fixture-*.svg", route=>{
@@ -160,7 +160,7 @@ try {
    const second=hero.getByRole("button",{name:"Show campaign 2",exact:true});
    await second.click();
    await page.waitForFunction(()=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign 2']")?.getAttribute("aria-current")==="true");
-   assert.equal(await hero.locator('[data-campaign-active="true"][data-animation="NONE"]').count(),1,"Admin NONE preset must be preserved");
+   assert.equal(await hero.locator('[data-campaign-active="true"][data-animation="NONE"]').count(),width===412?0:1,"Admin NONE preset must be preserved");
    const first=hero.getByRole("button",{name:"Show campaign 1",exact:true});
    await first.click();
    await page.waitForFunction(()=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign 1']")?.getAttribute("aria-current")==="true");
@@ -168,25 +168,49 @@ try {
    const cta=hero.getByRole("button",{name:"Pre-order now",exact:true});
    await cta.waitFor();
    if(width===412){
+     const selectCampaign=async n=>{
+       await hero.getByRole("button",{name:"Show campaign "+n,exact:true}).click();
+       await page.waitForFunction(n=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign "+n+"']")?.getAttribute("aria-current")==="true",n);
+     };
      await page.emulateMedia({reducedMotion:"no-preference"});
-     const activeScene=hero.locator('[data-campaign-active="true"]');
-     const canvas=activeScene.locator('.bb-motion-accents[data-engine="dotlottie"] canvas');
-     await canvas.waitFor({state:"attached",timeout:15000});
-     assert.equal(await activeScene.getAttribute("data-playing"),"true","Active campaign plays independent motion");
-     assert.equal(await hero.locator('[data-campaign-active="false"] .bb-motion-accents :is(svg,canvas)').count(),0,"Inactive scenes do not run animation");
-     const initialFrame=await activeScene.locator(".bb-motion-accents").getAttribute("data-frame");
-     await page.waitForFunction(before=>{
-       const node=document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-accents[data-engine="dotlottie"]');
-       if(!node||node.dataset.frame===before)return false;
-       const c=node.querySelector("canvas");if(!c?.width||!c.height)return false;
-       const pixels=c.getContext("2d")?.getImageData(0,0,c.width,c.height).data;
-       return pixels&&pixels.some((value,i)=>i%4===3&&value>0);
-     },initialFrame,{timeout:5000});
-     await page.screenshot({path:out+"/412-preorder-motion-frame-1.png",animations:"allow"});
-     await page.waitForTimeout(700);
-     await page.screenshot({path:out+"/412-preorder-motion-frame-2.png",animations:"allow"});
+     for(const [n,name] of [[1,"preorder"],[2,"combo"],[3,"party"]]){
+       if(n!==1)await selectCampaign(n);
+       const activeScene=hero.locator('[data-campaign-active="true"]');
+       const canvas=activeScene.locator('.bb-motion-accents[data-engine="dotlottie"] canvas');
+       await canvas.waitFor({state:"attached",timeout:15000});
+       assert.equal(await activeScene.getAttribute("data-motion-scene"),name);
+       assert.equal(await activeScene.getAttribute("data-playing"),"true");
+       await page.waitForFunction(()=>!document.querySelector('.customer-home-hero [data-campaign-active="false"] .bb-motion-accents :is(svg,canvas)'));
+       const initialFrame=await activeScene.locator(".bb-motion-accents").getAttribute("data-frame");
+       await page.waitForFunction(before=>{
+         const node=document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-accents[data-engine="dotlottie"]');
+         if(!node||node.dataset.frame===before)return false;
+         const c=node.querySelector("canvas");if(!c?.width||!c.height)return false;
+         const pixels=c.getContext("2d")?.getImageData(0,0,c.width,c.height).data;
+         return pixels&&pixels.some((value,i)=>i%4===3&&value>0);
+       },initialFrame,{timeout:5000});
+       await page.screenshot({path:out+"/412-"+name+"-motion-frame-1.png",animations:"allow"});
+       const timing=await page.evaluate(()=>new Promise(resolve=>{
+         const intervals=[];let last=0;
+         const frame=now=>{if(last)intervals.push(now-last);last=now;
+           if(intervals.length<30)requestAnimationFrame(frame);
+           else {const sorted=[...intervals].sort((a,b)=>a-b);resolve({samples:intervals.length,meanMs:intervals.reduce((a,b)=>a+b,0)/intervals.length,p95Ms:sorted[Math.floor(sorted.length*.95)]});}
+         };requestAnimationFrame(frame);
+       }));
+       console.log("Campaign frame timing (CI Chromium, not device certification)",name,JSON.stringify(timing));
+       await page.screenshot({path:out+"/412-"+name+"-motion-frame-2.png",animations:"allow"});
+     }
      await page.emulateMedia({reducedMotion:"reduce"});
-     await page.waitForFunction(()=>!document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-accents :is(svg,canvas)'));
+     await page.waitForFunction(()=>!document.querySelector('.customer-home-hero .bb-motion-accents :is(svg,canvas)'));
+     for(const [n,label,title] of [[1,"Pre-order now","Place Pre-Order"],[2,"Explore combos","Combo Deals"],[3,"Start party order","Create Party Order"]]){
+       await selectCampaign(n);
+       await hero.getByRole("button",{name:label,exact:true}).click();
+       const dialog=page.getByRole("dialog").filter({hasText:title});
+       await dialog.waitFor({state:"visible"});
+       await page.keyboard.press("Escape");
+       await dialog.waitFor({state:"hidden"});
+     }
+     await selectCampaign(1);
    }
    const geometry=await Promise.all([hero.boundingBox(),cta.boundingBox(),search.boundingBox()]);
    assert(geometry.every(Boolean),"Hero controls must be visible");

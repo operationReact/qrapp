@@ -57,3 +57,29 @@ export function getMotionArtwork(campaign) {
  if(!desktop&&!mobile)return null;
  return {desktop:desktop||mobile,mobile:mobile||desktop};
 }
+
+// Separate, finite storyboards: a calendar lands and flips, curated combo
+// elements converge, and party platters arrive with a ribbon reveal.
+// Every track settles at its original layout so reduced motion is identical.
+const STORYBOARDS = {
+ preorder:{emblem:{delay:.05,duration:.85,x:14,y:-20,scale:.86,rotate:-14},
+  food:[{delay:.34,duration:.82,x:32,y:14,scale:.82,rotate:-5},{delay:.18,duration:.74,x:20,y:-12,scale:.84,rotate:5}],
+  title:{delay:.20,duration:.62,x:-12,y:8,scale:.96,rotate:0},subtitle:{delay:.48,duration:.55,x:0,y:8,scale:1,rotate:0},cta:{delay:.72,duration:.5,x:0,y:9,scale:.96,rotate:0}},
+ combo:{emblem:{delay:.38,duration:.62,x:8,y:-12,scale:.72,rotate:10},
+  food:[{delay:.08,duration:.88,x:46,y:4,scale:.82,rotate:8},{delay:.24,duration:.78,x:-28,y:-18,scale:.86,rotate:-8}],
+  title:{delay:.30,duration:.68,x:-18,y:0,scale:.92,rotate:-3},subtitle:{delay:.58,duration:.55,x:0,y:8,scale:1,rotate:0},cta:{delay:.82,duration:.48,x:0,y:8,scale:.94,rotate:0}},
+ party:{emblem:{delay:.16,duration:.84,x:12,y:-16,scale:.76,rotate:-20},
+  food:[{delay:.40,duration:.90,x:28,y:24,scale:.78,rotate:-6},{delay:.12,duration:.75,x:30,y:-10,scale:.82,rotate:9},{delay:.22,duration:.78,x:-26,y:-10,scale:.84,rotate:-10}],
+  title:{delay:.10,duration:.76,x:-10,y:12,scale:.88,rotate:-3},subtitle:{delay:.54,duration:.55,x:0,y:8,scale:1,rotate:0},cta:{delay:.88,duration:.50,x:0,y:9,scale:.94,rotate:0}},
+};
+export function getSceneTrack(sceneKey,layer,index=0){
+ const board=STORYBOARDS[sceneKey]??STORYBOARDS.preorder;
+ const track=layer==="food"?(board.food[index]??board.food[0]):board[layer];
+ return track??{delay:0,duration:.48,x:0,y:6,scale:1,rotate:0};
+}
+export function getSceneMotion(sceneKey,layer,index,playing){
+ const end={opacity:1,x:0,y:0,scale:1,rotate:0};
+ if(!playing)return {initial:false,animate:end,transition:{duration:0}};
+ const {delay,duration,...start}=getSceneTrack(sceneKey,layer,index);
+ return {initial:{opacity:0,...start},animate:end,transition:{delay,duration,ease:[.19,1,.22,1]}};
+}

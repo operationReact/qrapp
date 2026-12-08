@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SCENES, resolveCampaignScene, selectLaunchCampaigns, createSceneAnimation, getMotionArtwork } from "./campaignScenes.js";
+import { SCENES, resolveCampaignScene, selectLaunchCampaigns, createSceneAnimation, getMotionArtwork, getSceneTrack, getSceneMotion } from "./campaignScenes.js";
 import { runCampaignAction } from "./campaignActions.js";
 test("launch contains preorder, curated combos and party only; no duplicate or BYOC",()=>{
  const raw=[{id:1,type:"HERO",targetType:"COMBO",targetId:"byoc"},{id:2,type:"HERO",targetType:"COMBO",targetId:"combos"},{id:3,type:"HERO",targetType:"PARTY_ORDER"},{id:4,type:"HERO",targetType:"CATEGORY"},{id:5,type:"HERO",targetType:"PARTY_ORDER"}];
@@ -30,4 +30,19 @@ test("transparent foreground uploads are opt-in and fall back safely",()=>{
  assert.equal(getMotionArtwork({visualVariant:"MOTION_ARTWORK",imageUrl:"//example.com/a.webp"}),null);
  assert.deepEqual(getMotionArtwork({visualVariant:"MOTION_ARTWORK",imageUrl:"https://example.com/food.webp"}),{desktop:"https://example.com/food.webp",mobile:"https://example.com/food.webp"});
  assert.deepEqual(getMotionArtwork({visualVariant:"MOTION_ARTWORK",imageUrl:"/art/a.webp",mobileImageUrl:"/art/b.webp"}),{desktop:"/art/a.webp",mobile:"/art/b.webp"});
+});
+
+test("distinct finite storyboards settle into identical static layouts",()=>{
+ const signatures=[];
+ for(const scene of Object.values(SCENES)){
+  signatures.push(JSON.stringify(getSceneTrack(scene.key,"food",0)));
+  for(const layer of ["emblem","food","title","subtitle","cta"]){
+   const track=getSceneTrack(scene.key,layer);
+   assert.ok(track.delay+track.duration<=1.5,"storyboard settles quickly");
+   const motion=getSceneMotion(scene.key,layer,0,true),still=getSceneMotion(scene.key,layer,0,false);
+   assert.deepEqual(motion.animate,still.animate);
+   assert.equal(still.initial,false);assert.equal(still.transition.duration,0);
+  }
+ }
+ assert.equal(new Set(signatures).size,3);
 });
