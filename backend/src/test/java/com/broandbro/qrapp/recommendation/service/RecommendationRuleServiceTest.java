@@ -219,4 +219,26 @@ class RecommendationRuleServiceTest {
         assertEquals(List.of(20L, 21L), matches.stream().map(m -> m.target().getId()).toList());
         assertSame(first, matches.get(0).rule());
     }
+
+    @Test void legacyGeneratedPairCannotBypassFreshLearningEvidence(){
+        MenuItem source=item(10,true), target=item(20,true);
+        var legacy=RecommendationRule.builder().id(1L).name("Auto: item-10 -> item-20")
+                .triggerType(TriggerType.ITEM_IN_CART).triggerItem(source).targetItem(target).build();
+        stubRules(legacy);
+        assertTrue(service.match(1L,List.of(10L),List.of(),BigDecimal.TEN).isEmpty());
+        legacy.setName("Intentional tea pairing");
+        assertEquals(1,service.match(1L,List.of(10L),List.of(),BigDecimal.TEN).size());
+    }
+    @Test void approvingPurchasePairDoesNotCreatePermanentRule(){
+        var repo=mock(com.broandbro.qrapp.recommendation.repository.AutoSuggestionRepository.class);
+        var suggestion=com.broandbro.qrapp.recommendation.entity.AutoSuggestion.builder()
+                .id(5L).itemA(item(10,true)).itemB(item(20,true)).confidence(new BigDecimal("0.5")).coCount(10).build();
+        when(repo.findByIdAndLocation(5L,1L)).thenReturn(Optional.of(suggestion));
+        when(repo.save(suggestion)).thenReturn(suggestion);
+        var autoService=new AutoSuggestionService(repo);
+        var result=autoService.review(5L,"ACCEPT","admin",1L);
+        assertEquals("ACCEPTED",result.getStatus());
+        assertEquals(10,result.getCoCount());
+        verify(repo).save(suggestion);
+    }
 }
