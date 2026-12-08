@@ -278,3 +278,10 @@
  .bb-store-layout { gap:4px; padding-top:4px; }
  .bb-store-categories h2,.bb-menu-heading { margin-bottom:6px; }
 }
+
+/* Unified menu browsing: searching should show products, not unrelated campaigns. */
+.bb-store-layout.bb-store-search-active {grid-template-columns:minmax(0,1fr);grid-template-areas:"menu";}
+.bb-store-search-active > :not(.bb-store-menu) {display:none;}
+@media(max-width:1023px) {
+  .bb-store-header .bb-store-account-link {display:none;}
+}
