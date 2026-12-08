@@ -205,6 +205,8 @@ class RecommendationEngineServiceTest {
         assertThrows(org.springframework.security.access.AccessDeniedException.class,()->controller.get(2L,auth));
         assertThrows(org.springframework.security.access.AccessDeniedException.class,()->controller.set(2L,
             new com.broandbro.qrapp.recommendation.controller.RecommendationPolicyAdminController.UpdatePolicy(RecommendationPolicyService.Mode.OFF),auth));
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,()->controller.setEnabled(2L,
+            new com.broandbro.qrapp.recommendation.controller.RecommendationPolicyAdminController.UpdateEnabled(false),auth));
         verifyNoInteractions(policyService);
     }
     @Test void explicitPairBlockSuppressesSemanticAndManualCandidates() {
@@ -230,5 +232,35 @@ class RecommendationEngineServiceTest {
         when(blockSettings.findById(setting.getKey())).thenReturn(Optional.of(setting));
         pairBlocks.unblock(1L,1L,2L);
         verify(blockSettings).delete(setting);
+    }
+
+    @Test void masterSwitchRetainsPreferenceAndModeChangesCannotEnableIt() {
+        Map<String,AppSetting> saved=new HashMap<>();
+        when(settingRepo.findById(anyString())).thenAnswer(i->Optional.ofNullable(saved.get(i.getArgument(0,String.class))));
+        when(settingRepo.save(any(AppSetting.class))).thenAnswer(i->{AppSetting s=i.getArgument(0);saved.put(s.getKey(),s);return s;});
+        assertTrue(policies.get(1L).enabled());
+        policies.set(1L,RecommendationPolicyService.Mode.GENTLE);
+        var disabled=policies.setEnabled(1L,false);
+        assertFalse(disabled.enabled());
+        assertEquals(RecommendationPolicyService.Mode.OFF,disabled.mode());
+        assertEquals(RecommendationPolicyService.Mode.GENTLE,disabled.preferredMode());
+        assertEquals("OFF:GENTLE",saved.get("recommendation_policy_1").getValue());
+        assertFalse(policies.set(1L,RecommendationPolicyService.Mode.BALANCED).enabled());
+        assertTrue(policies.get(2L).enabled());
+        var enabled=policies.setEnabled(1L,true);
+        assertTrue(enabled.enabled());
+        assertEquals(RecommendationPolicyService.Mode.BALANCED,enabled.mode());
+        assertEquals("BALANCED",saved.get("recommendation_policy_1").getValue());
+        policies.set(1L,RecommendationPolicyService.Mode.GENTLE);
+        policies.setEnabled(1L,false);
+        assertEquals(RecommendationPolicyService.Mode.GENTLE,policies.setEnabled(1L,true).mode());
+    }
+    @Test void encodedDisabledModeStopsAllRecommendationSources() {
+        var main=item(1,"Biryani","Mains",1);
+        when(menu.findByIdInAndLocationId(List.of(1L),1L)).thenReturn(List.of(main));
+        var setting=new AppSetting();setting.setValue("OFF:GENTLE");
+        when(settingRepo.findById("recommendation_policy_1")).thenReturn(Optional.of(setting));
+        assertEquals("RECOMMENDATIONS_DISABLED",engine.getCartSuggestions(req(1)).getResolvedBy());
+        verifyNoInteractions(rules,auto,prices,classification,inventory,addons,blockSettings);
     }
 }

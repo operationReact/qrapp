@@ -24,6 +24,7 @@ public class RecommendationPolicyAdminController {
     private final LocationAccessService access;
     private final UserService users;
     public record UpdatePolicy(Mode mode){}
+    public record UpdateEnabled(Boolean enabled){}
     @GetMapping
     public Policy get(@RequestParam Long locationId,Authentication auth){
         requireLocation(locationId,auth);
@@ -34,6 +35,12 @@ public class RecommendationPolicyAdminController {
         requireLocation(locationId,auth);
         if(body==null||body.mode()==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"mode_required");
         return policies.set(locationId,body.mode());
+    }
+    @PatchMapping("/enabled")
+    public Policy setEnabled(@RequestParam Long locationId,@RequestBody UpdateEnabled body,Authentication auth){
+        requireLocation(locationId,auth);
+        if(body==null||body.enabled()==null)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"enabled_required");
+        return policies.setEnabled(locationId,body.enabled());
     }
     private void requireLocation(Long locationId,Authentication auth){
         if(locationId==null||auth==null)throw new AccessDeniedException("location_access_denied");
