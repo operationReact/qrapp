@@ -75,3 +75,23 @@
  .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.campaign-placement-hero[data-has-copy=true] .campaign-content {width:84%;padding-inline:12px;gap:3px}
  .bb-unified-canvas .bb-hero-promotion-space {height:174px}
 }
+
+/* Search and dietary switch share one row. Desktop retains the existing controls. */
+.bb-store-diet-compact {display:none}
+@media(max-width:1023px) {
+ .bb-unified-home .bb-unified-canvas .bb-store-tools {flex-direction:row;align-items:center;gap:8px}
+ .bb-unified-home .bb-unified-canvas .bb-store-tools .bb-store-search {flex:1 1 0;width:0;min-width:0}
+ .bb-unified-home .bb-unified-canvas .bb-store-diet {display:none}
+ .bb-unified-home .bb-unified-canvas .bb-store-diet-compact {display:flex;align-items:center;flex:none;gap:0;color:white}
+ .bb-diet-switch {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:48px;min-height:44px;padding:0 2px;background:transparent;border:0;color:inherit;cursor:pointer}
+ .bb-diet-switch-label {font-size:10px;font-weight:750;line-height:1;letter-spacing:.025em;white-space:nowrap}
+ .bb-diet-track {display:flex;align-items:center;width:34px;height:18px;border-radius:99px;background:#b6b8ba;box-shadow:inset 0 0 0 1px #ffffff35;padding:2px;transition:background .15s}
+ .bb-diet-track > span {width:14px;height:14px;flex:none;border-radius:50%;background:white;box-shadow:0 1px 3px #0003;transition:transform .15s}
+ .bb-diet-switch[aria-checked=true] .bb-diet-track {background:#16883f}
+ .bb-diet-switch[data-mode=nonveg] .bb-diet-track {background:#c92346}
+ .bb-diet-switch[aria-checked=true] .bb-diet-track > span {transform:translateX(16px)}
+ .bb-diet-more {display:grid;place-items:center;min-width:44px;min-height:44px;color:inherit;background:transparent;border:0;cursor:pointer}
+ .bb-diet-switch:focus-visible,.bb-diet-more:focus-visible {outline:2px solid currentColor;outline-offset:1px;border-radius:8px}
+ .bb-unified-home .bb-unified-canvas.bb-canvas-searching .bb-store-diet-compact {color:#302b30}
+}
+@media(prefers-reduced-motion:reduce){.bb-diet-track,.bb-diet-track > span {transition:none}}
