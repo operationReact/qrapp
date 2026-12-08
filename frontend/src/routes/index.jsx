@@ -19,6 +19,7 @@ import SocialLocationDialog from "@/components/home/SocialLocationDialog";
 import React from "react";
 import "@/styles/customer-storefront.css";
 import "@/styles/storefront-experience.css";
+import "@/styles/premium-home.css";
 import { mealPeriod, prioritizeForPeriod } from "@/lib/storefrontExperience";
 import { baseURL } from "@/services";
 import { BowlFoodIcon, CaretRightIcon } from "@phosphor-icons/react";
