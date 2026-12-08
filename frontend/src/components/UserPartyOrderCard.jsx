@@ -370,6 +370,12 @@ export default function UserPartyOrderCard({ order }) {
                 </span>
               </div>
 
+              {Array.isArray(order.menuItemDetails) && order.menuItemDetails.some(item=>item.quotedPrice!=null) && (
+                <div className="rounded-lg border bg-background p-2 text-xs">
+                  <p className="mb-1 font-semibold">Quoted menu · per guest</p>
+                  {order.menuItemDetails.filter(item=>item.quotedPrice!=null).map((item,index)=><div key={item.id??index} className="flex items-start justify-between gap-2 py-1"><span className="min-w-0 break-words">{item.itemName}</span><span className="shrink-0 font-medium tabular-nums">{formatCurrency(item.quotedPrice)}</span></div>)}
+                </div>
+              )}
               {order.estimateNote && (
                 <div className="bg-white/40 shadow-sm py-2 px-3 rounded-lg border">
                   <p className="text-sm mb-1 font-medium text-secondary-foreground">
