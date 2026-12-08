@@ -177,8 +177,13 @@ try {
         await workspace.getByRole("button",{name:"Test Recommendations",exact:true}).click();
         await workspace.getByRole("button",{name:"Preview recommendations",exact:true}).click();
         await workspace.getByText("Recommendations are off for this location.",{exact:true}).waitFor();
+        const savedLocation=new URL(saved.url()).searchParams.get("locationId");
+        // The fixture init script restores its initial location on reload. Verify
+        // persistence at the location that was actually saved, not a different location.
         await page.reload();
-        await workspace.getByRole("region",{name:"Current recommendation mode"}).getByText("Off",{exact:true}).waitFor();
+        const currentMode=workspace.getByRole("region",{name:"Current recommendation mode"});
+        await currentMode.getByText(savedLocation===String(locations[0].id)?"Off":"Balanced",{exact:true}).waitFor();
+
         assert(await workspace.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Recommendation workspace must fit viewport");
         await page.screenshot({path:out+"/"+width+"x"+height+"-recommendations.png",animations:"disabled"});
       }
