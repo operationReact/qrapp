@@ -95,3 +95,8 @@ export const unblockRecommendationPair = (locationId,sourceItemId,targetItemId) 
 
 export const setRecommendationEnabled = (locationId,enabled) =>
   apiClient.patch("/api/admin/growth/recommendation-policy/enabled",{enabled},{params:{locationId}}).then(r=>r.data);
+
+export const fetchProductFamilies = locationId =>
+  apiClient.get("/api/admin/growth/product-families",{params:{locationId}}).then(r=>r.data);
+export const saveProductFamily = (locationId,itemId,family) =>
+  apiClient.put("/api/admin/growth/product-families/"+itemId,{family},{params:{locationId}}).then(r=>r.data);
