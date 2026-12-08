@@ -46,6 +46,9 @@ public class OrderItem {
     @Column(name = "quantity", nullable = false)
     private int quantity;
 
+    @Column(name = "recommendation_reference", length = 36)
+    private String recommendationReference;
+
     // ============================================================================
     // IMMUTABLE FINANCIAL SNAPSHOTS
     // ============================================================================
