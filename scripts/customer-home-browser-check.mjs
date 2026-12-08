@@ -147,6 +147,8 @@ try {
      await single.waitFor();
    }
    await search.fill("Oreo");
+   await home.getByRole("heading",{name:"Search results",exact:true}).waitFor();
+   assert.equal(await home.locator(".bb-store-hero").isVisible(),false,"Search results must not be buried below promotions");
    await home.locator("section[id='Biscuits'] .customer-menu-card").waitFor();
    await home.locator("section[id='Lunch%20Meals']").waitFor({state:"detached"});
    await search.fill("");
@@ -211,7 +213,20 @@ try {
    assert.equal(await page.locator(".bb-live-flight").count(),0,"Reduced-motion must disable cart flight");
    const added=await single.boundingBox();
    assert(added&&Math.abs(added.width-singleReference.width)<1&&Math.abs(added.height-singleReference.height)<1,"Quantity control must not resize product card");
-   assert.equal(await page.getByTestId("sticky-cart-bar").count(),0,"Storefront must not render duplicate cart summary");
+   assert.equal(await page.getByTestId("sticky-cart-bar").count(),width<1024?1:0,"One mobile cart summary, none on desktop");
+   if(width<1024){
+     const nav=page.getByTestId("storefront-bottom-nav");
+     assert.equal(await nav.locator("a,button").count(),3,"Exactly three primary tabs");
+     await nav.getByRole("link",{name:"Home",exact:true}).waitFor();
+     await nav.getByRole("link",{name:"Account",exact:true}).waitFor();
+     assert.equal(await nav.getByRole("link",{name:"Explore",exact:true}).count(),0);
+     assert.equal(await header.getByRole("button",{name:"Open cart",exact:true}).count(),0);
+     assert.equal(await header.getByRole("link",{name:"Sign in",exact:true}).count(),0);
+     const bar=page.getByTestId("sticky-cart-bar");
+     await bar.getByRole("button",{name:"View cart",exact:true}).waitFor();
+     const [b,n]=await Promise.all([bar.boundingBox(),nav.boundingBox()]);
+     assert(b&&n&&b.y+b.height<=n.y+1,"Cart summary must not overlap navigation");
+   }
    const cartButton=width<1024?page.getByTestId("storefront-bottom-nav").getByRole("button",{name:/Cart, 1 items/}):header.getByRole("button",{name:"Open cart",exact:true});
    await cartButton.waitFor();
    const toast=page.getByTestId("cart-added-toast");
@@ -301,13 +316,19 @@ try {
    await shop.getByText("1 item",{exact:true}).waitFor();
    const row=await cards.first().boundingBox();
    assert(row.height<=115 && row.width>row.height*2,"Single retail result must be compact and horizontal");
-   if(width<1024)await shop.getByTestId("storefront-bottom-nav").getByRole("link",{name:"Orders",exact:true}).waitFor();
+   if(width<1024){const nav=shop.getByTestId("storefront-bottom-nav");await nav.getByRole("link",{name:"Account",exact:true}).waitFor();assert.equal(await nav.locator("a,button").count(),3);}
    await page.screenshot({path:out+"/"+width+"-retail-drinks.png",animations:"disabled"});
    await shop.getByRole("searchbox",{name:"Search snacks and drinks"}).fill("not in catalogue");
    await shop.getByText("No products match your selection.",{exact:true}).waitFor();
    await shop.getByRole("button",{name:"View all products",exact:true}).click();
    await cards.nth(1).waitFor();
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Retail page must not overflow");
+   if(width===390){
+     await page.goto(origin+"/search");
+     await page.waitForURL(url=>url.pathname==="/");
+     await page.getByRole("searchbox",{name:"Search menu"}).waitFor();
+     assert.equal(await page.getByTestId("storefront-bottom-nav").locator("a,button").count(),3);
+   }
    console.log("Verified retail image recovery, card geometry, cart control and category filtering at "+width+"px");
    console.log("Verified uniform menu card dimensions across every category at "+width+"px");
   } finally {await context.close();}
