@@ -25,8 +25,6 @@ import java.util.*;
  *   <li>Ask the {@link RecommendationEngineService} for related items.</li>
  *   <li>Classify each suggestion by its bundle combo role (SIDE / DRINK / DESSERT).</li>
  *   <li>Pick one item per role — first-match wins.</li>
- *   <li>Fallback: if the engine returns nothing role-matched, query the catalogue
- *       directly for items with that role (excluding cart + already picked items).</li>
  *   <li>Apply flat pricing: {@code savings = min(total × N%, ₹cap)}.</li>
  * </ol>
  *
@@ -88,6 +86,7 @@ public class MealRecommendationService {
 
         List<RecommendationSuggestion> suggestions =
                 engine.getCartSuggestions(recReq).getSuggestions();
+        if (suggestions.isEmpty()) return Optional.empty();
 
         // ── Step 3: classify suggestions by role ──────────────────────────────
         List<Long> sugIds = suggestions.stream()
@@ -99,19 +98,6 @@ public class MealRecommendationService {
             String role = sugRoles.getOrDefault(s.getItemId(), "ADDON");
             if (List.of("ACCOMPANIMENT", "DRINK", "DESSERT").contains(role) && !picked.containsKey(role)) {
                 picked.put(role, toView(s, role));
-            }
-        }
-
-        // ── Step 4: fallback for ACCOMPANIMENT and DRINK (DESSERT is optional) ─
-        Set<Long> usedIds = new HashSet<>(cartIds);
-        usedIds.addAll(sugIds);
-
-        for (String target : List.of("ACCOMPANIMENT", "DRINK")) {
-            if (!picked.containsKey(target)) {
-                fallback(target, usedIds, locationId).ifPresent(v -> {
-                    picked.put(target, v);
-                    usedIds.add(v.getItemId());
-                });
             }
         }
 
