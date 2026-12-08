@@ -54,6 +54,11 @@ public class RecommendationEngineService {
 
     @Transactional(readOnly = true)
     public CartRecommendationResponse getCartSuggestions(CartRecommendationRequest req) {
+        return getCartSuggestions(req,Instant.now());
+    }
+
+    CartRecommendationResponse getCartSuggestions(CartRecommendationRequest req,Instant now) {
+        var period=MealTimeContext.at(now);
         if (req.getItemIds() == null || req.getItemIds().isEmpty()
                 || req.getItemIds().size() > MAX_CART_IDS || req.getItemIds().stream().anyMatch(Objects::isNull)) return empty("EMPTY_CART");
         List<Long> ids = req.getItemIds().stream().distinct().toList();
@@ -168,7 +173,7 @@ public class RecommendationEngineService {
             ItemClassificationResponse target = classes.get(id);
             double fit = compatibility(source, target);
             if (fit < 0) continue;
-            double score = c.evidence() + fit + ("UNKNOWN".equals(role) ? 0 : 15)
+            double score = c.evidence() + fit + MealTimeContext.score(period,target,candidateFamily) + ("UNKNOWN".equals(role) ? 0 : 15)
                     + 10 * (1 - price.divide(budget, 4, java.math.RoundingMode.HALF_UP).doubleValue());
             ranked.add(new Ranked(c, price, role, score));
         }
@@ -205,7 +210,7 @@ public class RecommendationEngineService {
             if (results.size() >= limit) break;
         }
         return CartRecommendationResponse.builder().suggestions(results)
-                .resolvedBy(results.isEmpty() ? "NO_ELIGIBLE_PAIRING" : "CONTEXTUAL").build();
+                .resolvedBy(results.isEmpty() ? "NO_ELIGIBLE_PAIRING" : "CONTEXTUAL").mealPeriod(period.name()).build();
     }
 
     private static double priority(RecommendationRule r) {
