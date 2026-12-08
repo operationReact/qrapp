@@ -32,16 +32,16 @@ export default function CartRecommendations({ open=true }) {
     && cart.every(i=>!i.locationId || String(i.locationId)===String(activeLocationId))
     && ids.every(Number.isSafeInteger)
     && !cart.some(i=>i.recommendationCatalogOnly || /\b(combos?|thalis?|meal deals?|meal boxes?)\b/i.test(i.name||""));
-  const {data} = useQuery({
+  const {data,isFetching,isError} = useQuery({
     queryKey:["contextual-cart-suggestions",activeLocationId,key],
     queryFn:()=>getCartSuggestions({cartItemIds:ids,cartTotal:total,maxResults:2,locationId:activeLocationId}),
-    enabled,staleTime:0,refetchOnMount:"always",
+    enabled,staleTime:0,refetchOnMount:"always",refetchOnWindowFocus:true,refetchInterval:15000,
   });
   // Defensive client filter for older API releases and duplicate/stale lines.
-  const suggestions=(enabled ? data?.suggestions||[] : []).filter(s=>s.reason && !ids.includes(Number(s.itemId)) && Number(s.price)>0).slice(0,2);
-  function track(s,type) {
+  const suggestions=(enabled && !isFetching && !isError ? data?.suggestions||[] : []).filter(s=>s.reason && !ids.includes(Number(s.itemId)) && Number(s.price)>0).slice(0,2);
+  function track(s,type,reference) {
     if(!s.sourceItemId) return;
-    trackRecommendationInteraction({restaurantId:activeLocationId,sourceItemId:s.sourceItemId,recommendedItemId:s.itemId,ruleId:s.ruleId, resolvedBy:s.source,interactionType:type}).catch(()=>{});
+    trackRecommendationInteraction({restaurantId:activeLocationId,sourceItemId:s.sourceItemId,recommendedItemId:s.itemId,ruleId:s.ruleId, resolvedBy:s.source,interactionType:type,sessionId:reference?"rec-v1:"+reference:undefined}).catch(()=>{});
   }
   useEffect(()=>{
     for(const s of suggestions){
@@ -60,8 +60,9 @@ export default function CartRecommendations({ open=true }) {
         <Thumbnail key={s.itemId+":"+s.imageUrl} item={s}/>
         <div className="min-w-0 flex-1"><p className="text-sm font-semibold leading-snug">{s.itemName}</p><p className="text-xs text-muted-foreground">{formatCurrency(s.price)}</p>{s.source==="FAMILY"&&<p className="text-[11px] leading-snug text-muted-foreground">{s.reason}</p>}</div>
         <button type="button" className="flex min-h-10 shrink-0 items-center gap-1 rounded-lg border border-primary/30 px-3 text-sm font-semibold text-primary" aria-label={"Add "+s.itemName} onClick={()=>{
-          addItem({id:s.itemId,name:s.itemName,imageUrl:s.imageUrl,price:Number(s.price),isVeg:s.isVeg,productType:s.productType,locationId:activeLocationId});
-          track(s,"ACCEPTED");finishRecommendations();
+          const reference=s.sourceItemId?globalThis.crypto?.randomUUID?.():undefined;
+          const result=addItem({id:s.itemId,name:s.itemName,imageUrl:s.imageUrl,price:Number(s.price),isVeg:s.isVeg,productType:s.productType,locationId:activeLocationId,recommendationReference:reference});
+          if(result?.ok){track(s,"ACCEPTED",reference);finishRecommendations();}
         }}><PlusIcon size={14}/> Add</button>
       </div>)}
     </div>

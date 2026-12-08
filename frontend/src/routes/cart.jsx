@@ -277,6 +277,7 @@ function CartPage() {
       itemId: i.id,
       quantity: i.quantity,
       optionIds: (i.addonOptions ?? []).map((o) => o.id),
+      recommendationReference: i.recommendationReference || undefined,
     }));
 
     setSubmitting(true);

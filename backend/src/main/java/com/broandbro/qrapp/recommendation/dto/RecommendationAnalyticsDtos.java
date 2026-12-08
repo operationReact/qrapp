@@ -170,6 +170,11 @@ public class RecommendationAnalyticsDtos {
 
         /** Card: total recommendation widget views for this restaurant. */
         private long recommendationViews;
+        /** Distinct paid, fulfilled orders and accepted units with verified references. */
+        private long attributedPaidOrders;
+        private long attributedPaidUnits;
+        /** Net sales before GST, after recorded discounts; not causal uplift. */
+        private BigDecimal attributedNetRevenue;
 
         /**
          * Card: overall acceptance rate (%) across all pairings.
