@@ -14,7 +14,7 @@ async function checkVapour(page, selector) {
   const duration=Number(timing.duration),delay=Number(timing.delay);
   animation.pause();await animation.ready;
   const samples=[];
-  for(const phase of [0,.12,.28,.48,.70,.88,.9999]){
+  for(const phase of [.0001,.12,.28,.48,.70,.88,.9999]){
    animation.currentTime=delay+duration*(1+phase);
    const style=getComputedStyle(el);
    const m=new DOMMatrix(style.transform);
