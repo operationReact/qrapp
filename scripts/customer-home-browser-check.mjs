@@ -19,11 +19,16 @@ try {
   const context=await browser.newContext({viewport:{width,height:844},deviceScaleFactor:1,hasTouch:width<1024,reducedMotion:"reduce",locale:"en-IN",serviceWorkers:"block"});
   try {
    await context.addInitScript(loc=>localStorage.setItem("active-location",JSON.stringify(loc)),location);
+   let preorderPayload=null;
    await context.route("https://api.broandbro.in/**",async route=>{
     const path=new URL(route.request().url()).pathname;
     const headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET, POST, OPTIONS"};
     if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
-    const data=path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/orders/pre-order/items"?[{...menu[0],tag:{name:"PreOrderOnly"}}]:path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"BroBro Combos",targetType:"COMBO",targetId:"combos",animationPreset:width===412?"PREMIUM_REVEAL":"NONE"},{id:2,type:"HERO",title:"Party & Team Orders",targetType:"PARTY_ORDER",animationPreset:"PREMIUM_REVEAL"},{id:3,type:"HERO",title:"Build Your Own Combo",targetType:"COMBO",targetId:"byoc",animationPreset:"DYNAMIC"},{id:4,type:"HERO",title:"Old promotion",targetType:"CATEGORY",targetId:"Lunch%20Meals",animationPreset:"NONE"}],discovery:[],promotions:[{id:5,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
+    if(path==="/orders/pre-order" && route.request().method()==="POST") {
+      preorderPayload=route.request().postDataJSON();
+      return route.fulfill({status:201,json:{orderId:999,orderNumber:"TEST-ONLY",payment:{key:"rzp_test_mock",rzpOrderId:"order_mock"}},headers});
+    }
+    const data=path==="/api/payment/config"?{razorpayEnabled:true,walletEnabled:false,payAtStallEnabled:false}:path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/orders/pre-order/items"?(new URL(route.request().url()).searchParams.get("locationId")==="1"?[{...menu[0],id:501,name:"Test Pre-Order Meal",price:120,tag:{name:"PreOrderOnly"}}]:[]):path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"BroBro Combos",targetType:"COMBO",targetId:"combos",animationPreset:width===412?"PREMIUM_REVEAL":"NONE"},{id:2,type:"HERO",title:"Party & Team Orders",targetType:"PARTY_ORDER",animationPreset:"PREMIUM_REVEAL"},{id:3,type:"HERO",title:"Build Your Own Combo",targetType:"COMBO",targetId:"byoc",animationPreset:"DYNAMIC"},{id:4,type:"HERO",title:"Old promotion",targetType:"CATEGORY",targetId:"Lunch%20Meals",animationPreset:"NONE"}],discovery:[],promotions:[{id:5,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
     return route.fulfill({json:data,headers});
    });
    await context.route("**/layout-fixture-*.svg", route=>{
@@ -34,6 +39,8 @@ try {
     return route.fulfill({contentType:"image/svg+xml",body:`<svg xmlns="http://www.w3.org/2000/svg" width="${tall?700:4000}" height="${tall?4000:2400}"><rect width="100%" height="100%" fill="#deb887"/></svg>`});
    });
    const page=await context.newPage();
+   page.on("pageerror",err=>console.error("Browser page error:",err.message));
+   await page.addInitScript(()=>{window.Razorpay=class {constructor(options){window.__mockPreorderPayment=options.order_id;} on(){} open(){window.__mockPreorderOpened=true;} };});
    await page.goto(origin+"/");
    const home=page.locator(".customer-home-compact");
    await home.waitFor();
@@ -207,6 +214,19 @@ try {
        await hero.getByRole("button",{name:label,exact:true}).click();
        const dialog=page.getByRole("dialog").filter({hasText:title});
        await dialog.waitFor({state:"visible"});
+       if(n===1){
+         await dialog.getByText("Test Pre-Order Meal",{exact:true}).waitFor();
+         await dialog.getByRole("button",{name:"Add one Test Pre-Order Meal"}).click();
+         await dialog.getByRole("button",{name:"Add one Test Pre-Order Meal"}).click();
+         await dialog.getByLabel("Your phone number").fill("9999999999");
+         await dialog.getByTestId("preorder-checkout").click();
+         await page.waitForFunction(()=>window.__mockPreorderOpened===true);
+         assert.equal(preorderPayload.locationId,1);
+         assert.equal(preorderPayload.paymentMethod,"RAZORPAY");
+         assert.deepEqual(preorderPayload.items,[{itemId:501,quantity:2}]);
+         assert.ok(preorderPayload.scheduledAt,"Scheduled date required");
+         console.log("Verified mock pre-order payload and payment hand-off; no live transaction");
+       }
        await page.keyboard.press("Escape");
        await dialog.waitFor({state:"hidden"});
      }

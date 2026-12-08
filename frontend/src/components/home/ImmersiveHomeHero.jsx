@@ -156,7 +156,7 @@ export default function ImmersiveHomeHero({
     enabled: !!user?.token,
   });
   const walletBalance = walletData?.balance ?? null;
-  const { data: preOrderItems } = useQuery({...preOrderItemsOptions,queryKey:[...preOrderItemsOptions.queryKey,locationId ?? "global"],enabled:!!locationId});
+  const { data: preOrderItems } = useQuery({...preOrderItemsOptions(locationId),enabled:!!locationId});
   const heroCampaigns = useMemo(()=>selectLaunchCampaigns(data?.hero,Array.isArray(preOrderItems)&&preOrderItems.length>0),[data?.hero,preOrderItems]);
   const slides = heroCampaigns.length > 0 ? heroCampaigns : [{ id: "fallback", title: "Good food. Great breaks.", subtitle: "Explore your food court menu.", badge: "BRO & BRO", animationPreset: "NONE" }];
 

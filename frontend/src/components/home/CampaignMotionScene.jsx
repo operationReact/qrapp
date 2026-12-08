@@ -71,7 +71,7 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
      data-has-copy="true" data-placement="HERO" data-playing={playing}>
    <div className="bb-motion-background" aria-hidden="true"><div className="bb-motion-ring"/><div className="bb-motion-rays"/></div>
    <SceneAccents key={replayKey} scene={scene} playing={playing}/>
-   <div className="bb-motion-stage" aria-hidden="true" key={replayKey+":"+String(playing)}>
+   <div className="bb-motion-stage" aria-hidden="true" key={"stage:"+replayKey+":"+String(playing)}>
      <div className="bb-motion-plinth"/>
      {scene.key==="preorder"&&<motion.div className="bb-motion-calendar" {...entrance("emblem")}><b>PLAN</b><span>✓</span></motion.div>}
      {scene.key==="combo"&&<motion.div className="bb-motion-ticket" {...entrance("emblem")}>COMBO</motion.div>}
@@ -80,7 +80,7 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
        <picture><source media="(max-width: 639px)" srcSet={artwork.mobile}/><img src={artwork.desktop} alt="" decoding="async" draggable={false} loading={active?"eager":"lazy"} onError={()=>setFailedArtwork(artworkKey)}/></picture>
      </motion.div> : scene.art.map((dish,i)=><motion.div key={dish} className={"bb-motion-food bb-motion-food-"+dish+" bb-motion-food-"+i} {...entrance("food",i)} />)}
    </div>
-   <div className="campaign-content bb-motion-copy" key={replayKey+":"+String(playing)}>
+   <div className="campaign-content bb-motion-copy" key={"copy:"+replayKey+":"+String(playing)}>
      <motion.span className="bb-motion-eyebrow" {...entrance("eyebrow")}>{scene.key==="preorder"?"PLAN AHEAD":scene.key==="combo"?"CHEF-CURATED":"FOR GROUPS"}</motion.span>
      <motion.h2 className="campaign-title" {...entrance("title")}>{campaign.title||scene.title}</motion.h2>
      <motion.p className="campaign-subtitle" {...entrance("subtitle")}>{campaign.subtitle||scene.subtitle}</motion.p>

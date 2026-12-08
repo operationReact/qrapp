@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
@@ -232,8 +233,8 @@ public class OrderController {
      * Returns menu items eligible for pre-ordering (tagged PreOrderOnly).
      */
     @GetMapping("/pre-order/items")
-    public ResponseEntity<java.util.List<com.broandbro.qrapp.dto.MenuItemResponse>> preOrderItems() {
-        return ResponseEntity.ok(service.getPreOrderItems());
+    public ResponseEntity<java.util.List<com.broandbro.qrapp.dto.MenuItemResponse>> preOrderItems(@RequestParam(required = false) Long locationId) {
+        return ResponseEntity.ok(service.getPreOrderItems(locationId));
     }
 
     private User resolveCurrentUser(Authentication authentication) {

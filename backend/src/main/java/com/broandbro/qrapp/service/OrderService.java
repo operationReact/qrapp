@@ -1200,11 +1200,18 @@ public class OrderService {
      */
     @Transactional(readOnly = true)
     public List<com.broandbro.qrapp.dto.MenuItemResponse> getPreOrderItems() {
-        List<com.broandbro.qrapp.entity.MenuItem> items =
-                menuRepository.findVisibleByTagName(PRE_ORDER_ONLY_TAG);
+        return getPreOrderItems(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<com.broandbro.qrapp.dto.MenuItemResponse> getPreOrderItems(Long locationId) {
+        List<com.broandbro.qrapp.entity.MenuItem> items = locationId == null
+                ? menuRepository.findVisibleByTagName(PRE_ORDER_ONLY_TAG)
+                : menuRepository.findVisibleByTagName(locationId, PRE_ORDER_ONLY_TAG);
         return items.stream().map(item -> {
             com.broandbro.qrapp.dto.MenuItemResponse r = new com.broandbro.qrapp.dto.MenuItemResponse();
             r.setId(item.getId());
+            r.setLocationId(item.getLocation() == null ? null : item.getLocation().getId());
             r.setName(item.getName());
             r.setDescription(item.getDescription());
             r.setImageUrl(item.getImageUrl());
@@ -1297,6 +1304,10 @@ public class OrderService {
             // Scope the pre-order to the location of its items (menu is location-owned).
             if (order.getLocation() == null && menuItem.getLocation() != null) {
                 order.setLocation(menuItem.getLocation());
+            }
+            if (order.getLocation() == null || menuItem.getLocation() == null
+                    || !java.util.Objects.equals(order.getLocation().getId(), menuItem.getLocation().getId())) {
+                throw new OrderValidationException("LOCATION_MISMATCH", "Pre-order items must belong to the selected location");
             }
             Long vendorId = menuItem.getVendor() != null ? menuItem.getVendor().getId() : null;
             log.info("[createPreOrder] MenuItem found — id={} name='{}' vendorId={}", menuItem.getId(), menuItem.getName(), vendorId);

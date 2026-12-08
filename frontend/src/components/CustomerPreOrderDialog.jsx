@@ -22,6 +22,7 @@ import {
   LeafIcon,
   WalletIcon,
   CreditCardIcon,
+  InfoIcon,
 } from "@phosphor-icons/react";
 import { useAuth } from "@/context/AuthContext";
 import { useLocation } from "@/context/LocationContext";
@@ -76,9 +77,9 @@ export default function CustomerPreOrderDialog({
   const { user } = useAuth();
   const { activeLocationId } = useLocation();
   const navigate = useNavigate();
-  const { data: allItems = [], isLoading } = useQuery({...preOrderItemsOptions,queryKey:[...preOrderItemsOptions.queryKey,activeLocationId ?? "global"],enabled:open});
+  const { data: allItems = [], isLoading, isError, refetch } = useQuery({...preOrderItemsOptions(activeLocationId),enabled:open && !!activeLocationId});
   const { data: paymentConfig, isLoading: paymentConfigLoading } = useQuery(
-    paymentConfigOptions(activeLocationId),
+    {...paymentConfigOptions(activeLocationId),enabled:open && !!activeLocationId},
   );
 
   const scheduledDate = useMemo(() => getNextWorkingDay(), []);
@@ -160,10 +161,10 @@ export default function CustomerPreOrderDialog({
           ? "WALLET"
           : ""
     : paymentMethod;
-  const isValid = phone.trim().length >= 10 && selectedItems.length > 0;
+  const isValid = Boolean(activeLocationId) && phone.trim().length >= 10 && selectedItems.length > 0 && !isError;
 
   const handleCheckout = async () => {
-    if (!isValid || submitting) return;
+    if (!isValid || submitting || paymentConfigLoading || !effectivePaymentMethod) return;
     setSubmitting(true);
     try {
       const res = await createPreOrder({
@@ -200,7 +201,10 @@ export default function CustomerPreOrderDialog({
         return;
       }
 
-      await loadRazorpayScript();
+      if (!(await loadRazorpayScript()) || !window.Razorpay) {
+        toast.error("Could not open online payment. Please check your connection.");
+        return;
+      }
       const rzp = new window.Razorpay({
         key: payment.key,
         order_id: rzpOrderId,
@@ -224,7 +228,7 @@ export default function CustomerPreOrderDialog({
       rzp.open();
     } catch (err) {
       const msg =
-        err?.response?.data?.message ||
+        err?.response?.data?.message || err?.response?.data?.error ||
         err?.message ||
         "Failed to place pre-order";
       toast.error(msg);
@@ -274,6 +278,8 @@ export default function CustomerPreOrderDialog({
                   <Skeleton key={i} className="h-16 rounded-lg" />
                 ))}
               </div>
+            ) : isError ? (
+              <div role="alert" className="rounded-lg border p-3 text-sm">Could not load pre-order items. <Button variant="link" onClick={()=>refetch()}>Retry</Button></div>
             ) : allItems.length === 0 ? (
               <div className="rounded-xl border border-dashed border-zinc-200 py-6 text-center text-sm text-zinc-400">
                 No pre-order items available right now.
@@ -317,6 +323,7 @@ export default function CustomerPreOrderDialog({
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <Button
+                          aria-label={"Remove one "+item.name}
                           size="icon-sm"
                           variant="ghost"
                           onClick={() => setQty(item.id, -1)}
@@ -333,6 +340,7 @@ export default function CustomerPreOrderDialog({
                           {qty || "—"}
                         </span>
                         <Button
+                          aria-label={"Add one "+item.name}
                           size="icon-sm"
                           variant="outline"
                           onClick={() => setQty(item.id, 1)}
@@ -349,11 +357,12 @@ export default function CustomerPreOrderDialog({
 
           {/* Phone */}
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-zinc-600 flex items-center gap-1">
+            <label htmlFor="preorder-phone" className="text-xs font-semibold text-zinc-600 flex items-center gap-1">
               <PhoneIcon className="size-3.5" weight="fill" />
               Your phone number
             </label>
             <input
+              id="preorder-phone"
               type="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
@@ -486,6 +495,7 @@ export default function CustomerPreOrderDialog({
               size="sm"
               disabled={!isValid || submitting || paymentConfigLoading || !effectivePaymentMethod}
               className="bg-primary hover:bg-primary text-white gap-1.5"
+              data-testid="preorder-checkout"
               onClick={handleCheckout}
             >
               <CalendarCheckIcon className="size-4" weight="fill" />
