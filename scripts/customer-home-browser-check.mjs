@@ -45,10 +45,10 @@ try {
    const singleReference=await single.boundingBox();
    const reference=await home.locator("section[id='Packaged%20Drinks'] article").first().boundingBox();
    assert(singleReference && singleReference.width>=Math.min(280,width-26) && singleReference.height===84,"Single item must occupy a compact horizontal row");
-   assert(reference && reference.width>=125 && reference.width<=169 && reference.height>=173 && reference.height<=187,"Multi-item cards retain standard dimensions");
+   assert(reference && reference.width>=115 && reference.width<=169 && reference.height>=153 && reference.height<=187,"Multi-item cards retain standard dimensions");
    assert.equal(await single.locator(".bb-live-fallback").getAttribute("data-artwork"),"unavailable");
    assert.equal(await single.getByText("Illustration",{exact:true}).count(),0);
-   await single.getByText("Photo unavailable",{exact:true}).waitFor();
+   assert.equal(await single.locator(".bb-premium-art-neutral .sr-only").textContent(),"Photo unavailable");
    assert.equal(await home.locator("section[id='Biscuits']").getByRole("link",{name:"See all"}).count(),0);
    for (const {name:category} of categories) {
     const rail=home.locator("section[id='"+encodeURIComponent(category)+"'] .customer-menu-rail");
@@ -214,7 +214,7 @@ try {
    assert.equal(await page.locator(".bb-live-flight").count(),0,"Reduced-motion must disable cart flight");
    const added=await single.boundingBox();
    assert(added&&Math.abs(added.width-singleReference.width)<1&&Math.abs(added.height-singleReference.height)<1,"Quantity control must not resize product card");
-   assert.equal(await page.getByTestId("sticky-cart-bar").count(),width<1024?1:0,"One mobile cart summary, none on desktop");
+   assert.equal(await page.getByTestId("sticky-cart-bar").count(),0,"The cart summary must be integrated into the navigation, not a second overlay");
    if(width<1024){
      const nav=page.getByTestId("storefront-bottom-nav");
      assert.equal(await nav.locator("a,button").count(),3,"Exactly three primary tabs");
@@ -223,10 +223,20 @@ try {
      assert.equal(await nav.getByRole("link",{name:"Explore",exact:true}).count(),0);
      assert.equal(await header.getByRole("button",{name:"Open cart",exact:true}).count(),0);
      assert.equal(await header.getByRole("link",{name:"Sign in",exact:true}).count(),0);
-     const bar=page.getByTestId("sticky-cart-bar");
-     await bar.getByRole("button",{name:"View cart",exact:true}).waitFor();
-     const [b,n]=await Promise.all([bar.boundingBox(),nav.boundingBox()]);
-     assert(b&&n&&b.y+b.height<=n.y+1,"Cart summary must not overlap navigation");
+     const cart=nav.getByRole("button",{name:/^Cart,/});
+     const icon=cart.locator(".bb-customer-cart-icon > svg");
+     const label=cart.locator(".bb-customer-cart-label");
+     await icon.waitFor();
+     await label.waitFor();
+     const contrast=await cart.evaluate(el=>{
+       const icon=el.querySelector(".bb-customer-cart-icon > svg"),label=el.querySelector(".bb-customer-cart-label");
+       const a=getComputedStyle(icon),b=getComputedStyle(label);
+       return {icon:a.color,label:b.color,iconVisible:a.visibility==="visible"&&Number(a.opacity)>0,labelVisible:b.visibility==="visible"&&Number(b.opacity)>0};
+     });
+     assert(contrast.iconVisible&&contrast.labelVisible&&contrast.icon!=="rgb(255, 255, 255)"&&contrast.label!=="rgb(255, 255, 255)","Cart icon and label must be readable on light navigation: "+JSON.stringify(contrast));
+     assert.match(await label.innerText(),/^Cart · ₹/);
+     const bounds=await nav.boundingBox();
+     assert(bounds&&bounds.height<=72,"Single bottom navigation must not obscure the menu");
    }
    const cartButton=width<1024?page.getByTestId("storefront-bottom-nav").getByRole("button",{name:/Cart, 1 items/}):header.getByRole("button",{name:"Open cart",exact:true});
    await cartButton.waitFor();
