@@ -236,9 +236,19 @@ try {
    await recommendations.getByRole("button",{name:"Add Lemon Soda",exact:true}).waitFor();
    assert.equal(await recommendations.getByRole("button",{name:/^Add /}).count(),1);
    await page.screenshot({path:out+"/"+width+"-cart-recommendations.png",animations:"disabled"});
-   await recommendations.getByRole("button",{name:"Dismiss recommendations"}).click();
-   await recommendations.waitFor({state:"hidden"});
-   assert.equal(await page.getByRole("dialog").getByText("Your Cart",{exact:true}).count(),1,"Dismissing recommendations must not close cart");
+   if(width===320){
+     const accepted=page.waitForRequest(req=>new URL(req.url()).pathname==="/api/recommendations/interactions"&&req.method()==="POST"&&req.postDataJSON()?.interactionType==="ACCEPTED");
+     await recommendations.getByRole("button",{name:"Add Lemon Soda",exact:true}).click();
+     const payload=(await accepted).postDataJSON();
+     assert.match(payload.sessionId,/^rec-v1:[0-9a-f-]{36}$/);
+     assert.equal(payload.recommendedItemId,12);
+     await page.waitForFunction(token=>JSON.parse(localStorage.getItem("bro_cart_1")||"[]").some(i=>Number(i.id)===12&&"rec-v1:"+i.recommendationReference===token),payload.sessionId);
+     await recommendations.waitFor({state:"hidden"});
+   }else{
+     await recommendations.getByRole("button",{name:"Dismiss recommendations"}).click();
+     await recommendations.waitFor({state:"hidden"});
+   }
+   assert.equal(await page.getByRole("dialog").getByText("Your Cart",{exact:true}).count(),1,"Recommendation actions must not close cart");
 
    if(width===390){
      await page.emulateMedia({reducedMotion:"no-preference"});
