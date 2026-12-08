@@ -173,11 +173,17 @@ function LocationWorkspace({locationId}){
     {performance.isSuccess&&<><div className="grid grid-cols-2 gap-2">
       <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Suggestions viewed</p><p className="text-xl font-bold tabular-nums">{performance.data?.recommendationViews??"—"}</p></div>
       <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Added to cart rate</p><p className="text-xl font-bold tabular-nums">{performance.data?.overallAcceptanceRate==null?"—":Number(performance.data.overallAcceptanceRate).toFixed(1)+"%"}</p></div>
-    </div><h3 className="text-sm font-semibold">Most accepted pairings</h3>
+    </div><h3 className="text-sm font-semibold">Verified purchases</h3>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Paid orders with accepted items</p><p className="text-xl font-bold tabular-nums">{performance.data?.attributedPaidOrders??"—"}</p></div>
+        <div className="rounded-lg border p-3"><p className="text-xs text-muted-foreground">Attributed net sales</p><p className="text-xl font-bold tabular-nums">{performance.data?.attributedNetRevenue==null?"—":formatCurrency(performance.data.attributedNetRevenue)}</p></div>
+      </div>
+      <p className="text-xs text-muted-foreground">Verified units: {performance.data?.attributedPaidUnits??"—"}. Completed, paid and non-refunded orders with a matching acceptance reference only. After recorded discounts, before GST.</p>
+      <h3 className="text-sm font-semibold">Most accepted pairings</h3>
       {!(performance.data?.mostAcceptedPairings||[]).some(s=>s.acceptances>0)?<p className="text-sm text-muted-foreground">No recorded acceptances yet.</p>:
         (performance.data.mostAcceptedPairings||[]).filter(s=>s.acceptances>0).slice(0,5).map(s=><div key={s.sourceItemId+":"+s.recommendedItemId} className="flex justify-between gap-3 border-b py-2 text-sm"><span>{s.sourceItemName} + {s.recommendedItemName}</span><strong className="shrink-0">{s.acceptances} adds</strong></div>)}
     </>}
-    <p className="text-xs text-muted-foreground">An add to cart is not a paid sale. Actual attributed revenue is not measured yet.</p>
+    <p className="text-xs text-muted-foreground">Cart adds are not sales. Paid attribution counts one unit per linked acceptance; unlinked historical purchases are excluded. Attributed sales are not proven incremental revenue.</p>
   </section>}
   {correction.isError&&<p role="alert" className="text-sm text-destructive">Could not save pairing correction. Please retry.</p>}
   {correction.isSuccess&&<p role="status" className="text-sm text-muted-foreground">Pairing correction saved.</p>}
