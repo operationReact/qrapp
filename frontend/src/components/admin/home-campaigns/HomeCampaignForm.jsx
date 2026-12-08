@@ -64,7 +64,7 @@ const TARGET_TYPE_OPTIONS = [
   { value: "PARTY_ORDER", label: "Open Party Order form" },
   { value: "EXTERNAL", label: "Open external link" },
   { value: "MENU_ITEM", label: "Menu item (reserved)" },
-  { value: "CAMPAIGN", label: "Campaign (reserved)" },
+  { value: "CAMPAIGN", label: "Campaign / Pre-Order (target: preorder)" },
 ];
 
 const VISUAL_VARIANTS = [
