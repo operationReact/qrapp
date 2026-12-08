@@ -1,15 +1,12 @@
-import { useState } from "react";
-import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { UserCircleIcon, ShoppingCartSimpleIcon, WalletIcon, MagnifyingGlassIcon, XIcon, CaretDownIcon } from "@phosphor-icons/react";
+import { UserCircleIcon, ShoppingCartSimpleIcon, WalletIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { LocationSelector } from "@/components/LocationSelector";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { walletBalanceOptions } from "@/query/options/wallet";
 
 export default function CustomerStorefrontHeader({ search, onSearch, vegFilter, onVegFilterChange, categories, activeCategory }) {
-  const [dietOpen,setDietOpen] = useState(false);
   const dietChoices = [["all","All food"],["veg","Veg"],["nonveg","Non-Veg"]];
   const { user, socialIdentity } = useAuth();
   const { cart, openDrawer } = useCart();
@@ -30,16 +27,10 @@ export default function CustomerStorefrontHeader({ search, onSearch, vegFilter, 
             {search && <button type="button" aria-label="Clear search" onClick={()=>onSearch("")}><XIcon size={16}/></button>}
           </label>
           <div className="bb-store-diet-compact" role="group" aria-label="Dietary preference">
-            <button type="button" role="switch" aria-label={vegFilter==="nonveg"?"Non-Veg only":"Veg only"} aria-checked={vegFilter==="veg"||vegFilter==="nonveg"} data-mode={vegFilter} className="bb-diet-switch" onClick={()=>onVegFilterChange(vegFilter==="all"?"veg":"all")}>
-              <span className="bb-diet-switch-label">{vegFilter==="nonveg"?"NON-VEG":"VEG"}</span>
+            <button type="button" role="switch" aria-label="Veg only" aria-checked={vegFilter==="veg"} className="bb-diet-switch" onClick={()=>onVegFilterChange(vegFilter==="veg"?"all":"veg")}>
+              <span className="bb-diet-switch-label">VEG</span>
               <span className="bb-diet-track" aria-hidden="true"><span/></span>
             </button>
-            <Popover open={dietOpen} onOpenChange={setDietOpen}>
-              <PopoverTrigger asChild><button type="button" className="bb-diet-more" aria-label="More dietary options"><CaretDownIcon size={15} weight="bold"/></button></PopoverTrigger>
-              <PopoverContent align="end" className="w-44 gap-1 p-2" aria-label="Choose dietary preference">
-                {dietChoices.map(([value,label])=><button key={value} type="button" aria-pressed={vegFilter===value} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm aria-pressed:bg-primary/10 aria-pressed:font-semibold" onClick={()=>{onVegFilterChange(value);setDietOpen(false);}}><span className="bb-store-diet-symbol" data-diet={value} aria-hidden="true"><span/></span>{label}</button>)}
-              </PopoverContent>
-            </Popover>
           </div>
           <div className="bb-store-diet" role="group" aria-label="Dietary preference">
             {dietChoices.map(([value, label]) => (
