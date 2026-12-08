@@ -41,6 +41,7 @@ public class RecommendationEngineService {
     private final InventoryService inventorySvc;
     private final MenuItemAddonGroupRepository addonGroups;
     private final RecommendationPolicyService policies;
+    private final ProductFamilyService families;
 
     static final int MAX_RESULTS = 2;
     static final BigDecimal BUDGET_RATIO = new BigDecimal("0.30");
@@ -111,14 +112,15 @@ public class RecommendationEngineService {
                     null, 35 + 35 * Math.min(1, confidence)));
         }
         // Reusable semantic evidence works even with zero manual rules or sales.
+        Map<Long,Family> familyOverrides = families.overrides(scope);
         Map<Long, Family> basketFamilies = cart.stream().collect(Collectors.toMap(
-                MenuItem::getId, FoodRelationshipPolicy::family));
+                MenuItem::getId, i -> ProductFamilyService.resolve(i,familyOverrides)));
         Set<Family> presentFamilies = new HashSet<>(basketFamilies.values());
         if (presentFamilies.stream().anyMatch(f -> f != Family.UNKNOWN)) {
             for (MenuItem target : menuRepo.findVisibleByLocationAndProductType(
                     scope, ProductType.PREPARED_FOOD, PageRequest.of(0, MAX_FAMILY_CATALOGUE))) {
                 if (!eligible(target, scope) || basket.containsKey(target.getId())) continue;
-                Family targetFamily = FoodRelationshipPolicy.family(target);
+                Family targetFamily = ProductFamilyService.resolve(target,familyOverrides);
                 if (presentFamilies.contains(targetFamily)) continue;
                 for (MenuItem source : cart) {
                     var relationship = FoodRelationshipPolicy.relationship(basketFamilies.get(source.getId()), targetFamily);
@@ -142,7 +144,7 @@ public class RecommendationEngineService {
         List<Long> classificationIds = new ArrayList<>(ids);
         classificationIds.addAll(targets.keySet());
         Map<Long, ItemClassificationResponse> classes = classificationSvc.getItemClassificationBatch(classificationIds, scope);
-        Set<String> present = cart.stream().map(i -> role(i, classes.get(i.getId()))).collect(Collectors.toSet());
+        Set<String> present = cart.stream().map(i -> role(i, classes.get(i.getId()),familyOverrides)).collect(Collectors.toSet());
 
         if (present.containsAll(Set.of("PRIMARY", "ACCOMPANIMENT", "DRINK"))) return empty("COMPLETE_MEAL");
         List<Ranked> ranked = new ArrayList<>();
@@ -151,8 +153,8 @@ public class RecommendationEngineService {
             BigDecimal price = prices.get(id);
             var stock = availability.get(id);
             if (stock == null || !stock.orderable() || !positive(price) || price.compareTo(budget) > 0) continue;
-            String role = c.roleOverride() != null ? c.roleOverride() : role(c.item(), classes.get(id));
-            Family candidateFamily = FoodRelationshipPolicy.family(c.item());
+            String role = c.roleOverride() != null ? c.roleOverride() : role(c.item(), classes.get(id),familyOverrides);
+            Family candidateFamily = ProductFamilyService.resolve(c.item(),familyOverrides);
             if (candidateFamily != Family.UNKNOWN && presentFamilies.contains(candidateFamily)) continue;
             if (!"UNKNOWN".equals(role) && present.contains(role)) continue;
             // Even a rule override cannot turn a known drink into a missing side.
@@ -182,16 +184,16 @@ public class RecommendationEngineService {
         for (Ranked rank : ranked) {
             Candidate c = rank.candidate();
             Long id = c.item().getId();
-            Family family = FoodRelationshipPolicy.family(c.item());
+            Family family = ProductFamilyService.resolve(c.item(),familyOverrides);
             if (seen.contains(id) || (family != Family.UNKNOWN && (selectedFamilies.contains(family) || roles.contains(family.role()))) || (!"UNKNOWN".equals(rank.role()) && roles.contains(rank.role()))
                     || rank.price().compareTo(remaining) > 0) continue;
             results.add(RecommendationSuggestion.builder().itemId(id).itemName(c.item().getName())
                     .imageUrl(c.item().getImageUrl()).price(rank.price()).source(c.source()).ruleId(c.ruleId())
                     .sourceItemId(c.sourceId()).isVeg(c.item().getIsVeg()).productType(c.item().getProductType() == null ? null : c.item().getProductType().name())
                     .sourceFamily(c.sourceId() == null ? null : basketFamilies.getOrDefault(c.sourceId(), Family.UNKNOWN).name())
-                    .targetFamily(FoodRelationshipPolicy.family(c.item()).name())
+                    .targetFamily(ProductFamilyService.resolve(c.item(),familyOverrides).name())
                     .reason("FAMILY".equals(c.source()) ? FoodRelationshipPolicy.relationship(
-                            basketFamilies.get(c.sourceId()), FoodRelationshipPolicy.family(c.item()))
+                            basketFamilies.get(c.sourceId()), ProductFamilyService.resolve(c.item(),familyOverrides))
                             .map(FoodRelationshipPolicy.Relationship::reason).orElse("Complements your order")
                             : "AUTO".equals(c.source()) ? "Frequently ordered together" :
                             "MANUAL".equals(c.source()) ? "Pairs with your order" : "Complements your order")
@@ -221,6 +223,10 @@ public class RecommendationEngineService {
         return (normalize(i.getName()) + " " + category(i)).matches(".*\\b(combos?|thalis?|meal deals?|meal boxes?)\\b.*");
     }
     static String role(MenuItem i, ItemClassificationResponse c) {
+        return role(i,c,Map.of());
+    }
+    static String role(MenuItem i, ItemClassificationResponse c,Map<Long,Family> overrides) {
+        if(overrides.containsKey(i.getId()))return ProductFamilyService.resolve(i,overrides).role();
         String raw = c != null && c.getComboRole() != null ? normalize(c.getComboRole().getName()) : "";
         String role = roleName(raw);
         if (!"UNKNOWN".equals(role)) return role;
