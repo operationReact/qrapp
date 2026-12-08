@@ -92,3 +92,6 @@ export const blockRecommendationPair = (locationId,sourceItemId,targetItemId) =>
   apiClient.post("/api/admin/growth/recommendation-blocks",{sourceItemId,targetItemId},{params:{locationId}}).then(r=>r.data);
 export const unblockRecommendationPair = (locationId,sourceItemId,targetItemId) =>
   apiClient.delete("/api/admin/growth/recommendation-blocks",{params:{locationId,sourceItemId,targetItemId}}).then(r=>r.data);
+
+export const setRecommendationEnabled = (locationId,enabled) =>
+  apiClient.patch("/api/admin/growth/recommendation-policy/enabled",{enabled},{params:{locationId}}).then(r=>r.data);
