@@ -22,7 +22,7 @@ export default function CustomerStorefrontHeader({ search, onSearch, vegFilter, 
         <div className="bb-store-tools">
           <label className="bb-store-search">
             <MagnifyingGlassIcon size={19} aria-hidden="true"/>
-            <input aria-label="Search menu" placeholder="Search for meals, snacks..." value={search} onChange={e=>onSearch(e.target.value)} type="search" />
+            <input aria-label="Search menu" placeholder="What are you craving?" value={search} onChange={e=>onSearch(e.target.value)} type="search" />
             {search && <button type="button" aria-label="Clear search" onClick={()=>onSearch("")}><XIcon size={16}/></button>}
           </label>
           <div className="bb-store-diet" role="group" aria-label="Dietary preference">
@@ -36,7 +36,7 @@ export default function CustomerStorefrontHeader({ search, onSearch, vegFilter, 
         </div>
         <div className="bb-store-account">
           {user?.token && <Link to="/wallet" className="bb-store-wallet" aria-label="Open wallet"><WalletIcon size={18}/><span>{wallet?.balance != null ? "₹"+Number(wallet.balance).toFixed(0) : "Wallet"}</span></Link>}
-          <Link to={user || socialIdentity ? "/profile" : "/login"} search={user || socialIdentity ? {view:"account"} : undefined} className="bb-store-account-link max-lg:hidden!" aria-label={user || socialIdentity ? "Open account" : "Sign in"}><UserCircleIcon size={27}/><span>{user || socialIdentity ? "Account" : "Sign in"}</span></Link>
+          <Link to={user || socialIdentity ? "/profile" : "/login"} search={user || socialIdentity ? {view:"account"} : undefined} className="bb-store-account-link" aria-label={user || socialIdentity ? "Open account" : "Sign in"}><UserCircleIcon size={27}/><span>{user || socialIdentity ? "Account" : "Sign in"}</span></Link>
           <button type="button" className="bb-store-desktop-cart" onClick={openDrawer} aria-label="Open cart"><ShoppingCartSimpleIcon size={19}/> Cart {count>0 && <span>· {count}</span>}</button>
         </div>
       </div>
