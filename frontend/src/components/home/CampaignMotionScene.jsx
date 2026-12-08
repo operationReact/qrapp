@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { CaretRightIcon } from "@phosphor-icons/react";
-import { createSceneAnimation, getMotionArtwork, getSceneMotion } from "./campaignScenes";
+import { createSceneAnimation, getMotionArtwork, getSceneMotion, getBundledArtwork } from "./campaignScenes";
 import { runCampaignAction } from "./campaignActions";
 import "@/styles/campaign-motion-scene.css";
 
@@ -59,9 +59,14 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
    if(observer)observer.observe(root.current);
    return ()=>{observer?.disconnect();document.removeEventListener("visibilitychange",sync);};
  },[]);
- const artwork=getMotionArtwork(campaign);
- const [failedArtwork,setFailedArtwork]=useState(null);
- const artworkKey=artwork ? artwork.desktop+"|"+artwork.mobile : null;
+ const customArtwork=getMotionArtwork(campaign);
+ const bundledArtwork=getBundledArtwork(scene.key);
+ const [failedArtwork,setFailedArtwork]=useState([]);
+ const keyFor=art=>art?art.desktop+"|"+art.mobile:null;
+ const customReady=customArtwork&&!failedArtwork.includes(keyFor(customArtwork));
+ const bundledReady=bundledArtwork&&!failedArtwork.includes(keyFor(bundledArtwork));
+ const artwork=customReady?customArtwork:bundledReady?bundledArtwork:null;
+ const artworkKey=keyFor(artwork);
  const active=campaign.isActive!==false;
  const enabled=campaign.animationPreset!=="NONE";
  const playing=active&&enabled&&!reduced&&visible&&inView;
@@ -76,8 +81,8 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
      {scene.key==="preorder"&&<motion.div className="bb-motion-calendar" {...entrance("emblem")}><b>PLAN</b><span>✓</span></motion.div>}
      {scene.key==="combo"&&<motion.div className="bb-motion-ticket" {...entrance("emblem")}>COMBO</motion.div>}
      {scene.key==="party"&&<motion.div className="bb-motion-ribbon" {...entrance("emblem")}>CELEBRATE</motion.div>}
-     {artwork && failedArtwork!==artworkKey ? <motion.div className="bb-motion-custom-art" {...entrance("food")}>
-       <picture><source media="(max-width: 639px)" srcSet={artwork.mobile}/><img src={artwork.desktop} alt="" decoding="async" draggable={false} loading={active?"eager":"lazy"} onError={()=>setFailedArtwork(artworkKey)}/></picture>
+     {artwork ? <motion.div key={artworkKey} className="bb-motion-custom-art" data-artwork-source={customReady?"admin":"bundled"} {...entrance("food")}>
+       <picture><source media="(max-width: 639px)" srcSet={artwork.mobile}/><img src={artwork.desktop} alt="" decoding="async" draggable={false} loading={active?"eager":"lazy"} onError={()=>setFailedArtwork(previous=>previous.includes(artworkKey)?previous:[...previous,artworkKey])}/></picture>
      </motion.div> : scene.art.map((dish,i)=><motion.div key={dish} className={"bb-motion-food bb-motion-food-"+dish+" bb-motion-food-"+i} {...entrance("food",i)} />)}
    </div>
    <div className="campaign-content bb-motion-copy" key={"copy:"+replayKey+":"+String(playing)}>

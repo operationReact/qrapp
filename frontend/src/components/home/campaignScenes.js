@@ -83,3 +83,10 @@ export function getSceneMotion(sceneKey,layer,index,playing){
  const {delay,duration,...start}=getSceneTrack(sceneKey,layer,index);
  return {initial:{opacity:0,...start},animate:end,transition:{delay,duration,ease:[.19,1,.22,1]}};
 }
+
+// Local, original artwork: no remote image requests or admin setup required.
+const BUNDLED_ARTWORK = Object.freeze({"preorder":"/premium-artwork/preorder-hero.webp","combo":"/premium-artwork/combo-hero.webp","party":"/premium-artwork/party-hero.webp"});
+export function getBundledArtwork(sceneKey) {
+ const url=Object.hasOwn(BUNDLED_ARTWORK,sceneKey)?BUNDLED_ARTWORK[sceneKey]:null;
+ return url?{desktop:url,mobile:url}:null;
+}

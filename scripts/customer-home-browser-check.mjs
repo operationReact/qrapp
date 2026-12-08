@@ -162,6 +162,21 @@ try {
        });
        assert(art.every(Boolean),"Desktop food artwork stays inside the stage");
      }
+     const premium=hero.locator('[data-campaign-active="true"] .bb-motion-custom-art[data-artwork-source="bundled"] img');
+     await premium.waitFor({state:"visible"});
+     const expectedArtwork=["preorder","combo","party"][n-1]+"-hero.webp";
+     await page.waitForFunction(expected=>{
+       const img=document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-custom-art[data-artwork-source="bundled"] img');
+       return img&&img.complete&&img.naturalWidth===512&&img.currentSrc.endsWith("/premium-artwork/"+expected);
+     },expectedArtwork);
+     const geometry=await premium.evaluate(img=>{
+       const r=img.getBoundingClientRect(),stage=img.closest(".bb-motion-stage").getBoundingClientRect();
+       const canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+       const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0);
+       const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+       return {inside:r.left>=stage.left-1&&r.right<=stage.right+1&&r.top>=stage.top-1&&r.bottom<=stage.bottom+1,transparent:pixels.some((v,i)=>i%4===3&&v===0),opaque:pixels.some((v,i)=>i%4===3&&v===255)};
+     });
+     assert(geometry.inside&&geometry.transparent&&geometry.opaque,"Premium artwork must decode with transparency and remain inside stage");
      await page.screenshot({path:out+"/"+width+"-campaign-"+n+".png",animations:"disabled"});
    }
    const second=hero.getByRole("button",{name:"Show campaign 2",exact:true});
