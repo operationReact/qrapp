@@ -8,14 +8,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { submitPartyOrderEstimate } from "@/services/party-order-service";
 import { toast } from "sonner";
@@ -177,16 +169,15 @@ export default function PartyOrderEstimateDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1rem)] min-w-0 flex-col gap-3 overflow-hidden p-4 sm:max-w-2xl sm:p-6">
         <DialogHeader>
           <DialogTitle className="text-base md:text-lg">
-            Send Estimate for{" "}
-            <span className="text-primary">{order.eventType} Event</span>
+            {order.estimatedAmount ? "Update Estimate" : "Prepare Estimate"}
           </DialogTitle>
           <DialogDescription className="text-secondary-foreground">
             {order?.userName ? (
               <span className="flex gap-1 items-center">
-                <UserIcon weight="duotone" /> For {order.userName}
+                <UserIcon weight="duotone" /> Order #{order.id} · {order.userName}
               </span>
             ) : (
               "Set per-item pricing and send estimate to customer."
@@ -197,11 +188,11 @@ export default function PartyOrderEstimateDialog({
         <form
           id={`send-party-estimate-${order.id}`}
           onSubmit={handleSubmit}
-          className="space-y-4 pb-1 px-1 min-w-0 max-h-[60vh] overflow-y-auto no-scrollbar"
+          className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-0.5 pb-2 scroll-pb-4"
         >
           {/* Customer summary */}
           {order && (
-            <div className="rounded-lg bg-muted/70 px-3 py-4">
+            <div className="rounded-lg bg-muted/50 px-3 py-2">
               <p className="text-xs/relaxed text-secondary-foreground/60 uppercase font-medium mb-2">
                 Event Details
               </p>
@@ -267,126 +258,48 @@ export default function PartyOrderEstimateDialog({
               </Button>
             </div>
 
-            <div className="overflow-x-auto rounded-sm border border-input">
-              <Table className="min-w-[500px]">
-                <TableHeader className="bg-muted/50">
-                  <TableRow>
-                    <TableHead className="w-[36%]">Menu Item</TableHead>
-                    <TableHead className="text-right w-[22%]">
-                      Quoted Price ₹
-                      <span className="block font-normal text-[10px] text-secondary-foreground/70">
-                        per person
+            <div className="grid gap-2" data-testid="party-estimate-items">
+              {rows.map((row, idx) => {
+                const profit = calcProfit(row);
+                return (
+                  <div key={idx} className="min-w-0 rounded-xl border border-input p-3 space-y-2">
+                    <div className="flex items-end gap-2">
+                      <label className="min-w-0 flex-1 text-xs font-medium">
+                        Menu item {idx + 1}
+                        <Input className="mt-1 h-10 text-base sm:text-sm" value={row.itemName} placeholder="Item name"
+                          onChange={e=>updateRow(idx,"itemName",e.target.value)} />
+                      </label>
+                      <Button size="icon" variant="ghost" type="button" className="shrink-0 min-h-10 min-w-10" aria-label={`Remove item ${idx+1}`} onClick={()=>removeRow(idx)}><X size={16}/></Button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="min-w-0 text-xs font-medium">
+                        Quote (₹ / person)
+                        <Input className="mt-1 h-10 text-base sm:text-sm" type="number" inputMode="decimal" min="0" step="1" value={row.quotedPrice} placeholder="0" onChange={e=>updateRow(idx,"quotedPrice",e.target.value)}/>
+                      </label>
+                      <label className="min-w-0 text-xs font-medium">
+                        Cost (₹ / person)
+                        <Input className="mt-1 h-10 text-base sm:text-sm" type="number" inputMode="decimal" min="0" step="1" value={row.estimatedCost} placeholder="0" onChange={e=>updateRow(idx,"estimatedCost",e.target.value)}/>
+                      </label>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+                      <span className="text-muted-foreground">Profit · {people} guests</span>
+                      <span className={cn("font-semibold tabular-nums",profit>0?"text-emerald-600":profit<0?"text-red-500":"text-muted-foreground")}>
+                        {row.quotedPrice && row.estimatedCost ? formatCurrency(profit*people) : "—"}
                       </span>
-                    </TableHead>
-                    <TableHead className="text-right w-[22%]">
-                      Est. Cost ₹
-                      <span className="block font-normal text-[10px] text-secondary-foreground/70">
-                        per person
-                      </span>
-                    </TableHead>
-                    <TableHead className="text-right w-[16%]">
-                      Profit ₹
-                      <span className="block font-normal text-[10px] text-secondary-foreground/70">
-                        × {people} pax
-                      </span>
-                    </TableHead>
-                    <TableHead className="w-[4%]"></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((row, idx) => {
-                    const profit = calcProfit(row);
-                    return (
-                      <TableRow key={idx}>
-                        <TableCell className="w-[36%]">
-                          <input
-                            value={row.itemName}
-                            onChange={(e) =>
-                              updateRow(idx, "itemName", e.target.value)
-                            }
-                            placeholder="Item name"
-                            className="w-full bg-transparent outline-none text-sm placeholder:text-muted-foreground"
-                          />
-                        </TableCell>
-                        <TableCell className="w-[22%]">
-                          <input
-                            type="number"
-                            min="0"
-                            step="1"
-                            value={row.quotedPrice}
-                            onChange={(e) =>
-                              updateRow(idx, "quotedPrice", e.target.value)
-                            }
-                            placeholder="0"
-                            className="w-full bg-transparent outline-none text-sm text-right placeholder:text-muted-foreground"
-                          />
-                        </TableCell>
-                        <TableCell className="w-[22%]">
-                          <input
-                            type="number"
-                            min="0"
-                            step="1"
-                            value={row.estimatedCost}
-                            onChange={(e) =>
-                              updateRow(idx, "estimatedCost", e.target.value)
-                            }
-                            placeholder="0"
-                            className="w-full bg-transparent outline-none text-sm text-right placeholder:text-muted-foreground"
-                          />
-                        </TableCell>
-                        <TableCell
-                          className={cn(
-                            "w-[16%] text-right tabular-nums",
-                            profit >= 0 ? "text-emerald-600" : "text-red-500",
-                          )}
-                        >
-                          {row.quotedPrice && row.estimatedCost ? (
-                            <span>
-                              <span className="block text-xs font-medium">
-                                {(profit >= 0 ? "+" : "") +
-                                  (profit * people).toLocaleString("en-IN")}
-                              </span>
-                              <span className="font-medium text-muted-foreground text-xs">
-                                {(profit >= 0 ? "+" : "") +
-                                  profit.toLocaleString("en-IN")}{" "}
-                                × {people}
-                              </span>
-                            </span>
-                          ) : (
-                            "—"
-                          )}
-                        </TableCell>
-                        <TableCell className="w-[4%] text-center">
-                          <Button
-                            size="icon-xs"
-                            variant="secondary"
-                            type="button"
-                            onClick={() => removeRow(idx)}
-                          >
-                            <X size={12} />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                  {rows.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={5} className="text-center">
-                        No items — click "Add Item" to start
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+                    </div>
+                  </div>
+                );
+              })}
+              {rows.length===0 && <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">Add a menu item to begin.</p>}
             </div>
 
             {/* Totals */}
             {rows.some((r) => r.quotedPrice || r.estimatedCost) && (
-              <div className="mt-2 rounded-lg bg-muted/50 px-3 py-2 space-y-1 text-sm">
+              <div className="mt-3 rounded-xl bg-muted/50 p-3 space-y-2 text-sm">
                 <p className="text-secondary-foreground font-medium">
                   Total (per person × {people} people)
                 </p>
-                <div className="flex gap-4 flex-wrap">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 [&>div]:min-w-0 [&>div>span]:block [&>div>span]:break-words">
                   <div>
                     <span className="text-muted-foreground">Revenue: </span>
                     <span className="font-semibold">
@@ -404,12 +317,10 @@ export default function PartyOrderEstimateDialog({
                     <span
                       className={cn(
                         "font-bold",
-                        totals.profit >= 0
-                          ? "text-emerald-600"
-                          : "text-red-500",
+                        totals.profit > 0 ? "text-emerald-600" : totals.profit < 0 ? "text-red-500" : "text-foreground",
                       )}
                     >
-                      {totals.profit >= 0 ? "+" : ""}
+                      {totals.profit > 0 ? "+" : ""}
                       {formatCurrency(totals.profit)}
                     </span>
                   </div>
@@ -478,7 +389,7 @@ export default function PartyOrderEstimateDialog({
           </Field>
 
           {/* Expiry hours */}
-          <Field className="grid grid-cols-[auto_auto_auto] w-fit items-center gap-3">
+          <Field className="flex flex-wrap items-center gap-2">
             <FieldLabel htmlFor="expiry-hours">Estimate valid for</FieldLabel>
             <FieldContent>
               <Input
@@ -496,7 +407,7 @@ export default function PartyOrderEstimateDialog({
           </Field>
         </form>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0 gap-2 border-t pt-3 sm:flex-row">
           <Button
             type="button"
             variant="outline"
@@ -509,7 +420,7 @@ export default function PartyOrderEstimateDialog({
             type="submit"
             disabled={submitMutation.isPending}
           >
-            {submitMutation.isPending ? "Submitting…" : "Send Estimate"}
+            {submitMutation.isPending ? "Submitting…" : order.estimatedAmount ? "Update Estimate" : "Send Estimate"}
           </Button>
         </DialogFooter>
       </DialogContent>
