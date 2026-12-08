@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, useRef, useLayoutEffect } from "react";
 import PropTypes from "prop-types";
 import Autoplay from "embla-carousel-autoplay";
 import { Link } from "@tanstack/react-router";
@@ -132,6 +132,8 @@ export default function ImmersiveHomeHero({
   vegFilter,
   onVegFilterChange,
   showOverlayControls = true,
+  header = null,
+  searchActive = false,
 }) {
   const { data } = useQuery(homeCampaignFeedOptions(locationId));
   const { user } = useAuth();
@@ -154,6 +156,20 @@ export default function ImmersiveHomeHero({
     [],
   );
 
+  const canvasRef = useRef(null);
+  const headerRef = useRef(null);
+  useLayoutEffect(() => {
+    if (!header || !headerRef.current || !canvasRef.current) return;
+    const node = headerRef.current;
+    const canvas = canvasRef.current;
+    const sync = () => canvas.style.setProperty("--bb-hero-controls-height", `${node.getBoundingClientRect().height}px`);
+    sync();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
+    observer?.observe(node);
+    window.addEventListener("resize",sync);
+    return () => { observer?.disconnect(); window.removeEventListener("resize",sync); };
+  }, [Boolean(header)]);
+
   const [partyOpen, setPartyOpen] = useState(false);
   const [partyPending, setPartyPending] = useState(false);
   const [partyCreated, setPartyCreated] = useState(false);
@@ -167,7 +183,9 @@ export default function ImmersiveHomeHero({
   };
 
   return (
-    <div className="customer-home-hero relative isolate overflow-hidden rounded-b-3xl">
+    <div ref={canvasRef} className={`customer-home-hero relative isolate overflow-hidden rounded-b-3xl${header ? " bb-unified-canvas" : ""}${header && searchActive ? " bb-canvas-searching" : ""}`} data-unified-canvas={header ? "true" : undefined}>
+      {header && <div ref={headerRef} className="bb-hero-controls">{header}</div>}
+      {header && <div className="bb-hero-promotion-space" aria-hidden="true"/>}
       <CombosDrawer open={combosOpen} onOpenChange={setCombosOpen} />
       <BuildYourOwnComboDrawer open={byocOpen} onOpenChange={setByocOpen} />
 
@@ -217,7 +235,7 @@ export default function ImmersiveHomeHero({
       <Carousel
         opts={{ loop: heroCampaigns.length > 1 }}
         plugins={heroCampaigns.length > 1 ? [plugin] : []}
-        className="absolute inset-0 h-full"
+        className="bb-hero-carousel absolute inset-0 h-full"
       >
         <CarouselContent className="ml-0 h-full">
           {slides.map((campaign, index) => (
@@ -289,4 +307,6 @@ ImmersiveHomeHero.propTypes = {
   vegFilter: PropTypes.string,
   onVegFilterChange: PropTypes.func,
   showOverlayControls: PropTypes.bool,
+  header: PropTypes.node,
+  searchActive: PropTypes.bool,
 };
