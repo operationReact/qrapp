@@ -7,7 +7,7 @@ import { useLocation } from "@/context/LocationContext";
 import { ROLE } from "@/lib/roles";
 import { menuOptions } from "@/query/options/menu";
 import { recommendationRulesOptions, autoSuggestionsOptions } from "@/query/options/recommendations";
-import { getCartRecommendations, fetchRecommendationAnalytics, reviewSuggestion, fetchRecommendationPolicy, saveRecommendationPolicy, setRecommendationEnabled, fetchRecommendationBlocks, blockRecommendationPair, unblockRecommendationPair } from "@/services/recommendation-service";
+import { getCartRecommendations, fetchRecommendationAnalytics, reviewSuggestion, fetchRecommendationPolicy, saveRecommendationPolicy, setRecommendationEnabled, fetchProductFamilies, saveProductFamily, fetchRecommendationBlocks, blockRecommendationPair, unblockRecommendationPair } from "@/services/recommendation-service";
 import { formatCurrency } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/(growth)/recommendations")({
@@ -192,6 +192,7 @@ function LocationWorkspace({locationId}){
       {policy.isError&&<p role="alert" className="text-xs text-destructive">Could not load location settings. No changes have been made.</p>}
       {updatePolicy.isError&&<p role="alert" className="text-xs text-destructive">Could not save settings. Please retry.</p>}
       {updatePolicy.isSuccess&&<p role="status" className="text-xs text-muted-foreground">Recommendation mode saved for this location.</p>}
+      <ProductFamilyEditor locationId={locationId} onChanged={()=>{setRequest(null);client.invalidateQueries({queryKey:["recommendation-workspace-preview",locationId]});client.invalidateQueries({queryKey:["contextual-cart-suggestions",locationId]});}}/>
       <p className="text-xs text-muted-foreground">Discounts remain in Promotions.</p>
       <p className="text-xs text-muted-foreground">Active manual rules: {active}. Existing rules are optional overrides, not required for automatic family matching.</p>
       {rules.isError&&<p role="alert" className="text-xs text-destructive">Manual rules could not be loaded.</p>}
@@ -199,4 +200,49 @@ function LocationWorkspace({locationId}){
     </div>
   </details>
  </>;
+}
+
+const familyName=family=>family==="UNKNOWN"?"Unrecognized":String(family||"").toLowerCase().replaceAll("_"," ").replace(/^./,s=>s.toUpperCase());
+function ProductFamilyEditor({locationId,onChanged}){
+ const [open,setOpen]=useState(false);
+ const [search,setSearch]=useState("");
+ const [onlyUnknown,setOnlyUnknown]=useState(true);
+ const [selected,setSelected]=useState("");
+ const [draft,setDraft]=useState("");
+ const client=useQueryClient();
+ const key=["growth","product-families",locationId];
+ const query=useQuery({queryKey:key,queryFn:()=>fetchProductFamilies(locationId),enabled:open,retry:false});
+ const items=Array.isArray(query.data?.items)?query.data.items:[];
+ const item=items.find(i=>String(i.itemId)===selected);
+ const mutation=useMutation({
+   mutationFn:()=>saveProductFamily(locationId,item.itemId,draft==="AUTO"?null:draft),
+   onSuccess:saved=>{client.setQueryData(key,previous=>({...previous,items:previous.items.map(i=>i.itemId===saved.itemId?saved:i)}));setDraft(saved.overrideFamily??"AUTO");onChanged();},
+ });
+ const filtered=items.filter(i=>!i.combo&&(!onlyUnknown||i.effectiveFamily==="UNKNOWN"||String(i.itemId)===selected)&&i.name.toLowerCase().includes(search.toLowerCase()));
+ return <details className="rounded-lg border p-3" onToggle={e=>setOpen(e.currentTarget.open)}>
+   <summary className="cursor-pointer text-sm font-semibold">Correct product food family</summary>
+   {open&&<div className="mt-3 space-y-3">
+     <p className="text-xs text-muted-foreground">Most products are recognized automatically. Correct unusual names only when necessary. This changes food pairings, not dietary or ingredient information.</p>
+     {query.isLoading&&<p role="status" className="text-sm">Loading product intelligence…</p>}
+     {query.isError&&<p role="alert" className="text-sm text-destructive">Could not load product families.</p>}
+     {query.isSuccess&&<>
+       <p className="text-xs text-muted-foreground">{items.filter(i=>!i.combo&&i.effectiveFamily==="UNKNOWN").length} products unrecognized in this list. {query.data.truncated?"Showing the first 500 visible prepared-food products.":""}</p>
+       <input aria-label="Search product families" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search products" className="w-full rounded-lg border bg-background px-3 py-2 text-sm"/>
+       <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={onlyUnknown} onChange={e=>setOnlyUnknown(e.target.checked)} className="size-4 accent-primary"/>Show unrecognized products only</label>
+       <label className="block text-xs font-medium" htmlFor="family-item">Product</label>
+       <select id="family-item" value={selected} disabled={mutation.isPending} onChange={e=>{const id=e.target.value;setSelected(id);setDraft(items.find(i=>String(i.itemId)===id)?.overrideFamily??"AUTO");mutation.reset();}} className="w-full rounded-lg border bg-background px-3 py-2 text-sm">
+         <option value="">Choose a product</option>{filtered.map(i=><option key={i.itemId} value={String(i.itemId)}>{i.name}</option>)}
+       </select>
+       {item&&<><p className="text-xs text-muted-foreground">Automatic: {familyName(item.inferredFamily)} · Current: {familyName(item.effectiveFamily)}</p>
+         <label className="block text-xs font-medium" htmlFor="family-choice">Food family</label>
+         <select id="family-choice" value={draft} disabled={mutation.isPending} onChange={e=>{setDraft(e.target.value);mutation.reset();}} className="w-full rounded-lg border bg-background px-3 py-2 text-sm">
+           <option value="AUTO">Automatic (reset)</option>{(query.data.families||[]).map(f=><option key={f} value={f}>{familyName(f)}</option>)}
+         </select>
+         <button type="button" disabled={mutation.isPending||draft===(item.overrideFamily??"AUTO")} onClick={()=>mutation.mutate()} className="w-full rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">{mutation.isPending?"Saving…":"Save food family"}</button>
+       </>}
+       {mutation.isSuccess&&<p role="status" className="text-xs text-muted-foreground">Food family saved for this location.</p>}
+       {mutation.isError&&<p role="alert" className="text-xs text-destructive">Could not save food family. Please retry.</p>}
+     </>}
+   </div>}
+ </details>;
 }

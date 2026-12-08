@@ -20,6 +20,7 @@ async function fixture(width,height,role="SUPER_ADMIN") {
   let reviewStatus="PENDING";
   const modes=new Map();
   const blocks=new Map();
+  const families=new Map();
   await context.route("https://api.broandbro.in/**",async route=>{
     const path=new URL(route.request().url()).pathname;
     const headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, PUT, PATCH, DELETE, OPTIONS","access-control-allow-headers":"*"};
@@ -27,6 +28,16 @@ async function fixture(width,height,role="SUPER_ADMIN") {
     if(path==="/api/admin/growth/suggestions/501/review"&&route.request().method()==="POST"){
       reviewStatus=route.request().postDataJSON().action==="ACCEPT"?"ACCEPTED":"REJECTED";
       return route.fulfill({json:{id:501,status:reviewStatus},headers});
+    }
+    if(path.startsWith("/api/admin/growth/product-families")){
+      const loc=new URL(route.request().url()).searchParams.get("locationId");
+      const view=()=>({itemId:103,name:"House Special",inferredFamily:"UNKNOWN",effectiveFamily:families.get(loc)||"UNKNOWN",overrideFamily:families.get(loc)||null,combo:false});
+      if(route.request().method()==="PUT"){
+        const value=route.request().postDataJSON().family;
+        if(value==null)families.delete(loc);else families.set(loc,value);
+        return route.fulfill({json:view(),headers});
+      }
+      return route.fulfill({json:{families:["UNKNOWN","BIRYANI","TEA","RAITA"],items:[view()],truncated:false},headers});
     }
     if(path==="/api/admin/growth/recommendation-blocks"){
       const url=new URL(route.request().url());const loc=url.searchParams.get("locationId");
@@ -197,6 +208,17 @@ try {
         await workspace.getByText("25.0%",{exact:true}).waitFor();
         await workspace.getByText("25 adds",{exact:true}).waitFor();
         await workspace.getByText("Advanced settings",{exact:true}).click();
+        await workspace.getByText("Correct product food family",{exact:true}).click();
+        await workspace.getByLabel("Product",{exact:true}).selectOption("103");
+        await workspace.getByLabel("Food family",{exact:true}).selectOption("BIRYANI");
+        const familySave=page.waitForRequest(req=>new URL(req.url()).pathname==="/api/admin/growth/product-families/103"&&req.method()==="PUT");
+        await workspace.getByRole("button",{name:"Save food family",exact:true}).click();
+        assert.deepEqual((await familySave).postDataJSON(),{family:"BIRYANI"});
+        await workspace.getByText("Automatic: Unrecognized · Current: Biryani",{exact:true}).waitFor();
+        await workspace.getByLabel("Food family",{exact:true}).selectOption("AUTO");
+        await workspace.getByRole("button",{name:"Save food family",exact:true}).click();
+        await workspace.getByText("Automatic: Unrecognized · Current: Unrecognized",{exact:true}).waitFor();
+        await workspace.getByText("Correct product food family",{exact:true}).click();
         await workspace.getByRole("link",{name:/Manual pairing overrides/}).waitFor();
         const master=workspace.getByRole("switch",{name:"Enable recommendation engine"});
         await master.waitFor();

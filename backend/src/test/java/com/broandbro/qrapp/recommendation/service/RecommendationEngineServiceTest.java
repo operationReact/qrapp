@@ -32,7 +32,9 @@ class RecommendationEngineServiceTest {
     final RecommendationPolicyService policies = new RecommendationPolicyService(settingRepo);
     final AppSettingRepository blockSettings=mock(AppSettingRepository.class);
     final RecommendationPairBlockService pairBlocks=new RecommendationPairBlockService(blockSettings,menu);
-    final RecommendationEngineService engine = new RecommendationEngineService(rules,pairBlocks,auto,menu,prices,classification,inventory,addons,policies);
+    final AppSettingRepository familySettings=mock(AppSettingRepository.class);
+    final ProductFamilyService families=new ProductFamilyService(familySettings,menu);
+    final RecommendationEngineService engine = new RecommendationEngineService(rules,pairBlocks,auto,menu,prices,classification,inventory,addons,policies,families);
 
     MenuItem item(long id,String name,String category,long location) {
         var i = new MenuItem(); i.setId(id); i.setName(name); i.setAvailable(true);
@@ -262,5 +264,35 @@ class RecommendationEngineServiceTest {
         when(settingRepo.findById("recommendation_policy_1")).thenReturn(Optional.of(setting));
         assertEquals("RECOMMENDATIONS_DISABLED",engine.getCartSuggestions(req(1)).getResolvedBy());
         verifyNoInteractions(rules,auto,prices,classification,inventory,addons,blockSettings);
+    }
+
+    @Test void administratorCanCorrectUnrecognizedProductWithoutManualPairRule() {
+        var main=item(1,"House Special","Specials",1);var side=item(2,"Raita","Sides",1);
+        setup(main,side);familyCatalogue(side);
+        assertTrue(engine.getCartSuggestions(req(1)).getSuggestions().isEmpty());
+        var override=new AppSetting();override.setKey("recommendation_family_1_1");override.setValue("BIRYANI");
+        when(familySettings.findByKeyStartingWith("recommendation_family_1_")).thenReturn(List.of(override));
+        var suggestions=engine.getCartSuggestions(req(1)).getSuggestions();
+        assertEquals(1,suggestions.size());assertEquals("BIRYANI",suggestions.get(0).getSourceFamily());
+        assertEquals(2L,suggestions.get(0).getItemId());
+        assertTrue(families.overrides(2L).isEmpty());
+    }
+    @Test void explicitUnknownSuppressesInferredSemanticMatching() {
+        var main=item(1,"Biryani","Mains",1);var side=item(2,"Raita","Sides",1);
+        setup(main,side);familyCatalogue(side);
+        var override=new AppSetting();override.setKey("recommendation_family_1_1");override.setValue("UNKNOWN");
+        when(familySettings.findByKeyStartingWith("recommendation_family_1_")).thenReturn(List.of(override));
+        assertTrue(engine.getCartSuggestions(req(1)).getSuggestions().isEmpty());
+    }
+    @Test void familyCorrectionIsScopedAndResetRestoresInference() {
+        var main=item(1,"Masala Tea","Drinks",1);main.setProductType(ProductType.PREPARED_FOOD);
+        when(menu.findByIdAndLocationId(1L,1L)).thenReturn(Optional.of(main));
+        assertThrows(IllegalArgumentException.class,()->families.set(2L,1L,FoodRelationshipPolicy.Family.COFFEE));
+        assertEquals(FoodRelationshipPolicy.Family.COFFEE,families.set(1L,1L,FoodRelationshipPolicy.Family.COFFEE).effectiveFamily());
+        verify(familySettings).save(argThat(s->"recommendation_family_1_1".equals(s.getKey())&&"COFFEE".equals(s.getValue())));
+        var saved=new AppSetting();saved.setKey("recommendation_family_1_1");saved.setValue("COFFEE");
+        when(familySettings.findById(saved.getKey())).thenReturn(Optional.of(saved));
+        assertEquals(FoodRelationshipPolicy.Family.TEA,families.set(1L,1L,null).effectiveFamily());
+        verify(familySettings).delete(saved);
     }
 }
