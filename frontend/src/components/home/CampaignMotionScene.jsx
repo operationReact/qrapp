@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { createSceneAnimation } from "./campaignScenes";
@@ -23,8 +23,16 @@ function SceneAccents({ scene, playing }) {
  return <div ref={host} className="bb-motion-accents" aria-hidden="true"/>;
 }
 
+const motionQuery = "(prefers-reduced-motion: reduce)";
+function subscribeMotion(listener) {
+ const media=window.matchMedia(motionQuery);
+ media.addEventListener("change",listener);
+ return ()=>media.removeEventListener("change",listener);
+}
+function readMotion(){return window.matchMedia(motionQuery).matches;}
+
 export default function CampaignMotionScene({campaign,scene,handlers,preview=false,replayKey=0}){
- const reduced=useReducedMotion();
+ const reduced=useSyncExternalStore(subscribeMotion,readMotion,()=>true);
  const [visible,setVisible]=useState(()=>!document.hidden);
  const [inView,setInView]=useState(true);
  const root=useRef(null);
