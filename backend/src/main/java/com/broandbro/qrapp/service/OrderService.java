@@ -358,6 +358,10 @@ public class OrderService {
             oi.setOrderId(order.getId());
             oi.setItemId(i.getItemId());
             oi.setQuantity(i.getQuantity());
+            // Optional analytics metadata must never affect order price or eligibility.
+            String reference = i.getRecommendationReference();
+            if(reference != null && reference.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"))
+                oi.setRecommendationReference(reference.toLowerCase(Locale.ROOT));
             oi.setSellingPriceSnapshot(snap.sellingPriceSnapshot());
             oi.setCostPriceSnapshot(snap.costPriceSnapshot());
             oi.setProfitSnapshot(snap.profitSnapshot());
