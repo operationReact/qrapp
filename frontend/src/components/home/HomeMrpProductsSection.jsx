@@ -1,24 +1,30 @@
-import { useMemo, useState } from "react";
-import { ArrowRightIcon, ShoppingBagIcon } from "@phosphor-icons/react";
+import { useMemo } from "react";
+import { CaretRightIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { baseURL } from "@/services";
 import { getCategories, getProductCategoryImages } from "@/services/category-service";
 import { getCatalogProducts } from "@/services/mrp-product-service";
-import { getCategoryVideoSrc } from "@/lib/categoryVideos";
+import { resolveCategoryIcon, getCategoryIconSrc } from "@/lib/categoryIconResolver";
+import { retailMenuOptions } from "@/query/options/menu";
 
 function resolveImageUrl(url) {
   if (!url) return null;
   return url.startsWith("http") ? url : `${baseURL}${url}`;
 }
 
+function fallbackArt(label) {
+  if (/biscuit|cookie|cracker/i.test(label)) return getCategoryIconSrc("bakery");
+  if (/chip|munch|crisp/i.test(label)) return getCategoryIconSrc("snacks");
+  if (/chocolate|confectionery|candy/i.test(label)) return getCategoryIconSrc("dessert");
+  return resolveCategoryIcon(label).src;
+}
+
 function RetailCategoryTile({ category }) {
-  const [failed,setFailed]=useState(false);
+  const fallback = fallbackArt(category.label);
   return <Link to="/essentials" hash={category.routeKey || category.key} className="bb-retail-tile" aria-label={`Shop ${category.label}, ${category.count} products`}>
     <div className="bb-retail-art">
-      {category.image && !failed ? <img src={category.image} alt="" loading="lazy" onError={()=>setFailed(true)}/> :
-        category.video && !failed ? <video src={category.video} preload="metadata" muted playsInline aria-hidden="true" onError={()=>setFailed(true)}/> :
-        <ShoppingBagIcon size={30} weight="duotone" aria-hidden="true"/>}
+      <img src={category.image || fallback} alt="" loading="lazy" decoding="async" onError={event=>{if(event.currentTarget.getAttribute("src")!==fallback)event.currentTarget.src=fallback;}} />
     </div>
     <span>{category.label}</span>
   </Link>;
@@ -31,6 +37,7 @@ export default function HomeMrpProductsSection({ locationId }) {
     enabled: Boolean(locationId),
     staleTime: 1000 * 30,
   });
+  const { data: legacyProducts = [] } = useQuery(retailMenuOptions(locationId));
   const { data: backendCategories = [] } = useQuery({
     queryKey: ["home-product-categories", locationId],
     queryFn: () => getCategories(locationId),
@@ -52,35 +59,29 @@ export default function HomeMrpProductsSection({ locationId }) {
     productCategoryImages
       .filter((category) => category.name && category.imageUrl)
       .forEach((category) => categoryImages.set(category.name.trim().toLowerCase(), resolveImageUrl(category.imageUrl)));
-    const categoryVideos = new Map(
-      productCategoryImages
-        .filter((category) => category.name && category.videoKey)
-        .map((category) => [category.name.trim().toLowerCase(), getCategoryVideoSrc(category.videoKey)]),
-    );
     const grouped = new Map();
-    products.forEach((product) => {
-      const name = product.categoryName?.trim();
+    // Match the retail page's catalogue-first, legacy-menu fallback.
+    const source = products.length ? products : legacyProducts;
+    source.forEach(product => {
+      if ([false,"false",0,"0"].includes(product.available) || product.stockStatus==="OUT_OF_STOCK" || (product.availableQuantity!=null && Number(product.availableQuantity)<=0)) return;
+      const name = (product.categoryName || product.category?.name || "").trim();
       if (!name) return;
-      const key = name.toLowerCase();
-      const current = grouped.get(key) || { key, label: name, count: 0, image: null };
+      const rawKey = name.toLowerCase();
+      const key = rawKey==="packaged drinks" ? "drinks" : rawKey;
+      const current = grouped.get(key) || { key, label: key==="drinks"?"Drinks":name, count: 0, image: null };
       current.count += 1;
-      current.image = current.image || resolveImageUrl(product.imageUrl);
+      current.image = current.image || categoryImages.get(rawKey) || resolveImageUrl(product.imageUrl);
       grouped.set(key, current);
     });
-    return Array.from(grouped.values()).map((category) => ({
-      ...category,
-      image: categoryImages.get(category.key) || category.image,
-      video: categoryVideos.get(category.key) || null,
-    }));
-  }, [backendCategories, productCategoryImages, products]);
+    return Array.from(grouped.values()).map(category=>({...category,image:categoryImages.get(category.key)||category.image}));
+  }, [backendCategories, productCategoryImages, products, legacyProducts]);
 
+  if (!categories.length) return null;
   return (
     <section className="bb-retail-section" data-category-count={categories.length} aria-labelledby="home-mrp-products-heading">
       <div className="bb-retail-header">
-        <div className="bb-retail-title"><span className="bb-retail-symbol"><ShoppingBagIcon size={22} weight="bold"/></span>
-          <div><h2 id="home-mrp-products-heading">Snacks &amp; More</h2><p>Everyday favourites, at Bro &amp; Bro</p></div>
-        </div>
-        <Link to="/essentials" className="bb-retail-shop">Shop Now <ArrowRightIcon size={14}/></Link>
+        <div className="bb-retail-title"><div><h2 id="home-mrp-products-heading">Snacks &amp; More</h2><p>Grab-and-go essentials</p></div></div>
+        <Link to="/essentials" className="bb-retail-shop">View All <CaretRightIcon size={14}/></Link>
       </div>
       {categories.length > 0 && <div className="bb-retail-rail" role="region" aria-label="Snacks & More categories" tabIndex={0}>
         {categories.map(category=><RetailCategoryTile key={category.key} category={category}/>)}
