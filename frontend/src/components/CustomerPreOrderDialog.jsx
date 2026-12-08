@@ -76,7 +76,7 @@ export default function CustomerPreOrderDialog({
   const { user } = useAuth();
   const { activeLocationId } = useLocation();
   const navigate = useNavigate();
-  const { data: allItems = [], isLoading } = useQuery(preOrderItemsOptions);
+  const { data: allItems = [], isLoading } = useQuery({...preOrderItemsOptions,queryKey:[...preOrderItemsOptions.queryKey,activeLocationId ?? "global"],enabled:open});
   const { data: paymentConfig, isLoading: paymentConfigLoading } = useQuery(
     paymentConfigOptions(activeLocationId),
   );
