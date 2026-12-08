@@ -97,3 +97,9 @@
 @media(prefers-reduced-motion:no-preference) {
  .bb-premium-home .bb-store-header {transition:background-color .3s ease}
 }
+
+/* Keep the community board discoverable without shrinking readable product cards. */
+@media(max-width:767px) {
+ .bb-premium-home .bb-store-layout {gap:10px;}
+ .bb-premium-home .bb-store-community .bb-community-card .bb-community-photo {aspect-ratio:16/9;}
+}
