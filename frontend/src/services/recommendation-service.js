@@ -80,3 +80,10 @@ export const fetchRuleStats = (locationId) =>
 // Recorded interactions, not paid-order revenue.
 export const fetchRecommendationAnalytics = (locationId) =>
   apiClient.get("/api/admin/growth/rec-analytics", {params:{restaurantId:locationId}}).then(r=>r.data);
+
+export const fetchRecommendationBlocks = locationId =>
+  apiClient.get("/api/admin/growth/recommendation-blocks",{params:{locationId}}).then(r=>r.data);
+export const blockRecommendationPair = (locationId,sourceItemId,targetItemId) =>
+  apiClient.post("/api/admin/growth/recommendation-blocks",{sourceItemId,targetItemId},{params:{locationId}}).then(r=>r.data);
+export const unblockRecommendationPair = (locationId,sourceItemId,targetItemId) =>
+  apiClient.delete("/api/admin/growth/recommendation-blocks",{params:{locationId,sourceItemId,targetItemId}}).then(r=>r.data);
