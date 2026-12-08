@@ -3,6 +3,8 @@ from unittest.mock import Mock, patch
 from pathlib import Path
 import tempfile
 import hashlib
+import json
+import xml.etree.ElementTree as ET
 import upload_android_release as release
 
 class ReleaseTests(unittest.TestCase):
@@ -28,6 +30,24 @@ class ReleaseTests(unittest.TestCase):
             maximum, production = release.inventory(Mock(), "url")
         self.assertEqual(maximum, 16)
         self.assertEqual(production[0]["versionCodes"], ["3"])
+
+    def test_android_launcher_declares_both_owned_origins(self):
+        root = Path(__file__).resolve().parents[1]
+        android = "{http://schemas.android.com/apk/res/android}"
+        manifest = ET.parse(root / "android/app/src/main/AndroidManifest.xml").getroot()
+        app = manifest.find("application")
+        meta = {e.get(android+"name"): e.get(android+"resource") for e in app.findall("meta-data")}
+        self.assertEqual(meta.get("asset_statements"), "@string/asset_statements")
+        launcher = next(e for e in app.findall("activity") if e.get(android+"name").endswith(".trusted.LauncherActivity"))
+        metadata = {e.get(android+"name"): e for e in launcher.findall("meta-data")}
+        self.assertEqual(metadata["android.support.customtabs.trusted.ADDITIONAL_TRUSTED_ORIGINS"].get(android+"resource"), "@array/additional_trusted_origins")
+        resources = ET.parse(root / "android/app/src/main/res/values/strings.xml").getroot()
+        statements = json.loads(resources.find("string[@name='asset_statements']").text.replace(chr(92), ""))
+        self.assertEqual({s["target"]["site"] for s in statements}, set(release.ORIGINS))
+        self.assertEqual(resources.find("string[@name='start_url']").text, "https://www.broandbro.in/")
+        self.assertEqual([e.text for e in resources.findall("string-array[@name='additional_trusted_origins']/item")], ["https://broandbro.in"])
+        hosts = {e.get(android+"host") for e in launcher.findall("intent-filter/data")}
+        self.assertEqual(hosts, {"broandbro.in", "www.broandbro.in"})
 
     def test_play_certificate_not_upload_key_controls_twa(self):
         key = "AB" * 32
