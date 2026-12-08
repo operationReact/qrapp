@@ -102,7 +102,14 @@ function MenuPage() {
 
   
   const { preferences, setPreferences } = usePreferences();
-  const vegFilter = preferences.segmentedFilter;
+  // Mobile supports only all food / Veg. Reset a desktop-only Non-Veg
+  // preference when entering the compact mobile storefront.
+  const vegFilter = isMobile && preferences.segmentedFilter === "nonveg" ? "all" : preferences.segmentedFilter;
+  useEffect(()=>{
+    if(isMobile && preferences.segmentedFilter === "nonveg"){
+      setPreferences(previous=>({...previous,segmentedFilter:"all"}));
+    }
+  },[isMobile,preferences.segmentedFilter,setPreferences]);
   const handleSegmentedFilterChange = (value) => {
     setPreferences({ segmentedFilter: value });
   };
