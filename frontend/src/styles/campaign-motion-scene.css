@@ -24,7 +24,7 @@
 .bb-motion-calendar span{font-size:22px;line-height:1;}
 .bb-motion-ticket{rotate:9deg;clip-path:polygon(0 0,100% 0,100% 40%,94% 50%,100% 60%,100% 100%,0 100%,0 60%,6% 50%,0 40%);}
 .bb-motion-ribbon{rotate:5deg;}
-.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true] .campaign-content{z-index:3;width:52%;padding:8px 14px;gap:5px;top:0;bottom:24px;transform:none;translate:none;justify-content:center;}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true] .campaign-content{position:absolute;display:flex;flex-direction:column;align-items:flex-start;left:0;right:auto;box-sizing:border-box;z-index:3;width:52%;padding:8px 14px;gap:5px;top:0;bottom:24px;transform:none;translate:none;justify-content:center;}
 .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true] .bb-motion-eyebrow{font-size:clamp(9px,2.3cqw,12px);font-weight:850;letter-spacing:.11em;color:var(--scene-ink);line-height:1.15;}
 .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true] .campaign-title{color:white;font-family:var(--base-font),sans-serif;font-size:clamp(24px,7cqw,48px);font-weight:900;letter-spacing:-.055em;line-height:1.03;display:block;overflow:visible;text-shadow:0 2px 0 #0004,0 5px 12px #0003;text-wrap:balance;}
 .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true] .campaign-subtitle{font-size:clamp(10px,2.8cqw,15px);line-height:1.22;font-weight:550;display:block;overflow:visible;text-shadow:none;}
@@ -34,7 +34,7 @@
 @keyframes bb-motion-ring-enter{from{transform:scale(.8);opacity:0;}to{transform:scale(1);opacity:1;}}
 @media(max-width:1023px){
  .bb-unified-canvas .bb-campaign-motion[data-motion-scene] .bb-motion-stage{top:var(--bb-hero-controls-height,100px);bottom:22px;}
- .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-motion-scene] .campaign-content{top:var(--bb-hero-controls-height);bottom:22px;width:52%;padding:3px 14px;gap:4px;}
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-motion-scene] .campaign-content{top:var(--bb-hero-controls-height,100px);bottom:22px;width:52%;padding:3px 14px;gap:4px;}
  .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-motion-scene] .campaign-title{font-size:clamp(22px,6.8vw,34px);line-height:1.04;}
  .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-motion-scene] .campaign-subtitle{font-size:clamp(10px,2.8vw,14px);line-height:1.2;}
 }
