@@ -40,3 +40,24 @@
 }
 @media(max-width:359px){.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true] .campaign-content{padding-inline:10px;}.bb-motion-food-0{width:88%;}}
 @media(prefers-reduced-motion:reduce){.bb-motion-ring{animation:none!important;}}
+
+/* Keep food proportional to the short desktop artboard instead of its width.
+   Dedicated decorative emblems stay in front of the secondary plate, above the
+   primary dish, and never cross the measured header/copy boundaries. */
+.bb-motion-stage{isolation:isolate;}
+.bb-motion-calendar,.bb-motion-ticket,.bb-motion-ribbon{z-index:4;top:2%;right:8%;pointer-events:none;}
+.bb-motion-calendar{border-top:4px solid #fff8;}
+.bb-motion-calendar span{font-size:18px;}
+@media(min-width:1024px){
+ .bb-campaign-motion .bb-motion-stage{top:6%;bottom:12%;right:3%;width:48%;max-width:410px;}
+ .bb-campaign-motion .bb-motion-food-0{height:84%;width:auto;left:14%;bottom:0;}
+ .bb-campaign-motion .bb-motion-food-1{height:63%;width:auto;right:2%;top:14%;}
+ .bb-campaign-motion .bb-motion-food-2{height:46%;width:auto;left:1%;top:2%;}
+ .bb-campaign-motion .bb-motion-calendar,.bb-campaign-motion .bb-motion-ticket,.bb-campaign-motion .bb-motion-ribbon{right:3%;top:0;font-size:11px;}
+}
+@media(max-width:1023px){
+ .bb-campaign-motion .bb-motion-calendar,.bb-campaign-motion .bb-motion-ticket,.bb-campaign-motion .bb-motion-ribbon{font-size:clamp(8px,2.1cqw,11px);padding:3px 7px;right:4%;top:0;}
+ .bb-campaign-motion .bb-motion-food-0{bottom:1%;width:88%;}
+ .bb-campaign-motion .bb-motion-food-1{top:28%;width:57%;}
+ .bb-campaign-motion .bb-motion-food-2{top:16%;width:41%;}
+}
