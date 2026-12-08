@@ -28,7 +28,7 @@ export default function MobileMenu({ storefront = false } = {}) {
       </Link>
       <button type="button" onClick={()=>cartActive?closeDrawer():openDrawer()}
         aria-label={`Cart, ${totalItems} items, ₹${getTotal().toFixed(2)}`} aria-current={cartActive?"page":undefined}
-        className={cn(itemClass,cartActive?activeClass:inactiveClass)}>
+        className={cn(itemClass,"bb-store-nav-cart",cartActive?activeClass:inactiveClass)}>
         <span className="relative">
           <ShoppingCartSimpleIcon weight={cartActive?"fill":"regular"} className="size-6"/>
           {totalItems>0&&<span key={totalItems} className="bb-live-cart-count absolute -right-2 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-primary px-1 text-[10px] font-semibold leading-4 text-primary-foreground">{totalItems}</span>}
