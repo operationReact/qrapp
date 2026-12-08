@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useState, useRef, useEffect } from "react";
 import { Field, FieldLabel, FieldContent } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -136,11 +137,11 @@ function MenuItemTagInput({ name, value = [], onChange, error }) {
   };
 
   return (
-    <div ref={wrapRef} className="relative">
+    <div ref={wrapRef} className="relative min-w-0">
       <div
         onClick={() => inputRef.current?.focus()}
         className={cn(
-          "flex flex-wrap gap-1.5 min-h-[48px] w-full rounded-lg border bg-background px-3 py-2 text-sm cursor-text",
+          "flex flex-wrap gap-1.5 min-h-[44px] w-full rounded-lg border bg-background px-3 py-2 text-sm cursor-text",
           "focus-within:ring-2 focus-within:ring-ring/50 transition-all",
           error ? "border-destructive" : "border-input",
         )}
@@ -157,7 +158,7 @@ function MenuItemTagInput({ name, value = [], onChange, error }) {
                 e.stopPropagation();
                 remove(i);
               }}
-              className="rounded-full hover:bg-primary/20 p-0.5 transition-colors"
+              aria-label={`Remove ${item}`} className="rounded-full hover:bg-primary/20 p-1.5 transition-colors"
             >
               <X size={9} strokeWidth={3} />
             </button>
@@ -176,11 +177,12 @@ function MenuItemTagInput({ name, value = [], onChange, error }) {
           onKeyDown={onKey}
           onFocus={() => input.trim() && setOpen(true)}
           placeholder={
-            value.length === 0 ? "Type and press Enter to add…" : "Add more…"
+            value.length === 0 ? "Search or enter a dish" : "Add more…"
           }
-          className="flex-1 min-w-[140px] bg-transparent outline-none placeholder:text-muted-foreground text-sm py-0.5"
+          className="flex-1 min-w-0 bg-transparent outline-none placeholder:text-muted-foreground text-base sm:text-sm py-1"
           autoComplete="off"
         />
+        <Button type="button" size="sm" variant="ghost" disabled={!input.trim()} onClick={(e)=>{e.stopPropagation();add(input);}} className="shrink-0 min-h-9" aria-label="Add menu item"><Plus size={16}/> Add</Button>
       </div>
       {open && filtered.length > 0 && (
         <ul className="absolute z-50 mt-1 w-full rounded-lg border border-input bg-popover shadow-lg max-h-40 overflow-y-auto py-1 overscroll-contain">
@@ -227,8 +229,8 @@ function PeopleStepper({ name, value, onChange, error }) {
   const step = (delta) => onChange(String(Math.max(10, num + delta)));
   return (
     <div className="w-full">
-      <ButtonGroup className="w-full">
-        <Button variant="secondary" type="button" onClick={() => step(-10)}>
+      <ButtonGroup className="w-full max-w-56">
+        <Button variant="secondary" type="button" aria-label="Decrease guests by 10" onClick={() => step(-10)}>
           <Minus size={14} />
         </Button>
         <Input
@@ -240,8 +242,9 @@ function PeopleStepper({ name, value, onChange, error }) {
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="50"
+          inputMode="numeric" className="text-center text-base sm:text-sm"
         />
-        <Button variant="secondary" type="button" onClick={() => step(10)}>
+        <Button variant="secondary" type="button" aria-label="Increase guests by 10" onClick={() => step(10)}>
           <Plus size={14} />
         </Button>
       </ButtonGroup>
@@ -293,9 +296,9 @@ function EventTypeSelect({ name, value, onChange, error }) {
 // ── SuccessScreen ────────────────────────────────────────────────────────────
 function SuccessScreen({ onClose }) {
   return (
-    <div className="flex flex-col items-center justify-center py-8 px-4 text-center gap-4">
-      <div className="rounded-full bg-emerald-50 p-4">
-        <CheckCircle size={40} className="text-emerald-500" strokeWidth={1.5} />
+    <div className="flex flex-col items-center justify-center py-5 px-2 text-center gap-3">
+      <div className="rounded-full bg-emerald-50 p-3">
+        <CheckCircle size={32} className="text-emerald-500" strokeWidth={1.5} />
       </div>
       <div>
         <h3 className="text-lg font-semibold text-foreground">
@@ -307,9 +310,8 @@ function SuccessScreen({ onClose }) {
         </p>
       </div>
       <div className="flex flex-col gap-2 w-full max-w-xs mt-2">
-        <Button onClick={onClose} className="w-full">
-          Done
-        </Button>
+        <Link to="/party-orders" onClick={onClose} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground">Track Order</Link>
+        <Button variant="ghost" type="button" onClick={onClose} className="w-full">Done</Button>
       </div>
     </div>
   );
@@ -390,10 +392,10 @@ export default function NewPartyOrder({
     <form
       id={formId}
       onSubmit={handleSubmit}
-      className={cn("space-y-4", className)}
+      className={cn("min-w-0 space-y-3 [&_input]:min-w-0 [&_input]:max-w-full [&_input]:text-base [&_textarea]:text-base sm:[&_input]:text-sm sm:[&_textarea]:text-sm", className)}
     >
       {/* ── Row 1: Event Date + People ─────────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <Field>
           <FieldLabel
             htmlFor="event-date-time"
@@ -408,9 +410,11 @@ export default function NewPartyOrder({
               value={eventDateTime}
               onChange={(e) => setEventDateTime(e.target.value)}
               min={getLocalDateTimeString()}
-              className={cn(errors.eventDateTime && "border-destructive")}
+              className={cn("min-w-0 w-full h-11",errors.eventDateTime && "border-destructive")}
+              aria-describedby="party-date-hint"
               id="event-date-time"
             />
+            <p id="party-date-hint" className="text-xs text-muted-foreground">Select a future date and time.</p>
             {errors.eventDateTime && (
               <p className="text-xs text-destructive mt-1">
                 {errors.eventDateTime}
@@ -472,7 +476,7 @@ export default function NewPartyOrder({
               onChange={(e) => setVenue(e.target.value)}
             />
             <p className="text-xs text-muted-foreground mt-1">
-              Where should we serve?
+              Venue or delivery address
             </p>
           </FieldContent>
         </Field>
@@ -496,7 +500,7 @@ export default function NewPartyOrder({
             onChange={(e) => setBudgetAmount(e.target.value)}
           />
           <p className="text-xs text-muted-foreground mt-1">
-            Your approximate budget in ₹ (helps us tailor the estimate)
+            Approximate total budget (₹)
           </p>
         </FieldContent>
       </Field>
@@ -531,7 +535,7 @@ export default function NewPartyOrder({
           <Textarea
             name="special-notes"
             id="special-notes"
-            rows={5}
+            rows={3}
             placeholder="Serving staff, live counters, sweet preferences, dietary restrictions…"
             value={specialNotes}
             onChange={(e) => setSpecialNotes(e.target.value)}
