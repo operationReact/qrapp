@@ -23,7 +23,11 @@ test("homepage places discovery, retail and community before the full menu and a
  assert.match(route,/customer-storefront.css/);
  assert.match(route,/CustomerStorefrontHeader/);
  assert.doesNotMatch(route,/<GuestOrderNotice/);
- assert.match(route,/<ImmersiveHomeHero locationId=\{activeLocationId\} showOverlayControls=\{false\}/);
+ assert.match(route,/<ImmersiveHomeHero locationId=\{activeLocationId\} showOverlayControls=\{false\} header=\{isMobile \? storefrontHeader : null\}/);
+ const hero=read("../components/home/ImmersiveHomeHero.jsx");
+ assert.match(hero,/className="bb-hero-controls"/);
+ assert.match(hero,/bb-unified-canvas/);
+ assert.match(read("../styles/unified-home-canvas.css"),/\.bb-unified-canvas \.bb-store-header \{background:transparent/);
 });
 test("compact cards preserve product detail and cart actions",()=>{
  const card=read("../components/MenuItemCard.jsx");

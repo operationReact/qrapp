@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { menuOptions, categoriesOptions } from "@/query/options/menu";
 import CustomerStorefrontHeader from "@/components/home/CustomerStorefrontHeader";
+import { useIsMobile } from "@/hooks/use-mobile";
 import CategoryTabs from "../components/CategoryTabs";
 import MenuItemCard from "../components/MenuItemCard";
 import { usePreferences } from "@/context/PreferencesContext";
@@ -20,6 +21,7 @@ import React from "react";
 import "@/styles/customer-storefront.css";
 import "@/styles/storefront-experience.css";
 import "@/styles/premium-home.css";
+import "@/styles/unified-home-canvas.css";
 import { mealPeriod, prioritizeForPeriod } from "@/lib/storefrontExperience";
 import { baseURL } from "@/services";
 import { BowlFoodIcon, CaretRightIcon } from "@phosphor-icons/react";
@@ -46,6 +48,7 @@ export const Route = createFileRoute("/")({
 });
 
 function MenuPage() {
+  const isMobile = useIsMobile();
   const [searchQuery, setSearchQuery] = useState("");
   const [period, setPeriod] = useState(()=>mealPeriod());
   const homeRef = useRef(null);
@@ -238,9 +241,10 @@ function MenuPage() {
     }
   }
 
+  const storefrontHeader = <CustomerStorefrontHeader search={searchQuery} onSearch={setSearchQuery} vegFilter={vegFilter} onVegFilterChange={handleSegmentedFilterChange} categories={categoriesWithItems} activeCategory={category}/>;
   return (
-    <div ref={homeRef} className="page-shell customer-home-compact bb-storefront bb-premium-home" data-meal-period={period.key}>
-      <CustomerStorefrontHeader search={searchQuery} onSearch={setSearchQuery} vegFilter={vegFilter} onVegFilterChange={handleSegmentedFilterChange} categories={categoriesWithItems} activeCategory={category}/>
+    <div ref={homeRef} className="page-shell customer-home-compact bb-storefront bb-premium-home bb-unified-home" data-meal-period={period.key}>
+      {!isMobile && storefrontHeader}
       <MobileMenu storefront />
       <SocialLocationDialog onSelect={handleLocationSelect}/>
       {offline && (
@@ -265,7 +269,7 @@ function MenuPage() {
 
       <div className={`bb-store-layout${searchQuery.trim()?" bb-store-search-active":""}`}>
         <div className="bb-store-hero">
-          <ImmersiveHomeHero locationId={activeLocationId} showOverlayControls={false} />
+          <ImmersiveHomeHero locationId={activeLocationId} showOverlayControls={false} header={isMobile ? storefrontHeader : null} searchActive={Boolean(searchQuery.trim())} />
         </div>
         <section className="bb-store-categories" aria-labelledby="bb-discovery-heading">
           <h2 id="bb-discovery-heading">What's on your mind?</h2>
