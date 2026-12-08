@@ -618,3 +618,7 @@
 @media(prefers-reduced-motion:reduce){
  .bb-vapour > .bb-vapour-wisp {animation:none!important;opacity:0!important;}
 }
+
+/* Keep decorative artwork bleed inside the account selector without clipping vertical content. */
+.bb-access-page.bb-access-premium.bb-access-discovery {overflow-x:clip;}
+.bb-access-premium.bb-access-discovery .bb-access-shell {min-width:0;max-width:min(100%,1080px);}

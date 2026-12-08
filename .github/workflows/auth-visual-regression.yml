@@ -67,6 +67,9 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
+          echo "Visual review base: $BASE_SHA"
+          echo "Visual review frontend tree: $(git rev-parse HEAD:frontend)"
+          echo "Visual review script blob: $(git rev-parse HEAD:scripts/auth-visual-check.mjs)"
           python3 -m venv "$RUNNER_TEMP/visual-venv"
           "$RUNNER_TEMP/visual-venv/bin/pip" install Pillow==11.3.0
           "$RUNNER_TEMP/visual-venv/bin/python" - <<'PY'

@@ -223,15 +223,9 @@ export const Route = createFileRoute("/(auth)/login")({
               </button>
             </header>
             <div className="auth-login-heading">
-              {selectedPortal === "customer" ? <div className="bb-premium-food bb-live-food" data-motion-paused={foodMotionPaused}>
-                <div className="bb-live-scene" aria-hidden="true">
-                  <div className="bb-live-glow" />
-                  <div className="bb-live-steam bb-vapour" aria-hidden="true">{Array.from({length:6},(_,i)=><span className="bb-vapour-wisp" key={i}/>)}</div>
-                  <div className="bb-live-bowl-window">
-                    <img src="/customer-login-food-live-v2.webp" alt="" width="320" height="320" fetchPriority="high" className="bb-premium-bowl" />
-                  </div>
-                  {["mint", "onion", "anise", "tomato"].map(item => <span key={item} className={"bb-live-garnish bb-live-" + item} />)}
-                </div>
+              {selectedPortal === "customer" ? <div className="bb-premium-food bb-food-orbit" data-motion-paused={foodMotionPaused} aria-hidden="true">
+                <div className="bb-orbit-shadow" />
+                {["dosa", "burger", "paneer"].map((dish,index)=><div key={dish} className={"bb-orbit-dish bb-orbit-"+dish} style={{"--orbit-delay":`-${index===0?0:(3-index)*5}s`}} data-dish={dish} />)}
               </div> : <span className="bb-role-symbol" aria-hidden="true">
                 {selectedPortal === "partner" ? <Building2 size={28} strokeWidth={1.8} /> : selectedPortal === "vendor" ? <Truck size={28} strokeWidth={1.8} /> : <UtensilsCrossed size={28} strokeWidth={1.8} />}
               </span>}
@@ -361,13 +355,7 @@ export const Route = createFileRoute("/(auth)/login")({
               ) : (
                 <p className="auth-login-join">Business accounts are created by your Bro & Bro administrator.</p>
               )}
-              {selectedPortal === "customer" && <details className="bb-motion-settings bb-signin-motion">
-                <summary>Motion settings</summary>
-                <div className="bb-motion-options">
-                  <label><input type="checkbox" checked={!foodMotionPaused} onChange={e=>setFoodMotionPaused(!e.target.checked)} /> Food animations</label>
-                  <small>Device reduced-motion preferences take priority.</small>
-                </div>
-              </details>}
+
           </div>
         </main>
         <OTPVerifyDialog open={otpOpen} onOpenChange={setOtpOpen} phone={identifier} contactLabel="WhatsApp number" onVerified={completeLogin} verifyOtp={(args) => verifyLoginOTP({ ...args, googleLinkTicket: googleLink?.ticket })} onResend={() => requestLoginOTP(identifier, googleLink?.ticket)} />
