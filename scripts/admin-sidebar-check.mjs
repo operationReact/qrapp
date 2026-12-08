@@ -21,6 +21,7 @@ async function fixture(width,height,role="SUPER_ADMIN") {
   const modes=new Map();
   const blocks=new Map();
   const families=new Map();
+  const familyRelationships=new Map();
   await context.route("https://api.broandbro.in/**",async route=>{
     const path=new URL(route.request().url()).pathname;
     const headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, PUT, PATCH, DELETE, OPTIONS","access-control-allow-headers":"*"};
@@ -28,6 +29,17 @@ async function fixture(width,height,role="SUPER_ADMIN") {
     if(path==="/api/admin/growth/suggestions/501/review"&&route.request().method()==="POST"){
       reviewStatus=route.request().postDataJSON().action==="ACCEPT"?"ACCEPTED":"REJECTED";
       return route.fulfill({json:{id:501,status:reviewStatus},headers});
+    }
+    if(path==="/api/admin/growth/family-relationships"){
+      const loc=new URL(route.request().url()).searchParams.get("locationId");
+      const current=familyRelationships.get(loc)||"AUTOMATIC";
+      const view=decision=>({from:"BIRYANI",to:"RAITA",defaultAllowed:true,decision,allowed:decision!=="BLOCK"});
+      if(route.request().method()==="PUT"){
+        const payload=route.request().postDataJSON();
+        familyRelationships.set(loc,payload.decision);
+        return route.fulfill({json:view(payload.decision),headers});
+      }
+      return route.fulfill({json:{families:["BIRYANI","RAITA","TEA","BAKERY"],relationships:[view(current)]},headers});
     }
     if(path.startsWith("/api/admin/growth/product-families")){
       const loc=new URL(route.request().url()).searchParams.get("locationId");
@@ -212,6 +224,18 @@ try {
         await workspace.getByText("12",{exact:true}).waitFor();
         await workspace.getByText(/Verified units: 14/).waitFor();
         await workspace.getByText("Advanced settings",{exact:true}).click();
+        await workspace.getByText("Customize food-family relationships",{exact:true}).click();
+        await workspace.getByLabel("When cart contains",{exact:true}).selectOption("BIRYANI");
+        await workspace.getByLabel("Recommend this family",{exact:true}).selectOption("RAITA");
+        await workspace.getByLabel("Relationship preference",{exact:true}).selectOption("BLOCK");
+        const relationSave=page.waitForRequest(req=>new URL(req.url()).pathname==="/api/admin/growth/family-relationships"&&req.method()==="PUT");
+        await workspace.getByRole("button",{name:"Save family relationship",exact:true}).click();
+        assert.deepEqual((await relationSave).postDataJSON(),{from:"BIRYANI",to:"RAITA",decision:"BLOCK"});
+        await workspace.getByRole("button",{name:/Biryani.*Raita.*Blocked/}).waitFor();
+        await workspace.getByLabel("Relationship preference",{exact:true}).selectOption("AUTOMATIC");
+        await workspace.getByRole("button",{name:"Save family relationship",exact:true}).click();
+        await workspace.getByText("No custom family relationships. Automatic defaults apply.",{exact:true}).waitFor();
+        await workspace.getByText("Customize food-family relationships",{exact:true}).click();
         await workspace.getByText("Correct product food family",{exact:true}).click();
         await workspace.getByLabel("Product",{exact:true}).selectOption("103");
         await workspace.getByLabel("Food family",{exact:true}).selectOption("BIRYANI");
