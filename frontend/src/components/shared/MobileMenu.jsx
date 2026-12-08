@@ -4,6 +4,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { HouseIcon, ShoppingCartSimpleIcon, UserCircleIcon } from "@phosphor-icons/react";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
+import "@/styles/customer-navigation.css";
 
 export default function MobileMenu({ storefront = false } = {}) {
   const location = useLocation();
