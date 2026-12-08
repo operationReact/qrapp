@@ -33,6 +33,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class RecommendationEngineService {
     private final RecommendationRuleService ruleSvc;
+    private final RecommendationPairBlockService pairBlocks;
     private final AutoSuggestionRepository autoSuggRepo;
     private final MenuRepository menuRepo;
     private final MenuItemSellingPriceHistoryRepository priceRepo;
@@ -128,6 +129,7 @@ public class RecommendationEngineService {
         }
         Set<Long> blockedTargets = autoSuggRepo.findRejectedByItemIds(ids, scope).stream()
                 .map(a -> a.getItemB().getId()).collect(Collectors.toSet());
+        blockedTargets.addAll(pairBlocks.blockedTargets(scope,ids));
         Set<Long> customizable = new HashSet<>(addonGroups.findMenuItemIdsWithActiveAddons(scope));
         boolean vegBasket = cart.stream().allMatch(i -> Boolean.TRUE.equals(i.getIsVeg()));
         candidates.removeIf(c -> !eligible(c.item(), scope) || basket.containsKey(c.item().getId())
