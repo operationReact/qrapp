@@ -21,15 +21,7 @@ import { LocationProvider, useLocation as useActiveLocation } from "../context/L
 import { restoredWorkspaceRedirect } from "@/lib/roles";
 
 function SafeAreaWrapper({ children }) {
-  const { cart } = useCart();
-  const { pathname } = useLocation();
-  const { activeLocationId } = useActiveLocation();
-  const needsCartClearance = cart?.length > 0 && pathname === "/" && !!activeLocationId;
-  const style =
-    needsCartClearance
-      ? { paddingBottom: "calc(86px + env(safe-area-inset-bottom))" }
-      : undefined;
-  return <div className="flex min-h-screen w-full min-w-0 flex-col" style={style}>{children}</div>;
+  return <div className="flex min-h-screen w-full min-w-0 flex-col">{children}</div>;
 }
 
 SafeAreaWrapper.propTypes = {
@@ -72,7 +64,7 @@ function AuthenticatedRoot() {
       </SafeAreaWrapper>
       <Toast />
       <Toaster position={location.pathname === "/" && activeLocationId ? "top-center" : "bottom-right"} />
-      {!isPartnerRoute && !isVendorRoute && <StickyCartBar />}
+      {!isPartnerRoute && !isVendorRoute && location.pathname !== "/" && <StickyCartBar />}
     </PreferencesProvider>
   );
 }
