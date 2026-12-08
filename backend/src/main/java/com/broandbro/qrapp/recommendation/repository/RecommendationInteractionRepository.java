@@ -112,6 +112,46 @@ public interface RecommendationInteractionRepository extends JpaRepository<Recom
            """)
     List<RuleStatProjection> findRuleStats(@Param("restaurantId") Long restaurantId);
 
+    // Attribute at most one purchased unit per explicit acceptance reference.
+    // Do not infer attribution from proximity, mere item co-occurrence, or client prices.
+    String PAID_ATTRIBUTION_SQL = """
+        WITH eligible AS (
+            SELECT o.id AS order_id, o.user_id, oi.id AS line_id,
+                   oi.recommendation_reference AS reference,
+                   ROUND(oi.taxable_amount / NULLIF(oi.quantity,0),2) AS net_amount,
+                   ROW_NUMBER() OVER(PARTITION BY o.user_id, oi.recommendation_reference
+                                     ORDER BY o.created_at, o.id, oi.id) AS ordinal
+            FROM orders o
+            JOIN order_item oi ON oi.order_id = o.id
+            WHERE o.location_id = :restaurantId AND o.user_id IS NOT NULL
+              AND o.status IN ('COMPLETED','DELIVERED') AND UPPER(o.payment_status) = 'PAID'
+              AND o.cancelled_at IS NULL AND COALESCE(o.refund_amount,0) = 0 AND o.refund_status IS NULL
+              AND oi.recommendation_reference IS NOT NULL AND oi.quantity > 0 AND oi.taxable_amount >= 0
+              AND EXISTS (
+                  SELECT 1 FROM rec_interaction ri
+                  WHERE ri.restaurant_id = o.location_id AND ri.customer_id = o.user_id
+                    AND ri.interaction_type = 'ACCEPTED'
+                    AND ri.session_id = CONCAT('rec-v1:',oi.recommendation_reference)
+                    AND ri.recommended_item_id = oi.item_id AND ri.source_item_id <> oi.item_id
+                    AND ri.created_at <= (o.created_at AT TIME ZONE 'Asia/Kolkata')
+                    AND ri.created_at >= (o.created_at AT TIME ZONE 'Asia/Kolkata') - INTERVAL '24 hours'
+                    AND EXISTS (SELECT 1 FROM order_item src WHERE src.order_id = o.id AND src.item_id = ri.source_item_id)
+              )
+        )
+        SELECT COUNT(DISTINCT order_id) AS "paidOrders", COUNT(*) AS "paidUnits",
+               COALESCE(SUM(net_amount),0) AS "attributedNetRevenue"
+        FROM eligible WHERE ordinal = 1
+        """;
+
+    @Query(value = PAID_ATTRIBUTION_SQL, nativeQuery = true)
+    PaidAttributionProjection findPaidAttribution(@Param("restaurantId") Long restaurantId);
+
+    interface PaidAttributionProjection {
+        Long getPaidOrders();
+        Long getPaidUnits();
+        java.math.BigDecimal getAttributedNetRevenue();
+    }
+
     // ── Projection ────────────────────────────────────────────────────────────
 
     interface RuleStatProjection {
