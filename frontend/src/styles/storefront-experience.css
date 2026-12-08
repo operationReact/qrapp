@@ -37,10 +37,10 @@
 .bb-storefront .bb-live-intro{animation:bb-live-enter .35s ease-out both}
 .bb-storefront .bb-live-revealed{animation:bb-live-enter .36s cubic-bezier(.2,.75,.25,1) both}
 .bb-storefront .bb-live-filter-change{animation:bb-live-soft .24s ease-out both}
-.bb-storefront .bb-store-hero .campaign-presentation[data-campaign-active="true"]:not([data-animation="NONE"]) .campaign-content > *{animation-name:bb-live-copy;animation-duration:.45s;animation-timing-function:cubic-bezier(.2,.75,.25,1);animation-fill-mode:both}
-.bb-storefront .bb-store-hero .campaign-presentation[data-campaign-active="true"]:not([data-animation="NONE"]) .campaign-content > :nth-child(2){animation-delay:60ms}
-.bb-storefront .bb-store-hero .campaign-presentation[data-campaign-active="true"]:not([data-animation="NONE"]) .campaign-content > :nth-child(3){animation-delay:100ms}
-.bb-storefront .bb-store-hero .campaign-presentation[data-campaign-active="true"]:not([data-animation="NONE"]) .campaign-content > :nth-child(4){animation-delay:140ms}
+.bb-storefront .bb-store-hero .campaign-presentation:not(.bb-campaign-motion)[data-campaign-active="true"]:not([data-animation="NONE"]) .campaign-content > *{animation-name:bb-live-copy;animation-duration:.45s;animation-timing-function:cubic-bezier(.2,.75,.25,1);animation-fill-mode:both}
+.bb-storefront .bb-store-hero .campaign-presentation:not(.bb-campaign-motion)[data-campaign-active="true"]:not([data-animation="NONE"]) .campaign-content > :nth-child(2){animation-delay:60ms}
+.bb-storefront .bb-store-hero .campaign-presentation:not(.bb-campaign-motion)[data-campaign-active="true"]:not([data-animation="NONE"]) .campaign-content > :nth-child(3){animation-delay:100ms}
+.bb-storefront .bb-store-hero .campaign-presentation:not(.bb-campaign-motion)[data-campaign-active="true"]:not([data-animation="NONE"]) .campaign-content > :nth-child(4){animation-delay:140ms}
 .bb-storefront .bb-live-skeleton > span{animation:bb-live-skeleton-pulse 1.4s ease-in-out infinite alternate}
 @keyframes bb-live-enter{from{opacity:.84;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 @keyframes bb-live-copy{from{opacity:.25;translate:0 7px}to{opacity:1;translate:0 0}}
