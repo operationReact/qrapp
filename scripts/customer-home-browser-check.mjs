@@ -220,7 +220,17 @@ try {
    if(sparse){
      assert.equal(await hall.locator(".bb-community-carousel").count(),0,"Single memory must use compact story row");
      const retailHeight=await home.locator(".bb-retail-rail").evaluate(el=>el.getBoundingClientRect().height);
-     assert(retailHeight<=52,"Sparse retail categories must be compact");
+     assert(retailHeight<=80,"Sparse retail categories must remain compact");
+   }
+   if(width<1024){
+     const strip=home.locator(".bb-retail-section");
+     await strip.getByRole("link",{name:"View All",exact:true}).waitFor();
+     assert.equal(await strip.locator(".bb-retail-symbol").count(),0,"No redundant shopping bag decoration");
+     const visuals=await strip.evaluate(el=>{
+       const tile=el.querySelector(".bb-retail-tile"), style=getComputedStyle(el), t=getComputedStyle(tile);
+       return {border:style.borderTopWidth,tileBorder:t.borderTopWidth,background:style.backgroundColor,height:el.getBoundingClientRect().height,images:el.querySelectorAll(".bb-retail-tile img").length,tiles:el.querySelectorAll(".bb-retail-tile").length};
+     });
+     assert(visuals.border==="0px"&&visuals.tileBorder==="0px"&&visuals.background==="rgba(0, 0, 0, 0)"&&visuals.height<=135&&visuals.images===visuals.tiles,"Lightweight retail strip must avoid nested boxes: "+JSON.stringify(visuals));
    }
    const fidelity=await home.evaluate(el=>{
      const rect=s=>{const r=el.querySelector(s)?.getBoundingClientRect();return r?{x:r.x,y:r.y,w:r.width,h:r.height,bottom:r.bottom,right:r.right}:null;};

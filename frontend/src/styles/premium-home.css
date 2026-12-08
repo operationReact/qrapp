@@ -138,3 +138,32 @@
 .bb-premium-home .bb-live-fallback.bb-premium-art {background:#f7f6f4!important}
 .bb-premium-home .bb-premium-art-neutral {color:#aaa39d}
 .bb-premium-home .bb-premium-art-neutral svg {width:24px;height:24px}
+
+/* Retail discovery uses the same lightweight visual language as food categories.
+   Sparse catalogues have no oversized container or nested tile cards. */
+.bb-premium-home .bb-store-snacks > .bb-retail-section {
+  padding:0;background:transparent;border:0;border-radius:0;
+}
+.bb-premium-home .bb-store-snacks .bb-retail-header {gap:8px;background:transparent}
+.bb-premium-home .bb-store-snacks .bb-retail-title h2 {font-size:18px;font-weight:750;letter-spacing:-.035em}
+.bb-premium-home .bb-store-snacks .bb-retail-title p {font-size:11px;line-height:1.3}
+.bb-premium-home .bb-store-snacks .bb-retail-shop {
+  border:0;background:transparent;border-radius:8px;padding:0;min-height:44px;font-size:12px;
+}
+.bb-premium-home .bb-store-snacks .bb-retail-section .bb-retail-rail {margin-top:4px;gap:10px;padding:0 0 2px}
+.bb-premium-home .bb-store-snacks .bb-retail-section .bb-retail-tile {
+  flex:0 0 64px;display:grid;grid-template-rows:48px 24px;justify-items:center;gap:3px;
+  padding:0;min-height:0;max-width:none;border:0;border-radius:0;background:transparent;box-shadow:none;
+}
+.bb-premium-home .bb-store-snacks .bb-retail-section .bb-retail-art {
+  width:48px;height:48px;background:#f7f4ef;border-radius:13px;overflow:hidden;
+}
+.bb-premium-home .bb-store-snacks .bb-retail-art img {width:100%;height:100%;object-fit:contain;padding:3px}
+.bb-premium-home .bb-store-snacks .bb-retail-section .bb-retail-tile > span {
+  font-size:11px;line-height:12px;text-align:center;font-weight:650;
+}
+.bb-premium-home .bb-store-snacks .bb-retail-tile:focus-visible,
+.bb-premium-home .bb-store-snacks .bb-retail-shop:focus-visible {outline:2px solid var(--store-red);outline-offset:2px}
+@media(max-width:1023px) {
+  .bb-premium-home .bb-store-snacks:not(:has(.bb-retail-section)) {display:none}
+}
