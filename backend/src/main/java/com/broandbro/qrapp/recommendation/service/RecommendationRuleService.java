@@ -58,7 +58,7 @@ public class RecommendationRuleService {
         Map<Long, List<MenuItem>> categoryItems = new HashMap<>();
         List<RuleMatch> matches = new ArrayList<>();
         for (RecommendationRule rule : ruleRepo.findByLocationWithTargets(locationId)) {
-            if (!Boolean.TRUE.equals(rule.getIsActive()) || rule.getMealRole() != null
+            if (!Boolean.TRUE.equals(rule.getIsActive()) || legacyLearnedCopy(rule) || rule.getMealRole() != null
                     || !isTriggered(rule, itemIds, catIds, total)) {
                 continue;
             }
@@ -119,6 +119,22 @@ public class RecommendationRuleService {
     @Transactional
     public void delete(Long locationId, Long id) {
         ruleRepo.delete(findOwned(id, locationId));
+    }
+
+    /** Legacy auto-approval generated a zero-priority, zero-discount item rule
+     * under the reserved Auto: prefix. Keep the record for audit; do not serve it
+     * as an independent manual override. Deliberately edited rule shapes remain
+     * eligible. An admin can rename a legacy rule to explicitly retain it.
+     */
+    static boolean legacyLearnedCopy(RecommendationRule r) {
+        return r.getName()!=null && r.getName().startsWith("Auto: ")
+                && r.getName().contains(" -> ")
+                && r.getTriggerType()==TriggerType.ITEM_IN_CART
+                && r.getTriggerItem()!=null && r.getTargetItem()!=null
+                && r.getMealRole()==null && r.getTargetCategory()==null
+                && Integer.valueOf(0).equals(r.getPriority())
+                && r.getRewardType()==UpsellRewardType.FIXED_DISCOUNT
+                && r.getRewardValue()!=null && r.getRewardValue().signum()==0;
     }
 
     private static boolean isTriggered(RecommendationRule rule, Set<Long> itemIds,
