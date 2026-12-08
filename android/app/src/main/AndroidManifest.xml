@@ -12,6 +12,8 @@
         android:theme="@style/Theme.BroBro.Launcher"
         android:usesCleartextTraffic="false">
 
+        <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
+
         <activity
             android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity"
             android:enabled="false"
@@ -26,6 +28,9 @@
             <meta-data
                 android:name="android.support.customtabs.trusted.DEFAULT_URL"
                 android:value="@string/start_url" />
+            <meta-data
+                android:name="android.support.customtabs.trusted.ADDITIONAL_TRUSTED_ORIGINS"
+                android:resource="@array/additional_trusted_origins" />
             <meta-data
                 android:name="android.support.customtabs.trusted.SPLASH_IMAGE_DRAWABLE"
                 android:resource="@drawable/bro_logo" />
@@ -53,6 +58,7 @@
                     android:scheme="https"
                     android:host="www.broandbro.in"
                     android:pathPrefix="/" />
+                <data android:scheme="https" android:host="broandbro.in" android:pathPrefix="/" />
             </intent-filter>
         </activity>
     </application>
