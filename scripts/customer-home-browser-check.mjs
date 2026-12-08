@@ -158,17 +158,34 @@ try {
    assert(geometry.every(Boolean),"Hero controls must be visible");
    assert(geometry[0].height<=(width<1024?365:250) && geometry[1].y>=geometry[2].y+geometry[2].height && geometry[1].y+geometry[1].height<=geometry[0].y+geometry[0].height,"Hero action must not overlap search or overflow");
    {
-     const diet=header.getByRole("group",{name:"Dietary preference"});
-     assert.equal(await diet.getByRole("button").count(),3);
-     assert.equal(await header.getByRole("combobox",{name:"Dietary preference"}).count(),0);
-     await diet.getByRole("button",{name:"Non-Veg",exact:true}).click();
-     assert.equal(await diet.getByRole("button",{name:"Non-Veg",exact:true}).getAttribute("aria-pressed"),"true");
-     await home.locator("section[id='Lunch%20Meals'] article").waitFor();
-     assert.equal(await home.locator("section[id='Biscuits']").count(),0,"Nonveg filter must hide vegetarian products");
-     await diet.getByRole("button",{name:"Veg",exact:true}).click();
-     assert.equal(await diet.getByRole("button",{name:"Veg",exact:true}).getAttribute("aria-pressed"),"true");
-     await diet.getByRole("button",{name:"All food",exact:true}).click();
-     assert.equal(await diet.getByRole("button",{name:"All food",exact:true}).getAttribute("aria-pressed"),"true");
+     if(width<1024){
+       const diet=header.getByRole("group",{name:"Dietary preference"});
+       const veg=diet.getByRole("switch",{name:"Veg only"});
+       assert.equal(await veg.getAttribute("aria-checked"),"false");
+       await veg.click();
+       assert.equal(await veg.getAttribute("aria-checked"),"true");
+       await home.locator("section[id='Biscuits'] article").waitFor();
+       await veg.click();
+       assert.equal(await veg.getAttribute("aria-checked"),"false");
+       await diet.getByRole("button",{name:"More dietary options"}).click();
+       const chooser=page.getByRole("dialog",{name:"Choose dietary preference"});
+       await chooser.getByRole("button",{name:"Non-Veg",exact:true}).click();
+       const nonveg=diet.getByRole("switch",{name:"Non-Veg only"});
+       assert.equal(await nonveg.getAttribute("aria-checked"),"true");
+       await home.locator("section[id='Lunch%20Meals'] article").waitFor();
+       assert.equal(await home.locator("section[id='Biscuits']").count(),0,"Nonveg filter must hide vegetarian products");
+       await nonveg.click();
+       assert.equal(await veg.getAttribute("aria-checked"),"false");
+     }else{
+       const diet=header.getByRole("group",{name:"Dietary preference"});
+       assert.equal(await diet.getByRole("button").count(),3);
+       await diet.getByRole("button",{name:"Non-Veg",exact:true}).click();
+       await home.locator("section[id='Lunch%20Meals'] article").waitFor();
+       assert.equal(await home.locator("section[id='Biscuits']").count(),0);
+       await diet.getByRole("button",{name:"Veg",exact:true}).click();
+       assert.equal(await diet.getByRole("button",{name:"Veg",exact:true}).getAttribute("aria-pressed"),"true");
+       await diet.getByRole("button",{name:"All food",exact:true}).click();
+     }
      await single.waitFor();
    }
    await search.fill("Oreo");
@@ -217,12 +234,12 @@ try {
    });
    if(width<768){
      // Approved inline selector adds a dedicated 44px touch-target row and 6px gap.
-     assert(fidelity.header.h<=153,"Location-first header must remain compact with 44px touch targets");
-     const controls=await header.locator(".bb-store-diet button").evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right};}));
+     assert(fidelity.header.h<=109,"Location-first header must remain compact with 44px touch targets");
+     const controls=await header.locator(".bb-store-diet-compact button").evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right};}));
      const searchRect=await search.boundingBox();
-     assert(controls.length===3 && controls.every(r=>r.h>=44 && r.w>=44 && r.y>=searchRect.y+searchRect.height && r.x>=0 && r.right<=width),"Dietary controls must fit below search with accessible touch targets");
-     assert(controls.every(r=>Math.abs(r.y-controls[0].y)<1),"Dietary controls must occupy one row");
-     assert(fidelity.hero.h<=350 && fidelity.hero.h/844<=0.42,"Combined hero must not dominate the first viewport: "+JSON.stringify(fidelity));
+     assert(controls.length===2&&controls.every(r=>r.h>=44&&r.w>=44&&Math.abs(r.y-searchRect.y)<=2&&r.x>=searchRect.x+searchRect.width&&r.right<=width),"Compact filter must share search row with accessible touch targets");
+     assert.equal(await header.locator(".bb-store-diet").isVisible(),false,"No dedicated mobile diet strip");
+     assert(fidelity.hero.h<=305 && fidelity.hero.h/844<=0.37,"Combined hero must not dominate the first viewport: "+JSON.stringify(fidelity));
      const firstFoldProduct=await home.locator(".bb-store-featured article").first().boundingBox();
      const bottomNav=await page.getByTestId("storefront-bottom-nav").boundingBox();
      assert(firstFoldProduct&&bottomNav&&firstFoldProduct.y+firstFoldProduct.height<=bottomNav.y,"At least one complete featured food card must be visible above navigation on initial home view");
