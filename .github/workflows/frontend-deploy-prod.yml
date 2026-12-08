@@ -373,10 +373,10 @@ jobs:
           python3 - <<'PY'
           import json
           from pathlib import Path
-          from scripts.upload_android_release import ORIGINS, fetch_assetlinks
+          from scripts.upload_android_release import ORIGINS, fetch_assetlinks, canonical_assetlinks
           expected = json.loads(Path("frontend/dist/.well-known/assetlinks.json").read_text())
           for origin in ORIGINS:
-              assert fetch_assetlinks(origin) == expected, f"Digital Asset Links differ at {origin}"
+              assert canonical_assetlinks(fetch_assetlinks(origin)) == canonical_assetlinks(expected), f"Digital Asset Links differ at {origin}"
               print(f"{origin}: direct HTTPS Android association matches release")
           PY
 
