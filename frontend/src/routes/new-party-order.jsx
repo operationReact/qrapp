@@ -33,7 +33,7 @@ function NewPartyOrderPage() {
     <div className="page-shell pb-mobile-nav! md:pb-[initial]!">
       <Navbar />
 
-      <main className="container-premium mx-auto py-6">
+      <main className="container-premium mx-auto max-w-2xl px-4 py-4">
         {/* ── Page header ──────────────────────────────────────────────── */}
         <div className="mb-2">
           <Link
@@ -49,8 +49,8 @@ function NewPartyOrderPage() {
         </div>
 
         {/* ── Form card ────────────────────────────────────────────────── */}
-        <Card>
-          <CardHeader>
+        <Card className="gap-3 py-4">
+          <CardHeader className="px-4">
             <CardTitle className="font-semibold">Create Party Order</CardTitle>
             <CardDescription>
               {" "}
@@ -58,7 +58,7 @@ function NewPartyOrderPage() {
               with an estimate.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-4">
             <NewPartyOrder
               onSuccess={() => navigate({ to: "/party-orders" })}
             />
