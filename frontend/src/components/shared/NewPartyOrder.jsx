@@ -341,6 +341,7 @@ export default function NewPartyOrder({
     mutationFn: createPartyOrder,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["party-orders"] });
+      queryClient.invalidateQueries({ queryKey: ["my-party-orders"] });
       if (onSuccess) {
         onSuccess();
       }
