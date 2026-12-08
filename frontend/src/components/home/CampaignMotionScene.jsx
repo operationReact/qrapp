@@ -6,19 +6,35 @@ import { createSceneAnimation, getMotionArtwork } from "./campaignScenes";
 import { runCampaignAction } from "./campaignActions";
 import "@/styles/campaign-motion-scene.css";
 
-// Bundled lazy-loaded Lottie player; no CDN script or arbitrary animation URL.
-// Destroy inactive instances, stop on hidden tabs and respect reduced motion.
+// Prefer compressed dotLottie, keep SVG as a resilient fallback. Only the active
+// scene owns a renderer; all resources are released on slide/visibility changes.
 function SceneAccents({ scene, playing }) {
  const host=useRef(null);
  useEffect(()=>{
    if(!playing || !host.current)return;
-   let disposed=false, player;
-   import("lottie-web/build/player/lottie_light.js").then(({default:lottie})=>{
-     if(disposed || !host.current)return;
-     player=lottie.loadAnimation({container:host.current,renderer:"svg",loop:false,autoplay:true,
-       animationData:createSceneAnimation(scene),rendererSettings:{preserveAspectRatio:"xMidYMid slice"}});
-   }).catch(()=>{}); // CSS and artwork remain available if runtime fails
-   return ()=>{disposed=true;player?.destroy();};
+   const node=host.current;
+   let disposed=false,player,fallingBack=false,timer;
+   const fallback=()=>{
+     if(disposed||fallingBack)return;
+     fallingBack=true;clearTimeout(timer);player?.destroy();player=null;
+     node.replaceChildren();node.dataset.engine="svg";
+     import("lottie-web/build/player/lottie_light.js").then(({default:lottie})=>{
+       if(disposed)return;
+       player=lottie.loadAnimation({container:node,renderer:"svg",loop:false,autoplay:true,
+         animationData:createSceneAnimation(scene),rendererSettings:{preserveAspectRatio:"xMidYMid slice"}});
+     }).catch(()=>{node.dataset.engine="static";});
+   };
+   const canvas=document.createElement("canvas");canvas.setAttribute("aria-hidden","true");node.append(canvas);
+   node.dataset.engine="loading";
+   timer=window.setTimeout(fallback,4000);
+   import("./dotlottieRuntime").then(({createDotLottieScene})=>{
+     if(disposed||fallingBack)return;
+     player=createDotLottieScene(canvas,scene.key,frame=>{
+       if(disposed||fallingBack)return;
+       clearTimeout(timer);node.dataset.engine="dotlottie";node.dataset.frame=String(frame);
+     },fallback);
+   }).catch(fallback);
+   return ()=>{disposed=true;clearTimeout(timer);player?.destroy();node.replaceChildren();delete node.dataset.engine;delete node.dataset.frame;};
  },[scene,playing]);
  return <div ref={host} className="bb-motion-accents" aria-hidden="true"/>;
 }

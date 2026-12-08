@@ -170,20 +170,23 @@ try {
    if(width===412){
      await page.emulateMedia({reducedMotion:"no-preference"});
      const activeScene=hero.locator('[data-campaign-active="true"]');
-     await activeScene.locator(".bb-motion-accents svg").waitFor({state:"attached",timeout:15000});
+     const canvas=activeScene.locator('.bb-motion-accents[data-engine="dotlottie"] canvas');
+     await canvas.waitFor({state:"attached",timeout:15000});
      assert.equal(await activeScene.getAttribute("data-playing"),"true","Active campaign plays independent motion");
-     assert.equal(await hero.locator('[data-campaign-active="false"] .bb-motion-accents svg').count(),0,"Inactive scenes do not run Lottie");
-     const motionSvg=activeScene.locator(".bb-motion-accents svg");
-     const initialFrame=await motionSvg.evaluate(svg=>svg.innerHTML);
+     assert.equal(await hero.locator('[data-campaign-active="false"] .bb-motion-accents :is(svg,canvas)').count(),0,"Inactive scenes do not run animation");
+     const initialFrame=await activeScene.locator(".bb-motion-accents").getAttribute("data-frame");
      await page.waitForFunction(before=>{
-       const svg=document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-accents svg');
-       return svg&&svg.innerHTML!==before;
+       const node=document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-accents[data-engine="dotlottie"]');
+       if(!node||node.dataset.frame===before)return false;
+       const c=node.querySelector("canvas");if(!c?.width||!c.height)return false;
+       const pixels=c.getContext("2d")?.getImageData(0,0,c.width,c.height).data;
+       return pixels&&pixels.some((value,i)=>i%4===3&&value>0);
      },initialFrame,{timeout:5000});
      await page.screenshot({path:out+"/412-preorder-motion-frame-1.png",animations:"allow"});
      await page.waitForTimeout(700);
      await page.screenshot({path:out+"/412-preorder-motion-frame-2.png",animations:"allow"});
      await page.emulateMedia({reducedMotion:"reduce"});
-     await page.waitForFunction(()=>!document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-accents svg'));
+     await page.waitForFunction(()=>!document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-accents :is(svg,canvas)'));
    }
    const geometry=await Promise.all([hero.boundingBox(),cta.boundingBox(),search.boundingBox()]);
    assert(geometry.every(Boolean),"Hero controls must be visible");
