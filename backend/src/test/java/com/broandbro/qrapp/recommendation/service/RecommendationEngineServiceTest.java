@@ -34,7 +34,9 @@ class RecommendationEngineServiceTest {
     final RecommendationPairBlockService pairBlocks=new RecommendationPairBlockService(blockSettings,menu);
     final AppSettingRepository familySettings=mock(AppSettingRepository.class);
     final ProductFamilyService families=new ProductFamilyService(familySettings,menu);
-    final RecommendationEngineService engine = new RecommendationEngineService(rules,pairBlocks,auto,menu,prices,classification,inventory,addons,policies,families);
+    final AppSettingRepository relationshipSettings=mock(AppSettingRepository.class);
+    final FamilyRelationshipService relationships=new FamilyRelationshipService(relationshipSettings);
+    final RecommendationEngineService engine = new RecommendationEngineService(rules,pairBlocks,auto,menu,prices,classification,inventory,addons,policies,families,relationships);
 
     MenuItem item(long id,String name,String category,long location) {
         var i = new MenuItem(); i.setId(id); i.setName(name); i.setAvailable(true);
@@ -333,5 +335,39 @@ class RecommendationEngineServiceTest {
         assertEquals(0,MealTimeContext.score(MealTimeContext.Period.SNACK,null,FoodRelationshipPolicy.Family.UNKNOWN));
         setMode(1,RecommendationPolicyService.Mode.OFF);
         assertEquals("RECOMMENDATIONS_DISABLED",engine.getCartSuggestions(req(1),java.time.Instant.parse("2026-12-08T11:00:00Z")).getResolvedBy());
+    }
+
+    @Test void familyAllowAddsNewSemanticPairWithoutIndividualRules(){
+        var main=item(1,"Pizza","Mains",1);var side=item(2,"French Fries","Sides",1);
+        setup(main,side);familyCatalogue(side);
+        assertTrue(suggest(req(1)).getSuggestions().isEmpty());
+        var setting=new AppSetting();setting.setKey("rec_family_rel_1_PIZZA:FRIES");setting.setValue("ALLOW");
+        when(relationshipSettings.findByKeyStartingWith("rec_family_rel_1_")).thenReturn(List.of(setting));
+        assertEquals(2L,suggest(req(1)).getSuggestions().get(0).getItemId());
+        assertTrue(relationships.overrides(2L).isEmpty());
+        setMode(1,RecommendationPolicyService.Mode.OFF);
+        assertTrue(suggest(req(1)).getSuggestions().isEmpty());
+    }
+    @Test void familyBlockOverridesAutomaticManualAndLearnedEvidence(){
+        var main=item(1,"Biryani","Mains",1);var side=item(2,"Raita","Sides",1);
+        setup(main,side);familyCatalogue(side);
+        when(rules.mealCompanions(1L,1L)).thenReturn(List.of(rule(main,side,10,PairingRole.SIDE)));
+        when(auto.findAcceptedByItemIds(List.of(1L))).thenReturn(List.of(AutoSuggestion.builder().itemA(main).itemB(side).confidence(new BigDecimal("0.8")).coCount(10).build()));
+        assertFalse(suggest(req(1)).getSuggestions().isEmpty());
+        var setting=new AppSetting();setting.setKey("rec_family_rel_1_BIRYANI:RAITA");setting.setValue("BLOCK");
+        when(relationshipSettings.findByKeyStartingWith("rec_family_rel_1_")).thenReturn(List.of(setting));
+        assertTrue(suggest(req(1)).getSuggestions().isEmpty());
+        assertFalse(FamilyRelationshipService.blocked(FoodRelationshipPolicy.Family.RAITA,FoodRelationshipPolicy.Family.BIRYANI,relationships.overrides(1L)));
+    }
+    @Test void familyPolicyResetAndSameRoleSafety(){
+        var from=FoodRelationshipPolicy.Family.TEA;var to=FoodRelationshipPolicy.Family.BAKERY;
+        assertFalse(relationships.set(1L,from,to,FamilyRelationshipService.Decision.BLOCK).allowed());
+        verify(relationshipSettings).save(argThat(s->"rec_family_rel_1_TEA:BAKERY".equals(s.getKey())&&"BLOCK".equals(s.getValue())));
+        var setting=new AppSetting();setting.setKey("rec_family_rel_1_TEA:BAKERY");
+        when(relationshipSettings.findById(setting.getKey())).thenReturn(Optional.of(setting));
+        assertTrue(relationships.set(1L,from,to,FamilyRelationshipService.Decision.AUTOMATIC).allowed());
+        verify(relationshipSettings).delete(setting);
+        assertThrows(IllegalArgumentException.class,()->relationships.set(1L,from,FoodRelationshipPolicy.Family.COFFEE,FamilyRelationshipService.Decision.ALLOW));
+        assertThrows(IllegalArgumentException.class,()->relationships.set(1L,from,FoodRelationshipPolicy.Family.UNKNOWN,FamilyRelationshipService.Decision.ALLOW));
     }
 }
