@@ -220,10 +220,10 @@ export default function UserPartyOrderCard({ order }) {
 
   return (
     <>
-      <Card className="overflow-hidden mb-0">
-        <CardHeader className="pb-2 px-4">
+      <Card data-testid="customer-party-order-card" className="min-w-0 overflow-hidden mb-0 gap-3 py-3 rounded-xl">
+        <CardHeader className="pb-0 px-3 sm:px-4">
           <div>
-            <p className="text-sm mb-2">
+            <p className="text-xs mb-1">
               <span className="text-zinc-500 text-xs">ORDER ID </span>{" "}
               <span className="font-medium">#{order.id}</span>
             </p>
@@ -259,7 +259,7 @@ export default function UserPartyOrderCard({ order }) {
           </div>
         </CardHeader>
 
-        <CardContent className="space-y-3 grid grid-cols-2 place-items-start">
+        <CardContent className="px-3 sm:px-4 grid grid-cols-2 gap-x-3 gap-y-2 items-start [&>div]:min-w-0">
           {order.estimatedAmount && (
             <div className="flex items-center gap-1.5 text-sm">
               <CurrencyInrIcon
@@ -294,7 +294,7 @@ export default function UserPartyOrderCard({ order }) {
                 weight="duotone"
                 className="size-3.5 text-primary shrink-0"
               />
-              <span className="truncate">{order.venue}</span>
+              <span className="break-words">{order.venue}</span>
             </div>
           )}
 
@@ -303,7 +303,7 @@ export default function UserPartyOrderCard({ order }) {
               <p className="text-xs font-medium text-secondary-foreground mb-1.5">
                 Menu
               </p>
-              <ul className="grid pl-4 marker:text-muted-foreground/40 gap-1 list-disc">
+              <ul className="flex flex-wrap gap-1.5 list-none [&>li]:rounded-md [&>li]:bg-muted [&>li]:px-2 [&>li]:py-1 [&>li]:text-xs [&>li]:break-words">
                 {visibleItems.map((item, idx) => (
                   <li key={idx}>{item}</li>
                 ))}
@@ -331,6 +331,16 @@ export default function UserPartyOrderCard({ order }) {
             </div>
           )}
 
+          {["NEW","UNDER_REVIEW","PENDING_ESTIMATE","ESTIMATE_SENT","ADVANCE_PENDING","CONFIRMED","DELIVERED","COMPLETED"].includes(order.status) && (
+            <div className="col-span-full w-full rounded-lg bg-muted/40 p-2" aria-label="Order progress">
+              <div className="grid grid-cols-4 gap-1">
+                {["Request","Estimate","Booking","Complete"].map((label,index)=>{
+                  const stage=({NEW:0,UNDER_REVIEW:0,PENDING_ESTIMATE:0,ESTIMATE_SENT:1,ADVANCE_PENDING:1,CONFIRMED:2,DELIVERED:2,COMPLETED:3})[order.status];
+                  return <div key={label} className="min-w-0 text-center" aria-current={stage===index?"step":undefined}><div className={cn("mb-1 h-1 rounded-full",stage>=index?"bg-primary":"bg-muted-foreground/20")}/><span className={cn("text-[10px] leading-tight",stage===index?"font-semibold text-foreground":"text-muted-foreground")}>{label}</span></div>;
+                })}
+              </div>
+            </div>
+          )}
           {isEstimateSent && totalAmount && (
             <div className="col-span-2 w-full rounded-lg bg-primary/5 border border-primary/10 p-3 space-y-2">
               <div className="flex items-center justify-between">
@@ -370,12 +380,12 @@ export default function UserPartyOrderCard({ order }) {
                   </p>
                 </div>
               )}
-              <div className="flex mt-4 gap-2 pt-1">
+              <div className="flex mt-2 gap-2 pt-1">
                 <AlertDialog>
                   <AlertDialogTrigger
                     disabled={acceptMut.isPending}
                     render={
-                      <Button size="sm" className="flex-1">
+                      <Button size="sm" className="flex-1 min-h-10 whitespace-normal">
                         Accept
                       </Button>
                     }
@@ -408,7 +418,7 @@ export default function UserPartyOrderCard({ order }) {
                   <AlertDialogTrigger
                     disabled={rejectMut.isPending}
                     render={
-                      <Button size="sm" variant="outline" className="flex-1">
+                      <Button size="sm" variant="outline" className="flex-1 min-h-10 whitespace-normal">
                         Reject
                       </Button>
                     }
@@ -613,7 +623,7 @@ export default function UserPartyOrderCard({ order }) {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="flex-1"
+                  className="flex-1 min-h-10 whitespace-normal"
                   disabled={callbackMut.isPending}
                   onClick={() => callbackMut.mutate()}
                 >
