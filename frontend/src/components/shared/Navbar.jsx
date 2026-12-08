@@ -31,6 +31,7 @@ export default function Navbar({
   const navigate = useNavigate();
   const location = useLocation();
   const shouldOpenCartDrawer = location.pathname !== "/cart";
+  const hasBottomNavigation = ["/profile", "/orders", "/party-orders", "/new-party-order"].includes(location.pathname) || location.pathname.startsWith("/categories/");
 
   const initials = useMemo(() => {
     const source = (user?.info?.name || user?.info?.phone || "A").trim();
@@ -114,7 +115,7 @@ export default function Navbar({
               </div>
             </Link>
 
-            <div className="flex min-w-0 items-center gap-1 md:gap-2">
+            <div className={cn("flex min-w-0 items-center gap-1 md:gap-2", hasBottomNavigation && "hidden!")}>
               <button
                 onClick={() => {
                   if (shouldOpenCartDrawer) {
