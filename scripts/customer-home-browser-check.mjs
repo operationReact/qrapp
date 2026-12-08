@@ -198,7 +198,7 @@ try {
      assert(controls.every(r=>Math.abs(r.y-controls[0].y)<1),"Dietary controls must occupy one row");
      assert(fidelity.hero.h/fidelity.hero.w<=0.59,"Immersive campaign remains a landscape panel");
      assert(fidelity.featured.y<fidelity.retail.y&&fidelity.retail.y<fidelity.community.y&&fidelity.community.y<fidelity.catalog.y,"Reference mobile section order");
-     assert(fidelity.community.bottom<=844+220,Community board should remain within a short scroll: "+JSON.stringify(fidelity));
+     assert(fidelity.community.bottom<=844+220,"Community board should remain within a short scroll: "+JSON.stringify(fidelity));
    }
    if(width>=1024){
      assert(fidelity.hero.x<fidelity.community.x&&Math.abs(fidelity.hero.y-fidelity.community.y)<3,"Reference desktop top aligned hero/community");
