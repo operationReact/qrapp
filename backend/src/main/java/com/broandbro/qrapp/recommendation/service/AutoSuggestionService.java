@@ -2,11 +2,8 @@ package com.broandbro.qrapp.recommendation.service;
 
 import com.broandbro.qrapp.recommendation.dto.RecommendationDtos.*;
 import com.broandbro.qrapp.recommendation.entity.AutoSuggestion;
-import com.broandbro.qrapp.recommendation.entity.RecommendationRule;
 import com.broandbro.qrapp.recommendation.enums.SuggestionStatus;
-import com.broandbro.qrapp.recommendation.enums.TriggerType;
 import com.broandbro.qrapp.recommendation.repository.AutoSuggestionRepository;
-import com.broandbro.qrapp.recommendation.repository.RecommendationRuleRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -17,7 +14,7 @@ import java.util.List;
 
 /**
  * L2 – Service for admin review of auto-generated co-occurrence suggestions.
- * When accepted, the suggestion becomes an ITEM_IN_CART recommendation rule.
+ * Acceptance authorizes the learned candidate, subject to current purchase evidence.
  */
 @Slf4j
 @Service
@@ -25,7 +22,6 @@ import java.util.List;
 public class AutoSuggestionService {
 
     private final AutoSuggestionRepository suggRepo;
-    private final RecommendationRuleRepository ruleRepo;
 
     // ── Query ─────────────────────────────────────────────────────────────────
 
@@ -73,9 +69,6 @@ public class AutoSuggestionService {
         s.setReviewedAt(Instant.now());
         AutoSuggestion saved = suggRepo.save(s);
 
-        if (newStatus == SuggestionStatus.ACCEPTED) {
-            promoteToManual(s, actor);
-        }
 
         return toResponse(saved);
     }
@@ -90,7 +83,6 @@ public class AutoSuggestionService {
         s.setReviewedBy(actor);
         s.setReviewedAt(Instant.now());
         AutoSuggestion saved = suggRepo.save(s);
-        if (newStatus == SuggestionStatus.ACCEPTED) promoteToManual(s, actor);
         return toResponse(saved);
     }
 
@@ -104,9 +96,6 @@ public class AutoSuggestionService {
             s.setStatus(newStatus);
             s.setReviewedBy(actor);
             s.setReviewedAt(Instant.now());
-            if (newStatus == SuggestionStatus.ACCEPTED) {
-                promoteToManual(s, actor);
-            }
 
         });
         suggRepo.saveAll(suggestions);
@@ -124,32 +113,11 @@ public class AutoSuggestionService {
             s.setStatus(newStatus);
             s.setReviewedBy(actor);
             s.setReviewedAt(Instant.now());
-            if (newStatus == SuggestionStatus.ACCEPTED) promoteToManual(s, actor);
         });
         suggRepo.saveAll(suggestions);
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
-
-    private void promoteToManual(AutoSuggestion s, String actor) {
-        Long sourceId = s.getItemA().getId();
-        Long targetId = s.getItemB().getId();
-        if (ruleRepo.existsByTriggerItemIdAndTargetItemId(sourceId, targetId)) {
-            return;
-        }
-        String name = "Auto: " + s.getItemA().getName() + " -> " + s.getItemB().getName();
-        ruleRepo.save(RecommendationRule.builder()
-                .location(s.getItemA().getLocation())
-                .name(name.length() > 150 ? name.substring(0, 150) : name)
-                .triggerType(TriggerType.ITEM_IN_CART)
-                .triggerItem(s.getItemA())
-                .targetItem(s.getItemB())
-                .priority(0)
-                .isActive(true)
-                .createdBy(actor)
-                .updatedBy(actor)
-                .build());
-    }
 
     private List<AutoSuggestionResponse> toResponseList(List<AutoSuggestion> list) {
         return list.stream().map(this::toResponse).toList();

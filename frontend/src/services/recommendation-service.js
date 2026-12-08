@@ -100,3 +100,8 @@ export const fetchProductFamilies = locationId =>
   apiClient.get("/api/admin/growth/product-families",{params:{locationId}}).then(r=>r.data);
 export const saveProductFamily = (locationId,itemId,family) =>
   apiClient.put("/api/admin/growth/product-families/"+itemId,{family},{params:{locationId}}).then(r=>r.data);
+
+export const fetchFamilyRelationships = locationId =>
+  apiClient.get("/api/admin/growth/family-relationships",{params:{locationId}}).then(r=>r.data);
+export const saveFamilyRelationship = (locationId,from,to,decision) =>
+  apiClient.put("/api/admin/growth/family-relationships",{from,to,decision},{params:{locationId}}).then(r=>r.data);

@@ -242,3 +242,18 @@ jobs:
           STATUS="$(curl --silent --show-error -o /dev/null -w '%{http_code}' -X POST "https://$API/auth/google/exchange" -H 'Content-Type: application/json' -d '{"credential":"invalid","nonce":"invalid"}')"
           test "$STATUS" = 401
           echo "Production invalid Google credentials correctly rejected"
+
+      - name: Verify deployed recommendation contract (no production orders or settings changed)
+        run: |
+          set -euo pipefail
+          API="$(aws ssm get-parameter --name /broandbro/backend/prod/app/api/domain --query Parameter.Value --output text)"
+          [[ "$API" == "migrate-prod-api.broandbro.in" ]]
+          curl --fail --silent --show-error --retry 3 -X POST "https://$API/api/recommendations/cart" -H 'Content-Type: application/json' -d '{"itemIds":[],"maxResults":2}' > "$RUNNER_TEMP/recommendation-smoke.json"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["suggestions"] == [] and d["resolvedBy"] == "EMPTY_CART"; print("Empty cart recommendation contract verified")' "$RUNNER_TEMP/recommendation-smoke.json"
+          curl --fail --silent --show-error --retry 3 -X POST "https://$API/api/cart/suggestions" -H 'Content-Type: application/json' -d '{"cartItemIds":[],"maxResults":2}' > "$RUNNER_TEMP/customer-recommendation-smoke.json"
+          python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["suggestions"] == []; print("Customer cart recommendation contract verified")' "$RUNNER_TEMP/customer-recommendation-smoke.json"
+          for route in 'recommendation-policy?locationId=1' 'recommendation-blocks?locationId=1' 'product-families?locationId=1' 'family-relationships?locationId=1' 'rec-analytics?restaurantId=1'; do
+            STATUS="$(curl --silent --show-error -o /dev/null -w '%{http_code}' "https://$API/api/admin/growth/$route")"
+            [[ "$STATUS" == "401" || "$STATUS" == "403" ]] || { echo "::error::Unexpected unauthenticated response $STATUS for $route"; exit 1; }
+          done
+          echo "Unauthenticated recommendation administration denied"

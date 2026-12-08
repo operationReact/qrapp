@@ -34,7 +34,9 @@ class RecommendationEngineServiceTest {
     final RecommendationPairBlockService pairBlocks=new RecommendationPairBlockService(blockSettings,menu);
     final AppSettingRepository familySettings=mock(AppSettingRepository.class);
     final ProductFamilyService families=new ProductFamilyService(familySettings,menu);
-    final RecommendationEngineService engine = new RecommendationEngineService(rules,pairBlocks,auto,menu,prices,classification,inventory,addons,policies,families);
+    final AppSettingRepository relationshipSettings=mock(AppSettingRepository.class);
+    final FamilyRelationshipService relationships=new FamilyRelationshipService(relationshipSettings);
+    final RecommendationEngineService engine = new RecommendationEngineService(rules,pairBlocks,auto,menu,prices,classification,inventory,addons,policies,families,relationships);
 
     MenuItem item(long id,String name,String category,long location) {
         var i = new MenuItem(); i.setId(id); i.setName(name); i.setAvailable(true);
@@ -333,5 +335,81 @@ class RecommendationEngineServiceTest {
         assertEquals(0,MealTimeContext.score(MealTimeContext.Period.SNACK,null,FoodRelationshipPolicy.Family.UNKNOWN));
         setMode(1,RecommendationPolicyService.Mode.OFF);
         assertEquals("RECOMMENDATIONS_DISABLED",engine.getCartSuggestions(req(1),java.time.Instant.parse("2026-12-08T11:00:00Z")).getResolvedBy());
+    }
+
+    @Test void familyAllowAddsNewSemanticPairWithoutIndividualRules(){
+        var main=item(1,"Pizza","Mains",1);var side=item(2,"French Fries","Sides",1);
+        setup(main,side);familyCatalogue(side);
+        assertTrue(suggest(req(1)).getSuggestions().isEmpty());
+        var setting=new AppSetting();setting.setKey("rec_family_rel_1_PIZZA:FRIES");setting.setValue("ALLOW");
+        when(relationshipSettings.findByKeyStartingWith("rec_family_rel_1_")).thenReturn(List.of(setting));
+        assertEquals(2L,suggest(req(1)).getSuggestions().get(0).getItemId());
+        assertTrue(relationships.overrides(2L).isEmpty());
+        setMode(1,RecommendationPolicyService.Mode.OFF);
+        assertTrue(suggest(req(1)).getSuggestions().isEmpty());
+    }
+    @Test void familyBlockOverridesAutomaticManualAndLearnedEvidence(){
+        var main=item(1,"Biryani","Mains",1);var side=item(2,"Raita","Sides",1);
+        setup(main,side);familyCatalogue(side);
+        when(rules.mealCompanions(1L,1L)).thenReturn(List.of(rule(main,side,10,PairingRole.SIDE)));
+        when(auto.findAcceptedByItemIds(List.of(1L))).thenReturn(List.of(AutoSuggestion.builder().itemA(main).itemB(side).confidence(new BigDecimal("0.8")).coCount(10).build()));
+        assertFalse(suggest(req(1)).getSuggestions().isEmpty());
+        var setting=new AppSetting();setting.setKey("rec_family_rel_1_BIRYANI:RAITA");setting.setValue("BLOCK");
+        when(relationshipSettings.findByKeyStartingWith("rec_family_rel_1_")).thenReturn(List.of(setting));
+        assertTrue(suggest(req(1)).getSuggestions().isEmpty());
+        assertFalse(FamilyRelationshipService.blocked(FoodRelationshipPolicy.Family.RAITA,FoodRelationshipPolicy.Family.BIRYANI,relationships.overrides(1L)));
+    }
+    @Test void familyPolicyResetAndSameRoleSafety(){
+        var from=FoodRelationshipPolicy.Family.TEA;var to=FoodRelationshipPolicy.Family.BAKERY;
+        assertFalse(relationships.set(1L,from,to,FamilyRelationshipService.Decision.BLOCK).allowed());
+        verify(relationshipSettings).save(argThat(s->"rec_family_rel_1_TEA:BAKERY".equals(s.getKey())&&"BLOCK".equals(s.getValue())));
+        var setting=new AppSetting();setting.setKey("rec_family_rel_1_TEA:BAKERY");
+        when(relationshipSettings.findById(setting.getKey())).thenReturn(Optional.of(setting));
+        assertTrue(relationships.set(1L,from,to,FamilyRelationshipService.Decision.AUTOMATIC).allowed());
+        verify(relationshipSettings).delete(setting);
+        assertThrows(IllegalArgumentException.class,()->relationships.set(1L,from,FoodRelationshipPolicy.Family.COFFEE,FamilyRelationshipService.Decision.ALLOW));
+        assertThrows(IllegalArgumentException.class,()->relationships.set(1L,from,FoodRelationshipPolicy.Family.UNKNOWN,FamilyRelationshipService.Decision.ALLOW));
+    }
+
+    @Test void allCorrectionEndpointsRejectUnassignedLocationBeforeMutation(){
+        var locationRepo=mock(LocationRepository.class);
+        var access=mock(com.broandbro.qrapp.service.LocationAccessService.class);
+        var users=mock(com.broandbro.qrapp.service.UserService.class);
+        var auth=mock(org.springframework.security.core.Authentication.class);
+        var user=mock(User.class);
+        when(auth.getName()).thenReturn("fixture-admin");
+        when(users.findByPhone("fixture-admin")).thenReturn(Optional.of(user));
+        when(locationRepo.findById(2L)).thenReturn(Optional.of(Location.builder().id(2L).active(true).build()));
+        doThrow(new org.springframework.security.access.AccessDeniedException("denied")).when(access).requireLocationAccess(user,2L);
+        var blocks=mock(RecommendationPairBlockService.class);
+        var products=mock(ProductFamilyService.class);
+        var rel=mock(FamilyRelationshipService.class);
+        var b=new com.broandbro.qrapp.recommendation.controller.RecommendationPairBlockAdminController(blocks,locationRepo,access,users);
+        var p=new com.broandbro.qrapp.recommendation.controller.ProductFamilyAdminController(products,locationRepo,access,users);
+        var f=new com.broandbro.qrapp.recommendation.controller.FamilyRelationshipAdminController(rel,locationRepo,access,users);
+        var denied=org.springframework.security.access.AccessDeniedException.class;
+        assertThrows(denied,()->b.list(2L,auth));
+        assertThrows(denied,()->b.block(2L,new com.broandbro.qrapp.recommendation.controller.RecommendationPairBlockAdminController.PairRequest(1L,2L),auth));
+        assertThrows(denied,()->b.unblock(2L,1L,2L,auth));
+        assertThrows(denied,()->p.list(2L,auth));
+        assertThrows(denied,()->p.set(2L,1L,new com.broandbro.qrapp.recommendation.controller.ProductFamilyAdminController.UpdateFamily(FoodRelationshipPolicy.Family.TEA),auth));
+        assertThrows(denied,()->f.list(2L,auth));
+        assertThrows(denied,()->f.set(2L,new com.broandbro.qrapp.recommendation.controller.FamilyRelationshipAdminController.Update(FoodRelationshipPolicy.Family.TEA,FoodRelationshipPolicy.Family.BAKERY,FamilyRelationshipService.Decision.ALLOW),auth));
+        verifyNoInteractions(blocks,products,rel);
+    }
+    @Test void publicCustomerContractUsesSameMasterSwitchAsAdminPreview(){
+        var main=item(1,"Biryani","Mains",1);var side=item(2,"Raita","Sides",1);
+        setup(main,side);familyCatalogue(side);
+        var request=new com.broandbro.qrapp.recommendation.dto.CartSuggestionsDtos.CartSuggestionsRequest();
+        request.setCartItemIds(List.of(1L));request.setLocationId(1L);request.setCartTotal(BigDecimal.valueOf(200));request.setMaxResults(2);
+        var customer=new CartSuggestionsService(engine);
+        var preview=suggest(req(1));
+        assertEquals(preview.getSuggestions().stream().map(s->s.getItemId()).toList(),customer.getSuggestions(request).getSuggestions().stream().map(s->s.getItemId()).toList());
+        policies.setEnabled(1L,false);
+        setMode(1,RecommendationPolicyService.Mode.OFF);
+        var off=customer.getSuggestions(request);
+        assertTrue(off.getSuggestions().isEmpty());
+        assertNull(off.getMeal());assertNull(off.getBundle());
+        assertEquals("RECOMMENDATIONS_DISABLED",suggest(req(1)).getResolvedBy());
     }
 }
