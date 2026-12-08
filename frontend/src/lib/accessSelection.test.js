@@ -80,16 +80,16 @@ test("approved v3 uses a clean multi-dish image, one floating garnish and unobtr
  assert.match(view,/className="bb-immersive-garnish bb-immersive-mint"/);
  assert.doesNotMatch(view,/\["mint","onion","anise","tomato"\]/);
  assert.match(styling,/aspect-ratio:941\/398/);
- assert.doesNotMatch(discovery,/className="bb-dyk-play"/);assert.match(discovery,/Automatic stories/);assert.match(discovery,/Motion settings/);assert.doesNotMatch(route,/className="bb-live-pause"/);assert.match(route,/bb-signin-motion/);
+ assert.doesNotMatch(discovery,/className="bb-dyk-play"/);assert.match(discovery,/Automatic stories/);assert.match(discovery,/Motion settings/);assert.doesNotMatch(route,/className="bb-live-pause"/);assert.doesNotMatch(route,/bb-signin-motion/);
  assert.match(discovery,/variant!=="login" && <><button type="button"/);
 });
 
 
-test("both food heroes share one-way vapour and invisible loop resets",()=>{
+test("account chooser retains one-way vapour and invisible loop resets",()=>{
  const discoveryCss=readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8");
  assert.match(view,/className="bb-immersive-steam bb-vapour"/);
- assert.match(route,/className="bb-live-steam bb-vapour"/);
- assert.equal((route.match(/Array\.from\(\{length:6\}/g)||[]).length,2);
+ assert.doesNotMatch(route,/className="bb-live-steam bb-vapour"/);
+ assert.equal((route.match(/Array\.from\(\{length:6\}/g)||[]).length,1);
  const frames=[...discoveryCss.match(/@keyframes bb-vapour-rise\s*\{([\s\S]*?)\n\}/)[1].matchAll(/(\d+)%\s*\{opacity:([\d.]+);transform:translate3d\([^,]+,(-?\d+)%/g)].map(m=>({phase:Number(m[1]),opacity:Number(m[2]),y:Number(m[3])}));
  assert.equal(frames.length,7);
  assert.equal(frames[0].opacity,0);
@@ -98,4 +98,14 @@ test("both food heroes share one-way vapour and invisible loop resets",()=>{
  assert.match(discoveryCss,/animation:bb-vapour-rise var\(--life\) linear var\(--phase\) infinite/);
  assert.match(discoveryCss,/prefers-reduced-motion:reduce\)\{\s*\.bb-vapour > \.bb-vapour-wisp \{animation:none!important;opacity:0!important/);
  assert.doesNotMatch(route,/className="bb-(?:immersive|live)-pause"/);
+});
+
+test("customer sign-in uses exact approved dish sprite with three synchronized orbit positions",()=>{
+ const bytes=readFileSync(new URL("../../public/premium-artwork/login-food-orbit.webp",import.meta.url));
+ assert.equal(createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex"),"1af5754001cd717ca0bf2c84ac287f22c42bce8b");
+ assert.match(route,/\["dosa", "burger", "paneer"\]/);
+ assert.match(route,/bb-food-orbit/);
+ assert.match(css,/@keyframes bb-dish-orbit/);
+ assert.match(css,/prefers-reduced-motion:reduce[\s\S]*?\.bb-orbit-dish \{animation:none!important/);
+ assert.doesNotMatch(route,/bb-live-garnish|bb-signin-motion/);
 });
