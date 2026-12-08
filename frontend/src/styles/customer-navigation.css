@@ -1,0 +1,8 @@
+/* Shared mobile navigation, safe for customer pages with different themes. */
+.bb-customer-nav {bottom:calc(8px + var(--app-safe-bottom,0px));left:12px;right:12px;width:calc(100% - 24px);max-width:440px;min-height:60px;padding:5px 8px;gap:5px;border:1px solid color-mix(in srgb,var(--border) 78%,transparent);border-radius:24px;background:color-mix(in srgb,var(--card) 96%,transparent);box-shadow:0 6px 24px #211b2020;backdrop-filter:blur(14px);}
+.bb-customer-nav > :is(a,button) {min-height:48px;border-radius:18px;transition:background-color 160ms ease,color 160ms ease,transform 160ms ease;}
+.bb-customer-nav > :is(a,button)[aria-current="page"] {background:color-mix(in srgb,var(--primary) 11%,transparent);color:var(--primary);}
+.bb-customer-nav > :is(a,button):active {transform:scale(.96)}
+[data-home-cart-summary="true"] {bottom:calc(80px + var(--app-safe-bottom,0px));padding-inline:12px}
+[data-home-cart-summary="true"] > div:last-child {border-radius:20px;border:1px solid color-mix(in srgb,var(--border) 84%,transparent);box-shadow:0 5px 24px #211b201c}
+@media(prefers-reduced-motion:reduce){.bb-customer-nav > :is(a,button){transition:none}}
