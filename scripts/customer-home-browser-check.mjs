@@ -157,6 +157,15 @@ try {
    assert.equal(await hero.getByRole("button",{name:"Pause campaigns"}).count(),0,"Reduced motion must disable autoplay controls");
    const cta=hero.getByRole("button",{name:"Pre-order now",exact:true});
    await cta.waitFor();
+   if(width===412){
+     await page.emulateMedia({reducedMotion:"no-preference"});
+     const activeScene=hero.locator('[data-campaign-active="true"]');
+     await activeScene.locator(".bb-motion-accents svg").waitFor({state:"attached",timeout:15000});
+     assert.equal(await activeScene.getAttribute("data-playing"),"true","Active campaign plays independent motion");
+     assert.equal(await hero.locator('[data-campaign-active="false"] .bb-motion-accents svg').count(),0,"Inactive scenes do not run Lottie");
+     await page.emulateMedia({reducedMotion:"reduce"});
+     await page.waitForFunction(()=>!document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-accents svg'));
+   }
    const geometry=await Promise.all([hero.boundingBox(),cta.boundingBox(),search.boundingBox()]);
    assert(geometry.every(Boolean),"Hero controls must be visible");
    assert(geometry[0].height<=(width<1024?365:250) && geometry[1].y>=geometry[2].y+geometry[2].height && geometry[1].y+geometry[1].height<=geometry[0].y+geometry[0].height,"Hero action must not overlap search or overflow");
