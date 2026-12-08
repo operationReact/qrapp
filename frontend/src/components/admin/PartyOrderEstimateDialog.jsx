@@ -169,9 +169,9 @@ export default function PartyOrderEstimateDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex max-h-[90dvh] w-[calc(100%-1rem)] min-w-0 flex-col gap-3 overflow-hidden p-4 sm:max-w-2xl sm:p-6">
+      <DialogContent className="flex max-h-[90dvh] w-full max-w-[calc(100%-1rem)] min-w-0 flex-col gap-3 overflow-hidden p-4 sm:max-w-2xl sm:p-6">
         <DialogHeader>
-          <DialogTitle className="text-base md:text-lg">
+          <DialogTitle className="pr-8 text-base md:text-lg">
             {order.estimatedAmount ? "Update Estimate" : "Prepare Estimate"}
           </DialogTitle>
           <DialogDescription className="text-secondary-foreground">
