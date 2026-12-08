@@ -66,19 +66,19 @@ class RecommendationEngineServiceTest {
     @Test void twoCombosSuppressAllUpselling() {
         var a=item(1,"Combo Meal","Meals",1);var b=item(2,"Evening Snack Combo","Snacks",1);
         when(menu.findByIdInAndLocationId(List.of(1L,2L),1L)).thenReturn(List.of(a,b));
-        var result=engine.getCartSuggestions(req(1,2));
+        var result=suggest(req(1,2));
         assertEquals("COMBO_BASKET",result.getResolvedBy());assertTrue(result.getSuggestions().isEmpty());
         verifyNoInteractions(rules, auto, prices);
     }
     @Test void mixedLocationBasketFailsClosed() {
         when(menu.findByIdInAndLocationId(List.of(1L,2L),1L)).thenReturn(List.of(item(1,"Biryani","Mains",1)));
-        assertEquals("INVALID_BASKET",engine.getCartSuggestions(req(1,2)).getResolvedBy());
+        assertEquals("INVALID_BASKET",suggest(req(1,2)).getResolvedBy());
     }
     @Test void manualMealRulesNowReachCartWithoutUnsupportedDiscounts() {
         var main=item(1,"Biryani","Mains",1);var drink=item(2,"Lassi","Drinks",1);var side=item(3,"Raita","Sides",1);
         var dessert=item(4,"Ice cream","Desserts",1);setup(main,drink,side,dessert);
         when(rules.mealCompanions(1L,1L)).thenReturn(List.of(rule(main,drink,10,PairingRole.DRINK),rule(main,side,11,PairingRole.SIDE),rule(main,dessert,12,PairingRole.DESSERT)));
-        var result=engine.getCartSuggestions(req(1));
+        var result=suggest(req(1));
         assertEquals(2,result.getSuggestions().size());
         assertEquals(List.of(2L,3L),result.getSuggestions().stream().map(s->s.getItemId()).toList());
         result.getSuggestions().forEach(s->{assertEquals(1L,s.getSourceItemId());assertNull(s.getDiscountLabel());assertNull(s.getDiscountAmount());});
@@ -91,23 +91,23 @@ class RecommendationEngineServiceTest {
         when(addons.findMenuItemIdsWithActiveAddons(1L)).thenReturn(List.of(6L));
         when(inventory.getAvailability(anyList())).thenReturn(Map.of());
         when(rules.mealCompanions(1L,1L)).thenReturn(List.of(rule(main,stock,10,PairingRole.DRINK),rule(main,foreign,11,PairingRole.SIDE),rule(main,nonVeg,12,PairingRole.SIDE),rule(main,hidden,13,PairingRole.SIDE),rule(main,custom,14,PairingRole.DRINK)));
-        assertTrue(engine.getCartSuggestions(req(1)).getSuggestions().isEmpty());
+        assertTrue(suggest(req(1)).getSuggestions().isEmpty());
     }
     @Test void combinedSpendLimitAndDuplicateRoleAreEnforced() {
         var main=item(1,"Tea","Drinks",1);var snack=item(2,"Samosa","Snacks",1);
         var snack2=item(3,"Biscuit","Snacks",1);var dessert=item(4,"Sweet","Desserts",1);setup(main,snack,snack2,dessert);
         when(rules.mealCompanions(1L,1L)).thenReturn(List.of(rule(main,snack,1,PairingRole.SIDE),rule(main,snack2,2,PairingRole.SIDE),rule(main,dessert,3,PairingRole.DESSERT)));
         var req=req(1);req.setCartTotal(BigDecimal.valueOf(100));
-        assertEquals(1,engine.getCartSuggestions(req).getSuggestions().size());
+        assertEquals(1,suggest(req).getSuggestions().size());
     }
     @Test void popularityWithoutPairingDoesNotProduceSuggestions() {
         var main=item(1,"Tea","Drinks",1);setup(main);
-        assertTrue(engine.getCartSuggestions(req(1)).getSuggestions().isEmpty());
+        assertTrue(suggest(req(1)).getSuggestions().isEmpty());
     }
     @Test void approvedLearnedPairIsRankedAndRetainsTrueSource() {
         var main=item(1,"Tea","Drinks",1);var snack=item(2,"Samosa","Snacks",1);setup(main,snack);
         when(auto.findAcceptedByItemIds(List.of(1L))).thenReturn(List.of(AutoSuggestion.builder().itemA(main).itemB(snack).confidence(new BigDecimal("0.65")).coCount(12).build()));
-        var suggestion=engine.getCartSuggestions(req(1)).getSuggestions().get(0);
+        var suggestion=suggest(req(1)).getSuggestions().get(0);
         assertEquals("AUTO",suggestion.getSource());assertEquals(1L,suggestion.getSourceItemId());assertEquals(2L,suggestion.getItemId());
     }
 
@@ -118,7 +118,7 @@ class RecommendationEngineServiceTest {
         var main=item(1,"Chicken Biryani","Mains",1);var raita=item(2,"Raita","Sides",1);
         var drink=item(3,"Lemon Soda","Drinks",1);var unrelated=item(4,"Onion Rings","Snacks",1);
         setup(main,raita,drink,unrelated);familyCatalogue(main,raita,drink,unrelated);
-        var result=engine.getCartSuggestions(req(1));
+        var result=suggest(req(1));
         assertEquals(List.of(2L,3L),result.getSuggestions().stream().map(s->s.getItemId()).toList());
         result.getSuggestions().forEach(s->{assertEquals("FAMILY",s.getSource());assertEquals("BIRYANI",s.getSourceFamily());assertNotNull(s.getReason());});
     }
@@ -126,14 +126,14 @@ class RecommendationEngineServiceTest {
         var main=item(1,"Biryani","Mains",1);var raita=item(2,"Raita","Sides",1);
         setup(main,raita);familyCatalogue(raita);
         when(auto.findRejectedByItemIds(List.of(1L),1L)).thenReturn(List.of(AutoSuggestion.builder().itemA(main).itemB(raita).build()));
-        assertTrue(engine.getCartSuggestions(req(1)).getSuggestions().isEmpty());
+        assertTrue(suggest(req(1)).getSuggestions().isEmpty());
     }
     @Test void affordableTeaBasketGetsOneNaturalSnack() {
         var tea=item(1,"Masala Tea","Drinks",1);var snack=item(2,"Samosa","Snacks",1);
         var biscuit=item(3,"Biscuits","Bakery",1);setup(tea,snack,biscuit);familyCatalogue(snack,biscuit);
         when(prices.findActivePricesForItems(eq(List.of(1L)),any())).thenReturn(List.of(price(tea,15)));
         var request=req(1);request.setCartTotal(BigDecimal.valueOf(15));
-        var results=engine.getCartSuggestions(request).getSuggestions();
+        var results=suggest(request).getSuggestions();
         assertEquals(1,results.size());assertEquals(2L,results.get(0).getItemId());assertEquals("FAMILY",results.get(0).getSource());
     }
     @Test void completeMealAndDuplicateBeverageAreNotUpsold() {
@@ -143,12 +143,12 @@ class RecommendationEngineServiceTest {
         when(menu.findByIdInAndLocationId(List.of(1L,2L,3L),1L)).thenReturn(List.of(main,side,drink));
         familyCatalogue(main,side,drink,dessert,otherDrink);
         when(rules.mealCompanions(1L,1L)).thenReturn(List.of(rule(main,dessert,1,PairingRole.DESSERT)));
-        assertTrue(engine.getCartSuggestions(req(1,2,3)).getSuggestions().isEmpty());
+        assertTrue(suggest(req(1,2,3)).getSuggestions().isEmpty());
     }
     @Test void unknownNameDoesNotInventFoodRelationship() {
         var main=item(1,"Mystery Special","Specials",1);var snack=item(2,"Samosa","Snacks",1);
         setup(main,snack);familyCatalogue(snack);
-        assertTrue(engine.getCartSuggestions(req(1)).getSuggestions().isEmpty());
+        assertTrue(suggest(req(1)).getSuggestions().isEmpty());
         assertEquals(FoodRelationshipPolicy.Family.UNKNOWN,FoodRelationshipPolicy.family(item(3,"Tea with Samosa","Snacks",1)));
     }
 
@@ -160,27 +160,27 @@ class RecommendationEngineServiceTest {
         var main=item(1,"Biryani","Mains",1);
         when(menu.findByIdInAndLocationId(List.of(1L),1L)).thenReturn(List.of(main));
         setMode(1,RecommendationPolicyService.Mode.OFF);
-        assertEquals("RECOMMENDATIONS_DISABLED",engine.getCartSuggestions(req(1)).getResolvedBy());
+        assertEquals("RECOMMENDATIONS_DISABLED",suggest(req(1)).getResolvedBy());
         verifyNoInteractions(rules,auto,prices,classification,inventory,addons);
     }
     @Test void gentleModeLimitsToOneAndPreservesLocationDefaults() {
         var main=item(1,"Biryani","Mains",1);var side=item(2,"Raita","Sides",1);var drink=item(3,"Lemon Soda","Drinks",1);
         setup(main,side,drink);familyCatalogue(side,drink);
         setMode(2,RecommendationPolicyService.Mode.OFF);
-        assertEquals(2,engine.getCartSuggestions(req(1)).getSuggestions().size());
+        assertEquals(2,suggest(req(1)).getSuggestions().size());
         setMode(1,RecommendationPolicyService.Mode.GENTLE);
-        assertEquals(1,engine.getCartSuggestions(req(1)).getSuggestions().size());
+        assertEquals(1,suggest(req(1)).getSuggestions().size());
         var request=req(1);request.setCartTotal(BigDecimal.valueOf(100));
-        assertTrue(engine.getCartSuggestions(request).getSuggestions().isEmpty());
+        assertTrue(suggest(request).getSuggestions().isEmpty());
     }
     @Test void gentleSmallBasketCapIsLowerThanBalanced() {
         var tea=item(1,"Masala Tea","Drinks",1);var snack=item(2,"Samosa","Snacks",1);
         setup(tea,snack);familyCatalogue(snack);
         when(prices.findActivePricesForItems(eq(List.of(1L)),any())).thenReturn(List.of(price(tea,15)));
         var request=req(1);request.setCartTotal(BigDecimal.valueOf(15));
-        assertEquals(1,engine.getCartSuggestions(request).getSuggestions().size());
+        assertEquals(1,suggest(request).getSuggestions().size());
         setMode(1,RecommendationPolicyService.Mode.GENTLE);
-        assertTrue(engine.getCartSuggestions(request).getSuggestions().isEmpty());
+        assertTrue(suggest(request).getSuggestions().isEmpty());
     }
     @Test void storedPolicyPersistsOnlyItsLocationAndMalformedValueFailsClosed() {
         assertEquals(RecommendationPolicyService.Mode.BALANCED,policies.mode(1L));
@@ -215,10 +215,10 @@ class RecommendationEngineServiceTest {
         var main=item(1,"Biryani","Mains",1);var side=item(2,"Raita","Sides",1);
         setup(main,side);familyCatalogue(side);
         when(rules.mealCompanions(1L,1L)).thenReturn(List.of(rule(main,side,10,PairingRole.SIDE)));
-        assertFalse(engine.getCartSuggestions(req(1)).getSuggestions().isEmpty());
+        assertFalse(suggest(req(1)).getSuggestions().isEmpty());
         var block=new AppSetting();block.setKey("recommendation_pair_block_1_1_2");block.setValue("true");
         when(blockSettings.findByKeyStartingWith("recommendation_pair_block_1_")).thenReturn(List.of(block));
-        assertTrue(engine.getCartSuggestions(req(1)).getSuggestions().isEmpty());
+        assertTrue(suggest(req(1)).getSuggestions().isEmpty());
         assertTrue(pairBlocks.blockedTargets(2L,List.of(1L)).isEmpty());
         assertTrue(pairBlocks.blockedTargets(1L,List.of(2L)).isEmpty());
     }
@@ -262,17 +262,17 @@ class RecommendationEngineServiceTest {
         when(menu.findByIdInAndLocationId(List.of(1L),1L)).thenReturn(List.of(main));
         var setting=new AppSetting();setting.setValue("OFF:GENTLE");
         when(settingRepo.findById("recommendation_policy_1")).thenReturn(Optional.of(setting));
-        assertEquals("RECOMMENDATIONS_DISABLED",engine.getCartSuggestions(req(1)).getResolvedBy());
+        assertEquals("RECOMMENDATIONS_DISABLED",suggest(req(1)).getResolvedBy());
         verifyNoInteractions(rules,auto,prices,classification,inventory,addons,blockSettings);
     }
 
     @Test void administratorCanCorrectUnrecognizedProductWithoutManualPairRule() {
         var main=item(1,"House Special","Specials",1);var side=item(2,"Raita","Sides",1);
         setup(main,side);familyCatalogue(side);
-        assertTrue(engine.getCartSuggestions(req(1)).getSuggestions().isEmpty());
+        assertTrue(suggest(req(1)).getSuggestions().isEmpty());
         var override=new AppSetting();override.setKey("recommendation_family_1_1");override.setValue("BIRYANI");
         when(familySettings.findByKeyStartingWith("recommendation_family_1_")).thenReturn(List.of(override));
-        var suggestions=engine.getCartSuggestions(req(1)).getSuggestions();
+        var suggestions=suggest(req(1)).getSuggestions();
         assertEquals(1,suggestions.size());assertEquals("BIRYANI",suggestions.get(0).getSourceFamily());
         assertEquals(2L,suggestions.get(0).getItemId());
         assertTrue(families.overrides(2L).isEmpty());
@@ -282,7 +282,7 @@ class RecommendationEngineServiceTest {
         setup(main,side);familyCatalogue(side);
         var override=new AppSetting();override.setKey("recommendation_family_1_1");override.setValue("UNKNOWN");
         when(familySettings.findByKeyStartingWith("recommendation_family_1_")).thenReturn(List.of(override));
-        assertTrue(engine.getCartSuggestions(req(1)).getSuggestions().isEmpty());
+        assertTrue(suggest(req(1)).getSuggestions().isEmpty());
     }
     @Test void familyCorrectionIsScopedAndResetRestoresInference() {
         var main=item(1,"Masala Tea","Drinks",1);main.setProductType(ProductType.PREPARED_FOOD);
@@ -294,5 +294,44 @@ class RecommendationEngineServiceTest {
         when(familySettings.findById(saved.getKey())).thenReturn(Optional.of(saved));
         assertEquals(FoodRelationshipPolicy.Family.TEA,families.set(1L,1L,null).effectiveFamily());
         verify(familySettings).delete(saved);
+    }
+
+    private com.broandbro.qrapp.recommendation.dto.RecommendationDtos.CartRecommendationResponse suggest(CartRecommendationRequest request){
+        return engine.getCartSuggestions(request,java.time.Instant.parse("2026-12-08T18:00:00Z"));
+    }
+    private static com.broandbro.qrapp.classification.dto.ClassificationDtos.ItemClassificationResponse tags(String... names){
+        return com.broandbro.qrapp.classification.dto.ClassificationDtos.ItemClassificationResponse.builder()
+            .mealTypes(Arrays.stream(names).map(n->com.broandbro.qrapp.classification.dto.ClassificationDtos.MealTypeView.builder().name(n).isActive(true).build()).toList()).build();
+    }
+    @Test void daypartUsesIndiaLocalTimeAndBoundaries(){
+        assertEquals(MealTimeContext.Period.LATE_NIGHT,MealTimeContext.at(java.time.Instant.parse("2026-12-08T00:29:00Z")));
+        assertEquals(MealTimeContext.Period.BREAKFAST,MealTimeContext.at(java.time.Instant.parse("2026-12-08T00:30:00Z")));
+        assertEquals(MealTimeContext.Period.LUNCH,MealTimeContext.at(java.time.Instant.parse("2026-12-08T05:30:00Z")));
+        assertEquals(MealTimeContext.Period.SNACK,MealTimeContext.at(java.time.Instant.parse("2026-12-08T09:30:00Z")));
+        assertEquals(MealTimeContext.Period.DINNER,MealTimeContext.at(java.time.Instant.parse("2026-12-08T12:30:00Z")));
+        assertEquals(MealTimeContext.Period.LATE_NIGHT,MealTimeContext.at(java.time.Instant.parse("2026-12-08T17:30:00Z")));
+    }
+    @Test void mealPeriodChangesRankingOfEquallyRelevantPairings(){
+        var tea=item(1,"Masala Tea","Drinks",1);var morning=item(2,"Breakfast Samosa","Snacks",1);
+        var evening=item(3,"Evening Samosa","Snacks",1);
+        setup(tea,morning,evening);familyCatalogue(morning,evening);
+        when(classification.getItemClassificationBatch(anyList(),eq(1L))).thenReturn(Map.of(2L,tags("Breakfast"),3L,tags("Snack")));
+        var request=req(1);
+        var morningResult=engine.getCartSuggestions(request,java.time.Instant.parse("2026-12-08T02:00:00Z"));
+        var eveningResult=engine.getCartSuggestions(request,java.time.Instant.parse("2026-12-08T11:00:00Z"));
+        assertEquals("BREAKFAST",morningResult.getMealPeriod());
+        assertEquals("SNACK",eveningResult.getMealPeriod());
+        assertEquals(2L,morningResult.getSuggestions().get(0).getItemId());
+        assertEquals(3L,eveningResult.getSuggestions().get(0).getItemId());
+    }
+    @Test void timeContextDoesNotFilterOutValidFoodOrOverrideAnytime(){
+        var tea=item(1,"Masala Tea","Drinks",1);var snack=item(2,"Samosa","Snacks",1);
+        setup(tea,snack);familyCatalogue(snack);
+        when(classification.getItemClassificationBatch(anyList(),eq(1L))).thenReturn(Map.of(2L,tags("Breakfast")));
+        assertEquals(2L,engine.getCartSuggestions(req(1),java.time.Instant.parse("2026-12-08T11:00:00Z")).getSuggestions().get(0).getItemId());
+        assertEquals(0,MealTimeContext.score(MealTimeContext.Period.SNACK,tags("Anytime","Breakfast"),FoodRelationshipPolicy.Family.SNACK));
+        assertEquals(0,MealTimeContext.score(MealTimeContext.Period.SNACK,null,FoodRelationshipPolicy.Family.UNKNOWN));
+        setMode(1,RecommendationPolicyService.Mode.OFF);
+        assertEquals("RECOMMENDATIONS_DISABLED",engine.getCartSuggestions(req(1),java.time.Instant.parse("2026-12-08T11:00:00Z")).getResolvedBy());
     }
 }
