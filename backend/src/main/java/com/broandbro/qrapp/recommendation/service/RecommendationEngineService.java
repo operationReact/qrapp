@@ -42,6 +42,7 @@ public class RecommendationEngineService {
     private final MenuItemAddonGroupRepository addonGroups;
     private final RecommendationPolicyService policies;
     private final ProductFamilyService families;
+    private final FamilyRelationshipService relationships;
 
     static final int MAX_RESULTS = 2;
     static final BigDecimal BUDGET_RATIO = new BigDecimal("0.30");
@@ -121,6 +122,7 @@ public class RecommendationEngineService {
         Map<Long, Family> basketFamilies = cart.stream().collect(Collectors.toMap(
                 MenuItem::getId, i -> ProductFamilyService.resolve(i,familyOverrides)));
         Set<Family> presentFamilies = new HashSet<>(basketFamilies.values());
+        var relationshipOverrides = relationships.overrides(scope);
         if (presentFamilies.stream().anyMatch(f -> f != Family.UNKNOWN)) {
             for (MenuItem target : menuRepo.findVisibleByLocationAndProductType(
                     scope, ProductType.PREPARED_FOOD, PageRequest.of(0, MAX_FAMILY_CATALOGUE))) {
@@ -128,7 +130,7 @@ public class RecommendationEngineService {
                 Family targetFamily = ProductFamilyService.resolve(target,familyOverrides);
                 if (presentFamilies.contains(targetFamily)) continue;
                 for (MenuItem source : cart) {
-                    var relationship = FoodRelationshipPolicy.relationship(basketFamilies.get(source.getId()), targetFamily);
+                    var relationship = FamilyRelationshipService.relationship(basketFamilies.get(source.getId()), targetFamily,relationshipOverrides);
                     relationship.ifPresent(rel -> candidates.add(new Candidate(target, source.getId(),
                             "FAMILY", null, targetFamily.role(), rel.strength())));
                 }
@@ -140,7 +142,9 @@ public class RecommendationEngineService {
         Set<Long> customizable = new HashSet<>(addonGroups.findMenuItemIdsWithActiveAddons(scope));
         boolean vegBasket = cart.stream().allMatch(i -> Boolean.TRUE.equals(i.getIsVeg()));
         candidates.removeIf(c -> !eligible(c.item(), scope) || basket.containsKey(c.item().getId())
-                || blockedTargets.contains(c.item().getId()) || customizable.contains(c.item().getId()) || isCombo(c.item()) || (vegBasket && !Boolean.TRUE.equals(c.item().getIsVeg())));
+                || blockedTargets.contains(c.item().getId())
+                || presentFamilies.stream().anyMatch(f -> FamilyRelationshipService.blocked(f,ProductFamilyService.resolve(c.item(),familyOverrides),relationshipOverrides))
+                || customizable.contains(c.item().getId()) || isCombo(c.item()) || (vegBasket && !Boolean.TRUE.equals(c.item().getIsVeg())));
         if (candidates.isEmpty()) return empty("NO_RELEVANT_PAIRING");
         Map<Long, MenuItem> targets = candidates.stream().map(Candidate::item)
                 .collect(Collectors.toMap(MenuItem::getId, i -> i, (a,b) -> a));
@@ -197,8 +201,8 @@ public class RecommendationEngineService {
                     .sourceItemId(c.sourceId()).isVeg(c.item().getIsVeg()).productType(c.item().getProductType() == null ? null : c.item().getProductType().name())
                     .sourceFamily(c.sourceId() == null ? null : basketFamilies.getOrDefault(c.sourceId(), Family.UNKNOWN).name())
                     .targetFamily(ProductFamilyService.resolve(c.item(),familyOverrides).name())
-                    .reason("FAMILY".equals(c.source()) ? FoodRelationshipPolicy.relationship(
-                            basketFamilies.get(c.sourceId()), ProductFamilyService.resolve(c.item(),familyOverrides))
+                    .reason("FAMILY".equals(c.source()) ? FamilyRelationshipService.relationship(
+                            basketFamilies.get(c.sourceId()), ProductFamilyService.resolve(c.item(),familyOverrides),relationshipOverrides)
                             .map(FoodRelationshipPolicy.Relationship::reason).orElse("Complements your order")
                             : "AUTO".equals(c.source()) ? "Frequently ordered together" :
                             "MANUAL".equals(c.source()) ? "Pairs with your order" : "Complements your order")
