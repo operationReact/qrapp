@@ -145,6 +145,16 @@ try {
        if(i>0)assert(x.top>=layout.children[i-1].bottom-1,"Campaign lines overlap: "+JSON.stringify(layout));
        if(/campaign-title|campaign-subtitle/.test(x.name))assert(x.inkBottom<=x.bottom+2&&x.inkTop>=x.top-2&&x.scrollHeight<=x.clientHeight+2,"Campaign text clipped: "+JSON.stringify(layout));
      }
+     if(width>=1024){
+       const art=await hero.locator('[data-campaign-active="true"]').evaluate(el=>{
+         const stage=el.querySelector(".bb-motion-stage").getBoundingClientRect();
+         return [...el.querySelectorAll(".bb-motion-food")].map(node=>{
+           const r=node.getBoundingClientRect();
+           return r.height<=stage.height+2 && r.top>=stage.top-2 && r.bottom<=stage.bottom+2;
+         });
+       });
+       assert(art.every(Boolean),"Desktop food artwork stays inside the stage");
+     }
      await page.screenshot({path:out+"/"+width+"-campaign-"+n+".png",animations:"disabled"});
    }
    const second=hero.getByRole("button",{name:"Show campaign 2",exact:true});
@@ -163,6 +173,15 @@ try {
      await activeScene.locator(".bb-motion-accents svg").waitFor({state:"attached",timeout:15000});
      assert.equal(await activeScene.getAttribute("data-playing"),"true","Active campaign plays independent motion");
      assert.equal(await hero.locator('[data-campaign-active="false"] .bb-motion-accents svg').count(),0,"Inactive scenes do not run Lottie");
+     const motionSvg=activeScene.locator(".bb-motion-accents svg");
+     const initialFrame=await motionSvg.evaluate(svg=>svg.innerHTML);
+     await page.waitForFunction(before=>{
+       const svg=document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-accents svg');
+       return svg&&svg.innerHTML!==before;
+     },initialFrame,{timeout:5000});
+     await page.screenshot({path:out+"/412-preorder-motion-frame-1.png",animations:"allow"});
+     await page.waitForTimeout(700);
+     await page.screenshot({path:out+"/412-preorder-motion-frame-2.png",animations:"allow"});
      await page.emulateMedia({reducedMotion:"reduce"});
      await page.waitForFunction(()=>!document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-accents svg'));
    }
