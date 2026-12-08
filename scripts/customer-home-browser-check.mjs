@@ -93,10 +93,20 @@ try {
    await search.waitFor();
    assert.equal(await home.getByRole("region",{name:"Sign in to place your order"}).count(),0,"Duplicate guest sign-in card must be absent");
    const hero=home.locator(".customer-home-hero:visible");
-   assert.equal(await hero.getByRole("searchbox").count(),0,"Search must not overlap campaign art");
    const headerRect=await header.boundingBox(), heroRect=await hero.boundingBox();
-   if(width<1024)assert(Math.abs(headerRect.y+headerRect.height-heroRect.y)<=2,"Header and hero form a continuous mobile canvas");
-   assert(headerRect&&heroRect&&headerRect.y+headerRect.height<=heroRect.y+1,"Header controls must remain above the campaign action");
+   assert(headerRect&&heroRect,"Header and campaign visible");
+   if(width<1024){
+     assert.equal(await hero.getByRole("searchbox",{name:"Search menu"}).count(),1,"Header controls belong to the campaign canvas");
+     const shared=await hero.evaluate(el=>{
+       const header=el.querySelector(".bb-store-header"),slide=el.querySelector('[data-campaign-active="true"]');
+       const h=header.getBoundingClientRect(),s=slide.getBoundingClientRect(),p=el.getBoundingClientRect();
+       return {transparent:getComputedStyle(header).backgroundColor==="rgba(0, 0, 0, 0)",headerTop:h.top,slideTop:s.top,heroTop:p.top,slideBottom:s.bottom,heroBottom:p.bottom,headerBottom:h.bottom,artTop:slide.querySelector("picture").getBoundingClientRect().top};
+     });
+     assert(shared.transparent&&Math.abs(shared.headerTop-shared.heroTop)<=2&&Math.abs(shared.slideTop-shared.heroTop)<=2&&Math.abs(shared.artTop-shared.heroTop)<=2&&Math.abs(shared.slideBottom-shared.heroBottom)<=2,"Single full-height artwork plane behind the transparent header: "+JSON.stringify(shared));
+   }else{
+     assert.equal(await hero.getByRole("searchbox").count(),0,"Desktop keeps separate navigation");
+     assert(headerRect.y+headerRect.height<=heroRect.y+1,"Desktop header above campaign");
+   }
    // Reproduce every real screenshot campaign. Range geometry catches clipped
    // glyphs and line boxes that bounding-box-only checks previously missed.
    for(const n of [1,2,3]){
@@ -114,7 +124,7 @@ try {
      });
      for(let i=0;i<layout.children.length;i++){
        const x=layout.children[i];
-       assert(x.top>=layout.top-1&&x.bottom<=layout.bottom-16&&x.left>=layout.left-1&&x.right<=layout.right+1,"Campaign copy outside safe region: "+JSON.stringify(layout));
+       assert(x.top>=Math.max(layout.top-1,width<1024?headerRect.y+headerRect.height-1:layout.top-1)&&x.bottom<=layout.bottom-16&&x.left>=layout.left-1&&x.right<=layout.right+1,"Campaign copy outside safe region: "+JSON.stringify(layout));
        if(i>0)assert(x.top>=layout.children[i-1].bottom-1,"Campaign lines overlap: "+JSON.stringify(layout));
        if(/campaign-title|campaign-subtitle/.test(x.name))assert(x.inkBottom<=x.bottom+2&&x.inkTop>=x.top-2&&x.scrollHeight<=x.clientHeight+2,"Campaign text clipped: "+JSON.stringify(layout));
      }
@@ -132,7 +142,7 @@ try {
    await cta.waitFor();
    const geometry=await Promise.all([hero.boundingBox(),cta.boundingBox(),search.boundingBox()]);
    assert(geometry.every(Boolean),"Hero controls must be visible");
-   assert(geometry[0].height<=(width<768?246:250) && geometry[1].y>=geometry[2].y+geometry[2].height && geometry[1].y+geometry[1].height<=geometry[0].y+geometry[0].height,"Hero action must not overlap search or overflow");
+   assert(geometry[0].height<=(width<1024?490:250) && geometry[1].y>=geometry[2].y+geometry[2].height && geometry[1].y+geometry[1].height<=geometry[0].y+geometry[0].height,"Hero action must not overlap search or overflow");
    {
      const diet=header.getByRole("group",{name:"Dietary preference"});
      assert.equal(await diet.getByRole("button").count(),3);
@@ -149,7 +159,9 @@ try {
    }
    await search.fill("Oreo");
    await home.getByRole("heading",{name:"Search results",exact:true}).waitFor();
-   assert.equal(await home.locator(".bb-store-hero").isVisible(),false,"Search results must not be buried below promotions");
+   assert.equal(await home.locator(".bb-store-hero .bb-hero-carousel").isVisible(),false,"Search results must not be buried below promotions");
+   await search.waitFor();
+   assert.equal(await search.inputValue(),"Oreo","Search field stays usable inside the canvas");
    await home.locator("section[id='Biscuits'] .customer-menu-card").waitFor();
    await home.locator("section[id='Lunch%20Meals']").waitFor({state:"detached"});
    await search.fill("");
@@ -196,9 +208,9 @@ try {
      const searchRect=await search.boundingBox();
      assert(controls.length===3 && controls.every(r=>r.h>=44 && r.w>=44 && r.y>=searchRect.y+searchRect.height && r.x>=0 && r.right<=width),"Dietary controls must fit below search with accessible touch targets");
      assert(controls.every(r=>Math.abs(r.y-controls[0].y)<1),"Dietary controls must occupy one row");
-     assert(fidelity.hero.h/fidelity.hero.w<=0.59,"Immersive campaign remains a landscape panel");
+     assert(fidelity.hero.h<=465,"Combined header and hero must remain compact");
      assert(fidelity.featured.y<fidelity.retail.y&&fidelity.retail.y<fidelity.community.y&&fidelity.community.y<fidelity.catalog.y,"Reference mobile section order");
-     assert(fidelity.community.bottom<=844+220,"Community board should remain within a short scroll: "+JSON.stringify(fidelity));
+     assert(fidelity.community.bottom<=844+300,"Community board should remain within a short scroll: "+JSON.stringify(fidelity));
    }
    if(width>=1024){
      assert(fidelity.hero.x<fidelity.community.x&&Math.abs(fidelity.hero.y-fidelity.community.y)<3,"Reference desktop top aligned hero/community");
