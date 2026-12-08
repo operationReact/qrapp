@@ -13,7 +13,7 @@ function SceneAccents({ scene, playing }) {
  useEffect(()=>{
    if(!playing || !host.current)return;
    let disposed=false, player;
-   import("lottie-web/build/player/lottie_light").then(({default:lottie})=>{
+   import("lottie-web/build/player/lottie_light.js").then(({default:lottie})=>{
      if(disposed || !host.current)return;
      player=lottie.loadAnimation({container:host.current,renderer:"svg",loop:false,autoplay:true,
        animationData:createSceneAnimation(scene),rendererSettings:{preserveAspectRatio:"xMidYMid slice"}});
@@ -56,7 +56,7 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
      <motion.h2 className="campaign-title" {...entrance(.12,-12)}>{campaign.title||scene.title}</motion.h2>
      <motion.p className="campaign-subtitle" {...entrance(.24)}>{campaign.subtitle||scene.subtitle}</motion.p>
      <motion.div className="bb-motion-cta-wrap" {...entrance(.36)}>
-       <Button type="button" className="campaign-cta" onClick={()=>!preview&&runCampaignAction(campaign,handlers)}>{campaign.ctaLabel||scene.ctaLabel}<CaretRightIcon weight="bold"/></Button>
+       <Button type="button" className="campaign-cta" onClick={()=>!preview&&active&&runCampaignAction(campaign,handlers)} tabIndex={active?0:-1} disabled={!active}>{campaign.ctaLabel||scene.ctaLabel}<CaretRightIcon weight="bold"/></Button>
      </motion.div>
    </div>
  </div>;
