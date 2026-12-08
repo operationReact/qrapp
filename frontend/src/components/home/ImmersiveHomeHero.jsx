@@ -18,6 +18,9 @@ import SearchBar from "@/components/shared/SearchBar";
 import SegmentedFilter from "@/components/SegmentedFilter";
 import { homeCampaignFeedOptions } from "@/query/options/home-campaigns";
 import CampaignPresentation from "./CampaignPresentationView";
+import { selectLaunchCampaigns } from "./campaignScenes";
+import CustomerPreOrderDialog from "@/components/CustomerPreOrderDialog";
+import { preOrderItemsOptions } from "@/query/options/orders";
 import CombosDrawer from "@/components/CombosDrawer";
 import BuildYourOwnComboDrawer from "@/components/BuildYourOwnComboDrawer";
 import NewPartyOrder from "@/components/shared/NewPartyOrder";
@@ -142,7 +145,8 @@ export default function ImmersiveHomeHero({
     enabled: !!user?.token,
   });
   const walletBalance = walletData?.balance ?? null;
-  const heroCampaigns = data?.hero ?? [];
+  const { data: preOrderItems } = useQuery({...preOrderItemsOptions,queryKey:[...preOrderItemsOptions.queryKey,locationId ?? "global"],enabled:!!locationId});
+  const heroCampaigns = useMemo(()=>selectLaunchCampaigns(data?.hero,Array.isArray(preOrderItems)&&preOrderItems.length>0),[data?.hero,preOrderItems]);
   const slides = heroCampaigns.length > 0 ? heroCampaigns : [{ id: "fallback", title: "Good food. Great breaks.", subtitle: "Explore your food court menu.", badge: "BRO & BRO", animationPreset: "NONE" }];
 
   const plugin = useMemo(
@@ -170,6 +174,7 @@ export default function ImmersiveHomeHero({
     return () => { observer?.disconnect(); window.removeEventListener("resize",sync); };
   }, [Boolean(header)]);
 
+  const [preOrderOpen,setPreOrderOpen]=useState(false);
   const [partyOpen, setPartyOpen] = useState(false);
   const [partyPending, setPartyPending] = useState(false);
   const [partyCreated, setPartyCreated] = useState(false);
@@ -177,6 +182,7 @@ export default function ImmersiveHomeHero({
   const [byocOpen, setByocOpen] = useState(false);
 
   const handlers = {
+    openPreOrder: () => setPreOrderOpen(true),
     openPartyOrder: () => setPartyOpen(true),
     openCombos: () => setCombosOpen(true),
     openByoc: () => setByocOpen(true),
@@ -186,6 +192,7 @@ export default function ImmersiveHomeHero({
     <div ref={canvasRef} className={`customer-home-hero relative isolate overflow-hidden rounded-b-3xl${header ? " bb-unified-canvas" : ""}${header && searchActive ? " bb-canvas-searching" : ""}`} data-unified-canvas={header ? "true" : undefined}>
       {header && <div ref={headerRef} className="bb-hero-controls">{header}</div>}
       {header && <div className="bb-hero-promotion-space" aria-hidden="true"/>}
+      {preOrderOpen && <CustomerPreOrderDialog open={preOrderOpen} onOpenChange={setPreOrderOpen} />}
       <CombosDrawer open={combosOpen} onOpenChange={setCombosOpen} />
       <BuildYourOwnComboDrawer open={byocOpen} onOpenChange={setByocOpen} />
 
