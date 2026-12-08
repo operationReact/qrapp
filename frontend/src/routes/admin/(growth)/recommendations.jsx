@@ -7,7 +7,7 @@ import { useLocation } from "@/context/LocationContext";
 import { ROLE } from "@/lib/roles";
 import { menuOptions } from "@/query/options/menu";
 import { recommendationRulesOptions, autoSuggestionsOptions } from "@/query/options/recommendations";
-import { getCartRecommendations, fetchRecommendationAnalytics, reviewSuggestion } from "@/services/recommendation-service";
+import { getCartRecommendations, fetchRecommendationAnalytics, reviewSuggestion, fetchRecommendationBlocks, blockRecommendationPair, unblockRecommendationPair } from "@/services/recommendation-service";
 import { formatCurrency } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/(growth)/recommendations")({
@@ -41,6 +41,12 @@ function LocationWorkspace({locationId}){
  const preview=useQuery({queryKey:["recommendation-workspace-preview",locationId,request],queryFn:()=>getCartRecommendations(request),enabled:!!request,staleTime:0,retry:false});
  const toggle=id=>{setRequest(null);setSelected(old=>old.includes(id)?old.filter(i=>i!==id):[...old,id]);};
  const client=useQueryClient();
+ const blockKey=["growth","recommendation-blocks",locationId];
+ const blocks=useQuery({queryKey:blockKey,queryFn:()=>fetchRecommendationBlocks(locationId),retry:false});
+ const correction=useMutation({
+   mutationFn:({sourceItemId,targetItemId,restore})=>restore?unblockRecommendationPair(locationId,sourceItemId,targetItemId):blockRecommendationPair(locationId,sourceItemId,targetItemId),
+   onSuccess:()=>{client.invalidateQueries({queryKey:blockKey});client.invalidateQueries({queryKey:["contextual-cart-suggestions",locationId]});client.invalidateQueries({queryKey:["recommendation-workspace-preview",locationId]});setRequest(null);},
+ });
  const review=useMutation({
    mutationFn:({id,action})=>reviewSuggestion(id,action,locationId),
    onSuccess:()=>{client.invalidateQueries({queryKey:["growth","suggestions"]});client.invalidateQueries({queryKey:["contextual-cart-suggestions",locationId]});setRequest(null);},
@@ -74,6 +80,17 @@ function LocationWorkspace({locationId}){
     </div>)}
     {review.isError&&<p role="alert" className="text-sm text-destructive">Could not save the decision. Please retry.</p>}
     <Link to="/admin/auto-suggestions" className="inline-flex items-center gap-1 text-sm font-medium text-primary">View all purchase pairings <CaretRightIcon size={14}/></Link>
+    <div className="space-y-2 border-t pt-3">
+      <h3 className="text-sm font-semibold">Blocked pairings</h3>
+      <p className="text-xs text-muted-foreground">Use Test Recommendations to block an unsuitable pairing. Restore removes only your explicit block; all other eligibility checks still apply.</p>
+      {blocks.isLoading&&<p role="status" className="text-sm">Loading blocked pairings…</p>}
+      {blocks.isError&&<p role="alert" className="text-sm text-destructive">Could not load blocked pairings.</p>}
+      {blocks.isSuccess&&!blocks.data?.length&&<p className="text-sm text-muted-foreground">No explicit pairing blocks.</p>}
+      {(Array.isArray(blocks.data)?blocks.data:[]).map(b=><div key={b.sourceItemId+":"+b.targetItemId} className="flex items-center justify-between gap-2 rounded-lg border p-2.5">
+        <span className="min-w-0 text-sm">{b.sourceName} → {b.targetName}</span>
+        <button type="button" disabled={correction.isPending} aria-label={"Restore "+b.sourceName+" and "+b.targetName} onClick={()=>correction.mutate({...b,restore:true})} className="shrink-0 rounded-md border px-2 py-2 text-xs font-medium disabled:opacity-50">Restore</button>
+      </div>)}
+    </div>
   </section>}
   {tab==="preview"&&  <section className="rounded-xl border bg-card p-4 space-y-3">
     <h2 className="font-semibold">Live basket preview</h2>
@@ -95,7 +112,7 @@ function LocationWorkspace({locationId}){
     {request&&preview.isSuccess&&!preview.isFetching&&<div aria-live="polite" className="rounded-lg border p-3">
       <h3 className="text-sm font-semibold">Engine decision</h3>
       {!preview.data?.suggestions?.length?<p className="mt-1 text-sm text-muted-foreground">{emptyReasons[preview.data?.resolvedBy]||"No suitable recommendations."}</p>:<div className="divide-y">
-        {preview.data.suggestions.map(s=><div key={s.itemId} className="flex items-start justify-between gap-2 py-2"><div className="min-w-0"><p className="text-sm font-medium">{s.itemName}</p><p className="text-xs text-muted-foreground">{s.reason||sources[s.source]||s.source}</p><p className="mt-0.5 text-xs text-muted-foreground">{sources[s.source]||s.source}{s.sourceFamily&&s.targetFamily?" · "+s.sourceFamily.replaceAll("_"," ").toLowerCase()+" → "+s.targetFamily.replaceAll("_"," ").toLowerCase():""}</p></div><strong className="text-sm tabular-nums">{formatCurrency(s.price)}</strong></div>)}
+        {preview.data.suggestions.map(s=><div key={s.itemId} className="flex items-start justify-between gap-2 py-2"><div className="min-w-0"><p className="text-sm font-medium">{s.itemName}</p><p className="text-xs text-muted-foreground">{s.reason||sources[s.source]||s.source}</p><p className="mt-0.5 text-xs text-muted-foreground">{sources[s.source]||s.source}{s.sourceFamily&&s.targetFamily?" · "+s.sourceFamily.replaceAll("_"," ").toLowerCase()+" → "+s.targetFamily.replaceAll("_"," ").toLowerCase():""}</p>{s.sourceItemId!=null&&chosen.some(i=>String(i.id)===String(s.sourceItemId))&&<button type="button" disabled={correction.isPending} onClick={()=>correction.mutate({sourceItemId:s.sourceItemId,targetItemId:s.itemId,restore:false})} className="mt-1 rounded-md border px-2 py-1.5 text-xs font-medium disabled:opacity-50" aria-label={"Block "+s.itemName+" with "+chosen.find(i=>String(i.id)===String(s.sourceItemId))?.name}>Don't suggest with {chosen.find(i=>String(i.id)===String(s.sourceItemId))?.name}</button>}</div><strong className="text-sm tabular-nums">{formatCurrency(s.price)}</strong></div>)}
       </div>}
     </div>}
   </section>}
@@ -113,6 +130,8 @@ function LocationWorkspace({locationId}){
     </>}
     <p className="text-xs text-muted-foreground">An add to cart is not a paid sale. Actual attributed revenue is not measured yet.</p>
   </section>}
+  {correction.isError&&<p role="alert" className="text-sm text-destructive">Could not save pairing correction. Please retry.</p>}
+  {correction.isSuccess&&<p role="status" className="text-sm text-muted-foreground">Pairing correction saved.</p>}
   <details className="rounded-xl border bg-card p-3">
     <summary className="cursor-pointer text-sm font-semibold">Advanced settings</summary>
     <div className="mt-3 space-y-2">
