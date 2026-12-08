@@ -74,14 +74,18 @@ public class RecommendationInteractionService {
         MenuItem sourceItem = menuRepo.findById(req.getSourceItemId())
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Source item not found: " + req.getSourceItemId()));
+        if(sourceItem.getLocation()==null)throw new IllegalArgumentException("Source has no location");
         Long locationId = sourceItem.getLocation().getId();
+        if(req.getRestaurantId()!=null && !locationId.equals(req.getRestaurantId()))
+            throw new IllegalArgumentException("Interaction location mismatch");
+        if(sourceItem.getId().equals(req.getRecommendedItemId()))throw new IllegalArgumentException("Invalid self-pair");
 
         MenuItem recommendedItem = menuRepo.findByIdAndLocationId(req.getRecommendedItemId(), locationId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Recommended item not found: " + req.getRecommendedItemId()));
 
         RecommendationInteraction interaction = RecommendationInteraction.builder()
-                .restaurantId(req.getRestaurantId())
+                .restaurantId(locationId)
                 .customerId(req.getCustomerId())
                 .sourceItem(sourceItem)
                 .recommendedItem(recommendedItem)
