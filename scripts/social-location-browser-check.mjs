@@ -28,6 +28,7 @@ try {
     await page.getByRole("button",{name:"Continue with "+provider,exact:true}).click();
     const dialog=page.getByRole("dialog");
     await dialog.getByRole("heading",{name:"Choose your food court"}).waitFor();
+    assert.equal(await page.locator(".loc-landing-editorial").count(),0,"Social location selection does not restore the archived landing");
     await dialog.getByText(provider+" confirmed",{exact:true}).waitFor();
     const options=dialog.locator(".bb-social-location-option");
     await options.last().waitFor();

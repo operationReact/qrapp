@@ -26,7 +26,14 @@ try {
    });
    await context.addInitScript(()=>localStorage.setItem("recent-locations",JSON.stringify([{id:"2",at:Date.now()}])));
    const page=await context.newPage();
-   await page.goto((process.env.TEST_ORIGIN||"http://127.0.0.1:4173")+"/");
+   const origin=process.env.TEST_ORIGIN||"http://127.0.0.1:4173";
+   await page.goto(origin+"/");
+   await page.getByRole("button",{name:/^Order Food/}).waitFor();
+   await page.getByRole("button",{name:/^Partner Login/}).waitFor();
+   await page.getByRole("button",{name:/^Vendor Login/}).waitFor();
+   assert.equal(new URL(page.url()).pathname,"/login");
+   assert.equal(await page.locator(".loc-landing-editorial").count(),0,"Root must bypass the archived location landing");
+   await page.goto(origin+"/?view=locations");
    const cards=page.locator(".loc-card");
    await cards.last().waitFor();
    assert.equal(await cards.count(),3);
