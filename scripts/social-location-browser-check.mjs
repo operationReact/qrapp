@@ -86,8 +86,17 @@ try {
     await page.waitForFunction(()=>document.querySelector("#social-mobile")?.value==="9876543210");
     assert.equal(await page.locator("#social-mobile").inputValue(),"9876543210");
     await page.locator("#social-company").selectOption("10");
-    await page.locator("#social-terms").click();
+    const terms=page.getByRole("checkbox",{name:"Accept Terms & Conditions and Privacy Policy",exact:true});
+    await terms.click();
+    assert.equal(await terms.getAttribute("aria-checked"),"true");
+    const otpRequest=page.waitForRequest(req=>new URL(req.url()).pathname==="/auth/register/request-otp"&&req.method()==="POST");
     await page.getByRole("button",{name:"Verify & continue",exact:true}).click();
+    const payload=(await otpRequest).postDataJSON();
+    assert.equal(String(payload.defaultLocationId),"1");
+    assert.equal(payload.customerCompanyId,10);
+    assert.equal(payload.phoneNumber,"9876543210");
+    assert.equal(payload.googleLinkTicket,"fixture-"+provider);
+    assert.equal(payload.termsAccepted,true);
     await page.getByRole("dialog").getByRole("heading",{name:"Verify your number",exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("bro_cart_1")||"[]")[0]?.id),101,"Cart stays saved during verification");
     console.log("Verified "+provider+" onboarding "+width+"x"+height);
