@@ -186,7 +186,7 @@ export const Route = createFileRoute("/(auth)/login")({
         { portal: "vendor", title: "Vendor Login", description: "Invoices & payments", Icon: Truck },
       ];
       return (
-        <main className="bb-access-page bb-access-premium bb-access-discovery bb-entry-natural bb-entry-editorial">
+        <main className="bb-access-page bb-access-premium bb-access-discovery bb-entry-natural bb-entry-editorial bb-entry-signature">
           <div className="bb-access-shell">
             <header className="bb-access-brand">
               <img src="/bro-logo.png" alt="" width="58" height="52" />
@@ -197,27 +197,29 @@ export const Route = createFileRoute("/(auth)/login")({
               <h1 className="sr-only">Choose account type</h1>
               <div className="bb-entry-stage" data-motion-paused={foodMotionPaused}>
                 <div className="bb-entry-hero-copy">
-                  <span className="bb-entry-kicker">FRESHLY SERVED</span>
+                  <span className="bb-entry-kicker">YOUR WORKPLACE FOOD COURT</span>
                   <p className="bb-entry-hero-title">Good food.<br/><em>Better breaks.</em></p>
-                  <p className="bb-entry-hero-description">Your everyday food court, right at work.</p>
+                  <p className="bb-entry-hero-description">Fresh meals, quick bites and everything in between.</p>
                 </div>
                 <div className="bb-entry-food-stage" aria-hidden="true">
-                  <div className="bb-entry-food-halo" />
-                  <div className="bb-entry-orbit-path"/>
-                  <div className="bb-entry-orbit-ring" aria-hidden="true">
-                    {["dosa","burger","paneer"].map((dish,i)=><div className="bb-entry-orbit-track" key={dish} style={{"--phase":(-i*4)+"s"}}><span className={"bb-entry-orbit-item bb-entry-orbit-"+dish}/></div>)}
-                  </div>
-                  <div className="bb-entry-platter">
-                    <div className="bb-immersive-steam bb-vapour bb-entry-vapour">
-                      {Array.from({length:6},(_,i)=><span className="bb-vapour-wisp" key={i}/>)}
-                    </div>
-                    <img className="bb-entry-composition" src="/premium-artwork/entry-food-composition.webp" alt="" width="660" height="502" decoding="async" fetchPriority="high" />
+                  <div className="bb-entry-food-halo"/>
+                  <div className="bb-entry-platter bb-entry-depth-carousel">
+                    {[
+                      {src:"/premium-artwork/entry-food-composition.webp",width:660,height:502,key:"biryani"},
+                      {src:"/premium-artwork/preorder-hero.webp",width:512,height:334,key:"breakfast"},
+                      {src:"/premium-artwork/party-hero.webp",width:512,height:274,key:"banquet"}
+                    ].map((dish,i)=><div key={dish.key} className="bb-entry-depth-card" data-dish={dish.key} style={{"--phase":(-i*4)+"s"}}>
+                      {i===0&&<div className="bb-immersive-steam bb-vapour bb-entry-vapour">
+                        {Array.from({length:6},(_,i)=><span className="bb-vapour-wisp" key={i}/>)}
+                      </div>}
+                      <img className={i===0?"bb-entry-composition bb-entry-depth-image":"bb-entry-depth-image"} src={dish.src} alt="" width={dish.width} height={dish.height} decoding="async" fetchPriority={i===0?"high":"auto"} draggable={false}/>
+                    </div>)}
                   </div>
                 </div>
               </div>
               <button type="button" onClick={() => choosePortal("customer")} className="bb-access-customer">
                 <span className="bb-welcome-customer-icon"><UtensilsCrossed size={24} strokeWidth={1.8} aria-hidden="true" className="bb-access-primary-icon"/></span>
-                <span className="bb-access-customer-copy"><strong>Order Food</strong><small>Explore your food court menu</small></span>
+                <span className="bb-access-customer-copy"><strong>Order Food</strong><small>Discover your menu</small></span>
                 <span className="bb-access-arrow"><ArrowRight size={21} aria-hidden="true"/></span>
               </button>
               <h2 className="bb-access-section-title">Business access</h2>
