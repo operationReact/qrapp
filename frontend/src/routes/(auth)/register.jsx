@@ -202,7 +202,7 @@ export const Route = createFileRoute("/(auth)/register")({
     if (googleLink && !isCustomerCheckout(from)) return <Navigate to="/" replace />;
     if (googleLink) return (
       <main className="mx-auto w-full max-w-lg min-w-0 px-4 py-5 sm:py-10">
-        <Link to={from || "/"} className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-[#c51e30]"><CaretLeftIcon/> Back {isCustomerCheckout(from) ? "to checkout" : "to menu"}</Link>
+        <a href={isCustomerCheckout(from) ? from : "/"} className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-[#c51e30]"><CaretLeftIcon/> Back {isCustomerCheckout(from) ? "to checkout" : "to menu"}</a>
         <section className="space-y-4 rounded-2xl border border-[#e6dfda] bg-card p-4 sm:p-6">
           <div className="flex items-center gap-3"><img src="/bro-logo.png" alt="Bro & Bro" className="h-9 w-10 object-contain"/><div><h1 className="text-xl font-bold">Complete your profile</h1><p className="text-sm text-muted-foreground">One-time setup for your first order.</p></div></div>
           {!linkWarning && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{googleLink.provider || "Google"} account confirmed</p>}
