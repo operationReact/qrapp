@@ -1,7 +1,7 @@
 // Launch whitelist is intentionally limited to the three approved business flows.
 // New scene definitions can be registered without changing the renderer.
 export const SCENES = Object.freeze({
- PREORDER: Object.freeze({key:"preorder",layout:"breakfast-clock",theme:"sunrise",title:"Pre-Order",subtitle:"Special dishes, only when ordered ahead.",ctaLabel:"Pre-order now",art:["dosa","paneer"],color:[1,.81,.39,1]}),
+ PREORDER: Object.freeze({key:"preorder",layout:"breakfast-clock",theme:"sunrise",title:"Pre-Order",subtitle:"Explore the next-day menu.",ctaLabel:"Pre-order now",art:["dosa","paneer"],color:[1,.81,.39,1]}),
  COMBO: Object.freeze({key:"combo",layout:"menu-board",theme:"emerald",title:"Combo Deals",subtitle:"Complete meals. Great value.",ctaLabel:"Explore combos",art:["burger","dosa"],color:[.83,1,.52,1]}),
  PARTY: Object.freeze({key:"party",layout:"celebration-table",theme:"plum",title:"Party Orders",subtitle:"Make your next celebration delicious.",ctaLabel:"Start party order",art:["paneer","dosa","burger"],color:[1,.79,.52,1]}),
 });
@@ -18,17 +18,15 @@ export function selectLaunchCampaigns(campaigns, preOrderAvailable) {
  for(const campaign of campaigns ?? []){
    const scene=resolveCampaignScene(campaign);
    if(!scene || seen.has(scene.key))continue;
-   if(scene===SCENES.PREORDER && !preOrderAvailable)continue;
    seen.add(scene.key);
-   selected.push({...campaign, ...(scene===SCENES.PARTY ? {animationPreset:"PREMIUM_REVEAL"} : {}), title:scene.title,ctaLabel:scene.ctaLabel,
+   selected.push({...campaign, ...([SCENES.PARTY,SCENES.PREORDER].includes(scene) ? {animationPreset:"PREMIUM_REVEAL"} : {}), title:scene.title,ctaLabel:scene.ctaLabel,
       // Do not inherit historical promotional percentage claims or BYOC copy.
-      subtitle:scene.subtitle,badge:null});
+      subtitle:scene===SCENES.PREORDER&&preOrderAvailable?"Special dishes, ordered ahead.":scene.subtitle,badge:null});
  }
- // Explicitly requested first-class pre-order entry point, available only when
- // the existing public endpoint returns eligible items for the active location.
- if(preOrderAvailable && !seen.has("preorder")){
+ // Always provide the service entry; the destination validates location inventory.
+ if(!seen.has("preorder")){
   selected.push({id:"service-preorder",type:"HERO",targetType:"CAMPAIGN",targetId:"preorder",
-     title:SCENES.PREORDER.title,subtitle:SCENES.PREORDER.subtitle,ctaLabel:SCENES.PREORDER.ctaLabel,
+     title:SCENES.PREORDER.title,subtitle:preOrderAvailable?"Special dishes, ordered ahead.":SCENES.PREORDER.subtitle,ctaLabel:SCENES.PREORDER.ctaLabel,
      animationPreset:"PREMIUM_REVEAL"});
  }
  return selected.sort((a,b)=>["preorder","combo","party"].indexOf(resolveCampaignScene(a).key)-["preorder","combo","party"].indexOf(resolveCampaignScene(b).key));
