@@ -312,14 +312,18 @@ try {
              const drawnLeft=ir.left+(ir.width-drawnWidth)/2,drawnTop=ir.bottom-drawnHeight;
              samples.push({t,top:lr.top,bottom:lr.bottom,left:lr.left,right:lr.right,foodWidth:drawnWidth,foodBottom:ir.bottom,foodInside:drawnLeft>=stage.left-2&&drawnLeft+drawnWidth<=stage.right+2&&drawnTop>=stage.top-2&&ir.bottom<=stage.bottom+2,lidOpacity:Number(getComputedStyle(lid).opacity),mealOpacity:Number(getComputedStyle(meal).opacity),inside:lr.top>=stage.top-2&&lr.bottom<=stage.bottom+2&&lr.left>=stage.left-2&&lr.right<=stage.right+2});
            }
-           return {samples,stageHeight:stage.height,repeat:anims.every(a=>a.effect.getTiming().iterations===Infinity)};
+           const panel=root.closest("[data-motion-scene]").getBoundingClientRect();
+           const priorWorld=Math.min(panel.width*.49,stage.height*1.08);
+           const priorPeak=Math.min(priorWorld*.8,Math.min(stage.height*.58,panel.width*.49*.54)*446/259)*1.22;
+           return {samples,stageHeight:stage.height,priorPeak,repeat:anims.every(a=>a.effect.getTiming().iterations===Infinity)};
          });
          const [closed,opened,zoomed,held,returned,repeat]=phases.samples;
          assert(phases.repeat,"The golden lid repeats indefinitely while active");
          assert(phases.samples.every(p=>p.lidOpacity===1&&p.mealOpacity===1&&p.inside),"Lid and meal are opaque, with lid inside stage: "+JSON.stringify(phases));
          assert(closed.top-opened.top>phases.stageHeight*.12&&opened.bottom<closed.bottom-phases.stageHeight*.20,"Gold lid must lift visibly");
-         assert(zoomed.foodWidth>=opened.foodWidth*1.20,"Visible food (not merely its container) must grow at least 20% after reveal: "+JSON.stringify(phases));
-         assert(held.foodWidth>=opened.foodWidth*1.20,"Hold the forward meal long enough to appreciate the movement");
+         assert(zoomed.foodWidth>=opened.foodWidth*1.49,"Visible food (not merely its container) must grow roughly 52% after reveal: "+JSON.stringify(phases));
+         assert(zoomed.foodWidth>=phases.priorPeak*1.12,"The absolute peak meal must be at least 12% larger than the prior release, not just a smaller starting pose: "+JSON.stringify(phases));
+         assert(held.foodWidth>=opened.foodWidth*1.49,"Hold the forward meal long enough to appreciate the movement");
          assert(phases.samples.every(p=>p.foodInside),"Zoomed food must remain inside the stage: "+JSON.stringify(phases));
          assert(Math.abs(returned.foodWidth-closed.foodWidth)<2,"Food returns to its starting size before closing");
          assert(Math.abs(returned.bottom-closed.bottom)<2&&Math.abs(repeat.top-closed.top)<2,"Lid closes then repeats with no jump");
