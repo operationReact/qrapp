@@ -47,6 +47,11 @@ try {
    page.on("pageerror",err=>console.error("Browser page error:",err.message));
    await page.addInitScript(()=>{window.Razorpay=class {constructor(options){window.__mockPreorderPayment=options.order_id;} on(){} open(){window.__mockPreorderOpened=true;} };});
    await page.goto(origin+"/");
+   await page.waitForURL(origin+"/login");
+   await page.getByRole("button",{name:/^Order Food/}).waitFor();
+   // Exercise the storefront as an explicitly established guest browsing session.
+   await page.evaluate(()=>sessionStorage.setItem("bb-explicit-guest-menu","1"));
+   await page.goto(origin+"/");
    const home=page.locator(".customer-home-compact");
    await home.waitFor();
    const single=home.locator("section[id='Biscuits'] .customer-menu-rail article");
@@ -575,6 +580,7 @@ try {
    if(width===390){
      await page.emulateMedia({reducedMotion:"no-preference"});
      await page.goto(origin+"/");
+
      const motionCard=page.locator("section[id='Lunch%20Meals'] article").first();
      await motionCard.getByRole("button",{name:"Add to cart",exact:true}).click();
      await page.locator(".bb-live-flight").waitFor({state:"attached",timeout:5000});

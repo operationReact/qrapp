@@ -45,6 +45,9 @@ export const AuthProvider = ({ children }) => {
         console.warn("Unable to persist the authentication session", error);
       }
 
+      if (resolvedUser?.token || currentUser?.token) {
+        try { sessionStorage.removeItem("bb-explicit-guest-menu"); } catch { /* storage unavailable */ }
+      }
       setUserAuth(resolvedUser?.token);
       return resolvedUser;
     });
