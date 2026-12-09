@@ -69,3 +69,10 @@ test("eligible preorder visibility remains location driven",()=>{
  assert.deepEqual(selectLaunchCampaigns(configured,false).map(c=>resolveCampaignScene(c).key),["party"]);
  assert.deepEqual(selectLaunchCampaigns(configured,true).map(c=>resolveCampaignScene(c).key),["preorder","party"]);
 });
+
+test("each launch campaign has an explicit distinct visual layout",()=>{
+ assert.deepEqual(Object.values(SCENES).map(s=>s.layout),["breakfast-clock","menu-board","celebration-table"]);
+ const scene=readFileSync(new URL("./CampaignMotionScene.jsx",import.meta.url),"utf8");
+ assert.match(scene,/data-scene-layout=\{scene.layout\}/);
+ for(const motif of ["bb-preorder-clock","bb-combo-awning","bb-party-arch"])assert.ok(scene.includes(motif));
+});

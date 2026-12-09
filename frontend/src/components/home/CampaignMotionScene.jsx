@@ -39,6 +39,22 @@ function SceneAccents({ scene, playing }) {
  return <div ref={host} className="bb-motion-accents" aria-hidden="true"/>;
 }
 
+// Three original campaign environments rather than a recoloured shared backdrop.
+// These are decorative, semantic-free layers behind the real headline and CTA.
+function SceneBackdrop({scene}){
+ return <div className="bb-motion-background" aria-hidden="true">
+   {scene.layout==="breakfast-clock" ? <div className="bb-preorder-sunrise">
+     <div className="bb-preorder-clock"><span/><i/><b/></div>
+     <div className="bb-preorder-horizon"/>
+   </div> : scene.layout==="menu-board" ? <div className="bb-combo-diner">
+     <div className="bb-combo-menu-frame"/><div className="bb-combo-awning"/><div className="bb-combo-counter"/>
+   </div> : <div className="bb-party-setting">
+     <div className="bb-party-arch"/><div className="bb-party-lights">{Array.from({length:7},(_,i)=><span key={i}/>)}</div>
+     <div className="bb-party-table"/>
+   </div>}
+ </div>;
+}
+
 const motionQuery = "(prefers-reduced-motion: reduce)";
 function subscribeMotion(listener) {
  const media=window.matchMedia(motionQuery);
@@ -72,9 +88,9 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
  const playing=active&&enabled&&!reduced&&visible&&inView;
  const entrance=(layer,index=0)=>getSceneMotion(scene.key,layer,index,playing);
  return <div ref={root} className="bb-campaign-motion campaign-presentation campaign-placement-hero bb-campaign-artboard"
-     data-motion-scene={scene.key} data-campaign-active={active} data-animation={enabled?"LAYERED":"NONE"}
+     data-motion-scene={scene.key} data-scene-layout={scene.layout} data-campaign-active={active} data-animation={enabled?"LAYERED":"NONE"}
      data-has-copy="true" data-placement="HERO" data-playing={playing}>
-   <div className="bb-motion-background" aria-hidden="true"><div className="bb-motion-ring"/><div className="bb-motion-rays"/></div>
+   <SceneBackdrop scene={scene}/>
    <div className="bb-motion-stage" aria-hidden="true" key={"stage:"+replayKey+":"+String(playing)}>
      <div className="bb-motion-plinth"/>
      <SceneAccents key={replayKey} scene={scene} playing={playing}/>
