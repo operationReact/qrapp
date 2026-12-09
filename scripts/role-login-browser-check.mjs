@@ -50,7 +50,8 @@ try {
         await route.fulfill({json:data,headers});
       });
       const page = await context.newPage();
-      await page.goto((process.env.TEST_ORIGIN || "http://127.0.0.1:4173") + "/login");
+      await page.goto((process.env.TEST_ORIGIN || "http://127.0.0.1:4173") + "/");
+      await page.waitForURL((process.env.TEST_ORIGIN || "http://127.0.0.1:4173") + "/login");
       await page.locator(".bb-access-premium").waitFor();
       await page.locator(".bb-bites-preview img").evaluate(img => img.decode());
       await page.locator(".bb-entry-composition").evaluate(img=>img.decode());
