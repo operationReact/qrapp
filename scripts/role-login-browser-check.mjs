@@ -53,8 +53,7 @@ try {
       await page.goto((process.env.TEST_ORIGIN || "http://127.0.0.1:4173") + "/login");
       await page.locator(".bb-access-premium").waitFor();
       await page.locator(".bb-bites-preview img").evaluate(img => img.decode());
-      await page.locator(".bb-entry-biryani").evaluate(img=>img.decode());
-      await page.locator(".bb-entry-combo").evaluate(img=>img.decode());
+      await page.locator(".bb-entry-composition").evaluate(img=>img.decode());
       await page.evaluate(() => document.fonts.ready);
       const chooser = await page.evaluate(() => {
         const get = s => document.querySelector(s);
@@ -68,6 +67,20 @@ try {
       });
       assert(!chooser.overflow&&chooser.visible&&chooser.image&&chooser.sideBySide&&chooser.customerPriority&&chooser.targets,JSON.stringify(chooser));
       assert(chooser.customerBg==="rgb(229, 29, 49)"||chooser.customerGradient.includes("rgb(229, 29, 49)"),"Customer CTA must retain brand red");
+      const heroPolish=await page.evaluate(()=>{
+        const get=s=>document.querySelector(s),rect=s=>get(s).getBoundingClientRect();
+        const stage=rect(".bb-entry-stage"),food=rect(".bb-entry-composition"),copy=rect(".bb-entry-hero-copy");
+        const [a,b]=[...document.querySelectorAll(".bb-access-business-copy strong")].map(el=>el.getBoundingClientRect());
+        const [p,v]=[...document.querySelectorAll(".bb-access-business-copy small")].map(el=>el.getBoundingClientRect());
+        const img=get(".bb-entry-composition"),canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+        const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0);const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+        return {foodContained:food.left>=copy.right-1&&food.right<=stage.right+1&&food.top>=stage.top-1&&food.bottom<=stage.bottom+1,
+          aligned:Math.abs(a.top-b.top)<=1&&Math.abs(p.top-v.top)<=1,
+          steamBehind:Number(getComputedStyle(get(".bb-entry-vapour")).zIndex)<Number(getComputedStyle(img).zIndex),
+          transparent:data.some((n,i)=>i%4===3&&n===0),
+          optionsClosed:!get(".bb-entry-story-options").open};
+      });
+      assert(Object.values(heroPolish).every(Boolean),"Entry visual geometry: "+JSON.stringify(heroPolish));
       await page.screenshot({path:out+"/"+width+"x"+height+"-account-selection.png",fullPage:true,animations:"disabled",caret:"hide"});
 
       const preview=page.locator(".bb-bites-preview");
@@ -77,11 +90,10 @@ try {
       await preview.getByRole("heading",{level:3}).waitFor();
       assert.ok((await preview.locator(".bb-bites-inline-fact").innerText()).length>60);
       assert.equal(await page.getByRole("button",{name:"Reveal the answer",exact:true}).count(),0);
-      await page.locator(".bb-entry-biryani").evaluate(img=>img.decode());
-      await page.locator(".bb-entry-combo").evaluate(img=>img.decode());
-      await page.locator(".bb-entry-biryani").evaluate(img=>img.decode());
-      assert.equal(await page.locator(".bb-entry-biryani").evaluate(img=>img.naturalWidth),320);
-      assert.equal(await page.locator(".bb-entry-combo").evaluate(img=>img.naturalWidth),512);
+      await page.locator(".bb-entry-composition").evaluate(img=>img.decode());
+      await page.locator(".bb-entry-composition").evaluate(img=>img.decode());
+      assert.deepEqual(await page.locator(".bb-entry-composition").evaluate(img=>[img.naturalWidth,img.naturalHeight]),[660,502]);
+      assert.equal(await page.locator(".bb-entry-biryani,.bb-entry-combo").count(),0,"No overlapping dishes");
       assert.equal(await page.locator(".bb-immersive-garnish").count(),0);
       assert.equal(await page.locator(".bb-immersive-steam .bb-vapour-wisp").count(),6);
       assert.equal(await page.locator(".bb-immersive-steam .bb-vapour-wisp").first().evaluate(el=>getComputedStyle(el).animationName),"none");
@@ -93,9 +105,10 @@ try {
       assert.equal(await page.locator(".bb-bites--login .bb-bites-nav button").count(),2);
       assert.equal(await page.locator(".bb-discovery-count").count(),1);
       assert.equal(await page.locator(".bb-dyk-dots").count(),0,"No crowded dot row");
-      assert.equal(await page.locator(".bb-entry-biryani").evaluate(el=>getComputedStyle(el).animationName),"none");
+      assert.equal(await page.locator(".bb-entry-platter").evaluate(el=>getComputedStyle(el).animationName),"none");
       assert.equal(await page.getByRole("dialog").count(),0);
       assert.equal(await page.locator(".bb-immersive-pause, .bb-dyk-play").count(),0);
+      await page.getByText("Story options",{exact:true}).click();
       await page.getByText("Motion settings",{exact:true}).click();
       const automatic=page.getByRole("checkbox",{name:"Automatic stories"});
       assert.equal(await automatic.isChecked(),false,"Reduced motion defaults to manual stories");
@@ -110,6 +123,7 @@ try {
       await page.getByText("Sources & credits",{exact:true}).click();
       await page.getByRole("link",{name:/Read more:/}).waitFor();
       await page.getByText("Sources & credits",{exact:true}).click();
+      await page.getByText("Story options",{exact:true}).click();
       const primary=await page.locator(".bb-access-customer").boundingBox();
       const scene=await preview.boundingBox();
       assert(primary.y+primary.height<=height,"Customer login should be above the fold");

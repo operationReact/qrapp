@@ -167,7 +167,7 @@ export const Route = createFileRoute("/(auth)/login")({
     if (!selectedPortal) {
       const businessOptions = [
         { portal: "partner", title: "Partner Login", description: "Sales & reports", Icon: Building2 },
-        { portal: "vendor", title: "Vendor Login", description: "Invoices and payments", Icon: Truck },
+        { portal: "vendor", title: "Vendor Login", description: "Invoices & payments", Icon: Truck },
       ];
       return (
         <main className="bb-access-page bb-access-premium bb-access-discovery bb-entry-natural">
@@ -181,15 +181,16 @@ export const Route = createFileRoute("/(auth)/login")({
               <h1 className="sr-only">Choose account type</h1>
               <div className="bb-entry-stage" data-motion-paused={foodMotionPaused}>
                 <div className="bb-entry-hero-copy">
-                  <p className="bb-entry-hero-title">Your food court<br/>at work</p>
+                  <p className="bb-entry-hero-title">Your food<br/>court at work</p>
                   <p className="bb-entry-hero-description">Fresh meals, quick bites and great combos.</p>
                 </div>
                 <div className="bb-entry-food-stage" aria-hidden="true">
                   <div className="bb-entry-food-halo" />
-                  <img className="bb-entry-combo" src="/premium-artwork/combo-hero.webp" alt="" width="512" height="324" decoding="async" />
-                  <img className="bb-entry-biryani" src="/customer-login-food-live-v2.webp" alt="" width="320" height="320" decoding="async" fetchPriority="high" />
-                  <div className="bb-immersive-steam bb-vapour bb-entry-vapour">
-                    {Array.from({length:6},(_,i)=><span className="bb-vapour-wisp" key={i}/>)}
+                  <div className="bb-entry-platter">
+                    <div className="bb-immersive-steam bb-vapour bb-entry-vapour">
+                      {Array.from({length:6},(_,i)=><span className="bb-vapour-wisp" key={i}/>)}
+                    </div>
+                    <img className="bb-entry-composition" src="/premium-artwork/entry-food-composition.webp" alt="" width="660" height="502" decoding="async" fetchPriority="high" />
                   </div>
                 </div>
               </div>

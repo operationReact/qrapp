@@ -80,6 +80,28 @@ export default function BroBites({ variant="login", foodMotionPaused=false, onFo
     touch.current=null;
     if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.4)move(dx<0?1:-1);
   }
+  const navigation = (<div className="bb-bites-nav">
+        {variant!=="login" && <><button type="button" aria-label={playing?"Pause food stories":"Play food stories"} onClick={()=>setPlaying(v=>!v)}>{playing?<Pause size={17}/>:<Play size={17}/>}</button>
+        <div className="bb-bites-progress" aria-hidden="true"><span key={story.id+":"+rotating} className={rotating?"is-running":""} style={{"--bb-reading-time":duration+"ms"}}/></div></>}
+        <button type="button" aria-label="Previous food story" onClick={()=>move(-1)}><ChevronLeft size={20}/></button>
+        {variant==="login" && <span className="bb-discovery-count" aria-live="polite">{String(index+1).padStart(2,"0")} / {String(order.length).padStart(2,"0")}</span>}
+        {variant!=="login" && <span className="bb-bites-count" aria-live="polite">{String(index+1).padStart(2,"0")} / {String(order.length).padStart(2,"0")}</span>}
+        <button type="button" aria-label="Next food story" onClick={()=>move(1)}><ChevronRight size={20}/></button>
+      </div>);
+  const metadata = (<div className="bb-bites-meta">{variant === "login" ? <details className="bb-motion-settings">
+      <summary>Motion settings</summary>
+      <div className="bb-motion-options">
+        {onFoodMotionChange && <label><input type="checkbox" checked={!foodMotionPaused} onChange={e=>onFoodMotionChange(!e.target.checked)} /> Food animations</label>}
+        <label><input type="checkbox" checked={playing} onChange={e=>setPlaying(e.target.checked)} /> Automatic stories</label>
+        <small>Device reduced-motion preferences take priority for food animations.</small>
+      </div>
+    </details> : <span>India, one bite at a time</span>}<details className="bb-bites-credits" open={credits} onToggle={e=>setCredits(e.currentTarget.open)}>
+      <summary><Info size={13} aria-hidden="true"/> Sources & credits</summary>
+      <div className="bb-bites-credits-body">
+        {variant==="login" && artworkLoadedFor===story.id ? <span>Artwork: AI-generated editorial illustration for Bro &amp; Bro; illustrative, not documentary.</span> : <span>Photo: <a href={story.photoPage} target="_blank" rel="noreferrer">{story.photoAuthor}</a> · <a href={story.licenseUrl} target="_blank" rel="noreferrer">{story.license}</a> · cropped display.</span>}
+        <a href={story.source} target="_blank" rel="noreferrer">Read more: {story.sourceLabel}</a>
+      </div>
+    </details></div>);
   return <section ref={root} className={"bb-bites bb-bites--"+variant} aria-label={variant === "login" ? "Did you know? Food stories" : "Bro Bites food discovery"}
     onPointerEnter={e=>{if(e.pointerType==="mouse")setHover(true);}} onPointerLeave={()=>setHover(false)}
     onFocusCapture={()=>setFocused(true)} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocused(false);}}>
@@ -107,28 +129,14 @@ export default function BroBites({ variant="login", foodMotionPaused=false, onFo
           </>
         )}
       </article>
-      <div className="bb-bites-nav">
-        {variant!=="login" && <><button type="button" aria-label={playing?"Pause food stories":"Play food stories"} onClick={()=>setPlaying(v=>!v)}>{playing?<Pause size={17}/>:<Play size={17}/>}</button>
-        <div className="bb-bites-progress" aria-hidden="true"><span key={story.id+":"+rotating} className={rotating?"is-running":""} style={{"--bb-reading-time":duration+"ms"}}/></div></>}
-        <button type="button" aria-label="Previous food story" onClick={()=>move(-1)}><ChevronLeft size={20}/></button>
-        {variant==="login" && <span className="bb-discovery-count" aria-live="polite">{String(index+1).padStart(2,"0")} / {String(order.length).padStart(2,"0")}</span>}
-        {variant!=="login" && <span className="bb-bites-count" aria-live="polite">{String(index+1).padStart(2,"0")} / {String(order.length).padStart(2,"0")}</span>}
-        <button type="button" aria-label="Next food story" onClick={()=>move(1)}><ChevronRight size={20}/></button>
-      </div>
+      {variant==="login" ? <div className="bb-entry-discovery-tools">
+        <details className="bb-entry-story-options">
+          <summary>Story options</summary>
+          {metadata}
+        </details>
+        {navigation}
+      </div> : navigation}
     </div>
-    <div className="bb-bites-meta">{variant === "login" ? <details className="bb-motion-settings">
-      <summary>Motion settings</summary>
-      <div className="bb-motion-options">
-        {onFoodMotionChange && <label><input type="checkbox" checked={!foodMotionPaused} onChange={e=>onFoodMotionChange(!e.target.checked)} /> Food animations</label>}
-        <label><input type="checkbox" checked={playing} onChange={e=>setPlaying(e.target.checked)} /> Automatic stories</label>
-        <small>Device reduced-motion preferences take priority for food animations.</small>
-      </div>
-    </details> : <span>India, one bite at a time</span>}<details className="bb-bites-credits" open={credits} onToggle={e=>setCredits(e.currentTarget.open)}>
-      <summary><Info size={13} aria-hidden="true"/> Sources & credits</summary>
-      <div className="bb-bites-credits-body">
-        {variant==="login" && artworkLoadedFor===story.id ? <span>Artwork: AI-generated editorial illustration for Bro &amp; Bro; illustrative, not documentary.</span> : <span>Photo: <a href={story.photoPage} target="_blank" rel="noreferrer">{story.photoAuthor}</a> · <a href={story.licenseUrl} target="_blank" rel="noreferrer">{story.license}</a> · cropped display.</span>}
-        <a href={story.source} target="_blank" rel="noreferrer">Read more: {story.sourceLabel}</a>
-      </div>
-    </details></div>
+    {variant!=="login" && metadata}
   </section>;
 }
