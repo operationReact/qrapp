@@ -27,6 +27,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useLocation as useFoodCourt } from "@/context/LocationContext";
 import { extractApiError } from "@/lib/apiError";
 import { getSafeRedirect } from "@/lib/safeRedirect";
+import { isCustomerCheckout } from "@/lib/preOrderFlow";
 import { SPECIAL_DAY_TYPES } from "@/content/specialDayOptions";
 import { RegistrationPurposeControl } from "@/components/registration-purpose-control";
 import { getPendingGoogleLink, clearPendingGoogleLink, getSocialRegistrationPhone } from "@/lib/pendingGoogleLink";
@@ -62,7 +63,7 @@ export const Route = createFileRoute("/(auth)/register")({
     );
     const [customerCompanyId, setCustomerCompanyId] = useState("");
     useEffect(() => {
-      if (googleLink && from === "/cart" && activeLocationId && String(activeLocationId) !== defaultLocationId) {
+      if (googleLink && isCustomerCheckout(from) && activeLocationId && String(activeLocationId) !== defaultLocationId) {
         setDefaultLocationId(String(activeLocationId));
         setCustomerCompanyId("");
       }
@@ -198,10 +199,10 @@ export const Route = createFileRoute("/(auth)/register")({
     )?.name || "";
 
     // Defer mandatory social profile setup until checkout.
-    if (googleLink && from !== "/cart") return <Navigate to="/" replace />;
+    if (googleLink && !isCustomerCheckout(from)) return <Navigate to="/" replace />;
     if (googleLink) return (
       <main className="mx-auto w-full max-w-lg min-w-0 px-4 py-5 sm:py-10">
-        <Link to={from || "/"} className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-[#c51e30]"><CaretLeftIcon/> Back {from === "/cart" ? "to checkout" : "to menu"}</Link>
+        <Link to={from || "/"} className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-[#c51e30]"><CaretLeftIcon/> Back {isCustomerCheckout(from) ? "to checkout" : "to menu"}</Link>
         <section className="space-y-4 rounded-2xl border border-[#e6dfda] bg-card p-4 sm:p-6">
           <div className="flex items-center gap-3"><img src="/bro-logo.png" alt="Bro & Bro" className="h-9 w-10 object-contain"/><div><h1 className="text-xl font-bold">Complete your profile</h1><p className="text-sm text-muted-foreground">One-time setup for your first order.</p></div></div>
           {!linkWarning && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{googleLink.provider || "Google"} account confirmed</p>}
@@ -213,7 +214,7 @@ export const Route = createFileRoute("/(auth)/register")({
           {linkWarning && <div role="alert" className="rounded-lg bg-amber-50 p-3 text-sm">Your mobile is verified, but social account linking failed. <button type="button" className="underline" onClick={()=>handleOTPVerified(linkWarning)}>Continue with mobile</button></div>}
           <form noValidate onSubmit={handleGenerateOTP} className="space-y-4">
             <div className="space-y-1.5"><label htmlFor="social-location" className="text-sm font-semibold">Default food court</label>
-            <select id="social-location" value={defaultLocationId} onChange={e=>{setDefaultLocationId(e.target.value);setCustomerCompanyId("");setError(null);}} required className="h-11 w-full rounded-lg border bg-background px-3 text-sm" disabled={locationsQuery.isLoading || (from === "/cart" && !!activeLocationId)}>
+            <select id="social-location" value={defaultLocationId} onChange={e=>{setDefaultLocationId(e.target.value);setCustomerCompanyId("");setError(null);}} required className="h-11 w-full rounded-lg border bg-background px-3 text-sm" disabled={locationsQuery.isLoading || (isCustomerCheckout(from) && !!activeLocationId)}>
               <option value="">Choose a food court</option>{(locationsQuery.data || []).map(l=><option key={l.id} value={String(l.id)}>{l.name || l.title}</option>)}
             </select>
             {locationsQuery.isError && <button type="button" onClick={()=>locationsQuery.refetch()} className="text-sm text-[#c51e30] underline">Locations unavailable. Retry</button>}</div>

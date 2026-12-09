@@ -18,6 +18,8 @@ export const Route = createFileRoute("/success")({
 function SuccessPage() {
   const location = useLocation();
   const paymentMethod = location.state?.paymentMethod || "RAZORPAY";
+  const preOrder=location.state?.preOrder===true;
+  const scheduledLabel=location.state?.scheduledLabel;
   const orderNumber = location.state?.orderNumber;
   const orderId = location.state?.orderId;
   const awardedCoupons = location.state?.awardedCoupons ?? [];
@@ -35,11 +37,10 @@ function SuccessPage() {
         <Card className="w-full">
           <CardHeader className="text-center">
             <CardTitle className="font-semibold">
-              Order placed successfully
+              {preOrder?"Pre-order placed":"Order placed successfully"}
             </CardTitle>
             <CardDescription className="mt-1 text-sm text-muted-foreground">
-              Thanks for ordering — we're preparing your food and will keep your
-              order status updated.
+              {preOrder?("Scheduled for "+(scheduledLabel||"the next working day")+". The food court will confirm your order before preparation."):"Thanks for ordering — we’re preparing your food and will keep your order status updated."}
             </CardDescription>
           </CardHeader>
 

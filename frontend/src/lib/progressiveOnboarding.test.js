@@ -16,13 +16,13 @@ test("expired provider tickets require a fresh sign-in",()=>{
 });
 test("social onboarding defers profile completion until checkout",()=>{
  const login=readFileSync(new URL("../routes/(auth)/login.jsx",import.meta.url),"utf8");
- assert.match(login,/from === "\/cart" \? "\/register" : "\/"/);
- assert.match(login,/const verifyAtSignIn = from === "\/cart"/);
+ assert.match(login,/isCustomerCheckout\(from\) \? "\/register" : "\/"/);
+ assert.match(login,/const verifyAtSignIn = \(from === "\/cart" \|\| from === "\/pre-orders"\)/);
  const cart=readFileSync(new URL("../routes/cart.jsx",import.meta.url),"utf8");
  assert.match(cart,/pendingSocial \? "\/register" : "\/login"/);
  assert.match(cart,/Complete profile & continue/);
  const register=readFileSync(new URL("../routes/(auth)/register.jsx",import.meta.url),"utf8");
- assert.match(register,/googleLink && from !== "\/cart"/);
+ assert.match(register,/googleLink && !isCustomerCheckout\(from\)/);
  assert.match(register,/Sign in instead/);
  const profile=readFileSync(new URL("../components/SocialAccount.jsx",import.meta.url),"utf8");
  assert.doesNotMatch(profile,/Complete your profile|Complete profile|go\("\/register"/);

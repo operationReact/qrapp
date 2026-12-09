@@ -13,7 +13,7 @@ export function BreakfastClockCreative({artwork,eyebrow,title,subtitle,action}){
    </div>
    {artwork}
    <div className="campaign-content bb-motion-copy bb-preorder-copy">
-     {eyebrow("PLAN AHEAD")}{title}{subtitle}{action}
+     {eyebrow("PRE-ORDER EXCLUSIVE")}{title}{subtitle}{action}
    </div>
  </>;
 }

@@ -30,6 +30,7 @@ import { useAuth } from "@/context/AuthContext";
 import { describeLoginError, allowsPortal } from "@/lib/portalLoginErrors";
 import { canAccessAdmin, workspaceHome } from "@/lib/roles";
 import { getSafeRedirect } from "@/lib/safeRedirect";
+import { isCustomerCheckout } from "@/lib/preOrderFlow";
 
 export const Route = createFileRoute("/(auth)/login")({
   component: function UserLogin() {
@@ -37,13 +38,13 @@ export const Route = createFileRoute("/(auth)/login")({
     const navigate = useNavigate();
     const location = useLocation();
     const from = getSafeRedirect(location.state?.from);
-    const verifyAtSignIn = from === "/cart" && (location.state?.verifySocial === true || !!location.state?.socialLinkPhone);
+    const verifyAtSignIn = (from === "/cart" || from === "/pre-orders") && (location.state?.verifySocial === true || !!location.state?.socialLinkPhone);
 
     const [identifier, setIdentifier] = useState(() => location.state?.socialLinkPhone || "");
     const [password, setPassword] = useState("");
     const [foodMotionPaused, setFoodMotionPaused] = useState(false);
     const [selectedPortal, setSelectedPortal] = useState(() =>
-      getPendingGoogleLink() || from === "/cart" ? "customer" : null,
+      getPendingGoogleLink() || isCustomerCheckout(from) ? "customer" : null,
     );
     
     const [otpOpen, setOtpOpen] = useState(false);
@@ -51,8 +52,8 @@ export const Route = createFileRoute("/(auth)/login")({
     const existingAccountLinkPhone = location.state?.socialLinkPhone;
     useEffect(() => {
       if (!googleLink || verifyAtSignIn) return;
-      navigate({ to: from === "/cart" ? "/register" : "/", replace: true,
-        state: from === "/cart" ? {from:"/cart"} : undefined });
+      navigate({ to: isCustomerCheckout(from) ? "/register" : "/", replace: true,
+        state: isCustomerCheckout(from) ? {from} : undefined });
     }, [googleLink, verifyAtSignIn, navigate, from]);
     const [linkWarning, setLinkWarning] = useState(null);
     const [googleAvailable, setGoogleAvailable] = useState(false);
@@ -153,8 +154,8 @@ export const Route = createFileRoute("/(auth)/login")({
           setGoogleLink(getPendingGoogleLink());
           setPassword("");
         } else {
-          navigate({ to: from === "/cart" ? "/register" : "/", replace: true,
-            state: from === "/cart" ? {from:"/cart"} : undefined });
+          navigate({ to: isCustomerCheckout(from) ? "/register" : "/", replace: true,
+            state: isCustomerCheckout(from) ? {from} : undefined });
         }
       }
     };
