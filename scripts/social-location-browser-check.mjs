@@ -24,7 +24,7 @@ try {
     });
     const page=await context.newPage();
     await page.goto(origin+"/login");
-    await page.getByRole("button",{name:/^Customer Login/}).click();
+    await page.getByRole("button",{name:/^(Order Food|Customer Login)\b/}).click();
     await page.getByRole("button",{name:"Continue with "+provider,exact:true}).click();
     const dialog=page.getByRole("dialog");
     await dialog.getByRole("heading",{name:"Choose your food court"}).waitFor();
