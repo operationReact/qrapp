@@ -95,12 +95,19 @@ try {
       await page.locator(".bb-entry-composition").evaluate(img=>img.decode());
       assert.deepEqual(await page.locator(".bb-entry-composition").evaluate(img=>[img.naturalWidth,img.naturalHeight]),[660,502]);
       assert.equal(await page.locator(".bb-entry-biryani,.bb-entry-combo").count(),0,"No overlapping dishes");
+      const orbit=page.locator(".bb-entry-orbit-ring");
+      assert.equal(await orbit.locator(".bb-entry-orbit-item").count(),3);
+      assert.equal(await orbit.evaluate(el=>el.getAnimations({subtree:true}).length),0,"Reduced-motion orbit remains static");
       assert.equal(await page.locator(".bb-immersive-garnish").count(),0);
       assert.equal(await page.locator(".bb-immersive-steam .bb-vapour-wisp").count(),6);
       assert.equal(await page.locator(".bb-immersive-steam .bb-vapour-wisp").first().evaluate(el=>getComputedStyle(el).animationName),"none");
       if(width===390){
         await page.emulateMedia({reducedMotion:"no-preference"});
         await checkVapour(page,".bb-immersive-steam");
+        const orbitTrack=page.locator(".bb-entry-orbit-track").first();
+        const originalTransform=await orbitTrack.evaluate(el=>getComputedStyle(el).transform);
+        await page.waitForFunction(before=>{const el=document.querySelector(".bb-entry-orbit-track");return el&&getComputedStyle(el).transform!==before;},originalTransform);
+        assert.equal(await orbitTrack.evaluate(el=>getComputedStyle(el).animationName),"bb-entry-orbit-track");
         await page.emulateMedia({reducedMotion:"reduce"});
       }
       assert.equal(await page.locator(".bb-bites--login .bb-bites-nav button").count(),2);
