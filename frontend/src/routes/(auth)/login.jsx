@@ -37,22 +37,22 @@ export const Route = createFileRoute("/(auth)/login")({
     const navigate = useNavigate();
     const location = useLocation();
     const from = getSafeRedirect(location.state?.from);
+    const verifyAtSignIn = from === "/cart" || location.state?.verifySocial === true || !!location.state?.socialLinkPhone;
 
     const [identifier, setIdentifier] = useState(() => location.state?.socialLinkPhone || "");
     const [password, setPassword] = useState("");
     const [foodMotionPaused, setFoodMotionPaused] = useState(false);
     const [selectedPortal, setSelectedPortal] = useState(() =>
-      getPendingGoogleLink() || location.state?.socialLinkPhone ? "customer" : null,
+      getPendingGoogleLink() || verifyAtSignIn ? "customer" : null,
     );
     
     const [otpOpen, setOtpOpen] = useState(false);
     const [googleLink, setGoogleLink] = useState(() => getPendingGoogleLink());
     const existingAccountLinkPhone = location.state?.socialLinkPhone;
     useEffect(() => {
-      if (!googleLink || existingAccountLinkPhone) return;
-      navigate({ to: from === "/cart" ? "/register" : "/", replace: true,
-        state: from === "/cart" ? { from: "/cart" } : undefined });
-    }, [googleLink, existingAccountLinkPhone, navigate, from]);
+      if (!googleLink || verifyAtSignIn) return;
+      navigate({ to: "/", replace: true });
+    }, [googleLink, verifyAtSignIn, navigate]);
     const [linkWarning, setLinkWarning] = useState(null);
     const [googleAvailable, setGoogleAvailable] = useState(false);
     const [appleAvailable, setAppleAvailable] = useState(false);
@@ -146,11 +146,20 @@ export const Route = createFileRoute("/(auth)/login")({
         // Browse and build a cart without issuing a full customer session.
         rememberGoogleLink({ ticket: result.ticket, name: result.name, provider });
         setLoginError(null);
-        navigate({ to: from === "/cart" ? "/register" : "/", replace: true,
-          state: from === "/cart" ? { from: "/cart" } : undefined });
+        if (verifyAtSignIn) {
+          setSelectedPortal("customer");
+          setGoogleLink(getPendingGoogleLink());
+          setPassword("");
+        } else {
+          navigate({ to: "/", replace: true });
+        }
       }
     };
 
+    const createSocialAccount = () => {
+      setOtpOpen(false);
+      navigate({to:"/register", state:{...(from ? {from} : {}), socialRegistrationPhone:identifier}});
+    };
     const submit = (e) => {
       e.preventDefault();
       setNoToken(false);
@@ -246,7 +255,7 @@ export const Route = createFileRoute("/(auth)/login")({
               </div>
             )}
             {linkWarning && <div role="alert" className="auth-login-error">Your account could not be linked. Try signing in again or use your password. <button type="button" onClick={() => {setLinkWarning(null); cancelGoogleLink();}} className="auth-inline-retry">Return to sign-in</button></div>}
-            {googleLink && <div className="auth-google-link-notice" role="status">Verify your WhatsApp number to connect your {googleLink.provider ?? "Google"} account. New customer? Create an account below.</div>}
+            {googleLink && <div className="auth-google-link-notice" role="status">{googleLink.provider ?? "Google"} account confirmed. Already registered? Verify your WhatsApp number to sign in. New customer? Create an account below.</div>}
             {googleLink && <button type="button" className="auth-inline-retry" onClick={cancelGoogleLink}>Back to password sign-in</button>}
             <form onSubmit={submit} className="auth-login-form">
               <section className={`auth-whatsapp-signin${googleLink ? " auth-whatsapp-signin--verify" : ""}`} aria-labelledby="auth-whatsapp-signin-title">
@@ -316,7 +325,7 @@ export const Route = createFileRoute("/(auth)/login")({
                 Forgot password?
               </Link>
               </>}
-              {googleLink && <p className="auth-field-hint">We’ll send a 6-digit code to verify your WhatsApp number and connect your {googleLink.provider ?? "Google"} account.</p>}
+              {googleLink && <p className="auth-field-hint">If your number is registered, you’ll receive a 6-digit WhatsApp code to connect your {googleLink.provider ?? "Google"} account.</p>}
               <div className="auth-login-actions">
                 <Button
                   type="submit"
@@ -349,7 +358,7 @@ export const Route = createFileRoute("/(auth)/login")({
               {selectedPortal === "customer" ? (
                 <p className="auth-login-join">
                   New to Bro & Bro?{" "}
-                  <Link to="/register" state={from ? { from } : undefined} className="auth-login-join-link">
+                  <Link to="/register" state={{...(from ? {from} : {}), ...(googleLink ? {socialRegistrationPhone:identifier} : {})}} className="auth-login-join-link">
                     Create an account
                   </Link>
                 </p>
@@ -359,7 +368,7 @@ export const Route = createFileRoute("/(auth)/login")({
 
           </div>
         </main>
-        <OTPVerifyDialog open={otpOpen} onOpenChange={setOtpOpen} phone={identifier} contactLabel="WhatsApp number" onVerified={completeLogin} verifyOtp={(args) => verifyLoginOTP({ ...args, googleLinkTicket: googleLink?.ticket })} onResend={() => requestLoginOTP(identifier, googleLink?.ticket)} />
+        <OTPVerifyDialog open={otpOpen} onOpenChange={setOtpOpen} phone={identifier} contactLabel="WhatsApp number" onVerified={completeLogin} verifyOtp={(args) => verifyLoginOTP({ ...args, googleLinkTicket: googleLink?.ticket })} onResend={() => requestLoginOTP(identifier, googleLink?.ticket)} onCreateAccount={googleLink ? createSocialAccount : undefined} />
       </div>
     );
   },

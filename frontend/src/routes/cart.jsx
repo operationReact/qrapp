@@ -35,7 +35,6 @@ import {
 } from "@/components/ui/field";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/context/AuthContext";
-import { getPendingGoogleLink } from "@/lib/pendingGoogleLink";
 import { useLocation } from "@/context/LocationContext";
 import {
   Empty,
@@ -232,7 +231,7 @@ function CartPage() {
 
   const handleCheckout = async () => {
     if (!user || !user.token) {
-      navigate({ to: getPendingGoogleLink() ? "/register" : "/login", state: { from: "/cart" } });
+      navigate({ to: "/login", state: { from: "/cart" } });
       return;
     }
 

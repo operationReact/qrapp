@@ -123,7 +123,7 @@ export default function OTPVerifyDialog({
           </div>
         </DialogHeader>
 
-        {passwordRecovery && onCreateAccount && <p className="auth-recovery-inline">
+        {onCreateAccount && <p className="auth-recovery-inline">
           <span>New to Bro &amp; Bro?</span>{" "}
           <Button type="button" variant="link" className="auth-recovery-create" disabled={isVerifying || isResending} onClick={onCreateAccount}>Create an account</Button>
         </p>}

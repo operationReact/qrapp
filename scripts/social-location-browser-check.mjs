@@ -57,6 +57,20 @@ try {
     assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem("bb-social-link-v1")).locationConfirmed),true);
     await page.reload();
     await page.locator(".bb-social-location-dialog").waitFor({state:"hidden"});
+    // Account completion must open customer sign-in, not force registration.
+    await page.goto(origin+"/profile");
+    await page.getByRole("button",{name:/^Complete profile/}).click();
+    await page.getByRole("heading",{name:"Welcome back",exact:true}).waitFor();
+    assert.equal(new URL(page.url()).pathname,"/login");
+    await page.getByText(provider+" account confirmed.",{exact:false}).waitFor();
+    await page.getByRole("button",{name:"Verify WhatsApp number",exact:true}).waitFor();
+    assert.equal(await page.getByRole("heading",{name:"Complete your profile",exact:true}).count(),0);
+    await page.getByPlaceholder("10-digit mobile number").fill("9876543210");
+    await page.getByRole("link",{name:"Create an account",exact:true}).click();
+    await page.getByRole("heading",{name:"Complete your profile",exact:true}).waitFor();
+    assert.equal(await page.locator("#social-mobile").inputValue(),"9876543210");
+    await page.getByRole("link",{name:"Sign in instead",exact:true}).click();
+    await page.getByRole("heading",{name:"Welcome back",exact:true}).waitFor();
     console.log("Verified "+provider+" onboarding "+width+"x"+height);
    } finally {await context.close();}
   }
