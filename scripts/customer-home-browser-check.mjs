@@ -131,6 +131,12 @@ try {
    assert.equal(await hero.locator("[data-motion-scene]").count(),3,"Exactly the three launch campaigns");
    assert.equal(await hero.locator(".bb-motion-calendar,.bb-motion-ticket,.bb-motion-ribbon").count(),0,"No redundant floating sticker labels");
    assert.equal(await hero.getByRole("button",{name:"Start Building",exact:true}).count(),0,"No BYOC hero");
+   assert.deepEqual(await hero.locator("[data-scene-layout]").evaluateAll(nodes=>nodes.map(n=>n.dataset.sceneLayout)),["breakfast-clock","menu-board","celebration-table"],"Distinct campaign compositions");
+   assert.equal(await hero.locator(".bb-preorder-copy").count(),1);
+   assert.equal(await hero.locator(".bb-combo-copy").count(),1);
+   assert.equal(await hero.locator(".bb-party-marquee").count(),1);
+   assert.equal(await hero.locator(".bb-motion-ring,.bb-motion-rays").count(),0,"No generic repeated backdrop");
+
    // Reproduce every real screenshot campaign. Range geometry catches clipped
    // glyphs and line boxes that bounding-box-only checks previously missed.
    for(const n of [1,2,3]){
@@ -163,6 +169,13 @@ try {
        });
        assert(art.every(Boolean),"Desktop food artwork stays inside the stage");
      }
+     const composition=await hero.locator('[data-campaign-active="true"]').evaluate(el=>{
+       const panel=el.getBoundingClientRect(),title=el.querySelector(".campaign-title").getBoundingClientRect(),stage=el.querySelector(".bb-motion-stage").getBoundingClientRect(),copy=el.querySelector(".campaign-content").getBoundingClientRect(),cta=el.querySelector(".campaign-cta").getBoundingClientRect();
+       return {layout:el.dataset.sceneLayout,titleCenter:(title.left+title.right)/2,panelCenter:(panel.left+panel.right)/2,stageLeft:stage.left,stageRight:stage.right,stageTop:stage.top,copyLeft:copy.left,copyRight:copy.right,titleBottom:title.bottom,ctaLeft:cta.left};
+     });
+     if(n===1)assert(composition.stageRight<=composition.copyLeft+2,"Pre-order uses artwork left, copy right");
+     if(n===2)assert(composition.copyRight<=composition.stageLeft+2,"Combo uses menu copy left, food right");
+     if(n===3)assert(Math.abs(composition.titleCenter-composition.panelCenter)<4&&composition.stageRight<=composition.ctaLeft+4&&composition.stageTop>=composition.titleBottom-12,"Party uses centered marquee and lower table composition: "+JSON.stringify(composition));
      const premium=hero.locator('[data-campaign-active="true"] .bb-motion-custom-art[data-artwork-source="bundled"] img');
      await premium.waitFor({state:"visible"});
      const expectedArtwork=["preorder","combo","party"][n-1]+"-hero.webp";

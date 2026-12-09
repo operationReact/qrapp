@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { createSceneAnimation, getMotionArtwork, getSceneMotion, getBundledArtwork } from "./campaignScenes";
 import { runCampaignAction } from "./campaignActions";
+import { resolveCreative } from "./campaignCreatives";
 import "@/styles/campaign-motion-scene.css";
 
 // Prefer compressed dotLottie, keep SVG as a resilient fallback. Only the active
@@ -71,24 +72,28 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
  const enabled=campaign.animationPreset!=="NONE";
  const playing=active&&enabled&&!reduced&&visible&&inView;
  const entrance=(layer,index=0)=>getSceneMotion(scene.key,layer,index,playing);
- return <div ref={root} className="bb-campaign-motion campaign-presentation campaign-placement-hero bb-campaign-artboard"
-     data-motion-scene={scene.key} data-campaign-active={active} data-animation={enabled?"LAYERED":"NONE"}
-     data-has-copy="true" data-placement="HERO" data-playing={playing}>
-   <div className="bb-motion-background" aria-hidden="true"><div className="bb-motion-ring"/><div className="bb-motion-rays"/></div>
-   <div className="bb-motion-stage" aria-hidden="true" key={"stage:"+replayKey+":"+String(playing)}>
+ const Creative=resolveCreative(scene.layout);
+ const stage=<div className="bb-motion-stage" aria-hidden="true" key={"stage:"+replayKey+":"+String(playing)}>
      <div className="bb-motion-plinth"/>
      <SceneAccents key={replayKey} scene={scene} playing={playing}/>
      {artwork ? <motion.div key={artworkKey} className="bb-motion-custom-art" data-artwork-source={customReady?"admin":"bundled"} {...entrance("food")}>
        <picture><source media="(max-width: 639px)" srcSet={artwork.mobile}/><img src={artwork.desktop} alt="" decoding="async" draggable={false} loading={active?"eager":"lazy"} onError={()=>setFailedArtwork(previous=>previous.includes(artworkKey)?previous:[...previous,artworkKey])}/></picture>
      </motion.div> : scene.art.map((dish,i)=><motion.div key={dish} className={"bb-motion-food bb-motion-food-"+dish+" bb-motion-food-"+i} {...entrance("food",i)} />)}
-   </div>
-   <div className="campaign-content bb-motion-copy" key={"copy:"+replayKey+":"+String(playing)}>
-     <motion.span className="bb-motion-eyebrow" {...entrance("eyebrow")}>{scene.key==="preorder"?"PLAN AHEAD":scene.key==="combo"?"CHEF-CURATED":"FOR GROUPS"}</motion.span>
-     <motion.h2 className="campaign-title" {...entrance("title")}>{campaign.title||scene.title}</motion.h2>
-     <motion.p className="campaign-subtitle" {...entrance("subtitle")}>{campaign.subtitle||scene.subtitle}</motion.p>
-     <motion.div className="bb-motion-cta-wrap" {...entrance("cta")}>
-       <Button type="button" className="campaign-cta" onClick={()=>!preview&&active&&runCampaignAction(campaign,handlers)} tabIndex={active?0:-1} disabled={!active}>{campaign.ctaLabel||scene.ctaLabel}<CaretRightIcon weight="bold"/></Button>
-     </motion.div>
-   </div>
+   </div>;
+ // Reusable live slots. Each creative owns its DOM and spatial composition;
+ // the engine owns safe artwork loading, animation lifecycle and order actions.
+ const slots={
+   artwork:stage,
+   eyebrow:label=><motion.span className="bb-motion-eyebrow" {...entrance("eyebrow")}>{label}</motion.span>,
+   title:<motion.h2 className="campaign-title" {...entrance("title")}>{campaign.title||scene.title}</motion.h2>,
+   subtitle:<motion.p className="campaign-subtitle" {...entrance("subtitle")}>{campaign.subtitle||scene.subtitle}</motion.p>,
+   action:<motion.div className="bb-motion-cta-wrap" {...entrance("cta")}>
+     <Button type="button" className="campaign-cta" onClick={()=>!preview&&active&&runCampaignAction(campaign,handlers)} tabIndex={active?0:-1} disabled={!active}>{campaign.ctaLabel||scene.ctaLabel}<CaretRightIcon weight="bold"/></Button>
+   </motion.div>,
+ };
+ return <div ref={root} className="bb-campaign-motion campaign-presentation campaign-placement-hero bb-campaign-artboard"
+     data-motion-scene={scene.key} data-scene-layout={scene.layout} data-campaign-active={active} data-animation={enabled?"LAYERED":"NONE"}
+     data-has-copy="true" data-placement="HERO" data-playing={playing}>
+   <Creative key={replayKey} {...slots}/>
  </div>;
 }
