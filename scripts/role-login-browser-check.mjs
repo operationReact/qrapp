@@ -188,6 +188,8 @@ try {
             assert(timing.duration<=800&&timing.iterations===1&&timing.first<.01&&timing.final>.99&&timing.stable,"Finite, settled entrance: "+JSON.stringify(timing));
             await page.getByPlaceholder("10-digit mobile number").focus();
             assert.equal(await art.evaluate(el=>getComputedStyle(el).animationName),"none","Input focus removes decorative motion");
+            await page.getByPlaceholder("10-digit mobile number").blur();
+            assert.equal(await art.evaluate(el=>getComputedStyle(el).animationName),"none","Entrance never restarts after input loses focus");
             await page.emulateMedia({reducedMotion:"reduce"});
           }
         } else {
