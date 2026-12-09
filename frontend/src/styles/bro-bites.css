@@ -622,3 +622,44 @@
 /* Keep decorative artwork bleed inside the account selector without clipping vertical content. */
 .bb-access-page.bb-access-premium.bb-access-discovery {overflow-x:clip;}
 .bb-access-premium.bb-access-discovery .bb-access-shell {min-width:0;max-width:min(100%,1080px);}
+
+/* Compact account entry: live text and separate transparent food layers.
+   All controls remain real HTML; no mockup baked into the background. */
+.bb-entry-natural.bb-access-page.bb-access-premium.bb-access-discovery {background:linear-gradient(180deg,#fff3e3 0,#fffcf8 360px,#fff 100%);}
+.bb-entry-natural .bb-access-shell {align-items:start;}
+.bb-entry-natural .bb-entry-stage {position:relative;isolation:isolate;display:grid;grid-template-columns:46% 54%;align-items:center;min-height:clamp(178px,49vw,234px);margin:1px 0 2px;overflow:hidden;border-radius:16px;background:radial-gradient(ellipse at 88% 52%,#f2c68f80,transparent 70%);}
+.bb-entry-natural .bb-entry-hero-copy {z-index:2;position:relative;padding:8px 0 8px 2px;min-width:0;}
+.bb-entry-hero-title {margin:0;color:#2c211d;font-size:clamp(22px,6.1vw,34px);line-height:1.08;letter-spacing:-.045em;font-weight:800;text-wrap:balance;}
+.bb-entry-hero-description {margin:10px 0 0;color:#69594e;font-size:clamp(11px,3.1vw,14px);line-height:1.4;max-width:18em;}
+.bb-entry-food-stage {position:absolute;inset:0 0 0 46%;overflow:hidden;isolation:isolate;pointer-events:none;}
+.bb-entry-food-halo {position:absolute;inset:16% 0 3%;border-radius:50%;background:radial-gradient(ellipse,#f2b86e70,transparent 69%);}
+.bb-entry-combo,.bb-entry-biryani {position:absolute;height:auto;object-fit:contain;filter:drop-shadow(0 5px 6px #70432829);}
+.bb-entry-combo {width:84%;right:0;top:7%;animation:bb-entry-combo-in .9s cubic-bezier(.2,.8,.2,1) both;}
+.bb-entry-biryani {width:98%;right:2%;bottom:1%;z-index:2;animation:bb-entry-biryani-in .85s .08s cubic-bezier(.2,.8,.2,1) both;}
+@keyframes bb-entry-combo-in {from{opacity:0;transform:translate(14px,-7px) scale(.92)}to{opacity:1;transform:none}}
+@keyframes bb-entry-biryani-in {from{opacity:0;transform:translateY(14px) scale(.92)}to{opacity:1;transform:none}}
+.bb-entry-food-stage .bb-entry-vapour {position:absolute;left:13%;top:0;width:55%;height:55%;z-index:3;}
+.bb-entry-natural.bb-access-premium.bb-access-discovery .bb-access-customer {background:#e51d31;box-shadow:0 3px 8px #e51d3120;border:1px solid #e51d31;border-radius:15px;min-height:62px;}
+.bb-entry-natural.bb-access-premium.bb-access-discovery .bb-access-business-row {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;position:relative;min-height:64px;padding:9px 8px;gap:6px;box-shadow:none;background:#fff;border-color:#ebe4dd;}
+.bb-entry-natural .bb-access-business-copy {min-width:0;}
+.bb-entry-natural .bb-access-business-copy strong {font-size:clamp(12px,3.45vw,14px);line-height:1.2;}
+.bb-entry-natural .bb-access-business-copy small {font-size:10px;line-height:1.3;}
+.bb-entry-natural .bb-access-business-arrow {display:none;}
+.bb-entry-natural .bb-welcome-business-icon {width:30px;height:30px;margin:0;}
+.bb-entry-natural.bb-access-premium.bb-access-discovery .bb-bites--login {margin-top:4px;padding-top:4px;}
+.bb-entry-natural .bb-dyk-story.bb-discovery-story {grid-template-columns:clamp(68px,22vw,104px) minmax(0,1fr);align-items:start;gap:10px;padding:10px;background:#fbf4e9;border:1px solid #eee5d9;border-radius:14px;min-height:0;box-shadow:none;}
+.bb-entry-natural .bb-bites.bb-bites--login .bb-discovery-story .bb-bites-photo {width:100%;height:clamp(78px,23vw,112px);min-height:0;align-self:start;border-radius:9px;overflow:hidden;}
+.bb-entry-natural .bb-discovery-copy {background:none;padding:0;gap:4px;align-content:start;min-width:0;}
+.bb-entry-natural .bb-discovery-label {margin:0;font-family:inherit;color:#a52b36;font-size:12px;font-weight:700;line-height:1.3;}
+.bb-entry-natural .bb-bites.bb-bites--login .bb-discovery-story .bb-bites-kicker {display:none;}
+.bb-entry-natural .bb-bites.bb-bites--login .bb-discovery-story .bb-bites-display {font-family:inherit;color:#2c211d;font-size:13px;font-weight:700;line-height:1.3;text-wrap:pretty;margin:0;}
+.bb-entry-natural .bb-bites.bb-bites--login .bb-discovery-story .bb-bites-inline-fact {font-family:inherit;font-size:12px;line-height:1.45;display:block;overflow:visible;white-space:normal;-webkit-line-clamp:unset;max-height:none;margin:0;color:#50463e;}
+.bb-entry-natural .bb-bites.bb-bites--login .bb-bites-nav {margin-top:0;justify-content:flex-end;gap:2px;}
+.bb-entry-natural .bb-bites.bb-bites--login .bb-bites-nav button {width:44px;height:44px;min-height:44px;}
+.bb-entry-natural .bb-bites.bb-bites--login .bb-bites-nav button::before {background:transparent;box-shadow:none;}
+.bb-entry-natural .bb-discovery-count {font-size:10px;color:#73675d;min-width:40px;text-align:center;}
+.bb-entry-stage[data-motion-paused="true"] img,.bb-entry-stage[data-motion-paused="true"] .bb-vapour-wisp {animation:none!important;}
+.bb-entry-stage[data-motion-paused="true"] .bb-vapour-wisp {opacity:0;}
+@media(max-width:350px){.bb-entry-natural .bb-entry-stage {min-height:152px;}.bb-entry-natural .bb-entry-hero-title {font-size:21px;}.bb-entry-natural .bb-entry-hero-description{font-size:11px;}.bb-entry-natural .bb-access-business-row{gap:4px;}}
+@media(min-width:900px){.bb-entry-natural .bb-entry-stage{min-height:234px;}.bb-entry-natural .bb-dyk-story.bb-discovery-story{grid-template-columns:104px minmax(0,1fr);}.bb-entry-natural .bb-access-business-copy strong{font-size:14px;}}
+@media(prefers-reduced-motion:reduce){.bb-entry-stage img,.bb-entry-stage .bb-vapour-wisp {animation:none!important;}.bb-entry-stage .bb-vapour-wisp{opacity:0;}}

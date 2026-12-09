@@ -83,13 +83,14 @@ export default function BroBites({ variant="login", foodMotionPaused=false, onFo
   return <section ref={root} className={"bb-bites bb-bites--"+variant} aria-label={variant === "login" ? "Did you know? Food stories" : "Bro Bites food discovery"}
     onPointerEnter={e=>{if(e.pointerType==="mouse")setHover(true);}} onPointerLeave={()=>setHover(false)}
     onFocusCapture={()=>setFocused(true)} onBlurCapture={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocused(false);}}>
-    {variant === "login" && <header className="bb-did-you-know-heading"><div><h2>Did you know?<span className="bb-dyk-spark" aria-hidden="true">✦</span></h2><p>Surprising food stories from India</p></div><span className="bb-discovery-count" aria-live="polite">{String(index+1).padStart(2,"0")} / {String(order.length).padStart(2,"0")}</span></header>}
+
     <div className="bb-bites-scene" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchCancel={()=>{touch.current=null;setTouching(false);}}>
       <article className="bb-bites-preview" aria-live="off" data-story-id={story.id} data-reading-ms={duration}>
         {variant === "login" ? (
           <div className="bb-dyk-story bb-discovery-story" key={story.id}>
             <StoryPhoto story={story} eager premium onArtworkLoad={setArtworkLoadedFor} />
             <div className="bb-discovery-copy">
+              <h2 className="bb-discovery-label">Did you know?</h2>
               <p className="bb-bites-kicker">{story.category}</p>
               <h3 className="bb-bites-display">{story.title}</h3>
               <p className="bb-bites-inline-fact">{story.fact}</p>
@@ -110,7 +111,7 @@ export default function BroBites({ variant="login", foodMotionPaused=false, onFo
         {variant!=="login" && <><button type="button" aria-label={playing?"Pause food stories":"Play food stories"} onClick={()=>setPlaying(v=>!v)}>{playing?<Pause size={17}/>:<Play size={17}/>}</button>
         <div className="bb-bites-progress" aria-hidden="true"><span key={story.id+":"+rotating} className={rotating?"is-running":""} style={{"--bb-reading-time":duration+"ms"}}/></div></>}
         <button type="button" aria-label="Previous food story" onClick={()=>move(-1)}><ChevronLeft size={20}/></button>
-        {variant==="login" && <span className="bb-dyk-dots" aria-hidden="true">{order.map((item,i)=><span key={item.id} className={i===index?"is-active":""}/>)}</span>}
+        {variant==="login" && <span className="bb-discovery-count" aria-live="polite">{String(index+1).padStart(2,"0")} / {String(order.length).padStart(2,"0")}</span>}
         {variant!=="login" && <span className="bb-bites-count" aria-live="polite">{String(index+1).padStart(2,"0")} / {String(order.length).padStart(2,"0")}</span>}
         <button type="button" aria-label="Next food story" onClick={()=>move(1)}><ChevronRight size={20}/></button>
       </div>
