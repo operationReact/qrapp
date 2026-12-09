@@ -269,3 +269,15 @@
 @media(max-width:359px){
  .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-scene-layout="menu-board"] .campaign-title{font-size:24px;}
 }
+
+/* The bundled combo uses a directly painted, single image instead of the
+   generic hero picture layer (which can be masked by tablet layout rules).
+   Preserve admin responsive picture overrides and all other campaign artwork. */
+.bb-campaign-artboard.bb-campaign-motion[data-motion-scene="combo"] .bb-motion-custom-art > .bb-combo-meal-image{
+ position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+ display:block!important;object-fit:contain!important;object-position:center bottom!important;
+ visibility:visible!important;opacity:1!important;mask-image:none!important;transform:none!important;
+}
+.bb-campaign-artboard.bb-campaign-motion[data-motion-scene="combo"][data-playing="false"] .bb-motion-custom-art{
+ opacity:1!important;transform:none!important;
+}

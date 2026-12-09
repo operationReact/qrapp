@@ -105,7 +105,7 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
      <div className="bb-motion-plinth"/>
      <SceneAccents key={replayKey} scene={scene} playing={playing}/>
      {artwork ? <motion.div key={artworkKey} className="bb-motion-custom-art" data-artwork-source={customReady?"admin":"bundled"} {...(environmentReady?{initial:false,animate:{opacity:1,scale:1,x:0,y:0,rotate:0}}:entrance("food"))}>
-       <picture><source media="(max-width: 639px)" srcSet={artwork.mobile}/><img src={artwork.desktop} alt="" decoding="async" draggable={false} loading={active?"eager":"lazy"} onError={()=>setFailedArtwork(previous=>previous.includes(artworkKey)?previous:[...previous,artworkKey])}/></picture>
+       {scene.key==="combo"&&!customReady?<img className="bb-combo-meal-image" src={artwork.desktop} alt="" decoding="sync" draggable={false} loading="eager" onError={()=>setFailedArtwork(previous=>previous.includes(artworkKey)?previous:[...previous,artworkKey])}/>:<picture><source media="(max-width: 639px)" srcSet={artwork.mobile}/><img src={artwork.desktop} alt="" decoding="async" draggable={false} loading={active?"eager":"lazy"} onError={()=>setFailedArtwork(previous=>previous.includes(artworkKey)?previous:[...previous,artworkKey])}/></picture>}
      </motion.div> : scene.art.map((dish,i)=><motion.div key={dish} className={"bb-motion-food bb-motion-food-"+dish+" bb-motion-food-"+i} {...entrance("food",i)} />)}
      {scene.key==="combo"&&!customReady&&artwork&&<ComboCloche playing={playing}/>}
      {environmentReady&&<div className="bb-party-signboard" aria-hidden="true">

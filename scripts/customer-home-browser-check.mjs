@@ -211,6 +211,27 @@ try {
      });
      assert(geometry.inside&&geometry.opaque&&(n===3?!geometry.transparent:geometry.transparent),"Premium artwork must decode and remain inside stage");
      if(n===3)assert(geometry.withinPanel&&geometry.fit==="contain","Entire banquet composition must be visible, without crop or distortion");
+     // Image.decode and geometry alone do not prove the compositor has painted the
+     // meal. Verify the actual rendered pixels in the active food stage.
+     await premium.evaluate(async img=>{await img.decode();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
+     if(n===2){
+       const box=await hero.locator('[data-campaign-active="true"] .bb-motion-stage').boundingBox();
+       let ratio=0;
+       for(let attempt=0;attempt<5;attempt++){
+         const shot=await page.screenshot({animations:"disabled"});
+         ratio=await page.evaluate(async ({encoded,box})=>{
+           const img=new Image();img.src="data:image/png;base64,"+encoded;await img.decode();
+           const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.floor(box.width));canvas.height=Math.max(1,Math.floor(box.height));
+           const ctx=canvas.getContext("2d");ctx.drawImage(img,box.x,box.y,box.width,box.height,0,0,canvas.width,canvas.height);
+           const px=ctx.getImageData(0,0,canvas.width,canvas.height).data;let count=0;
+           for(let i=0;i<px.length;i+=4)if(px[i]>120&&px[i]>px[i+1]*1.12&&px[i+1]>px[i+2]*1.10)count++;
+           return count/(px.length/4);
+         },{encoded:shot.toString("base64"),box});
+         if(ratio>.012)break;
+         await page.waitForTimeout(160);
+       }
+       assert(ratio>.012,"Combo meal artwork must actually paint on "+width+"px viewport; warm food pixel ratio="+ratio);
+     }
      await page.screenshot({path:out+"/"+width+"-campaign-"+n+".png",animations:"disabled"});
    }
    const second=hero.getByRole("button",{name:"Show campaign 2",exact:true});
