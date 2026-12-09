@@ -46,11 +46,26 @@ export const Route = createFileRoute("/")({
       breadcrumbs: [{ name: "Home", path: "/" }],
       schemas: [buildWebSiteSchema()],
     }),
-  component: MenuPage,
+  component: HomeEntry,
 });
 
 // Keep the former public landing intact for an easy future restoration.
 const SHOW_LOCATION_LANDING_ON_ENTRY = false;
+
+// A stored food court is a preference, not a signed-in session.
+const GUEST_ENTRY_KEY = "bb-explicit-guest-menu";
+function hasGuestMenuSession() {
+  try { return sessionStorage.getItem(GUEST_ENTRY_KEY) === "1"; } catch { return false; }
+}
+function HomeEntry() {
+  const { user, socialIdentity, authInitialized } = useAuth();
+  const { search } = useLocation();
+  if (!authInitialized) return <main role="status">Loading…</main>;
+  if (!user?.token && !socialIdentity && search?.view !== "locations" && !hasGuestMenuSession()) {
+    return <Navigate to="/login" replace />;
+  }
+  return <MenuPage />;
+}
 
 function MenuPage() {
   const isMobile = useIsMobile();
@@ -84,6 +99,9 @@ function MenuPage() {
   }, [availableLocations, activeLocationId]);
 
   const handleLocationSelect = (location) => {
+    if (!user?.token && !socialIdentity && legacyLocationLanding) {
+      try { sessionStorage.setItem(GUEST_ENTRY_KEY, "1"); } catch { /* storage unavailable */ }
+    }
     setActiveLocation(location);
     navigate({ to: "/", search: {}, state: { menuLocationId: location.id } });
   };
