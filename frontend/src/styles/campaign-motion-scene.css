@@ -416,3 +416,25 @@
 @keyframes bb-banquet-steam-rise{0%{opacity:0;transform:translate3d(0,36%,0) scale(.63)}19%{opacity:.34}55%{opacity:.27;transform:translate3d(5%,-20%,0) scale(.95)}84%,100%{opacity:0;transform:translate3d(-7%,-68%,0) scale(1.28)}}
 @keyframes bb-banquet-foil-depth{0%,100%{opacity:0;transform:translate3d(0,-18px,-25px) rotateX(10deg) rotateY(0deg) rotateZ(-18deg)}14%{opacity:.7}48%{opacity:.82;transform:translate3d(var(--drift),10px,20px) rotateX(105deg) rotateY(180deg) rotateZ(28deg)}78%{opacity:0;transform:translate3d(0,35px,-10px) rotateX(215deg) rotateY(360deg) rotateZ(-26deg)}}
 @media(prefers-reduced-motion:reduce){.bb-party-depth{opacity:0!important}.bb-party-depth *{animation:none!important}}
+
+/* Premium preorder: preserve the split composition and transparent food asset. */
+.bb-campaign-motion[data-motion-scene="preorder"] .bb-motion-background{background:radial-gradient(ellipse at 22% 66%,#a8c8d633,transparent 42%),linear-gradient(145deg,#102940,#254e65 62%,#122c44)}
+.bb-campaign-motion[data-motion-scene="preorder"] .bb-preorder-clock{mask-image:none;opacity:.42;background:repeating-conic-gradient(from -90deg,#f5dca747 0deg 1deg,transparent 1deg 30deg)}
+.bb-campaign-motion[data-motion-scene="preorder"] .bb-preorder-clock i{width:2px;background:#ffe5a8}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-scene-layout="breakfast-clock"] .campaign-title{font-family:Georgia,"Times New Roman",serif;font-weight:700;letter-spacing:-.035em;color:#fff5dc}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-scene-layout="breakfast-clock"] .campaign-cta{border-radius:999px;background:linear-gradient(150deg,#fff0bf,#eac17a);box-shadow:0 3px 9px #0b22384d}
+.bb-preorder-depth{position:absolute;inset:0;overflow:hidden;pointer-events:none;perspective:320px;z-index:4}
+.bb-preorder-orbit{position:absolute;inset:auto 7% 4%;height:14%;border:1px solid #f5d28b5c;border-radius:50%;transform:rotateX(45deg);opacity:0}
+.bb-preorder-reflection{position:absolute;bottom:3%;left:8%;right:8%;height:13%;background:radial-gradient(ellipse,#e6bf7966,transparent 65%);opacity:0}
+.bb-preorder-vapour{position:absolute;left:39%;top:6%;width:22%;height:38%;overflow:hidden;mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
+.bb-preorder-vapour svg{position:absolute;bottom:0;left:25%;width:50%;height:85%;filter:blur(.85px);opacity:0}
+.bb-preorder-depth[data-preorder-playing="true"] .bb-preorder-orbit{animation:bb-preorder-orbit 4.4s ease-in-out infinite}
+.bb-preorder-depth[data-preorder-playing="true"] .bb-preorder-reflection{animation:bb-preorder-glow 4.4s ease-in-out infinite}
+.bb-preorder-depth[data-preorder-playing="true"] .bb-preorder-vapour svg{animation:bb-preorder-vapour 4s linear infinite;animation-delay:var(--delay)}
+@keyframes bb-preorder-orbit{0%,100%{opacity:.1;transform:rotateX(45deg) scale(.88)}50%{opacity:.6;transform:rotateX(45deg) scale(1.03)}}
+@keyframes bb-preorder-glow{0%,100%{opacity:.18}50%{opacity:.65}}
+@keyframes bb-preorder-vapour{0%{opacity:0;transform:translate3d(0,35%,0) scale(.65)}22%{opacity:.38}55%{opacity:.25;transform:translate3d(6%,-20%,0) scale(.92)}90%,100%{opacity:0;transform:translate3d(-7%,-70%,0) scale(1.25)}}
+/* Editorial display type for Combo Deals; no changes to the cloche or party. */
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-scene-layout="menu-board"] .campaign-title{font-family:Georgia,"Times New Roman",serif;font-weight:700;letter-spacing:-.035em;text-shadow:0 2px 7px #041d1640}
+.bb-campaign-motion[data-motion-scene="combo"] .bb-combo-word:last-child{font-style:italic;color:#f4d28a}
+@media(prefers-reduced-motion:reduce){.bb-preorder-depth *{animation:none!important}}
