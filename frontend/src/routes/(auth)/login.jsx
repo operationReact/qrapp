@@ -226,9 +226,9 @@ export const Route = createFileRoute("/(auth)/login")({
               </button>
             </header>
             <div className="auth-login-heading">
-              {selectedPortal === "customer" ? <div className="bb-premium-food bb-food-orbit" data-motion-paused={foodMotionPaused} aria-hidden="true">
-                <div className="bb-orbit-shadow" />
-                {["dosa", "burger", "paneer"].map((dish,index)=><div key={dish} className={"bb-orbit-dish bb-orbit-"+dish} style={{"--orbit-delay":`-${index===0?0:(3-index)*5}s`}} data-dish={dish} />)}
+              {selectedPortal === "customer" ? <div className="bb-premium-food bb-signin-food-scene" data-motion-paused={foodMotionPaused} aria-hidden="true">
+                <div className="bb-signin-food-halo" />
+                <img className="bb-signin-food-art" src="/premium-artwork/entry-food-composition.webp" alt="" width="660" height="502" decoding="async" fetchPriority="high" draggable={false} />
               </div> : <span className="bb-role-symbol" aria-hidden="true">
                 {selectedPortal === "partner" ? <Building2 size={28} strokeWidth={1.8} /> : selectedPortal === "vendor" ? <Truck size={28} strokeWidth={1.8} /> : <UtensilsCrossed size={28} strokeWidth={1.8} />}
               </span>}

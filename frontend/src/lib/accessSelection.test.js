@@ -100,14 +100,16 @@ test("account chooser retains one-way vapour and invisible loop resets",()=>{
  assert.doesNotMatch(route,/className="bb-(?:immersive|live)-pause"/);
 });
 
-test("customer sign-in uses exact approved dish sprite with three synchronized orbit positions",()=>{
- const bytes=readFileSync(new URL("../../public/premium-artwork/login-food-orbit.webp",import.meta.url));
- assert.equal(createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex"),"1af5754001cd717ca0bf2c84ac287f22c42bce8b");
- assert.match(route,/\["dosa", "burger", "paneer"\]/);
- assert.match(route,/bb-food-orbit/);
- assert.match(css,/@keyframes bb-dish-orbit/);
- assert.match(css,/prefers-reduced-motion:reduce[\s\S]*?\.bb-orbit-dish \{animation:none!important/);
- assert.doesNotMatch(route,/bb-live-garnish|bb-signin-motion/);
+test("customer sign-in uses a high-resolution cohesive composition and finite animation",()=>{
+ const signin=route.slice(route.indexOf('className={`auth-login-page bb-role-login'));
+ assert.match(signin,/bb-signin-food-scene/);
+ assert.match(signin,/src="\/premium-artwork\/entry-food-composition.webp"/);
+ assert.match(signin,/width="660" height="502"/);
+ assert.doesNotMatch(signin,/bb-food-orbit|bb-orbit-dish|bb-live-garnish|bb-live-steam/);
+ assert.match(css,/animation:bb-signin-platter-in \.68s/);
+ assert.doesNotMatch(css,/animation:bb-dish-orbit|@keyframes bb-dish-orbit/);
+ assert.match(css,/\.bb-premium-customer:has\(\.auth-login-form:focus-within\) \.bb-signin-food-scene > \*/);
+ assert.match(css,/prefers-reduced-motion:reduce[\s\S]*?\.bb-signin-food-scene > \* \{animation:none!important/);
 });
 
 test("cohesive transparent hero artwork preserves reviewed bytes and layer ordering",()=>{

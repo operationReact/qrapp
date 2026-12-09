@@ -148,50 +148,46 @@ try {
         await page.getByRole("button",{name:role==="Customer"?/^Order Food/:new RegExp("^" + role + " Login")}).click();
         await page.getByRole("heading",{name:title,exact:true}).waitFor();
         if (role === "Customer") {
-          const orbit=page.locator(".bb-food-orbit");
-          await orbit.waitFor();
-          const dishes=orbit.locator(".bb-orbit-dish");
-          assert.equal(await dishes.count(),3,"Three independent dishes");
-          assert.equal(await page.locator(".bb-live-garnish, .bb-live-steam, .bb-signin-motion").count(),0,"No floating garnish or visible login motion settings");
-          const asset=await orbit.evaluate(async el=>{
-            const image=new Image();
-            image.src=getComputedStyle(el.querySelector(".bb-orbit-dish")).backgroundImage.slice(5,-2);
-            await image.decode();
-            return [image.naturalWidth,image.naturalHeight];
-          });
-          assert.deepEqual(asset,[144,300],"Approved transparent artwork decodes");
+          const scene=page.locator(".bb-signin-food-scene");
+          const art=scene.locator(".bb-signin-food-art");
+          await art.waitFor();
+          const asset=await art.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]});
+          assert.deepEqual(asset,[660,502],"High-resolution original composition decodes");
+          assert.equal(await page.locator(".bb-food-orbit,.bb-orbit-dish,.bb-live-garnish,.bb-live-steam").count(),0,"No low-resolution orbit or artificial steam");
           const heroBounds=await page.evaluate(()=>{
-            const food=document.querySelector(".bb-food-orbit").getBoundingClientRect();
+            const food=document.querySelector(".bb-signin-food-scene").getBoundingClientRect();
+            const img=document.querySelector(".bb-signin-food-art").getBoundingClientRect();
             const title=document.querySelector(".auth-login-heading h1").getBoundingClientRect();
             const hero=document.querySelector(".auth-login-heading").getBoundingClientRect();
             const copy=document.querySelector(".auth-login-heading h1 + p").getBoundingClientRect();
             const range=document.createRange();range.selectNodeContents(document.querySelector(".auth-login-heading h1"));
-            return {food:food.left,title:title.right,copy:copy.right,textRight:Math.max(...[...range.getClientRects()].map(r=>r.right)),foodWidth:food.width,heroWidth:hero.width,heroHeight:hero.height};
+            return {food:food.left,title:title.right,copy:copy.right,textRight:Math.max(...[...range.getClientRects()].map(r=>r.right)),foodWidth:food.width,heroWidth:hero.width,heroHeight:hero.height,imageFits:img.left>=food.left-1&&img.right<=food.right+1&&img.top>=food.top-1&&img.bottom<=food.bottom+1};
           });
-          assert(Math.max(heroBounds.title,heroBounds.copy,heroBounds.textRight)<=heroBounds.food+1,"Copy and orbit do not overlap");
-          assert(heroBounds.heroHeight<=210,"Hero remains compact");
+          assert(Math.max(heroBounds.title,heroBounds.copy,heroBounds.textRight)<=heroBounds.food+1,"Copy and food do not overlap");
+          assert(heroBounds.heroHeight<=210&&heroBounds.imageFits,"Compact hero and contained artwork");
           assert(heroBounds.foodWidth>=Math.min(heroBounds.heroWidth*.46,210)-1,"Food retains visual prominence");
-          assert.equal(await dishes.first().evaluate(el=>getComputedStyle(el).animationName),"none","Reduced motion stops orbit");
+          assert.equal(await art.evaluate(el=>getComputedStyle(el).animationName),"none","Reduced motion stops entrance");
           assert.equal(await page.locator(".bb-role-symbol").count(),0);
           if(width===412){
             await page.emulateMedia({reducedMotion:"no-preference"});
-            const stages=await dishes.evaluateAll(async items=>{
-              const animations=items.map(el=>el.getAnimations()[0]);
-              for(const animation of animations)animation.pause();
-              await Promise.all(animations.map(a=>a.ready));
-              const samples=[];
-              for(const time of [16000,21000,26000,31000]){
-                animations.forEach(a=>a.currentTime=time);
-                const scales=items.map(el=>new DOMMatrix(getComputedStyle(el).transform).a);
-                samples.push({front:scales.indexOf(Math.max(...scales)),scales});
-              }
-              animations.forEach(a=>a.play());
-              return samples;
+            const timing=await art.evaluate(async el=>{
+              const animation=el.getAnimations().find(a=>a.animationName==="bb-signin-platter-in");
+              if(!animation)throw Error("Entrance missing");
+              animation.pause();await animation.ready;
+              const t=animation.effect.getTiming();
+              animation.currentTime=0;
+              const first=Number(getComputedStyle(el).opacity);
+              animation.currentTime=Number(t.duration)+100;
+              const final=Number(getComputedStyle(el).opacity);
+              const finalTransform=getComputedStyle(el).transform;
+              animation.currentTime=3000;
+              const stable=getComputedStyle(el).transform===finalTransform;
+              animation.play();
+              return {duration:t.duration,iterations:t.iterations,first,final,stable};
             });
-            assert.deepEqual(stages.map(s=>s.front),[0,1,2,0],"Dishes take turns at the front and loop");
-            for(const s of stages)assert(s.scales.filter(x=>x>=.95).length===1&&s.scales.filter(x=>x<=.6).length===2,"One large dish, two smaller dishes");
+            assert(timing.duration<=800&&timing.iterations===1&&timing.first<.01&&timing.final>.99&&timing.stable,"Finite, settled entrance: "+JSON.stringify(timing));
             await page.getByPlaceholder("10-digit mobile number").focus();
-            assert.equal(await dishes.first().evaluate(el=>getComputedStyle(el).animationPlayState),"paused","Animation pauses while entering credentials");
+            assert.equal(await art.evaluate(el=>getComputedStyle(el).animationName),"none","Input focus removes decorative motion");
             await page.emulateMedia({reducedMotion:"reduce"});
           }
         } else {
