@@ -31,6 +31,16 @@ public interface ComboRepository extends JpaRepository<Combo, Long>, JpaSpecific
     @Query("SELECT c FROM Combo c WHERE c.deletedAt IS NULL ORDER BY c.displayPriority DESC, c.id ASC")
     Page<Combo> findAllActive(Pageable pageable);
 
+    @Query("""
+      SELECT DISTINCT c FROM Combo c JOIN c.items ci JOIN ci.menuItem mi
+      WHERE c.deletedAt IS NULL AND mi.location.id = :locationId
+      AND NOT EXISTS (SELECT other FROM ComboItem other WHERE other.combo = c AND other.menuItem.location.id <> :locationId)
+      AND (c.sellableMenuItem IS NULL OR c.sellableMenuItem.location.id = :locationId)
+      ORDER BY c.displayPriority DESC, c.id ASC
+      """)
+    List<Combo> findAllManagedByLocation(@Param("locationId") Long locationId);
+    Optional<Combo> findBySellableMenuItemIdAndDeletedAtIsNull(Long menuItemId);
+
     /** Non-deleted, ACTIVE-status combos for public display, ordered by priority. */
     @Query("SELECT c FROM Combo c WHERE c.deletedAt IS NULL AND c.isActive = true AND c.status = com.broandbro.qrapp.enums.ComboStatus.ACTIVE ORDER BY c.displayPriority DESC, c.id ASC")
     List<Combo> findAllPublic();

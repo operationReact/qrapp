@@ -28,7 +28,7 @@ public class ComboAvailabilityService {
 
         // Check if any combo item is hidden / unavailable
         boolean anyItemUnavailable = combo.getItems().stream()
-                .anyMatch(item -> Boolean.TRUE.equals(item.getMenuItem().getIsHidden()));
+                .anyMatch(item -> !isSellable(item.getMenuItem()));
         if (anyItemUnavailable) {
             return ComboAvailabilityStatus.ITEMS_UNAVAILABLE;
         }
@@ -48,6 +48,10 @@ public class ComboAvailabilityService {
                 .anyMatch(s -> !time.isBefore(s.getStartTime()) && !time.isAfter(s.getEndTime()));
 
         return withinSchedule ? ComboAvailabilityStatus.AVAILABLE : ComboAvailabilityStatus.SCHEDULE_INACTIVE;
+    }
+
+    public static boolean isSellable(com.broandbro.qrapp.entity.MenuItem item) {
+        return item != null && !Boolean.TRUE.equals(item.getIsHidden()) && !Boolean.TRUE.equals(item.getIsDeleted()) && Boolean.TRUE.equals(item.getAvailable());
     }
 
     /** Convenience — uses current time. */

@@ -21,6 +21,7 @@ import CampaignPresentation from "./CampaignPresentationView";
 import { selectLaunchCampaigns } from "./campaignScenes";
 import CustomerPreOrderDialog from "@/components/CustomerPreOrderDialog";
 import { preOrderItemsOptions } from "@/query/options/orders";
+import {publicCombosOptions} from "@/query/options/combos";
 import CombosDrawer from "@/components/CombosDrawer";
 import BuildYourOwnComboDrawer from "@/components/BuildYourOwnComboDrawer";
 import NewPartyOrder from "@/components/shared/NewPartyOrder";
@@ -157,7 +158,12 @@ export default function ImmersiveHomeHero({
   });
   const walletBalance = walletData?.balance ?? null;
   const { data: preOrderItems } = useQuery({...preOrderItemsOptions(locationId),enabled:!!locationId});
-  const heroCampaigns = useMemo(()=>selectLaunchCampaigns(data?.hero,Array.isArray(preOrderItems)&&preOrderItems.length>0),[data?.hero,preOrderItems]);
+  const {data:fixedCombos}=useQuery(publicCombosOptions(locationId));
+  const heroCampaigns=useMemo(()=>{
+    const prices=(Array.isArray(fixedCombos)?fixedCombos:[]).filter(c=>c.availabilityStatus==="AVAILABLE"&&Number(c.sellableMenuItemId)>0&&Number(c.comboPrice)>0).map(c=>Number(c.comboPrice));
+    const min=prices.length?Math.min(...prices):null;
+    return selectLaunchCampaigns(data?.hero,Array.isArray(preOrderItems)&&preOrderItems.length>0).map(c=>c.targetType==="COMBO"&&min!=null?{...c,subtitle:"Complete meals from "+min.toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2})}:c);
+  },[data?.hero,preOrderItems,fixedCombos]);
   const slides = heroCampaigns.length > 0 ? heroCampaigns : [{ id: "fallback", title: "Good food. Great breaks.", subtitle: "Explore your food court menu.", badge: "BRO & BRO", animationPreset: "NONE" }];
 
   const plugin = useMemo(

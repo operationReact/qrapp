@@ -1,228 +1,34 @@
-import { useQuery } from "@tanstack/react-query";
-import { publicCombosOptions } from "@/query/options/combos";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerDescription,
-} from "@/components/ui/drawer";
-import { cn } from "@/lib/utils";
-import {
-  TagIcon,
-  ClockIcon,
-  StarIcon,
-  ProhibitIcon,
-} from "@phosphor-icons/react";
-import { baseURL } from "@/services";
-import { useCart } from "@/context/CartContext";
-import { useLocation } from "@/context/LocationContext";
+import {useState} from "react";
+import {useQuery} from "@tanstack/react-query";
+import {publicCombosOptions} from "@/query/options/combos";
+import {Drawer,DrawerContent,DrawerHeader,DrawerTitle,DrawerDescription,DrawerClose} from "@/components/ui/drawer";
+import {BowlFoodIcon,XIcon,CaretDownIcon} from "@phosphor-icons/react";
+import {baseURL} from "@/services";
+import {useCart} from "@/context/CartContext";
+import {useLocation} from "@/context/LocationContext";
 import QuantitySelector from "@/components/QuantitySelector";
-import { Badge } from "./ui/badge";
-
-// ── Combo → cart item shape ────────────────────────────────────────────────
-// Combos are not menu items, so we give them a prefixed id to avoid
-// collisions and mark them with isCombo=true for downstream awareness.
-// `locationId` comes straight from the backend (combo.locationId, derived
-// from the combo's menu items) — never assumed on the frontend.
-function toCartItem(combo) {
-  return {
-    id: `combo_${combo.id}`,
-    name: combo.comboName,
-    price: Number(combo.comboPrice),
-    imageUrl: combo.thumbnailUrl ?? null,
-    isCombo: true,
-    description: combo.itemNames?.join(", ") ?? "",
-    locationId: combo.locationId ?? null,
-  };
+import {Button} from "@/components/ui/button";
+const money=n=>Number(n).toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2});
+const ready=c=>Number.isSafeInteger(Number(c.sellableMenuItemId))&&Number(c.sellableMenuItemId)>0&&c.availabilityStatus==="AVAILABLE"&&Number(c.comboPrice)>0;
+function imageSrc(url){return url?(url.startsWith("http")?url:baseURL+url):null;}
+function ComboCard({combo}){
+ const {cart,addItem,decreaseItem}=useCart();const [expanded,setExpanded]=useState(false),[failed,setFailed]=useState(false);
+ const id=Number(combo.sellableMenuItemId),item={id,name:combo.comboName,price:Number(combo.comboPrice),imageUrl:combo.thumbnailUrl??null,locationId:combo.locationId,description:combo.itemNames?.join(", ")??"",isVeg:combo.comboType==="VEG"};
+ const qty=ready(combo)?cart.filter(i=>Number(i.id)===id&&!i.addonOptions?.length).reduce((s,i)=>s+i.quantity,0):0;
+ const original=Number(combo.originalPrice),price=Number(combo.comboPrice),saving=original>price?original-price:0,img=imageSrc(combo.thumbnailUrl);
+ return <article className="overflow-hidden rounded-2xl border border-black/10 bg-white flex flex-col min-w-0" data-testid="curated-combo-card">
+ <div className="relative aspect-[16/10] bg-[#f4f2ec]">{img&&!failed?<img src={img} alt="" onError={()=>setFailed(true)} className="h-full w-full object-cover" loading="lazy"/>:<div className="grid place-items-center h-full text-[#8c8b79]"><BowlFoodIcon size={38} weight="thin"/></div>}{combo.comboType==="VEG"&&<span aria-label="Vegetarian" className="absolute left-2 top-2 rounded border border-green-700 bg-white p-1"><span className="block size-2 rounded-full bg-green-700"/></span>}{saving>0&&ready(combo)&&<span className="absolute bottom-2 left-2 rounded-md bg-[#14563e] px-2 py-1 text-[10px] font-semibold text-white">Save {money(saving)}</span>}</div>
+ <div className="flex flex-1 flex-col gap-2 p-3"><h3 className="text-sm font-bold leading-snug break-words">{combo.comboName}</h3><p className="text-xs leading-snug text-zinc-600 break-words">{combo.itemNames?.join(" · ")}</p>{combo.description&&<p className="text-xs text-zinc-500">{combo.description}</p>}
+ {combo.items?.length>0&&<><button type="button" className="flex items-center gap-1 self-start text-xs font-medium text-[#14563e]" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>What's included <CaretDownIcon size={12}/></button>{expanded&&<ul className="space-y-1 text-xs text-zinc-600">{combo.items.map(i=><li key={i.menuItemId}>{i.quantity} × {i.name}</li>)}</ul>}</>}
+ <div className="mt-auto flex flex-wrap justify-between items-center gap-2 pt-1"><div><strong className="text-base tabular-nums">{money(price)}</strong>{saving>0&&ready(combo)&&<span className="ml-1 text-xs text-zinc-500 line-through">{money(original)}</span>}</div>{ready(combo)?<QuantitySelector compact qty={qty} onAdd={()=>addItem(item)} onRemove={()=>decreaseItem({...item,lineKey:String(id)})}/>:<span className="text-xs text-zinc-500">Unavailable</span>}</div></div></article>;
 }
-
-// ── Single combo card ──────────────────────────────────────────────────────
-function ComboCard({ combo }) {
-  const { cart, addItem, decreaseItem } = useCart();
-  const isAvailable = combo.availabilityStatus === "AVAILABLE";
-
-  const cartItem = toCartItem(combo);
-  const existing = cart.find((i) => i.id === cartItem.id);
-  const qty = existing ? existing.quantity : 0;
-
-  const imageSrc = combo.thumbnailUrl
-    ? combo.thumbnailUrl.startsWith("http")
-      ? combo.thumbnailUrl
-      : `${baseURL}${combo.thumbnailUrl}`
-    : null;
-
-  const savings = Number(combo.savingsPercentage ?? 0);
-
-  return (
-    <div
-      className={cn(
-        "flex gap-3 rounded-lg border border-border bg-white p-2",
-        !isAvailable && "opacity-60",
-      )}
-    >
-      {/* ── Thumbnail ─────────────────────────────── */}
-      <div className="relative size-20 shrink-0 overflow-hidden rounded-lg bg-muted">
-        {imageSrc ? (
-          <img
-            src={imageSrc}
-            alt={combo.comboName}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/20 to-primary/40">
-            <img
-              src="/brand/white.png"
-              alt=""
-              className="size-1/2 object-contain opacity-20"
-            />
-          </div>
-        )}
-      </div>
-
-      {/* ── Content ───────────────────────────────── */}
-      <div className="flex min-w-0 flex-1 flex-col justify-between gap-1.5">
-        {/* Row 1: name + savings badge */}
-        <div className="flex items-start justify-between gap-1">
-          <div className="flex flex-wrap items-center gap-1">
-            <h3 className="flex-1 shrink-0 text-sm font-semibold leading-snug">
-              {combo.comboName}
-            </h3>
-            {/* Featured badge — overlaid on image */}
-            {combo.isFeatured && (
-              <Badge className="bg-amber-100 text-amber-700">
-                <StarIcon weight="fill" className="size-2.5" />
-                Featured
-              </Badge>
-            )}
-          </div>
-          {savings > 0 && (
-            <Badge className="ml-1 bg-green-50 text-green-700 border-green-100">
-              <TagIcon weight="bold" className="size-2.5" />
-              {savings.toFixed(0)}% off
-            </Badge>
-          )}
-        </div>
-
-        {/* Row 2: item names */}
-        {combo.itemNames?.length > 0 && (
-          <p className="line-clamp-1 text-xs leading-tight text-zinc-500">
-            {combo.itemNames.join(" · ")}
-          </p>
-        )}
-
-        {/* Row 3: price + action */}
-        <div className="flex items-center justify-between gap-2">
-          {/* Pricing */}
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-sm font-semibold leading-none">
-              ₹{Number(combo.comboPrice).toFixed(0)}
-            </span>
-            {combo.originalPrice &&
-              Number(combo.originalPrice) > Number(combo.comboPrice) && (
-                <span className="text-xs text-zinc-500 line-through">
-                  ₹{Number(combo.originalPrice).toFixed(0)}
-                </span>
-              )}
-          </div>
-
-          {/* Action — QuantitySelector or unavailable badge */}
-          {isAvailable ? (
-            <QuantitySelector
-              qty={qty}
-              onAdd={() => addItem(cartItem)}
-              onRemove={() => decreaseItem(cartItem)}
-            />
-          ) : (
-            <Badge className="border-dashed border-gray-300 bg-gray-50 text-gray-500">
-              {combo.availabilityStatus === "SCHEDULE_INACTIVE" ? (
-                <>
-                  <ClockIcon weight="duotone" className="size-3" />
-                  Available later
-                </>
-              ) : combo.availabilityStatus === "PREORDER_CLOSED" ? (
-                <>
-                  <ClockIcon weight="duotone" className="size-3" />
-                  Pre-order closed
-                </>
-              ) : (
-                <>
-                  <ProhibitIcon weight="duotone" className="size-3" />
-                  Unavailable
-                </>
-              )}
-            </Badge>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ── Drawer ─────────────────────────────────────────────────────────────────
-export default function CombosDrawer({ open, onOpenChange }) {
-  const { activeLocationId } = useLocation();
-  const {
-    data: combos = [],
-    isLoading,
-    isError,
-  } = useQuery({
-    ...publicCombosOptions(activeLocationId),
-    enabled: open,
-  });
-
-  return (
-    <Drawer open={open} onOpenChange={onOpenChange}>
-      <DrawerContent className="max-h-[90dvh] md:max-w-lg md:mx-auto">
-        <DrawerHeader className="pb-1">
-          <DrawerTitle className="text-[17px] font-bold">
-            🏷️ Combo Deals
-          </DrawerTitle>
-          <DrawerDescription className="text-[13px]">
-            Bundle and save — exclusive combo pricing on your favourites.
-          </DrawerDescription>
-        </DrawerHeader>
-
-        <div
-          className="no-scrollbar flex-1 overflow-y-auto px-4 pb-8 pt-1"
-          style={{ WebkitOverflowScrolling: "touch" }}
-        >
-          {/* Skeletons */}
-          {isLoading && (
-            <div className="flex flex-col gap-3">
-              {[1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="h-[106px] animate-pulse rounded-2xl bg-gray-100"
-                />
-              ))}
-            </div>
-          )}
-
-          {/* Error */}
-          {isError && (
-            <p className="pt-8 text-center text-sm text-gray-500">
-              Could not load combos right now. Please try again.
-            </p>
-          )}
-
-          {/* Empty */}
-          {!isLoading && !isError && combos.length === 0 && (
-            <p className="pt-12 text-center text-sm text-gray-500">
-              No combo deals available right now. Check back soon!
-            </p>
-          )}
-
-          {/* Cards */}
-          {!isLoading && !isError && combos.length > 0 && (
-            <div className="flex flex-col gap-3">
-              {combos.map((combo) => (
-                <ComboCard key={combo.id} combo={combo} />
-              ))}
-            </div>
-          )}
-        </div>
-      </DrawerContent>
-    </Drawer>
-  );
+export default function CombosDrawer({open,onOpenChange}){
+ const {activeLocationId}=useLocation(),[filter,setFilter]=useState("all");
+ const q=useQuery({...publicCombosOptions(activeLocationId),enabled:open&&!!activeLocationId});
+ const combos=Array.isArray(q.data)?q.data:[],available=combos.filter(ready),min=available.length?Math.min(...available.map(c=>Number(c.comboPrice))):null,filtered=combos.filter(c=>filter==="all"||c.comboType==="VEG");
+ return <Drawer open={open} onOpenChange={v=>{if(!v)setFilter("all");onOpenChange(v);}}><DrawerContent className="max-h-[90dvh] md:max-w-2xl md:mx-auto" style={{backgroundColor:"#fcfbf8",color:"#18181b",backdropFilter:"none"}}>
+ <DrawerHeader className="relative px-4 pb-3 text-left"><DrawerTitle className="text-xl font-bold">Combo Deals</DrawerTitle><DrawerDescription>Complete meals, priced together.{min!=null?" From "+money(min):""}</DrawerDescription><DrawerClose asChild><Button variant="ghost" size="icon" className="absolute right-3 top-3" aria-label="Close combo deals"><XIcon/></Button></DrawerClose></DrawerHeader>
+ <div className="px-4 pb-3 flex gap-2" role="group" aria-label="Filter combo deals">{[["all","All combos"],["veg","Veg only"]].map(([id,label])=><button key={id} type="button" aria-pressed={filter===id} className={"rounded-full border px-3 py-2 text-xs font-semibold "+(filter===id?"bg-[#14563e] text-white border-[#14563e]":"bg-white text-zinc-700")} onClick={()=>setFilter(id)}>{label}</button>)}</div>
+ <div className="no-scrollbar flex-1 min-h-0 overflow-y-auto px-4 pb-8">{!activeLocationId?<p className="py-6 text-center text-sm">Select a location.</p>:q.isLoading?<div className="grid grid-cols-2 gap-3">{[1,2,3,4].map(i=><div key={i} className="h-48 rounded-2xl bg-zinc-100 animate-pulse"/>)}</div>:q.isError?<div className="py-8 text-center"><p className="text-sm">Could not load combos.</p><Button variant="outline" className="mt-3" onClick={()=>q.refetch()}>Try again</Button></div>:filtered.length===0?<div className="py-10 text-center"><BowlFoodIcon className="mx-auto mb-3 text-zinc-400" size={36}/><p className="text-sm font-semibold">No combo deals available</p><p className="text-xs text-zinc-500">Check again later for new meals.</p></div>:<div className="grid grid-cols-2 gap-3">{filtered.map(c=><ComboCard key={c.id} combo={c}/>)}</div>}</div>
+ </DrawerContent></Drawer>;
 }

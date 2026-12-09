@@ -14,6 +14,11 @@ public record ComboCardResponse(
         String thumbnailUrl,
         com.broandbro.qrapp.enums.TimeSlot timeSlot,
         java.util.List<String> itemNames,  // compact: just display names
-        Long locationId  // combo's owning location, derived from its menu items
-) {}
+        Long locationId,
+        Long sellableMenuItemId,
+        String description,
+        java.util.List<Item> items
+) {
+    public record Item(Long menuItemId, String name, int quantity, String imageUrl) {}
+}
 

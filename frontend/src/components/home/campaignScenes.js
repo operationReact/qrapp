@@ -2,7 +2,7 @@
 // New scene definitions can be registered without changing the renderer.
 export const SCENES = Object.freeze({
  PREORDER: Object.freeze({key:"preorder",layout:"breakfast-clock",theme:"sunrise",title:"Pre-Order",subtitle:"Plan your next meal ahead.",ctaLabel:"Pre-order now",art:["dosa","paneer"],color:[1,.81,.39,1]}),
- COMBO: Object.freeze({key:"combo",layout:"menu-board",theme:"emerald",title:"Combo Deals",subtitle:"Discover our curated meal combinations.",ctaLabel:"Explore combos",art:["burger","dosa"],color:[.83,1,.52,1]}),
+ COMBO: Object.freeze({key:"combo",layout:"menu-board",theme:"emerald",title:"Combo Deals",subtitle:"Complete meals. Great value.",ctaLabel:"Explore combos",art:["burger","dosa"],color:[.83,1,.52,1]}),
  PARTY: Object.freeze({key:"party",layout:"celebration-table",theme:"plum",title:"Party Orders",subtitle:"Make your next celebration delicious.",ctaLabel:"Start party order",art:["paneer","dosa","burger"],color:[1,.79,.52,1]}),
 });
 export function resolveCampaignScene(campaign) {
@@ -85,7 +85,7 @@ export function getSceneMotion(sceneKey,layer,index,playing){
 }
 
 // Local, original artwork: no remote image requests or admin setup required.
-const BUNDLED_ARTWORK = Object.freeze({"preorder":"/premium-artwork/preorder-hero.webp","combo":"/premium-artwork/combo-hero.webp","party":"/premium-artwork/party-hero.webp"});
+const BUNDLED_ARTWORK = Object.freeze({"preorder":"/premium-artwork/preorder-hero.webp","combo":"/premium-artwork/combo-meal-premium.webp","party":"/premium-artwork/party-hero.webp"});
 export function getBundledArtwork(sceneKey) {
  const url=Object.hasOwn(BUNDLED_ARTWORK,sceneKey)?BUNDLED_ARTWORK[sceneKey]:null;
  return url?{desktop:url,mobile:url}:null;

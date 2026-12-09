@@ -41,3 +41,7 @@ export const triggerComboAnalysis = () =>
 /** Fetch pairs frequently bought together that have no combo yet. */
 export const listMissedOpportunities = (locationId) =>
   apiClient.get("/api/admin/growth/combo-opportunities/missed", { params: { locationId } }).then((r) => r.data);
+
+export const listCuratedCombos=locationId=>apiClient.get("/api/admin/curated-combos",{params:{locationId}}).then(r=>r.data);
+export const saveCuratedCombo=(locationId,id,data)=>(id==null?apiClient.post("/api/admin/curated-combos",data,{params:{locationId}}):apiClient.put("/api/admin/curated-combos/"+id,data,{params:{locationId}})).then(r=>r.data);
+export const deleteCuratedCombo=(locationId,id,version)=>apiClient.delete("/api/admin/curated-combos/"+id,{params:{locationId,version}});

@@ -23,7 +23,7 @@ jobs:
         with:
           gradle-version: "8.7"
       - name: Compile backend and run authentication and MRP catalog tests
-        run: gradle :backend:test --tests '*WhatsAppOtpServiceTest' --tests '*GoogleCustomerAuthServiceTest' --tests '*AppleCustomerAuthServiceTest' --tests '*ProductCatalogServiceTest' --tests '*RecommendationEngineServiceTest' --tests '*RecommendationRuleServiceTest' :backend:bootJar --no-daemon
+        run: gradle :backend:test --tests '*WhatsAppOtpServiceTest' --tests '*GoogleCustomerAuthServiceTest' --tests '*AppleCustomerAuthServiceTest' --tests '*ProductCatalogServiceTest' --tests '*RecommendationEngineServiceTest' --tests '*RecommendationRuleServiceTest' --tests '*ComboAvailabilityServiceTest' --tests '*CuratedComboAdminServiceTest' :backend:bootJar --no-daemon
       - name: Validate deployment agent
         run: python3 -m py_compile scripts/deploy-backend-from-ssm.py
       - uses: actions/upload-artifact@v4

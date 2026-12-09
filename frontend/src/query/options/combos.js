@@ -15,7 +15,9 @@ export const publicCombosOptions = (activeLocationId) => {
   return queryOptions({
     queryKey: ["combos", "public", locationId ?? null],
     queryFn: () => getPublicCombos(locationId ?? undefined),
-    staleTime: 1000 * 60 * 5,
+    enabled: Boolean(locationId),
+    staleTime: 15000,
+    refetchOnWindowFocus: true,
   });
 };
 

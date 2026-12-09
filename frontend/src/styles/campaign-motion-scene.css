@@ -240,3 +240,44 @@
 @media(min-width:439px) and (max-width:1023px){
  .bb-campaign-motion[data-party-artwork="environment"] .bb-motion-background::before{top:var(--bb-hero-controls-height,100px);}
 }
+
+/* Combo reveal: dark studio lighting, no promotional labels, no logo or crown.
+   The cloche lifts independently and disappears, leaving the actual food visible. */
+.bb-campaign-motion[data-scene-layout="menu-board"] .bb-motion-background{
+ background:radial-gradient(ellipse at 76% 67%,#27664d 0%,transparent 53%),linear-gradient(142deg,#07392d,#092d24 60%,#124b37);
+}
+.bb-combo-studio{position:absolute;inset:0;overflow:hidden;}
+.bb-combo-spotlight{position:absolute;inset:12% 0 5% 35%;background:radial-gradient(ellipse,#a7c29a24 0%,transparent 67%);}
+.bb-combo-floor{position:absolute;left:50%;right:0;bottom:8%;height:20%;background:radial-gradient(ellipse,#041b1799,transparent 72%);}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-scene-layout="menu-board"] .campaign-title{
+ font-family:var(--base-font),sans-serif;font-weight:850;text-transform:none;color:#fff8e6;letter-spacing:-.055em;line-height:1.1;text-shadow:none;text-align:left;text-wrap:initial;
+}
+.bb-combo-word{display:block;white-space:nowrap;will-change:transform,opacity;}
+.bb-combo-word:last-child{color:#f6d58e;}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-scene-layout="menu-board"] .campaign-cta{
+ background:#f7e2ad;color:#143e2f;border:0;border-radius:999px;box-shadow:none;
+}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-scene-layout="menu-board"] .campaign-subtitle{color:#f3f1df;line-height:1.25;max-width:100%;}
+.bb-campaign-motion[data-scene-layout="menu-board"] .bb-motion-stage .bb-motion-custom-art{inset:12% 1% 1% 1%;filter:drop-shadow(0 8px 8px #00180f66);}
+.bb-campaign-motion[data-scene-layout="menu-board"] .bb-motion-accents{opacity:.33;}
+.bb-combo-cloche{position:absolute;left:3%;right:2%;top:4%;z-index:5;pointer-events:none;filter:drop-shadow(0 6px 6px #041d1680);}
+.bb-combo-cloche svg{width:100%;height:auto;display:block;}
+@media(max-width:1023px){
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-scene-layout="menu-board"] .campaign-title{font-size:clamp(24px,7.6vw,38px);line-height:1.14;padding-block:2px;}
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-scene-layout="menu-board"] .campaign-content{gap:4px;}
+}
+@media(max-width:359px){
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-scene-layout="menu-board"] .campaign-title{font-size:24px;}
+}
+
+/* The bundled combo uses a directly painted, single image instead of the
+   generic hero picture layer (which can be masked by tablet layout rules).
+   Preserve admin responsive picture overrides and all other campaign artwork. */
+.bb-campaign-artboard.bb-campaign-motion[data-motion-scene="combo"] .bb-motion-custom-art > .bb-combo-meal-image{
+ position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+ display:block!important;object-fit:contain!important;object-position:center bottom!important;
+ visibility:visible!important;opacity:1!important;mask-image:none!important;transform:none!important;
+}
+.bb-campaign-artboard.bb-campaign-motion[data-motion-scene="combo"][data-playing="false"] .bb-motion-custom-art{
+ opacity:1!important;transform:none!important;
+}

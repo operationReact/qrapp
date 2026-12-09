@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { CaretRightIcon } from "@phosphor-icons/react";
@@ -40,6 +40,32 @@ function SceneAccents({ scene, playing }) {
  return <div ref={host} className="bb-motion-accents" aria-hidden="true"/>;
 }
 
+// Independent metallic serving lid; transient reveal, not a permanent badge.
+// The food image remains a separate real photographic layer below it.
+function ComboCloche({playing}){
+ const id=useId();
+ if(!playing)return null;
+ return <motion.div className="bb-combo-cloche" aria-hidden="true"
+   initial={{opacity:1,y:"20%",rotate:0,scale:1}}
+   animate={{opacity:[1,1,0],y:["20%","-16%","-76%"],rotate:[0,-7,-13],scale:[1,1,.92]}}
+   transition={{duration:1.05,delay:.15,times:[0,.52,1],ease:[.22,.61,.36,1]}}>
+   <svg viewBox="0 0 240 150" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+     <linearGradient id={id+"metal"} x1="0" y1="0" x2="1" y2=".28"><stop stopColor="#514633"/><stop offset=".12" stopColor="#cfbc90"/><stop offset=".24" stopColor="#fff5d5"/><stop offset=".41" stopColor="#b4a17a"/><stop offset=".63" stopColor="#f1e4bb"/><stop offset=".84" stopColor="#99815d"/><stop offset="1" stopColor="#493d29"/></linearGradient>
+     <radialGradient id={id+"shade"} cx=".42" cy=".2" r=".8"><stop stopColor="#ffffff" stopOpacity=".7"/><stop offset=".68" stopColor="#fff4ce" stopOpacity="0"/><stop offset="1" stopColor="#3f2c18" stopOpacity=".75"/></radialGradient>
+     <linearGradient id={id+"rim"} x2="0" y2="1"><stop stopColor="#fff6dd"/><stop offset=".35" stopColor="#ad9570"/><stop offset=".7" stopColor="#5f4930"/><stop offset="1" stopColor="#f0dbaf"/></linearGradient>
+    </defs>
+    <ellipse cx="120" cy="131" rx="111" ry="13" fill="#101a13" opacity=".45"/>
+    <path d="M10 126C13 59 57 27 120 25C183 27 227 59 230 126Z" fill={"url(#"+id+"metal)"}/>
+    <path d="M10 126C13 59 57 27 120 25C183 27 227 59 230 126Z" fill={"url(#"+id+"shade)"}/>
+    <path d="M22 111C30 72 55 46 85 38" stroke="#fff9e8" strokeOpacity=".48" strokeWidth="2" strokeLinecap="round"/>
+    <ellipse cx="120" cy="127" rx="115" ry="9" fill={"url(#"+id+"rim)"}/>
+    <path d="M111 29V19H129V29" fill={"url(#"+id+"metal)"}/>
+    <ellipse cx="120" cy="15" rx="20" ry="10" fill={"url(#"+id+"metal)"}/>
+   </svg>
+ </motion.div>;
+}
+
 const motionQuery = "(prefers-reduced-motion: reduce)";
 function subscribeMotion(listener) {
  const media=window.matchMedia(motionQuery);
@@ -79,8 +105,9 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
      <div className="bb-motion-plinth"/>
      <SceneAccents key={replayKey} scene={scene} playing={playing}/>
      {artwork ? <motion.div key={artworkKey} className="bb-motion-custom-art" data-artwork-source={customReady?"admin":"bundled"} {...(environmentReady?{initial:false,animate:{opacity:1,scale:1,x:0,y:0,rotate:0}}:entrance("food"))}>
-       <picture><source media="(max-width: 639px)" srcSet={artwork.mobile}/><img src={artwork.desktop} alt="" decoding="async" draggable={false} loading={active?"eager":"lazy"} onError={()=>setFailedArtwork(previous=>previous.includes(artworkKey)?previous:[...previous,artworkKey])}/></picture>
+       {scene.key==="combo"&&!customReady?<img className="bb-combo-meal-image" src={artwork.desktop} alt="" decoding="sync" draggable={false} loading="eager" onError={()=>setFailedArtwork(previous=>previous.includes(artworkKey)?previous:[...previous,artworkKey])}/>:<picture><source media="(max-width: 639px)" srcSet={artwork.mobile}/><img src={artwork.desktop} alt="" decoding="async" draggable={false} loading={active?"eager":"lazy"} onError={()=>setFailedArtwork(previous=>previous.includes(artworkKey)?previous:[...previous,artworkKey])}/></picture>}
      </motion.div> : scene.art.map((dish,i)=><motion.div key={dish} className={"bb-motion-food bb-motion-food-"+dish+" bb-motion-food-"+i} {...entrance("food",i)} />)}
+     {scene.key==="combo"&&!customReady&&artwork&&<ComboCloche playing={playing}/>}
      {environmentReady&&<div className="bb-party-signboard" aria-hidden="true">
        <svg viewBox="0 0 20 14" fill="none" stroke="currentColor" strokeWidth="1.1"><circle cx="10" cy="4" r="2.5"/><circle cx="3.5" cy="5" r="2"/><circle cx="16.5" cy="5" r="2"/><path d="M5 13v-2a5 5 0 0 1 10 0v2zM1 13v-2a3 3 0 0 1 4-3m14 5v-2a3 3 0 0 0-4-3"/></svg>
        <span>Celebrations</span><span>Office gatherings</span><span>Group orders</span>
@@ -92,7 +119,12 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
    artwork:stage,
    partyEnvironment:environmentReady,
    eyebrow:label=><motion.span className="bb-motion-eyebrow" {...entrance("eyebrow")}>{label}</motion.span>,
-   title:<motion.h2 className="campaign-title" {...entrance("title")}>{campaign.title||scene.title}</motion.h2>,
+   title:scene.key==="combo"?<h2 className="campaign-title bb-combo-title" aria-label="Combo Deals">
+     {["Combo","Deals"].map((word,i)=><motion.span key={word} className="bb-combo-word"
+       initial={playing?{opacity:0,y:12,clipPath:"inset(0 0 100% 0)"}:false}
+       animate={{opacity:1,y:0,clipPath:"inset(0 0 0% 0)"}}
+       transition={playing?{duration:.42,delay:.04+i*.15,ease:[.22,1,.36,1]}:{duration:0}}>{word}</motion.span>)}
+   </h2>:<motion.h2 className="campaign-title" {...entrance("title")}>{campaign.title||scene.title}</motion.h2>,
    subtitle:<motion.p className="campaign-subtitle" {...entrance("subtitle")}>{campaign.subtitle||scene.subtitle}</motion.p>,
    action:<motion.div className="bb-motion-cta-wrap" {...entrance("cta")}>
      <Button type="button" className="campaign-cta" onClick={()=>!preview&&active&&runCampaignAction(campaign,handlers)} tabIndex={active?0:-1} disabled={!active}>{campaign.ctaLabel||scene.ctaLabel}<CaretRightIcon weight="bold"/></Button>
