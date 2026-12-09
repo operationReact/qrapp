@@ -37,13 +37,13 @@ export const Route = createFileRoute("/(auth)/login")({
     const navigate = useNavigate();
     const location = useLocation();
     const from = getSafeRedirect(location.state?.from);
-    const verifyAtSignIn = from === "/cart" || location.state?.verifySocial === true || !!location.state?.socialLinkPhone;
+    const verifyAtSignIn = from === "/cart" && (location.state?.verifySocial === true || !!location.state?.socialLinkPhone);
 
     const [identifier, setIdentifier] = useState(() => location.state?.socialLinkPhone || "");
     const [password, setPassword] = useState("");
     const [foodMotionPaused, setFoodMotionPaused] = useState(false);
     const [selectedPortal, setSelectedPortal] = useState(() =>
-      getPendingGoogleLink() || verifyAtSignIn ? "customer" : null,
+      getPendingGoogleLink() || from === "/cart" ? "customer" : null,
     );
     
     const [otpOpen, setOtpOpen] = useState(false);
@@ -51,8 +51,9 @@ export const Route = createFileRoute("/(auth)/login")({
     const existingAccountLinkPhone = location.state?.socialLinkPhone;
     useEffect(() => {
       if (!googleLink || verifyAtSignIn) return;
-      navigate({ to: "/", replace: true });
-    }, [googleLink, verifyAtSignIn, navigate]);
+      navigate({ to: from === "/cart" ? "/register" : "/", replace: true,
+        state: from === "/cart" ? {from:"/cart"} : undefined });
+    }, [googleLink, verifyAtSignIn, navigate, from]);
     const [linkWarning, setLinkWarning] = useState(null);
     const [googleAvailable, setGoogleAvailable] = useState(false);
     const [appleAvailable, setAppleAvailable] = useState(false);
@@ -151,7 +152,8 @@ export const Route = createFileRoute("/(auth)/login")({
           setGoogleLink(getPendingGoogleLink());
           setPassword("");
         } else {
-          navigate({ to: "/", replace: true });
+          navigate({ to: from === "/cart" ? "/register" : "/", replace: true,
+            state: from === "/cart" ? {from:"/cart"} : undefined });
         }
       }
     };

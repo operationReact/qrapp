@@ -14,16 +14,18 @@ test("expired provider tickets require a fresh sign-in",()=>{
  try {Date.now=()=>1000;rememberGoogleLink({ticket:"test-ticket"});Date.now=()=>3601001;assert.equal(getPendingGoogleLink(),null);}
  finally{Date.now=original;clearPendingGoogleLink();}
 });
-test("social sign-in keeps browsing flow but checkout opens sign-in, not registration",()=>{
+test("social onboarding defers profile completion until checkout",()=>{
  const login=readFileSync(new URL("../routes/(auth)/login.jsx",import.meta.url),"utf8");
+ assert.match(login,/from === "\/cart" \? "\/register" : "\/"/);
  assert.match(login,/const verifyAtSignIn = from === "\/cart"/);
- assert.match(login,/if \(!googleLink \|\| verifyAtSignIn\) return/);
- assert.match(login,/setGoogleLink\(getPendingGoogleLink\(\)\)/);
- assert.doesNotMatch(login,/from === "\/cart" \? "\/register"/);
  const cart=readFileSync(new URL("../routes/cart.jsx",import.meta.url),"utf8");
- assert.match(cart,/navigate\(\{ to: "\/login", state: \{ from: "\/cart" \} \}\)/);
- assert.match(login,/socialRegistrationPhone:identifier/);
- assert.match(cart,/Verify & continue/);
+ assert.match(cart,/pendingSocial \? "\/register" : "\/login"/);
+ assert.match(cart,/Complete profile & continue/);
+ const register=readFileSync(new URL("../routes/(auth)/register.jsx",import.meta.url),"utf8");
+ assert.match(register,/googleLink && from !== "\/cart"/);
+ assert.match(register,/Sign in instead/);
+ const profile=readFileSync(new URL("../components/SocialAccount.jsx",import.meta.url),"utf8");
+ assert.doesNotMatch(profile,/Complete your profile|Complete profile|go\("\/register"/);
 });
 
 test("social identity has a separate state and records food court confirmation",()=>{

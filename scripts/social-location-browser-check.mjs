@@ -19,7 +19,7 @@ try {
      const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"*"};
      if(route.request().method()==="OPTIONS") return route.fulfill({status:204,headers:cors});
      const path=url.pathname;
-     const data=path==="/auth/google/challenge"?{enabled:true,clientId:"fixture.apps.googleusercontent.com",nonce:"fixture"}:path==="/auth/apple/challenge"?{enabled:true,clientId:"fixture",redirectUri:origin+"/login",nonce:"fixture",state:"fixture"}:path==="/auth/google/exchange"||path==="/auth/apple/exchange"?{status:"mobile_verification_required",ticket:"fixture-"+provider,name:"Test"}:path==="/api/locations/public"?locations:path==="/api/locations/public/search"?{content:locations,totalElements:3,page:0,hasNext:false}:[];
+     const data=path==="/api/locations/1/customer-companies"?[{id:10,name:"Fixture Company",active:true}]:path==="/api/payment/config"?{razorpayEnabled:true,walletEnabled:false,payAtStallEnabled:false}:path==="/auth/register/request-otp"?{success:true,message:"Code sent"}:path==="/auth/google/challenge"?{enabled:true,clientId:"fixture.apps.googleusercontent.com",nonce:"fixture"}:path==="/auth/apple/challenge"?{enabled:true,clientId:"fixture",redirectUri:origin+"/login",nonce:"fixture",state:"fixture"}:path==="/auth/google/exchange"||path==="/auth/apple/exchange"?{status:"mobile_verification_required",ticket:"fixture-"+provider,name:"Test"}:path==="/api/locations/public"?locations:path==="/api/locations/public/search"?{content:locations,totalElements:3,page:0,hasNext:false}:[];
      await route.fulfill({json:data,headers:cors});
     });
     const page=await context.newPage();
@@ -57,20 +57,37 @@ try {
     assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem("bb-social-link-v1")).locationConfirmed),true);
     await page.reload();
     await page.locator(".bb-social-location-dialog").waitFor({state:"hidden"});
-    // Account completion must open customer sign-in, not force registration.
-    await page.goto(origin+"/profile");
-    await page.getByRole("button",{name:/^Complete profile/}).click();
-    await page.getByRole("heading",{name:"Welcome back",exact:true}).waitFor();
-    assert.equal(new URL(page.url()).pathname,"/login");
-    await page.getByText(provider+" account confirmed.",{exact:false}).waitFor();
-    await page.getByRole("button",{name:"Verify WhatsApp number",exact:true}).waitFor();
+    // Menu and Account remain usable before the first checkout.
     assert.equal(await page.getByRole("heading",{name:"Complete your profile",exact:true}).count(),0);
+    await page.goto(origin+"/profile");
+    await page.getByRole("heading",{name:"My Account",exact:true}).waitFor();
+    assert.equal(await page.getByText("Complete your profile",{exact:true}).count(),0);
+    await page.getByRole("button",{name:"Explore menu"}).click();
+    await page.waitForURL(origin+"/");
+    // Fixture cart; no real order or payment.
+    await page.evaluate(()=>localStorage.setItem("bro_cart_1",JSON.stringify([{id:101,name:"Fixture meal",price:99,quantity:1,locationId:1,lineKey:"101",isVeg:true}])));
+    await page.goto(origin+"/cart");
+    await page.getByRole("button",{name:"Complete profile & continue",exact:false}).click();
+    await page.getByRole("heading",{name:"Complete your profile",exact:true}).waitFor();
+    assert.equal(new URL(page.url()).pathname,"/register");
+    const verify=page.getByRole("button",{name:"Verify & continue",exact:true});
+    await verify.waitFor();
+    assert(await verify.isEnabled(),"Missing data must not make the action disappear");
+    await verify.click();
+    await page.getByText("Please accept the Terms & Conditions and Privacy Policy to create your account.",{exact:true}).first().waitFor();
+    await page.getByRole("link",{name:"Sign in instead",exact:true}).click();
+    await page.getByRole("heading",{name:"Welcome back",exact:true}).waitFor();
+    await page.getByRole("button",{name:"Verify WhatsApp number",exact:true}).waitFor();
+    assert.equal(new URL(page.url()).pathname,"/login");
     await page.getByPlaceholder("10-digit mobile number").fill("9876543210");
     await page.getByRole("link",{name:"Create an account",exact:true}).click();
     await page.getByRole("heading",{name:"Complete your profile",exact:true}).waitFor();
     assert.equal(await page.locator("#social-mobile").inputValue(),"9876543210");
-    await page.getByRole("link",{name:"Sign in instead",exact:true}).click();
-    await page.getByRole("heading",{name:"Welcome back",exact:true}).waitFor();
+    await page.locator("#social-company").selectOption("10");
+    await page.locator("#social-terms").click();
+    await page.getByRole("button",{name:"Verify & continue",exact:true}).click();
+    await page.getByRole("dialog").getByRole("heading",{name:"Verify your number",exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("bro_cart_1")||"[]")[0]?.id),101,"Cart stays saved during verification");
     console.log("Verified "+provider+" onboarding "+width+"x"+height);
    } finally {await context.close();}
   }
