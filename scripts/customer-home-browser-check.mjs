@@ -192,10 +192,11 @@ try {
        const panel=el.getBoundingClientRect(),title=el.querySelector(".campaign-title").getBoundingClientRect(),stage=el.querySelector(".bb-motion-stage").getBoundingClientRect(),copy=el.querySelector(".campaign-content").getBoundingClientRect(),cta=el.querySelector(".campaign-cta").getBoundingClientRect();
        return {layout:el.dataset.sceneLayout,titleCenter:(title.left+title.right)/2,panelCenter:(panel.left+panel.right)/2,stageLeft:stage.left,stageRight:stage.right,stageTop:stage.top,copyLeft:copy.left,copyRight:copy.right,titleBottom:title.bottom,ctaLeft:cta.left,ctaCenter:(cta.left+cta.right)/2,stageBottom:stage.bottom,ctaBottom:cta.bottom,panelLeft:panel.left,panelRight:panel.right,panelBottom:panel.bottom,stageWidth:stage.width,panelWidth:panel.width,stageHeight:stage.height};
      });
-     if(n===1)assert(composition.stageRight<=composition.copyLeft+2,"Pre-order uses artwork left, copy right");
+     if(n===1){assert(composition.stageRight<=composition.copyLeft+2,"Pre-order uses artwork left, copy right");const depth=hero.locator('[data-campaign-active="true"] .bb-preorder-depth');assert.equal(await depth.getAttribute("data-preorder-playing"),"false");assert.equal(await depth.evaluate(el=>el.getAnimations({subtree:true}).length),0);}
      if(n===2){
        assert(composition.copyRight<=composition.stageLeft+2,"Combo headline and food remain separate");
        assert.equal(await hero.locator('[data-campaign-active="true"] .bb-combo-word').count(),2);
+       assert.match(await hero.locator('[data-campaign-active="true"] .bb-combo-title').evaluate(el=>getComputedStyle(el).fontFamily),/Georgia/);
        assert.equal(await hero.locator('[data-campaign-active="true"] .bb-motion-eyebrow').count(),0);
        const lid=hero.locator('[data-campaign-active="true"] .bb-combo-lid-image');
        await lid.waitFor({state:"visible"});
@@ -278,6 +279,7 @@ try {
        await canvas.waitFor({state:"attached",timeout:15000});
        assert.equal(await activeScene.getAttribute("data-motion-scene"),name);
        assert.equal(await activeScene.getAttribute("data-playing"),"true");
+       if(n===1){const depth=activeScene.locator(".bb-preorder-depth");assert.equal(await depth.getAttribute("data-preorder-playing"),"true");const tracks=await depth.evaluate(el=>el.getAnimations({subtree:true}).map(a=>a.animationName));for(const name of ["bb-preorder-orbit","bb-preorder-glow","bb-preorder-vapour"])assert(tracks.includes(name),"Missing preorder motion "+name);}
        assert.equal(await canvas.evaluate(el=>!!el.closest(".bb-motion-stage")),true,"Motion effects are isolated from header and copy");
        await page.waitForFunction(()=>!document.querySelector('.customer-home-hero [data-campaign-active="false"] .bb-motion-accents :is(svg,canvas)'));
        const initialFrame=await activeScene.locator(".bb-motion-accents").getAttribute("data-frame");
