@@ -44,8 +44,14 @@ test("chooser keeps live hero copy and real role actions",()=>{
  assert.doesNotMatch(view,/bb-entry-orbit-ring/);
  const css=readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8");
  assert.match(css,/@keyframes bb-entry-depth-cycle/);
- assert.match(css,/scale\(1\.12\);opacity:1;z-index:5/);
- assert.match(css,/scale\(\.52\);opacity:\.72;z-index:2/);
+ assert.match(css,/animation:bb-entry-depth-cycle 12s linear infinite/);
+ const trajectory=css.match(/@keyframes bb-entry-depth-cycle\{([\s\S]*?)\n\}/)[1];
+ const frames=[...trajectory.matchAll(/([\d.]+)%\{transform:([^;]+);opacity:([\d.]+);z-index:(\d+)\}/g)];
+ assert.equal(frames.length,49,"Dense uniform samples of a single closed ellipse");
+ assert.deepEqual(frames[0].slice(2),frames.at(-1).slice(2),"No discontinuity at the rotation seam");
+ assert.match(frames[0][2],/scale\(1\.12\)/);
+ assert.match(frames[24][2],/scale\(0\.44\)/);
+ assert.ok(frames.every(f=>Number(f[3])>=.88),"No ghosting or disappearing plates");
  for(const dish of ["biryani","breakfast","banquet"])assert.ok(view.includes('key:"'+dish+'"'));
  assert.match(view,/<h1 className="sr-only">Choose account type<\/h1>/);
  assert.ok(view.indexOf('bb-access-brand')<view.indexOf('bb-access-customer'));
