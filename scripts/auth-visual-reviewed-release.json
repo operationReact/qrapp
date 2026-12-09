@@ -1,16 +1,26 @@
 {
-  "reviewedCommit": "99fbb29d0dc997e60e118dc17e778159fbf44f7a",
-  "reviewedRun": 48257643975,
-  "artifact": 16262325243,
-  "base": "07d12f00de4f81ecd7f6458c60bce7ecde454fca",
-  "frontendTree": "fdb4efc70cc3c017a21f661ddf92182eda458858",
+  "reviewedCommit": "1abcadc6f35a97d5d157a0dd976e25dfce37e84e",
+  "reviewedRun": 48338695971,
+  "artifact": 16301558041,
+  "base": "3e4c3204fc7c32889539431a902f3b05b8f10177",
+  "frontendTree": "533d2ecc2b1e6902e38fb8009567736d3d41a8e2",
   "scriptBlob": "f34b4a46d0e5356da5d648156f448188f94c24d9",
-  "reason": "Inspected the actual 12 changed sign-in screenshots in a six-viewport contact sheet and measured all 48 current/base image pairs from artifact 16262325243. All dimensions match the base exactly. Only the 12 intended login states exceed the pixel threshold (1.731% to 6.321%); changed pixel bounding boxes are confined to the login heading and food artwork. The remaining 36 states are unchanged within threshold. Text and food remain separated, form controls remain readable. Static captures do not certify animation quality or physical-device performance; role-login browser verification separately passed live Lottie playback and input-focus checks.",
+  "reason": "Reviewed the actual six before/after food-court selection screenshots in artifact 16301558041. Measured all 48 pairs: only the six login-google-location states change dimensions, intentionally removing the archived public location landing behind the dialog. All other 42 pairs match dimensions and remain within the strict pixel threshold. The dialog remains readable and its primary action stays inside each viewport; the 320px screenshot retains a short footer below the overlay. Social onboarding and location landing browser verification passed. No authentication controls or other screen artwork changed.",
   "dimensions": {
+    "1440x900": [
+      900,
+      900,
+      900,
+      900,
+      909,
+      900,
+      1171,
+      900
+    ],
     "320x568": [
       665,
       665,
-      1226,
+      638,
       568,
       982,
       580,
@@ -20,7 +30,7 @@
     "360x800": [
       800,
       800,
-      1248,
+      800,
       800,
       946,
       800,
@@ -30,7 +40,7 @@
     "390x844": [
       844,
       844,
-      1252,
+      844,
       844,
       946,
       844,
@@ -40,7 +50,7 @@
     "412x915": [
       915,
       915,
-      1267,
+      915,
       915,
       930,
       915,
@@ -50,22 +60,12 @@
     "768x1024": [
       1024,
       1024,
-      1526,
+      1024,
       1024,
       1024,
       1024,
       1171,
       1024
-    ],
-    "1440x900": [
-      900,
-      900,
-      1212,
-      900,
-      909,
-      900,
-      1171,
-      900
     ]
   },
   "states": [
