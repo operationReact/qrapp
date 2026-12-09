@@ -210,6 +210,9 @@ try {
        if(width<=438)assert(Math.abs(composition.stageWidth-composition.panelWidth)<=2,"Full-width banquet artwork on phones: "+JSON.stringify(composition));
        assert.equal(await hero.locator('[data-campaign-active="true"]').getAttribute("data-party-artwork"),"environment");
        assert.equal(await hero.locator('[data-campaign-active="true"] .bb-party-signboard span').count(),3);
+       const depth=hero.locator('[data-campaign-active="true"] .bb-party-depth');
+       assert.equal(await depth.getAttribute("data-depth-playing"),"false","Reduced motion keeps the original banquet unchanged");
+       assert.equal(await depth.evaluate(el=>el.getAnimations({subtree:true}).length),0);
      }
      const premium=hero.locator('[data-campaign-active="true"] .bb-motion-custom-art[data-artwork-source="bundled"] img');
      await premium.waitFor({state:"visible"});
@@ -296,6 +299,7 @@ try {
        console.log("Campaign frame timing (CI Chromium, not device certification)",name,JSON.stringify(timing));
        await page.screenshot({path:out+"/412-"+name+"-motion-frame-2.png",animations:"allow"});
         if(n===3){assert.equal(await activeScene.getAttribute("data-party-artwork"),"environment","Motion must preserve the approved banquet artwork");assert.equal(await activeScene.locator(".bb-party-signboard span").count(),3);assert.equal(await activeScene.locator(".bb-party-live").count(),0,"Fallback layers must not replace or obscure the reviewed artwork");}
+        if(n===3){const depth=activeScene.locator(".bb-party-depth");assert.equal(await depth.getAttribute("data-depth-playing"),"true");assert.equal(await depth.locator(".bb-banquet-foil").count(),6);const tracks=await depth.evaluate(el=>({inside:!!el.closest(".bb-motion-stage"),pointer:getComputedStyle(el).pointerEvents,perspective:getComputedStyle(el).perspective,animations:el.getAnimations({subtree:true}).map(a=>a.animationName)}));assert(tracks.inside&&tracks.pointer==="none"&&tracks.perspective!=="none");for(const track of ["bb-banquet-lamp","bb-banquet-steam-rise","bb-banquet-foil-depth"])assert(tracks.animations.includes(track),"Missing banquet depth track: "+track);}
        if(n===2){
          const cycle=activeScene.locator(".bb-combo-cycle");
          await cycle.waitFor();

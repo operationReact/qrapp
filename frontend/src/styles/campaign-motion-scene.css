@@ -398,3 +398,21 @@
 .bb-campaign-motion[data-scene-layout="breakfast-clock"] .bb-preorder-clock{border-color:#ffdb94a0;opacity:1;filter:drop-shadow(0 0 5px #ffe1a955)}
 .bb-campaign-motion[data-scene-layout="breakfast-clock"][data-playing="true"] .bb-preorder-clock i{animation:bb-preorder-hand 6s linear infinite}
 @keyframes bb-preorder-hand{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+/* Original banquet remains a fixed, full-resolution environment. Depth is
+   added with small local effects inside the same stage and below live copy. */
+.bb-party-depth{position:absolute;bottom:0;left:0;right:0;width:100%;aspect-ratio:1440/658;max-height:100%;z-index:2;overflow:hidden;pointer-events:none;perspective:360px;opacity:0}
+.bb-party-depth[data-depth-playing="true"]{opacity:1}
+.bb-banquet-glow{position:absolute;left:var(--x);top:var(--y);width:5%;aspect-ratio:1;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,#fff2c369 0%,#ffbc5652 20%,#f7a9351a 42%,transparent 70%);mix-blend-mode:screen}
+.bb-banquet-steam{position:absolute;left:var(--x);top:var(--y);width:8%;height:22%;transform:translate(-50%,-100%);mask-image:linear-gradient(transparent,#000 22%,#000 72%,transparent);overflow:hidden}
+.bb-banquet-steam svg{position:absolute;bottom:0;left:15%;width:70%;height:82%;opacity:0;filter:blur(.8px);transform-origin:50% 100%}
+.bb-banquet-foil{position:absolute;left:var(--x);top:var(--y);width:clamp(3px,1.05cqw,7px);height:clamp(7px,2.4cqw,15px);transform-style:preserve-3d;opacity:0;will-change:transform,opacity}
+.bb-banquet-foil i,.bb-banquet-foil b{display:block;position:absolute;inset:0;border-radius:1px;backface-visibility:hidden;background:linear-gradient(110deg,#7b4011 0%,#d6a64c 23%,#fff3bf 48%,#bb7620 76%,#f2ce7b 100%);box-shadow:0 1px 2px #3e170d55}
+.bb-banquet-foil b{transform:rotateY(180deg);background:linear-gradient(110deg,#af6e20,#f3d78d 42%,#8d5017 77%,#dca24a)}
+.bb-party-depth[data-depth-playing="true"] .bb-banquet-glow{animation:bb-banquet-lamp 3.8s ease-in-out infinite;animation-delay:var(--delay)}
+.bb-party-depth[data-depth-playing="true"] .bb-banquet-steam svg{animation:bb-banquet-steam-rise 4.6s linear infinite;animation-delay:var(--delay)}
+.bb-party-depth[data-depth-playing="true"] .bb-banquet-foil{animation:bb-banquet-foil-depth var(--duration) linear infinite;animation-delay:var(--delay)}
+@keyframes bb-banquet-lamp{0%,100%{opacity:.22;transform:translate(-50%,-50%) scale(.9)}42%{opacity:.72;transform:translate(-50%,-50%) scale(1.1)}}
+@keyframes bb-banquet-steam-rise{0%{opacity:0;transform:translate3d(0,36%,0) scale(.63)}19%{opacity:.34}55%{opacity:.27;transform:translate3d(5%,-20%,0) scale(.95)}84%,100%{opacity:0;transform:translate3d(-7%,-68%,0) scale(1.28)}}
+@keyframes bb-banquet-foil-depth{0%,100%{opacity:0;transform:translate3d(0,-18px,-25px) rotateX(10deg) rotateY(0deg) rotateZ(-18deg)}14%{opacity:.7}48%{opacity:.82;transform:translate3d(var(--drift),10px,20px) rotateX(105deg) rotateY(180deg) rotateZ(28deg)}78%{opacity:0;transform:translate3d(0,35px,-10px) rotateX(215deg) rotateY(360deg) rotateZ(-26deg)}}
+@media(prefers-reduced-motion:reduce){.bb-party-depth{opacity:0!important}.bb-party-depth *{animation:none!important}}
