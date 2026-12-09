@@ -174,7 +174,11 @@ try {
        return {layout:el.dataset.sceneLayout,titleCenter:(title.left+title.right)/2,panelCenter:(panel.left+panel.right)/2,stageLeft:stage.left,stageRight:stage.right,stageTop:stage.top,copyLeft:copy.left,copyRight:copy.right,titleBottom:title.bottom,ctaLeft:cta.left,ctaCenter:(cta.left+cta.right)/2,stageBottom:stage.bottom,ctaBottom:cta.bottom,panelLeft:panel.left,panelRight:panel.right,panelBottom:panel.bottom,stageWidth:stage.width,panelWidth:panel.width,stageHeight:stage.height};
      });
      if(n===1)assert(composition.stageRight<=composition.copyLeft+2,"Pre-order uses artwork left, copy right");
-     if(n===2)assert(composition.copyRight<=composition.stageLeft+2,"Combo uses menu copy left, food right");
+     if(n===2){
+       assert(composition.copyRight<=composition.stageLeft+2,"Combo headline and food remain separate");
+       assert.equal(await hero.locator('[data-campaign-active="true"] .bb-combo-word').count(),2);
+       assert.equal(await hero.locator('[data-campaign-active="true"] .bb-motion-eyebrow').count(),0);
+     }
      if(n===3){
        assert(Math.abs(composition.titleCenter-composition.panelCenter)<4&&Math.abs(composition.ctaCenter-composition.panelCenter)<4,"Party centered title and CTA: "+JSON.stringify(composition));
        assert(composition.ctaBottom<composition.stageBottom-18,"CTA remains above carousel navigation");

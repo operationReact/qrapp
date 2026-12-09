@@ -20,12 +20,10 @@ export function BreakfastClockCreative({artwork,eyebrow,title,subtitle,action}){
 export function MenuBoardCreative({artwork,eyebrow,title,subtitle,action}){
  return <>
    <div className="bb-motion-background" aria-hidden="true">
-     <div className="bb-combo-diner">
-       <div className="bb-combo-menu-frame"/><div className="bb-combo-awning"/><div className="bb-combo-counter"/>
-     </div>
+     <div className="bb-combo-studio"><div className="bb-combo-spotlight"/><div className="bb-combo-floor"/></div>
    </div>
    <div className="campaign-content bb-motion-copy bb-combo-copy">
-     {eyebrow("CHEF-CURATED")}{title}{subtitle}{action}
+     {title}{subtitle}{action}
    </div>
    {artwork}
  </>;

@@ -76,7 +76,7 @@ test("each launch campaign has an explicit distinct visual layout",()=>{
  assert.match(scene,/data-scene-layout=\{scene.layout\}/);
  const registry=readFileSync(new URL("./campaignCreatives.jsx",import.meta.url),"utf8");
  assert.match(scene,/resolveCreative\(scene.layout\)/);
- for(const motif of ["bb-preorder-clock","bb-combo-awning","bb-party-arch","BreakfastClockCreative","MenuBoardCreative","CelebrationTableCreative"])assert.ok(registry.includes(motif));
+ for(const motif of ["bb-preorder-clock","bb-combo-studio","bb-party-arch","BreakfastClockCreative","MenuBoardCreative","CelebrationTableCreative"])assert.ok(registry.includes(motif));
 });
 
 test("premium party banquet asset preserves full-resolution reviewed artwork",()=>{
@@ -88,4 +88,12 @@ test("premium party banquet asset preserves full-resolution reviewed artwork",()
  assert.equal(getBundledArtwork("party").desktop,"/premium-artwork/party-hero.webp");
  const renderer=readFileSync(new URL("./CampaignMotionScene.jsx",import.meta.url),"utf8");
  for(const label of ["Celebrations","Office gatherings","Group orders"])assert.ok(renderer.includes(label));
+});
+
+test("combo headline uses independent live word layers, no chef-curated badge",()=>{
+ const renderer=readFileSync(new URL("./CampaignMotionScene.jsx",import.meta.url),"utf8");
+ const creative=readFileSync(new URL("./campaignCreatives.jsx",import.meta.url),"utf8");
+ assert.match(renderer,/\["Combo","Deals"\]\.map/);
+ assert.match(renderer,/<ComboCloche playing=\{playing\}/);
+ assert.doesNotMatch(creative,/CHEF-CURATED/);
 });
