@@ -150,10 +150,10 @@ try {
         if (role === "Customer") {
           const scene=page.locator(".bb-signin-food-scene");
           const art=scene.locator(".bb-signin-food-art");
-          await art.waitFor();
-          const asset=await art.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]});
-          assert.deepEqual(asset,[660,502],"High-resolution original composition decodes");
-          assert.equal(await page.locator(".bb-food-orbit,.bb-orbit-dish,.bb-live-garnish,.bb-live-steam").count(),0,"No low-resolution orbit or artificial steam");
+          assert.equal(await art.count(),3,"Three full-resolution compositions");
+          const assets=await art.evaluateAll(async items=>Promise.all(items.map(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]})));
+          assert.deepEqual(assets,[[660,502],[512,334],[512,274]]);
+          assert.equal(await page.locator(".bb-food-orbit,.bb-orbit-dish,.bb-live-garnish,.bb-live-steam").count(),0,"No orbit or artificial steam");
           const heroBounds=await page.evaluate(()=>{
             const food=document.querySelector(".bb-signin-food-scene").getBoundingClientRect();
             const img=document.querySelector(".bb-signin-food-art").getBoundingClientRect();
@@ -163,34 +163,36 @@ try {
             const range=document.createRange();range.selectNodeContents(document.querySelector(".auth-login-heading h1"));
             return {food:food.left,title:title.right,copy:copy.right,textRight:Math.max(...[...range.getClientRects()].map(r=>r.right)),foodWidth:food.width,heroWidth:hero.width,heroHeight:hero.height,imageFits:img.left>=food.left-1&&img.right<=food.right+1&&img.top>=food.top-1&&img.bottom<=food.bottom+1};
           });
-          assert(Math.max(heroBounds.title,heroBounds.copy,heroBounds.textRight)<=heroBounds.food+1,"Copy and food do not overlap");
+          assert(Math.max(heroBounds.title,heroBounds.copy,heroBounds.textRight)<=heroBounds.food+1,"Copy and artwork do not overlap");
           assert(heroBounds.heroHeight<=210&&heroBounds.imageFits,"Compact hero and contained artwork");
           assert(heroBounds.foodWidth>=Math.min(heroBounds.heroWidth*.46,210)-1,"Food retains visual prominence");
-          assert.equal(await art.evaluate(el=>getComputedStyle(el).animationName),"none","Reduced motion stops entrance");
+          assert.deepEqual(await art.evaluateAll(items=>items.map(el=>Number(getComputedStyle(el).opacity))),[1,0,0],"Reduced motion keeps one still photo");
+          assert.equal(await scene.locator("svg").count(),0);
           assert.equal(await page.locator(".bb-role-symbol").count(),0);
           if(width===412){
             await page.emulateMedia({reducedMotion:"no-preference"});
-            const timing=await art.evaluate(async el=>{
-              const animation=el.getAnimations().find(a=>a.animationName==="bb-signin-platter-in");
-              if(!animation)throw Error("Entrance missing");
-              animation.pause();await animation.ready;
-              const t=animation.effect.getTiming();
-              animation.currentTime=0;
-              const first=Number(getComputedStyle(el).opacity);
-              animation.currentTime=Number(t.duration)+100;
-              const final=Number(getComputedStyle(el).opacity);
-              const finalTransform=getComputedStyle(el).transform;
-              animation.currentTime=3000;
-              const stable=getComputedStyle(el).transform===finalTransform;
-              animation.play();
-              return {duration:t.duration,iterations:t.iterations,first,final,stable};
+            await page.waitForFunction(()=>document.querySelector('.bb-signin-food-scene[data-active="true"] .bb-signin-lottie[data-engine="lottie"] svg'));
+            const samples=await art.evaluateAll(async items=>{
+              const animations=items.map(el=>el.getAnimations().find(a=>a.animationName==="bb-signin-dissolve"));
+              animations.forEach(a=>a.pause());await Promise.all(animations.map(a=>a.ready));
+              const poses=[];
+              for(const time of [400,3600,6800,10000]){
+                animations.forEach(a=>a.currentTime=time);
+                poses.push(items.map(el=>Number(getComputedStyle(el).opacity)));
+              }
+              const iterations=animations.every(a=>a.effect.getTiming().iterations===Infinity);
+              animations.forEach(a=>a.play());return {poses,iterations};
             });
-            assert(timing.duration<=800&&timing.iterations===1&&timing.first<.01&&timing.final>.99&&timing.stable,"Finite, settled entrance: "+JSON.stringify(timing));
+            assert(samples.iterations);
+            assert.deepEqual(samples.poses.map(p=>p.indexOf(Math.max(...p))),[0,1,2,0],"Three photos alternate every 3.2 seconds");
             await page.getByPlaceholder("10-digit mobile number").focus();
-            assert.equal(await art.evaluate(el=>getComputedStyle(el).animationName),"none","Input focus removes decorative motion");
-            await page.getByPlaceholder("10-digit mobile number").blur();
-            assert.equal(await art.evaluate(el=>getComputedStyle(el).animationName),"none","Entrance never restarts after input loses focus");
+            await page.getByPlaceholder("10-digit mobile number").fill("9999999999");
+            assert.equal(await art.first().evaluate(el=>getComputedStyle(el).animationPlayState),"running","Motion continues during entry");
+            const frame=await scene.locator(".bb-signin-lottie").getAttribute("data-frame");
+            await page.waitForFunction(before=>{const host=document.querySelector(".bb-signin-lottie");return host?.dataset.frame&&host.dataset.frame!==before;},frame);
+            await page.getByPlaceholder("10-digit mobile number").fill("");
             await page.emulateMedia({reducedMotion:"reduce"});
+            await page.waitForFunction(()=>!document.querySelector(".bb-signin-lottie svg"));
           }
         } else {
           await page.locator(".bb-role-symbol svg.lucide-" + icon).waitFor();

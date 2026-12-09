@@ -6,6 +6,7 @@ import { setUserAuth } from "@/services";
 import { loginUser, requestLoginOTP, verifyLoginOTP } from "@/services/auth-service";
 import OTPVerifyDialog from "@/components/OTPVerifyDialog";
 import BroBites from "@/components/home/BroBites";
+import SigninFoodScene from "@/components/home/SigninFoodScene";
 import GoogleCustomerSignIn from "@/components/GoogleCustomerSignIn";
 import AppleCustomerSignIn from "@/components/AppleCustomerSignIn";
 import { normalizeIndianMobileInput } from "@/lib/authRegistrationFlow";
@@ -40,7 +41,6 @@ export const Route = createFileRoute("/(auth)/login")({
     const [identifier, setIdentifier] = useState(() => location.state?.socialLinkPhone || "");
     const [password, setPassword] = useState("");
     const [foodMotionPaused, setFoodMotionPaused] = useState(false);
-    const [signinMotionSettled, setSigninMotionSettled] = useState(false);
     const [selectedPortal, setSelectedPortal] = useState(() =>
       getPendingGoogleLink() || location.state?.socialLinkPhone ? "customer" : null,
     );
@@ -126,7 +126,6 @@ export const Route = createFileRoute("/(auth)/login")({
     });
     const cancelGoogleLink = () => { clearPendingGoogleLink(); setGoogleLink(null); setLoginError(null); setNoToken(false); };
     const choosePortal = (portal) => {
-      setSigninMotionSettled(false);
       setLoginError(null);
       setNoToken(false);
       setLinkWarning(null);
@@ -228,10 +227,7 @@ export const Route = createFileRoute("/(auth)/login")({
               </button>
             </header>
             <div className="auth-login-heading">
-              {selectedPortal === "customer" ? <div className="bb-premium-food bb-signin-food-scene" data-motion-paused={foodMotionPaused || signinMotionSettled} aria-hidden="true">
-                <div className="bb-signin-food-halo" />
-                <img className="bb-signin-food-art" src="/premium-artwork/entry-food-composition.webp" alt="" width="660" height="502" decoding="async" fetchPriority="high" draggable={false} />
-              </div> : <span className="bb-role-symbol" aria-hidden="true">
+              {selectedPortal === "customer" ? <SigninFoodScene paused={foodMotionPaused} /> : <span className="bb-role-symbol" aria-hidden="true">
                 {selectedPortal === "partner" ? <Building2 size={28} strokeWidth={1.8} /> : selectedPortal === "vendor" ? <Truck size={28} strokeWidth={1.8} /> : <UtensilsCrossed size={28} strokeWidth={1.8} />}
               </span>}
               <p className="auth-login-kicker">
@@ -252,7 +248,7 @@ export const Route = createFileRoute("/(auth)/login")({
             {linkWarning && <div role="alert" className="auth-login-error">Your account could not be linked. Try signing in again or use your password. <button type="button" onClick={() => {setLinkWarning(null); cancelGoogleLink();}} className="auth-inline-retry">Return to sign-in</button></div>}
             {googleLink && <div className="auth-google-link-notice" role="status">Verify your WhatsApp number to connect your {googleLink.provider ?? "Google"} account. New customer? Create an account below.</div>}
             {googleLink && <button type="button" className="auth-inline-retry" onClick={cancelGoogleLink}>Back to password sign-in</button>}
-            <form onSubmit={submit} onFocusCapture={()=>setSigninMotionSettled(true)} className="auth-login-form">
+            <form onSubmit={submit} className="auth-login-form">
               <section className={`auth-whatsapp-signin${googleLink ? " auth-whatsapp-signin--verify" : ""}`} aria-labelledby="auth-whatsapp-signin-title">
                 <h2 id="auth-whatsapp-signin-title" className="sr-only">{googleLink ? "Verify your WhatsApp number" : "Sign in with WhatsApp"}</h2>
               <Field className="gap-2">

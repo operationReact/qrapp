@@ -100,16 +100,16 @@ test("account chooser retains one-way vapour and invisible loop resets",()=>{
  assert.doesNotMatch(route,/className="bb-(?:immersive|live)-pause"/);
 });
 
-test("customer sign-in uses a high-resolution cohesive composition and finite animation",()=>{
- const signin=route.slice(route.indexOf('className={`auth-login-page bb-role-login'));
- assert.match(signin,/bb-signin-food-scene/);
- assert.match(signin,/src="\/premium-artwork\/entry-food-composition.webp"/);
- assert.match(signin,/width="660" height="502"/);
- assert.doesNotMatch(signin,/bb-food-orbit|bb-orbit-dish|bb-live-garnish|bb-live-steam/);
- assert.match(css,/animation:bb-signin-platter-in \.68s/);
+test("customer sign-in uses high-resolution artwork, simple looping Lottie and no focus-triggered pause",()=>{
+ const scene=readFileSync(new URL("../components/home/SigninFoodScene.jsx",import.meta.url),"utf8");
+ assert.match(route,/<SigninFoodScene paused=\{foodMotionPaused\}/);
+ assert.doesNotMatch(route,/signinMotionSettled|setSigninMotionSettled|bb-food-orbit|bb-orbit-dish/);
+ for(const name of ["entry-food-composition","preorder-hero","party-hero"])assert.ok(scene.includes("/premium-artwork/"+name+".webp"));
+ assert.match(scene,/renderer:"svg",loop:true,autoplay:true/);
+ assert.match(css,/animation:bb-signin-dissolve 9\.6s linear infinite/);
  assert.doesNotMatch(css,/animation:bb-dish-orbit|@keyframes bb-dish-orbit/);
- assert.match(css,/\.bb-premium-customer:has\(\.auth-login-form:focus-within\) \.bb-signin-food-scene > \*/);
- assert.match(css,/prefers-reduced-motion:reduce[\s\S]*?\.bb-signin-food-scene > \* \{animation:none!important/);
+ assert.doesNotMatch(css,/focus-within[^\n]*bb-signin-food-scene/);
+ assert.match(css,/prefers-reduced-motion:reduce[\s\S]*?\.bb-signin-food-scene \.bb-signin-food-art \{animation:none!important/);
 });
 
 test("cohesive transparent hero artwork preserves reviewed bytes and layer ordering",()=>{
