@@ -101,6 +101,8 @@ try {
    }
    await page.evaluate(()=>window.scrollTo({top:0,left:0,behavior:"instant"}));
    const header=home.getByTestId("storefront-header");
+   await home.getByTestId("preorder-entry").waitFor();
+   assert.match(await home.getByTestId("preorder-entry").innerText(),/1 special dish/);
    const search=header.getByRole("searchbox",{name:"Search menu"});
    await search.waitFor();
    assert.equal(await home.getByRole("region",{name:"Sign in to place your order"}).count(),0,"Duplicate guest sign-in card must be absent");
@@ -375,7 +377,7 @@ try {
          await page.waitForFunction(()=>!JSON.parse(localStorage.getItem("bro_cart_1")||"[]").some(i=>i.id===31));
          console.log("Verified fixed combo catalogue, actual sale ID, savings, diet filter and quantity; mock API, no payment");
        }
-       await page.keyboard.press("Escape");
+       if(n===1){await page.screenshot({path:out+"/412-exclusive-preorders.png",animations:"disabled"});await dialog.getByRole("button",{name:"Cancel",exact:true}).click();await page.waitForURL(origin+"/");await home.waitFor();}else await page.keyboard.press("Escape");
        await dialog.waitFor({state:"hidden"});
      }
      await selectCampaign(1);

@@ -63,7 +63,7 @@ export default function CustomerPreOrderDialog({
   const { activeLocationId } = useLocation();
   const navigate = useNavigate();
   const { data: rawItems = [], isLoading, isError, refetch } = useQuery({...preOrderItemsOptions(activeLocationId),enabled:open && !!activeLocationId});
-  const { data: paymentConfig, isLoading: paymentConfigLoading } = useQuery(
+  const { data: paymentConfig, isLoading: paymentConfigLoading, isError:paymentConfigError,refetch:retryPaymentConfig } = useQuery(
     {...paymentConfigOptions(activeLocationId),enabled:open && !!activeLocationId},
   );
 
@@ -390,7 +390,8 @@ export default function CustomerPreOrderDialog({
                   Loading payment methods...
                 </p>
               )}
-              {!paymentConfigLoading && !razorpayEnabled && !walletEnabled && (
+              {paymentConfigError&&<button type="button" className="col-span-2 text-sm text-primary underline" onClick={()=>retryPaymentConfig()}>Payment methods unavailable. Retry</button>}
+              {!paymentConfigLoading && !paymentConfigError && !razorpayEnabled && !walletEnabled && (
                 <p className="col-span-2 text-sm text-red-600">
                   No payment methods are currently available for this location.
                 </p>

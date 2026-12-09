@@ -388,7 +388,7 @@
 @media(max-width:1023px){
  .bb-unified-canvas:has([data-party-artwork="celebration"]) .bb-hero-promotion-space{height:clamp(188px,49vw,224px)}
  .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="celebration"] .campaign-content{top:calc(var(--bb-hero-controls-height,100px) + 10px);bottom:auto;width:100%;padding:0 12%;gap:3px}
- .bb-unified-canvas .bb-campaign-motion[data-party-artwork="celebration"] .bb-motion-stage{top:auto;bottom:17px;height:clamp(70px,21vw,100px);width:100%}
+ .bb-unified-canvas .bb-campaign-motion[data-party-artwork="celebration"] .bb-motion-stage{top:auto;bottom:17px;height:clamp(75px,23vw,104px);width:100%}
  .bb-unified-canvas .bb-party-live{top:var(--bb-hero-controls-height,100px)}
 }
 @media(prefers-reduced-motion:reduce){.bb-party-live *{animation:none!important}}
