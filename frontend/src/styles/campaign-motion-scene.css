@@ -438,3 +438,33 @@
 .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-scene-layout="menu-board"] .campaign-title{font-family:Georgia,"Times New Roman",serif;font-weight:700;letter-spacing:-.035em;text-shadow:0 2px 7px #041d1640}
 .bb-campaign-motion[data-motion-scene="combo"] .bb-combo-word:last-child{font-style:italic;color:#f4d28a}
 @media(prefers-reduced-motion:reduce){.bb-preorder-depth *{animation:none!important}}
+
+/* Visible choreography on the reviewed banquet, not a replacement creative.
+   Curtain wings withdraw once on entry; gold ribbons and light continue. */
+.bb-campaign-motion[data-party-artwork="environment"] .bb-party-depth{z-index:4;isolation:isolate}
+.bb-party-depth .bb-banquet-reveal{position:absolute;top:0;bottom:0;width:50%;opacity:0;transform-origin:left center;background:linear-gradient(90deg,#32050e,#7c1428 24%,#3e0714 48%,#8b1b30 72%,#3d0712);box-shadow:inset -8px 0 14px #22030d99;pointer-events:none;z-index:5}
+.bb-banquet-reveal-left{left:0;transform:translateX(-101%)}
+.bb-party-depth .bb-banquet-reveal-right{right:0;transform:translateX(101%);transform-origin:right center;box-shadow:inset 8px 0 14px #22030d99}
+.bb-party-depth[data-depth-playing="true"] .bb-banquet-reveal-left{animation:bb-banquet-open-left .95s cubic-bezier(.2,.75,.25,1) both}
+.bb-party-depth[data-depth-playing="true"] .bb-banquet-reveal-right{animation:bb-banquet-open-right .95s cubic-bezier(.2,.75,.25,1) both}
+@keyframes bb-banquet-open-left{0%{opacity:1;transform:translateX(0) rotateY(0)}100%{opacity:0;transform:translateX(-102%) rotateY(18deg)}}
+@keyframes bb-banquet-open-right{0%{opacity:1;transform:translateX(0) rotateY(0)}100%{opacity:0;transform:translateX(102%) rotateY(-18deg)}}
+.bb-banquet-ribbon{position:absolute;top:12%;width:6%;height:24%;transform-style:preserve-3d;perspective:160px;opacity:0;pointer-events:none}
+.bb-banquet-ribbon-left{left:13%}
+.bb-banquet-ribbon-right{right:8%;top:28%}
+.bb-banquet-ribbon span{display:block;position:relative;width:100%;height:33%;border-radius:50% 15% 45% 20%;background:linear-gradient(105deg,#a86b17 0%,#ffe6a2 28%,#e6b653 48%,#976014 70%,#fff1b8 100%);box-shadow:0 2px 4px #23070e55;transform:rotateY(45deg) rotateZ(-20deg)}
+.bb-banquet-ribbon span:nth-child(2){transform:rotateY(-45deg) rotateZ(20deg);margin-top:-8%}
+.bb-banquet-ribbon span:nth-child(3){transform:rotateY(58deg) rotateZ(-18deg);margin-top:-8%}
+.bb-party-depth[data-depth-playing="true"] .bb-banquet-ribbon{animation:bb-banquet-ribbon-float 4.6s ease-in-out infinite}
+.bb-party-depth[data-depth-playing="true"] .bb-banquet-ribbon-right{animation-delay:-2.3s}
+@keyframes bb-banquet-ribbon-float{0%,100%{opacity:.25;transform:translate3d(-4px,-7px,-25px) rotateY(-30deg) rotateZ(-12deg) scale(.85)}25%{opacity:.92}50%{opacity:.9;transform:translate3d(5px,10px,24px) rotateY(55deg) rotateZ(14deg) scale(1.05)}75%{opacity:.72}}
+.bb-banquet-sheen{position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,#ffe3a52b 49%,transparent 64%);mix-blend-mode:screen;opacity:0;transform:translateX(-70%);pointer-events:none}
+.bb-party-depth[data-depth-playing="true"] .bb-banquet-sheen{animation:bb-banquet-sheen-pass 5s ease-in-out infinite}
+@keyframes bb-banquet-sheen-pass{0%,13%{opacity:0;transform:translateX(-70%)}35%{opacity:.75}62%,100%{opacity:0;transform:translateX(70%)}}
+.bb-party-depth .bb-banquet-glow{width:8%;background:radial-gradient(circle,#fff5d1b3 0%,#ffc65a80 18%,#e99a351f 48%,transparent 70%)}
+.bb-party-depth .bb-banquet-steam{width:11%;height:29%}
+.bb-party-depth .bb-banquet-steam svg{filter:blur(.65px)}
+.bb-party-depth[data-depth-playing="true"] .bb-banquet-steam svg{animation-name:bb-banquet-visible-steam}
+@keyframes bb-banquet-visible-steam{0%{opacity:0;transform:translate3d(0,42%,0) scale(.6)}17%{opacity:.63}52%{opacity:.47;transform:translate3d(7%,-18%,0) scale(.94)}85%,100%{opacity:0;transform:translate3d(-7%,-78%,0) scale(1.35)}}
+.bb-party-depth .bb-banquet-foil{width:clamp(4px,1.5cqw,9px);height:clamp(9px,3cqw,18px)}
+@media(prefers-reduced-motion:reduce){.bb-party-depth{opacity:0!important}.bb-party-depth *{animation:none!important}}
