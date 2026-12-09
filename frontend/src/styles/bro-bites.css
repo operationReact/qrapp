@@ -732,3 +732,47 @@
 @media(max-width:350px){.bb-entry-editorial .bb-entry-stage{min-height:164px}.bb-entry-editorial .bb-entry-hero-title{font-size:20px}.bb-entry-editorial .bb-access-customer-copy small{font-size:11px}}
 @media(min-width:900px){.bb-entry-editorial .bb-entry-stage{min-height:240px}}
 @media(prefers-reduced-motion:reduce){.bb-entry-orbit-track,.bb-entry-orbit-item{animation:none!important}.bb-entry-orbit-track:nth-child(2){transform:rotate(120deg)}.bb-entry-orbit-track:nth-child(3){transform:rotate(240deg)}.bb-entry-orbit-track:nth-child(2) .bb-entry-orbit-item{transform:translateX(-50%) rotate(-120deg)}.bb-entry-orbit-track:nth-child(3) .bb-entry-orbit-item{transform:translateX(-50%) rotate(-240deg)}}
+
+/* Signature entry: a real foreground/background carousel. Every food
+   composition owns the spotlight for an equal part of the cycle. */
+.bb-entry-signature.bb-access-page.bb-access-premium.bb-access-discovery{background:linear-gradient(180deg,#fffaf2 0,#fffdf9 64%,#fff 100%)}
+.bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-shell{gap:12px}
+.bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-brand{padding:0 0 8px;border-bottom:1px solid #e9dfd3;justify-content:flex-start}
+.bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-actions{gap:10px}
+.bb-entry-signature .bb-entry-stage{display:flex;flex-direction:column;align-items:stretch;min-height:0;margin:0;padding:16px 6px 0;background:radial-gradient(ellipse at 50% 77%,#edc89b50 0%,transparent 66%);border-radius:18px}
+.bb-entry-signature .bb-entry-hero-copy{text-align:center;padding:0;z-index:2}
+.bb-entry-signature .bb-entry-kicker{font-size:9px;letter-spacing:.16em;margin-bottom:6px;color:#a52b36}
+.bb-entry-signature .bb-entry-hero-title{font-size:clamp(28px,7.2vw,44px);line-height:1.1;letter-spacing:-.045em}
+.bb-entry-signature .bb-entry-hero-title br{display:none}
+.bb-entry-signature .bb-entry-hero-title em{display:inline-block;margin-left:.2em;white-space:nowrap}
+.bb-entry-signature .bb-entry-hero-description{font-size:12px;max-width:none;margin:7px auto 0;line-height:1.4}
+.bb-entry-signature .bb-entry-food-stage{position:relative;inset:auto;width:100%;height:clamp(158px,47vw,224px);overflow:hidden;isolation:isolate;perspective:560px;display:block}
+.bb-entry-signature .bb-entry-food-halo{inset:12% 3% 4%;background:radial-gradient(ellipse,#edbd795c 0%,transparent 67%)}
+.bb-entry-signature .bb-entry-depth-carousel{position:absolute;inset:0;width:100%;max-width:none;aspect-ratio:auto;margin:0;animation:none;isolation:auto;perspective:560px}
+.bb-entry-depth-card{position:absolute;left:50%;top:53%;width:55%;height:77%;display:grid;place-items:center;transform-origin:50% 50%;transform:translate(-50%,-50%);animation:bb-entry-depth-cycle 12s cubic-bezier(.42,0,.25,1) infinite;animation-delay:var(--phase);will-change:transform,opacity;pointer-events:none}
+.bb-entry-depth-image,.bb-entry-signature .bb-entry-composition{position:relative;z-index:2;display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 6px #70432830)}
+.bb-entry-signature .bb-entry-vapour{left:20%;top:-2%;height:46%;width:40%;z-index:1;opacity:.8}
+@keyframes bb-entry-depth-cycle{
+ 0%,13%{transform:translate(-50%,-50%) translate3d(0,7%,20px) scale(1.12);opacity:1;z-index:5}
+ 33.333%{transform:translate(-50%,-50%) translate3d(65%,-17%,-45px) scale(.52);opacity:.72;z-index:2}
+ 46%{transform:translate(-50%,-50%) translate3d(35%,-27%,-75px) scale(.42);opacity:.4;z-index:1}
+ 54%{transform:translate(-50%,-50%) translate3d(-35%,-27%,-75px) scale(.42);opacity:.4;z-index:1}
+ 66.667%{transform:translate(-50%,-50%) translate3d(-65%,-17%,-45px) scale(.52);opacity:.72;z-index:2}
+ 100%{transform:translate(-50%,-50%) translate3d(0,7%,20px) scale(1.12);opacity:1;z-index:5}
+}
+.bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-customer{min-height:54px;padding:8px 12px;border-radius:12px;background:linear-gradient(105deg,#e51d31,#cf1729);box-shadow:0 3px 8px #b5162618}
+.bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-customer-copy strong{font-size:18px;font-weight:750;line-height:1.15}
+.bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-customer-copy small{font-size:11px;font-weight:500;line-height:1.3}
+.bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row{min-height:56px;align-items:center;padding:8px;border:1px solid #e9e0d5;border-radius:10px;box-shadow:none}
+.bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-copy{grid-template-rows:auto auto;gap:2px}
+.bb-entry-signature .bb-access-section-title{margin:3px 0 0;font-size:9px}
+.bb-entry-signature .bb-dyk-story.bb-discovery-story{background:#faf8f2;border-color:#eee8dc}
+.bb-entry-signature .bb-entry-discovery-tools{opacity:.85}
+.bb-entry-stage[data-motion-paused="true"] .bb-entry-depth-card{animation-play-state:paused}
+@media(max-width:350px){.bb-entry-signature .bb-entry-stage{padding-top:10px}.bb-entry-signature .bb-entry-hero-title{font-size:25px}.bb-entry-signature .bb-entry-food-stage{height:150px}}
+@media(min-width:900px){.bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-shell{gap:24px 40px}.bb-entry-signature .bb-entry-food-stage{height:235px}}
+@media(prefers-reduced-motion:reduce){
+ .bb-entry-depth-card{animation:none!important;transform:translate(-50%,-50%) translate3d(0,7%,20px) scale(1.12);z-index:5;opacity:1}
+ .bb-entry-depth-card:nth-child(2){transform:translate(-50%,-50%) translate3d(65%,-17%,-45px) scale(.52);z-index:2;opacity:.72}
+ .bb-entry-depth-card:nth-child(3){transform:translate(-50%,-50%) translate3d(-65%,-17%,-45px) scale(.52);z-index:2;opacity:.72}
+}
