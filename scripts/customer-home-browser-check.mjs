@@ -11,6 +11,11 @@ const names=[["Oreo Vanilla Creme 120g"],["Coca-Cola Can 300ml","Lemon Soda"],["
 const menu=categories.flatMap((category,i)=>names[i].map((name,j)=>({id:i*10+j+1,name,category,price:40+j*10,available:true,isVeg:!(i===3&&j===0),locationId:1,...(i>=2&&j<3?{imageUrl:origin+"/layout-fixture-"+["large","tall","broken"][j]+".svg"}:{})})));
 // Representative fixtures cover every populated mockup section, without
 // introducing any fake production event, promotion or product record.
+const fixedCombos=[
+ {id:901,comboName:"Paneer lunch deal",comboPrice:99,originalPrice:120,savingsPercentage:17,availabilityStatus:"AVAILABLE",comboType:"VEG",thumbnailUrl:origin+"/layout-fixture-large.svg",locationId:1,sellableMenuItemId:31,itemNames:["1 × Healthy Oat Meal","1 × Lemon Soda"],items:[{menuItemId:21,name:"Healthy Oat Meal",quantity:1},{menuItemId:12,name:"Lemon Soda",quantity:1}]},
+ {id:902,comboName:"Chicken meal deal",comboPrice:129,originalPrice:160,availabilityStatus:"AVAILABLE",comboType:"NON_VEG",locationId:1,sellableMenuItemId:32,itemNames:["Chicken meal","Drink"],items:[]},
+ {id:903,comboName:"Unavailable legacy deal",comboPrice:49,originalPrice:90,availabilityStatus:"UNAVAILABLE",comboType:"VEG",locationId:1,sellableMenuItemId:null,itemNames:[],items:[]}
+];
 const retail=["Chips & Munchies","Cold Drinks","Biscuits & Cookies","Chocolates","Instant Food"].map((categoryName,i)=>({id:900+i,categoryName,name:categoryName,price:40,available:true,imageUrl:origin+"/category-icons/"+["snacks","beverage","bakery","dessert","noodles"][i]+".svg"}));
 const eventPhotos=[{id:1,sourceType:"ADMIN_CURATED",caption:"Caption",eventLabel:"Client Nane",imageUrl:origin+"/layout-fixture-event.svg"},{id:2,sourceType:"ADMIN_CURATED",caption:"Team celebration",imageUrl:origin+"/layout-fixture-event.svg"},{id:3,sourceType:"ADMIN_CURATED",caption:"Food court gathering",imageUrl:origin+"/layout-fixture-event.svg"}];
 const browser=await chromium.launch({headless:true});
@@ -28,7 +33,7 @@ try {
       preorderPayload=route.request().postDataJSON();
       return route.fulfill({status:201,json:{orderId:999,orderNumber:"TEST-ONLY",payment:{key:"rzp_test_mock",rzpOrderId:"order_mock"}},headers});
     }
-    const data=path==="/api/payment/config"?{razorpayEnabled:true,walletEnabled:false,payAtStallEnabled:false}:path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/orders/pre-order/items"?(new URL(route.request().url()).searchParams.get("locationId")==="1"?[{...menu[0],id:501,name:"Test Pre-Order Meal",price:120,tag:{name:"PreOrderOnly"}}]:[]):path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"BroBro Combos",targetType:"COMBO",targetId:"combos",animationPreset:width===412?"PREMIUM_REVEAL":"NONE"},{id:2,type:"HERO",title:"Party & Team Orders",targetType:"PARTY_ORDER",animationPreset:"PREMIUM_REVEAL"},{id:3,type:"HERO",title:"Build Your Own Combo",targetType:"COMBO",targetId:"byoc",animationPreset:"DYNAMIC"},{id:4,type:"HERO",title:"Old promotion",targetType:"CATEGORY",targetId:"Lunch%20Meals",animationPreset:"NONE"}],discovery:[],promotions:[{id:5,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
+    const data=path==="/api/payment/config"?{razorpayEnabled:true,walletEnabled:false,payAtStallEnabled:false}:path==="/api/combos"?fixedCombos:path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/orders/pre-order/items"?(new URL(route.request().url()).searchParams.get("locationId")==="1"?[{...menu[0],id:501,name:"Test Pre-Order Meal",price:120,tag:{name:"PreOrderOnly"}}]:[]):path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"BroBro Combos",targetType:"COMBO",targetId:"combos",animationPreset:width===412?"PREMIUM_REVEAL":"NONE"},{id:2,type:"HERO",title:"Party & Team Orders",targetType:"PARTY_ORDER",animationPreset:"PREMIUM_REVEAL"},{id:3,type:"HERO",title:"Build Your Own Combo",targetType:"COMBO",targetId:"byoc",animationPreset:"DYNAMIC"},{id:4,type:"HERO",title:"Old promotion",targetType:"CATEGORY",targetId:"Lunch%20Meals",animationPreset:"NONE"}],discovery:[],promotions:[{id:5,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
     return route.fulfill({json:data,headers});
    });
    await context.route("**/layout-fixture-*.svg", route=>{
@@ -271,6 +276,26 @@ try {
          assert.deepEqual(preorderPayload.items,[{itemId:501,quantity:2}]);
          assert.ok(preorderPayload.scheduledAt,"Scheduled date required");
          console.log("Verified mock pre-order payload and payment hand-off; no live transaction");
+       }
+       if(n===2){
+         assert.match(await dialog.innerText(),/From ₹99/);
+         const card=dialog.getByTestId("curated-combo-card").filter({hasText:"Paneer lunch deal"});
+         await card.waitFor();
+         await card.getByRole("button",{name:"What's included"}).click();
+         await card.locator("li").filter({hasText:"Lemon Soda"}).waitFor();
+         assert.equal(await dialog.getByTestId("curated-combo-card").count(),3);
+         await dialog.getByRole("button",{name:"Veg only",exact:true}).click();
+         assert.equal(await dialog.getByTestId("curated-combo-card").count(),2);
+         assert.equal(await dialog.getByTestId("curated-combo-card").filter({hasText:"Unavailable legacy deal"}).getByRole("button",{name:"Add to cart"}).count(),0);
+         await card.getByRole("button",{name:"Add to cart"}).click();
+         await page.waitForFunction(()=>JSON.parse(localStorage.getItem("bro_cart_1")||"[]").some(i=>i.id===31&&i.quantity===1&&i.price===99&&i.locationId===1));
+         await card.getByRole("button",{name:"Add one more"}).click();
+         await page.waitForFunction(()=>JSON.parse(localStorage.getItem("bro_cart_1")||"[]").some(i=>i.id===31&&i.quantity===2));
+         await page.screenshot({path:out+"/412-curated-combos.png",animations:"disabled"});
+         await card.getByRole("button",{name:"Remove one"}).click();
+         await card.getByRole("button",{name:"Remove one"}).click();
+         await page.waitForFunction(()=>!JSON.parse(localStorage.getItem("bro_cart_1")||"[]").some(i=>i.id===31));
+         console.log("Verified fixed combo catalogue, actual sale ID, savings, diet filter and quantity; mock API, no payment");
        }
        await page.keyboard.press("Escape");
        await dialog.waitFor({state:"hidden"});

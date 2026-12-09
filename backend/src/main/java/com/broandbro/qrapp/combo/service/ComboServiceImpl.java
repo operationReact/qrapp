@@ -24,8 +24,8 @@ public class ComboServiceImpl implements ComboService {
     public List<ComboCardResponse> getPublicCombos(Long locationId) {
         if (locationId == null) return List.of();
         return comboRepo.findAllPublicByLocation(locationId).stream()
-            .filter(c -> !c.getItems().isEmpty() && c.getItems().stream().allMatch(i -> locationId.equals(i.getMenuItem().getLocation().getId())))
-            .filter(c -> c.getSellableMenuItem() == null || locationId.equals(c.getSellableMenuItem().getLocation().getId()))
+            .filter(c -> !c.getItems().isEmpty() && c.getItems().stream().allMatch(i -> i.getMenuItem().getLocation()!=null && locationId.equals(i.getMenuItem().getLocation().getId())))
+            .filter(c -> c.getSellableMenuItem() == null || (c.getSellableMenuItem().getLocation()!=null && locationId.equals(c.getSellableMenuItem().getLocation().getId())))
             .map(c -> card(c,locationId)).toList();
     }
     private ComboCardResponse card(Combo c,Long locationId) {
