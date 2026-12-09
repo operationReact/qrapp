@@ -69,8 +69,9 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
  const customReady=customArtwork&&!failedArtwork.includes(keyFor(customArtwork));
  const bundledReady=bundledArtwork&&!failedArtwork.includes(keyFor(bundledArtwork));
  const environment=scene.key==="party"?getCelebrationEnvironment():null;
- const environmentReady=Boolean(environment&&!customReady&&!bundledReady&&!failedArtwork.includes(keyFor(environment)));
- const celebration=scene.key==="party"&&!customReady&&bundledReady;
+ const environmentReady=Boolean(environment&&!customReady&&!failedArtwork.includes(keyFor(environment)));
+ // Keep the reviewed full banquet as the primary creative; animated platter is only a fallback.
+ const celebration=scene.key==="party"&&!customReady&&!environmentReady&&bundledReady;
  const artwork=customReady?customArtwork:environmentReady?environment:bundledReady?bundledArtwork:null;
  const artworkKey=keyFor(artwork);
  const [goldenFailed,setGoldenFailed]=useState(false);
