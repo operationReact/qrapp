@@ -633,12 +633,6 @@
 .bb-entry-hero-description {margin:10px 0 0;color:#69594e;font-size:clamp(11px,3.1vw,14px);line-height:1.4;max-width:18em;}
 .bb-entry-food-stage {position:absolute;inset:0 0 0 46%;overflow:hidden;isolation:isolate;pointer-events:none;}
 .bb-entry-food-halo {position:absolute;inset:16% 0 3%;border-radius:50%;background:radial-gradient(ellipse,#f2b86e70,transparent 69%);}
-.bb-entry-combo,.bb-entry-biryani {position:absolute;height:auto;object-fit:contain;filter:drop-shadow(0 5px 6px #70432829);}
-.bb-entry-combo {width:84%;right:0;top:7%;animation:bb-entry-combo-in .9s cubic-bezier(.2,.8,.2,1) both;}
-.bb-entry-biryani {width:98%;right:2%;bottom:1%;z-index:2;animation:bb-entry-biryani-in .85s .08s cubic-bezier(.2,.8,.2,1) both;}
-@keyframes bb-entry-combo-in {from{opacity:0;transform:translate(14px,-7px) scale(.92)}to{opacity:1;transform:none}}
-@keyframes bb-entry-biryani-in {from{opacity:0;transform:translateY(14px) scale(.92)}to{opacity:1;transform:none}}
-.bb-entry-food-stage .bb-entry-vapour {position:absolute;left:13%;top:0;width:55%;height:55%;z-index:3;}
 .bb-entry-natural.bb-access-premium.bb-access-discovery .bb-access-customer {background:#e51d31;box-shadow:0 3px 8px #e51d3120;border:1px solid #e51d31;border-radius:15px;min-height:62px;}
 .bb-entry-natural.bb-access-premium.bb-access-discovery .bb-access-business-row {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;position:relative;min-height:64px;padding:9px 8px;gap:6px;box-shadow:none;background:#fff;border-color:#ebe4dd;}
 .bb-entry-natural .bb-access-business-copy {min-width:0;}
@@ -663,3 +657,46 @@
 @media(max-width:350px){.bb-entry-natural .bb-entry-stage {min-height:152px;}.bb-entry-natural .bb-entry-hero-title {font-size:21px;}.bb-entry-natural .bb-entry-hero-description{font-size:11px;}.bb-entry-natural .bb-access-business-row{gap:4px;}}
 @media(min-width:900px){.bb-entry-natural .bb-entry-stage{min-height:234px;}.bb-entry-natural .bb-dyk-story.bb-discovery-story{grid-template-columns:104px minmax(0,1fr);}.bb-entry-natural .bb-access-business-copy strong{font-size:14px;}}
 @media(prefers-reduced-motion:reduce){.bb-entry-stage img,.bb-entry-stage .bb-vapour-wisp {animation:none!important;}.bb-entry-stage .bb-vapour-wisp{opacity:0;}}
+
+/* Cohesive platter art: the board, dishes and natural shadows are photographed
+   together. Only the entire platter enters; nothing drifts away from the food. */
+.bb-entry-natural.bb-access-page.bb-access-premium.bb-access-discovery {background:linear-gradient(180deg,#fff6e9 0,#fffdf9 360px,#fff 100%);}
+.bb-entry-natural .bb-entry-stage {grid-template-columns:minmax(0,44%) minmax(0,56%);min-height:clamp(168px,47vw,224px);border-radius:14px;background:radial-gradient(ellipse at 87% 62%,#f4c98e55,transparent 68%);}
+.bb-entry-natural .bb-entry-hero-copy {padding:8px 2px 8px 3px;}
+.bb-entry-natural .bb-entry-hero-title {font-size:clamp(21px,5.8vw,32px);line-height:1.12;letter-spacing:-.045em;font-weight:780;text-wrap:initial;}
+.bb-entry-natural .bb-entry-hero-description {margin:8px 0 0;font-size:clamp(11px,3vw,14px);line-height:1.42;}
+.bb-entry-food-stage {inset:0 0 0 44%;overflow:hidden;display:flex;align-items:center;justify-content:center;}
+.bb-entry-food-halo {inset:12% 0 4%;background:radial-gradient(ellipse,#f2b86e4a,transparent 70%);}
+.bb-entry-platter {position:relative;width:100%;max-width:268px;aspect-ratio:660/502;margin-top:12px;isolation:isolate;animation:bb-entry-platter-in .85s cubic-bezier(.2,.8,.2,1) both;}
+.bb-entry-composition {position:relative;z-index:2;display:block;width:100%;height:auto;object-fit:contain;filter:drop-shadow(0 4px 5px #70432822);}
+@keyframes bb-entry-platter-in {from{opacity:0;transform:translate(9px,7px) scale(.96)}to{opacity:1;transform:none}}
+/* The transparent top of the platter permits the steam to emerge from the rice.
+   The solid food and front rim occlude the lower plume. */
+.bb-entry-food-stage .bb-entry-vapour {position:absolute;left:17%;top:-15%;width:42%;height:53%;z-index:1;opacity:.78;}
+.bb-entry-stage[data-motion-paused="true"] .bb-entry-platter {animation:none!important;}
+.bb-entry-natural.bb-access-premium.bb-access-discovery .bb-access-customer {min-height:62px;border-radius:14px;gap:10px;padding:10px 12px;box-shadow:0 2px 5px #e51d3115;}
+.bb-entry-natural .bb-welcome-customer-icon {width:39px;height:39px;border-radius:10px;}
+.bb-entry-natural.bb-access-premium.bb-access-discovery .bb-access-business-row {grid-template-columns:30px minmax(0,1fr);align-items:start;min-height:65px;padding:10px 8px;gap:7px;border-radius:12px;}
+.bb-entry-natural .bb-welcome-business-icon {width:30px;height:30px;align-self:center;}
+.bb-entry-natural.bb-access-premium.bb-access-discovery .bb-access-business-copy {display:grid;grid-template-rows:minmax(16px,auto) minmax(26px,auto);align-content:start;gap:3px;align-items:start;}
+.bb-entry-natural.bb-access-premium.bb-access-discovery .bb-access-business-copy strong {font-size:clamp(11px,3.25vw,14px);line-height:1.3;}
+.bb-entry-natural.bb-access-premium.bb-access-discovery .bb-access-business-copy small {font-size:10px;line-height:1.35;}
+.bb-entry-natural .bb-dyk-story.bb-discovery-story {grid-template-columns:clamp(68px,21vw,100px) minmax(0,1fr);padding:10px;gap:10px;background:#fbf6ee;border-radius:12px;}
+.bb-entry-natural .bb-bites.bb-bites--login .bb-discovery-story .bb-bites-photo {height:clamp(76px,22vw,102px);border-radius:8px;}
+.bb-entry-natural .bb-discovery-copy {gap:4px;}
+.bb-entry-natural .bb-entry-discovery-tools {display:flex;align-items:flex-start;justify-content:space-between;gap:4px;min-width:0;}
+.bb-entry-natural .bb-entry-story-options {flex:1;min-width:0;font-size:11px;color:#75695e;}
+.bb-entry-natural .bb-entry-story-options>summary {min-height:44px;display:flex;align-items:center;cursor:pointer;width:fit-content;list-style:none;gap:4px;}
+.bb-entry-natural .bb-entry-story-options>summary::-webkit-details-marker {display:none;}
+.bb-entry-natural .bb-entry-story-options>summary::before {content:"";width:5px;height:5px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:rotate(-45deg);}
+.bb-entry-natural .bb-entry-story-options[open]>summary::before {transform:rotate(45deg);}
+.bb-entry-natural .bb-entry-discovery-tools .bb-bites-nav {flex:0 0 auto;margin:0;border:0;}
+.bb-entry-natural .bb-entry-story-options .bb-bites-meta {display:grid;justify-content:stretch;gap:0;margin:0;padding:0;align-items:start;}
+.bb-entry-natural .bb-entry-story-options .bb-bites-meta>details {min-width:0;}
+.bb-entry-natural .bb-entry-story-options .bb-bites-credits-body {overflow-wrap:anywhere;}
+.bb-entry-natural .bb-entry-discovery-tools:has(.bb-entry-story-options[open]) {flex-wrap:wrap;}
+.bb-entry-natural .bb-entry-story-options[open] {flex-basis:100%;}
+.bb-entry-natural .bb-entry-story-options>summary:focus-visible {outline:2px solid #b91529;outline-offset:2px;}
+@media(max-width:350px){.bb-entry-natural .bb-entry-stage {min-height:150px;}.bb-entry-natural .bb-entry-hero-title{font-size:19px;}.bb-entry-natural.bb-access-premium.bb-access-discovery .bb-access-business-row{grid-template-columns:25px minmax(0,1fr);gap:5px;padding:9px 6px;}.bb-entry-natural .bb-welcome-business-icon{width:25px;height:25px;}.bb-entry-natural.bb-access-premium.bb-access-discovery .bb-access-business-copy strong{font-size:11px;}}
+@media(min-width:900px){.bb-entry-natural .bb-entry-stage{min-height:224px;}.bb-entry-natural .bb-dyk-story.bb-discovery-story{grid-template-columns:100px minmax(0,1fr);}}
+@media(prefers-reduced-motion:reduce){.bb-entry-platter {animation:none!important;}}

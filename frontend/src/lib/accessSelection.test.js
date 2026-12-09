@@ -38,7 +38,7 @@ test("Bro Bites is secondary to customer and business login, with source credits
 });
 
 test("chooser keeps live hero copy and real role actions",()=>{
- assert.match(view,/Your food court<br\/>at work/);
+ assert.match(view,/Your food<br\/>court at work/);
  assert.match(view,/<h1 className="sr-only">Choose account type<\/h1>/);
  assert.ok(view.indexOf('bb-access-brand')<view.indexOf('bb-access-customer'));
 });
@@ -54,7 +54,7 @@ test("login discovery renders only the current story with natural-height, full-w
  for(const action of ["Pause food stories","Previous food story","Next food story","Sources & credits"]) assert.ok(discovery.includes(action),action);
 });
 
-test("immersive scene has independent motion layers and reduced motion",()=>{assert.match(view,/bb-entry-stage/);assert.match(view,/bb-entry-biryani/);assert.match(view,/bb-entry-combo/);assert.match(view,/bb-immersive-steam/);assert.doesNotMatch(view,/className="bb-immersive-pause"/);assert.match(view,/onFoodMotionChange=\{setFoodMotionPaused\}/);assert.match(readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8"),/prefers-reduced-motion:reduce/);});
+test("immersive scene has independent motion layers and reduced motion",()=>{assert.match(view,/bb-entry-stage/);assert.match(view,/bb-entry-composition/);assert.doesNotMatch(view,/className="bb-entry-(?:biryani|combo)"/);assert.match(view,/bb-immersive-steam/);assert.doesNotMatch(view,/className="bb-immersive-pause"/);assert.match(view,/onFoodMotionChange=\{setFoodMotionPaused\}/);assert.match(readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8"),/prefers-reduced-motion:reduce/);});
 
 test("login story counter is shown once and navigation remains accessible",()=>{
  const discovery=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
@@ -70,13 +70,13 @@ test("approved hero and all thirteen editorial illustrations are present as WebP
   assert.equal(bytes.toString("ascii",0,4),"RIFF");
   assert.equal(bytes.toString("ascii",8,12),"WEBP");
  }
- assert.match(view,/src="\/premium-artwork\/combo-hero.webp"/);
+ assert.match(view,/src="\/premium-artwork\/entry-food-composition.webp"/);
 });
 
 test("entry uses independent food layers and unobtrusive discovery controls",()=>{
  const discovery=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
  const styling=readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8");
- assert.match(view,/src="\/premium-artwork\/combo-hero.webp"/);
+ assert.match(view,/src="\/premium-artwork\/entry-food-composition.webp"/);
  assert.doesNotMatch(view,/className="bb-immersive-garnish bb-immersive-mint"/);
  assert.doesNotMatch(view,/\["mint","onion","anise","tomato"\]/);
  assert.match(styling,/aspect-ratio:941\/398/);
@@ -108,4 +108,15 @@ test("customer sign-in uses exact approved dish sprite with three synchronized o
  assert.match(css,/@keyframes bb-dish-orbit/);
  assert.match(css,/prefers-reduced-motion:reduce[\s\S]*?\.bb-orbit-dish \{animation:none!important/);
  assert.doesNotMatch(route,/bb-live-garnish|bb-signin-motion/);
+});
+
+test("cohesive transparent hero artwork preserves reviewed bytes and layer ordering",()=>{
+ const bytes=readFileSync(new URL("../../public/premium-artwork/entry-food-composition.webp",import.meta.url));
+ assert.equal(bytes.length,109212);
+ assert.equal(createHash("sha256").update(bytes).digest("hex"),"9ccedaedc67cc5c6f4cb95a84f7df32aa0371f7a48897c87cc789f5b8e885173");
+ assert.equal(bytes.toString("ascii",0,4),"RIFF");assert.equal(bytes.toString("ascii",8,12),"WEBP");
+ assert.ok(view.indexOf("bb-entry-vapour")<view.indexOf('className="bb-entry-composition"'));
+ assert.doesNotMatch(view,/src="\/customer-login-food-live-v2.webp"/);
+ const discovery=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
+ assert.match(discovery,/Story options/);
 });
