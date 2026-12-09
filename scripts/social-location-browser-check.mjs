@@ -19,7 +19,7 @@ try {
      const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"*"};
      if(route.request().method()==="OPTIONS") return route.fulfill({status:204,headers:cors});
      const path=url.pathname;
-     const data=path==="/api/locations/1/customer-companies"?[{id:10,name:"Fixture Company",active:true}]:path==="/api/payment/config"?{razorpayEnabled:true,walletEnabled:false,payAtStallEnabled:false}:path==="/auth/register/request-otp"?{success:true,message:"Code sent"}:path==="/auth/google/challenge"?{enabled:true,clientId:"fixture.apps.googleusercontent.com",nonce:"fixture"}:path==="/auth/apple/challenge"?{enabled:true,clientId:"fixture",redirectUri:origin+"/login",nonce:"fixture",state:"fixture"}:path==="/auth/google/exchange"||path==="/auth/apple/exchange"?{status:"mobile_verification_required",ticket:"fixture-"+provider,name:"Test"}:path==="/api/locations/public"?locations:path==="/api/locations/public/search"?{content:locations,totalElements:3,page:0,hasNext:false}:[];
+     const data=path==="/orders/pre-order/items"?[{id:501,locationId:1,name:"Exclusive fixture meal",available:true,price:120,tag:{name:"PreOrderOnly"}}]:path==="/api/locations/1/customer-companies"?[{id:10,name:"Fixture Company",active:true}]:path==="/api/payment/config"?{razorpayEnabled:true,walletEnabled:false,payAtStallEnabled:false}:path==="/auth/register/request-otp"?{success:true,message:"Code sent"}:path==="/auth/google/challenge"?{enabled:true,clientId:"fixture.apps.googleusercontent.com",nonce:"fixture"}:path==="/auth/apple/challenge"?{enabled:true,clientId:"fixture",redirectUri:origin+"/login",nonce:"fixture",state:"fixture"}:path==="/auth/google/exchange"||path==="/auth/apple/exchange"?{status:"mobile_verification_required",ticket:"fixture-"+provider,name:"Test"}:path==="/api/locations/public"?locations:path==="/api/locations/public/search"?{content:locations,totalElements:3,page:0,hasNext:false}:[];
      await route.fulfill({json:data,headers:cors});
     });
     const page=await context.newPage();
@@ -63,6 +63,19 @@ try {
     await page.getByRole("heading",{name:"My Account",exact:true}).waitFor();
     assert.equal(await page.getByText("Complete your profile",{exact:true}).count(),0);
     await page.getByRole("button",{name:"Explore menu"}).click();
+    await page.waitForURL(origin+"/");
+    // Pre-orders are browseable before verification; checkout gates social identity.
+    await page.getByTestId("preorder-entry").click();
+    await page.getByRole("heading",{name:"Place Pre-Order",exact:true}).waitFor();
+    await page.getByRole("button",{name:"Add one Exclusive fixture meal",exact:true}).click();
+    assert.equal(await page.getByRole("heading",{name:"Complete your profile",exact:true}).count(),0);
+    await page.getByTestId("preorder-checkout").click();
+    await page.getByRole("heading",{name:"Complete your profile",exact:true}).waitFor();
+    await page.getByRole("link",{name:"Back to checkout",exact:true}).click();
+    await page.waitForURL(origin+"/pre-orders");
+    await page.getByTestId("preorder-checkout").waitFor();
+    assert(await page.getByTestId("preorder-checkout").isEnabled(),"Pre-order quantities survive profile gate");
+    await page.getByRole("link",{name:"Back to menu",exact:false}).click();
     await page.waitForURL(origin+"/");
     // Fixture cart; no real order or payment.
     await page.evaluate(()=>localStorage.setItem("bro_cart_1",JSON.stringify([{id:101,name:"Fixture meal",price:99,quantity:1,locationId:1,lineKey:"101",isVeg:true}])));

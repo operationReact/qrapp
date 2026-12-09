@@ -15,6 +15,7 @@ import { Route as TermsAndConditionsRouteImport } from './routes/terms-and-condi
 import { Route as SuccessRouteImport } from './routes/success'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as RefundCancellationPolicyRouteImport } from './routes/refund-cancellation-policy'
+import { Route as PreOrdersRouteImport } from './routes/pre-orders'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as PartyOrdersRouteImport } from './routes/party-orders'
@@ -143,6 +144,11 @@ const RefundCancellationPolicyRoute =
     path: '/refund-cancellation-policy',
     getParentRoute: () => rootRouteImport,
   } as any)
+const PreOrdersRoute = PreOrdersRouteImport.update({
+  id: '/pre-orders',
+  path: '/pre-orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -670,6 +676,7 @@ export interface FileRoutesByFullPath {
   '/partner': typeof PartnerRouteWithChildren
   '/party-orders': typeof PartyOrdersRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
+  '/pre-orders': typeof PreOrdersRoute
   '/profile': typeof ProfileRoute
   '/refund-cancellation-policy': typeof RefundCancellationPolicyRoute
   '/search': typeof SearchRoute
@@ -772,6 +779,7 @@ export interface FileRoutesByTo {
   '/orders': typeof OrdersRoute
   '/party-orders': typeof PartyOrdersRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
+  '/pre-orders': typeof PreOrdersRoute
   '/profile': typeof ProfileRoute
   '/refund-cancellation-policy': typeof RefundCancellationPolicyRoute
   '/search': typeof SearchRoute
@@ -876,6 +884,7 @@ export interface FileRoutesById {
   '/partner': typeof PartnerRouteWithChildren
   '/party-orders': typeof PartyOrdersRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
+  '/pre-orders': typeof PreOrdersRoute
   '/profile': typeof ProfileRoute
   '/refund-cancellation-policy': typeof RefundCancellationPolicyRoute
   '/search': typeof SearchRoute
@@ -982,6 +991,7 @@ export interface FileRouteTypes {
     | '/partner'
     | '/party-orders'
     | '/privacy-policy'
+    | '/pre-orders'
     | '/profile'
     | '/refund-cancellation-policy'
     | '/search'
@@ -1084,6 +1094,7 @@ export interface FileRouteTypes {
     | '/orders'
     | '/party-orders'
     | '/privacy-policy'
+    | '/pre-orders'
     | '/profile'
     | '/refund-cancellation-policy'
     | '/search'
@@ -1187,6 +1198,7 @@ export interface FileRouteTypes {
     | '/partner'
     | '/party-orders'
     | '/privacy-policy'
+    | '/pre-orders'
     | '/profile'
     | '/refund-cancellation-policy'
     | '/search'
@@ -1292,6 +1304,7 @@ export interface RootRouteChildren {
   PartnerRoute: typeof PartnerRouteWithChildren
   PartyOrdersRoute: typeof PartyOrdersRoute
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
+  PreOrdersRoute: typeof PreOrdersRoute
   ProfileRoute: typeof ProfileRoute
   RefundCancellationPolicyRoute: typeof RefundCancellationPolicyRoute
   SearchRoute: typeof SearchRoute
@@ -1347,6 +1360,13 @@ declare module '@tanstack/react-router' {
       path: '/refund-cancellation-policy'
       fullPath: '/refund-cancellation-policy'
       preLoaderRoute: typeof RefundCancellationPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pre-orders': {
+      id: '/pre-orders'
+      path: '/pre-orders'
+      fullPath: '/pre-orders'
+      preLoaderRoute: typeof PreOrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/profile': {
@@ -2234,6 +2254,7 @@ const rootRouteChildren: RootRouteChildren = {
   PartnerRoute: PartnerRouteWithChildren,
   PartyOrdersRoute: PartyOrdersRoute,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
+  PreOrdersRoute: PreOrdersRoute,
   ProfileRoute: ProfileRoute,
   RefundCancellationPolicyRoute: RefundCancellationPolicyRoute,
   SearchRoute: SearchRoute,

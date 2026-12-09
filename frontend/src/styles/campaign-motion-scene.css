@@ -347,3 +347,54 @@
 .bb-campaign-motion[data-motion-scene="combo"] .bb-combo-world{left:0!important;right:0!important;translate:none!important;transform:none!important;}
 .bb-campaign-motion[data-motion-scene="combo"] .bb-combo-golden-meal>.bb-combo-meal-image{max-width:100%!important;max-height:100%!important;}
 .bb-campaign-motion[data-motion-scene="combo"] .bb-combo-golden-lid>.bb-combo-lid-image{object-position:center bottom!important;}
+
+/* Celebration theatre — live balloons, curtains, light chase and a
+   separate platter reveal. The old banquet photo is only a fallback. */
+.bb-campaign-motion[data-party-artwork="celebration"]{--scene-deep:#251329;--scene-base:#56213e;--scene-ink:#f8dca5;}
+.bb-campaign-motion[data-party-artwork="celebration"] .bb-motion-background{background:radial-gradient(ellipse at 50% 72%,#96526a 0%,transparent 58%),linear-gradient(145deg,#26122e,#59233e 65%,#321329);}
+.bb-campaign-motion[data-party-artwork="celebration"] .bb-party-setting{display:none}
+.bb-campaign-motion[data-party-artwork="celebration"] .bb-motion-stage{left:0;right:0;margin-inline:auto;top:auto;bottom:13px;width:100%;max-width:100%;height:47%;transform:none!important;translate:none!important;overflow:visible;isolation:isolate}
+.bb-campaign-motion[data-party-artwork="celebration"] .bb-motion-custom-art[data-artwork-source="bundled"]{inset:0 12% 0;filter:drop-shadow(0 8px 5px #160b23b0)}
+.bb-campaign-motion[data-party-artwork="celebration"] .bb-motion-plinth{left:12%;right:12%;bottom:-3%;height:24%;background:radial-gradient(ellipse,#ecb66b66,#411b35 60%,transparent 72%);opacity:1}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="celebration"] .campaign-content{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;left:0;right:0;top:9px;bottom:auto;width:100%;padding:0 13%;gap:3px;z-index:5}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="celebration"] .bb-motion-eyebrow{font-size:9px;letter-spacing:.14em;color:#f8dca5}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="celebration"] .campaign-title{font-family:Georgia,serif;font-weight:700;font-style:normal;font-size:clamp(25px,7cqw,39px);line-height:1.08;text-align:center;color:#fff4dc;white-space:nowrap;text-shadow:0 3px 9px #1e0d1b}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="celebration"] .campaign-subtitle{font-size:clamp(10px,2.6cqw,13px);line-height:1.22;text-align:center;color:#ffe9df;padding:0}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="celebration"] .bb-motion-cta-wrap{align-self:center}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="celebration"] .campaign-cta{min-height:34px;height:34px;background:linear-gradient(180deg,#fff0cc,#edbc70);color:#4c233a;border:1px solid #eec17c;border-radius:999px;padding-inline:14px;white-space:nowrap}
+.bb-party-live{position:absolute;inset:0 0 20px;pointer-events:none;overflow:hidden;z-index:4;isolation:isolate}
+.bb-party-live-lights{position:absolute;left:8%;right:8%;top:1px;display:flex;justify-content:space-between;border-top:1px solid #e9b16b88;border-radius:50%}
+.bb-party-live-lights i{height:5px;width:5px;border-radius:50%;background:#ffe4a5;box-shadow:0 0 9px 2px #f9c970aa;transform:translateY(calc((6 - var(--i)) * (6 - var(--i)) * .12px))}
+.bb-party-balloon{position:absolute;left:var(--x);top:var(--y);width:clamp(22px,7cqw,42px);aspect-ratio:.77;transform:rotate(var(--tilt));transform-origin:50% 90%}
+.bb-party-balloon i{display:block;width:100%;height:100%;border-radius:50% 50% 48% 48%;background:radial-gradient(ellipse at 29% 20%,#fff9 0%,transparent 27%),radial-gradient(ellipse at 34% 31%,var(--balloon-color),#371128 110%);box-shadow:inset -4px -5px 8px #220e2670,0 3px 8px #1e0c2955}
+.bb-party-balloon i::after{content:"";position:absolute;left:43%;bottom:-3px;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:5px solid var(--balloon-color)}
+.bb-party-balloon b{position:absolute;top:100%;left:50%;width:9px;height:28px;border-left:1px solid #e0b287;border-radius:50%;transform:rotate(11deg)}
+.bb-party-burst{position:absolute;left:92%;top:32%;width:1px;height:1px}
+.bb-party-burst i{position:absolute;display:block;width:5px;height:9px;border-radius:1px;background:var(--confetti);opacity:0;transform:rotate(var(--angle)) translateY(0)}
+.bb-party-curtain{position:absolute;top:0;bottom:0;width:52%;background:repeating-linear-gradient(96deg,#321329,#67213e 12%,#3d1530 23%,#792a45 35%);box-shadow:0 0 10px #180d25;opacity:0;transform:translateX(-100%)}
+.bb-party-curtain-right{right:0;transform:translateX(100%)}
+.bb-party-live[data-celebration-playing="true"] .bb-party-balloon{animation:bb-party-float 3.5s ease-in-out infinite;animation-delay:calc(var(--i)*-.7s)}
+.bb-party-live[data-celebration-playing="true"] .bb-party-pop i,.bb-party-live[data-celebration-playing="true"] .bb-party-pop b{animation:bb-party-balloon-pop 5.4s ease-in-out infinite}
+.bb-party-live[data-celebration-playing="true"] .bb-party-burst i{animation:bb-party-confetti-burst 5.4s ease-out infinite}
+.bb-party-live[data-celebration-playing="true"] .bb-party-live-lights i{animation:bb-party-light-chase 1.8s ease-in-out infinite;animation-delay:calc(var(--i)*.10s)}
+.bb-party-live[data-celebration-playing="true"] .bb-party-curtain{animation:bb-party-open-left .85s cubic-bezier(.2,.7,.15,1) both}
+.bb-party-live[data-celebration-playing="true"] .bb-party-curtain-right{animation-name:bb-party-open-right}
+@keyframes bb-party-open-left{0%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(-100%)}}
+@keyframes bb-party-open-right{0%{opacity:1;transform:translateX(0)}100%{opacity:1;transform:translateX(100%)}}
+@keyframes bb-party-float{0%,100%{transform:translateY(0) rotate(var(--tilt))}50%{transform:translateY(-10px) rotate(calc(var(--tilt) + 9deg))}}
+@keyframes bb-party-balloon-pop{0%,34%,100%{opacity:1;scale:1}40%{opacity:1;scale:1.15}41%,79%{opacity:0;scale:.1}90%{opacity:1;scale:.65}}
+@keyframes bb-party-confetti-burst{0%,39%{opacity:0;transform:rotate(var(--angle)) translateY(0)}41%{opacity:1}62%{opacity:1;transform:rotate(var(--angle)) translateY(var(--distance)) rotate(140deg)}75%,100%{opacity:0;transform:rotate(var(--angle)) translateY(calc(var(--distance)*1.5)) rotate(240deg)}}
+@keyframes bb-party-light-chase{0%,100%{opacity:.65;scale:.85}50%{opacity:1;scale:1.2}}
+@media(max-width:1023px){
+ .bb-unified-canvas:has([data-party-artwork="celebration"]) .bb-hero-promotion-space{height:clamp(188px,49vw,224px)}
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="celebration"] .campaign-content{top:calc(var(--bb-hero-controls-height,100px) + 10px);bottom:auto;width:100%;padding:0 12%;gap:3px}
+ .bb-unified-canvas .bb-campaign-motion[data-party-artwork="celebration"] .bb-motion-stage{left:0;right:0;top:auto;bottom:17px;height:clamp(75px,23vw,104px);width:100%}
+ .bb-unified-canvas .bb-party-live{top:var(--bb-hero-controls-height,100px)}
+}
+@media(prefers-reduced-motion:reduce){.bb-party-live *{animation:none!important}}
+/* Exclusive next-day service: deliberately different from the combo emerald
+   and celebration plum scenes. No invented stock or countdown. */
+.bb-campaign-motion[data-scene-layout="breakfast-clock"] .bb-motion-background{background:radial-gradient(ellipse at 22% 69%,#f6ce8655,transparent 48%),linear-gradient(135deg,#163452,#244f6b 65%,#102d4b)}
+.bb-campaign-motion[data-scene-layout="breakfast-clock"] .bb-preorder-clock{border-color:#ffdb94a0;opacity:1;filter:drop-shadow(0 0 5px #ffe1a955)}
+.bb-campaign-motion[data-scene-layout="breakfast-clock"][data-playing="true"] .bb-preorder-clock i{animation:bb-preorder-hand 6s linear infinite}
+@keyframes bb-preorder-hand{from{transform:rotate(0)}to{transform:rotate(360deg)}}

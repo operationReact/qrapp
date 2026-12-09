@@ -101,6 +101,8 @@ try {
    }
    await page.evaluate(()=>window.scrollTo({top:0,left:0,behavior:"instant"}));
    const header=home.getByTestId("storefront-header");
+   await home.getByTestId("preorder-entry").waitFor();
+   assert.match(await home.getByTestId("preorder-entry").innerText(),/1 special dish/);
    const search=header.getByRole("searchbox",{name:"Search menu"});
    await search.waitFor();
    assert.equal(await home.getByRole("region",{name:"Sign in to place your order"}).count(),0,"Duplicate guest sign-in card must be absent");
@@ -204,14 +206,14 @@ try {
        assert(Math.abs(composition.titleCenter-composition.panelCenter)<4&&Math.abs(composition.ctaCenter-composition.panelCenter)<4,"Party centered title and CTA: "+JSON.stringify(composition));
        assert(composition.ctaBottom<composition.stageBottom-18,"CTA remains above carousel navigation");
        assert(Math.abs((composition.stageLeft+composition.stageRight)/2-composition.panelCenter)<=2,"Banquet art must be centered on the actual slide, not merely inside its own stage: "+JSON.stringify(composition));
-       assert(composition.stageLeft>=composition.panelLeft-1&&composition.stageRight<=composition.panelRight+1&&Math.abs(composition.stageBottom-composition.panelBottom)<=1,"All banquet artwork fits within the slide: "+JSON.stringify(composition));
+       assert(composition.stageLeft>=composition.panelLeft-1&&composition.stageRight<=composition.panelRight+1&&composition.stageBottom<=composition.panelBottom,"All celebration artwork fits within the slide: "+JSON.stringify(composition));
        if(width<=438)assert(Math.abs(composition.stageWidth-composition.panelWidth)<=2,"Full-width banquet artwork on phones: "+JSON.stringify(composition));
-       assert.equal(await hero.locator('[data-campaign-active="true"]').getAttribute("data-party-artwork"),"environment");
-       assert.equal(await hero.locator('[data-campaign-active="true"] .bb-party-signboard span').count(),3);
+       assert.equal(await hero.locator('[data-campaign-active="true"]').getAttribute("data-party-artwork"),"celebration");
+       assert.equal(await hero.locator('[data-campaign-active="true"] .bb-party-balloon').count(),4);
      }
      const premium=hero.locator('[data-campaign-active="true"] .bb-motion-custom-art[data-artwork-source="bundled"] img');
      await premium.waitFor({state:"visible"});
-     const expectedArtwork=["preorder-hero.webp","combo-golden-meal.webp","party-celebration-environment.webp"][n-1];
+     const expectedArtwork=["preorder-hero.webp","combo-golden-meal.webp","party-hero.webp"][n-1];
      await page.waitForFunction(expected=>{
        const img=document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-custom-art[data-artwork-source="bundled"] img');
        return img&&img.complete&&img.naturalWidth===(expected==="party-celebration-environment.webp"?1440:expected==="combo-golden-meal.webp"?446:512)&&img.currentSrc.endsWith("/premium-artwork/"+expected);
@@ -225,8 +227,8 @@ try {
        const fit=getComputedStyle(img).objectFit;
        return {fit,rect:{x:r.x,y:r.y,w:r.width,h:r.height},stageRect:{x:stage.x,y:stage.y,w:stage.width,h:stage.height},withinPanel:r.left>=panel.left-1&&r.right<=panel.right+1&&r.top>=panel.top-1&&r.bottom<=panel.bottom+1,inside:r.left>=stage.left-1&&r.right<=stage.right+1&&r.top>=stage.top-1&&r.bottom<=stage.bottom+1,transparent:pixels.some((v,i)=>i%4===3&&v===0),opaque:pixels.some((v,i)=>i%4===3&&v===255)};
      });
-     assert(geometry.inside&&geometry.opaque&&(n===3?!geometry.transparent:geometry.transparent),"Premium artwork must decode and remain inside stage at "+width+"px, campaign "+n+": "+JSON.stringify(geometry));
-     if(n===3)assert(geometry.withinPanel&&geometry.fit==="contain","Entire banquet composition must be visible, without crop or distortion");
+     assert(geometry.inside&&geometry.opaque&&geometry.transparent,"Premium artwork must decode and remain inside stage at "+width+"px, campaign "+n+": "+JSON.stringify(geometry));
+     if(n===3)assert(geometry.withinPanel&&geometry.fit==="contain","Entire celebration platter must be visible, without crop or distortion");
      // Image.decode and geometry alone do not prove the compositor has painted the
      // meal. Verify the actual rendered pixels in the active food stage.
      await premium.evaluate(async img=>{await img.decode();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
@@ -293,6 +295,7 @@ try {
        }));
        console.log("Campaign frame timing (CI Chromium, not device certification)",name,JSON.stringify(timing));
        await page.screenshot({path:out+"/412-"+name+"-motion-frame-2.png",animations:"allow"});
+       if(n===3){const live=activeScene.locator(".bb-party-live");await live.waitFor();const tracks=await live.evaluate(root=>root.getAnimations({subtree:true}).map(a=>a.animationName));for(const name of ["bb-party-float","bb-party-balloon-pop","bb-party-confetti-burst","bb-party-light-chase"])assert(tracks.includes(name),"Independent celebration animation: "+name);}
        if(n===2){
          const cycle=activeScene.locator(".bb-combo-cycle");
          await cycle.waitFor();
@@ -339,7 +342,7 @@ try {
      for(const [n,label,title] of [[1,"Pre-order now","Place Pre-Order"],[2,"Explore combos","Combo Deals"],[3,"Start party order","Create Party Order"]]){
        await selectCampaign(n);
        await hero.getByRole("button",{name:label,exact:true}).click();
-       const dialog=page.getByRole("dialog").filter({hasText:title});
+       const dialog=n===1?page.locator(".bb-preorder-page"):page.getByRole("dialog").filter({hasText:title});
        await dialog.waitFor({state:"visible"});
        if(n===1){
          await dialog.getByText("Test Pre-Order Meal",{exact:true}).waitFor();
@@ -374,7 +377,7 @@ try {
          await page.waitForFunction(()=>!JSON.parse(localStorage.getItem("bro_cart_1")||"[]").some(i=>i.id===31));
          console.log("Verified fixed combo catalogue, actual sale ID, savings, diet filter and quantity; mock API, no payment");
        }
-       await page.keyboard.press("Escape");
+       if(n===1){await page.screenshot({path:out+"/412-exclusive-preorders.png",animations:"disabled"});await dialog.getByRole("button",{name:"Cancel",exact:true}).click();await page.waitForURL(origin+"/");await home.waitFor();}else await page.keyboard.press("Escape");
        await dialog.waitFor({state:"hidden"});
      }
      await selectCampaign(1);

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { createSceneAnimation, getMotionArtwork, getSceneMotion, getBundledArtwork, getCelebrationEnvironment, getGoldenComboArtwork } from "./campaignScenes";
 import GoldenComboScene from "./GoldenComboScene";
+import PartyCelebrationLayers from "./PartyCelebrationLayers";
 import { runCampaignAction } from "./campaignActions";
 import { resolveCreative } from "./campaignCreatives";
 import "@/styles/campaign-motion-scene.css";
@@ -68,7 +69,8 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
  const customReady=customArtwork&&!failedArtwork.includes(keyFor(customArtwork));
  const bundledReady=bundledArtwork&&!failedArtwork.includes(keyFor(bundledArtwork));
  const environment=scene.key==="party"?getCelebrationEnvironment():null;
- const environmentReady=Boolean(environment&&!customReady&&!failedArtwork.includes(keyFor(environment)));
+ const environmentReady=Boolean(environment&&!customReady&&!bundledReady&&!failedArtwork.includes(keyFor(environment)));
+ const celebration=scene.key==="party"&&!customReady&&bundledReady;
  const artwork=customReady?customArtwork:environmentReady?environment:bundledReady?bundledArtwork:null;
  const artworkKey=keyFor(artwork);
  const [goldenFailed,setGoldenFailed]=useState(false);
@@ -107,8 +109,9 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
    </motion.div>,
  };
  return <div ref={root} className="bb-campaign-motion campaign-presentation campaign-placement-hero bb-campaign-artboard"
-     data-motion-scene={scene.key} data-party-artwork={scene.key==="party"?(environmentReady?"environment":"foreground"):undefined} data-scene-layout={scene.layout} data-campaign-active={active} data-animation={enabled?"LAYERED":"NONE"}
+     data-motion-scene={scene.key} data-party-artwork={scene.key==="party"?(celebration?"celebration":environmentReady?"environment":"foreground"):undefined} data-scene-layout={scene.layout} data-campaign-active={active} data-animation={enabled?"LAYERED":"NONE"}
      data-has-copy="true" data-placement="HERO" data-playing={playing}>
    <Creative key={replayKey} {...slots}/>
+   {celebration&&<PartyCelebrationLayers key={"celebrate:"+replayKey+":"+playing} playing={playing}/> }
  </div>;
 }

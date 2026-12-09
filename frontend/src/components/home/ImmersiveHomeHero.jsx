@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, useRef, useLayoutEffect } from "react";
 import PropTypes from "prop-types";
 import Autoplay from "embla-carousel-autoplay";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { WalletIcon } from "@phosphor-icons/react";
 import { useAuth } from "@/context/AuthContext";
@@ -19,8 +19,8 @@ import SegmentedFilter from "@/components/SegmentedFilter";
 import { homeCampaignFeedOptions } from "@/query/options/home-campaigns";
 import CampaignPresentation from "./CampaignPresentationView";
 import { selectLaunchCampaigns } from "./campaignScenes";
-import CustomerPreOrderDialog from "@/components/CustomerPreOrderDialog";
 import { preOrderItemsOptions } from "@/query/options/orders";
+import { eligiblePreOrderItems } from "@/lib/preOrderFlow";
 import {publicCombosOptions} from "@/query/options/combos";
 import CombosDrawer from "@/components/CombosDrawer";
 import BuildYourOwnComboDrawer from "@/components/BuildYourOwnComboDrawer";
@@ -150,6 +150,7 @@ export default function ImmersiveHomeHero({
   header = null,
   searchActive = false,
 }) {
+  const navigate = useNavigate();
   const { data } = useQuery(homeCampaignFeedOptions(locationId));
   const { user } = useAuth();
   const { data: walletData, isLoading: loadingWallet } = useQuery({
@@ -162,8 +163,8 @@ export default function ImmersiveHomeHero({
   const heroCampaigns=useMemo(()=>{
     const prices=(Array.isArray(fixedCombos)?fixedCombos:[]).filter(c=>c.availabilityStatus==="AVAILABLE"&&Number(c.sellableMenuItemId)>0&&Number(c.comboPrice)>0).map(c=>Number(c.comboPrice));
     const min=prices.length?Math.min(...prices):null;
-    return selectLaunchCampaigns(data?.hero,Array.isArray(preOrderItems)&&preOrderItems.length>0).map(c=>c.targetType==="COMBO"&&min!=null?{...c,subtitle:"Complete meals from "+min.toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2})}:c);
-  },[data?.hero,preOrderItems,fixedCombos]);
+    return selectLaunchCampaigns(data?.hero,eligiblePreOrderItems(preOrderItems,locationId).length>0).map(c=>c.targetType==="COMBO"&&min!=null?{...c,subtitle:"Complete meals from "+min.toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2})}:c);
+  },[data?.hero,preOrderItems,fixedCombos,locationId]);
   const slides = heroCampaigns.length > 0 ? heroCampaigns : [{ id: "fallback", title: "Good food. Great breaks.", subtitle: "Explore your food court menu.", badge: "BRO & BRO", animationPreset: "NONE" }];
 
   const plugin = useMemo(
@@ -191,7 +192,6 @@ export default function ImmersiveHomeHero({
     return () => { observer?.disconnect(); window.removeEventListener("resize",sync); };
   }, [Boolean(header)]);
 
-  const [preOrderOpen,setPreOrderOpen]=useState(false);
   const [partyOpen, setPartyOpen] = useState(false);
   const [partyPending, setPartyPending] = useState(false);
   const [partyCreated, setPartyCreated] = useState(false);
@@ -199,7 +199,7 @@ export default function ImmersiveHomeHero({
   const [byocOpen, setByocOpen] = useState(false);
 
   const handlers = {
-    openPreOrder: () => setPreOrderOpen(true),
+    openPreOrder: () => navigate({to:"/pre-orders"}),
     openPartyOrder: () => setPartyOpen(true),
     openCombos: () => setCombosOpen(true),
     openByoc: () => setByocOpen(true),
@@ -209,7 +209,6 @@ export default function ImmersiveHomeHero({
     <div ref={canvasRef} className={`customer-home-hero relative isolate overflow-hidden rounded-b-3xl${header ? " bb-unified-canvas" : ""}${header && searchActive ? " bb-canvas-searching" : ""}`} data-unified-canvas={header ? "true" : undefined}>
       {header && <div ref={headerRef} className="bb-hero-controls">{header}</div>}
       {header && <div className="bb-hero-promotion-space" aria-hidden="true"/>}
-      {preOrderOpen && <CustomerPreOrderDialog open={preOrderOpen} onOpenChange={setPreOrderOpen} />}
       <CombosDrawer open={combosOpen} onOpenChange={setCombosOpen} />
       <BuildYourOwnComboDrawer open={byocOpen} onOpenChange={setByocOpen} />
 

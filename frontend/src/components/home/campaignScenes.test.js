@@ -120,3 +120,5 @@ test("golden combo food has a visibly larger approach and a hold before closing"
  assert.match(track,/78%\{transform:scale\(\.98\)/);
  assert.doesNotMatch(track,/opacity|visibility|display/);
 });
+
+test("party uses independent foreground animation even when legacy campaign was static",()=>{const live=readFileSync(new URL("./PartyCelebrationLayers.jsx",import.meta.url),"utf8");const css=readFileSync(new URL("../../styles/campaign-motion-scene.css",import.meta.url),"utf8");for(const track of ["bb-party-float","bb-party-balloon-pop","bb-party-confetti-burst","bb-party-light-chase","bb-party-open-left"])assert.ok(css.includes("@keyframes "+track));assert.match(live,/data-celebration-playing=\{playing\}/);assert.equal(selectLaunchCampaigns([{targetType:"PARTY_ORDER",animationPreset:"NONE"}],false)[0].animationPreset,"PREMIUM_REVEAL");});

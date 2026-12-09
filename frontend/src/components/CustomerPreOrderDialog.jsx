@@ -1,6 +1,8 @@
 import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { eligiblePreOrderItems,nextPreOrderSchedule,readPreOrderDraft,savePreOrderDraft,clearPreOrderDraft } from "@/lib/preOrderFlow";
+import "@/styles/pre-order-experience.css";
 import { toast } from "sonner";
 import { createPreOrder } from "@/services/order-service";
 import { walletGetBalance } from "@/services/wallet-service";
@@ -42,24 +44,6 @@ function loadRazorpayScript() {
   });
 }
 
-// ── Next working day ──────────────────────────────────────────────────────────
-function getNextWorkingDay() {
-  const d = new Date();
-  d.setHours(12, 0, 0, 0);
-  do {
-    d.setDate(d.getDate() + 1);
-  } while (d.getDay() === 0 || d.getDay() === 6);
-  return d;
-}
-
-function formatScheduledDate(d) {
-  return d.toLocaleDateString("en-IN", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-}
-
 function formatCurrency(n) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
@@ -73,27 +57,31 @@ export default function CustomerPreOrderDialog({
   initialItem,
   open,
   onOpenChange,
+  asPage = false,
 }) {
-  const { user } = useAuth();
+  const { user, socialIdentity } = useAuth();
   const { activeLocationId } = useLocation();
   const navigate = useNavigate();
-  const { data: allItems = [], isLoading, isError, refetch } = useQuery({...preOrderItemsOptions(activeLocationId),enabled:open && !!activeLocationId});
-  const { data: paymentConfig, isLoading: paymentConfigLoading } = useQuery(
+  const { data: rawItems = [], isLoading, isError, refetch } = useQuery({...preOrderItemsOptions(activeLocationId),enabled:open && !!activeLocationId});
+  const { data: paymentConfig, isLoading: paymentConfigLoading, isError:paymentConfigError,refetch:retryPaymentConfig } = useQuery(
     {...paymentConfigOptions(activeLocationId),enabled:open && !!activeLocationId},
   );
 
-  const scheduledDate = useMemo(() => getNextWorkingDay(), []);
-  const scheduledLabel = formatScheduledDate(scheduledDate);
-  const scheduledAt = scheduledDate.toISOString().slice(0, 19);
+  const allItems=useMemo(()=>eligiblePreOrderItems(rawItems,activeLocationId),[rawItems,activeLocationId]);
+  const {label:scheduledLabel,scheduledAt}=nextPreOrderSchedule();
 
   const [quantities, setQuantities] = useState(() =>
-    initialItem ? { [initialItem.id]: 1 } : {},
+    initialItem ? { [initialItem.id]: 1 } : readPreOrderDraft(activeLocationId),
   );
   const [phone, setPhone] = useState(user?.phone ?? "");
+  const pendingSocial=!user?.token&&Boolean(socialIdentity);
   const [note, setNote] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("RAZORPAY");
   const [walletBalance, setWalletBalance] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [draftLocation,setDraftLocation]=useState(activeLocationId);
+  if(draftLocation!==activeLocationId){setDraftLocation(activeLocationId);setQuantities(readPreOrderDraft(activeLocationId));}
+  useEffect(()=>{if(activeLocationId&&asPage)savePreOrderDraft(activeLocationId,quantities)},[activeLocationId,quantities,asPage]);
 
   // Reset when different item clicked
   const [lastInitial, setLastInitial] = useState(initialItem?.id);
@@ -161,10 +149,12 @@ export default function CustomerPreOrderDialog({
           ? "WALLET"
           : ""
     : paymentMethod;
-  const isValid = Boolean(activeLocationId) && phone.trim().length >= 10 && selectedItems.length > 0 && !isError;
+  const isValid = Boolean(activeLocationId) && (pendingSocial || /^(?:\+91|91)?[6-9]\d{9}$/.test(phone.trim())) && selectedItems.length > 0 && !isError && !isLoading;
 
   const handleCheckout = async () => {
-    if (!isValid || submitting || paymentConfigLoading || !effectivePaymentMethod) return;
+    if (!isValid || submitting) return;
+    if(pendingSocial){savePreOrderDraft(activeLocationId,quantities);onOpenChange?.(false);navigate({to:"/register",state:{from:"/pre-orders"}});return;}
+    if(paymentConfigLoading || !paymentConfig || !effectivePaymentMethod) return;
     setSubmitting(true);
     try {
       const res = await createPreOrder({
@@ -180,11 +170,12 @@ export default function CustomerPreOrderDialog({
       });
 
       if (effectivePaymentMethod === "WALLET") {
-        onOpenChange(false);
+        clearPreOrderDraft(activeLocationId);
+        if(!asPage)onOpenChange(false);
         navigate({
           to: "/success",
           state: {
-            paymentMethod: "WALLET",
+            paymentMethod: "WALLET",preOrder:true,scheduledLabel,
             orderNumber: res?.orderNumber,
             orderId: res?.orderId,
           },
@@ -196,7 +187,7 @@ export default function CustomerPreOrderDialog({
       const { payment } = res;
       const rzpOrderId =
         payment?.rzpOrderId || payment?.orderId || payment?.order_id;
-      if (!rzpOrderId) {
+      if (!rzpOrderId || String(rzpOrderId).startsWith("mock_rzp_")) {
         toast.error("Payment preparation failed. Please try again.");
         return;
       }
@@ -209,11 +200,12 @@ export default function CustomerPreOrderDialog({
         key: payment.key,
         order_id: rzpOrderId,
         handler: () => {
-          onOpenChange(false);
+          clearPreOrderDraft(activeLocationId);
+          if(!asPage)onOpenChange(false);
           navigate({
             to: "/success",
             state: {
-              paymentMethod: "RAZORPAY",
+              paymentMethod: "RAZORPAY",preOrder:true,scheduledLabel,
               orderNumber: res?.orderNumber,
               orderId: res?.orderId,
             },
@@ -237,17 +229,19 @@ export default function CustomerPreOrderDialog({
     }
   };
 
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange} className="px-4">
-      <DialogContent className="max-w-sm max-h-[70vh] flex flex-col gap-0 p-0 overflow-hidden">
-        <DialogHeader className="px-5 pt-5 pb-3 border-b shrink-0">
-          <DialogTitle className="flex items-center gap-2 text-base">
+  const Header=asPage?"header":DialogHeader, Title=asPage?"h1":DialogTitle, Footer=asPage?"footer":DialogFooter;
+  const body=<>
+        <Header className="bb-preorder-heading">
+          {asPage&&<Link to="/" className="bb-preorder-back">‹ Back to menu</Link>}
+          <span className="bb-preorder-kicker">THE AHEAD-OF-TIME MENU</span>
+          <Title className="flex items-center gap-2 text-xl font-bold">
             <CalendarCheckIcon className="size-5 text-primary" weight="fill" />
             Place Pre-Order
-          </DialogTitle>
-        </DialogHeader>
+          </Title>
+          <p>Special dishes made for advance orders. Choose yours for the next working day.</p>
+        </Header>
 
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <div className="bb-preorder-body flex-1 overflow-y-auto px-4 py-4 space-y-4">
           {/* Schedule banner */}
           <div className="rounded-lg bg-primary/3 border border-primary/5 px-4 py-3 flex items-start gap-3">
             <CalendarCheckIcon className="size-5 text-primary shrink-0 mt-0.5" weight="fill" />
@@ -265,7 +259,7 @@ export default function CustomerPreOrderDialog({
           <div className="space-y-1.5">
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-semibold text-zinc-600">
-                Select items
+                Exclusive menu · {allItems.length} {allItems.length===1?"dish":"dishes"}
               </span>
               <Badge className="h-4 bg-primary/10 text-primary border-primary/20 text-[10px] px-1.5">
                 Pre-order only
@@ -285,14 +279,14 @@ export default function CustomerPreOrderDialog({
                 No pre-order items available right now.
               </div>
             ) : (
-              <div className="divide-y divide-zinc-100 rounded-xl border border-zinc-200 overflow-hidden">
+              <div className="bb-preorder-item-list">
                 {allItems.map((item) => {
                   const qty = quantities[item.id] ?? 0;
                   return (
                     <div
                       key={item.id}
                       className={cn(
-                        "flex items-center gap-3 px-3 py-2.5 transition-colors",
+                        "bb-preorder-item flex items-center gap-3 px-3 py-3 transition-colors",
                         qty > 0 && "bg-primary/10",
                       )}
                     >
@@ -300,14 +294,14 @@ export default function CustomerPreOrderDialog({
                         <img
                           src={item.imageUrl}
                           alt={item.name}
-                          className="size-11 rounded-lg object-cover shrink-0"
+                          className="size-16 rounded-xl object-cover shrink-0"
                         />
                       ) : (
-                        <div className="size-11 rounded-lg bg-zinc-100 shrink-0" />
+                        <div className="size-16 rounded-xl bg-zinc-100 shrink-0 grid place-items-center"><CalendarCheckIcon size={24} className="text-zinc-400"/></div>
                       )}
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-1 flex-wrap">
-                          <span className="text-sm font-medium text-zinc-800 truncate">
+                          <span className="text-sm font-semibold text-zinc-800 break-words">
                             {item.name}
                           </span>
                           {item.isVeg && (
@@ -355,8 +349,9 @@ export default function CustomerPreOrderDialog({
             )}
           </div>
 
+          {allItems.length>0&&<>
           {/* Phone */}
-          <div className="space-y-1.5">
+          {!pendingSocial&&<div className="space-y-1.5">
             <label htmlFor="preorder-phone" className="text-xs font-semibold text-zinc-600 flex items-center gap-1">
               <PhoneIcon className="size-3.5" weight="fill" />
               Your phone number
@@ -368,8 +363,7 @@ export default function CustomerPreOrderDialog({
               onChange={(e) => setPhone(e.target.value)}
               className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30"
             />
-          </div>
-
+          </div>}
           {/* Note */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-zinc-600">
@@ -386,7 +380,7 @@ export default function CustomerPreOrderDialog({
           </div>
 
           {/* Payment method */}
-          <div className="space-y-1.5">
+          {pendingSocial?<p className="text-sm text-muted-foreground">Complete your profile at checkout to continue with payment.</p>:<div className="space-y-1.5">
             <span className="text-xs font-semibold text-zinc-600">
               Payment method
             </span>
@@ -396,7 +390,8 @@ export default function CustomerPreOrderDialog({
                   Loading payment methods...
                 </p>
               )}
-              {!paymentConfigLoading && !razorpayEnabled && !walletEnabled && (
+              {paymentConfigError&&<button type="button" className="col-span-2 text-sm text-primary underline" onClick={()=>retryPaymentConfig()}>Payment methods unavailable. Retry</button>}
+              {!paymentConfigLoading && !paymentConfigError && !razorpayEnabled && !walletEnabled && (
                 <p className="col-span-2 text-sm text-red-600">
                   No payment methods are currently available for this location.
                 </p>
@@ -457,6 +452,7 @@ export default function CustomerPreOrderDialog({
             </div>
           </div>
 
+          }
           {/* Info */}
           <div className="flex items-start gap-2 text-xs text-zinc-400">
             <InfoIcon className="size-3.5 shrink-0 mt-0.5" weight="fill" />
@@ -464,10 +460,11 @@ export default function CustomerPreOrderDialog({
               Our team will confirm your order via phone before preparation.
             </span>
           </div>
+          </>}
         </div>
 
         {/* Footer */}
-        <DialogFooter className="px-5 py-3 border-t bg-zinc-100 shrink-0 flex flex-row items-center justify-between! gap-3">
+        <Footer className="bb-preorder-footer px-4 py-3 border-t shrink-0 flex flex-row items-center justify-between! gap-3">
           <div className="text-sm">
             {selectedItems.length > 0 ? (
               <div className="flex items-center gap-2">
@@ -486,14 +483,14 @@ export default function CustomerPreOrderDialog({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => onOpenChange(false)}
+              onClick={() => asPage?navigate({to:"/"}):onOpenChange(false)}
               disabled={submitting}
             >
               Cancel
             </Button>
             <Button
               size="sm"
-              disabled={!isValid || submitting || paymentConfigLoading || !effectivePaymentMethod}
+              disabled={!isValid || submitting || (!pendingSocial&&(paymentConfigLoading || !paymentConfig || !effectivePaymentMethod))}
               className="bg-primary hover:bg-primary text-white gap-1.5"
               data-testid="preorder-checkout"
               onClick={handleCheckout}
@@ -501,13 +498,12 @@ export default function CustomerPreOrderDialog({
               <CalendarCheckIcon className="size-4" weight="fill" />
               {submitting
                 ? "Processing…"
-                : effectivePaymentMethod === "WALLET"
+                : pendingSocial ? "Complete profile" : effectivePaymentMethod === "WALLET"
                   ? "Pay & Pre-Order"
                   : "Pay Online"}
             </Button>
           </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
+        </Footer>
+  </>;
+  return asPage?<main className="bb-preorder-page">{body}</main>:<Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="bb-preorder-modal flex max-h-[92dvh] flex-col gap-0 p-0 overflow-hidden">{body}</DialogContent></Dialog>;
 }

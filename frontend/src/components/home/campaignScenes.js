@@ -1,7 +1,7 @@
 // Launch whitelist is intentionally limited to the three approved business flows.
 // New scene definitions can be registered without changing the renderer.
 export const SCENES = Object.freeze({
- PREORDER: Object.freeze({key:"preorder",layout:"breakfast-clock",theme:"sunrise",title:"Pre-Order",subtitle:"Plan your next meal ahead.",ctaLabel:"Pre-order now",art:["dosa","paneer"],color:[1,.81,.39,1]}),
+ PREORDER: Object.freeze({key:"preorder",layout:"breakfast-clock",theme:"sunrise",title:"Pre-Order",subtitle:"Special dishes, only when ordered ahead.",ctaLabel:"Pre-order now",art:["dosa","paneer"],color:[1,.81,.39,1]}),
  COMBO: Object.freeze({key:"combo",layout:"menu-board",theme:"emerald",title:"Combo Deals",subtitle:"Complete meals. Great value.",ctaLabel:"Explore combos",art:["burger","dosa"],color:[.83,1,.52,1]}),
  PARTY: Object.freeze({key:"party",layout:"celebration-table",theme:"plum",title:"Party Orders",subtitle:"Make your next celebration delicious.",ctaLabel:"Start party order",art:["paneer","dosa","burger"],color:[1,.79,.52,1]}),
 });
@@ -20,7 +20,7 @@ export function selectLaunchCampaigns(campaigns, preOrderAvailable) {
    if(!scene || seen.has(scene.key))continue;
    if(scene===SCENES.PREORDER && !preOrderAvailable)continue;
    seen.add(scene.key);
-   selected.push({...campaign, title:scene.title,ctaLabel:scene.ctaLabel,
+   selected.push({...campaign, ...(scene===SCENES.PARTY ? {animationPreset:"PREMIUM_REVEAL"} : {}), title:scene.title,ctaLabel:scene.ctaLabel,
       // Do not inherit historical promotional percentage claims or BYOC copy.
       subtitle:scene.subtitle,badge:null});
  }
