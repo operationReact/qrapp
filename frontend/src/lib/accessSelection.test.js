@@ -39,11 +39,14 @@ test("Bro Bites is secondary to customer and business login, with source credits
 
 test("chooser keeps live hero copy and real role actions",()=>{
  assert.match(view,/Good food\.<br\/><em>Better breaks\.<\/em>/);
- assert.match(view,/bb-entry-orbit-ring/);
- assert.match(view,/\["dosa","burger","paneer"\]\.map/);
+ assert.match(view,/bb-entry-depth-carousel/);
+ assert.match(view,/className="bb-entry-depth-card"/);
+ assert.doesNotMatch(view,/bb-entry-orbit-ring/);
  const css=readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8");
- assert.match(css,/@keyframes bb-entry-orbit-track/);
- assert.match(css,/@keyframes bb-entry-orbit-upright/);
+ assert.match(css,/@keyframes bb-entry-depth-cycle/);
+ assert.match(css,/scale\(1\.12\);opacity:1;z-index:5/);
+ assert.match(css,/scale\(\.52\);opacity:\.72;z-index:2/);
+ for(const dish of ["biryani","breakfast","banquet"])assert.ok(view.includes('key:"'+dish+'"'));
  assert.match(view,/<h1 className="sr-only">Choose account type<\/h1>/);
  assert.ok(view.indexOf('bb-access-brand')<view.indexOf('bb-access-customer'));
 });
@@ -75,13 +78,13 @@ test("approved hero and all thirteen editorial illustrations are present as WebP
   assert.equal(bytes.toString("ascii",0,4),"RIFF");
   assert.equal(bytes.toString("ascii",8,12),"WEBP");
  }
- assert.match(view,/src="\/premium-artwork\/entry-food-composition.webp"/);
+ assert.match(view,/src:"\/premium-artwork\/entry-food-composition.webp"/);
 });
 
 test("entry uses independent food layers and unobtrusive discovery controls",()=>{
  const discovery=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
  const styling=readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8");
- assert.match(view,/src="\/premium-artwork\/entry-food-composition.webp"/);
+ assert.match(view,/src:"\/premium-artwork\/entry-food-composition.webp"/);
  assert.doesNotMatch(view,/className="bb-immersive-garnish bb-immersive-mint"/);
  assert.doesNotMatch(view,/\["mint","onion","anise","tomato"\]/);
  assert.match(styling,/aspect-ratio:941\/398/);
@@ -122,7 +125,7 @@ test("cohesive transparent hero artwork preserves reviewed bytes and layer order
  assert.equal(bytes.length,109212);
  assert.equal(createHash("sha256").update(bytes).digest("hex"),"9ccedaedc67cc5c6f4cb95a84f7df32aa0371f7a48897c87cc789f5b8e885173");
  assert.equal(bytes.toString("ascii",0,4),"RIFF");assert.equal(bytes.toString("ascii",8,12),"WEBP");
- assert.ok(view.indexOf("bb-entry-vapour")<view.indexOf('className="bb-entry-composition"'));
+ assert.ok(view.indexOf("bb-entry-vapour")<view.indexOf('className={i===0?"bb-entry-composition bb-entry-depth-image"'));
  assert.doesNotMatch(view,/src="\/customer-login-food-live-v2.webp"/);
  const discovery=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
  assert.match(discovery,/Story options/);
