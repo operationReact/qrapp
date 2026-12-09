@@ -30,14 +30,14 @@ export function MenuBoardCreative({artwork,eyebrow,title,subtitle,action}){
    {artwork}
  </>;
 }
-export function CelebrationTableCreative({artwork,eyebrow,title,subtitle,action}){
+export function CelebrationTableCreative({artwork,eyebrow,title,subtitle,action,partyEnvironment}){
  return <>
    <div className="bb-motion-background" aria-hidden="true">
-     <div className="bb-party-setting">
+     {!partyEnvironment&&<div className="bb-party-setting">
        <div className="bb-party-arch"/>
        <div className="bb-party-lights">{Array.from({length:7},(_,i)=><span key={i}/>)}</div>
        <div className="bb-party-table"/>
-     </div>
+     </div>}
    </div>
    <div className="campaign-content bb-motion-copy bb-party-marquee">
      {eyebrow("FOR GROUPS")}{title}{subtitle}{action}

@@ -90,3 +90,9 @@ export function getBundledArtwork(sceneKey) {
  const url=Object.hasOwn(BUNDLED_ARTWORK,sceneKey)?BUNDLED_ARTWORK[sceneKey]:null;
  return url?{desktop:url,mobile:url}:null;
 }
+
+// Full cinematic scene; original transparent platter remains the fallback.
+export function getCelebrationEnvironment(){
+ const url="/premium-artwork/party-celebration-environment.webp";
+ return {desktop:url,mobile:url};
+}

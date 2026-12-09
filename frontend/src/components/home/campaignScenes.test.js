@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SCENES, resolveCampaignScene, selectLaunchCampaigns, createSceneAnimation, getMotionArtwork, getSceneTrack, getSceneMotion, getBundledArtwork } from "./campaignScenes.js";
+import { SCENES, resolveCampaignScene, selectLaunchCampaigns, createSceneAnimation, getMotionArtwork, getSceneTrack, getSceneMotion, getBundledArtwork, getCelebrationEnvironment } from "./campaignScenes.js";
 import { runCampaignAction } from "./campaignActions.js";
 test("launch contains preorder, curated combos and party only; no duplicate or BYOC",()=>{
  const raw=[{id:1,type:"HERO",targetType:"COMBO",targetId:"byoc"},{id:2,type:"HERO",targetType:"COMBO",targetId:"combos"},{id:3,type:"HERO",targetType:"PARTY_ORDER"},{id:4,type:"HERO",targetType:"CATEGORY"},{id:5,type:"HERO",targetType:"PARTY_ORDER"}];
@@ -77,4 +77,15 @@ test("each launch campaign has an explicit distinct visual layout",()=>{
  const registry=readFileSync(new URL("./campaignCreatives.jsx",import.meta.url),"utf8");
  assert.match(scene,/resolveCreative\(scene.layout\)/);
  for(const motif of ["bb-preorder-clock","bb-combo-awning","bb-party-arch","BreakfastClockCreative","MenuBoardCreative","CelebrationTableCreative"])assert.ok(registry.includes(motif));
+});
+
+test("premium party banquet asset preserves full-resolution reviewed artwork",()=>{
+ const env=getCelebrationEnvironment();
+ assert.equal(env.desktop,env.mobile);
+ const bytes=readFileSync(new URL("../../../public"+env.desktop,import.meta.url));
+ assert.equal(bytes.length,163012);
+ assert.equal(createHash("sha256").update(bytes).digest("hex"),"e310bd72694c0501653f500c8112aebd46b7067f1a728778f55ffb18cbabca18");
+ assert.equal(getBundledArtwork("party").desktop,"/premium-artwork/party-hero.webp");
+ const renderer=readFileSync(new URL("./CampaignMotionScene.jsx",import.meta.url),"utf8");
+ for(const label of ["Celebrations","Office gatherings","Group orders"])assert.ok(renderer.includes(label));
 });
