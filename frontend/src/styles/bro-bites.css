@@ -700,3 +700,35 @@
 @media(max-width:350px){.bb-entry-natural .bb-entry-stage {min-height:150px;}.bb-entry-natural .bb-entry-hero-title{font-size:19px;}.bb-entry-natural.bb-access-premium.bb-access-discovery .bb-access-business-row{grid-template-columns:25px minmax(0,1fr);gap:5px;padding:9px 6px;}.bb-entry-natural .bb-welcome-business-icon{width:25px;height:25px;}.bb-entry-natural.bb-access-premium.bb-access-discovery .bb-access-business-copy strong{font-size:11px;}}
 @media(min-width:900px){.bb-entry-natural .bb-entry-stage{min-height:224px;}.bb-entry-natural .bb-dyk-story.bb-discovery-story{grid-template-columns:100px minmax(0,1fr);}}
 @media(prefers-reduced-motion:reduce){.bb-entry-platter {animation:none!important;}}
+
+/* Editorial access page. The orbit is decorative, stays inside the artwork
+   half, and never changes the position of the account actions. */
+.bb-entry-editorial.bb-access-page.bb-access-premium.bb-access-discovery{background:linear-gradient(165deg,#fff4e4 0,#fffcf7 45%,#fff 85%)}
+.bb-entry-editorial .bb-entry-stage{min-height:clamp(180px,51vw,240px);background:radial-gradient(ellipse at 73% 53%,#ffdeaf80 0,transparent 65%);border-radius:18px}
+.bb-entry-editorial .bb-entry-hero-copy{padding-inline:4px 2px}
+.bb-entry-kicker{display:block;color:#a92f32;font-size:9px;line-height:1.2;font-weight:750;letter-spacing:.13em;margin-bottom:8px}
+.bb-entry-editorial .bb-entry-hero-title{font-family:Georgia,"Times New Roman",serif;font-size:clamp(21px,6vw,34px);line-height:1.11;letter-spacing:-.045em;color:#30241e;font-weight:700}
+.bb-entry-editorial .bb-entry-hero-title em{font-weight:500;color:#ab3034}
+.bb-entry-editorial .bb-entry-hero-description{font-size:clamp(11px,3.05vw,14px);line-height:1.4}
+.bb-entry-editorial .bb-entry-platter{width:80%;margin-top:15px;z-index:2}
+.bb-entry-orbit-path{position:absolute;inset:9% 5% 12%;border:1px dashed #b88a5360;border-radius:50%;transform:rotate(-13deg);pointer-events:none}
+.bb-entry-orbit-ring{position:absolute;inset:0;z-index:3;pointer-events:none;perspective:300px}
+.bb-entry-orbit-track{position:absolute;inset:0;transform-origin:50% 50%;animation:bb-entry-orbit-track 12s linear infinite;animation-delay:var(--phase)}
+.bb-entry-orbit-item{position:absolute;left:50%;top:4%;width:29%;aspect-ratio:144/100;background-image:url("/premium-artwork/login-food-orbit.webp");background-size:100% 300%;background-repeat:no-repeat;filter:drop-shadow(0 4px 4px #71452138);transform:translateX(-50%);animation:bb-entry-orbit-upright 12s linear infinite;animation-delay:var(--phase)}
+.bb-entry-orbit-dosa{background-position:center top}
+.bb-entry-orbit-burger{background-position:center center}
+.bb-entry-orbit-paneer{background-position:center bottom}
+@keyframes bb-entry-orbit-track{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes bb-entry-orbit-upright{0%{transform:translateX(-50%) rotate(0deg) scale(.88)}50%{transform:translateX(-50%) rotate(-180deg) scale(1.08)}100%{transform:translateX(-50%) rotate(-360deg) scale(.88)}}
+.bb-entry-editorial.bb-access-premium.bb-access-discovery .bb-access-customer{min-height:60px;padding:9px 12px;border-radius:14px;background:linear-gradient(110deg,#e51d31,#ce182b);box-shadow:0 5px 12px #d51e2922}
+.bb-entry-editorial .bb-access-customer-copy strong{font-size:clamp(19px,5.4vw,27px);letter-spacing:-.03em;font-weight:700}
+.bb-entry-editorial .bb-access-customer-copy small{font-size:12px;line-height:1.3}
+.bb-entry-editorial .bb-welcome-customer-icon{background:#ffffff1c;width:35px;height:35px;border-radius:10px}
+.bb-entry-editorial.bb-access-premium.bb-access-discovery .bb-access-business-row{background:#ffffffc9;border-color:#e8ded3;border-radius:11px}
+.bb-entry-editorial .bb-access-section-title{font-size:10px;letter-spacing:.14em;color:#89786b}
+.bb-entry-editorial .bb-dyk-story.bb-discovery-story{background:#faf7f0;border-color:#eee8dc;box-shadow:none}
+.bb-entry-editorial .bb-discovery-label{font-size:11px;color:#a92f32}
+.bb-entry-stage[data-motion-paused="true"] .bb-entry-orbit-track,.bb-entry-stage[data-motion-paused="true"] .bb-entry-orbit-item{animation-play-state:paused}
+@media(max-width:350px){.bb-entry-editorial .bb-entry-stage{min-height:164px}.bb-entry-editorial .bb-entry-hero-title{font-size:20px}.bb-entry-editorial .bb-access-customer-copy small{font-size:11px}}
+@media(min-width:900px){.bb-entry-editorial .bb-entry-stage{min-height:240px}}
+@media(prefers-reduced-motion:reduce){.bb-entry-orbit-track,.bb-entry-orbit-item{animation:none!important}.bb-entry-orbit-track:nth-child(2){transform:rotate(120deg)}.bb-entry-orbit-track:nth-child(3){transform:rotate(240deg)}.bb-entry-orbit-track:nth-child(2) .bb-entry-orbit-item{transform:translateX(-50%) rotate(-120deg)}.bb-entry-orbit-track:nth-child(3) .bb-entry-orbit-item{transform:translateX(-50%) rotate(-240deg)}}
