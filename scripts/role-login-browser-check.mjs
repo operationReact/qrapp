@@ -128,6 +128,32 @@ try {
           winners.add(ordered[0].dish);
         }
         assert.equal(winners.size,3,"Every plate must take a full foreground turn");
+        // Test the whole loop, not just the three ideal foreground snapshots.
+        const cycle=await page.locator(".bb-entry-depth-card").evaluateAll(async cards=>{
+          const animations=cards.map(el=>el.getAnimations().find(a=>a.animationName==="bb-entry-depth-cycle"));
+          await Promise.all(animations.map(async a=>{a.pause();await a.ready;}));
+          const samples=[];
+          for(let time=0;time<=12000;time+=100){
+            animations.forEach(a=>a.currentTime=12000+time);
+            samples.push(cards.map(el=>{
+              const r=el.getBoundingClientRect(),style=getComputedStyle(el);
+              return {x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,o:Number(style.opacity),z:Number(style.zIndex)};
+            }));
+          }
+          animations.forEach(a=>a.play());
+          return samples;
+        });
+        for(let dish=0;dish<3;dish++){
+          const first=cycle[0][dish],last=cycle.at(-1)[dish];
+          for(const key of ["x","y","w","o","z"])assert(Math.abs(first[key]-last[key])<.1,"Carousel seam must match for "+key);
+          const steps=cycle.slice(1).map((frame,i)=>Math.hypot(frame[dish].x-cycle[i][dish].x,frame[dish].y-cycle[i][dish].y));
+          const widths=cycle.slice(1).map((frame,i)=>Math.abs(frame[dish].w-cycle[i][dish].w));
+          assert(Math.min(...steps)>.05,"No stationary interval or reset in the closed orbit");
+          assert(Math.max(...steps)<12&&Math.max(...widths)<12,"No abrupt position or scale jump");
+          assert(Math.abs(steps[0]-steps.at(-1))<2,"Velocity must remain continuous across the third-to-first handoff");
+          assert(cycle.every(frame=>frame[dish].o>=.879),"Rear dishes should not fade into ghosts");
+        }
+
         await page.emulateMedia({reducedMotion:"reduce"});
       }
       assert.equal(await page.locator(".bb-bites--login .bb-bites-nav button").count(),2);
