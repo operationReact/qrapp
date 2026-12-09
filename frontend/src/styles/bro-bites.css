@@ -712,7 +712,7 @@
 .bb-entry-editorial .bb-entry-hero-description{font-size:clamp(11px,3.05vw,14px);line-height:1.4}
 .bb-entry-editorial .bb-entry-platter{width:80%;margin-top:15px;z-index:2}
 .bb-entry-orbit-path{position:absolute;inset:9% 5% 12%;border:1px dashed #b88a5360;border-radius:50%;transform:rotate(-13deg);pointer-events:none}
-.bb-entry-orbit-ring{position:absolute;inset:0;z-index:3;pointer-events:none;perspective:300px}
+.bb-entry-orbit-ring{position:absolute;inset:auto;left:50%;top:50%;width:86%;aspect-ratio:1;transform:translate(-50%,-50%);z-index:3;pointer-events:none;perspective:300px}
 .bb-entry-orbit-track{position:absolute;inset:0;transform-origin:50% 50%;animation:bb-entry-orbit-track 12s linear infinite;animation-delay:var(--phase)}
 .bb-entry-orbit-item{position:absolute;left:50%;top:4%;width:29%;aspect-ratio:144/100;background-image:url("/premium-artwork/login-food-orbit.webp");background-size:100% 300%;background-repeat:no-repeat;filter:drop-shadow(0 4px 4px #71452138);transform:translateX(-50%);animation:bb-entry-orbit-upright 12s linear infinite;animation-delay:var(--phase)}
 .bb-entry-orbit-dosa{background-position:center top}
