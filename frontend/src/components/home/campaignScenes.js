@@ -96,3 +96,7 @@ export function getCelebrationEnvironment(){
  const url="/premium-artwork/party-celebration-environment.webp";
  return {desktop:url,mobile:url};
 }
+
+export function getGoldenComboArtwork(){
+ return {meal:"/premium-artwork/combo-golden-meal.webp",lid:"/premium-artwork/combo-golden-lid.webp"};
+}

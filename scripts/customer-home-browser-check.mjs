@@ -183,6 +183,10 @@ try {
        assert(composition.copyRight<=composition.stageLeft+2,"Combo headline and food remain separate");
        assert.equal(await hero.locator('[data-campaign-active="true"] .bb-combo-word').count(),2);
        assert.equal(await hero.locator('[data-campaign-active="true"] .bb-motion-eyebrow').count(),0);
+       const lid=hero.locator('[data-campaign-active="true"] .bb-combo-lid-image');
+       await lid.waitFor({state:"visible"});
+       assert.deepEqual(await lid.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}),[447,282]);
+       assert.equal(await lid.evaluate(img=>Number(getComputedStyle(img).opacity)),1);
      }
      if(n===3){
        assert(Math.abs(composition.titleCenter-composition.panelCenter)<4&&Math.abs(composition.ctaCenter-composition.panelCenter)<4,"Party centered title and CTA: "+JSON.stringify(composition));
@@ -195,10 +199,10 @@ try {
      }
      const premium=hero.locator('[data-campaign-active="true"] .bb-motion-custom-art[data-artwork-source="bundled"] img');
      await premium.waitFor({state:"visible"});
-     const expectedArtwork=["preorder-hero.webp","combo-meal-premium.webp","party-celebration-environment.webp"][n-1];
+     const expectedArtwork=["preorder-hero.webp","combo-golden-meal.webp","party-celebration-environment.webp"][n-1];
      await page.waitForFunction(expected=>{
        const img=document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-custom-art[data-artwork-source="bundled"] img');
-       return img&&img.complete&&img.naturalWidth===(expected==="party-celebration-environment.webp"?1440:expected==="combo-meal-premium.webp"?760:512)&&img.currentSrc.endsWith("/premium-artwork/"+expected);
+       return img&&img.complete&&img.naturalWidth===(expected==="party-celebration-environment.webp"?1440:expected==="combo-golden-meal.webp"?446:512)&&img.currentSrc.endsWith("/premium-artwork/"+expected);
      },expectedArtwork);
      const geometry=await premium.evaluate(img=>{
        const r=img.getBoundingClientRect(),stage=img.closest(".bb-motion-stage").getBoundingClientRect();
@@ -207,9 +211,9 @@ try {
        const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
        const panel=img.closest("[data-motion-scene]").getBoundingClientRect();
        const fit=getComputedStyle(img).objectFit;
-       return {fit,withinPanel:r.left>=panel.left-1&&r.right<=panel.right+1&&r.top>=panel.top-1&&r.bottom<=panel.bottom+1,inside:r.left>=stage.left-1&&r.right<=stage.right+1&&r.top>=stage.top-1&&r.bottom<=stage.bottom+1,transparent:pixels.some((v,i)=>i%4===3&&v===0),opaque:pixels.some((v,i)=>i%4===3&&v===255)};
+       return {fit,rect:{x:r.x,y:r.y,w:r.width,h:r.height},stageRect:{x:stage.x,y:stage.y,w:stage.width,h:stage.height},withinPanel:r.left>=panel.left-1&&r.right<=panel.right+1&&r.top>=panel.top-1&&r.bottom<=panel.bottom+1,inside:r.left>=stage.left-1&&r.right<=stage.right+1&&r.top>=stage.top-1&&r.bottom<=stage.bottom+1,transparent:pixels.some((v,i)=>i%4===3&&v===0),opaque:pixels.some((v,i)=>i%4===3&&v===255)};
      });
-     assert(geometry.inside&&geometry.opaque&&(n===3?!geometry.transparent:geometry.transparent),"Premium artwork must decode and remain inside stage");
+     assert(geometry.inside&&geometry.opaque&&(n===3?!geometry.transparent:geometry.transparent),"Premium artwork must decode and remain inside stage at "+width+"px, campaign "+n+": "+JSON.stringify(geometry));
      if(n===3)assert(geometry.withinPanel&&geometry.fit==="contain","Entire banquet composition must be visible, without crop or distortion");
      // Image.decode and geometry alone do not prove the compositor has painted the
      // meal. Verify the actual rendered pixels in the active food stage.
@@ -277,6 +281,35 @@ try {
        }));
        console.log("Campaign frame timing (CI Chromium, not device certification)",name,JSON.stringify(timing));
        await page.screenshot({path:out+"/412-"+name+"-motion-frame-2.png",animations:"allow"});
+       if(n===2){
+         const cycle=activeScene.locator(".bb-combo-cycle");
+         await cycle.waitFor();
+         const phases=await cycle.evaluate(async root=>{
+           const lid=root.querySelector(".bb-combo-golden-lid"),meal=root.querySelector(".bb-combo-golden-meal");
+           const stage=root.closest(".bb-motion-stage").getBoundingClientRect();
+           const anims=root.getAnimations({subtree:true}).filter(a=>a.animationName?.startsWith("bb-golden-"));
+           if(anims.length!==3)throw Error("Three synchronized gold reveal tracks required");
+           anims.forEach(a=>a.pause());await Promise.all(anims.map(a=>a.ready));
+           const samples=[];
+           for(const t of [100,1800,2650,4500,4900]){
+             anims.forEach(a=>a.currentTime=t);
+             const lr=lid.getBoundingClientRect(),fr=meal.getBoundingClientRect();
+             samples.push({t,top:lr.top,bottom:lr.bottom,left:lr.left,right:lr.right,foodWidth:fr.width,lidOpacity:Number(getComputedStyle(lid).opacity),mealOpacity:Number(getComputedStyle(meal).opacity),inside:lr.top>=stage.top-2&&lr.bottom<=stage.bottom+2&&lr.left>=stage.left-2&&lr.right<=stage.right+2});
+           }
+           return {samples,stageHeight:stage.height,repeat:anims.every(a=>a.effect.getTiming().iterations===Infinity)};
+         });
+         const [closed,opened,zoomed,returned,repeat]=phases.samples;
+         assert(phases.repeat,"The golden lid repeats indefinitely while active");
+         assert(phases.samples.every(p=>p.lidOpacity===1&&p.mealOpacity===1&&p.inside),"Lid and meal are opaque, with lid inside stage: "+JSON.stringify(phases));
+         assert(closed.top-opened.top>phases.stageHeight*.12&&opened.bottom<closed.bottom-phases.stageHeight*.20,"Gold lid must lift visibly");
+         assert(zoomed.foodWidth>closed.foodWidth*1.045,"Food approaches the viewer");
+         assert(Math.abs(returned.bottom-closed.bottom)<2&&Math.abs(repeat.top-closed.top)<2,"Lid closes then repeats with no jump");
+         for(const [t,label] of [[100,"closed"],[1800,"opened"],[2650,"forward"],[4500,"reclosed"]]){
+           await cycle.evaluate((root,time)=>root.getAnimations({subtree:true}).filter(a=>a.animationName?.startsWith("bb-golden-")).forEach(a=>a.currentTime=time),t);
+           await page.screenshot({path:out+"/412-combo-golden-"+label+".png",animations:"allow"});
+         }
+         await cycle.evaluate(root=>root.getAnimations({subtree:true}).filter(a=>a.animationName?.startsWith("bb-golden-")).forEach(a=>a.play()));
+       }
      }
      await page.emulateMedia({reducedMotion:"reduce"});
      await page.waitForFunction(()=>!document.querySelector('.customer-home-hero .bb-motion-accents :is(svg,canvas)'));
