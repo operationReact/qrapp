@@ -38,7 +38,12 @@ test("Bro Bites is secondary to customer and business login, with source credits
 });
 
 test("chooser keeps live hero copy and real role actions",()=>{
- assert.match(view,/Your food<br\/>court at work/);
+ assert.match(view,/Good food\.<br\/><em>Better breaks\.<\/em>/);
+ assert.match(view,/bb-entry-orbit-ring/);
+ assert.match(view,/\["dosa","burger","paneer"\]\.map/);
+ const css=readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8");
+ assert.match(css,/@keyframes bb-entry-orbit-track/);
+ assert.match(css,/@keyframes bb-entry-orbit-upright/);
  assert.match(view,/<h1 className="sr-only">Choose account type<\/h1>/);
  assert.ok(view.indexOf('bb-access-brand')<view.indexOf('bb-access-customer'));
 });
