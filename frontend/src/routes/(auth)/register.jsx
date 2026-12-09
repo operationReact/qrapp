@@ -46,7 +46,9 @@ export const Route = createFileRoute("/(auth)/register")({
     const headingRef = useRef(null);
     const [locationSearch, setLocationSearch] = useState("");
     const [showCelebrations, setShowCelebrations] = useState(false);
-    const [phone, setPhone] = useState(() => normalizeIndianMobileInput(location.state?.socialRegistrationPhone || ""));
+    const incomingPhone = location.state?.socialRegistrationPhone;
+    const [phone, setPhone] = useState(() => normalizeIndianMobileInput(incomingPhone || ""));
+    useEffect(() => { if (incomingPhone) setPhone(normalizeIndianMobileInput(incomingPhone)); }, [incomingPhone]);
     const [googleLink] = useState(() => getPendingGoogleLink());
     const [linkWarning, setLinkWarning] = useState(null);
     const [name, setName] = useState(() => googleLink?.name || "");

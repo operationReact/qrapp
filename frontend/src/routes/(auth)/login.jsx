@@ -360,7 +360,7 @@ export const Route = createFileRoute("/(auth)/login")({
               {selectedPortal === "customer" ? (
                 <p className="auth-login-join">
                   New to Bro & Bro?{" "}
-                  <Link to="/register" state={{...(from ? {from} : {}), ...(googleLink ? {socialRegistrationPhone:identifier} : {})}} className="auth-login-join-link">
+                  <Link to="/register" state={from ? {from} : undefined} onClick={googleLink ? e=>{e.preventDefault();createSocialAccount();} : undefined} className="auth-login-join-link">
                     Create an account
                   </Link>
                 </p>
