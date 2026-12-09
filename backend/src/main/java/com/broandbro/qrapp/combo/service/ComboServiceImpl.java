@@ -3,54 +3,47 @@ package com.broandbro.qrapp.combo.service;
 import com.broandbro.qrapp.combo.dto.ComboCardResponse;
 import com.broandbro.qrapp.combo.entity.Combo;
 import com.broandbro.qrapp.combo.repository.ComboRepository;
-import com.broandbro.qrapp.entity.Location;
+import com.broandbro.qrapp.enums.ComboAvailabilityStatus;
+import com.broandbro.qrapp.service.PricingService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
-import java.util.Objects;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ComboServiceImpl implements ComboService {
-
     private final ComboRepository comboRepo;
     private final ComboAvailabilityService availabilityService;
+    private final PricingService pricingService;
 
     @Override
-    @Cacheable(cacheNames = "combos", key = "'public:' + #locationId")
     public List<ComboCardResponse> getPublicCombos(Long locationId) {
-        List<Combo> combos = locationId != null
-                ? comboRepo.findAllPublicByLocation(locationId)
-                : comboRepo.findAllPublic();
-        return combos.stream()
-                .map(this::toCardResponse)
-                .collect(Collectors.toList());
+        if (locationId == null) return List.of();
+        return comboRepo.findAllPublicByLocation(locationId).stream()
+            .filter(c -> !c.getItems().isEmpty() && c.getItems().stream().allMatch(i -> locationId.equals(i.getMenuItem().getLocation().getId())))
+            .filter(c -> c.getSellableMenuItem() == null || locationId.equals(c.getSellableMenuItem().getLocation().getId()))
+            .map(c -> card(c,locationId)).toList();
     }
-
-    private ComboCardResponse toCardResponse(Combo c) {
-        var avail = availabilityService.computeAvailability(c);
-        List<String> names = c.getItems().stream()
-                .map(i -> i.getMenuItem().getName()).collect(Collectors.toList());
-        // By construction all of a combo's items share one location, so the
-        // first item's location is authoritative for the combo as a whole.
-        Long locationId = c.getItems().stream()
-                .map(i -> i.getMenuItem().getLocation())
-                .filter(Objects::nonNull)
-                .map(Location::getId)
-                .findFirst()
-                .orElse(null);
-        return new ComboCardResponse(
-                c.getId(), c.getComboName(), c.getComboPrice(), c.getOriginalPrice(),
-                c.getSavingsPercentage(),
-                Boolean.TRUE.equals(c.getIsFeatured()),
-                Boolean.TRUE.equals(c.getIsPreorderEligible()),
-                avail, c.getComboType(), c.getImageUrl(), c.getTimeSlot(), names,
-                locationId
-        );
+    private ComboCardResponse card(Combo c,Long locationId) {
+        var sku=c.getSellableMenuItem();
+        var availability=availabilityService.computeAvailability(c);
+        BigDecimal sale=sku==null?c.getComboPrice():pricingService.getCurrentSellingPrice(sku.getId());
+        BigDecimal total=BigDecimal.ZERO;
+        boolean valid=sku!=null && sale!=null && sale.signum()>0;
+        for(var line:c.getItems()){
+            var p=pricingService.getCurrentSellingPrice(line.getMenuItem().getId());
+            if(p==null||p.signum()<=0){valid=false;break;}
+            total=total.add(p.multiply(BigDecimal.valueOf(line.getQuantity())));
+        }
+        if(sale==null||sale.signum()<=0)sale=c.getComboPrice();
+        valid=valid&&total.compareTo(sale)>0;
+        if(!valid||!ComboAvailabilityService.isSellable(sku))availability=ComboAvailabilityStatus.UNAVAILABLE;
+        var pct=valid?total.subtract(sale).multiply(BigDecimal.valueOf(100)).divide(total,2,RoundingMode.HALF_UP):BigDecimal.ZERO;
+        var lines=c.getItems().stream().map(i->new ComboCardResponse.Item(i.getMenuItem().getId(),i.getMenuItem().getName(),i.getQuantity(),i.getMenuItem().getImageUrl())).toList();
+        return new ComboCardResponse(c.getId(),c.getComboName(),sale,valid?total:null,pct,Boolean.TRUE.equals(c.getIsFeatured()),Boolean.TRUE.equals(c.getIsPreorderEligible()),availability,c.getComboType(),sku==null?c.getImageUrl():sku.getImageUrl(),c.getTimeSlot(),lines.stream().map(i->i.quantity()+" × "+i.name()).toList(),locationId,sku==null?null:sku.getId(),c.getDescription(),lines);
     }
 }

@@ -1,6 +1,7 @@
 package com.broandbro.qrapp.combo.entity;
 
 import com.broandbro.qrapp.entity.Category;
+import com.broandbro.qrapp.entity.MenuItem;
 import com.broandbro.qrapp.enums.ComboStatus;
 import com.broandbro.qrapp.enums.ComboType;
 import com.broandbro.qrapp.enums.TimeSlot;
@@ -26,6 +27,10 @@ public class Combo {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sellable_menu_item_id")
+    private MenuItem sellableMenuItem;
 
     @Column(name = "combo_name", nullable = false, length = 150)
     private String comboName;
