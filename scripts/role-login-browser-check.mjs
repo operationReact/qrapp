@@ -75,7 +75,7 @@ try {
         const [p,v]=[...document.querySelectorAll(".bb-access-business-copy small")].map(el=>el.getBoundingClientRect());
         const img=get(".bb-entry-composition"),canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
         const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0);const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
-        return {foodContained:food.left>=copy.right-1&&food.right<=stage.right+1&&food.top>=stage.top-1&&food.bottom<=stage.bottom+1,
+        return {foodContained:food.left>=stage.left-1&&food.right<=stage.right+1&&food.top>=copy.bottom-1&&food.bottom<=stage.bottom+1,
           aligned:Math.abs(a.top-b.top)<=1&&Math.abs(p.top-v.top)<=1,
           steamBehind:Number(getComputedStyle(get(".bb-entry-vapour")).zIndex)<Number(getComputedStyle(img).zIndex),
           transparent:data.some((n,i)=>i%4===3&&n===0),
@@ -95,19 +95,39 @@ try {
       await page.locator(".bb-entry-composition").evaluate(img=>img.decode());
       assert.deepEqual(await page.locator(".bb-entry-composition").evaluate(img=>[img.naturalWidth,img.naturalHeight]),[660,502]);
       assert.equal(await page.locator(".bb-entry-biryani,.bb-entry-combo").count(),0,"No overlapping dishes");
-      const orbit=page.locator(".bb-entry-orbit-ring");
-      assert.equal(await orbit.locator(".bb-entry-orbit-item").count(),3);
-      assert.equal(await orbit.evaluate(el=>el.getAnimations({subtree:true}).length),0,"Reduced-motion orbit remains static");
+      const orbit=page.locator(".bb-entry-depth-carousel");
+      assert.equal(await orbit.locator(".bb-entry-depth-card").count(),3);
+      const artwork=await orbit.locator("img").evaluateAll(async items=>Promise.all(items.map(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]})));
+      assert.deepEqual(artwork,[[660,502],[512,334],[512,274]]);
+      assert.equal(await orbit.evaluate(el=>el.getAnimations({subtree:true}).length),0,"Reduced motion remains static");
+      const resting=await orbit.locator(".bb-entry-depth-card").evaluateAll(cards=>cards.map(el=>el.getBoundingClientRect().width));
+      assert(resting[0]>=Math.max(...resting.slice(1))*1.6,"Static layout also has a clear hero dish");
       assert.equal(await page.locator(".bb-immersive-garnish").count(),0);
       assert.equal(await page.locator(".bb-immersive-steam .bb-vapour-wisp").count(),6);
       assert.equal(await page.locator(".bb-immersive-steam .bb-vapour-wisp").first().evaluate(el=>getComputedStyle(el).animationName),"none");
       if(width===390){
         await page.emulateMedia({reducedMotion:"no-preference"});
         await checkVapour(page,".bb-immersive-steam");
-        const orbitTrack=page.locator(".bb-entry-orbit-track").first();
-        const originalTransform=await orbitTrack.evaluate(el=>getComputedStyle(el).transform);
-        await page.waitForFunction(before=>{const el=document.querySelector(".bb-entry-orbit-track");return el&&getComputedStyle(el).transform!==before;},originalTransform);
-        assert.equal(await orbitTrack.evaluate(el=>getComputedStyle(el).animationName),"bb-entry-orbit-track");
+        const depth=await page.locator(".bb-entry-depth-card").evaluateAll(async cards=>{
+          const animations=cards.map(el=>el.getAnimations().find(a=>a.animationName==="bb-entry-depth-cycle"));
+          if(animations.some(a=>!a))throw Error("Missing independent depth animations");
+          await Promise.all(animations.map(async a=>{a.pause();await a.ready;}));
+          const samples=[];
+          for(const time of [0,4000,8000]){
+            animations.forEach(a=>a.currentTime=12000+time);
+            samples.push(cards.map(el=>{const r=el.getBoundingClientRect(),style=getComputedStyle(el);return {dish:el.dataset.dish,width:r.width,center:r.left+r.width/2,z:Number(style.zIndex),opacity:Number(style.opacity)};}));
+          }
+          animations.forEach(a=>a.play());
+          return samples;
+        });
+        const winners=new Set();
+        for(const phase of depth){
+          const ordered=phase.slice().sort((a,b)=>b.width-a.width);
+          assert(ordered[0].width>=ordered[1].width*1.6&&ordered[0].z>ordered[1].z&&ordered[0].opacity>.95,"Foreground food must dominate: "+JSON.stringify(phase));
+          assert(ordered[0].center>Math.min(...phase.map(x=>x.center))&&ordered[0].center<Math.max(...phase.map(x=>x.center)),"Side plates remain on either side");
+          winners.add(ordered[0].dish);
+        }
+        assert.equal(winners.size,3,"Every plate must take a full foreground turn");
         await page.emulateMedia({reducedMotion:"reduce"});
       }
       assert.equal(await page.locator(".bb-bites--login .bb-bites-nav button").count(),2);
