@@ -132,6 +132,11 @@ try {
    assert.equal(await hero.locator(".bb-motion-calendar,.bb-motion-ticket,.bb-motion-ribbon").count(),0,"No redundant floating sticker labels");
    assert.equal(await hero.getByRole("button",{name:"Start Building",exact:true}).count(),0,"No BYOC hero");
    assert.deepEqual(await hero.locator("[data-scene-layout]").evaluateAll(nodes=>nodes.map(n=>n.dataset.sceneLayout)),["breakfast-clock","menu-board","celebration-table"],"Distinct campaign compositions");
+   assert.equal(await hero.locator(".bb-preorder-copy").count(),1);
+   assert.equal(await hero.locator(".bb-combo-copy").count(),1);
+   assert.equal(await hero.locator(".bb-party-marquee").count(),1);
+   assert.equal(await hero.locator(".bb-motion-ring,.bb-motion-rays").count(),0,"No generic repeated backdrop");
+
    // Reproduce every real screenshot campaign. Range geometry catches clipped
    // glyphs and line boxes that bounding-box-only checks previously missed.
    for(const n of [1,2,3]){
