@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { CaretRightIcon } from "@phosphor-icons/react";
-import { createSceneAnimation, getMotionArtwork, getSceneMotion, getBundledArtwork } from "./campaignScenes";
+import { createSceneAnimation, getMotionArtwork, getSceneMotion, getBundledArtwork, getCelebrationEnvironment } from "./campaignScenes";
 import { runCampaignAction } from "./campaignActions";
 import { resolveCreative } from "./campaignCreatives";
 import "@/styles/campaign-motion-scene.css";
@@ -66,7 +66,9 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
  const keyFor=art=>art?art.desktop+"|"+art.mobile:null;
  const customReady=customArtwork&&!failedArtwork.includes(keyFor(customArtwork));
  const bundledReady=bundledArtwork&&!failedArtwork.includes(keyFor(bundledArtwork));
- const artwork=customReady?customArtwork:bundledReady?bundledArtwork:null;
+ const environment=scene.key==="party"?getCelebrationEnvironment():null;
+ const environmentReady=Boolean(environment&&!customReady&&!failedArtwork.includes(keyFor(environment)));
+ const artwork=customReady?customArtwork:environmentReady?environment:bundledReady?bundledArtwork:null;
  const artworkKey=keyFor(artwork);
  const active=campaign.isActive!==false;
  const enabled=campaign.animationPreset!=="NONE";
@@ -76,14 +78,19 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
  const stage=<div className="bb-motion-stage" aria-hidden="true" key={"stage:"+replayKey+":"+String(playing)}>
      <div className="bb-motion-plinth"/>
      <SceneAccents key={replayKey} scene={scene} playing={playing}/>
-     {artwork ? <motion.div key={artworkKey} className="bb-motion-custom-art" data-artwork-source={customReady?"admin":"bundled"} {...entrance("food")}>
+     {artwork ? <motion.div key={artworkKey} className="bb-motion-custom-art" data-artwork-source={customReady?"admin":"bundled"} {...(environmentReady?{initial:false,animate:{opacity:1,scale:1,x:0,y:0,rotate:0}}:entrance("food"))}>
        <picture><source media="(max-width: 639px)" srcSet={artwork.mobile}/><img src={artwork.desktop} alt="" decoding="async" draggable={false} loading={active?"eager":"lazy"} onError={()=>setFailedArtwork(previous=>previous.includes(artworkKey)?previous:[...previous,artworkKey])}/></picture>
      </motion.div> : scene.art.map((dish,i)=><motion.div key={dish} className={"bb-motion-food bb-motion-food-"+dish+" bb-motion-food-"+i} {...entrance("food",i)} />)}
+     {environmentReady&&<div className="bb-party-signboard" aria-hidden="true">
+       <svg viewBox="0 0 20 14" fill="none" stroke="currentColor" strokeWidth="1.1"><circle cx="10" cy="4" r="2.5"/><circle cx="3.5" cy="5" r="2"/><circle cx="16.5" cy="5" r="2"/><path d="M5 13v-2a5 5 0 0 1 10 0v2zM1 13v-2a3 3 0 0 1 4-3m14 5v-2a3 3 0 0 0-4-3"/></svg>
+       <span>Celebrations</span><span>Office gatherings</span><span>Group orders</span>
+     </div>}
    </div>;
  // Reusable live slots. Each creative owns its DOM and spatial composition;
  // the engine owns safe artwork loading, animation lifecycle and order actions.
  const slots={
    artwork:stage,
+   partyEnvironment:environmentReady,
    eyebrow:label=><motion.span className="bb-motion-eyebrow" {...entrance("eyebrow")}>{label}</motion.span>,
    title:<motion.h2 className="campaign-title" {...entrance("title")}>{campaign.title||scene.title}</motion.h2>,
    subtitle:<motion.p className="campaign-subtitle" {...entrance("subtitle")}>{campaign.subtitle||scene.subtitle}</motion.p>,
@@ -92,7 +99,7 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
    </motion.div>,
  };
  return <div ref={root} className="bb-campaign-motion campaign-presentation campaign-placement-hero bb-campaign-artboard"
-     data-motion-scene={scene.key} data-scene-layout={scene.layout} data-campaign-active={active} data-animation={enabled?"LAYERED":"NONE"}
+     data-motion-scene={scene.key} data-party-artwork={scene.key==="party"?(environmentReady?"environment":"foreground"):undefined} data-scene-layout={scene.layout} data-campaign-active={active} data-animation={enabled?"LAYERED":"NONE"}
      data-has-copy="true" data-placement="HERO" data-playing={playing}>
    <Creative key={replayKey} {...slots}/>
  </div>;

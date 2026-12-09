@@ -193,3 +193,50 @@
  .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-scene-layout="menu-board"] .campaign-title{font-size:20px;}
  .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-scene-layout="celebration-table"] .campaign-content{padding-inline:9px;}
 }
+
+/* Premium banquet creative: full-width artwork, no cover crop or baked-in CTA. */
+.bb-campaign-motion[data-party-artwork="environment"] .bb-motion-background {background:radial-gradient(ellipse at 50% 65%,#720c20,#36101c 75%);}
+.bb-campaign-motion[data-party-artwork="environment"] .bb-motion-stage {top:auto;bottom:0;left:0;right:0;margin-inline:auto;width:min(100%,548px);height:100%;max-width:100%;aspect-ratio:1440/658;transform:none!important;translate:none!important;isolation:isolate;overflow:hidden;border-radius:12px 12px 0 0;}
+.bb-campaign-motion[data-party-artwork="environment"] .bb-motion-plinth{display:none;}
+.bb-campaign-motion[data-party-artwork="environment"] .bb-motion-stage .bb-motion-custom-art[data-artwork-source="bundled"]{inset:0;filter:none;z-index:1;}
+.bb-campaign-motion[data-party-artwork="environment"] .bb-motion-custom-art picture > img{object-fit:contain!important;object-position:center bottom!important;}
+.bb-campaign-motion[data-party-artwork="environment"] .bb-motion-accents{z-index:4;opacity:.48;}
+.bb-party-signboard{position:absolute;z-index:3;left:10.3%;top:43.5%;width:8.1%;height:20%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px;transform:rotate(-4deg);color:#fff0cb;text-align:center;font-family:var(--base-font),sans-serif;font-size:clamp(4px,1.25cqw,7px);line-height:1.14;font-weight:600;pointer-events:none;}
+.bb-party-signboard svg{width:42%;height:auto;color:#edbd68;flex-shrink:0;}
+.bb-party-signboard span{display:block;}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="environment"] .campaign-content{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;left:0;right:0;top:8px;bottom:auto;width:100%;padding:0 12%;gap:3px;z-index:5;}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="environment"] .bb-motion-eyebrow{border:1px solid #efc36c;border-radius:6px;padding:2px 7px;color:#ffe1a1;background:#571322;font-size:clamp(8px,2.1cqw,12px);line-height:1.15;font-weight:750;letter-spacing:.12em;}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="environment"] .campaign-title{color:#ffe4a4;font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:700;font-size:clamp(25px,7.1cqw,40px);line-height:1.24;letter-spacing:-.045em;text-align:center;text-shadow:0 2px 0 #5e1727,0 4px 8px #28071199;padding:0 0 1px;white-space:nowrap;}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="environment"] .campaign-subtitle{font-size:clamp(10px,2.65cqw,14px);line-height:1.27;font-weight:500;color:#fff7ec;text-shadow:0 1px 4px #340814;text-align:center;max-width:100%;padding:0;margin:0;white-space:normal;}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="environment"] .bb-motion-cta-wrap{align-self:center;text-align:center;max-width:100%;}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="environment"] .campaign-cta{background:linear-gradient(180deg,#fff6da,#ffe3a0);color:#722335;border:1px solid #e9b861;border-radius:999px;min-height:34px;height:34px;padding:4px 14px;line-height:1.2;font-size:clamp(11px,2.9cqw,15px);font-weight:780;box-shadow:0 2px 6px #31071370;white-space:nowrap;}
+.bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="environment"] .campaign-cta:hover{background:#fff1c7;color:#622032;}
+@media(max-width:1023px){
+ .bb-unified-canvas:has([data-party-artwork="environment"]) .bb-hero-promotion-space{height:clamp(174px,46vw,200px);}
+ .bb-unified-canvas .bb-campaign-motion[data-party-artwork="environment"] .bb-motion-stage{top:auto;bottom:0;left:0;right:0;margin-inline:auto;width:min(100%,438px);height:auto;aspect-ratio:1440/658;}
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="environment"] .campaign-content{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;top:calc(var(--bb-hero-controls-height,100px) + 6px);bottom:auto;left:0;right:0;width:100%;padding:0 10%;gap:2px;}
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="environment"] .campaign-title{font-size:clamp(25px,7.1vw,34px);line-height:1.24;padding:0 0 1px;}
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="environment"] .campaign-subtitle{font-size:clamp(10px,2.65vw,13px);line-height:1.27;}
+}
+@media(max-width:359px){
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="environment"] .campaign-title{font-size:25px;}
+ .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="environment"] .campaign-content{padding-inline:6%;gap:2px;}
+}
+@media(min-width:1024px){
+ .bb-campaign-motion[data-party-artwork="environment"] .bb-motion-stage{height:100%;width:min(100%,548px);max-width:100%;}
+ .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="environment"] .campaign-content{padding-inline:10%;top:7px;gap:3px;}
+}
+
+/* Extend the scene tonally on wider viewports without clipping the foreground
+   balloons, candles, signboard or dessert tower. The full-resolution artwork
+   is centered with insets and auto margins rather than a transform. */
+@media(min-width:439px){
+ .bb-campaign-motion[data-party-artwork="environment"] .bb-motion-background::before{
+   content:"";position:absolute;inset:0;
+   background:linear-gradient(90deg,#36101c94,#5d142a50,#36101c94),url("/premium-artwork/party-celebration-environment.webp") center 65%/cover no-repeat;
+   filter:blur(22px);opacity:.62;transform:scale(1.08);
+ }
+}
+@media(min-width:439px) and (max-width:1023px){
+ .bb-campaign-motion[data-party-artwork="environment"] .bb-motion-background::before{top:var(--bb-hero-controls-height,100px);}
+}

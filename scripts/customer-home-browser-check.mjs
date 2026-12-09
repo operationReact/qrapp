@@ -171,26 +171,37 @@ try {
      }
      const composition=await hero.locator('[data-campaign-active="true"]').evaluate(el=>{
        const panel=el.getBoundingClientRect(),title=el.querySelector(".campaign-title").getBoundingClientRect(),stage=el.querySelector(".bb-motion-stage").getBoundingClientRect(),copy=el.querySelector(".campaign-content").getBoundingClientRect(),cta=el.querySelector(".campaign-cta").getBoundingClientRect();
-       return {layout:el.dataset.sceneLayout,titleCenter:(title.left+title.right)/2,panelCenter:(panel.left+panel.right)/2,stageLeft:stage.left,stageRight:stage.right,stageTop:stage.top,copyLeft:copy.left,copyRight:copy.right,titleBottom:title.bottom,ctaLeft:cta.left};
+       return {layout:el.dataset.sceneLayout,titleCenter:(title.left+title.right)/2,panelCenter:(panel.left+panel.right)/2,stageLeft:stage.left,stageRight:stage.right,stageTop:stage.top,copyLeft:copy.left,copyRight:copy.right,titleBottom:title.bottom,ctaLeft:cta.left,ctaCenter:(cta.left+cta.right)/2,stageBottom:stage.bottom,ctaBottom:cta.bottom,panelLeft:panel.left,panelRight:panel.right,panelBottom:panel.bottom,stageWidth:stage.width,panelWidth:panel.width,stageHeight:stage.height};
      });
      if(n===1)assert(composition.stageRight<=composition.copyLeft+2,"Pre-order uses artwork left, copy right");
      if(n===2)assert(composition.copyRight<=composition.stageLeft+2,"Combo uses menu copy left, food right");
-     if(n===3)assert(Math.abs(composition.titleCenter-composition.panelCenter)<4&&composition.stageRight<=composition.ctaLeft+4&&composition.stageTop>=composition.titleBottom-12,"Party uses centered marquee and lower table composition: "+JSON.stringify(composition));
+     if(n===3){
+       assert(Math.abs(composition.titleCenter-composition.panelCenter)<4&&Math.abs(composition.ctaCenter-composition.panelCenter)<4,"Party centered title and CTA: "+JSON.stringify(composition));
+       assert(composition.ctaBottom<composition.stageBottom-18,"CTA remains above carousel navigation");
+       assert(Math.abs((composition.stageLeft+composition.stageRight)/2-composition.panelCenter)<=2,"Banquet art must be centered on the actual slide, not merely inside its own stage: "+JSON.stringify(composition));
+       assert(composition.stageLeft>=composition.panelLeft-1&&composition.stageRight<=composition.panelRight+1&&Math.abs(composition.stageBottom-composition.panelBottom)<=1,"All banquet artwork fits within the slide: "+JSON.stringify(composition));
+       if(width<=438)assert(Math.abs(composition.stageWidth-composition.panelWidth)<=2,"Full-width banquet artwork on phones: "+JSON.stringify(composition));
+       assert.equal(await hero.locator('[data-campaign-active="true"]').getAttribute("data-party-artwork"),"environment");
+       assert.equal(await hero.locator('[data-campaign-active="true"] .bb-party-signboard span').count(),3);
+     }
      const premium=hero.locator('[data-campaign-active="true"] .bb-motion-custom-art[data-artwork-source="bundled"] img');
      await premium.waitFor({state:"visible"});
-     const expectedArtwork=["preorder","combo","party"][n-1]+"-hero.webp";
+     const expectedArtwork=["preorder-hero.webp","combo-hero.webp","party-celebration-environment.webp"][n-1];
      await page.waitForFunction(expected=>{
        const img=document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-custom-art[data-artwork-source="bundled"] img');
-       return img&&img.complete&&img.naturalWidth===512&&img.currentSrc.endsWith("/premium-artwork/"+expected);
+       return img&&img.complete&&img.naturalWidth===(expected==="party-celebration-environment.webp"?1440:512)&&img.currentSrc.endsWith("/premium-artwork/"+expected);
      },expectedArtwork);
      const geometry=await premium.evaluate(img=>{
        const r=img.getBoundingClientRect(),stage=img.closest(".bb-motion-stage").getBoundingClientRect();
        const canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
        const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0);
        const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
-       return {inside:r.left>=stage.left-1&&r.right<=stage.right+1&&r.top>=stage.top-1&&r.bottom<=stage.bottom+1,transparent:pixels.some((v,i)=>i%4===3&&v===0),opaque:pixels.some((v,i)=>i%4===3&&v===255)};
+       const panel=img.closest("[data-motion-scene]").getBoundingClientRect();
+       const fit=getComputedStyle(img).objectFit;
+       return {fit,withinPanel:r.left>=panel.left-1&&r.right<=panel.right+1&&r.top>=panel.top-1&&r.bottom<=panel.bottom+1,inside:r.left>=stage.left-1&&r.right<=stage.right+1&&r.top>=stage.top-1&&r.bottom<=stage.bottom+1,transparent:pixels.some((v,i)=>i%4===3&&v===0),opaque:pixels.some((v,i)=>i%4===3&&v===255)};
      });
-     assert(geometry.inside&&geometry.transparent&&geometry.opaque,"Premium artwork must decode with transparency and remain inside stage");
+     assert(geometry.inside&&geometry.opaque&&(n===3?!geometry.transparent:geometry.transparent),"Premium artwork must decode and remain inside stage");
+     if(n===3)assert(geometry.withinPanel&&geometry.fit==="contain","Entire banquet composition must be visible, without crop or distortion");
      await page.screenshot({path:out+"/"+width+"-campaign-"+n+".png",animations:"disabled"});
    }
    const second=hero.getByRole("button",{name:"Show campaign 2",exact:true});
