@@ -190,10 +190,10 @@ try {
      }
      const premium=hero.locator('[data-campaign-active="true"] .bb-motion-custom-art[data-artwork-source="bundled"] img');
      await premium.waitFor({state:"visible"});
-     const expectedArtwork=["preorder-hero.webp","combo-hero.webp","party-celebration-environment.webp"][n-1];
+     const expectedArtwork=["preorder-hero.webp","combo-meal-premium.webp","party-celebration-environment.webp"][n-1];
      await page.waitForFunction(expected=>{
        const img=document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-custom-art[data-artwork-source="bundled"] img');
-       return img&&img.complete&&img.naturalWidth===(expected==="party-celebration-environment.webp"?1440:512)&&img.currentSrc.endsWith("/premium-artwork/"+expected);
+       return img&&img.complete&&img.naturalWidth===(expected==="party-celebration-environment.webp"?1440:expected==="combo-meal-premium.webp"?760:512)&&img.currentSrc.endsWith("/premium-artwork/"+expected);
      },expectedArtwork);
      const geometry=await premium.evaluate(img=>{
        const r=img.getBoundingClientRect(),stage=img.closest(".bb-motion-stage").getBoundingClientRect();

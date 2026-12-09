@@ -85,7 +85,7 @@ export function getSceneMotion(sceneKey,layer,index,playing){
 }
 
 // Local, original artwork: no remote image requests or admin setup required.
-const BUNDLED_ARTWORK = Object.freeze({"preorder":"/premium-artwork/preorder-hero.webp","combo":"/premium-artwork/combo-hero.webp","party":"/premium-artwork/party-hero.webp"});
+const BUNDLED_ARTWORK = Object.freeze({"preorder":"/premium-artwork/preorder-hero.webp","combo":"/premium-artwork/combo-meal-premium.webp","party":"/premium-artwork/party-hero.webp"});
 export function getBundledArtwork(sceneKey) {
  const url=Object.hasOwn(BUNDLED_ARTWORK,sceneKey)?BUNDLED_ARTWORK[sceneKey]:null;
  return url?{desktop:url,mobile:url}:null;

@@ -50,7 +50,7 @@ test("distinct finite storyboards settle into identical static layouts",()=>{
 });
 
 test("all three bundled premium artwork files preserve their original bytes",()=>{
- const expected=[{"key":"preorder","size":51790,"hash":"9bb26a69391dea891bdf7cab6e9ee43b9eb67dd3395198ca7ca23e4f2403d817"},{"key":"combo","size":62028,"hash":"56fea4b63b3aac3ce16923b00a51cb625dc267962c93c1445afe9832fc6673ce"},{"key":"party","size":67226,"hash":"a4748169194d3bbea1bced05cf3e4cf27825b306c493b59188f36115f381d0d2"}];
+ const expected=[{"key":"preorder","size":51790,"hash":"9bb26a69391dea891bdf7cab6e9ee43b9eb67dd3395198ca7ca23e4f2403d817"},{"key":"combo","size":128910,"hash":"65cf97221ea1f2f528cccc25a11de837fa28a94dfa33272a2e2c5c4315f29d56"},{"key":"party","size":67226,"hash":"a4748169194d3bbea1bced05cf3e4cf27825b306c493b59188f36115f381d0d2"}];
  for(const item of expected){
    const art=getBundledArtwork(item.key);
    assert.equal(art.desktop,art.mobile);
