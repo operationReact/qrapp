@@ -63,3 +63,9 @@ test("all three bundled premium artwork files preserve their original bytes",()=
  assert.equal(getBundledArtwork("unknown"),null);
  assert.equal(getBundledArtwork("constructor"),null);
 });
+
+test("eligible preorder visibility remains location driven",()=>{
+ const configured=[{type:"HERO",targetType:"CAMPAIGN",targetId:"preorder"},{type:"HERO",targetType:"PARTY_ORDER"}];
+ assert.deepEqual(selectLaunchCampaigns(configured,false).map(c=>resolveCampaignScene(c).key),["party"]);
+ assert.deepEqual(selectLaunchCampaigns(configured,true).map(c=>resolveCampaignScene(c).key),["preorder","party"]);
+});

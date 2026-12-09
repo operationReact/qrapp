@@ -75,12 +75,9 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
      data-motion-scene={scene.key} data-campaign-active={active} data-animation={enabled?"LAYERED":"NONE"}
      data-has-copy="true" data-placement="HERO" data-playing={playing}>
    <div className="bb-motion-background" aria-hidden="true"><div className="bb-motion-ring"/><div className="bb-motion-rays"/></div>
-   <SceneAccents key={replayKey} scene={scene} playing={playing}/>
    <div className="bb-motion-stage" aria-hidden="true" key={"stage:"+replayKey+":"+String(playing)}>
      <div className="bb-motion-plinth"/>
-     {scene.key==="preorder"&&<motion.div className="bb-motion-calendar" {...entrance("emblem")}><b>PLAN</b><span>✓</span></motion.div>}
-     {scene.key==="combo"&&<motion.div className="bb-motion-ticket" {...entrance("emblem")}>COMBO</motion.div>}
-     {scene.key==="party"&&<motion.div className="bb-motion-ribbon" {...entrance("emblem")}>CELEBRATE</motion.div>}
+     <SceneAccents key={replayKey} scene={scene} playing={playing}/>
      {artwork ? <motion.div key={artworkKey} className="bb-motion-custom-art" data-artwork-source={customReady?"admin":"bundled"} {...entrance("food")}>
        <picture><source media="(max-width: 639px)" srcSet={artwork.mobile}/><img src={artwork.desktop} alt="" decoding="async" draggable={false} loading={active?"eager":"lazy"} onError={()=>setFailedArtwork(previous=>previous.includes(artworkKey)?previous:[...previous,artworkKey])}/></picture>
      </motion.div> : scene.art.map((dish,i)=><motion.div key={dish} className={"bb-motion-food bb-motion-food-"+dish+" bb-motion-food-"+i} {...entrance("food",i)} />)}

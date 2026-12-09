@@ -129,6 +129,7 @@ try {
      assert(headerRect.y+headerRect.height<=heroRect.y+1,"Desktop header above campaign");
    }
    assert.equal(await hero.locator("[data-motion-scene]").count(),3,"Exactly the three launch campaigns");
+   assert.equal(await hero.locator(".bb-motion-calendar,.bb-motion-ticket,.bb-motion-ribbon").count(),0,"No redundant floating sticker labels");
    assert.equal(await hero.getByRole("button",{name:"Start Building",exact:true}).count(),0,"No BYOC hero");
    // Reproduce every real screenshot campaign. Range geometry catches clipped
    // glyphs and line boxes that bounding-box-only checks previously missed.
@@ -202,6 +203,7 @@ try {
        await canvas.waitFor({state:"attached",timeout:15000});
        assert.equal(await activeScene.getAttribute("data-motion-scene"),name);
        assert.equal(await activeScene.getAttribute("data-playing"),"true");
+       assert.equal(await canvas.evaluate(el=>!!el.closest(".bb-motion-stage")),true,"Motion effects are isolated from header and copy");
        await page.waitForFunction(()=>!document.querySelector('.customer-home-hero [data-campaign-active="false"] .bb-motion-accents :is(svg,canvas)'));
        const initialFrame=await activeScene.locator(".bb-motion-accents").getAttribute("data-frame");
        await page.waitForFunction(before=>{

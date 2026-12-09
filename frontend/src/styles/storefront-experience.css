@@ -107,7 +107,7 @@
 .bb-story-nav button:disabled{opacity:.35}
 .bb-story-nav button:focus-visible,.bb-live-memory-link:focus-visible{outline:2px solid #d99b51;outline-offset:2px}
 .bb-story-dialog > a{color:#f4d0ac;font-size:12px;text-decoration:underline}
-.bb-storefront .hero-campaign-navigation .bb-motion-control{display:grid;place-items:center;min-width:24px;width:24px;height:20px;border:0;background:#20191442;color:#fff;box-shadow:none}
+.bb-storefront .hero-campaign-navigation .bb-motion-control{display:grid;place-items:center;min-width:24px;width:24px;height:24px;border:0;background:transparent;color:#fff;box-shadow:none}
 .bb-home-footer{padding:9px 12px calc(10px + var(--app-mobile-menu-height) + var(--app-safe-bottom));font-size:10px}
 .bb-home-footer-inner{gap:5px}
 .bb-home-footer-top{gap:5px 10px}

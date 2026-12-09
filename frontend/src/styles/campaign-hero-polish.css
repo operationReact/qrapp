@@ -56,7 +56,7 @@
 }
 .hero-campaign-dot span {width:7px;height:4px;border-radius:99px;background:#ffffff80;transition:width .2s,background .2s;}
 .hero-campaign-dot[aria-current="true"] span {width:22px;background:white;}
-.hero-campaign-pause {background:#0005;border-radius:50%;font-size:11px;line-height:1;}
+.hero-campaign-pause {background:transparent;border-radius:6px;font-size:11px;line-height:1;opacity:.82;}
 .hero-campaign-dot:focus-visible,.hero-campaign-pause:focus-visible {outline:2px solid white;outline-offset:1px;}
 @media (prefers-reduced-motion:reduce) {
  .campaign-placement-hero[data-has-copy="true"]::after {animation:none!important;}
