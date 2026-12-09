@@ -353,7 +353,7 @@
 .bb-campaign-motion[data-party-artwork="celebration"]{--scene-deep:#251329;--scene-base:#56213e;--scene-ink:#f8dca5;}
 .bb-campaign-motion[data-party-artwork="celebration"] .bb-motion-background{background:radial-gradient(ellipse at 50% 72%,#96526a 0%,transparent 58%),linear-gradient(145deg,#26122e,#59233e 65%,#321329);}
 .bb-campaign-motion[data-party-artwork="celebration"] .bb-party-setting{display:none}
-.bb-campaign-motion[data-party-artwork="celebration"] .bb-motion-stage{left:0;right:0;top:auto;bottom:13px;width:100%;max-width:none;height:47%;overflow:visible;isolation:isolate}
+.bb-campaign-motion[data-party-artwork="celebration"] .bb-motion-stage{left:0;right:0;margin-inline:auto;top:auto;bottom:13px;width:100%;max-width:100%;height:47%;transform:none!important;translate:none!important;overflow:visible;isolation:isolate}
 .bb-campaign-motion[data-party-artwork="celebration"] .bb-motion-custom-art[data-artwork-source="bundled"]{inset:0 12% 0;filter:drop-shadow(0 8px 5px #160b23b0)}
 .bb-campaign-motion[data-party-artwork="celebration"] .bb-motion-plinth{left:12%;right:12%;bottom:-3%;height:24%;background:radial-gradient(ellipse,#ecb66b66,#411b35 60%,transparent 72%);opacity:1}
 .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="celebration"] .campaign-content{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;left:0;right:0;top:9px;bottom:auto;width:100%;padding:0 13%;gap:3px;z-index:5}
@@ -388,7 +388,7 @@
 @media(max-width:1023px){
  .bb-unified-canvas:has([data-party-artwork="celebration"]) .bb-hero-promotion-space{height:clamp(188px,49vw,224px)}
  .bb-unified-home .bb-unified-canvas .bb-campaign-artboard.bb-campaign-motion[data-has-copy=true][data-party-artwork="celebration"] .campaign-content{top:calc(var(--bb-hero-controls-height,100px) + 10px);bottom:auto;width:100%;padding:0 12%;gap:3px}
- .bb-unified-canvas .bb-campaign-motion[data-party-artwork="celebration"] .bb-motion-stage{top:auto;bottom:17px;height:clamp(75px,23vw,104px);width:100%}
+ .bb-unified-canvas .bb-campaign-motion[data-party-artwork="celebration"] .bb-motion-stage{left:0;right:0;top:auto;bottom:17px;height:clamp(75px,23vw,104px);width:100%}
  .bb-unified-canvas .bb-party-live{top:var(--bb-hero-controls-height,100px)}
 }
 @media(prefers-reduced-motion:reduce){.bb-party-live *{animation:none!important}}
