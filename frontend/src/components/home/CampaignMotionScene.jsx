@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { createSceneAnimation, getMotionArtwork, getSceneMotion, getBundledArtwork, getCelebrationEnvironment, getGoldenComboArtwork } from "./campaignScenes";
 import GoldenComboScene from "./GoldenComboScene";
-import PartyCelebrationLayers from "./PartyCelebrationLayers";
+import PartyCelebrationLayers, { PartyBanquetDepth } from "./PartyCelebrationLayers";
 import { runCampaignAction } from "./campaignActions";
 import { resolveCreative } from "./campaignCreatives";
 import "@/styles/campaign-motion-scene.css";
@@ -87,6 +87,7 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
      {golden ? <GoldenComboScene playing={playing} artwork={getGoldenComboArtwork()} onArtworkError={()=>setGoldenFailed(true)}/> : artwork ? <motion.div key={artworkKey} className="bb-motion-custom-art" data-artwork-source={customReady?"admin":"bundled"} {...(environmentReady?{initial:false,animate:{opacity:1,scale:1,x:0,y:0,rotate:0}}:entrance("food"))}>
        {scene.key==="combo"&&!customReady?<img className="bb-combo-meal-image" src={artwork.desktop} alt="" decoding="sync" draggable={false} loading="eager" onError={()=>setFailedArtwork(previous=>previous.includes(artworkKey)?previous:[...previous,artworkKey])}/>:<picture><source media="(max-width: 639px)" srcSet={artwork.mobile}/><img src={artwork.desktop} alt="" decoding="async" draggable={false} loading={active?"eager":"lazy"} onError={()=>setFailedArtwork(previous=>previous.includes(artworkKey)?previous:[...previous,artworkKey])}/></picture>}
      </motion.div> : scene.art.map((dish,i)=><motion.div key={dish} className={"bb-motion-food bb-motion-food-"+dish+" bb-motion-food-"+i} {...entrance("food",i)} />)}
+     {environmentReady&&<PartyBanquetDepth playing={playing}/>}
      {environmentReady&&<div className="bb-party-signboard" aria-hidden="true">
        <svg viewBox="0 0 20 14" fill="none" stroke="currentColor" strokeWidth="1.1"><circle cx="10" cy="4" r="2.5"/><circle cx="3.5" cy="5" r="2"/><circle cx="16.5" cy="5" r="2"/><path d="M5 13v-2a5 5 0 0 1 10 0v2zM1 13v-2a3 3 0 0 1 4-3m14 5v-2a3 3 0 0 0-4-3"/></svg>
        <span>Celebrations</span><span>Office gatherings</span><span>Group orders</span>
