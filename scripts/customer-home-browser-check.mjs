@@ -113,6 +113,18 @@ try {
      const locationButton=header.locator(".bb-store-location button");
      const [locationBounds,searchBounds]=await Promise.all([locationButton.boundingBox(),search.boundingBox()]);
      assert(locationBounds&&searchBounds&&locationBounds.height>=44&&locationBounds.y+locationBounds.height<=searchBounds.y+1,"Location remains accessible above search");
+     const chevronGeometry=await locationButton.evaluate(button=>{
+       const name=button.querySelector(":scope > span > span:last-child");
+       const chevron=button.querySelector(":scope > svg:last-child");
+       const label=name.getBoundingClientRect(),arrow=chevron.getBoundingClientRect(),target=button.getBoundingClientRect();
+       return {gap:arrow.left-label.right,offset:Math.abs((arrow.top+arrow.bottom-label.top-label.bottom)/2),contained:arrow.right<=target.right&&label.left>=target.left,tapHeight:target.height};
+     });
+     assert(chevronGeometry.gap>=0&&chevronGeometry.gap<=10&&chevronGeometry.offset<=4&&chevronGeometry.contained&&chevronGeometry.tapHeight>=44,"Chevron stays adjacent to the food court name, with a full-height touch target: "+JSON.stringify(chevronGeometry));
+     await locationButton.click();
+     const locationDialog=page.getByRole("dialog");
+     await locationDialog.getByRole("heading",{name:"Select location"}).waitFor();
+     await locationDialog.getByRole("button",{name:location.name,exact:true}).click();
+     await locationDialog.waitFor({state:"hidden"});
      const wallet=header.getByRole("link",{name:"Open wallet"});
      if(await wallet.isVisible()){
        const walletBounds=await wallet.boundingBox();

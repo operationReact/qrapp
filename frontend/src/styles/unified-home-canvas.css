@@ -19,7 +19,10 @@
  .bb-unified-home .bb-unified-canvas .bb-store-account {grid-row:1;grid-column:2;align-self:center}
  .bb-unified-home .bb-unified-canvas .bb-store-tools {grid-row:2;grid-column:1/-1}
  .bb-unified-home .bb-unified-canvas .bb-store-location button {color:white;background:transparent;min-height:44px;width:100%;max-width:100%;justify-content:flex-start;text-align:left}
- .bb-unified-home .bb-unified-canvas .bb-store-location button > span {display:grid;gap:2px;min-width:0;text-align:left}
+ .bb-unified-home .bb-unified-canvas .bb-store-location button > span {display:grid;gap:2px;min-width:0;flex:0 1 auto;text-align:left}
+ /* Keep the chevron beside the food court name rather than at the end of the
+    full-width tap target. Align it with the second line of the location label. */
+ .bb-unified-home .bb-unified-canvas .bb-store-location button > svg:last-child {align-self:center;margin-top:12px}
  .bb-unified-home .bb-unified-canvas .bb-store-location button > span > span:first-child {font-size:10px;font-weight:500;opacity:.92}
  .bb-unified-home .bb-unified-canvas .bb-store-location button > span > span:last-child {font-size:15px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .bb-unified-home .bb-unified-canvas .bb-store-location button > svg {flex-shrink:0}
