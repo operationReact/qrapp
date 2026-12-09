@@ -94,6 +94,21 @@ test("combo headline uses independent live word layers, no chef-curated badge",(
  const renderer=readFileSync(new URL("./CampaignMotionScene.jsx",import.meta.url),"utf8");
  const creative=readFileSync(new URL("./campaignCreatives.jsx",import.meta.url),"utf8");
  assert.match(renderer,/\["Combo","Deals"\]\.map/);
- assert.match(renderer,/<ComboCloche playing=\{playing\}/);
+ assert.match(renderer,/<GoldenComboScene playing=\{playing\}/);
  assert.doesNotMatch(creative,/CHEF-CURATED/);
+});
+
+test("golden lid and meal use verified artwork and repeat without fading",()=>{
+ const golden=readFileSync(new URL("./GoldenComboScene.jsx",import.meta.url),"utf8");
+ const css=readFileSync(new URL("../../styles/campaign-motion-scene.css",import.meta.url),"utf8");
+ const expected=[["combo-golden-meal.webp",48534,"6015df8fe729394aeee9c4dfc9a6ef3b90a1fabf476901e1698a9c8fe8399fdc"],["combo-golden-lid.webp",27166,"2a8f3ffa072a4c96d0a61a26f37877d843f6e7a8fb9e3d22885c4352665e0e1b"]];
+ for(const [name,size,sha] of expected){
+   const data=readFileSync(new URL("../../../public/premium-artwork/"+name,import.meta.url));
+   assert.equal(data.length,size);assert.equal(createHash("sha256").update(data).digest("hex"),sha);
+ }
+ assert.match(golden,/bb-combo-golden-lid/);
+ assert.match(golden,/bb-combo-golden-meal/);
+ assert.match(css,/bb-golden-lid-cycle 4\.8s infinite/);
+ const cycle=css.slice(css.indexOf("@keyframes bb-golden-lid-cycle"),css.indexOf("@keyframes bb-golden-interior-cycle"));
+ assert.doesNotMatch(cycle,/opacity|visibility|display/);
 });
