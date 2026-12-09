@@ -2055,50 +2055,49 @@
 /* Shared one-way vapour system, anchored at the rice in the sign-in illustration. */
 .bb-live-steam.bb-vapour {z-index:3;left:25%;top:-8%;width:51%;height:48%;pointer-events:none;}
 
-/* Three approved vegetarian dishes: one front focus and two smaller rear positions.
-   Each dish is a separate transparent sprite region with synchronized circular travel. */
+/* High-resolution dishes dissolve in place, never orbit, spin or float.
+   Keep the artwork stable in its own stage while the form stays interactive. */
 .bb-role-login.bb-premium-customer .auth-login-heading {
-  min-height:148px; padding:10px 6px; overflow:visible;
+ min-height:148px;padding:10px 6px;overflow:visible;gap:8px;
 }
 .bb-role-login.bb-premium-customer .auth-login-heading h1,
-.bb-role-login.bb-premium-customer .auth-login-heading h1 + p {width:47%;max-width:47%;}
-.bb-role-login.bb-premium-customer .bb-premium-food.bb-food-orbit {
-  width:49%;max-width:210px;right:0;bottom:0;height:100%;pointer-events:none;
-  isolation:isolate;overflow:hidden;animation:none;
+.bb-role-login.bb-premium-customer .auth-login-heading h1 + p {width:46%;max-width:46%;}
+.bb-role-login.bb-premium-customer .bb-premium-food.bb-signin-food-scene {
+ position:absolute;width:50%;max-width:218px;right:0;top:0;bottom:0;height:100%;
+ display:grid;place-items:center;pointer-events:none;isolation:isolate;overflow:hidden;animation:none;
 }
-.bb-orbit-shadow {
-  position:absolute;left:6%;right:6%;top:38%;height:47%;border-radius:50%;
-  background:radial-gradient(ellipse,#ad745b24,transparent 70%);
-  box-shadow:inset 0 -1px 2px #b37a3b24;
+.bb-signin-food-halo {
+ position:absolute;inset:9% 0 9%;border-radius:50%;
+ background:radial-gradient(ellipse at 52% 57%,#e6b47b32,transparent 70%);
 }
-.bb-orbit-dish {
-  position:absolute;left:50%;top:50%;width:68%;aspect-ratio:144/100;
-  background-image:url("/premium-artwork/login-food-orbit.webp");
-  background-repeat:no-repeat;background-size:100% 300%;
-  transform-origin:center;filter:drop-shadow(0 3px 3px #63381e26);
-  animation:bb-dish-orbit 15s linear var(--orbit-delay) infinite both;
+.bb-signin-lottie {position:absolute;inset:0;z-index:0;opacity:.85;pointer-events:none;}
+.bb-signin-lottie > svg {width:100%;height:100%;display:block;}
+.bb-signin-food-art {
+ position:absolute;inset:0;margin:auto;z-index:1;display:block;width:96%;height:94%;
+ object-fit:contain;object-position:center;filter:drop-shadow(0 4px 5px #63442e1c);
+ opacity:0;transform:scale(1);pointer-events:none;
 }
-.bb-orbit-dosa {background-position:50% 0%;transform:translate(-50%,-18%) scale(1);z-index:3;}
-.bb-orbit-burger {background-position:50% 50%;transform:translate(-95%,-76%) scale(.54);z-index:1;}
-.bb-orbit-paneer {background-position:50% 100%;transform:translate(-5%,-76%) scale(.54);z-index:1;}
-@keyframes bb-dish-orbit {
-  0%,18%,100% {transform:translate(-50%,-18%) scale(1);z-index:3;}
-  22% {transform:translate(-28%,-22%) scale(.90);z-index:3;}
-  27% {transform:translate(-9%,-45%) scale(.70);z-index:2;}
-  33.333%,51.333% {transform:translate(-5%,-76%) scale(.54);z-index:1;}
-  56% {transform:translate(-23%,-88%) scale(.49);z-index:1;}
-  61% {transform:translate(-77%,-88%) scale(.49);z-index:1;}
-  66.666%,84.666% {transform:translate(-95%,-76%) scale(.54);z-index:1;}
-  90% {transform:translate(-91%,-45%) scale(.70);z-index:2;}
-  95% {transform:translate(-72%,-22%) scale(.90);z-index:3;}
+.bb-signin-food-art[data-dish-index="0"] {opacity:1;}
+.bb-signin-food-scene[data-motion-paused="false"] .bb-signin-food-art {
+ animation:bb-signin-dissolve 9.6s linear infinite both;
 }
-.bb-food-orbit[data-motion-paused="true"] .bb-orbit-dish,
-.bb-premium-customer:has(.auth-login-form:focus-within) .bb-orbit-dish {animation-play-state:paused;}
-@media(prefers-reduced-motion:reduce) {
-  .bb-role-login.bb-premium-customer .bb-orbit-dish {animation:none!important;}
+.bb-signin-food-scene[data-motion-paused="false"] .bb-signin-food-art[data-dish-index="1"] {animation-delay:-6.4s;}
+.bb-signin-food-scene[data-motion-paused="false"] .bb-signin-food-art[data-dish-index="2"] {animation-delay:-3.2s;}
+/* Each photo holds for ~2.65 seconds and dissolves over ~0.55 seconds.
+   Complementary opacity curves ensure no blank stage between dishes. */
+@keyframes bb-signin-dissolve {
+ 0%,27.6%{opacity:1;transform:scale(1);}
+ 33.333%,94.267%{opacity:0;transform:scale(.985);}
+ 100%{opacity:1;transform:scale(1);}
 }
-@media(max-width:350px) {
-  .bb-role-login.bb-premium-customer .auth-login-heading {min-height:138px;}
+.bb-signin-food-scene[data-active="false"] .bb-signin-food-art {animation-play-state:paused;}
+@media(prefers-reduced-motion:reduce){
+ .bb-signin-food-scene .bb-signin-food-art {animation:none!important;opacity:0!important;transform:none;}
+ .bb-signin-food-scene .bb-signin-food-art[data-dish-index="0"] {opacity:1!important;}
+ .bb-signin-lottie {display:none;}
+}
+@media(max-width:350px){
+ .bb-role-login.bb-premium-customer .auth-login-heading {min-height:138px;}
 }
 .bb-role-login .bb-role-password-control [data-slot="input-group"] {padding-left:38px!important;}
 .bb-role-login .bb-role-password-control [data-slot="input-group"] > input {padding-left:4px!important;}

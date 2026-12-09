@@ -6,6 +6,7 @@ import { setUserAuth } from "@/services";
 import { loginUser, requestLoginOTP, verifyLoginOTP } from "@/services/auth-service";
 import OTPVerifyDialog from "@/components/OTPVerifyDialog";
 import BroBites from "@/components/home/BroBites";
+import SigninFoodScene from "@/components/home/SigninFoodScene";
 import GoogleCustomerSignIn from "@/components/GoogleCustomerSignIn";
 import AppleCustomerSignIn from "@/components/AppleCustomerSignIn";
 import { normalizeIndianMobileInput } from "@/lib/authRegistrationFlow";
@@ -226,10 +227,7 @@ export const Route = createFileRoute("/(auth)/login")({
               </button>
             </header>
             <div className="auth-login-heading">
-              {selectedPortal === "customer" ? <div className="bb-premium-food bb-food-orbit" data-motion-paused={foodMotionPaused} aria-hidden="true">
-                <div className="bb-orbit-shadow" />
-                {["dosa", "burger", "paneer"].map((dish,index)=><div key={dish} className={"bb-orbit-dish bb-orbit-"+dish} style={{"--orbit-delay":`-${index===0?0:(3-index)*5}s`}} data-dish={dish} />)}
-              </div> : <span className="bb-role-symbol" aria-hidden="true">
+              {selectedPortal === "customer" ? <SigninFoodScene paused={foodMotionPaused} /> : <span className="bb-role-symbol" aria-hidden="true">
                 {selectedPortal === "partner" ? <Building2 size={28} strokeWidth={1.8} /> : selectedPortal === "vendor" ? <Truck size={28} strokeWidth={1.8} /> : <UtensilsCrossed size={28} strokeWidth={1.8} />}
               </span>}
               <p className="auth-login-kicker">

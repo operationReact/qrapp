@@ -1,11 +1,11 @@
 {
-  "reviewedCommit": "1c22e87257e6e575c644f744d303fa5817a5e597",
-  "reviewedRun": 48113171249,
-  "artifact": 16191991437,
-  "base": "65894123e4ed4a96297468b310d13ce96eb6159f",
-  "frontendTree": "2a7f46b089d14adfebc11c301affd8830e5180dd",
+  "reviewedCommit": "99fbb29d0dc997e60e118dc17e778159fbf44f7a",
+  "reviewedRun": 48257643975,
+  "artifact": 16262325243,
+  "base": "07d12f00de4f81ecd7f6458c60bce7ecde454fca",
+  "frontendTree": "fdb4efc70cc3c017a21f661ddf92182eda458858",
   "scriptBlob": "f34b4a46d0e5356da5d648156f448188f94c24d9",
-  "reason": "Reviewed the actual six-viewport login screenshot montage and measured every one of the 48 images from artifact 16191991437. Only the 12 intended login images changed above threshold; all 36 other images remained unchanged within threshold. Three dishes visible, form fields and actions remain readable, and no artwork overlaps heading. Heading wraps at some widths. At 320px the document height falls from 723px to 665px. Static review does not certify animation smoothness, real-device behaviour or live OAuth; role-login motion verification remains a separate required check.",
+  "reason": "Inspected the actual 12 changed sign-in screenshots in a six-viewport contact sheet and measured all 48 current/base image pairs from artifact 16262325243. All dimensions match the base exactly. Only the 12 intended login states exceed the pixel threshold (1.731% to 6.321%); changed pixel bounding boxes are confined to the login heading and food artwork. The remaining 36 states are unchanged within threshold. Text and food remain separated, form controls remain readable. Static captures do not certify animation quality or physical-device performance; role-login browser verification separately passed live Lottie playback and input-focus checks.",
   "dimensions": {
     "320x568": [
       665,
