@@ -88,7 +88,7 @@ try {
     await page.locator("#social-company").selectOption("10");
     const terms=page.getByRole("checkbox",{name:"Accept Terms & Conditions and Privacy Policy",exact:true});
     await terms.click();
-    assert.equal(await terms.getAttribute("aria-checked"),"true");
+    assert.equal(await terms.isChecked(),true,"Customer must explicitly accept the terms");
     const otpRequest=page.waitForRequest(req=>new URL(req.url()).pathname==="/auth/register/request-otp"&&req.method()==="POST");
     await page.getByRole("button",{name:"Verify & continue",exact:true}).click();
     const payload=(await otpRequest).postDataJSON();
