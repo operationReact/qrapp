@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
@@ -29,7 +29,7 @@ import { extractApiError } from "@/lib/apiError";
 import { getSafeRedirect } from "@/lib/safeRedirect";
 import { SPECIAL_DAY_TYPES } from "@/content/specialDayOptions";
 import { RegistrationPurposeControl } from "@/components/registration-purpose-control";
-import { getPendingGoogleLink, clearPendingGoogleLink } from "@/lib/pendingGoogleLink";
+import { getPendingGoogleLink, clearPendingGoogleLink, getSocialRegistrationPhone } from "@/lib/pendingGoogleLink";
 import "@/styles/google-workplace-onboarding.css";
 import { normalizeIndianMobileInput, validateLocationCompanySelection, validateCustomerDetails } from "@/lib/authRegistrationFlow";
 
@@ -46,7 +46,9 @@ export const Route = createFileRoute("/(auth)/register")({
     const headingRef = useRef(null);
     const [locationSearch, setLocationSearch] = useState("");
     const [showCelebrations, setShowCelebrations] = useState(false);
-    const [phone, setPhone] = useState("");
+    const incomingPhone = location.state?.socialRegistrationPhone || getSocialRegistrationPhone();
+    const [phone, setPhone] = useState(() => normalizeIndianMobileInput(incomingPhone || ""));
+    useEffect(() => { if (incomingPhone) setPhone(normalizeIndianMobileInput(incomingPhone)); }, [incomingPhone]);
     const [googleLink] = useState(() => getPendingGoogleLink());
     const [linkWarning, setLinkWarning] = useState(null);
     const [name, setName] = useState(() => googleLink?.name || "");
@@ -59,6 +61,12 @@ export const Route = createFileRoute("/(auth)/register")({
       search?.location ? String(search.location) : String(activeLocationId ?? ""),
     );
     const [customerCompanyId, setCustomerCompanyId] = useState("");
+    useEffect(() => {
+      if (googleLink && from === "/cart" && activeLocationId && String(activeLocationId) !== defaultLocationId) {
+        setDefaultLocationId(String(activeLocationId));
+        setCustomerCompanyId("");
+      }
+    }, [googleLink, from, activeLocationId, defaultLocationId]);
     const [termsAccepted, setTermsAccepted] = useState(false);
     const [customerCompanySearch, setCustomerCompanySearch] = useState("");
     const companyComboboxAnchor = useComboboxAnchor();
@@ -189,18 +197,21 @@ export const Route = createFileRoute("/(auth)/register")({
       (company) => String(company.id) === customerCompanyId,
     )?.name || "";
 
+    // Defer mandatory social profile setup until checkout.
+    if (googleLink && from !== "/cart") return <Navigate to="/" replace />;
     if (googleLink) return (
       <main className="mx-auto w-full max-w-lg min-w-0 px-4 py-5 sm:py-10">
         <Link to={from || "/"} className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-[#c51e30]"><CaretLeftIcon/> Back {from === "/cart" ? "to checkout" : "to menu"}</Link>
         <section className="space-y-4 rounded-2xl border border-[#e6dfda] bg-card p-4 sm:p-6">
           <div className="flex items-center gap-3"><img src="/bro-logo.png" alt="Bro & Bro" className="h-9 w-10 object-contain"/><div><h1 className="text-xl font-bold">Complete your profile</h1><p className="text-sm text-muted-foreground">One-time setup for your first order.</p></div></div>
           {!linkWarning && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{googleLink.provider || "Google"} account confirmed</p>}
+          <p className="text-sm">Already registered? <Link to="/login" state={{...(from ? {from} : {}), verifySocial:true, socialLinkPhone:phone}} className="font-semibold text-[#c51e30] underline">Sign in instead</Link></p>
           {error && <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}
             {phoneTaken && <div className="mt-2"><Link to="/login" state={{ from: from || "/cart", socialLinkPhone: phone }} className="font-semibold underline">Verify existing account</Link></div>}
             {/expired/i.test(error) && <div className="mt-2"><Link to="/login" state={{from: from || "/cart"}} onClick={clearPendingGoogleLink} className="font-semibold underline">Sign in again</Link></div>}
           </div>}
           {linkWarning && <div role="alert" className="rounded-lg bg-amber-50 p-3 text-sm">Your mobile is verified, but social account linking failed. <button type="button" className="underline" onClick={()=>handleOTPVerified(linkWarning)}>Continue with mobile</button></div>}
-          <form onSubmit={handleGenerateOTP} className="space-y-4">
+          <form noValidate onSubmit={handleGenerateOTP} className="space-y-4">
             <div className="space-y-1.5"><label htmlFor="social-location" className="text-sm font-semibold">Default food court</label>
             <select id="social-location" value={defaultLocationId} onChange={e=>{setDefaultLocationId(e.target.value);setCustomerCompanyId("");setError(null);}} required className="h-11 w-full rounded-lg border bg-background px-3 text-sm" disabled={locationsQuery.isLoading || (from === "/cart" && !!activeLocationId)}>
               <option value="">Choose a food court</option>{(locationsQuery.data || []).map(l=><option key={l.id} value={String(l.id)}>{l.name || l.title}</option>)}
@@ -214,8 +225,8 @@ export const Route = createFileRoute("/(auth)/register")({
             {companiesQuery.isSuccess && !companiesQuery.data.length && <p className="text-sm text-muted-foreground">No companies are configured for this food court. Contact the food court team.</p>}</div>
             <div className="space-y-1.5"><label htmlFor="social-name" className="text-sm font-semibold">Full name</label><Input id="social-name" value={name} onChange={e=>setName(e.target.value)} autoComplete="name" maxLength={120} required className="h-11"/></div>
             <div className="space-y-1.5"><label htmlFor="social-mobile" className="text-sm font-semibold">WhatsApp number</label><PhoneInput icon={WhatsappLogoIcon} id="social-mobile" value={phone} onChange={e=>{setPhone(normalizeIndianMobileInput(e.target.value));setError(null);setPhoneTaken(false);}} type="tel" inputMode="numeric" autoComplete="tel-national" required placeholder="10-digit number" className="h-11"/><p className="text-xs text-muted-foreground">We'll send a one-time verification code.</p></div>
-            <div className="flex items-start gap-2"><Checkbox id="social-terms" checked={termsAccepted} onCheckedChange={v=>setTermsAccepted(v===true)}/><label htmlFor="social-terms" className="text-sm">I agree to the <a href="/terms-and-conditions" target="_blank" rel="noreferrer" className="underline">Terms &amp; Conditions</a> and <a href="/privacy-policy" target="_blank" rel="noreferrer" className="underline">Privacy Policy</a>.</label></div>
-            <Button type="submit" disabled={otpMutation.isPending || !!linkWarning || !termsAccepted || !name.trim() || !/^[6-9]\d{9}$/.test(phone) || !defaultLocationId || !customerCompanyId || !companiesQuery.isSuccess} className="h-11 w-full rounded-lg bg-[#fb2c37] text-white">{otpMutation.isPending ? "Sending code…" : "Verify & continue"}</Button>
+            <div className="flex items-start gap-2"><input type="checkbox" id="social-terms" aria-label="Accept Terms & Conditions and Privacy Policy" checked={termsAccepted} onChange={e=>{setTermsAccepted(e.target.checked);setError(null);}} className="mt-0.5 size-5 shrink-0 cursor-pointer accent-[#e51d31]"/><label htmlFor="social-terms" className="text-sm">I agree to the <a href="/terms-and-conditions" target="_blank" rel="noreferrer" className="underline">Terms &amp; Conditions</a> and <a href="/privacy-policy" target="_blank" rel="noreferrer" className="underline">Privacy Policy</a>.</label></div>
+            <Button type="submit" disabled={otpMutation.isPending || !!linkWarning} size="lg" className="min-h-12 w-full rounded-lg font-semibold" style={{backgroundColor:"#e51d31",color:"#fff"}}>{otpMutation.isPending ? "Sending code…" : "Verify & continue"}</Button>
             <p className="text-center text-xs text-muted-foreground">Your cart stays saved. No password required.</p>
           </form>
         </section>

@@ -35,7 +35,6 @@ import {
 } from "@/components/ui/field";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/context/AuthContext";
-import { getPendingGoogleLink } from "@/lib/pendingGoogleLink";
 import { useLocation } from "@/context/LocationContext";
 import {
   Empty,
@@ -232,7 +231,7 @@ function CartPage() {
 
   const handleCheckout = async () => {
     if (!user || !user.token) {
-      navigate({ to: getPendingGoogleLink() ? "/register" : "/login", state: { from: "/cart" } });
+      navigate({ to: pendingSocial ? "/register" : "/login", state: { from: "/cart" } });
       return;
     }
 
@@ -713,7 +712,7 @@ function CartPage() {
                     disabled={submitting || (!!user?.token && (paymentConfigLoading || !selectedPaymentMethod))}
                     className="sm:w-1/2 h-full max-w-2xs font-medium!"
                   >
-                    {!user?.token ? (pendingSocial ? "Verify & continue" : "Sign in to continue") : <>Place Order{" "}{formatCurrency(discount > 0 ? totalAfterDiscount : total)}</>}
+                    {!user?.token ? (pendingSocial ? "Complete profile & continue" : "Sign in to continue") : <>Place Order{" "}{formatCurrency(discount > 0 ? totalAfterDiscount : total)}</>}
                     <ChevronRight className="size-5" />
                   </Button>
                 </div>

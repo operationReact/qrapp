@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {rememberGoogleLink,getPendingGoogleLink,clearPendingGoogleLink,confirmSocialLocation} from "./pendingGoogleLink.js";
+import {rememberGoogleLink,getPendingGoogleLink,clearPendingGoogleLink,confirmSocialLocation,setSocialRegistrationPhone,getSocialRegistrationPhone} from "./pendingGoogleLink.js";
 test("pending provider ticket is not a full session and can be cleared",()=>{
  rememberGoogleLink({ticket:"test-ticket",provider:"Apple",name:"Test"});
  assert.equal(getPendingGoogleLink().provider,"Apple");
@@ -14,12 +14,18 @@ test("expired provider tickets require a fresh sign-in",()=>{
  try {Date.now=()=>1000;rememberGoogleLink({ticket:"test-ticket"});Date.now=()=>3601001;assert.equal(getPendingGoogleLink(),null);}
  finally{Date.now=original;clearPendingGoogleLink();}
 });
-test("new social identity goes to menu unless already at checkout",()=>{
+test("social onboarding defers profile completion until checkout",()=>{
  const login=readFileSync(new URL("../routes/(auth)/login.jsx",import.meta.url),"utf8");
  assert.match(login,/from === "\/cart" \? "\/register" : "\/"/);
+ assert.match(login,/const verifyAtSignIn = from === "\/cart"/);
  const cart=readFileSync(new URL("../routes/cart.jsx",import.meta.url),"utf8");
- assert.match(cart,/getPendingGoogleLink\(\) \? "\/register" : "\/login"/);
- assert.match(cart,/Verify & continue/);
+ assert.match(cart,/pendingSocial \? "\/register" : "\/login"/);
+ assert.match(cart,/Complete profile & continue/);
+ const register=readFileSync(new URL("../routes/(auth)/register.jsx",import.meta.url),"utf8");
+ assert.match(register,/googleLink && from !== "\/cart"/);
+ assert.match(register,/Sign in instead/);
+ const profile=readFileSync(new URL("../components/SocialAccount.jsx",import.meta.url),"utf8");
+ assert.doesNotMatch(profile,/Complete your profile|Complete profile|go\("\/register"/);
 });
 
 test("social identity has a separate state and records food court confirmation",()=>{
@@ -44,4 +50,15 @@ test("social account UI avoids login loops, and homepage has no confirmation ban
  assert.match(read("../components/home/SocialLocationDialog.jsx"),/confirmSocialLocation\(\)/);
  assert.match(read("../components/home/SocialLocationDialog.jsx"),/navigator\.geolocation\.getCurrentPosition/);
  assert.match(read("../styles/auth-login.css"),/background:#fb2c37/);
+});
+
+test("social registration phone draft stays in memory and is cleared when the ticket changes",()=>{
+ rememberGoogleLink({ticket:"fixture",provider:"Google"});
+ setSocialRegistrationPhone("9876543210");
+ assert.equal(getSocialRegistrationPhone(),"9876543210");
+ assert.equal(getPendingGoogleLink().phone,undefined);
+ rememberGoogleLink({ticket:"other-fixture",provider:"Apple"});
+ assert.equal(getSocialRegistrationPhone(),"");
+ setSocialRegistrationPhone("9876543210");clearPendingGoogleLink();
+ assert.equal(getSocialRegistrationPhone(),"");
 });
