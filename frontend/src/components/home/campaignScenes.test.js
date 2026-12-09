@@ -7,8 +7,8 @@ import { runCampaignAction } from "./campaignActions.js";
 test("launch contains preorder, curated combos and party only; no duplicate or BYOC",()=>{
  const raw=[{id:1,type:"HERO",targetType:"COMBO",targetId:"byoc"},{id:2,type:"HERO",targetType:"COMBO",targetId:"combos"},{id:3,type:"HERO",targetType:"PARTY_ORDER"},{id:4,type:"HERO",targetType:"CATEGORY"},{id:5,type:"HERO",targetType:"PARTY_ORDER"}];
  assert.deepEqual(selectLaunchCampaigns(raw,true).map(c=>resolveCampaignScene(c).key),["preorder","combo","party"]);
- assert.deepEqual(selectLaunchCampaigns(raw,false).map(c=>resolveCampaignScene(c).key),["combo","party"]);
- assert.equal(selectLaunchCampaigns([],false).length,0);
+ assert.deepEqual(selectLaunchCampaigns(raw,false).map(c=>resolveCampaignScene(c).key),["preorder","combo","party"]);
+ assert.equal(selectLaunchCampaigns([],false).length,1);
 });
 test("launch actions reuse existing order workflows",()=>{
  const calls=[];const handlers={openPreOrder:()=>calls.push("preorder"),openCombos:()=>calls.push("combo"),openPartyOrder:()=>calls.push("party"),openByoc:()=>calls.push("byoc")};
@@ -64,10 +64,12 @@ test("all three bundled premium artwork files preserve their original bytes",()=
  assert.equal(getBundledArtwork("constructor"),null);
 });
 
-test("eligible preorder visibility remains location driven",()=>{
+test("preorder hero remains visible without inventory and uses honest copy",()=>{
  const configured=[{type:"HERO",targetType:"CAMPAIGN",targetId:"preorder"},{type:"HERO",targetType:"PARTY_ORDER"}];
- assert.deepEqual(selectLaunchCampaigns(configured,false).map(c=>resolveCampaignScene(c).key),["party"]);
+ assert.deepEqual(selectLaunchCampaigns(configured,false).map(c=>resolveCampaignScene(c).key),["preorder","party"]);
  assert.deepEqual(selectLaunchCampaigns(configured,true).map(c=>resolveCampaignScene(c).key),["preorder","party"]);
+ assert.equal(selectLaunchCampaigns(configured,false)[0].subtitle,"Explore the next-day menu.");
+ assert.equal(selectLaunchCampaigns([{...configured[0],animationPreset:"NONE"}],false)[0].animationPreset,"PREMIUM_REVEAL");
 });
 
 test("each launch campaign has an explicit distinct visual layout",()=>{
