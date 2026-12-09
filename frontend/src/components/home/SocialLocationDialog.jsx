@@ -7,11 +7,13 @@ import { nearbyRows, formatDistance, matchesLocationQuery } from "@/lib/location
 import { LocateFixed, Check, ShieldCheck, ArrowRight, Store, Search, X } from "lucide-react";
 import "../../styles/social-location-dialog.css";
 
-export default function SocialLocationDialog({ onSelect }) {
+export default function SocialLocationDialog({ onSelect, required = false }) {
   const { socialIdentity } = useAuth();
   const { activeLocation } = useLocation();
-  if (!socialIdentity || (socialIdentity.locationConfirmed && activeLocation)) return null;
-  return <FoodCourtChooser key={socialIdentity.ticket} provider={socialIdentity.provider} onSelect={onSelect} />;
+  if (socialIdentity && (!socialIdentity.locationConfirmed || !activeLocation))
+    return <FoodCourtChooser key={socialIdentity.ticket} provider={socialIdentity.provider} onSelect={onSelect} />;
+  if (required && !activeLocation) return <FoodCourtChooser key="required-location" onSelect={onSelect} />;
+  return null;
 }
 
 function FoodCourtChooser({ provider, onSelect }) {
@@ -50,12 +52,12 @@ function FoodCourtChooser({ provider, onSelect }) {
   function proceed() {
     if (!canContinue) return;
     onSelect(choice);
-    confirmSocialLocation();
+    if (provider) confirmSocialLocation();
   }
   return <Dialog open={true} onOpenChange={() => {}}>
     <DialogContent showCloseButton={false} overlayClassName="bb-social-location-overlay" className="bb-social-location-dialog">
       <DialogHeader className="bb-social-location-header">
-        <div className="bb-social-location-brand"><img src="/bro-logo.png" alt="Bro & Bro" /><span><Check size={14} aria-hidden="true" /> {provider === "Apple" ? "Apple" : "Google"} confirmed</span></div>
+        <div className="bb-social-location-brand"><img src="/bro-logo.png" alt="Bro & Bro" />{provider && <span><Check size={14} aria-hidden="true" /> {provider === "Apple" ? "Apple" : "Google"} confirmed</span>}</div>
         <DialogTitle className="bb-social-location-title">Choose your food court</DialogTitle>
         <DialogDescription className="bb-social-location-description">Select where you want to browse and order.</DialogDescription>
       </DialogHeader>
@@ -82,8 +84,8 @@ function FoodCourtChooser({ provider, onSelect }) {
       <div className="bb-social-location-footer">
         <button type="button" disabled={!canContinue} onClick={proceed} className="bb-social-location-continue"><span>{choice ? "Continue to menu" : "Select a food court"}</span><ArrowRight size={19} aria-hidden="true"/></button>
         {choice && <p className="bb-social-location-selection" aria-live="polite">Selected: {choice.name || choice.title}</p>}
-        <div className="bb-social-location-note"><ShieldCheck size={17} aria-hidden="true"/><span>Verify your WhatsApp number at your first checkout.</span></div>
-        <button type="button" onClick={clearPendingGoogleLink} className="bb-social-location-signout">Sign out</button>
+        {provider && <><div className="bb-social-location-note"><ShieldCheck size={17} aria-hidden="true"/><span>Verify your WhatsApp number at your first checkout.</span></div>
+        <button type="button" onClick={clearPendingGoogleLink} className="bb-social-location-signout">Sign out</button></>}
       </div>
     </DialogContent>
   </Dialog>;

@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { menuOptions, categoriesOptions } from "@/query/options/menu";
@@ -15,6 +15,7 @@ import HomeCampaignRails from "@/components/home/HomeCampaignRails";
 import HallOfHappinessSection from "@/components/HallOfHappinessSection";
 import HomeMrpProductsSection from "@/components/home/HomeMrpProductsSection";
 import LocationLandingPage from "@/components/home/LocationLandingPage";
+import { useAuth } from "@/context/AuthContext";
 
 import SocialLocationDialog from "@/components/home/SocialLocationDialog";
 import React from "react";
@@ -47,6 +48,9 @@ export const Route = createFileRoute("/")({
   component: MenuPage,
 });
 
+// Keep the former public landing intact for an easy future restoration.
+const SHOW_LOCATION_LANDING_ON_ENTRY = false;
+
 function MenuPage() {
   const isMobile = useIsMobile();
   const [searchQuery, setSearchQuery] = useState("");
@@ -58,7 +62,9 @@ function MenuPage() {
     document.addEventListener("visibilitychange",refresh);
     return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",refresh);};
   },[]);
-  const { hash } = useLocation();
+  const { hash, search } = useLocation();
+  const { user, socialIdentity } = useAuth();
+  const legacyLocationLanding = SHOW_LOCATION_LANDING_ON_ENTRY || search?.view === "locations";
   const router = useRouter();
   const navigate = useNavigate();
   const {
@@ -66,6 +72,7 @@ function MenuPage() {
     availableLocations,
     setActiveLocation,
     clearActiveLocation,
+    isLoading: locationsLoading,
   } = useActiveLocation();
 
   const availableLocationsRef = useRef(availableLocations);
@@ -77,7 +84,7 @@ function MenuPage() {
 
   const handleLocationSelect = (location) => {
     setActiveLocation(location);
-    navigate({ to: "/", state: { menuLocationId: location.id } });
+    navigate({ to: "/", search: {}, state: { menuLocationId: location.id } });
   };
 
   useEffect(() => {
@@ -178,9 +185,19 @@ function MenuPage() {
   }, [categories, menu]);
 
   if (!activeLocationId) {
-    return (
-      <><LocationLandingPage locations={availableLocations} onSelect={handleLocationSelect}/><SocialLocationDialog onSelect={handleLocationSelect}/></>
-    );
+    if (legacyLocationLanding) {
+      return <><LocationLandingPage locations={availableLocations} onSelect={handleLocationSelect}/><SocialLocationDialog onSelect={handleLocationSelect}/></>;
+    }
+    // A persisted selection is only considered valid after the current
+    // public location query resolves. Do not bounce returning users to login.
+    const savedLocation = (() => { try { return JSON.parse(localStorage.getItem("active-location") || "null")?.selectedByUser === true; } catch { return false; } })();
+    if (locationsLoading && savedLocation) {
+      return <main className="grid min-h-[60vh] place-items-center" role="status">Loading your food court…</main>;
+    }
+    if (!user?.token && !socialIdentity) return <Navigate to="/login" replace />;
+    // Signed-in and provisional social customers still select a valid
+    // location when necessary, without seeing the retired marketing page.
+    return <main className="min-h-dvh bg-background"><SocialLocationDialog required onSelect={handleLocationSelect}/></main>;
   }
 
   const getCategoryName = (item) => item.category?.name || "";
