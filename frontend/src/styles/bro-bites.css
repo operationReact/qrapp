@@ -667,7 +667,7 @@
 .bb-entry-natural .bb-entry-hero-description {margin:8px 0 0;font-size:clamp(11px,3vw,14px);line-height:1.42;}
 .bb-entry-food-stage {inset:0 0 0 44%;overflow:hidden;display:flex;align-items:center;justify-content:center;}
 .bb-entry-food-halo {inset:12% 0 4%;background:radial-gradient(ellipse,#f2b86e4a,transparent 70%);}
-.bb-entry-platter {position:relative;width:100%;max-width:295px;aspect-ratio:660/502;margin-top:12px;isolation:isolate;animation:bb-entry-platter-in .85s cubic-bezier(.2,.8,.2,1) both;}
+.bb-entry-platter {position:relative;width:100%;max-width:268px;aspect-ratio:660/502;margin-top:12px;isolation:isolate;animation:bb-entry-platter-in .85s cubic-bezier(.2,.8,.2,1) both;}
 .bb-entry-composition {position:relative;z-index:2;display:block;width:100%;height:auto;object-fit:contain;filter:drop-shadow(0 4px 5px #70432822);}
 @keyframes bb-entry-platter-in {from{opacity:0;transform:translate(9px,7px) scale(.96)}to{opacity:1;transform:none}}
 /* The transparent top of the platter permits the steam to emerge from the rice.
