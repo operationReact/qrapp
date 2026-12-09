@@ -31,14 +31,14 @@ test("customer action remains primary with brand red accents",()=>{
 test("Bro Bites is secondary to customer and business login, with source credits intact",()=>{
  const discovery=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
  assert.ok(view.indexOf("bb-access-business-row")<view.indexOf('<BroBites variant="login"'));
- assert.match(discovery,/<h2>Did you know\?/);
+ assert.match(discovery,/<h2 className="bb-discovery-label">Did you know\?/);
  assert.match(discovery,/variant === "login"/);
  assert.match(discovery,/Sources & credits/);
  for(const action of ["choosePortal", "Order Food", "Partner Login", "Vendor Login"]) assert.ok(view.includes(action));
 });
 
-test("chooser opens directly with login actions, without redundant welcome slogans",()=>{
- assert.doesNotMatch(view,/YOUR FOOD COURT|Good food\.|Good mood\.|Your next favourite meal|bb-welcome-copy/);
+test("chooser keeps live hero copy and real role actions",()=>{
+ assert.match(view,/Your food court<br\/>at work/);
  assert.match(view,/<h1 className="sr-only">Choose account type<\/h1>/);
  assert.ok(view.indexOf('bb-access-brand')<view.indexOf('bb-access-customer'));
 });
@@ -54,7 +54,7 @@ test("login discovery renders only the current story with natural-height, full-w
  for(const action of ["Pause food stories","Previous food story","Next food story","Sources & credits"]) assert.ok(discovery.includes(action),action);
 });
 
-test("immersive scene has independent motion layers and reduced motion",()=>{assert.match(view,/bb-immersive-hero/);assert.match(view,/bb-immersive-bowl/);assert.match(view,/bb-immersive-steam/);assert.doesNotMatch(view,/className="bb-immersive-pause"/);assert.match(view,/onFoodMotionChange=\{setFoodMotionPaused\}/);assert.match(readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8"),/prefers-reduced-motion:reduce/);});
+test("immersive scene has independent motion layers and reduced motion",()=>{assert.match(view,/bb-entry-stage/);assert.match(view,/bb-entry-biryani/);assert.match(view,/bb-entry-combo/);assert.match(view,/bb-immersive-steam/);assert.doesNotMatch(view,/className="bb-immersive-pause"/);assert.match(view,/onFoodMotionChange=\{setFoodMotionPaused\}/);assert.match(readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8"),/prefers-reduced-motion:reduce/);});
 
 test("login story counter is shown once and navigation remains accessible",()=>{
  const discovery=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
@@ -70,14 +70,14 @@ test("approved hero and all thirteen editorial illustrations are present as WebP
   assert.equal(bytes.toString("ascii",0,4),"RIFF");
   assert.equal(bytes.toString("ascii",8,12),"WEBP");
  }
- assert.match(view,/src="\/premium-artwork\/hero-v3.webp"/);
+ assert.match(view,/src="\/premium-artwork\/combo-hero.webp"/);
 });
 
-test("approved v3 uses a clean multi-dish image, one floating garnish and unobtrusive Discovery controls",()=>{
+test("entry uses independent food layers and unobtrusive discovery controls",()=>{
  const discovery=readFileSync(new URL("../components/home/BroBites.jsx",import.meta.url),"utf8");
  const styling=readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8");
- assert.match(view,/src="\/premium-artwork\/hero-v3.webp"/);
- assert.match(view,/className="bb-immersive-garnish bb-immersive-mint"/);
+ assert.match(view,/src="\/premium-artwork\/combo-hero.webp"/);
+ assert.doesNotMatch(view,/className="bb-immersive-garnish bb-immersive-mint"/);
  assert.doesNotMatch(view,/\["mint","onion","anise","tomato"\]/);
  assert.match(styling,/aspect-ratio:941\/398/);
  assert.doesNotMatch(discovery,/className="bb-dyk-play"/);assert.match(discovery,/Automatic stories/);assert.match(discovery,/Motion settings/);assert.doesNotMatch(route,/className="bb-live-pause"/);assert.doesNotMatch(route,/bb-signin-motion/);
@@ -87,7 +87,7 @@ test("approved v3 uses a clean multi-dish image, one floating garnish and unobtr
 
 test("account chooser retains one-way vapour and invisible loop resets",()=>{
  const discoveryCss=readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8");
- assert.match(view,/className="bb-immersive-steam bb-vapour"/);
+ assert.match(view,/className="bb-immersive-steam bb-vapour bb-entry-vapour"/);
  assert.doesNotMatch(route,/className="bb-live-steam bb-vapour"/);
  assert.equal((route.match(/Array\.from\(\{length:6\}/g)||[]).length,1);
  const frames=[...discoveryCss.match(/@keyframes bb-vapour-rise\s*\{([\s\S]*?)\n\}/)[1].matchAll(/(\d+)%\s*\{opacity:([\d.]+);transform:translate3d\([^,]+,(-?\d+)%/g)].map(m=>({phase:Number(m[1]),opacity:Number(m[2]),y:Number(m[3])}));

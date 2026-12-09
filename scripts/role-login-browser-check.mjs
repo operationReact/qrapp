@@ -53,7 +53,8 @@ try {
       await page.goto((process.env.TEST_ORIGIN || "http://127.0.0.1:4173") + "/login");
       await page.locator(".bb-access-premium").waitFor();
       await page.locator(".bb-bites-preview img").evaluate(img => img.decode());
-      await page.locator(".bb-immersive-composition[data-ready=true]").waitFor({state:"attached"});
+      await page.locator(".bb-entry-biryani").evaluate(img=>img.decode());
+      await page.locator(".bb-entry-combo").evaluate(img=>img.decode());
       await page.evaluate(() => document.fonts.ready);
       const chooser = await page.evaluate(() => {
         const get = s => document.querySelector(s);
@@ -76,10 +77,12 @@ try {
       await preview.getByRole("heading",{level:3}).waitFor();
       assert.ok((await preview.locator(".bb-bites-inline-fact").innerText()).length>60);
       assert.equal(await page.getByRole("button",{name:"Reveal the answer",exact:true}).count(),0);
-      await page.locator(".bb-immersive-composition[data-ready=true]").waitFor({state:"attached"});
-      await page.locator(".bb-immersive-composition").evaluate(img=>img.decode());
-      assert.equal(await page.locator(".bb-immersive-composition").evaluate(img=>img.naturalWidth),941);
-      assert.equal(await page.locator(".bb-immersive-garnish").count(),1);
+      await page.locator(".bb-entry-biryani").evaluate(img=>img.decode());
+      await page.locator(".bb-entry-combo").evaluate(img=>img.decode());
+      await page.locator(".bb-entry-biryani").evaluate(img=>img.decode());
+      assert.equal(await page.locator(".bb-entry-biryani").evaluate(img=>img.naturalWidth),320);
+      assert.equal(await page.locator(".bb-entry-combo").evaluate(img=>img.naturalWidth),512);
+      assert.equal(await page.locator(".bb-immersive-garnish").count(),0);
       assert.equal(await page.locator(".bb-immersive-steam .bb-vapour-wisp").count(),6);
       assert.equal(await page.locator(".bb-immersive-steam .bb-vapour-wisp").first().evaluate(el=>getComputedStyle(el).animationName),"none");
       if(width===390){
@@ -89,7 +92,8 @@ try {
       }
       assert.equal(await page.locator(".bb-bites--login .bb-bites-nav button").count(),2);
       assert.equal(await page.locator(".bb-discovery-count").count(),1);
-      assert.equal(await page.locator(".bb-immersive-garnish").first().evaluate(el=>getComputedStyle(el).animationName),"none");
+      assert.equal(await page.locator(".bb-dyk-dots").count(),0,"No crowded dot row");
+      assert.equal(await page.locator(".bb-entry-biryani").evaluate(el=>getComputedStyle(el).animationName),"none");
       assert.equal(await page.getByRole("dialog").count(),0);
       assert.equal(await page.locator(".bb-immersive-pause, .bb-dyk-play").count(),0);
       await page.getByText("Motion settings",{exact:true}).click();
@@ -114,7 +118,7 @@ try {
       const originalPrimaryY=await page.locator(".bb-access-customer").evaluate(el=>el.getBoundingClientRect().top+scrollY);
       for(let i=0;i<13;i++) {
         assert.ok((await preview.locator(".bb-bites-inline-fact").innerText()).length>60);
-        const bounds=await page.evaluate(()=>{const photo=document.querySelector(".bb-bites-photo").getBoundingClientRect();const copy=document.querySelector(".bb-discovery-copy").getBoundingClientRect();const fact=document.querySelector(".bb-bites-inline-fact").getBoundingClientRect();const nav=document.querySelector(".bb-bites-nav").getBoundingClientRect();const cta=document.querySelector(".bb-access-customer").getBoundingClientRect();return {photoClear:photo.right<=copy.left+1&&photo.height>=100,readable:fact.bottom<=nav.top+1&&fact.left>=copy.left-1&&fact.right<=copy.right+1,aboveFold:cta.bottom+scrollY<=innerHeight+1,primaryY:cta.y+scrollY,overflow:document.documentElement.scrollWidth>innerWidth+1};});
+        const bounds=await page.evaluate(()=>{const photo=document.querySelector(".bb-bites-photo").getBoundingClientRect();const copy=document.querySelector(".bb-discovery-copy").getBoundingClientRect();const fact=document.querySelector(".bb-bites-inline-fact").getBoundingClientRect();const nav=document.querySelector(".bb-bites-nav").getBoundingClientRect();const cta=document.querySelector(".bb-access-customer").getBoundingClientRect();return {photoClear:photo.right<=copy.left+1&&photo.height>=68&&photo.width<=106,readable:fact.bottom<=nav.top+1&&fact.left>=copy.left-1&&fact.right<=copy.right+1&&document.querySelector(".bb-bites-inline-fact").scrollHeight<=fact.height+2,aboveFold:cta.bottom+scrollY<=innerHeight+1,primaryY:cta.y+scrollY,overflow:document.documentElement.scrollWidth>innerWidth+1};});
         assert(bounds.photoClear&&bounds.readable&&bounds.aboveFold&&!bounds.overflow,JSON.stringify(bounds));
         assert(Math.abs(bounds.primaryY-originalPrimaryY)<=1,"Revealing a fact must not shift account actions");
         await page.getByRole("button",{name:"Next food story",exact:true}).click();
