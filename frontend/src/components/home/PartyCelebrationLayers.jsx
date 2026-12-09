@@ -10,3 +10,17 @@ export default function PartyCelebrationLayers({playing}){
    <div className="bb-party-curtain bb-party-curtain-left"/><div className="bb-party-curtain bb-party-curtain-right"/>
  </div>;
 }
+
+// Enhancements for the approved full banquet. The original food, curtains,
+// balloons and artwork are never replaced or moved. All effects are additive.
+const banquetLights=[[17,4],[24,7],[31,9],[38,7],[68,3],[92,5],[97,12]];
+const banquetFoil=[[3,20,-2,0],[95,24,1,1],[8,64,1,2],[91,56,-1,3],[4,79,1,4],[96,72,-1,5]];
+export function PartyBanquetDepth({playing}){
+ return <div className="bb-party-depth" data-depth-playing={playing} aria-hidden="true">
+   {banquetLights.map(([x,y],i)=><i className="bb-banquet-glow" key={"light"+i} style={{"--x":x+"%","--y":y+"%","--delay":(-i*.43)+"s"}}/>)}
+   {[["23%","65%"],["66%","68%"]].map(([x,y],i)=><div className="bb-banquet-steam" key={"steam"+i} style={{"--x":x,"--y":y}}>
+      {[0,1,2].map(j=><svg key={j} viewBox="0 0 40 56" fill="none" style={{"--delay":(-j*1.35-i*.7)+"s"}}><path d="M20 54 C 8 43, 31 36, 18 25 S 11 10, 23 2" stroke="#fff0d6" strokeWidth="2.5" strokeLinecap="round"/></svg>)}
+   </div>)}
+   {banquetFoil.map(([x,y,d,i])=><span className="bb-banquet-foil" key={"foil"+i} style={{"--x":x+"%","--y":y+"%","--drift":(d*12)+"px","--delay":(-i*1.1)+"s","--duration":(6+i%3*1.2)+"s"}}><i/><b/></span>)}
+ </div>;
+}
