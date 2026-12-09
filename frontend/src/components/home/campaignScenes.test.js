@@ -112,3 +112,11 @@ test("golden lid and meal use verified artwork and repeat without fading",()=>{
  const cycle=css.slice(css.indexOf("@keyframes bb-golden-lid-cycle"),css.indexOf("@keyframes bb-golden-interior-cycle"));
  assert.doesNotMatch(cycle,/opacity|visibility|display/);
 });
+
+test("golden combo food has a visibly larger approach and a hold before closing",()=>{
+ const css=readFileSync(new URL("../../styles/campaign-motion-scene.css",import.meta.url),"utf8");
+ const track=css.slice(css.indexOf("@keyframes bb-golden-meal-cycle"),css.indexOf("@media(prefers-reduced-motion:reduce)",css.indexOf("@keyframes bb-golden-meal-cycle")));
+ assert.match(track,/49%,64%\{transform:translateY\(1%\) scale\(1\.22\)/);
+ assert.match(track,/78%\{transform:scale\(\.98\)/);
+ assert.doesNotMatch(track,/opacity|visibility|display/);
+});

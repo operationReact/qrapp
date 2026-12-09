@@ -291,20 +291,27 @@ try {
            if(anims.length!==3)throw Error("Three synchronized gold reveal tracks required");
            anims.forEach(a=>a.pause());await Promise.all(anims.map(a=>a.ready));
            const samples=[];
-           for(const t of [100,1800,2650,4500,4900]){
+           for(const t of [100,1632,2650,3000,4500,4900]){
              anims.forEach(a=>a.currentTime=t);
              const lr=lid.getBoundingClientRect(),fr=meal.getBoundingClientRect();
-             samples.push({t,top:lr.top,bottom:lr.bottom,left:lr.left,right:lr.right,foodWidth:fr.width,lidOpacity:Number(getComputedStyle(lid).opacity),mealOpacity:Number(getComputedStyle(meal).opacity),inside:lr.top>=stage.top-2&&lr.bottom<=stage.bottom+2&&lr.left>=stage.left-2&&lr.right<=stage.right+2});
+             const img=meal.querySelector("img"),ir=img.getBoundingClientRect();
+             const drawnWidth=Math.min(ir.width,ir.height*img.naturalWidth/img.naturalHeight);
+             const drawnHeight=drawnWidth*img.naturalHeight/img.naturalWidth;
+             const drawnLeft=ir.left+(ir.width-drawnWidth)/2,drawnTop=ir.bottom-drawnHeight;
+             samples.push({t,top:lr.top,bottom:lr.bottom,left:lr.left,right:lr.right,foodWidth:drawnWidth,foodBottom:ir.bottom,foodInside:drawnLeft>=stage.left-2&&drawnLeft+drawnWidth<=stage.right+2&&drawnTop>=stage.top-2&&ir.bottom<=stage.bottom+2,lidOpacity:Number(getComputedStyle(lid).opacity),mealOpacity:Number(getComputedStyle(meal).opacity),inside:lr.top>=stage.top-2&&lr.bottom<=stage.bottom+2&&lr.left>=stage.left-2&&lr.right<=stage.right+2});
            }
            return {samples,stageHeight:stage.height,repeat:anims.every(a=>a.effect.getTiming().iterations===Infinity)};
          });
-         const [closed,opened,zoomed,returned,repeat]=phases.samples;
+         const [closed,opened,zoomed,held,returned,repeat]=phases.samples;
          assert(phases.repeat,"The golden lid repeats indefinitely while active");
          assert(phases.samples.every(p=>p.lidOpacity===1&&p.mealOpacity===1&&p.inside),"Lid and meal are opaque, with lid inside stage: "+JSON.stringify(phases));
          assert(closed.top-opened.top>phases.stageHeight*.12&&opened.bottom<closed.bottom-phases.stageHeight*.20,"Gold lid must lift visibly");
-         assert(zoomed.foodWidth>closed.foodWidth*1.045,"Food approaches the viewer");
+         assert(zoomed.foodWidth>=opened.foodWidth*1.20,"Visible food (not merely its container) must grow at least 20% after reveal: "+JSON.stringify(phases));
+         assert(held.foodWidth>=opened.foodWidth*1.20,"Hold the forward meal long enough to appreciate the movement");
+         assert(phases.samples.every(p=>p.foodInside),"Zoomed food must remain inside the stage: "+JSON.stringify(phases));
+         assert(Math.abs(returned.foodWidth-closed.foodWidth)<2,"Food returns to its starting size before closing");
          assert(Math.abs(returned.bottom-closed.bottom)<2&&Math.abs(repeat.top-closed.top)<2,"Lid closes then repeats with no jump");
-         for(const [t,label] of [[100,"closed"],[1800,"opened"],[2650,"forward"],[4500,"reclosed"]]){
+         for(const [t,label] of [[100,"closed"],[1632,"opened"],[2650,"forward"],[3000,"forward-hold"],[4500,"reclosed"]]){
            await cycle.evaluate((root,time)=>root.getAnimations({subtree:true}).filter(a=>a.animationName?.startsWith("bb-golden-")).forEach(a=>a.currentTime=time),t);
            await page.screenshot({path:out+"/412-combo-golden-"+label+".png",animations:"allow"});
          }
