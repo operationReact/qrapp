@@ -80,7 +80,8 @@ try {
     await page.getByRole("button",{name:"Verify WhatsApp number",exact:true}).waitFor();
     assert.equal(new URL(page.url()).pathname,"/login");
     await page.getByPlaceholder("10-digit mobile number").fill("9876543210");
-    await page.getByRole("link",{name:"Create an account",exact:true}).click();
+    assert.equal(await page.getByPlaceholder("10-digit mobile number").inputValue(),"9876543210");
+    await page.getByRole("button",{name:"Create an account",exact:true}).click();
     await page.getByRole("heading",{name:"Complete your profile",exact:true}).waitFor();
     await page.waitForFunction(()=>document.querySelector("#social-mobile")?.value==="9876543210");
     assert.equal(await page.locator("#social-mobile").inputValue(),"9876543210");

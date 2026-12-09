@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {rememberGoogleLink,getPendingGoogleLink,clearPendingGoogleLink,confirmSocialLocation} from "./pendingGoogleLink.js";
+import {rememberGoogleLink,getPendingGoogleLink,clearPendingGoogleLink,confirmSocialLocation,setSocialRegistrationPhone,getSocialRegistrationPhone} from "./pendingGoogleLink.js";
 test("pending provider ticket is not a full session and can be cleared",()=>{
  rememberGoogleLink({ticket:"test-ticket",provider:"Apple",name:"Test"});
  assert.equal(getPendingGoogleLink().provider,"Apple");
@@ -50,4 +50,15 @@ test("social account UI avoids login loops, and homepage has no confirmation ban
  assert.match(read("../components/home/SocialLocationDialog.jsx"),/confirmSocialLocation\(\)/);
  assert.match(read("../components/home/SocialLocationDialog.jsx"),/navigator\.geolocation\.getCurrentPosition/);
  assert.match(read("../styles/auth-login.css"),/background:#fb2c37/);
+});
+
+test("social registration phone draft stays in memory and is cleared when the ticket changes",()=>{
+ rememberGoogleLink({ticket:"fixture",provider:"Google"});
+ setSocialRegistrationPhone("9876543210");
+ assert.equal(getSocialRegistrationPhone(),"9876543210");
+ assert.equal(getPendingGoogleLink().phone,undefined);
+ rememberGoogleLink({ticket:"other-fixture",provider:"Apple"});
+ assert.equal(getSocialRegistrationPhone(),"");
+ setSocialRegistrationPhone("9876543210");clearPendingGoogleLink();
+ assert.equal(getSocialRegistrationPhone(),"");
 });

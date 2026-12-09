@@ -13,6 +13,10 @@ function restore() {
   return null;
 }
 let pending = restore();
+// In-memory only: never add an unverified phone number to storage or the link ticket.
+let registrationPhoneDraft = "";
+export function setSocialRegistrationPhone(value) { registrationPhoneDraft = getPendingGoogleLink() ? String(value ?? "").replace(/\D/g, "").slice(0,10) : ""; }
+export function getSocialRegistrationPhone() { return getPendingGoogleLink() ? registrationPhoneDraft : ""; }
 function persist() {
   try { if (pending) sessionStorage.setItem(KEY, JSON.stringify(pending)); else sessionStorage.removeItem(KEY); } catch {}
   if (typeof window !== "undefined") {
@@ -23,6 +27,7 @@ function persist() {
 }
 export const subscribePendingGoogleLink = fn => {listeners.add(fn);return ()=>listeners.delete(fn);};
 export function rememberGoogleLink(value) {
+  registrationPhoneDraft = "";
   pending = value?.ticket ? {ticket:value.ticket,name:value.name || "",provider:value.provider==="Apple"?"Apple":"Google",expiresAt:Date.now()+SOCIAL_LINK_TTL_MS,locationConfirmed:false} : null;
   persist();
 }
@@ -34,5 +39,5 @@ export function confirmSocialLocation() {
   pending={...pending,locationConfirmed:true};
   persist();
 }
-export function clearPendingGoogleLink() { pending=null; persist(); }
+export function clearPendingGoogleLink() { registrationPhoneDraft=""; pending=null; persist(); }
 if (pending && typeof window !== "undefined") persist();

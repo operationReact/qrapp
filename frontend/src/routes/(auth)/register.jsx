@@ -29,7 +29,7 @@ import { extractApiError } from "@/lib/apiError";
 import { getSafeRedirect } from "@/lib/safeRedirect";
 import { SPECIAL_DAY_TYPES } from "@/content/specialDayOptions";
 import { RegistrationPurposeControl } from "@/components/registration-purpose-control";
-import { getPendingGoogleLink, clearPendingGoogleLink } from "@/lib/pendingGoogleLink";
+import { getPendingGoogleLink, clearPendingGoogleLink, getSocialRegistrationPhone } from "@/lib/pendingGoogleLink";
 import "@/styles/google-workplace-onboarding.css";
 import { normalizeIndianMobileInput, validateLocationCompanySelection, validateCustomerDetails } from "@/lib/authRegistrationFlow";
 
@@ -46,7 +46,7 @@ export const Route = createFileRoute("/(auth)/register")({
     const headingRef = useRef(null);
     const [locationSearch, setLocationSearch] = useState("");
     const [showCelebrations, setShowCelebrations] = useState(false);
-    const incomingPhone = location.state?.socialRegistrationPhone;
+    const incomingPhone = location.state?.socialRegistrationPhone || getSocialRegistrationPhone();
     const [phone, setPhone] = useState(() => normalizeIndianMobileInput(incomingPhone || ""));
     useEffect(() => { if (incomingPhone) setPhone(normalizeIndianMobileInput(incomingPhone)); }, [incomingPhone]);
     const [googleLink] = useState(() => getPendingGoogleLink());

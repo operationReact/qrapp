@@ -10,7 +10,7 @@ import SigninFoodScene from "@/components/home/SigninFoodScene";
 import GoogleCustomerSignIn from "@/components/GoogleCustomerSignIn";
 import AppleCustomerSignIn from "@/components/AppleCustomerSignIn";
 import { normalizeIndianMobileInput } from "@/lib/authRegistrationFlow";
-import { getPendingGoogleLink, rememberGoogleLink, clearPendingGoogleLink } from "@/lib/pendingGoogleLink";
+import { getPendingGoogleLink, rememberGoogleLink, clearPendingGoogleLink, setSocialRegistrationPhone } from "@/lib/pendingGoogleLink";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Field,
@@ -60,6 +60,7 @@ export const Route = createFileRoute("/(auth)/login")({
     const [phoneError, setPhoneError] = useState(null);
 
     const loginHeading = useRef(null);
+    const loginForm = useRef(null);
     useEffect(() => {
       if (selectedPortal) loginHeading.current?.focus();
     }, [selectedPortal]);
@@ -160,7 +161,9 @@ export const Route = createFileRoute("/(auth)/login")({
 
     const createSocialAccount = () => {
       setOtpOpen(false);
-      navigate({to:"/register", state:{...(from ? {from} : {}), socialRegistrationPhone:identifier}});
+      const number = normalizeIndianMobileInput(loginForm.current?.querySelector("input[name=identifier]")?.value || identifier);
+      setSocialRegistrationPhone(number);
+      navigate({to:"/register", state:{...(from ? {from} : {}), socialRegistrationPhone:number}});
     };
     const submit = (e) => {
       e.preventDefault();
@@ -259,7 +262,7 @@ export const Route = createFileRoute("/(auth)/login")({
             {linkWarning && <div role="alert" className="auth-login-error">Your account could not be linked. Try signing in again or use your password. <button type="button" onClick={() => {setLinkWarning(null); cancelGoogleLink();}} className="auth-inline-retry">Return to sign-in</button></div>}
             {googleLink && <div className="auth-google-link-notice" role="status">{googleLink.provider ?? "Google"} account confirmed. Already registered? Verify your WhatsApp number to sign in. New customer? Create an account below.</div>}
             {googleLink && <button type="button" className="auth-inline-retry" onClick={cancelGoogleLink}>Back to password sign-in</button>}
-            <form onSubmit={submit} className="auth-login-form">
+            <form ref={loginForm} onSubmit={submit} className="auth-login-form">
               <section className={`auth-whatsapp-signin${googleLink ? " auth-whatsapp-signin--verify" : ""}`} aria-labelledby="auth-whatsapp-signin-title">
                 <h2 id="auth-whatsapp-signin-title" className="sr-only">{googleLink ? "Verify your WhatsApp number" : "Sign in with WhatsApp"}</h2>
               <Field className="gap-2">
@@ -268,6 +271,7 @@ export const Route = createFileRoute("/(auth)/login")({
                   <InputGroup className="auth-login-phone-field h-[52px] rounded-[14px] border-[#E6E0DB] bg-[#FFFCF9] shadow-none transition-[border-color,box-shadow]">
                     <InputGroupInput
                       value={identifier}
+                      onInput={googleLink ? e=>setSocialRegistrationPhone(normalizeIndianMobileInput(e.currentTarget.value)) : undefined}
                       onChange={(e) => {
                         setIdentifier(normalizeIndianMobileInput(e.target.value));
                         setPhoneError(null);
@@ -360,9 +364,7 @@ export const Route = createFileRoute("/(auth)/login")({
               {selectedPortal === "customer" ? (
                 <p className="auth-login-join">
                   New to Bro & Bro?{" "}
-                  <Link to="/register" state={from ? {from} : undefined} onClick={googleLink ? e=>{e.preventDefault();createSocialAccount();} : undefined} className="auth-login-join-link">
-                    Create an account
-                  </Link>
+                  {googleLink ? <button type="button" className="auth-login-join-link" onClick={createSocialAccount}>Create an account</button> : <Link to="/register" state={from ? {from} : undefined} className="auth-login-join-link">Create an account</Link>}
                 </p>
               ) : (
                 <p className="auth-login-join">Business accounts are created by your Bro & Bro administrator.</p>
