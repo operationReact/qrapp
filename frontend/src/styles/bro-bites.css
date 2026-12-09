@@ -749,7 +749,7 @@
 .bb-entry-signature .bb-entry-food-stage{position:relative;inset:auto;width:100%;height:clamp(158px,47vw,224px);overflow:hidden;isolation:isolate;perspective:560px;display:block}
 .bb-entry-signature .bb-entry-food-halo{inset:12% 3% 4%;background:radial-gradient(ellipse,#edbd795c 0%,transparent 67%)}
 .bb-entry-signature .bb-entry-depth-carousel{position:absolute;inset:0;width:100%;max-width:none;aspect-ratio:auto;margin:0;animation:none;isolation:auto;perspective:560px}
-.bb-entry-depth-card{position:absolute;left:50%;top:53%;width:55%;height:77%;display:grid;place-items:center;transform-origin:50% 50%;transform:translate(-50%,-50%);animation:bb-entry-depth-cycle 12s cubic-bezier(.42,0,.25,1) infinite;animation-delay:var(--phase);will-change:transform,opacity;pointer-events:none}
+.bb-entry-depth-card{position:absolute;left:50%;top:50%;width:55%;height:69%;display:grid;place-items:center;transform-origin:50% 50%;transform:translate(-50%,-50%);animation:bb-entry-depth-cycle 12s cubic-bezier(.42,0,.25,1) infinite;animation-delay:var(--phase);will-change:transform,opacity;pointer-events:none}
 .bb-entry-depth-image,.bb-entry-signature .bb-entry-composition{position:relative;z-index:2;display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 6px #70432830)}
 .bb-entry-signature .bb-entry-vapour{left:20%;top:-2%;height:46%;width:40%;z-index:1;opacity:.8}
 @keyframes bb-entry-depth-cycle{
