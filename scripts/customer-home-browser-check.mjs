@@ -211,9 +211,9 @@ try {
        const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
        const panel=img.closest("[data-motion-scene]").getBoundingClientRect();
        const fit=getComputedStyle(img).objectFit;
-       return {fit,withinPanel:r.left>=panel.left-1&&r.right<=panel.right+1&&r.top>=panel.top-1&&r.bottom<=panel.bottom+1,inside:r.left>=stage.left-1&&r.right<=stage.right+1&&r.top>=stage.top-1&&r.bottom<=stage.bottom+1,transparent:pixels.some((v,i)=>i%4===3&&v===0),opaque:pixels.some((v,i)=>i%4===3&&v===255)};
+       return {fit,rect:{x:r.x,y:r.y,w:r.width,h:r.height},stageRect:{x:stage.x,y:stage.y,w:stage.width,h:stage.height},withinPanel:r.left>=panel.left-1&&r.right<=panel.right+1&&r.top>=panel.top-1&&r.bottom<=panel.bottom+1,inside:r.left>=stage.left-1&&r.right<=stage.right+1&&r.top>=stage.top-1&&r.bottom<=stage.bottom+1,transparent:pixels.some((v,i)=>i%4===3&&v===0),opaque:pixels.some((v,i)=>i%4===3&&v===255)};
      });
-     assert(geometry.inside&&geometry.opaque&&(n===3?!geometry.transparent:geometry.transparent),"Premium artwork must decode and remain inside stage");
+     assert(geometry.inside&&geometry.opaque&&(n===3?!geometry.transparent:geometry.transparent),"Premium artwork must decode and remain inside stage at "+width+"px, campaign "+n+": "+JSON.stringify(geometry));
      if(n===3)assert(geometry.withinPanel&&geometry.fit==="contain","Entire banquet composition must be visible, without crop or distortion");
      // Image.decode and geometry alone do not prove the compositor has painted the
      // meal. Verify the actual rendered pixels in the active food stage.

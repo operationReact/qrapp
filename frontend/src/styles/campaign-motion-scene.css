@@ -283,14 +283,14 @@
 /* Gold reveal: shut, lift, hold and approach the viewer, then close.
    Photorealistic cutouts with a perspective interior, not a disappearing lid. */
 .bb-combo-cycle{position:absolute;inset:0;container-type:size;pointer-events:none;}
-.bb-combo-world{position:absolute;left:50%;top:0;bottom:0;width:min(100cqw,108cqh);max-width:100%;transform:translateX(-50%);perspective:650px;isolation:isolate;}
+.bb-combo-world{position:absolute;inset:0 0 0 0;margin-inline:auto;width:min(100%,108cqh);max-width:100%;transform:none;isolation:isolate;}
 .bb-combo-contact-shadow{position:absolute;left:5%;right:5%;bottom:0;height:13%;background:radial-gradient(ellipse,#00180ebb 0%,transparent 72%);z-index:0;}
 .bb-campaign-motion[data-motion-scene="combo"] .bb-motion-stage .bb-combo-world .bb-motion-custom-art.bb-combo-golden-meal{
- position:absolute;inset:auto auto 1% 3.5%;width:93%;height:auto;aspect-ratio:446/259;
+ position:absolute;inset:auto 3.5% 1% 3.5%;width:93%;height:min(54cqw,58cqh);aspect-ratio:auto;
  filter:drop-shadow(0 4px 4px #031b1380);z-index:2;transform-origin:50% 90%;opacity:1;
 }
 .bb-combo-golden-lid{
- position:absolute;left:2%;width:96%;bottom:14.5%;aspect-ratio:447/282;z-index:5;
+ position:absolute;left:2%;width:96%;bottom:14.5%;height:min(60.5cqw,65cqh);aspect-ratio:auto;z-index:5;
  transform-origin:50% 100%;transform:translateY(-73%) rotate(-5deg) scale(.96,.53);
  filter:drop-shadow(0 4px 3px #021b1455);opacity:1;
 }
@@ -325,3 +325,10 @@
 @media(prefers-reduced-motion:reduce){
  .bb-combo-cycle .bb-combo-golden-lid,.bb-combo-cycle .bb-combo-lid-interior,.bb-combo-cycle .bb-combo-golden-meal{animation:none!important;}
 }
+
+/* Exact stage-local sizing: never allow generic artboard image or positioning
+   rules to expand the transparent meal or move the world beyond its stage. */
+.bb-campaign-motion[data-motion-scene="combo"] .bb-combo-cycle{width:100%;height:100%;inset:0!important;}
+.bb-campaign-motion[data-motion-scene="combo"] .bb-combo-world{left:0!important;right:0!important;translate:none!important;transform:none!important;}
+.bb-campaign-motion[data-motion-scene="combo"] .bb-combo-golden-meal>.bb-combo-meal-image{max-width:100%!important;max-height:100%!important;}
+.bb-campaign-motion[data-motion-scene="combo"] .bb-combo-golden-lid>.bb-combo-lid-image{object-position:center bottom!important;}
