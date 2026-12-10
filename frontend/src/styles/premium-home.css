@@ -234,3 +234,82 @@
  .bb-premium-home .customer-menu-card:not(.customer-menu-card-horizontal) .customer-menu-card-body > div:last-child > div > button{width:100%;background:#fff2f4;color:var(--store-red)}
  .bb-premium-home .customer-menu-card:not(.customer-menu-card-horizontal) .customer-menu-card-body > div:last-child > div > button:last-child{background:#ffe6eb}
 }
+
+/* Desktop storefront only. Never reserve an invisible community column.
+   The mobile unified canvas and all touch navigation retain their original rules. */
+@media (min-width:1024px) {
+ .bb-premium-home .bb-store-header-grid,
+ .bb-premium-home .bb-store-desktop-nav,
+ .bb-premium-home .bb-store-layout {
+   max-width:1500px;
+   padding-inline:clamp(20px,2vw,30px);
+ }
+ .bb-premium-home .bb-store-header-grid {
+   grid-template-columns:170px minmax(145px,190px) minmax(0,1fr) auto;
+   gap:14px;
+   padding-block:10px;
+ }
+ .bb-premium-home .bb-store-diet {
+   display:flex;
+   flex-wrap:nowrap;
+   gap:6px;
+ }
+ .bb-premium-home .bb-store-diet button {
+   min-height:36px;
+   padding-inline:12px;
+ }
+ .bb-premium-home .bb-store-desktop-nav {
+   gap:clamp(14px,2vw,26px);
+ }
+ .bb-premium-home .bb-store-layout:not(.bb-store-search-active):not(:has(> .bb-store-community > .bb-happiness-section)) {
+   grid-template-columns:repeat(2,minmax(0,1fr));
+   grid-template-areas:"hero hero" "categories categories" "featured snacks" "promos promos" "menu menu";
+ }
+ .bb-premium-home .bb-store-layout:not(.bb-store-search-active):not(:has(> .bb-store-community > .bb-happiness-section)):has(> .bb-store-promotions:empty) {
+   grid-template-areas:"hero hero" "categories categories" "featured snacks" "menu menu";
+ }
+ .bb-premium-home .bb-store-layout:not(.bb-store-search-active):not(:has(> .bb-store-community > .bb-happiness-section)):not(:has(> .bb-store-featured)) > .bb-store-snacks {
+   grid-column:1/-1;
+ }
+ .bb-premium-home .bb-store-categories .category-strip {
+   align-items:flex-start;
+   gap:10px;
+   --category-gap:10px;
+ }
+ .bb-premium-home .bb-store-categories .category-marquee {
+   order:1;
+   scroll-padding-inline:0;
+ }
+ .bb-premium-home .bb-store-categories .category-strip__nav {
+   order:2;
+   margin-top:20px;
+ }
+ .bb-premium-home .bb-store-categories .category-strip__item {
+   width:84px;
+   min-width:84px;
+ }
+ .bb-premium-home .bb-store-categories .category-tile {
+   width:76px;
+   height:72px;
+ }
+ .bb-premium-home .bb-store-categories .category-strip__item > span:last-child {
+   max-width:84px;
+   height:28px;
+   line-height:14px;
+ }
+}
+@media (min-width:1280px) {
+ .bb-premium-home .bb-store-tools {
+   flex-direction:row;
+   align-items:center;
+   gap:12px;
+ }
+ .bb-premium-home .bb-store-tools .bb-store-search {
+   flex:1 1 0;
+   width:0;
+   min-width:0;
+ }
+ .bb-premium-home .bb-store-diet {
+   flex:0 0 auto;
+ }
+}
