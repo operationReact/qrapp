@@ -53,3 +53,11 @@ CREATE TABLE operator_settlement_audit (
  reference VARCHAR(200),
  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE operator_gateway_reconciliation_attempt (
+ order_id BIGINT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+ attempted_at TIMESTAMPTZ NOT NULL,
+ outcome VARCHAR(20) NOT NULL
+);
+ALTER TABLE operator_settlement_draft ADD COLUMN collection_adjustment NUMERIC(19,2) NOT NULL DEFAULT 0 CHECK(collection_adjustment >= 0);
+ALTER TABLE operator_settlement_draft ADD COLUMN approved_gateway_charges NUMERIC(19,2);
