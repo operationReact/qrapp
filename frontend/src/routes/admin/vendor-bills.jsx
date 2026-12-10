@@ -36,7 +36,7 @@ export function VendorBillsPanel({ tab }) {
   if (!activeLocationId || isAllLocations) {
     return (
       <Card className="grid min-h-60 place-items-center rounded-[16px] border-[var(--cc-border)] bg-white">
-        <p className="text-sm text-[var(--cc-muted-text)]">Select a single location to manage its vendor bills.</p>
+        <p className="text-sm text-[var(--cc-muted-text)]">Select a single location to manage its supplier bills.</p>
       </Card>
     );
   }
@@ -270,7 +270,7 @@ function LoginsPanel({ locationId }) {
 
   const statusMutation = useMutation({
     mutationFn: ({ userId, active }) => setVendorAccountActive(locationId, userId, active),
-    onSuccess: (_, { active }) => { refresh(); toast.success(active ? "Vendor login enabled" : "Vendor login disabled"); },
+    onSuccess: (_, { active }) => { refresh(); toast.success(active ? "Supplier login enabled" : "Supplier login disabled"); },
     onError: (error) => toast.error(vendorErrorMessage(error)),
   });
   const resetMutation = useMutation({
@@ -283,7 +283,7 @@ function LoginsPanel({ locationId }) {
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(18rem,1fr)]">
       <Card className="rounded-[16px] border-[var(--cc-border)] bg-white">
         <CardHeader className="space-y-3 border-b border-[var(--cc-divider)] pb-4">
-          <CardTitle className="text-[15px]">Vendor logins <span className="text-xs font-normal text-[var(--cc-muted-text)]">({accounts.length})</span></CardTitle>
+          <CardTitle className="text-[15px]">Supplier logins <span className="text-xs font-normal text-[var(--cc-muted-text)]">({accounts.length})</span></CardTitle>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--cc-muted-text)]" />
             <Input className="h-11 rounded-[10px] border-[var(--cc-border)] pl-9" placeholder="Search name or phone" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -291,7 +291,7 @@ function LoginsPanel({ locationId }) {
         </CardHeader>
         <CardContent className="space-y-3 p-4">
           {accountsQuery.isLoading && <Loading />}
-          {!accountsQuery.isLoading && accounts.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">No vendor logins for this location yet.</p>}
+          {!accountsQuery.isLoading && accounts.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">No supplier logins for this location yet.</p>}
           {accounts.map((account) => (
             <div key={account.userId} className="rounded-[14px] border border-[var(--cc-border)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -351,9 +351,9 @@ function OnboardVendorCard({ locationId, onCreated }) {
       setForm({ name: "", phone: "", password: "" });
       setLookup(null);
       onCreated();
-      toast.success(existingLogin ? "Vendor access added for this location" : "Vendor login created");
+      toast.success(existingLogin ? "Vendor access added for this location" : "Supplier login created");
     },
-    onError: (error) => toast.error(vendorErrorMessage(error, "Unable to create vendor login")),
+    onError: (error) => toast.error(vendorErrorMessage(error, "Unable to create supplier login")),
   });
   const valid = form.phone.trim() && !phoneBlocked && (existingLogin || (form.name.trim() && form.password.length >= 6));
 
@@ -375,7 +375,7 @@ function OnboardVendorCard({ locationId, onCreated }) {
             onBlur={() => { if (form.phone.trim().length >= 10) lookupMutation.mutate(); }}
           />
         </div>
-        {lookup?.loginBlocked && <Notice tone="rose">This number belongs to a staff account, so it can't be used as a vendor login.</Notice>}
+        {lookup?.loginBlocked && <Notice tone="rose">This number belongs to a staff account, so it can't be used as a supplier login.</Notice>}
         {lookup?.loginHasVendorAccessHere && <Notice tone="amber">This vendor already has a login for this location.</Notice>}
         {existingLogin && (
           <Notice tone="sky">
@@ -385,7 +385,7 @@ function OnboardVendorCard({ locationId, onCreated }) {
         {!existingLogin && (
           <>
             <div className="space-y-1.5">
-              <Label htmlFor="vendor-name">Vendor / company name</Label>
+              <Label htmlFor="vendor-name">Supplier / company name</Label>
               <Input id="vendor-name" className="h-11 rounded-[10px]" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </div>
             <div className="space-y-1.5">
@@ -396,7 +396,7 @@ function OnboardVendorCard({ locationId, onCreated }) {
         )}
         <Button className="h-11 w-full rounded-[10px] bg-[var(--cc-primary)] text-white hover:bg-[var(--cc-primary-dark)]" disabled={!valid || createMutation.isPending} onClick={() => createMutation.mutate()}>
           {createMutation.isPending ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
-          {existingLogin ? "Give vendor access here" : "Create vendor login"}
+          {existingLogin ? "Give supplier access here" : "Create supplier login"}
         </Button>
       </CardContent>
     </Card>
