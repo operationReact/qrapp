@@ -28,7 +28,7 @@ public class OperatorEmailService {
         String subject=mail.activation()?"Bro & Bro | Activate your operator account":"Bro & Bro | Food court operator invitation";
         String action=mail.activation()?"Your operator application has been approved. Set your own password using the secure link below.":"You have been invited to complete the operator onboarding application for the food court below.";
         String body="Hello "+mail.contact()+",\n\n"+action+"\n\nFood court: "+mail.location()+"\n\n"+mail.link()+"\n\nThis private link expires and can only be used for its intended purpose. Do not forward it or share your password. If you were not expecting this email, please disregard it.\n\nBro & Bro";
-        return SendEmailRequest.builder().fromEmailAddress("Bro & Bro <onboarding@broandbro.in>")
+        return SendEmailRequest.builder().fromEmailAddress("Bro & Bro <admin@broandbro.in>")
             .destination(d->d.toAddresses(mail.recipient()))
             .content(c->c.simple(m->m.subject(x->x.charset("UTF-8").data(subject))
                 .body(b->b.text(t->t.charset("UTF-8").data(body))))).build();
