@@ -23,14 +23,14 @@ public class OperatorSettlementController {
 
     public record Approval(BigDecimal collectionAdjustment,String reference,boolean collectionsReconciled) {}
     public record Evidence(String reference,BigDecimal amount) {}
-    public record RefundEvidence(BigDecimal taxReversal,String reference) {}
+    public record RefundEvidence(BigDecimal taxReversal,String reference,boolean platformFundedRefund) {}
     private static ResponseStatusException conflict(String code){return new ResponseStatusException(HttpStatus.CONFLICT,code);}
     private static String reference(String value){
         if(value==null||value.isBlank()||value.trim().length()>200)throw conflict("reconciliation_reference_required");
         return value.trim();
     }
     private static BigDecimal money(BigDecimal value){
-        if(value==null||value.signum()<0||value.stripTrailingZeros().scale()>2||value.precision()>19)throw conflict("invalid_amount");
+        if(value==null||value.signum()<0||value.stripTrailingZeros().scale()>2||value.compareTo(new BigDecimal("99999999999999999.99"))>0)throw conflict("invalid_amount");
         return value.setScale(2);
     }
     private static BigDecimal decimal(Map<String,Object> row,String key){return (BigDecimal)row.get(key);}
@@ -142,7 +142,7 @@ public class OperatorSettlementController {
     public Map<String,Object> recordPayout(@PathVariable long id,@RequestBody Evidence request,Authentication auth){
         var d=lock(id);
         if(d.get("approved_at")==null||d.get("voided_at")!=null)throw conflict("approval_required");
-        assertFresh(id);
+        // The external transfer may already have happened; record verified evidence even if a refund arose afterwards.
         String ref=reference(request.reference());
         if(money(request.amount()).compareTo(decimal(d,"approved_amount"))!=0)throw conflict("payout_amount_mismatch");
         int changed=db.update("UPDATE operator_payout SET state='RECORDED',bank_reference=?,recorded_by=?,recorded_at=now() WHERE draft_id=? AND state='REQUESTED'",ref,auth.getName(),id);
@@ -202,6 +202,7 @@ public class OperatorSettlementController {
     @PostMapping("/refunds/{refundId}/adjust")
     @Transactional
     public Map<String,Object> adjust(@PathVariable long refundId,@RequestBody RefundEvidence request,Authentication auth){
+        if(!request.platformFundedRefund())throw conflict("confirm_platform_funded_refund");
         var source=db.queryForList("""
             SELECT dl.draft_id FROM order_refunds rf JOIN operator_settlement_draft_line dl ON dl.order_id=rf.order_id AND NOT dl.voided
             JOIN operator_payout p ON p.draft_id=dl.draft_id AND p.state='CONFIRMED' WHERE rf.id=? AND rf.status='SUCCEEDED'
