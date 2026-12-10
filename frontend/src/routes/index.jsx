@@ -12,7 +12,6 @@ import { useLocation } from "@tanstack/react-router";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import ImmersiveHomeHero from "@/components/home/ImmersiveHomeHero";
 import HomeCampaignRails from "@/components/home/HomeCampaignRails";
-import PreOrderEntry from "@/components/home/PreOrderEntry";
 import HallOfHappinessSection from "@/components/HallOfHappinessSection";
 import HomeMrpProductsSection from "@/components/home/HomeMrpProductsSection";
 import LocationLandingPage from "@/components/home/LocationLandingPage";
@@ -304,7 +303,6 @@ function MenuPage() {
           <h2 id="bb-discovery-heading">What's on your mind?</h2>
           <CategoryTabs categories={categoriesWithItems} active={category} />
         </section>
-        {!searchQuery.trim() && <PreOrderEntry locationId={activeLocationId}/>}
         {!searchQuery.trim() && featuredItems.length > 0 && <section className="bb-store-featured" aria-labelledby="bb-featured-heading">
           <div className="bb-store-section-heading bb-live-intro" aria-label="Meal-time discovery">
             <div className="bb-live-intro-copy"><h2 id="bb-featured-heading">{period.title}</h2></div>
