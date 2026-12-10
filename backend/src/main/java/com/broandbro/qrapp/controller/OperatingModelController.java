@@ -184,6 +184,9 @@ public class OperatingModelController {
               op.legal_name AS "operatorName",l.name AS "locationName",d.period_from AS "periodFrom",d.period_to AS "periodTo",
               d.gateway_charges AS "gatewayCharges",d.commission_tax AS "commissionTax",d.withholding,
               d.reconciliation_reference AS "reconciliationReference",d.voided_at AS "voidedAt",
+              d.approved_at AS "approvedAt",d.approved_by AS "approvedBy",d.approved_amount AS "approvedAmount",
+              d.refund_deduction AS "refundDeduction",d.collection_adjustment AS "collectionAdjustment",d.approved_gateway_charges AS "approvedGatewayCharges",
+              (SELECT p.state FROM operator_payout p WHERE p.draft_id=d.id) AS "payoutState",
               count(dl.order_id) AS "orders",coalesce(sum(dl.eligible_sales),0) AS "eligibleSales",
               coalesce(sum(dl.customer_tax),0) AS "customerTax",coalesce(sum(dl.app_commission),0) AS "appCommission",
               coalesce(sum(dl.space_commission),0) AS "spaceCommission",
@@ -242,7 +245,7 @@ public class OperatingModelController {
     @PostMapping("/settlement-drafts/{id}/void")
     @Transactional
     public Map<String,Object> voidDraft(@PathVariable Long id, Authentication auth) {
-        int changed=jdbc.update("UPDATE operator_settlement_draft SET voided_at=now(),voided_by=? WHERE id=? AND voided_at IS NULL",auth.getName(),id);
+        int changed=jdbc.update("UPDATE operator_settlement_draft SET voided_at=now(),voided_by=? WHERE id=? AND voided_at IS NULL AND approved_at IS NULL",auth.getName(),id);
         if(changed!=1) throw new ResponseStatusException(HttpStatus.CONFLICT,"draft_not_active");
         jdbc.update("UPDATE operator_settlement_draft_line SET voided=true WHERE draft_id=?",id);
         return Map.of("voided",true);
