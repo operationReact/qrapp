@@ -529,6 +529,19 @@ try {
    await page.screenshot({path:out+"/"+width+"-approved-storefront.png",animations:"disabled"});
    await page.screenshot({path:out+"/"+width+"-full-storefront.png",fullPage:true,animations:"disabled"});
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"No horizontal page overflow");
+   if(width<1024){
+     const dock=page.getByTestId("storefront-bottom-nav");
+     await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
+     await page.waitForFunction(()=>document.querySelector('[data-testid="storefront-bottom-nav"]')?.dataset.scrollHidden==="false");
+     assert(await page.evaluate(()=>document.documentElement.scrollHeight-innerHeight>160),"Home must have enough content to test scroll navigation");
+     await page.evaluate(()=>window.scrollTo({top:140,behavior:"instant"}));
+     await page.waitForFunction(()=>document.querySelector('[data-testid="storefront-bottom-nav"]')?.dataset.scrollHidden==="true");
+     assert.equal(await dock.getAttribute("aria-hidden"),"true","Hidden dock must be excluded from accessibility tree");
+     await page.evaluate(()=>window.scrollTo({top:70,behavior:"instant"}));
+     await page.waitForFunction(()=>document.querySelector('[data-testid="storefront-bottom-nav"]')?.dataset.scrollHidden==="false");
+     assert.equal(await dock.getAttribute("aria-hidden"),"false","Upward scrolling reveals the dock");
+     await page.evaluate(()=>window.scrollTo({top:0,behavior:"instant"}));
+   }
    await single.getByRole("button",{name:"Add to cart",exact:true}).click();
    assert.equal(await page.locator(".bb-live-flight").count(),0,"Reduced-motion must disable cart flight");
    const added=await single.boundingBox();
