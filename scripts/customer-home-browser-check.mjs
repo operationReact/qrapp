@@ -47,11 +47,7 @@ try {
    page.on("pageerror",err=>console.error("Browser page error:",err.message));
    await page.addInitScript(()=>{window.Razorpay=class {constructor(options){window.__mockPreorderPayment=options.order_id;} on(){} open(){window.__mockPreorderOpened=true;} };});
    await page.goto(origin+"/");
-   await page.waitForURL(origin+"/login");
-   await page.getByRole("button",{name:/^Order Food/}).waitFor();
-   // Exercise the storefront as an explicitly established guest browsing session.
-   await page.evaluate(()=>sessionStorage.setItem("bb-explicit-guest-menu","1"));
-   await page.goto(origin+"/");
+   assert.equal(new URL(page.url()).pathname,"/","Guest entry must remain on menu");
    const home=page.locator(".customer-home-compact");
    await home.waitFor();
    const single=home.locator("section[id='Biscuits'] .customer-menu-rail article");
@@ -526,6 +522,13 @@ try {
      assert(snack&&Math.abs(snack.width-reference.width)<1&&Math.abs(snack.height-reference.height)<1,"Desktop snack cards follow universal geometry");
    }
    console.log("Mockup geometry "+width+"px: "+JSON.stringify(fidelity));
+   if(width<1024){
+     await page.getByTestId("storefront-bottom-nav").getByRole("link",{name:"Login",exact:true}).click();
+     await page.waitForURL(origin+"/login");
+     for(const role of ["Customer","Partner","Vendor"]) await page.getByRole("button",{name:new RegExp("^"+role+" Login")}).waitFor();
+     await page.goto(origin+"/");
+     await home.waitFor();
+   }
    await page.screenshot({path:out+"/"+width+"-approved-storefront.png",animations:"disabled"});
    await page.screenshot({path:out+"/"+width+"-full-storefront.png",fullPage:true,animations:"disabled"});
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"No horizontal page overflow");
@@ -551,7 +554,7 @@ try {
      const nav=page.getByTestId("storefront-bottom-nav");
      assert.equal(await nav.locator("a,button").count(),3,"Exactly three primary tabs");
      await nav.getByRole("link",{name:"Home",exact:true}).waitFor();
-     await nav.getByRole("link",{name:"Account",exact:true}).waitFor();
+     await nav.getByRole("link",{name:"Login",exact:true}).waitFor();
      assert.equal(await nav.getByRole("link",{name:"Explore",exact:true}).count(),0);
      assert.equal(await header.getByRole("button",{name:"Open cart",exact:true}).count(),0);
      assert.equal(await header.getByRole("link",{name:"Sign in",exact:true}).count(),0);
@@ -660,7 +663,7 @@ try {
    await shop.getByText("1 item",{exact:true}).waitFor();
    const row=await cards.first().boundingBox();
    assert(row.height<=115 && row.width>row.height*2,"Single retail result must be compact and horizontal");
-   if(width<1024){const nav=shop.getByTestId("storefront-bottom-nav");await nav.getByRole("link",{name:"Account",exact:true}).waitFor();assert.equal(await nav.locator("a,button").count(),3);}
+   if(width<1024){const nav=shop.getByTestId("storefront-bottom-nav");await nav.getByRole("link",{name:"Login",exact:true}).waitFor();assert.equal(await nav.locator("a,button").count(),3);}
    await page.screenshot({path:out+"/"+width+"-retail-drinks.png",animations:"disabled"});
    await shop.getByRole("searchbox",{name:"Search snacks and drinks"}).fill("not in catalogue");
    await shop.getByText("No products match your selection.",{exact:true}).waitFor();
