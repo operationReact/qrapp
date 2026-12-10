@@ -415,6 +415,24 @@ public class UserService {
         User user = userRepository.findByPhone(currentPhone)
                 .orElseThrow(() -> new IllegalArgumentException("user_not_found"));
 
+        // Operator identity and location membership are administered separately.
+        // This endpoint is retained exclusively for their own password change.
+        if (user.getRole() == UserRole.OPERATOR_ADMIN || user.getRole() == UserRole.OPERATOR_STAFF) {
+            if (req.getName() != null || req.getPhone() != null || req.getDateOfBirth() != null
+                    || req.hasSpecialDateChange() || req.getDefaultLocationId() != null || req.getCustomerCompanyId() != null)
+                throw new IllegalArgumentException("operator_profile_admin_managed");
+            String password = req.getNewPassword();
+            if (password == null || password.length() < 12 || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
+                throw new IllegalArgumentException("strong_password_required");
+            if (req.getCurrentPassword() == null || !passwordEncoder.matches(req.getCurrentPassword(), user.getPassword()))
+                throw new IllegalArgumentException("invalid_current_password");
+            user.setPassword(passwordEncoder.encode(password));
+            user.setMustChangePassword(false);
+            User saved = userRepository.save(user);
+            cacheUser(saved);
+            return toResponse(saved);
+        }
+
         if (req.getName() != null) {
             String name = trimToNull(req.getName());
             if (!Objects.equals(user.getName(), name)) {
