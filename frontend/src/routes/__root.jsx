@@ -36,7 +36,7 @@ function AuthenticatedRoot() {
   const targetPath = restoredWorkspaceRedirect(user, authInitialized, location.pathname);
   const isAdminRoute = location.pathname === "/admin" || location.pathname.startsWith("/admin/");
   const isPartnerRoute = location.pathname === "/partner" || location.pathname.startsWith("/partner/");
-  const isVendorRoute = location.pathname === "/vendor" || location.pathname.startsWith("/vendor/");
+  const isVendorRoute = location.pathname === "/vendor" || location.pathname.startsWith("/vendor/") || location.pathname === "/operator" || location.pathname.startsWith("/operator/");
   const isOrdersRoute = location.pathname === "/orders";
   const isAuthRoute = ["/login", "/register", "/forget-password"].includes(location.pathname);
 

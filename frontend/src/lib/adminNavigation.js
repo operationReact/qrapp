@@ -29,8 +29,9 @@ export const ADMIN_NAVIGATION = [
     { to: "/admin/global-products", label: "Global Products", icon: ShoppingCartSimpleIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
   ] },
   { section: "Operations", icon: QueueIcon, items: [
-    { to: "/admin/vendors", label: "Vendor Management", icon: StorefrontIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
-    { to: "/admin/partners", label: "Partner Management", icon: BuildingOfficeIcon, roles: [ROLE.SUPER_ADMIN] },
+    { to: "/admin/operators", label: "Food Court Operators", icon: StorefrontIcon, roles: [ROLE.SUPER_ADMIN] },
+    { to: "/admin/vendors", label: "Supplier Management", icon: StorefrontIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+    { to: "/admin/partners", label: "Corporate Partners", icon: BuildingOfficeIcon, roles: [ROLE.SUPER_ADMIN] },
     { to: "/admin/manual-invoices", label: "Manual Invoices", icon: FileTextIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/kitchen-queue", label: "Kitchen Queue", icon: QueueIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER, ROLE.KITCHEN_STAFF] },
     { to: "/admin/party-orders", label: "Party Orders", icon: UsersThreeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },

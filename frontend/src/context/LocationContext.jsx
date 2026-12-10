@@ -55,7 +55,8 @@ export function LocationProvider({ children }) {
   const { user } = useAuth();
   const isAdmin = canAccessAdmin(user);
   const allowAllLocations = canSelectAllLocations(user);
-  const usePublicLocations = !isAdmin;
+  const isOperator = ["OPERATOR_ADMIN","OPERATOR_STAFF"].includes(user?.role);
+  const usePublicLocations = !isAdmin && !isOperator;
   const authorizedQuery = useQuery(
     authorizedLocationsOptions(Boolean(user?.token) && isAdmin, user?.token),
   );

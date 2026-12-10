@@ -2,6 +2,7 @@ export function allowsPortal(user, portal) {
   if (!user || !portal) return false;
   const role = user.role || (user.isSuperUser ? "SUPER_ADMIN" : user.isAdmin ? "ADMIN" : "CUSTOMER");
   if (portal === "partner") return ["PARTNER_ADMIN","PARTNER_USER"].includes(role);
+  if (portal === "operator") return ["OPERATOR_ADMIN","OPERATOR_STAFF"].includes(role);
   if (portal === "vendor") return role === "VENDOR";
   return portal === "customer" && ["CUSTOMER","SUPER_ADMIN","ADMIN","MANAGER","KITCHEN_STAFF"].includes(role);
 }
@@ -9,7 +10,7 @@ export function describeLoginError(error, portal) {
   const status = error?.response?.status;
   const data = error?.response?.data;
   const code = typeof data === "string" ? data : data?.code || data?.error || data?.message;
-  const portalName = portal === "partner" ? "Corporate Partner Portal" : portal === "vendor" ? "Supplier Portal" : "selected sign-in option";
+  const portalName = portal === "partner" ? "Corporate Partner Portal" : portal === "vendor" ? "Supplier Portal" : portal === "operator" ? "Operator Portal" : "selected sign-in option";
   if (code === "portal_access_denied" && status === 403)
     return {code, message: "Your account is not authorized to access the "+portalName+". Choose the appropriate sign-in option."};
   if (code === "account_inactive" && status === 403)

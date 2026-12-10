@@ -19,8 +19,9 @@ function ChangePassword() {
   })();
   const isPartner = storedUser?.role?.startsWith("PARTNER_");
   const isVendor = storedUser?.role === "VENDOR";
-  const homePath = isPartner ? "/partner" : isVendor ? "/vendor" : "/";
-  const homeLabel = isPartner ? "Partner Portal" : isVendor ? "Vendor Portal" : "your account";
+  const isOperator = storedUser?.role?.startsWith("OPERATOR_");
+  const homePath = isOperator ? "/operator" : isPartner ? "/partner" : isVendor ? "/vendor" : "/";
+  const homeLabel = isOperator ? "Operator Portal" : isPartner ? "Partner Portal" : isVendor ? "Supplier Portal" : "your account";
   const partner = isPartner ? (storedUser.partner || { partnerCode: "URBANWRK", displayName: "UrbanWrk" }) : null;
   const partnerDisplayName = getPartnerDisplayName(partner);
   const partnerLogo = getPartnerLogoUrl(partner);
@@ -40,7 +41,7 @@ function ChangePassword() {
     setSaving(true);
     try {
       await updateCurrentUser({ currentPassword, newPassword });
-      const refreshedSession = await loginUser({ phone: storedUser?.phone, password: newPassword });
+      const refreshedSession = await loginUser({ phone: storedUser?.phone, password: newPassword, ...(isOperator ? {portal:"operator"} : {}) });
       if (!refreshedSession?.token) throw new Error("Unable to create a new session.");
       setUserAuth(refreshedSession.token);
       setUser({ ...refreshedSession.user, token: refreshedSession.token });

@@ -6,10 +6,11 @@ const route=readFileSync(new URL("../routes/(auth)/login.jsx",import.meta.url),"
 const css=readFileSync(new URL("../styles/auth-login.css",import.meta.url),"utf8");
 const view=route.slice(route.indexOf("if (!selectedPortal) {"),route.indexOf('className="auth-login-page bb-role-login"'));
 const premiumCss=css.slice(css.indexOf("/* Premium account chooser:"));
-test("access picker retains all three portal actions and customer priority",()=>{
+test("access picker retains all four portal actions and customer priority",()=>{
  assert.match(view,/choosePortal\("customer"\)/);
  assert.match(view,/portal: "partner", title: "Partner Login"/);
- assert.match(view,/portal: "vendor", title: "Vendor Login"/);
+ assert.match(view,/portal: "vendor", title: "Supplier Login"/);
+ assert.match(view,/portal: "operator", title: "Operator Login"/);
  assert.match(view,/<strong>Customer Login<\/strong>/);
  assert.ok(view.indexOf("bb-access-customer")<view.indexOf("bb-access-business-row"));
  assert.match(view,/onClick=\{\(\) => choosePortal\(portal\)\}/);
@@ -34,7 +35,7 @@ test("Bro Bites is secondary to customer and business login, with source credits
  assert.match(discovery,/<h2 className="bb-discovery-label">Did you know\?/);
  assert.match(discovery,/variant === "login"/);
  assert.match(discovery,/Sources & credits/);
- for(const action of ["choosePortal", "Customer Login", "Partner Login", "Vendor Login"]) assert.ok(view.includes(action));
+ for(const action of ["choosePortal", "Customer Login", "Partner Login", "Supplier Login"]) assert.ok(view.includes(action));
 });
 
 test("chooser keeps live hero copy and real role actions",()=>{

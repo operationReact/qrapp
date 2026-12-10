@@ -33,7 +33,7 @@ try {
    assert.equal(new URL(page.url()).pathname,"/");
    await chooser.getByRole("link",{name:"Login",exact:true}).click();
    await page.waitForURL(origin+"/login");
-   for(const role of ["Customer","Partner","Vendor"]) await page.getByRole("button",{name:new RegExp("^"+role+" Login")}).waitFor();
+   for(const role of ["Customer","Partner","Supplier","Operator"]) await page.getByRole("button",{name:new RegExp("^"+role+" Login")}).waitFor();
    assert.equal(await page.locator(".loc-landing-editorial").count(),0,"Root must bypass the archived location landing");
    await page.goto(origin+"/?view=locations");
    const cards=page.locator(".loc-card");

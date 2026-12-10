@@ -73,3 +73,7 @@ test("routing waits for validated authentication and never trusts a missing toke
  assert.equal(restoredWorkspaceRedirect({role:ROLE.PARTNER_ADMIN},true,"/"),null);
  assert.equal(restoredWorkspaceRedirect(null,true,"/"),null);
 });
+
+test("operator sessions stay in the dedicated workspace",()=>{
+ for(const role of ["OPERATOR_ADMIN","OPERATOR_STAFF"]){const user={token:"test",role};assert.equal(restoredWorkspaceRedirect(user,true,"/"),"/operator");assert.equal(restoredWorkspaceRedirect(user,true,"/admin"),"/operator");assert.equal(restoredWorkspaceRedirect(user,true,"/operator"),null);assert.equal(canAccessAdmin(user),false);}
+});

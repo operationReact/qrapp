@@ -6,6 +6,8 @@ public enum UserRole {
     MANAGER,
     KITCHEN_STAFF,
     VENDOR,
+    OPERATOR_ADMIN,
+    OPERATOR_STAFF,
     PARTNER_ADMIN,
     PARTNER_USER,
     CUSTOMER

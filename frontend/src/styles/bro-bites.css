@@ -900,3 +900,8 @@
  .bb-entry-signature .bb-discovery-copy {align-self:center;}
  .bb-entry-signature .bb-entry-discovery-tools {margin-top:2px;}
 }
+
+/* Third business entry retains a compact full-width row and separate supplier access. */
+.bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row:last-child:nth-child(3){grid-column:1/-1;min-height:52px;align-items:center}
+.bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row:nth-child(-n+2) .bb-access-business-copy{grid-template-rows:18px minmax(26px,auto)}
+.bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row:nth-child(-n+2) .bb-access-business-copy strong{font-size:clamp(10px,3vw,13px);white-space:nowrap}

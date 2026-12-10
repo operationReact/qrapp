@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {allowsPortal,describeLoginError} from "./portalLoginErrors.js";
 test("portal role matrix preserves admin entry and rejects cross-portal access",()=>{
- const matrix={CUSTOMER:"customer",SUPER_ADMIN:"customer",ADMIN:"customer",MANAGER:"customer",KITCHEN_STAFF:"customer",PARTNER_ADMIN:"partner",PARTNER_USER:"partner",VENDOR:"vendor"};
- for(const [role,allowed] of Object.entries(matrix))for(const portal of ["customer","partner","vendor"])assert.equal(allowsPortal({role},portal),portal===allowed,role+" "+portal);
+ const matrix={CUSTOMER:"customer",SUPER_ADMIN:"customer",ADMIN:"customer",MANAGER:"customer",KITCHEN_STAFF:"customer",PARTNER_ADMIN:"partner",PARTNER_USER:"partner",VENDOR:"vendor",OPERATOR_ADMIN:"operator",OPERATOR_STAFF:"operator"};
+ for(const [role,allowed] of Object.entries(matrix))for(const portal of ["customer","partner","vendor","operator"])assert.equal(allowsPortal({role},portal),portal===allowed,role+" "+portal);
 });
 test("credential and wrong-portal errors are distinct and safe",()=>{
  const err=(status,data)=>({response:{status,data}});
