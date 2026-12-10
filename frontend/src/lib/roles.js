@@ -4,6 +4,8 @@ export const ROLE = {
   MANAGER: "MANAGER",
   KITCHEN_STAFF: "KITCHEN_STAFF",
   VENDOR: "VENDOR",
+  OPERATOR_ADMIN: "OPERATOR_ADMIN",
+  OPERATOR_STAFF: "OPERATOR_STAFF",
   PARTNER_ADMIN: "PARTNER_ADMIN",
   PARTNER_USER: "PARTNER_USER",
   CUSTOMER: "CUSTOMER",
@@ -61,6 +63,7 @@ export function workspaceHome(user) {
   const roles = userRoles(user);
   if (user?.isSuperUser || roles.includes(ROLE.SUPER_ADMIN)) return "/admin";
   if (roles.includes(ROLE.PARTNER_ADMIN) || roles.includes(ROLE.PARTNER_USER)) return "/partner";
+  if (roles.includes(ROLE.OPERATOR_ADMIN) || roles.includes(ROLE.OPERATOR_STAFF)) return "/operator";
   if (roles.includes(ROLE.VENDOR)) return "/vendor";
   return canAccessAdmin(user) ? "/admin" : "/";
 }
@@ -71,7 +74,7 @@ export function restoredWorkspaceRedirect(user, authInitialized, pathname) {
   const path = (pathname || "/").replace(/\/+$/, "") || "/";
   if (path === "/change-password") return null;
   const home = workspaceHome(user);
-  if (home === "/partner" || home === "/vendor") {
+  if (home === "/partner" || home === "/vendor" || home === "/operator") {
     return path === home || path.startsWith(home + "/") ? null : home;
   }
   if (home === "/admin" && (path === "/" || path === "/home")) return home;
