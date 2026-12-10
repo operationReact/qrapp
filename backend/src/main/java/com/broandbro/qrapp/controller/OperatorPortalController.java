@@ -17,7 +17,10 @@ import org.springframework.web.server.ResponseStatusException;
 @Transactional(readOnly = true)
 public class OperatorPortalController {
     private final JdbcTemplate jdbc;
-    public OperatorPortalController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final com.broandbro.qrapp.service.OrderService orderService;
+    public OperatorPortalController(JdbcTemplate jdbc, com.broandbro.qrapp.service.OrderService orderService) {
+        this.jdbc = jdbc; this.orderService = orderService;
+    }
 
     private record Scope(Long operatorId, boolean finance) {}
     private Scope scope(Authentication auth) {
@@ -53,11 +56,47 @@ public class OperatorPortalController {
         requireLocation(scope, id);
         // No customer phone, payment credentials or unrelated historic operator orders.
         return jdbc.queryForList("""
-            SELECT order_number AS "orderNumber", status, created_at AS "createdAt"
-            FROM operating_order_commission_review
-            WHERE location_id = ? AND operator_id = ? AND operating_model = 'OPERATOR_MANAGED'
-            ORDER BY order_id DESC LIMIT 100
+            SELECT r.order_id AS "orderId", r.order_number AS "orderNumber", r.status, r.created_at AS "createdAt",
+                   r.payment_status AS "paymentStatus", o.pre_order AS "preOrder",
+                   (SELECT string_agg(coalesce(mi.name, 'Item ' || oi.item_id) || ' × ' || oi.quantity, ', ' ORDER BY oi.id)
+                    FROM order_item oi LEFT JOIN menu_item mi ON mi.id = oi.item_id WHERE oi.order_id = r.order_id) AS items
+            FROM operating_order_commission_review r JOIN orders o ON o.id = r.order_id
+            WHERE r.location_id = ? AND r.operator_id = ? AND r.operating_model = 'OPERATOR_MANAGED'
+            ORDER BY r.order_id DESC LIMIT 100
             """, id, scope.operatorId());
+    }
+
+    public record StatusRequest(String status) {}
+    @PatchMapping("/locations/{id}/orders/{orderId}/status")
+    @Transactional
+    public Map<String,Object> status(Authentication auth, @PathVariable Long id, @PathVariable Long orderId, @RequestBody StatusRequest request) {
+        Scope scope = scope(auth);
+        // Serialize against agreement changes and validate the current assignment.
+        if (jdbc.queryForList("SELECT id FROM locations WHERE id = ? FOR UPDATE", id).isEmpty())
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "operator_location_access_denied");
+        requireLocation(scope, id);
+        var rows = jdbc.queryForList("""
+            SELECT o.status FROM orders o JOIN operating_order_attribution a ON a.order_id = o.id
+            JOIN location_operating_model_revision r ON r.id = a.revision_id
+            WHERE o.id = ? AND o.location_id = ? AND r.location_id = ? AND r.operator_id = ?
+              AND r.operating_model = 'OPERATOR_MANAGED' AND NOT o.pre_order
+            FOR UPDATE OF o
+            """, orderId, id, id, scope.operatorId());
+        if (rows.size() != 1) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "operator_order_access_denied");
+        String current = String.valueOf(rows.get(0).get("status"));
+        String next = switch (current) {
+            case "ORDER_PLACED" -> "PREPARING";
+            case "PREPARING" -> "READY";
+            case "READY" -> "COMPLETED";
+            default -> "";
+        };
+        if (next.isEmpty() || !next.equals(request.status()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "invalid_operator_order_transition");
+        var change = new com.broandbro.qrapp.dto.AdminOrderUpdateRequest();
+        change.setStatus(next);
+        // Reuse the existing kitchen eligibility, payment gate and status-history workflow.
+        orderService.updateAdminOrder(orderId, change, auth.getName(), java.util.Optional.of(List.of(id)));
+        return Map.of("status", next);
     }
 
     @GetMapping("/locations/{id}/commission-review")
