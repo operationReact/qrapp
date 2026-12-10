@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ROLE, canAccessAdmin, canSelectAllLocations, isKitchenStaffOnly, hasRole, userRoles } from "./roles.js";
+import { ROLE, canAccessAdmin, canSelectAllLocations, isKitchenStaffOnly, hasRole, userRoles, restoredWorkspaceRedirect } from "./roles.js";
 
 const asUser = (roles, flags = {}) => ({ info: { roles }, ...flags });
 
@@ -72,4 +72,8 @@ test("routing waits for validated authentication and never trusts a missing toke
  assert.equal(restoredWorkspaceRedirect({token:"test",role:ROLE.PARTNER_ADMIN},false,"/"),null);
  assert.equal(restoredWorkspaceRedirect({role:ROLE.PARTNER_ADMIN},true,"/"),null);
  assert.equal(restoredWorkspaceRedirect(null,true,"/"),null);
+});
+
+test("operator sessions stay in the dedicated workspace",()=>{
+ for(const role of ["OPERATOR_ADMIN","OPERATOR_STAFF"]){const user={token:"test",role};assert.equal(restoredWorkspaceRedirect(user,true,"/"),"/operator");assert.equal(restoredWorkspaceRedirect(user,true,"/admin"),"/operator");assert.equal(restoredWorkspaceRedirect(user,true,"/operator"),null);assert.equal(canAccessAdmin(user),false);}
 });
