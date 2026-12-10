@@ -64,18 +64,13 @@ try {
     assert.equal(await page.getByText("Complete your profile",{exact:true}).count(),0);
     await page.getByRole("button",{name:"Explore menu"}).click();
     await page.waitForURL(origin+"/");
-    // Pre-orders are browseable before verification; checkout gates social identity.
+    // Upcoming pre-order is informational; social verification remains deferred to real checkout.
     await page.getByTestId("preorder-entry").click();
     await page.getByRole("heading",{name:"Place Pre-Order",exact:true}).waitFor();
-    await page.getByRole("button",{name:"Add one Exclusive fixture meal",exact:true}).click();
+    await page.getByRole("heading",{name:"Pre-orders are coming soon",exact:true}).waitFor();
+    assert.equal(await page.getByTestId("preorder-checkout").count(),0);
     assert.equal(await page.getByRole("heading",{name:"Complete your profile",exact:true}).count(),0);
-    await page.getByTestId("preorder-checkout").click();
-    await page.getByRole("heading",{name:"Complete your profile",exact:true}).waitFor();
-    await page.getByRole("link",{name:"Back to checkout",exact:true}).click();
-    await page.waitForURL(origin+"/pre-orders");
-    await page.getByTestId("preorder-checkout").waitFor();
-    assert(await page.getByTestId("preorder-checkout").isEnabled(),"Pre-order quantities survive profile gate");
-    await page.getByRole("link",{name:"Back to menu",exact:false}).click();
+    await page.getByRole("link",{name:"Explore menu",exact:true}).click();
     await page.waitForURL(origin+"/");
     // Fixture cart; no real order or payment.
     await page.evaluate(()=>localStorage.setItem("bro_cart_1",JSON.stringify([{id:101,name:"Fixture meal",price:99,quantity:1,locationId:1,lineKey:"101",isVeg:true}])));
