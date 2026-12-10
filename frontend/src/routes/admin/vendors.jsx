@@ -21,7 +21,7 @@ import { RoleGuard } from "@/components/RoleGuard";
 import { VendorBillsPanel } from "./vendor-bills";
 import "../../styles/vendors-admin.css";
 
-const TABS = [["suppliers", "Vendors"], ["menu", "Menu Items"], ["bills", "Bills"], ["logins", "App Logins"]];
+const TABS = [["suppliers", "Suppliers"], ["menu", "Menu Items"], ["bills", "Bills"], ["logins", "App Logins"]];
 
 export const Route = createFileRoute("/admin/vendors")({
   validateSearch: (search) => ({ tab: TABS.some(([value]) => value === search.tab) ? search.tab : "suppliers" }),
@@ -79,7 +79,7 @@ function VendorWorkspace({activeLocationId,isAllLocations,tab,navigate}) {
       queryClient.invalidateQueries({ queryKey: ["vendors"] });
       if (vendor?.id != null) setSelectedId(vendor.id);
       setShowForm(false);
-      toast.success(editing ? "Vendor updated" : "Vendor created");
+      toast.success(editing ? "Supplier updated" : "Supplier created");
     },
     onError: (error) => toast.error(vendorErrorMessage(error, "Unable to save vendor")),
   });
@@ -116,17 +116,17 @@ function VendorWorkspace({activeLocationId,isAllLocations,tab,navigate}) {
   const visibleSelected=filtered.find(v=>v.id===selected?.id);
   const currentLookup=lookupPhone===form.phoneNumber.trim()?lookup:null;
   return <main className="admin-control-center bb-vendor-workspace">
-    <nav className="bb-vendor-tabs" aria-label="Vendor management sections">{TABS.map(([value,label])=><button type="button" key={value} aria-pressed={tab===value} onClick={()=>navigate({search:{tab:value}})}>{label}</button>)}</nav>
+    <nav className="bb-vendor-tabs" aria-label="Supplier management sections">{TABS.map(([value,label])=><button type="button" key={value} aria-pressed={tab===value} onClick={()=>navigate({search:{tab:value}})}>{label}</button>)}</nav>
     {!ready?<section className="bb-vendor-panel"><EmptyState text="Select a single location using the location selector above."/></section>:
     tab==="bills"||tab==="logins"?<VendorBillsPanel key={tab} tab={tab}/>:
-    tab==="menu"?vendorsQuery.isError?<div role="alert" className="bb-vendor-panel">Unable to load vendors. <Button variant="outline" onClick={()=>vendorsQuery.refetch()}>Retry</Button></div>:menuQuery.isError?<div role="alert" className="bb-vendor-panel">Unable to load menu items. <Button variant="outline" onClick={()=>menuQuery.refetch()}>Retry</Button></div>:<MenuAssignmentsPanel vendors={vendors} activeLocationId={activeLocationId} menuItems={menuQuery.data||[]} menuLoading={menuQuery.isLoading||vendorsQuery.isLoading}/>:
+    tab==="menu"?vendorsQuery.isError?<div role="alert" className="bb-vendor-panel">Unable to load suppliers. <Button variant="outline" onClick={()=>vendorsQuery.refetch()}>Retry</Button></div>:menuQuery.isError?<div role="alert" className="bb-vendor-panel">Unable to load menu items. <Button variant="outline" onClick={()=>menuQuery.refetch()}>Retry</Button></div>:<MenuAssignmentsPanel vendors={vendors} activeLocationId={activeLocationId} menuItems={menuQuery.data||[]} menuLoading={menuQuery.isLoading||vendorsQuery.isLoading}/>:
     <>
-      <div className="bb-vendor-stats">{[["Total vendors",vendors.length],["Active",activeCount],["Inactive",inactiveCount]].map(([label,count])=><div key={label}><span>{label}</span><strong>{known?count:"—"}</strong></div>)}</div>
+      <div className="bb-vendor-stats">{[["Total suppliers",vendors.length],["Active",activeCount],["Inactive",inactiveCount]].map(([label,count])=><div key={label}><span>{label}</span><strong>{known?count:"—"}</strong></div>)}</div>
       <div className={`bb-vendor-directory-layout ${visibleSelected?"has-selection":""}`}>
         <section className="bb-vendor-panel">
-          <div className="bb-vendor-heading"><h2>Vendor directory <small>{known?filtered.length:""}</small></h2><Button type="button" className="bb-vendor-primary" disabled={!ready} onClick={openCreate}><Plus size={16}/> Add Vendor</Button></div>
-          <div className="bb-vendor-toolbar"><div className="bb-vendor-search"><Search size={16}/><Input aria-label="Search vendors" placeholder="Search name or phone" value={query} onChange={e=>setQuery(e.target.value)}/></div><select aria-label="Filter vendor status" value={status} onChange={e=>setStatus(e.target.value)}><option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select></div>
-          {vendorsQuery.isLoading?<Loading/>:vendorsQuery.isError?<div className="bb-vendor-error" role="alert">Unable to load vendors. <Button variant="outline" onClick={()=>vendorsQuery.refetch()}>Retry</Button></div>:filtered.length===0?<EmptyState title={vendors.length?"No matching vendors":"No vendors yet"} text={vendors.length?"Try a different search or status.":"Add your first supplier to this location."}/>:<div className="bb-vendor-list">{filtered.map(vendor=><button type="button" key={vendor.id} aria-pressed={selectedId===vendor.id} onClick={()=>setSelectedId(vendor.id)}><VendorAvatar name={vendor.vendorName}/><span className="bb-vendor-row-copy"><strong>{vendor.vendorName}</strong><small>{vendor.phoneNumber}</small></span><StatusPill active={vendor.isActive}/><ChevronRight size={16}/></button>)}</div>}
+          <div className="bb-vendor-heading"><h2>Supplier directory <small>{known?filtered.length:""}</small></h2><Button type="button" className="bb-vendor-primary" disabled={!ready} onClick={openCreate}><Plus size={16}/> Add Supplier</Button></div>
+          <div className="bb-vendor-toolbar"><div className="bb-vendor-search"><Search size={16}/><Input aria-label="Search suppliers" placeholder="Search name or phone" value={query} onChange={e=>setQuery(e.target.value)}/></div><select aria-label="Filter supplier status" value={status} onChange={e=>setStatus(e.target.value)}><option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="INACTIVE">Inactive</option></select></div>
+          {vendorsQuery.isLoading?<Loading/>:vendorsQuery.isError?<div className="bb-vendor-error" role="alert">Unable to load suppliers. <Button variant="outline" onClick={()=>vendorsQuery.refetch()}>Retry</Button></div>:filtered.length===0?<EmptyState title={vendors.length?"No matching suppliers":"No suppliers yet"} text={vendors.length?"Try a different search or status.":"Add your first supplier to this location."}/>:<div className="bb-vendor-list">{filtered.map(vendor=><button type="button" key={vendor.id} aria-pressed={selectedId===vendor.id} onClick={()=>setSelectedId(vendor.id)}><VendorAvatar name={vendor.vendorName}/><span className="bb-vendor-row-copy"><strong>{vendor.vendorName}</strong><small>{vendor.phoneNumber}</small></span><StatusPill active={vendor.isActive}/><ChevronRight size={16}/></button>)}</div>}
         </section>
         {visibleSelected&&<VendorDetail key={visibleSelected.id} vendor={visibleSelected} busy={statusMutation.isPending} onClose={()=>setSelectedId(null)} onEdit={openEdit} onToggle={()=>statusMutation.mutate({id:visibleSelected.id,active:!visibleSelected.isActive})}/>}
       </div>
@@ -137,7 +137,7 @@ function VendorWorkspace({activeLocationId,isAllLocations,tab,navigate}) {
 
 function VendorDetail({vendor,busy,onEdit,onToggle,onClose}) {
   return <section className="bb-vendor-panel bb-vendor-detail"><div className="bb-vendor-heading"><div className="bb-vendor-identity"><VendorAvatar name={vendor.vendorName}/><div><h2>{vendor.vendorName}</h2><StatusPill active={vendor.isActive}/></div></div><Button variant="ghost" size="sm" onClick={onClose}>Close</Button></div>
-    <div className="bb-vendor-info-grid">{vendor.vendorCode&&<Info label="Vendor code" value={vendor.vendorCode}/>}<Info label="Phone" value={vendor.phoneNumber}/><Info label="Alternate phone" value={vendor.alternatePhoneNumber||"—"}/><Info label="Address" value={vendor.address||"—"}/></div>
+    <div className="bb-vendor-info-grid">{vendor.vendorCode&&<Info label="Supplier code" value={vendor.vendorCode}/>}<Info label="Phone" value={vendor.phoneNumber}/><Info label="Alternate phone" value={vendor.alternatePhoneNumber||"—"}/><Info label="Address" value={vendor.address||"—"}/></div>
     <p className="bb-vendor-note">Profile details are shared across linked locations. Status applies only to this location.</p>
     <div className="bb-vendor-actions"><Button variant="outline" disabled={busy} onClick={onToggle}>{vendor.isActive?"Deactivate":"Activate"}</Button><Button className="bb-vendor-primary" disabled={busy} onClick={onEdit}>Edit vendor</Button></div>
   </section>;
@@ -239,11 +239,11 @@ function VendorForm({form,setForm,editing,pending,lookupPending,lookup,error,onP
   const change=(key,value)=>setForm(current=>({...current,[key]:value}));
   const submit=e=>{e.preventDefault();if(busy||linkedHere)return;if(!form.vendorName.trim()){setSection("Basic");return;}if(!phoneOk){setSection("Contact");return;}onSubmit();};
   return <Dialog open onOpenChange={value=>{if(!value&&!pending)onClose();}}><DialogContent className="bb-vendor-dialog" initialFocus={false} showCloseButton={!pending} style={viewport?{"--vendor-vh":viewport.height+"px","--vendor-center":viewport.center+"px"}:undefined}>
-    <DialogHeader><DialogTitle>{editing?"Edit Vendor":"Add Vendor"}</DialogTitle><DialogDescription>{editing?"Changes to supplier identity apply across linked locations.":"Create a supplier or link an existing supplier to this location."}</DialogDescription></DialogHeader>
+    <DialogHeader><DialogTitle>{editing?"Edit Supplier":"Add Supplier"}</DialogTitle><DialogDescription>{editing?"Changes to supplier identity apply across linked locations.":"Create a supplier or link an existing supplier to this location."}</DialogDescription></DialogHeader>
     <form className="bb-vendor-form" noValidate onSubmit={submit}>
       <div className="bb-vendor-form-tabs">{["Basic","Contact"].map(item=><button type="button" key={item} aria-pressed={section===item} disabled={pending} onClick={()=>setSection(item)}>{item}</button>)}</div>
       <div className="bb-vendor-form-body">
-        {section==="Basic"?<><label>Vendor name *<Input disabled={pending} value={form.vendorName} onChange={e=>change("vendorName",e.target.value)}/></label><p className="bb-vendor-note">Vendor reference is assigned automatically after creation.</p></>:<>
+        {section==="Basic"?<><label>Supplier name *<Input disabled={pending} value={form.vendorName} onChange={e=>change("vendorName",e.target.value)}/></label><p className="bb-vendor-note">Supplier reference is assigned automatically after creation.</p></>:<>
           <label>Phone number *<Input type="tel" autoComplete="tel" disabled={pending} value={form.phoneNumber} onChange={e=>{change("phoneNumber",e.target.value);onPhoneChange();}} onBlur={onPhoneBlur}/></label>
           {form.phoneNumber.trim()&&!phoneOk&&<p className="bb-vendor-note">Enter a valid Indian mobile number.</p>}
           {lookupPending&&<p role="status" className="bb-vendor-note">Checking existing supplier…</p>}
