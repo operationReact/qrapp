@@ -18,7 +18,76 @@ import org.springframework.web.server.ResponseStatusException;
 @PreAuthorize("hasRole('SUPER_ADMIN')")
 public class OperatingModelController {
     private final JdbcTemplate jdbc;
-    public OperatingModelController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    private final com.broandbro.qrapp.repository.UserRepository users;
+    private final org.springframework.security.crypto.password.PasswordEncoder encoder;
+    public OperatingModelController(JdbcTemplate jdbc, com.broandbro.qrapp.repository.UserRepository users,
+            org.springframework.security.crypto.password.PasswordEncoder encoder) {
+        this.jdbc = jdbc; this.users = users; this.encoder = encoder;
+    }
+
+    public record AccountRequest(String name, String phone, String password, String role) {}
+
+    @GetMapping("/operators/{id}/accounts")
+    public List<Map<String,Object>> accounts(@PathVariable Long id) {
+        return jdbc.queryForList("""
+            SELECT u.id, u.name, u.phone, u.role, (m.active AND u.active) AS active
+            FROM food_court_operator_user m JOIN users u ON u.id = m.user_id
+            WHERE m.operator_id = ? ORDER BY u.name, u.id
+            """, id);
+    }
+
+    @PostMapping("/operators/{id}/accounts")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    public Map<String,Object> createAccount(@PathVariable Long id, @RequestBody AccountRequest request, Authentication auth) {
+        if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM food_court_operator WHERE id = ?)", Boolean.class, id)))
+            throw bad("operator_not_found");
+        if (request.role() == null || !Set.of("OPERATOR_ADMIN","OPERATOR_STAFF").contains(request.role())) throw bad("operator_role_required");
+        String name = clean(request.name(), 160);
+        if (name == null || request.password() == null || request.password().length() < 12 || request.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
+            throw bad("name_and_strong_temporary_password_required");
+        String phone;
+        try { phone = com.broandbro.qrapp.otp.PhoneNumberNormalizer.normalize(request.phone()); }
+        catch (RuntimeException ex) { throw bad("invalid_phone"); }
+        if (users.findByPhone(phone).isPresent() || users.findByPhone(phone.substring(3)).isPresent())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "phone_already_registered");
+        var user = com.broandbro.qrapp.entity.User.builder()
+            .name(name).phone(phone).password(encoder.encode(request.password()))
+            .role(com.broandbro.qrapp.entity.UserRole.valueOf(request.role()))
+            .isAdmin(false).isSuperUser(false).active(true).termsAccepted(false).mustChangePassword(true).build();
+        user = users.saveAndFlush(user);
+        jdbc.update("INSERT INTO food_court_operator_user(user_id,operator_id,created_by) VALUES (?,?,?)", user.getId(), id, auth.getName());
+        return Map.of("id", user.getId());
+    }
+
+    @PatchMapping("/operators/{id}/accounts/{userId}")
+    @Transactional
+    public Map<String,Object> accountStatus(@PathVariable Long id, @PathVariable Long userId,
+            @RequestParam boolean active) {
+        int count = jdbc.update("UPDATE food_court_operator_user SET active = ? WHERE operator_id = ? AND user_id = ?", active, id, userId);
+        if (count != 1) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "operator_account_not_found");
+        return Map.of("active", active);
+    }
+
+    @GetMapping("/commission-review")
+    public List<Map<String,Object>> commissionReview(@RequestParam java.time.LocalDate from, @RequestParam java.time.LocalDate to) {
+        OperatorPortalController.validateDates(from, to);
+        return jdbc.queryForList("""
+            SELECT l.id AS "locationId", l.name AS "locationName", r.operating_model AS "operatingModel",
+                   r.operator_id AS "operatorId", op.legal_name AS "operatorName",
+                   count(*) AS "attributedOrders", count(r.eligible_sales) AS "eligibleOrders",
+                   count(*) - count(r.eligible_sales) AS "excludedOrders",
+                   coalesce(sum(r.eligible_sales),0) AS "eligibleSales",
+                   coalesce(sum(round(r.eligible_sales * r.platform_commission / 100,2)),0) AS "appCommission",
+                   coalesce(sum(round(r.eligible_sales * r.space_commission / 100,2)),0) AS "spaceCommission"
+            FROM operating_order_commission_review r JOIN locations l ON l.id = r.location_id
+            LEFT JOIN food_court_operator op ON op.id = r.operator_id
+            WHERE r.created_at >= ? AND r.created_at < ?
+            GROUP BY l.id,l.name,r.operating_model,r.operator_id,op.legal_name
+            ORDER BY l.name,r.operating_model,op.legal_name
+            """, from.atStartOfDay(), to.plusDays(1).atStartOfDay());
+    }
+
 
     public record OperatorRequest(String legalName, String contactName, String contactPhone) {}
     public record ModelRequest(String operatingModel, Long operatorId, BigDecimal platformCommission,
