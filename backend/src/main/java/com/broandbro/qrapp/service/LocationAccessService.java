@@ -16,6 +16,7 @@ public class LocationAccessService {
 
     public boolean canAccessLocation(User user, Long locationId) {
         if (user == null || locationId == null) return false;
+        if (user.getRole() == UserRole.OPERATOR_ADMIN || user.getRole() == UserRole.OPERATOR_STAFF) return false;
         Location location = locationRepository.findById(locationId).orElse(null);
         if (location == null || !Boolean.TRUE.equals(location.getActive())) return false;
         // Only SUPER_ADMIN / SUPERUSER carries implicit access to every location.
@@ -44,6 +45,7 @@ public class LocationAccessService {
 
     public List<Location> getAccessibleLocations(User user) {
         if (user == null) return List.of();
+        if (user.getRole() == UserRole.OPERATOR_ADMIN || user.getRole() == UserRole.OPERATOR_STAFF) return List.of();
         // Only SUPER_ADMIN / SUPERUSER sees every active location.
         if (hasGlobalAccess(user)) {
             return locationRepository.findByActiveTrueOrderByNameAsc();
