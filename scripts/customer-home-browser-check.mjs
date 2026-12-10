@@ -522,6 +522,29 @@ try {
      assert(fidelity.featured.x<fidelity.retail.x&&Math.abs(fidelity.featured.y-fidelity.retail.y)<3,"Reference desktop side by side meal and snack rails");
      const snack=await home.locator(".bb-store-desktop-snacks article").first().boundingBox();
      assert(snack&&Math.abs(snack.width-reference.width)<1&&Math.abs(snack.height-reference.height)<1,"Desktop snack cards follow universal geometry");
+     // Production can legitimately have community disabled for a location.
+     // Temporarily remove its rendered child to exercise that exact layout state.
+     const emptyCommunity=await home.evaluate(el=>{
+       const layout=el.querySelector(".bb-store-layout");
+       const community=layout.querySelector(".bb-store-community");
+       const children=[...community.childNodes];
+       try {
+         children.forEach(node=>node.remove());
+         const hero=layout.querySelector(".bb-store-hero").getBoundingClientRect();
+         const categories=layout.querySelector(".bb-store-categories").getBoundingClientRect();
+         const featured=layout.querySelector(".bb-store-featured").getBoundingClientRect();
+         const snacks=layout.querySelector(".bb-store-snacks").getBoundingClientRect();
+         const menu=layout.querySelector(".bb-store-menu").getBoundingClientRect();
+         return {hero:hero.width,categories:categories.width,menu:menu.width,featured:featured.width,snacks:snacks.width,gap:snacks.left-featured.right,hidden:getComputedStyle(community).display==="none"};
+       } finally {children.forEach(node=>community.appendChild(node));}
+     });
+     assert(emptyCommunity.hidden&&Math.abs(emptyCommunity.hero-emptyCommunity.menu)<2&&Math.abs(emptyCommunity.categories-emptyCommunity.menu)<2&&Math.abs(emptyCommunity.featured-emptyCommunity.snacks)<2&&Math.abs(emptyCommunity.featured+emptyCommunity.snacks+emptyCommunity.gap-emptyCommunity.menu)<2,"Desktop must reclaim unused community space: "+JSON.stringify(emptyCommunity));
+     if(width>=1280){
+       const searchBox=await header.locator(".bb-store-search").boundingBox();
+       const dietBox=await header.locator(".bb-store-diet").boundingBox();
+       assert(searchBox&&dietBox&&searchBox.width>=200&&Math.abs(searchBox.y+searchBox.height/2-dietBox.y-dietBox.height/2)<2&&searchBox.x+searchBox.width<=dietBox.x+1,"Desktop search and compact diet controls share a non-overlapping row");
+     }
+
    }
    console.log("Mockup geometry "+width+"px: "+JSON.stringify(fidelity));
    if(width<1024){
