@@ -21,11 +21,11 @@ function VendorLayout() {
 
   return (
     <div className="vp-page">
-      <nav className="vp-nav" aria-label="Vendor navigation">
+      <nav className="vp-nav" aria-label="Supplier navigation">
         <div className="vp-nav__top">
           <div className="vp-nav__brand">
             <img src="/bro-logo.png" alt="Bro & Bro" className="vp-nav__logo" />
-            <span className="vp-nav__who">{user?.name || "Vendor"}</span>
+            <span className="vp-nav__who">{user?.name || "Supplier"}</span>
           </div>
         </div>
         <div className="vp-nav__links">
