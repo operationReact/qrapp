@@ -188,6 +188,40 @@ public class RazorpayService {
         }
     }
 
+    public record CapturedPayment(String paymentId, String orderId, java.math.BigDecimal amount,
+            java.math.BigDecimal feeIncludingTax, java.math.BigDecimal feeTax, java.math.BigDecimal refundedAmount) {}
+
+    /** Read-only reconciliation: Razorpay fee already includes tax. Never store customer PII. */
+    public CapturedPayment fetchCapturedPayment(String paymentId) {
+        if (!enabled || paymentId == null || !paymentId.matches("pay_[A-Za-z0-9]+"))
+            throw new IllegalStateException("gateway_payment_unavailable");
+        try {
+            var response = restTemplate.exchange(RAZORPAY_API_BASE + "/payments/" + paymentId, HttpMethod.GET,
+                    new HttpEntity<>(jsonAuthHeaders()), String.class);
+            var node = objectMapper.readTree(response.getBody());
+            if (!paymentId.equals(node.path("id").asText()) || !"INR".equals(node.path("currency").asText())
+                    || !node.path("captured").asBoolean(false) || !"captured".equals(node.path("status").asText())
+                    || !node.path("order_id").isTextual())
+                throw new IllegalStateException("gateway_payment_not_captured");
+            java.math.BigDecimal amount = paise(node,"amount");
+            java.math.BigDecimal fee = paise(node,"fee");
+            java.math.BigDecimal tax = paise(node,"tax");
+            java.math.BigDecimal refund = paise(node,"amount_refunded");
+            if (amount.signum() <= 0 || tax.compareTo(fee)>0 || fee.compareTo(amount)>0 || refund.compareTo(amount)>0)
+                throw new IllegalStateException("invalid_gateway_amounts");
+            return new CapturedPayment(paymentId,node.get("order_id").asText(),amount,fee,tax,refund);
+        } catch (Exception ex) {
+            throw new IllegalStateException("gateway_reconciliation_unavailable",ex);
+        }
+    }
+
+    private static java.math.BigDecimal paise(com.fasterxml.jackson.databind.JsonNode node,String field) {
+        var value=node.path(field);
+        if (!value.isIntegralNumber() || value.bigIntegerValue().signum()<0)
+            throw new IllegalStateException("missing_gateway_amount");
+        return new java.math.BigDecimal(value.bigIntegerValue(),2);
+    }
+
     private HttpHeaders jsonAuthHeaders() {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);

@@ -117,6 +117,22 @@ public class OperatorPortalController {
               AND created_at >= ? AND created_at < ?
             """, id, scope.operatorId(), from.atStartOfDay(), to.plusDays(1).atStartOfDay());
     }
+    @GetMapping("/settlements")
+    public List<Map<String,Object>> settlements(Authentication auth) {
+        Scope scope=scope(auth);
+        if(!scope.finance())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"operator_finance_access_denied");
+        // Historical statements remain accessible only to their original operator.
+        return jdbc.queryForList("""
+            SELECT d.id,l.name AS "locationName",d.period_from AS "periodFrom",d.period_to AS "periodTo",
+              d.approved_amount AS "approvedAmount",d.approved_gateway_charges AS "gatewayCharges",
+              d.refund_deduction AS "refundDeduction",d.collection_adjustment AS "collectionAdjustment",
+              d.approved_at AS "approvedAt",coalesce(p.state,'APPROVED') AS "payoutState",p.confirmed_at AS "confirmedAt"
+            FROM operator_settlement_draft d JOIN locations l ON l.id=d.location_id
+            LEFT JOIN operator_payout p ON p.draft_id=d.id
+            WHERE d.operator_id=? AND d.approved_at IS NOT NULL AND d.voided_at IS NULL
+            ORDER BY d.id DESC LIMIT 100
+            """,scope.operatorId());
+    }
     static void validateDates(LocalDate from, LocalDate to) {
         if (from == null || to == null || to.isBefore(from) || java.time.temporal.ChronoUnit.DAYS.between(from,to) > 92)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid_review_period");
