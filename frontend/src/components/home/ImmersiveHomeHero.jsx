@@ -103,7 +103,7 @@ function HeroDots({ count }) {
           onClick={() => { api?.plugins()?.autoplay?.stop(); api?.scrollTo(i, reducedMotion); setPaused(true); }}
         ><span /></button>
       ))}
-      {!reducedMotion && <button type="button" className="hero-campaign-pause bb-motion-control" aria-label={paused ? "Play campaigns" : "Pause campaigns"} title={paused ? "Resume slideshow" : "Pause slideshow"} onClick={togglePlayback}><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">{paused ? <path d="M5 3l8 5-8 5z"/> : <><rect x="4" y="3" width="2.5" height="10" rx="1"/><rect x="9.5" y="3" width="2.5" height="10" rx="1"/></>}</svg></button>}
+      {!reducedMotion && <button type="button" className="hero-campaign-pause bb-motion-control bb-motion-accessible-control" aria-label={paused ? "Play campaigns" : "Pause campaigns"} title={paused ? "Resume slideshow" : "Pause slideshow"} onClick={togglePlayback}><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">{paused ? <path d="M5 3l8 5-8 5z"/> : <><rect x="4" y="3" width="2.5" height="10" rx="1"/><rect x="9.5" y="3" width="2.5" height="10" rx="1"/></>}</svg></button>}
     </div>
   );
 }
@@ -163,7 +163,7 @@ export default function ImmersiveHomeHero({
   const heroCampaigns=useMemo(()=>{
     const prices=(Array.isArray(fixedCombos)?fixedCombos:[]).filter(c=>c.availabilityStatus==="AVAILABLE"&&Number(c.sellableMenuItemId)>0&&Number(c.comboPrice)>0).map(c=>Number(c.comboPrice));
     const min=prices.length?Math.min(...prices):null;
-    return selectLaunchCampaigns(data?.hero,PREORDER_LAUNCHED&&eligiblePreOrderItems(preOrderItems,locationId).length>0).map(c=>!PREORDER_LAUNCHED&&c.targetType==="CAMPAIGN"&&c.targetId==="preorder"?{...c,subtitle:"Advance ordering is coming soon."}:c.targetType==="COMBO"&&min!=null?{...c,subtitle:"Complete meals from "+min.toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2})}:c);
+    return selectLaunchCampaigns(data?.hero,PREORDER_LAUNCHED&&eligiblePreOrderItems(preOrderItems,locationId).length>0).map(c=>!PREORDER_LAUNCHED&&c.targetType==="CAMPAIGN"&&c.targetId==="preorder"?{...c,subtitle:"Advance ordering is coming soon.",ctaLabel:"Explore pre-orders"}:c.targetType==="COMBO"&&min!=null?{...c,subtitle:"Complete meals from "+min.toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2})}:c);
   },[data?.hero,preOrderItems,fixedCombos,locationId]);
   const slides = heroCampaigns.length > 0 ? heroCampaigns : [{ id: "fallback", title: "Good food. Great breaks.", subtitle: "Explore your food court menu.", badge: "BRO & BRO", animationPreset: "NONE" }];
 
