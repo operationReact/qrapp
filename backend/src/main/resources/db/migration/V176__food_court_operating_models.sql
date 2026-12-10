@@ -75,3 +75,33 @@ FROM operating_order_attribution a
 JOIN orders o ON o.id = a.order_id
 JOIN location_operating_model_revision r ON r.id = a.revision_id
 WHERE o.location_id = r.location_id;
+
+-- Finance review drafts freeze order amounts and commissions for reconciliation.
+-- No payout integration; recorded charges must come from actual finance records.
+CREATE TABLE operator_settlement_draft (
+ id BIGSERIAL PRIMARY KEY,
+ operator_id BIGINT NOT NULL REFERENCES food_court_operator(id),
+ location_id BIGINT NOT NULL REFERENCES locations(id) ON DELETE RESTRICT,
+ period_from DATE NOT NULL,
+ period_to DATE NOT NULL CHECK (period_to >= period_from),
+ gateway_charges NUMERIC(19,2) NOT NULL CHECK (gateway_charges >= 0),
+ commission_tax NUMERIC(19,2) NOT NULL CHECK (commission_tax >= 0),
+ withholding NUMERIC(19,2) NOT NULL CHECK (withholding >= 0),
+ reconciliation_reference VARCHAR(200) NOT NULL,
+ created_by VARCHAR(160) NOT NULL,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ voided_at TIMESTAMPTZ,
+ voided_by VARCHAR(160)
+);
+CREATE TABLE operator_settlement_draft_line (
+ draft_id BIGINT NOT NULL REFERENCES operator_settlement_draft(id) ON DELETE RESTRICT,
+ order_id BIGINT NOT NULL REFERENCES orders(id) ON DELETE RESTRICT,
+ revision_id BIGINT NOT NULL REFERENCES location_operating_model_revision(id),
+ eligible_sales NUMERIC(19,2) NOT NULL,
+ customer_tax NUMERIC(19,2) NOT NULL,
+ app_commission NUMERIC(19,2) NOT NULL,
+ space_commission NUMERIC(19,2) NOT NULL,
+ voided BOOLEAN NOT NULL DEFAULT false,
+ PRIMARY KEY(draft_id,order_id)
+);
+CREATE UNIQUE INDEX uq_operator_active_draft_order ON operator_settlement_draft_line(order_id) WHERE NOT voided;
