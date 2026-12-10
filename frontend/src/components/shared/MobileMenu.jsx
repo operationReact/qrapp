@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { HouseIcon, ShoppingCartSimpleIcon, UserCircleIcon } from "@phosphor-icons/react";
+import { HouseIcon, ShoppingCartSimpleIcon, UserCircleIcon, SignInIcon } from "@phosphor-icons/react";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import "@/styles/customer-navigation.css";
@@ -15,7 +15,9 @@ export default function MobileMenu({ storefront = false } = {}) {
   const totalItems = cart.reduce((sum,item)=>sum+(Number(item.quantity)||0),0);
   const homeActive = location.pathname === "/" || location.pathname === "/essentials" || location.pathname.startsWith("/categories/");
   const cartActive = location.pathname === "/cart";
-  const accountActive = ["/profile","/orders","/party-orders","/new-party-order"].includes(location.pathname);
+  const signedIn = Boolean(user?.token || socialIdentity);
+  const accountLabel = signedIn ? "Account" : "Login";
+  const accountActive = signedIn && ["/profile","/orders","/party-orders","/new-party-order"].includes(location.pathname);
   const navRef = useRef(null);
   const [scrollHidden, setScrollHidden] = useState(false);
   const autoHide = isMobile && storefront && location.pathname === "/";
@@ -95,12 +97,12 @@ export default function MobileMenu({ storefront = false } = {}) {
         </span>
         <span className="bb-customer-cart-label text-[11px] font-medium">Cart{totalItems>0&&<span className="bb-customer-cart-total"> · ₹{getTotal().toFixed(0)}</span>}</span>
       </button>
-      <Link to={user?.token || socialIdentity ? "/profile" : "/login"}
-        search={user?.token||socialIdentity?{view:"account"}:undefined}
-        aria-label="Account" aria-current={accountActive?"page":undefined}
+      <Link to={signedIn ? "/profile" : "/login"}
+        search={signedIn?{view:"account"}:undefined}
+        aria-label={accountLabel} aria-current={accountActive?"page":undefined}
         className={cn(itemClass,accountActive?activeClass:inactiveClass)}>
-        <UserCircleIcon weight={accountActive?"fill":"regular"} className="size-6"/>
-        <span className="text-[11px] font-medium">Account</span>
+        {signedIn ? <UserCircleIcon weight={accountActive?"fill":"regular"} className="size-6"/> : <SignInIcon className="size-6"/>}
+        <span className="text-[11px] font-medium">{accountLabel}</span>
       </Link>
     </nav>
   );
