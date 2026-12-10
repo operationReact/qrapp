@@ -72,7 +72,7 @@ export function workspaceHome(user) {
 export function restoredWorkspaceRedirect(user, authInitialized, pathname) {
   if (!authInitialized || !user?.token) return null;
   const path = (pathname || "/").replace(/\/+$/, "") || "/";
-  if (path === "/change-password") return null;
+  if (path === "/change-password" || path === "/operator-onboarding") return null;
   const home = workspaceHome(user);
   if (home === "/partner" || home === "/vendor" || home === "/operator") {
     return path === home || path.startsWith(home + "/") ? null : home;
