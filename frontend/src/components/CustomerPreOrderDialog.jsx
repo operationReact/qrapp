@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { eligiblePreOrderItems,nextPreOrderSchedule,readPreOrderDraft,savePreOrderDraft,clearPreOrderDraft } from "@/lib/preOrderFlow";
+import { Link, useNavigate, Navigate } from "@tanstack/react-router";
+import { PREORDER_LAUNCHED,eligiblePreOrderItems,nextPreOrderSchedule,readPreOrderDraft,savePreOrderDraft,clearPreOrderDraft } from "@/lib/preOrderFlow";
 import "@/styles/pre-order-experience.css";
 import { toast } from "sonner";
 import { createPreOrder } from "@/services/order-service";
@@ -53,7 +53,12 @@ function formatCurrency(n) {
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
-export default function CustomerPreOrderDialog({
+export default function CustomerPreOrderDialog(props) {
+  if (!PREORDER_LAUNCHED) return props.open ? <Navigate to="/pre-orders" replace /> : null;
+  return <LiveCustomerPreOrderDialog {...props}/>;
+}
+
+function LiveCustomerPreOrderDialog({
   initialItem,
   open,
   onOpenChange,
