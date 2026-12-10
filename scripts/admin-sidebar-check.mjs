@@ -22,6 +22,7 @@ async function fixture(width,height,role="SUPER_ADMIN") {
   const blocks=new Map();
   const families=new Map();
   const familyRelationships=new Map();
+  const operatorRows=[], onboardingRows=[];
   await context.route("https://api.broandbro.in/**",async route=>{
     const path=new URL(route.request().url()).pathname;
     const headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, PUT, PATCH, DELETE, OPTIONS","access-control-allow-headers":"*"};
@@ -74,7 +75,16 @@ async function fixture(width,height,role="SUPER_ADMIN") {
       const mode=state.enabled?state.preferredMode:"OFF";
       return route.fulfill({json:{...state,mode,maxResults:mode==="OFF"?0:mode==="GENTLE"?1:2,percent:mode==="OFF"?0:mode==="GENTLE"?20:30,smallBasketCap:mode==="OFF"?0:mode==="GENTLE"?20:30},headers});
     }
-    const json=path==="/auth/me"?profile:
+    if(path==="/api/admin/operating-models/operators"&&route.request().method()==="POST"){
+      const data=route.request().postDataJSON();operatorRows.push({id:21,...data});return route.fulfill({json:{id:21},headers});
+    }
+    if(path==="/api/admin/operator-onboarding"&&route.request().method()==="POST"){
+      const data=route.request().postDataJSON();onboardingRows.push({id:31,...data,locationName:locations.find(l=>l.id===data.locationId)?.name,status:"INVITED",inviteExpiresAt:"2027-01-01T00:00:00Z"});return route.fulfill({json:{id:31,token:"A".repeat(43)},headers});
+    }
+    const json=path==="/api/admin/operating-models/operators"?operatorRows:
+      path==="/api/admin/operating-models/locations"?locations.map(l=>({...l,operatingModel:null})):
+      path==="/api/admin/operator-onboarding"?onboardingRows:
+      path==="/auth/me"?profile:
       path==="/api/admin/growth/suggestions"?[{id:501,itemAName:"Chicken Biryani",itemBName:"Raita",coCount:12,confidence:0.4,status:reviewStatus}]:
       path.startsWith("/api/locations")?locations:
       path==="/menu"?[{id:101,name:"Chicken Biryani",price:200,available:true},{id:102,name:"Raita",price:25,available:true}]:
@@ -277,6 +287,66 @@ try {
       }
       console.log("Sidebar and dedicated cost page passed: "+width+"x"+height);
     } finally { await context.close(); }
+  }
+  if(!baseline) {
+    for(const [width,height] of [[320,720],[390,844],[1440,900]]) {
+      const context=await fixture(width,height);
+      try{
+        const page=await context.newPage();
+        await page.goto(origin+"/admin/operators");
+        const workspace=page.getByTestId("operator-workspace");
+        await workspace.getByRole("heading",{name:"No operators yet"}).waitFor();
+        const tabs=workspace.getByRole("navigation",{name:"Operator management sections"});
+        assert.equal(await workspace.getByRole("heading",{name:"Revenue and commission review"}).count(),0);
+        assert.equal(await page.getByRole("dialog").count(),0);
+        assert(await workspace.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Operator workspace overflows");
+        await page.screenshot({path:out+"/"+width+"x"+height+"-operators-overview.png",animations:"disabled"});
+        await workspace.getByRole("button",{name:"Invite operator",exact:true}).first().click();
+        const invite=page.getByRole("dialog",{name:"Invite operator"});
+        await invite.waitFor();
+        await invite.getByLabel("Food court").selectOption("1");
+        await invite.getByLabel("Business name").fill("Sample Food Services");
+        await invite.getByLabel("Contact person").fill("Sample Contact");
+        await invite.getByLabel("Email address").fill("fixture@example.invalid");
+        await invite.getByLabel("WhatsApp number").fill("9876543210");
+        assert(await invite.evaluate(el=>el.getBoundingClientRect().width<=window.innerWidth && el.scrollWidth<=el.clientWidth+1),"Invitation dialog overflows");
+        await page.screenshot({path:out+"/"+width+"x"+height+"-operators-invite.png",animations:"disabled"});
+        await invite.getByRole("button",{name:"Generate onboarding link"}).click();
+        await workspace.getByText("Onboarding link generated",{exact:true}).waitFor();
+        await workspace.getByText("Sample Food Services",{exact:true}).waitFor();
+        await workspace.getByRole("button",{name:"Dismiss",exact:true}).click();
+        await tabs.getByRole("button",{name:"Locations",exact:true}).click();
+        await workspace.getByRole("button",{name:/Meenakshi Towers/}).click();
+        const location=page.getByRole("dialog",{name:"Meenakshi Towers"});
+        await location.waitFor();await location.getByLabel("Operating model").selectOption("SELF_OPERATED");
+        await location.getByRole("button",{name:"Close",exact:true}).click();
+        await tabs.getByRole("button",{name:"Finance",exact:true}).click();
+        await workspace.getByRole("button",{name:"Settlements",exact:true}).click();
+        await workspace.getByRole("heading",{name:"No settlement drafts"}).waitFor();
+        assert.equal(await workspace.getByRole("button",{name:"New draft"}).count(),0,"No draft creation without an operator");
+        await workspace.getByRole("button",{name:"Refund adjustments",exact:true}).click();
+        await workspace.getByRole("heading",{name:"No refund adjustments"}).waitFor();
+        await tabs.getByRole("button",{name:"Operators",exact:true}).click();
+        await workspace.getByRole("button",{name:"Register manually"}).click();
+        const register=page.getByRole("dialog",{name:"Register operator"});
+        await register.getByLabel("Legal business name").fill("Sample Operator");
+        await register.getByRole("button",{name:"Register operator",exact:true}).click();
+        await workspace.getByRole("button",{name:/Sample Operator/}).click();
+        await workspace.getByRole("heading",{name:"Operator accounts"}).waitFor();
+        await workspace.getByRole("button",{name:"Add account"}).click();
+        const account=page.getByRole("dialog",{name:"Add operator account"});
+        await account.getByLabel("Temporary password").waitFor();
+        await account.getByRole("button",{name:"Close",exact:true}).click();
+        await workspace.getByRole("button",{name:"View settlements"}).click();
+        await workspace.getByRole("button",{name:"Show all operators"}).waitFor();
+        await workspace.getByRole("button",{name:"New draft"}).click();
+        const draft=page.getByRole("dialog",{name:"Create settlement draft"});
+        await draft.getByLabel("Reconciliation reference").waitFor();
+        assert(await draft.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Settlement dialog overflows");
+        await page.screenshot({path:out+"/"+width+"x"+height+"-operators-settlement.png",animations:"disabled"});
+        console.log("Operator workspace passed: "+width+"x"+height);
+      }finally{await context.close();}
+    }
   }
   if(!baseline) {
     // Non-super-admin cannot select aggregate scope. Route has existing permission checks.
