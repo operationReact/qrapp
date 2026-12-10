@@ -48,6 +48,8 @@ function OperatorsPage() {
       </section>
     </div>
     <section className={card}><h2 className="mb-3 font-semibold">Food court configuration overview</h2><div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{rows.map(l=><button type="button" key={l.id} onClick={()=>setSelected(String(l.id))} className="rounded-lg border p-3 text-left hover:bg-stone-50 focus-visible:outline-2"><strong className="block break-words">{l.name}</strong><span className="text-sm text-stone-600">{l.operatingModel==="SELF_OPERATED"?"Self-operated":l.operatingModel==="OPERATOR_MANAGED"?"Operator-managed":"Not configured"}</span>{l.operatorName&&<p className="mt-1 break-words text-xs">{l.operatorName} · App {l.platformCommission}% · Space {l.spaceCommission}%</p>}</button>)}</div></section>
+    <OperatorAccounts operators={operators.data||[]} />
+    <CommissionReview />
   </main>;
 }
 function ModelForm({location,operators,onSaved}) {
@@ -71,4 +73,28 @@ function ModelForm({location,operators,onSaved}) {
     {save.isError&&<p role="alert" className="text-sm text-red-700">{message(save.error)} <Button type="button" variant="outline" onClick={onSaved}>Refresh</Button></p>}
     <Button type="submit" disabled={!valid||save.isPending}>Save operating model</Button>
   </form>;
+}
+
+const accountEmpty = {name:"",phone:"",password:"",role:"OPERATOR_ADMIN"};
+function OperatorAccounts({operators}) {
+  const qc=useQueryClient();
+  const [id,setId]=useState("");
+  const [form,setForm]=useState(accountEmpty);
+  const accounts=useQuery({queryKey:[...key,"accounts",id],enabled:!!id,queryFn:async()=> (await apiClient.get(base+"/operators/"+id+"/accounts")).data});
+  const create=useMutation({mutationFn:()=>apiClient.post(base+"/operators/"+id+"/accounts",form),onSuccess:()=>{setForm(accountEmpty);qc.invalidateQueries({queryKey:[...key,"accounts",id]});}});
+  const status=useMutation({mutationFn:({userId,active})=>apiClient.patch(base+"/operators/"+id+"/accounts/"+userId,null,{params:{active}}),onSuccess:()=>qc.invalidateQueries({queryKey:[...key,"accounts",id]})});
+  return <section className={card}><h2 className="font-semibold">Operator accounts</h2><p className="mb-3 text-sm text-stone-500">Separate login credentials. Admins can review commissions; staff can view attributed orders. Temporary passwords must be replaced at first login.</p>
+    <label className="block text-sm">Operator<select className={field} value={id} onChange={e=>{setId(e.target.value);setForm(accountEmpty);create.reset();status.reset();}}><option value="">Select registered operator</option>{operators.map(o=><option key={o.id} value={o.id}>{o.legalName}</option>)}</select></label>
+    {id&&<div className="mt-3 grid gap-4 lg:grid-cols-2"><div className="space-y-2">{accounts.isLoading?<p>Loading…</p>:accounts.isError?<p role="alert">Unable to load operator accounts.</p>:(accounts.data||[]).length===0?<p className="text-sm text-stone-500">No accounts yet.</p>:(accounts.data||[]).map(a=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"><div className="min-w-0"><p className="break-words font-medium">{a.name}</p><p className="text-xs text-stone-500">{a.phone} · {a.role==="OPERATOR_ADMIN"?"Admin":"Staff"} · {a.active?"Active":"Disabled"}</p></div><Button variant="outline" disabled={status.isPending} onClick={()=>status.mutate({userId:a.id,active:!a.active})}>{a.active?"Disable":"Enable"}</Button></div>)}{status.isError&&<p role="alert">{message(status.error)}</p>}</div>
+    <form className="space-y-3" onSubmit={e=>{e.preventDefault();create.mutate();}}><label className="block text-sm">Name<Input required maxLength={160} value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label><label className="block text-sm">WhatsApp number<Input type="tel" required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label><label className="block text-sm">Temporary password<Input type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label><label className="block text-sm">Role<select className={field} value={form.role} onChange={e=>setForm({...form,role:e.target.value})}><option value="OPERATOR_ADMIN">Operator Admin</option><option value="OPERATOR_STAFF">Operator Staff</option></select></label>{create.isError&&<p role="alert" className="text-sm text-red-700">{message(create.error)}</p>}{create.isSuccess&&<p role="status" className="text-sm text-green-700">Account registered.</p>}<Button disabled={create.isPending} type="submit">Create operator account</Button></form></div>}
+  </section>;
+}
+const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+const rupee=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(Number(n||0));
+function CommissionReview(){
+ const [from,setFrom]=useState(()=>today().slice(0,7)+"-01");
+ const [to,setTo]=useState(today);
+ const [period,setPeriod]=useState(null);
+ const review=useQuery({queryKey:[...key,"commission-review",period],enabled:!!period,queryFn:async()=> (await apiClient.get(base+"/commission-review",{params:period})).data});
+ return <section className={card}><h2 className="font-semibold">Revenue and commission review</h2><p className="mb-3 text-sm text-stone-500">Only orders attributed after operating-model configuration. Paid, delivered or completed, non-refunded orders with recorded tax qualify; other orders require reconciliation. Not a final settlement or a complete accounting statement.</p><form className="flex flex-wrap items-end gap-3" onSubmit={e=>{e.preventDefault();setPeriod({from,to});}}><label className="text-sm">From<Input type="date" required value={from} onChange={e=>setFrom(e.target.value)}/></label><label className="text-sm">To<Input type="date" required min={from} value={to} onChange={e=>setTo(e.target.value)}/></label><Button type="submit">Review revenue</Button></form>{review.isFetching?<p className="mt-3">Loading…</p>:review.isError?<p role="alert" className="mt-3">Unable to load report. Select a valid period of up to 93 days.</p>:period&&<div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{(review.data||[]).length===0?<p className="text-sm">No attributed orders in this period.</p>:(review.data||[]).map(r=><article key={r.locationId+":"+r.operatingModel+":"+r.operatorId} className="rounded-lg border p-3"><h3 className="font-semibold">{r.locationName}</h3><p className="text-xs text-stone-500">{r.operatorName||"Self-operated"}</p><p className="mt-2 text-sm">Eligible sales <strong>{rupee(r.eligibleSales)}</strong></p><p className="text-sm">App commission {rupee(r.appCommission)}</p><p className="text-sm">Space commission {rupee(r.spaceCommission)}</p><p className="mt-2 text-xs text-stone-500">{r.eligibleOrders} eligible · {r.excludedOrders} excluded for review</p></article>)}</div>}</section>;
 }
