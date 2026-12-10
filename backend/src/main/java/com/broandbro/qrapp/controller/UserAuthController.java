@@ -267,7 +267,7 @@ public class UserAuthController {
         r.setRole(currentUser.getRole() != null ? currentUser.getRole().name()
                 : Boolean.TRUE.equals(currentUser.getIsSuperUser()) ? "SUPER_ADMIN"
                 : Boolean.TRUE.equals(currentUser.getIsAdmin()) ? "ADMIN" : "CUSTOMER");
-        r.setMustChangePassword(Boolean.TRUE.equals(currentUser.getMustChangePassword()));
+        r.setMustChangePassword(userService.toResponse(currentUser).getMustChangePassword());
         r.setDefaultLocation(currentUser.getDefaultLocation() == null ? null :
                 com.broandbro.qrapp.dto.LocationResponse.from(currentUser.getDefaultLocation()));
         r.setCustomerCompany(currentUser.getCustomerCompany() == null ? null :
