@@ -102,8 +102,7 @@ try {
    }
    await page.evaluate(()=>window.scrollTo({top:0,left:0,behavior:"instant"}));
    const header=home.getByTestId("storefront-header");
-   await home.getByTestId("preorder-entry").waitFor();
-   assert.match(await home.getByTestId("preorder-entry").innerText(),/Coming soon/);
+   assert.equal(await home.getByTestId("preorder-entry").count(),0,"Duplicate pre-order shortcut must be absent");
    const search=header.getByRole("searchbox",{name:"Search menu"});
    await search.waitFor();
    assert.equal(await home.getByRole("region",{name:"Sign in to place your order"}).count(),0,"Duplicate guest sign-in card must be absent");
@@ -265,7 +264,7 @@ try {
    await first.click();
    await page.waitForFunction(()=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign 1']")?.getAttribute("aria-current")==="true");
    assert.equal(await hero.getByRole("button",{name:"Pause campaigns"}).count(),0,"Reduced motion must disable autoplay controls");
-   const cta=hero.getByRole("button",{name:"Pre-order now",exact:true});
+   const cta=hero.getByRole("button",{name:"Explore pre-orders",exact:true});
    await cta.waitFor();
    if(width===412){
      const selectCampaign=async n=>{
@@ -273,6 +272,9 @@ try {
        await page.waitForFunction(n=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign "+n+"']")?.getAttribute("aria-current")==="true",n);
      };
      await page.emulateMedia({reducedMotion:"no-preference"});
+     const motionControl=hero.locator(".bb-hero-focus-control");
+     await motionControl.waitFor({state:"attached"});
+     assert.equal(await motionControl.evaluate(el=>getComputedStyle(el).clipPath),"inset(50%)","Playback control stays out of the visual layout unless keyboard focused");
      for(const [n,name] of [[1,"preorder"],[2,"combo"],[3,"party"]]){
        if(n!==1)await selectCampaign(n);
        const activeScene=hero.locator('[data-campaign-active="true"]');
@@ -347,7 +349,7 @@ try {
      }
      await page.emulateMedia({reducedMotion:"reduce"});
      await page.waitForFunction(()=>!document.querySelector('.customer-home-hero .bb-motion-accents :is(svg,canvas)'));
-     for(const [n,label,title] of [[1,"Pre-order now","Place Pre-Order"],[2,"Explore combos","Combo Deals"],[3,"Start party order","Create Party Order"]]){
+     for(const [n,label,title] of [[1,"Explore pre-orders","Place Pre-Order"],[2,"Explore combos","Combo Deals"],[3,"Start party order","Create Party Order"]]){
        await selectCampaign(n);
        await hero.getByRole("button",{name:label,exact:true}).click();
        const dialog=n===1?page.locator(".bb-preorder-page"):page.getByRole("dialog").filter({hasText:title});
