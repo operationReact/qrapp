@@ -34,7 +34,7 @@ const primaryNavigation = [
 ];
 
 const moreNavigation = [
-  { to: "/admin/control-center/customer-companies", label: "Customer Companies", roles: [ROLE.SUPER_ADMIN] },
+  { to: "/admin/control-center/customer-companies", label: "Corporate Clients", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/partners", label: "Corporate Partners", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/vendors", label: "Suppliers", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
   { to: "/admin/control-center/access", label: "Access Management", roles: [ROLE.SUPER_ADMIN] },
@@ -219,7 +219,7 @@ export function ControlCenterOverview() {
       cards: [
         { to: "/admin/control-center/users", title: "Users", count: usersError ? undefined : users.length, theme: "users" },
         { to: "/admin/control-center/locations", title: "Food Courts", count: locationsError ? undefined : locations.length, theme: "locations" },
-        { to: "/admin/control-center/customer-companies", title: "Customer Companies", count: companiesError ? undefined : companies.length, theme: "customerCompanies" },
+        { to: "/admin/control-center/customer-companies", title: "Corporate Clients", count: companiesError ? undefined : companies.length, theme: "customerCompanies" },
         { to: "/admin/partners", title: "Corporate Partners", count: !partnersError && Array.isArray(overviewPartners) ? overviewPartners.length : undefined, theme: "partners" },
       ],
     },
@@ -976,7 +976,7 @@ export function CustomerCompanies() {
     createMutation.mutate();
   };
 
-  return <Shell title="Customer Companies" description="Manage customer companies and their operating locations." showLocationContext={false}>
+  return <Shell title="Corporate Clients" description="Manage corporate client companies and their assigned food courts." showLocationContext={false}>
     <div className="cc-company-toolbar"><p className="cc-record-count">{visibleCount} companies</p><Button className="cc-primary-action" onClick={() => openCompanyDialog()}><Plus size={16} /> Add Company</Button></div>
     <Dialog open={companyCreateOpen} onOpenChange={open => { if (!createMutation.isPending) setCompanyCreateOpen(open); }}>
       <DialogContent className="cc-company-dialog" overlayClassName="cc-company-overlay" initialFocus={false} showCloseButton={!createMutation.isPending} style={viewport ? { "--cc-visible-height": `${viewport.height}px`, "--cc-visible-center": `${viewport.center}px` } : undefined}>
