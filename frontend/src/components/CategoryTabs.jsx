@@ -76,7 +76,7 @@ function useStripMotion(wrapperRef, scrollerRef, enabled, controlRef) {
           pos = 0;
           el.scrollLeft = pos;
         }
-      } else if (!reduceMotion && !window.matchMedia("(pointer: coarse)").matches && !hovering && now >= resumeAt && maxScroll() > 0) {
+      } else if (!reduceMotion && !window.matchMedia("(pointer: coarse)").matches && !(wrapper.closest(".bb-premium-home") && window.matchMedia("(min-width: 1024px)").matches) && !hovering && now >= resumeAt && maxScroll() > 0) {
         pos = Math.min(pos + (AUTO_SCROLL_PX_PER_SEC * dt) / 1000, maxScroll());
         el.scrollLeft = pos;
         if (pos >= maxScroll()) {
