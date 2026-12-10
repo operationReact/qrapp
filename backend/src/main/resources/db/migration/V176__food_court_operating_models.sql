@@ -28,3 +28,50 @@ CREATE TABLE location_operating_model_revision (
  )
 );
 CREATE INDEX idx_location_operating_revision ON location_operating_model_revision(location_id, id DESC);
+
+-- Operator accounts are deliberately separate from generic user_location_access.
+-- Each operator account belongs to exactly one independent business.
+CREATE TABLE food_court_operator_user (
+ user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ operator_id BIGINT NOT NULL REFERENCES food_court_operator(id) ON DELETE RESTRICT,
+ active BOOLEAN NOT NULL DEFAULT true,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ created_by VARCHAR(160) NOT NULL
+);
+CREATE INDEX idx_operator_user_operator ON food_court_operator_user(operator_id);
+
+-- Capture the agreement revision at order creation. Never apply new rates to old orders.
+CREATE TABLE operating_order_attribution (
+ order_id BIGINT PRIMARY KEY REFERENCES orders(id) ON DELETE CASCADE,
+ revision_id BIGINT NOT NULL REFERENCES location_operating_model_revision(id) ON DELETE RESTRICT,
+ recorded_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_operating_order_revision ON operating_order_attribution(revision_id);
+CREATE FUNCTION snapshot_operating_order_revision() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+ INSERT INTO operating_order_attribution(order_id, revision_id)
+ SELECT NEW.id, r.id FROM location_operating_model_revision r
+ WHERE r.location_id = NEW.location_id ORDER BY r.id DESC LIMIT 1
+ ON CONFLICT (order_id) DO NOTHING;
+ RETURN NEW;
+END;
+$$;
+CREATE TRIGGER trg_snapshot_operating_order_revision
+ AFTER INSERT ON orders FOR EACH ROW EXECUTE FUNCTION snapshot_operating_order_revision();
+
+-- A conservative review view, not a payable ledger. Refunded, pending, incomplete,
+-- cancelled, pre-order and missing-tax records require separate reconciliation.
+CREATE VIEW operating_order_commission_review AS
+SELECT o.id AS order_id, o.order_number, o.location_id, o.created_at, o.status, o.payment_status,
+       a.revision_id, r.operator_id, r.operating_model, r.platform_commission, r.space_commission,
+       o.grand_total, o.tax,
+       CASE WHEN o.status IN ('COMPLETED','DELIVERED') AND upper(o.payment_status) = 'PAID'
+            AND NOT o.pre_order AND o.grand_total IS NOT NULL AND o.tax IS NOT NULL
+            AND o.tax >= 0 AND o.grand_total >= o.tax
+            AND coalesce(o.refund_amount, 0) = 0
+            AND NOT EXISTS (SELECT 1 FROM order_refunds rf WHERE rf.order_id = o.id)
+            THEN o.grand_total - o.tax ELSE NULL END AS eligible_sales
+FROM operating_order_attribution a
+JOIN orders o ON o.id = a.order_id
+JOIN location_operating_model_revision r ON r.id = a.revision_id
+WHERE o.location_id = r.location_id;
