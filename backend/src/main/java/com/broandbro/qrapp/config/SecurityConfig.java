@@ -97,6 +97,10 @@ public class SecurityConfig {
 
                         .requestMatchers(
                                 HttpMethod.POST,
+                                "/api/public/operator-onboarding/application",
+                                "/api/public/operator-onboarding/submit",
+                                "/api/public/operator-onboarding/activation",
+                                "/api/public/operator-onboarding/activate",
                                 "/auth/register",
                                 "/auth/register/request-otp",
                                 "/auth/register/verify-otp",
