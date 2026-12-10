@@ -27,6 +27,8 @@ jobs:
           --health-retries 12
     steps:
       - uses: actions/checkout@v4
+      - name: Reject duplicate Flyway migration versions
+        run: python3 scripts/check-flyway-versions.py
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

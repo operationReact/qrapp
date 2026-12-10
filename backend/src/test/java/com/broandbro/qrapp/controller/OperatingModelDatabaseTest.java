@@ -25,7 +25,7 @@ class OperatingModelDatabaseTest {
         db.execute("CREATE TABLE users(id BIGINT PRIMARY KEY)");
         db.execute("CREATE TABLE orders(id BIGINT PRIMARY KEY,order_number TEXT,location_id BIGINT,created_at TIMESTAMP,status TEXT,payment_status TEXT,pre_order BOOLEAN,grand_total NUMERIC(19,2),tax NUMERIC(19,2),refund_amount NUMERIC(19,2))");
         db.execute("CREATE TABLE order_refunds(id BIGINT PRIMARY KEY,order_id BIGINT)");
-        try(var in=new ClassPathResource("db/migration/V176__food_court_operating_models.sql").getInputStream()) {
+        try(var in=new ClassPathResource("db/migration/V178__food_court_operating_models.sql").getInputStream()) {
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
         db.execute("INSERT INTO locations VALUES (1,'One',true),(2,'Two',true)");
