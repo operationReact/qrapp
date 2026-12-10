@@ -173,4 +173,83 @@ public class OperatingModelController {
         return result;
     }
     private static ResponseStatusException bad(String code) { return new ResponseStatusException(HttpStatus.BAD_REQUEST, code); }
+
+    public record DraftRequest(Long operatorId, Long locationId, java.time.LocalDate from, java.time.LocalDate to,
+            BigDecimal gatewayCharges, BigDecimal commissionTax, BigDecimal withholding, String reconciliationReference) {}
+
+    @GetMapping("/settlement-drafts")
+    public List<Map<String,Object>> drafts() {
+        return jdbc.queryForList("""
+            SELECT d.id,d.operator_id AS "operatorId",d.location_id AS "locationId",
+              op.legal_name AS "operatorName",l.name AS "locationName",d.period_from AS "periodFrom",d.period_to AS "periodTo",
+              d.gateway_charges AS "gatewayCharges",d.commission_tax AS "commissionTax",d.withholding,
+              d.reconciliation_reference AS "reconciliationReference",d.voided_at AS "voidedAt",
+              count(dl.order_id) AS "orders",coalesce(sum(dl.eligible_sales),0) AS "eligibleSales",
+              coalesce(sum(dl.customer_tax),0) AS "customerTax",coalesce(sum(dl.app_commission),0) AS "appCommission",
+              coalesce(sum(dl.space_commission),0) AS "spaceCommission",
+              coalesce(sum(dl.eligible_sales-dl.app_commission-dl.space_commission),0)
+                  -d.gateway_charges-d.commission_tax-d.withholding AS "reviewAmount"
+            FROM operator_settlement_draft d JOIN food_court_operator op ON op.id=d.operator_id
+            JOIN locations l ON l.id=d.location_id LEFT JOIN operator_settlement_draft_line dl ON dl.draft_id=d.id
+            GROUP BY d.id,op.legal_name,l.name ORDER BY d.id DESC LIMIT 100
+            """);
+    }
+
+    @PostMapping("/settlement-drafts")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Transactional
+    public Map<String,Object> createDraft(@RequestBody DraftRequest request, Authentication auth) {
+        OperatorPortalController.validateDates(request.from(),request.to());
+        String reference=clean(request.reconciliationReference(),200);
+        if (request.operatorId()==null || request.locationId()==null || reference==null
+            || !validMoney(request.gatewayCharges()) || !validMoney(request.commissionTax()) || !validMoney(request.withholding()))
+            throw bad("reconciled_charges_and_reference_required");
+        if (jdbc.queryForList("SELECT id FROM locations WHERE id=? FOR UPDATE", request.locationId()).isEmpty())
+            throw bad("location_not_found");
+        if (!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM food_court_operator WHERE id=?)",Boolean.class,request.operatorId())))
+            throw bad("operator_not_found");
+        Long draftId=jdbc.queryForObject("""
+            INSERT INTO operator_settlement_draft(operator_id,location_id,period_from,period_to,gateway_charges,commission_tax,withholding,reconciliation_reference,created_by)
+            VALUES (?,?,?,?,?,?,?,?,?) RETURNING id
+            """,Long.class,request.operatorId(),request.locationId(),request.from(),request.to(),request.gatewayCharges(),
+            request.commissionTax(),request.withholding(),reference,auth.getName());
+        int lines=jdbc.update("""
+            INSERT INTO operator_settlement_draft_line(draft_id,order_id,revision_id,eligible_sales,customer_tax,app_commission,space_commission)
+            SELECT ?,r.order_id,r.revision_id,r.eligible_sales,r.tax,
+              round(r.eligible_sales*r.platform_commission/100,2),round(r.eligible_sales*r.space_commission/100,2)
+            FROM operating_order_commission_review r
+            WHERE r.operator_id=? AND r.location_id=? AND r.eligible_sales IS NOT NULL
+              AND r.created_at>=? AND r.created_at<?
+              AND NOT EXISTS (SELECT 1 FROM operator_settlement_draft_line x WHERE x.order_id=r.order_id AND NOT x.voided)
+            """,draftId,request.operatorId(),request.locationId(),request.from().atStartOfDay(),request.to().plusDays(1).atStartOfDay());
+        if (lines==0) throw new ResponseStatusException(HttpStatus.CONFLICT,"no_unallocated_eligible_orders");
+        return Map.of("id",draftId,"orders",lines);
+    }
+
+    @GetMapping("/settlement-drafts/{id}/lines")
+    public List<Map<String,Object>> draftLines(@PathVariable Long id) {
+        return jdbc.queryForList("""
+            SELECT dl.order_id AS "orderId",o.order_number AS "orderNumber",dl.revision_id AS "revisionId",
+              dl.eligible_sales AS "eligibleSales",dl.customer_tax AS "customerTax",dl.app_commission AS "appCommission",
+              dl.space_commission AS "spaceCommission",
+              (r.eligible_sales IS DISTINCT FROM dl.eligible_sales) AS "requiresReconciliation"
+            FROM operator_settlement_draft_line dl JOIN orders o ON o.id=dl.order_id
+            LEFT JOIN operating_order_commission_review r ON r.order_id=dl.order_id
+            WHERE dl.draft_id=? ORDER BY dl.order_id
+            """,id);
+    }
+
+    @PostMapping("/settlement-drafts/{id}/void")
+    @Transactional
+    public Map<String,Object> voidDraft(@PathVariable Long id, Authentication auth) {
+        int changed=jdbc.update("UPDATE operator_settlement_draft SET voided_at=now(),voided_by=? WHERE id=? AND voided_at IS NULL",auth.getName(),id);
+        if(changed!=1) throw new ResponseStatusException(HttpStatus.CONFLICT,"draft_not_active");
+        jdbc.update("UPDATE operator_settlement_draft_line SET voided=true WHERE draft_id=?",id);
+        return Map.of("voided",true);
+    }
+
+    private static boolean validMoney(BigDecimal n) {
+        return n!=null && n.signum()>=0 && n.stripTrailingZeros().scale()<=2 && n.compareTo(new BigDecimal("99999999999999999.99"))<=0;
+    }
+
 }
