@@ -10,7 +10,7 @@ test("access picker retains all three portal actions and customer priority",()=>
  assert.match(view,/choosePortal\("customer"\)/);
  assert.match(view,/portal: "partner", title: "Partner Login"/);
  assert.match(view,/portal: "vendor", title: "Vendor Login"/);
- assert.match(view,/<strong>Order Food<\/strong>/);
+ assert.match(view,/<strong>Customer Login<\/strong>/);
  assert.ok(view.indexOf("bb-access-customer")<view.indexOf("bb-access-business-row"));
  assert.match(view,/onClick=\{\(\) => choosePortal\(portal\)\}/);
 });
@@ -34,7 +34,7 @@ test("Bro Bites is secondary to customer and business login, with source credits
  assert.match(discovery,/<h2 className="bb-discovery-label">Did you know\?/);
  assert.match(discovery,/variant === "login"/);
  assert.match(discovery,/Sources & credits/);
- for(const action of ["choosePortal", "Order Food", "Partner Login", "Vendor Login"]) assert.ok(view.includes(action));
+ for(const action of ["choosePortal", "Customer Login", "Partner Login", "Vendor Login"]) assert.ok(view.includes(action));
 });
 
 test("chooser keeps live hero copy and real role actions",()=>{
