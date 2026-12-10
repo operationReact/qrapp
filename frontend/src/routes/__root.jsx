@@ -38,7 +38,7 @@ function AuthenticatedRoot() {
   const isPartnerRoute = location.pathname === "/partner" || location.pathname.startsWith("/partner/");
   const isVendorRoute = location.pathname === "/vendor" || location.pathname.startsWith("/vendor/") || location.pathname === "/operator" || location.pathname.startsWith("/operator/");
   const isOrdersRoute = location.pathname === "/orders";
-  const isAuthRoute = ["/login", "/register", "/forget-password"].includes(location.pathname);
+  const isAuthRoute = ["/login", "/register", "/forget-password", "/operator-onboarding"].includes(location.pathname);
 
   useEffect(() => {
     if (targetPath) navigate({ to: targetPath, replace: true });
@@ -64,7 +64,7 @@ function AuthenticatedRoot() {
       </SafeAreaWrapper>
       <Toast />
       <Toaster position={location.pathname === "/" && activeLocationId ? "top-center" : "bottom-right"} />
-      {!isPartnerRoute && !isVendorRoute && location.pathname !== "/" && <StickyCartBar />}
+      {!isPartnerRoute && !isVendorRoute && location.pathname !== "/operator-onboarding" && location.pathname !== "/" && <StickyCartBar />}
     </PreferencesProvider>
   );
 }
