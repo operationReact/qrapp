@@ -48,3 +48,9 @@
 @media(prefers-reduced-motion:reduce) {
   .bb-customer-nav,.bb-customer-nav[data-scroll-hidden="true"] {transition:none}
 }
+
+/* Smaller dock without reducing the 44px navigation tap targets. */
+.bb-customer-nav[data-testid="storefront-bottom-nav"]{min-height:52px;padding:3px 6px;border-radius:20px;box-shadow:0 3px 13px #211b2014}
+.bb-customer-nav[data-testid="storefront-bottom-nav"] > :is(a,button){grid-template-rows:22px auto;gap:1px;padding-block:2px 4px;min-height:44px}
+.bb-customer-nav[data-testid="storefront-bottom-nav"] > a > svg,.bb-customer-nav[data-testid="storefront-bottom-nav"] .bb-customer-cart-icon > svg{width:22px;height:22px}
+.bb-customer-nav[data-testid="storefront-bottom-nav"] .bb-customer-cart-total{font-size:10px;font-weight:650}
