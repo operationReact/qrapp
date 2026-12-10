@@ -37,7 +37,13 @@ test("social account UI avoids login loops, and homepage has no confirmation ban
  const read=p=>readFileSync(new URL(p,import.meta.url),"utf8");
  assert.match(read("../context/AuthContext.jsx"),/useSyncExternalStore\(subscribePendingGoogleLink/);
  const mobile=read("../components/shared/MobileMenu.jsx");
- assert.match(mobile,/to=\{user\?\.token \|\| socialIdentity \? "\/profile" : "\/login"\}/);
+ assert.match(mobile,/const signedIn = Boolean\(user\?\.token \|\| socialIdentity\)/);
+ assert.match(mobile,/to=\{signedIn \? "\/profile" : "\/login"\}/);
+ assert.match(mobile,/const accountLabel = signedIn \? "Account" : "Login"/);
+ assert.match(mobile,/aria-label=\{accountLabel\}/);
+ const home=read("../routes/index.jsx");
+ assert.match(home,/function HomeEntry\(\) \{[\s\S]*?return <MenuPage \/>;/);
+ assert.doesNotMatch(home,/function HomeEntry\(\) \{[^}]*Navigate/);
  assert.doesNotMatch(mobile,/UserAccountDrawerContent|DrawerTrigger/);
  assert.match(read("../routes/profile.jsx"),/<SocialAccount\/>/);
  assert.match(read("../components/shared/Navbar.jsx"),/!user && !socialIdentity/);
