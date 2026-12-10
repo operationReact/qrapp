@@ -369,6 +369,11 @@ try {
          console.log("Verified pre-order coming-soon screen without scheduling, ordering or payment controls");
        }
        if(n===2){
+         const filters=dialog.getByRole("group",{name:"Filter combo deals"});
+         const all=filters.getByRole("button",{name:"All combos",exact:true});
+         await all.waitFor();
+         assert.equal(await all.getAttribute("aria-pressed"),"true");
+         assert.deepEqual(await all.evaluate(el=>[getComputedStyle(el).color,getComputedStyle(el).backgroundColor]),["rgb(255, 255, 255)","rgb(20, 86, 62)"],"Selected filter must have visible high-contrast text");
          assert.match(await dialog.innerText(),/From ₹99/);
          const card=dialog.getByTestId("curated-combo-card").filter({hasText:"Paneer lunch deal"});
          await card.waitFor();
@@ -391,6 +396,20 @@ try {
        if(n===1){await page.screenshot({path:out+"/412-exclusive-preorders.png",animations:"disabled"});await dialog.getByRole("link",{name:"Got it",exact:true}).click();await page.waitForURL(origin+"/");await home.waitFor();}else await page.keyboard.press("Escape");
        await dialog.waitFor({state:"hidden"});
      }
+     // Reload the same food court with an empty API catalogue.
+     await page.route("https://api.broandbro.in/api/combos**",route=>route.fulfill({json:[],headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*"}}));
+     await page.reload();
+     await home.waitFor();
+     await selectCampaign(2);
+     await hero.getByRole("button",{name:"Explore combos",exact:true}).click();
+     const empty=page.getByTestId("combo-location-empty");
+     await empty.waitFor();
+     assert.equal(await page.getByRole("group",{name:"Filter combo deals"}).count(),0,"Empty catalogue must not display useless filters");
+     await empty.getByRole("heading",{name:"No combos at this food court yet"}).waitFor();
+     await page.screenshot({path:out+"/412-combo-empty.png",animations:"disabled"});
+     await empty.getByRole("button",{name:"Explore menu",exact:true}).click();
+     await empty.waitFor({state:"hidden"});
+     await home.waitFor();
      await selectCampaign(1);
    }
    const geometry=await Promise.all([hero.boundingBox(),cta.boundingBox(),search.boundingBox()]);
