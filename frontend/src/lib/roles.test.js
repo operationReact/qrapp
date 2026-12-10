@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ROLE, canAccessAdmin, canSelectAllLocations, isKitchenStaffOnly, hasRole, userRoles, restoredWorkspaceRedirect } from "./roles.js";
+import { ROLE, canAccessAdmin, canSelectAllLocations, isKitchenStaffOnly, hasRole, userRoles } from "./roles.js";
 
 const asUser = (roles, flags = {}) => ({ info: { roles }, ...flags });
 
