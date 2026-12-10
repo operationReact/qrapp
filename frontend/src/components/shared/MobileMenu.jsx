@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { useLocation, Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -15,13 +16,71 @@ export default function MobileMenu({ storefront = false } = {}) {
   const homeActive = location.pathname === "/" || location.pathname === "/essentials" || location.pathname.startsWith("/categories/");
   const cartActive = location.pathname === "/cart";
   const accountActive = ["/profile","/orders","/party-orders","/new-party-order"].includes(location.pathname);
+  const navRef = useRef(null);
+  const [scrollHidden, setScrollHidden] = useState(false);
+  const autoHide = isMobile && storefront && location.pathname === "/";
+
+  // Reveal on route changes and cart updates, even when the user is mid-scroll.
+  useEffect(() => {
+    setScrollHidden(false);
+  }, [location.pathname, totalItems, autoHide]);
+
+  useEffect(() => {
+    if (!autoHide) return;
+    let previous = Math.max(0, window.scrollY);
+    let distance = 0;
+    let frame = 0;
+    const reveal = () => {
+      distance = 0;
+      setScrollHidden(false);
+    };
+    const update = () => {
+      frame = 0;
+      const root = document.scrollingElement || document.documentElement;
+      const current = Math.max(0, window.scrollY);
+      const delta = current - previous;
+      previous = current;
+      const nearEnd = current + window.innerHeight >= root.scrollHeight - 8;
+      if (current <= 24 || nearEnd || navRef.current?.querySelector(":focus-visible")) {
+        reveal();
+        return;
+      }
+      if (Math.abs(delta) < 1) return;
+      if (Math.sign(distance) !== Math.sign(delta)) distance = 0;
+      distance += delta;
+      if (distance >= 28) {
+        setScrollHidden(true);
+        distance = 0;
+      } else if (distance <= -18) {
+        reveal();
+      }
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(update);
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Tab") reveal();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("resize", reveal);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("resize", reveal);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [autoHide]);
+
+  const hidden = autoHide && scrollHidden;
   if (!isMobile) return null;
   const itemClass = "relative grid min-h-11 min-w-0 flex-1 place-items-center rounded-xl py-1 touch-manipulation focus-visible:outline-2 focus-visible:outline-primary";
-  const activeClass = "bg-primary/10 text-primary";
+  const activeClass = "text-primary";
   const inactiveClass = "text-muted-foreground";
   return (
     <nav data-testid={storefront ? "storefront-bottom-nav" : "customer-bottom-nav"}
-      aria-label="Customer navigation" aria-hidden={false}
+      ref={navRef} aria-label="Customer navigation" aria-hidden={hidden}
+      inert={hidden} data-scroll-hidden={hidden ? "true" : "false"}
       className="bb-customer-nav fixed inset-x-0 bottom-0 z-40 mx-auto flex min-h-[60px] w-full max-w-md items-center gap-1 border-t border-border bg-card px-3 pb-[calc(0.3rem+var(--app-safe-bottom))] pt-1 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
       <Link to="/" hash="" aria-label="Home" aria-current={homeActive?"page":undefined} className={cn(itemClass,homeActive?activeClass:inactiveClass)}>
         <HouseIcon weight={homeActive?"fill":"regular"} className="size-6"/>
