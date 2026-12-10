@@ -6,10 +6,11 @@ const route=readFileSync(new URL("../routes/(auth)/login.jsx",import.meta.url),"
 const css=readFileSync(new URL("../styles/auth-login.css",import.meta.url),"utf8");
 const view=route.slice(route.indexOf("if (!selectedPortal) {"),route.indexOf('className="auth-login-page bb-role-login"'));
 const premiumCss=css.slice(css.indexOf("/* Premium account chooser:"));
-test("access picker retains all three portal actions and customer priority",()=>{
+test("access picker retains all four portal actions and customer priority",()=>{
  assert.match(view,/choosePortal\("customer"\)/);
  assert.match(view,/portal: "partner", title: "Partner Login"/);
  assert.match(view,/portal: "vendor", title: "Supplier Login"/);
+ assert.match(view,/portal: "operator", title: "Operator Login"/);
  assert.match(view,/<strong>Customer Login<\/strong>/);
  assert.ok(view.indexOf("bb-access-customer")<view.indexOf("bb-access-business-row"));
  assert.match(view,/onClick=\{\(\) => choosePortal\(portal\)\}/);
