@@ -13,3 +13,41 @@
 .bb-preorder-footer{position:sticky;bottom:0;background:#fff;box-shadow:0 -5px 20px #183a5210;padding-bottom:calc(12px + env(safe-area-inset-bottom));z-index:5}
 .bb-preorder-footer button{min-height:40px}
 @media(min-width:768px){.bb-preorder-page{min-height:80vh}.bb-preorder-entry{grid-column:1/-1}}
+
+/* Temporary launch screen: match the approved teal, gold and ivory design. */
+.bb-preorder-coming{max-width:680px;min-height:100dvh;background:#fbf7f0;color:#07394a}
+.bb-preorder-launch-heading{isolation:isolate;overflow:hidden;padding:22px 19px 24px;gap:10px;background:linear-gradient(128deg,#063747 0%,#075c70 100%);border-radius:0 0 26px 26px}
+.bb-preorder-launch-heading:before{content:"";position:absolute;z-index:-1;inset:-70% -35% -40% 55%;border:38px solid #23a0b026;border-radius:50%;transform:rotate(34deg);pointer-events:none}
+.bb-preorder-launch-heading .bb-preorder-back{margin-bottom:5px;font-size:13px;min-height:25px;display:flex;align-items:center}
+.bb-preorder-launch-heading .bb-preorder-kicker{font-size:10px;letter-spacing:.15em;color:#ffe0a2}
+.bb-preorder-launch-title{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.bb-preorder-calendar{display:grid;place-items:center;width:25px;height:25px;border-radius:6px;background:#f35c70;color:#fff;flex:none}
+.bb-preorder-launch-title h1{font-size:clamp(19px,5.35vw,28px);font-weight:800;line-height:1.15;letter-spacing:-.035em;margin:0;color:white}
+.bb-preorder-launch-status{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-size:clamp(10px,2.9vw,13px);line-height:1.2;font-weight:750;background:linear-gradient(120deg,#ffe7aa,#ffd37e);color:#07394a;border-radius:999px;padding:5px 9px}
+.bb-preorder-launch-heading p{margin:0;font-size:14px;line-height:1.45;max-width:none;color:#fff}
+.bb-preorder-launch-body{display:flex;flex-direction:column;flex:1;padding:18px 17px 24px}
+.bb-preorder-launch-label{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px}
+.bb-preorder-launch-label strong{font-weight:750}
+.bb-preorder-launch-label span{font-size:11px;color:#bf1644;font-weight:650;background:#fce4e7;padding:3px 8px;border-radius:99px;border:1px solid #f5cbd0}
+.bb-preorder-launch-feature{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-width:0;padding:20px 0 12px;gap:10px}
+.bb-preorder-launch-art{position:relative;width:min(94%,360px);aspect-ratio:1.35;isolation:isolate}
+.bb-preorder-launch-halo{position:absolute;inset:9% 3% 0;border-radius:50% 50% 12% 12%;background:linear-gradient(180deg,#fbe3cb,#fbf7f000 95%);z-index:-1}
+.bb-preorder-launch-meal{position:absolute;bottom:0;left:11%;width:78%;height:58%;object-fit:contain;filter:drop-shadow(0 8px 5px #ac682b26)}
+.bb-preorder-launch-lid{position:absolute;top:2%;left:16%;width:68%;height:62%;transform:rotate(10deg);transform-origin:50% 90%;filter:drop-shadow(0 7px 5px #a66d2520)}
+.bb-preorder-launch-lid img{display:block;width:100%;height:100%;object-fit:contain}
+.bb-preorder-launch-lid span{position:absolute;top:53%;left:0;right:0;color:#6b400c;text-align:center;font-weight:750;font-size:clamp(10px,3vw,15px);letter-spacing:.045em}
+.bb-preorder-launch-rays{position:absolute;top:8%;left:12%;width:14%;height:24%;transform:rotate(-25deg)}
+.bb-preorder-launch-rays i{position:absolute;width:4px;height:14px;background:#efad43;border-radius:4px}
+.bb-preorder-launch-rays i:nth-child(1){top:2%;left:70%}
+.bb-preorder-launch-rays i:nth-child(2){top:28%;left:22%;transform:rotate(-35deg)}
+.bb-preorder-launch-rays i:nth-child(3){top:66%;left:4%;transform:rotate(-60deg)}
+.bb-preorder-launch-feature h2{font-size:clamp(22px,6vw,30px);font-weight:800;line-height:1.16;letter-spacing:-.035em;margin:5px 0 0}
+.bb-preorder-launch-feature p{font-size:14px;line-height:1.45;color:#4e5963;margin:0;max-width:32ch}
+.bb-preorder-launch-divider{display:flex;gap:12px;align-items:center;color:#d39a42;margin-top:8px}
+.bb-preorder-launch-divider i{display:block;width:38px;height:1px;background:currentColor}
+.bb-preorder-launch-footer{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px calc(16px + env(safe-area-inset-bottom));background:#fff;position:sticky;bottom:0;z-index:5;border-top:1px solid #f1ebe2}
+.bb-preorder-launch-footer a{min-height:46px;display:flex;align-items:center;justify-content:center;border-radius:11px;text-align:center;font-size:15px;font-weight:750;text-decoration:none}
+.bb-preorder-explore{background:#f4eee3;color:#07394a;border:1px solid #e7ded0}
+.bb-preorder-got-it{background:#e74960;color:#fff;border:1px solid #e74960;box-shadow:0 3px 6px #d9506020}
+.bb-preorder-launch-footer a:focus-visible,.bb-preorder-launch-heading a:focus-visible{outline:2px solid #cd9b47;outline-offset:3px}
+@media(min-width:768px){.bb-preorder-coming{min-height:100dvh}.bb-preorder-launch-feature{padding-block:28px}}
