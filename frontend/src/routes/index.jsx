@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Navigate, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { menuOptions, categoriesOptions } from "@/query/options/menu";
@@ -52,18 +52,10 @@ export const Route = createFileRoute("/")({
 // Keep the former public landing intact for an easy future restoration.
 const SHOW_LOCATION_LANDING_ON_ENTRY = false;
 
-// A stored food court is a preference, not a signed-in session.
-const GUEST_ENTRY_KEY = "bb-explicit-guest-menu";
-function hasGuestMenuSession() {
-  try { return sessionStorage.getItem(GUEST_ENTRY_KEY) === "1"; } catch { return false; }
-}
+// Public entry is the menu; authentication is required only for protected actions.
 function HomeEntry() {
-  const { user, socialIdentity, authInitialized } = useAuth();
-  const { search } = useLocation();
+  const { authInitialized } = useAuth();
   if (!authInitialized) return <main role="status">Loading…</main>;
-  if (!user?.token && !socialIdentity && search?.view !== "locations" && !hasGuestMenuSession()) {
-    return <Navigate to="/login" replace />;
-  }
   return <MenuPage />;
 }
 
@@ -79,7 +71,6 @@ function MenuPage() {
     return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",refresh);};
   },[]);
   const { hash, search } = useLocation();
-  const { user, socialIdentity } = useAuth();
   const legacyLocationLanding = SHOW_LOCATION_LANDING_ON_ENTRY || search?.view === "locations";
   const router = useRouter();
   const navigate = useNavigate();
@@ -99,9 +90,6 @@ function MenuPage() {
   }, [availableLocations, activeLocationId]);
 
   const handleLocationSelect = (location) => {
-    if (!user?.token && !socialIdentity && legacyLocationLanding) {
-      try { sessionStorage.setItem(GUEST_ENTRY_KEY, "1"); } catch { /* storage unavailable */ }
-    }
     setActiveLocation(location);
     navigate({ to: "/", search: {}, state: { menuLocationId: location.id } });
   };
@@ -213,9 +201,7 @@ function MenuPage() {
     if (locationsLoading && savedLocation) {
       return <main className="grid min-h-[60vh] place-items-center" role="status">Loading your food court…</main>;
     }
-    if (!user?.token && !socialIdentity) return <Navigate to="/login" replace />;
-    // Signed-in and provisional social customers still select a valid
-    // location when necessary, without seeing the retired marketing page.
+    // All visitors select a food court when no valid preference exists.
     return <main className="min-h-dvh bg-background"><SocialLocationDialog required onSelect={handleLocationSelect}/></main>;
   }
 
