@@ -30,13 +30,13 @@ import LocationMapPicker from "./LocationMapPicker";
 const primaryNavigation = [
   { to: "/admin/control-center", label: "Overview", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/control-center/users", label: "Users", roles: [ROLE.SUPER_ADMIN] },
-  { to: "/admin/control-center/locations", label: "Locations", roles: [ROLE.SUPER_ADMIN] },
+  { to: "/admin/control-center/locations", label: "Food Courts", roles: [ROLE.SUPER_ADMIN] },
 ];
 
 const moreNavigation = [
   { to: "/admin/control-center/customer-companies", label: "Customer Companies", roles: [ROLE.SUPER_ADMIN] },
-  { to: "/admin/partners", label: "Partners", roles: [ROLE.SUPER_ADMIN] },
-  { to: "/admin/vendors", label: "Vendors", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+  { to: "/admin/partners", label: "Corporate Partners", roles: [ROLE.SUPER_ADMIN] },
+  { to: "/admin/vendors", label: "Suppliers", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
   { to: "/admin/control-center/access", label: "Access Management", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/control-center/payments", label: "Payment Management", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/control-center/wallet", label: "Wallet Management", roles: [ROLE.SUPER_ADMIN] },
@@ -218,15 +218,15 @@ export function ControlCenterOverview() {
       key: "organization", label: "Organization",
       cards: [
         { to: "/admin/control-center/users", title: "Users", count: usersError ? undefined : users.length, theme: "users" },
-        { to: "/admin/control-center/locations", title: "Locations", count: locationsError ? undefined : locations.length, theme: "locations" },
+        { to: "/admin/control-center/locations", title: "Food Courts", count: locationsError ? undefined : locations.length, theme: "locations" },
         { to: "/admin/control-center/customer-companies", title: "Customer Companies", count: companiesError ? undefined : companies.length, theme: "customerCompanies" },
-        { to: "/admin/partners", title: "Partners", count: !partnersError && Array.isArray(overviewPartners) ? overviewPartners.length : undefined, theme: "partners" },
+        { to: "/admin/partners", title: "Corporate Partners", count: !partnersError && Array.isArray(overviewPartners) ? overviewPartners.length : undefined, theme: "partners" },
       ],
     },
     {
       key: "finance", label: "Finance & Procurement",
       cards: [
-        { to: "/admin/vendors", title: "Vendors", count: vendorsError ? undefined : vendors.length, theme: "vendors" },
+        { to: "/admin/vendors", title: "Suppliers", count: vendorsError ? undefined : vendors.length, theme: "vendors" },
         { to: "/admin/control-center/payments", title: "Payments", count: paymentError || !paymentConfig ? undefined : enabledPayments, theme: "payments", description: "Enabled methods" },
         { to: "/admin/control-center/wallet", title: "Wallets", theme: "wallet" },
         { to: "/admin/control-center/invoice-management", title: "Invoices", theme: "invoices" },
