@@ -36,7 +36,7 @@ async function checkVapour(page, selector) {
 }
 const browser = await chromium.launch({ headless: true });
 try {
-  for (const [width,height] of [[320,568],[360,800],[390,844],[412,915],[768,1024],[1440,900]]) {
+  for (const [width,height] of [[320,568],[360,800],[390,844],[412,915],[768,1024],[1024,768],[1440,900]]) {
     const context = await browser.newContext({ viewport:{width,height}, deviceScaleFactor:1, colorScheme:"light", serviceWorkers:"block", reducedMotion:"reduce" });
     try {
       await context.route(/https:\/\/(?:thumb|upload)\.wikimedia\.org\//, route=>route.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#e4e4e7"/></svg>'}));
@@ -181,7 +181,17 @@ try {
       const primary=await page.locator(".bb-access-customer").boundingBox();
       const scene=await preview.boundingBox();
       assert(primary.y+primary.height<=height,"Customer login should be above the fold");
-      if(width<900)assert(primary.y+primary.height<=scene.y,"Customer access precedes optional discovery");
+      if(width>=1024){
+        const desktop=await page.evaluate(()=>{
+          const rect=s=>document.querySelector(s).getBoundingClientRect();
+          const stage=rect(".bb-entry-stage"), customer=rect(".bb-access-customer"), business=rect(".bb-access-business"), story=rect(".bb-bites--login"), actions=rect(".bb-access-actions");
+          return {sideBySide:stage.right<=customer.left+1&&customer.top>=stage.top-1&&business.bottom<=stage.bottom+1,
+            sameColumn:Math.abs(customer.left-business.left)<2&&Math.abs(customer.right-business.right)<2,
+            secondary:story.top>=Math.max(stage.bottom,business.bottom)-1&&Math.abs(story.left-actions.left)<2&&Math.abs(story.right-actions.right)<2,
+            fold:business.bottom<=innerHeight&&story.top<innerHeight, compact:actions.height<=430};
+        });
+        assert(Object.values(desktop).every(Boolean),"Desktop chooser prioritizes login alongside artwork and keeps discovery below: "+JSON.stringify(desktop));
+      }else if(width<900)assert(primary.y+primary.height<=scene.y,"Customer access precedes optional discovery");
       else assert(primary.x+primary.width<=scene.x,"Business access sits left of discovery");
       const originalPrimaryY=await page.locator(".bb-access-customer").evaluate(el=>el.getBoundingClientRect().top+scrollY);
       for(let i=0;i<13;i++) {
