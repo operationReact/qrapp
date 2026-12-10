@@ -19,7 +19,7 @@ class OperatorSettlementDatabaseTest extends OperatingModelDatabaseTest {
     @BeforeEach void settlementSchema() throws Exception {
         db.execute("ALTER TABLE orders ADD COLUMN payment_method TEXT, ADD COLUMN razorpay_payment_id TEXT, ADD COLUMN razorpay_order_id TEXT");
         db.execute("ALTER TABLE order_refunds ADD COLUMN amount NUMERIC(19,2), ADD COLUMN status TEXT");
-        try(var in=new ClassPathResource("db/migration/V177__operator_settlement_finalization.sql").getInputStream()){
+        try(var in=new ClassPathResource("db/migration/V179__operator_settlement_finalization.sql").getInputStream()){
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
         finance=new OperatorSettlementController(db,mock(OperatorGatewayReconciliationService.class));
