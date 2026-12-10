@@ -18,7 +18,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { WhatsappLogoIcon } from "@phosphor-icons/react";
-import { ArrowRight, ArrowLeft, Building2, Truck, UtensilsCrossed, ArrowUpRight } from "lucide-react";
+import { ArrowRight, ArrowLeft, Building2, Truck, Store, UtensilsCrossed, ArrowUpRight } from "lucide-react";
 import { PasswordInput } from "@/components/ui/password-input";
 import {
   InputGroup,
@@ -182,8 +182,9 @@ export const Route = createFileRoute("/(auth)/login")({
 
     if (!selectedPortal) {
       const businessOptions = [
-        { portal: "partner", title: "Partner Login", description: "Corporate locations & reports", Icon: Building2 },
+        { portal: "partner", title: "Partner Login", description: "Sales & reports", Icon: Building2 },
         { portal: "vendor", title: "Supplier Login", description: "Invoices & payments", Icon: Truck },
+        { portal: "operator", title: "Operator Login", description: "Food court operations", Icon: Store },
       ];
       return (
         <main className="bb-access-page bb-access-premium bb-access-discovery bb-entry-natural bb-entry-editorial bb-entry-signature">
@@ -250,13 +251,13 @@ export const Route = createFileRoute("/(auth)/login")({
             </header>
             <div className="auth-login-heading">
               {selectedPortal === "customer" ? <SigninFoodScene paused={foodMotionPaused} /> : <span className="bb-role-symbol" aria-hidden="true">
-                {selectedPortal === "partner" ? <Building2 size={28} strokeWidth={1.8} /> : selectedPortal === "vendor" ? <Truck size={28} strokeWidth={1.8} /> : <UtensilsCrossed size={28} strokeWidth={1.8} />}
+                {selectedPortal === "partner" ? <Building2 size={28} strokeWidth={1.8} /> : selectedPortal === "vendor" ? <Truck size={28} strokeWidth={1.8} /> : selectedPortal === "operator" ? <Store size={28} strokeWidth={1.8} /> : <UtensilsCrossed size={28} strokeWidth={1.8} />}
               </span>}
               <p className="auth-login-kicker">
-                {selectedPortal === "partner" ? "CORPORATE PARTNER" : selectedPortal === "vendor" ? "SUPPLIER" : "Customer Login"}
+                {selectedPortal === "partner" ? "CORPORATE PARTNER" : selectedPortal === "vendor" ? "SUPPLIER" : selectedPortal === "operator" ? "FOOD COURT OPERATOR" : "Customer Login"}
               </p>
-              <h1 ref={loginHeading} tabIndex={-1}>{selectedPortal === "partner" ? "Partner login" : selectedPortal === "vendor" ? "Supplier login" : "Welcome back"}</h1>
-              <p>{selectedPortal === "partner" ? "Manage your workplace." : selectedPortal === "vendor" ? "Manage invoices and payments." : "Your favourite meals await."}</p>
+              <h1 ref={loginHeading} tabIndex={-1}>{selectedPortal === "partner" ? "Partner login" : selectedPortal === "vendor" ? "Supplier login" : selectedPortal === "operator" ? "Operator login" : "Welcome back"}</h1>
+              <p>{selectedPortal === "partner" ? "Manage your workplace." : selectedPortal === "vendor" ? "Manage invoices and payments." : selectedPortal === "operator" ? "Manage your assigned food courts." : "Your favourite meals await."}</p>
               <span className="bb-role-accent" aria-hidden="true" />
             </div>
             {(loginError || noToken) && (
