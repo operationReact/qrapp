@@ -9,6 +9,8 @@ on:
       - "frontend/package.json"
       - "frontend/src/services/index.js"
       - "backend/src/main/resources/application-local.yml"
+      - "backend/src/main/resources/db/migration/**"
+      - "scripts/check-flyway-versions.py"
       - "backend/src/main/java/com/broandbro/qrapp/config/LocalDevelopmentGuard.java"
       - "backend/src/test/java/com/broandbro/qrapp/config/LocalDevelopmentGuardTest.java"
       - ".run/**"
