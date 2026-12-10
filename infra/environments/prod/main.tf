@@ -271,7 +271,7 @@ resource "aws_iam_role_policy" "operator_ses_send" {
       Action   = "ses:SendEmail"
       Resource = "arn:aws:ses:${var.aws_region}:${var.expected_account_id}:identity/broandbro.in"
       Condition = {
-        StringEquals = { "ses:FromAddress" = "onboarding@broandbro.in" }
+        StringEquals = { "ses:FromAddress" = "admin@broandbro.in" }
       }
     }]
   })
