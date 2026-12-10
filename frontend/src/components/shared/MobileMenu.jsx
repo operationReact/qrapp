@@ -19,11 +19,17 @@ export default function MobileMenu({ storefront = false } = {}) {
   const accountLabel = signedIn ? "Account" : "Login";
   const accountActive = signedIn && ["/profile","/orders","/party-orders","/new-party-order"].includes(location.pathname);
   const navRef = useRef(null);
+  const previousCartCount = useRef(totalItems);
+  const cartRevealUntil = useRef(0);
   const [scrollHidden, setScrollHidden] = useState(false);
   const autoHide = isMobile && storefront && location.pathname === "/";
 
   // Reveal on route changes and cart updates, even when the user is mid-scroll.
   useEffect(() => {
+    if (previousCartCount.current !== totalItems) {
+      previousCartCount.current = totalItems;
+      cartRevealUntil.current = performance.now() + 900;
+    }
     setScrollHidden(false);
   }, [location.pathname, totalItems, autoHide]);
 
@@ -43,7 +49,7 @@ export default function MobileMenu({ storefront = false } = {}) {
       const delta = current - previous;
       previous = current;
       const nearEnd = current + window.innerHeight >= root.scrollHeight - 8;
-      if (current <= 24 || nearEnd || navRef.current?.querySelector(":focus-visible")) {
+      if (current <= 24 || nearEnd || performance.now() < cartRevealUntil.current || navRef.current?.querySelector(":focus-visible")) {
         reveal();
         return;
       }
