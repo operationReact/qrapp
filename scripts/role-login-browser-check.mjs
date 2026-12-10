@@ -50,7 +50,7 @@ try {
         await route.fulfill({json:data,headers});
       });
       const page = await context.newPage();
-      await page.goto((process.env.TEST_ORIGIN || "http://127.0.0.1:4173") + "/");
+      await page.goto((process.env.TEST_ORIGIN || "http://127.0.0.1:4173") + "/login");
       await page.waitForURL((process.env.TEST_ORIGIN || "http://127.0.0.1:4173") + "/login");
       await page.locator(".bb-access-premium").waitFor();
       await page.locator(".bb-bites-preview img").evaluate(img => img.decode());
@@ -199,7 +199,7 @@ try {
       }
       for (const [role,title,icon] of [["Customer","Welcome back","utensils-crossed"],["Partner","Partner login","building-2"],["Vendor","Vendor login","truck"]]) {
         await page.goto((process.env.TEST_ORIGIN || "http://127.0.0.1:4173") + "/login");
-        await page.getByRole("button",{name:role==="Customer"?/^Order Food/:new RegExp("^" + role + " Login")}).click();
+        await page.getByRole("button",{name:role==="Customer"?/^Customer Login/:new RegExp("^" + role + " Login")}).click();
         await page.getByRole("heading",{name:title,exact:true}).waitFor();
         if (role === "Customer") {
           const scene=page.locator(".bb-signin-food-scene");
@@ -286,7 +286,7 @@ try {
         await page.evaluate(() => document.fonts.ready);
         await page.screenshot({path:out+"/"+width+"x"+height+"-"+role.toLowerCase()+".png",fullPage:true,animations:"disabled",caret:"hide"});
         await page.getByRole("button",{name:"Change account type",exact:true}).click();
-        await page.getByRole("button",{name:/^Order Food/}).waitFor();
+        await page.getByRole("button",{name:/^Customer Login/}).waitFor();
       }
       console.log("Verified customer, partner and vendor at "+width+"x"+height);
     } finally {await context.close();}
