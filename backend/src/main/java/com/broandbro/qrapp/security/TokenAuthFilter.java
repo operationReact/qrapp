@@ -42,6 +42,15 @@ public class TokenAuthFilter extends OncePerRequestFilter {
                 boolean missingWorkplace = u.getDefaultLocation() == null || !Boolean.TRUE.equals(u.getDefaultLocation().getActive())
                         || u.getCustomerCompany() == null || !Boolean.TRUE.equals(u.getCustomerCompany().getActive());
                 String path = request.getServletPath();
+                boolean operator = u.getRole() == UserRole.OPERATOR_ADMIN || u.getRole() == UserRole.OPERATOR_STAFF;
+                // Operators have a separate tenancy model and must never fall through to generic customer/admin endpoints.
+                boolean operatorAuthRoute = path.equals("/auth/me") && ("GET".equals(request.getMethod()) || "PUT".equals(request.getMethod()));
+                if (operator && !operatorAuthRoute && !path.equals("/auth/login") && !path.startsWith("/api/operator/")) {
+                    response.sendError(403, "operator_portal_only"); return;
+                }
+                if (operator && Boolean.TRUE.equals(u.getMustChangePassword()) && path.startsWith("/api/operator/")) {
+                    response.sendError(403, "password_change_required"); return;
+                }
                 boolean setupRoute = (path.equals("/auth/me") && ("GET".equals(request.getMethod()) || "PUT".equals(request.getMethod())))
                         || ("GET".equals(request.getMethod()) && (path.equals("/api/locations/public") || path.equals("/api/locations/public/search")
                         || path.matches("/api/locations/[0-9]+/customer-companies")));
@@ -60,7 +69,7 @@ public class TokenAuthFilter extends OncePerRequestFilter {
                 }
                 UserRole role = u.getRole();
                 String locationHeader = request.getHeader("X-Location-Id");
-                if (!Boolean.TRUE.equals(u.getIsSuperUser())
+                if (!operator && !Boolean.TRUE.equals(u.getIsSuperUser())
                         && u.getRole() != UserRole.PARTNER_ADMIN
                         && u.getRole() != UserRole.PARTNER_USER
                         && locationHeader != null && locationHeader.matches("\\d+")) {
