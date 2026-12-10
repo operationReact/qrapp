@@ -65,7 +65,7 @@ try {
     await page.getByRole("button",{name:"Explore menu"}).click();
     await page.waitForURL(origin+"/");
     // Upcoming pre-order is informational; social verification remains deferred to real checkout.
-    await page.getByTestId("preorder-entry").click();
+    await page.getByRole("button",{name:"Explore pre-orders",exact:true}).click();
     await page.getByRole("heading",{name:"Place Pre-Order",exact:true}).waitFor();
     await page.getByRole("heading",{name:"Pre-orders are coming soon",exact:true}).waitFor();
     assert.equal(await page.getByTestId("preorder-checkout").count(),0);
