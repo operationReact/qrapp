@@ -17,3 +17,34 @@
 .bb-customer-nav .bb-customer-cart[aria-current="page"] {color:var(--primary)}
 .bb-customer-nav {bottom:calc(4px + var(--app-safe-bottom,0px));min-height:58px;border-radius:20px;box-shadow:0 3px 16px #211b2018}
 .bb-customer-nav > :is(a,button) {min-height:46px}
+
+/* Compact floating dock: preserve 44px targets without the oversized active pill. */
+.bb-customer-nav {
+  bottom:calc(10px + var(--app-safe-bottom,0px));
+  left:16px;right:16px;width:calc(100% - 32px);max-width:344px;
+  min-height:56px;padding:4px 6px;gap:3px;border-radius:22px;
+  background:color-mix(in srgb,var(--card) 96%,transparent);
+  box-shadow:0 5px 22px #211b201a,0 1px 3px #211b2010;
+  transition:transform 240ms cubic-bezier(.2,.75,.25,1),opacity 180ms ease,visibility 0s;
+}
+.bb-customer-nav > :is(a,button) {
+  min-height:44px;border-radius:14px;gap:1px;
+  grid-template-rows:24px auto;align-content:center;padding-block:2px 5px;
+}
+.bb-customer-nav > :is(a,button)[aria-current="page"] {
+  background:transparent;color:var(--primary);
+}
+.bb-customer-nav > :is(a,button)[aria-current="page"]::after {
+  content:"";position:absolute;bottom:1px;left:50%;width:14px;height:2px;
+  border-radius:2px;background:currentColor;transform:translateX(-50%);
+}
+.bb-customer-nav .bb-customer-cart-icon > svg {fill:currentColor}
+.bb-customer-nav .bb-customer-cart-label {font-variant-numeric:tabular-nums}
+.bb-customer-nav[data-scroll-hidden="true"] {
+  transform:translate3d(0,calc(100% + 20px + var(--app-safe-bottom,0px)),0);
+  opacity:0;visibility:hidden;pointer-events:none;
+  transition:transform 240ms cubic-bezier(.2,.75,.25,1),opacity 180ms ease,visibility 0s 240ms;
+}
+@media(prefers-reduced-motion:reduce) {
+  .bb-customer-nav,.bb-customer-nav[data-scroll-hidden="true"] {transition:none}
+}

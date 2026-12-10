@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useAuth } from "@/context/AuthContext";
 import { useLocation } from "@/context/LocationContext";
@@ -8,15 +9,15 @@ import { LocateFixed, Check, ShieldCheck, ArrowRight, Store, Search, X } from "l
 import "../../styles/social-location-dialog.css";
 
 export default function SocialLocationDialog({ onSelect, required = false }) {
-  const { socialIdentity } = useAuth();
+  const { user, socialIdentity } = useAuth();
   const { activeLocation } = useLocation();
   if (socialIdentity && (!socialIdentity.locationConfirmed || !activeLocation))
     return <FoodCourtChooser key={socialIdentity.ticket} provider={socialIdentity.provider} onSelect={onSelect} />;
-  if (required && !activeLocation) return <FoodCourtChooser key="required-location" onSelect={onSelect} />;
+  if (required && !activeLocation) return <FoodCourtChooser key="required-location" onSelect={onSelect} allowLogin={!user?.token && !socialIdentity} />;
   return null;
 }
 
-function FoodCourtChooser({ provider, onSelect }) {
+function FoodCourtChooser({ provider, onSelect, allowLogin = false }) {
   const { availableLocations, activeLocation, isLoading, error, refetch } = useLocation();
   const [selected, setSelected] = useState(activeLocation?.id ? String(activeLocation.id) : "");
   const [origin, setOrigin] = useState(null);
@@ -84,6 +85,7 @@ function FoodCourtChooser({ provider, onSelect }) {
       <div className="bb-social-location-footer">
         <button type="button" disabled={!canContinue} onClick={proceed} className="bb-social-location-continue"><span>{choice ? "Continue to menu" : "Select a food court"}</span><ArrowRight size={19} aria-hidden="true"/></button>
         {choice && <p className="bb-social-location-selection" aria-live="polite">Selected: {choice.name || choice.title}</p>}
+        {allowLogin && <Link to="/login" className="bb-social-location-signout">Login</Link>}
         {provider && <><div className="bb-social-location-note"><ShieldCheck size={17} aria-hidden="true"/><span>Verify your WhatsApp number at your first checkout.</span></div>
         <button type="button" onClick={clearPendingGoogleLink} className="bb-social-location-signout">Sign out</button></>}
       </div>

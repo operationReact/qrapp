@@ -28,10 +28,12 @@ try {
    const page=await context.newPage();
    const origin=process.env.TEST_ORIGIN||"http://127.0.0.1:4173";
    await page.goto(origin+"/");
-   await page.getByRole("button",{name:/^Order Food/}).waitFor();
-   await page.getByRole("button",{name:/^Partner Login/}).waitFor();
-   await page.getByRole("button",{name:/^Vendor Login/}).waitFor();
-   assert.equal(new URL(page.url()).pathname,"/login");
+   const chooser=page.getByRole("dialog");
+   await chooser.getByRole("heading",{name:"Choose your food court"}).waitFor();
+   assert.equal(new URL(page.url()).pathname,"/");
+   await chooser.getByRole("link",{name:"Login",exact:true}).click();
+   await page.waitForURL(origin+"/login");
+   for(const role of ["Customer","Partner","Vendor"]) await page.getByRole("button",{name:new RegExp("^"+role+" Login")}).waitFor();
    assert.equal(await page.locator(".loc-landing-editorial").count(),0,"Root must bypass the archived location landing");
    await page.goto(origin+"/?view=locations");
    const cards=page.locator(".loc-card");
