@@ -586,10 +586,15 @@ try {
    await page.waitForFunction(()=>window.scrollY===0);
    await page.screenshot({path:out+"/"+width+"-home.png",animations:"disabled"});
    if(width<1024){
-     await page.evaluate(()=>window.scrollTo({top:Math.min(600,document.documentElement.scrollHeight-innerHeight),left:0,behavior:"instant"}));
-     await page.getByTestId("storefront-bottom-nav").getByRole("button",{name:/Cart, 1 items/}).waitFor();
-     assert.equal(await page.getByTestId("storefront-bottom-nav").getAttribute("aria-hidden"),"false","Storefront cart stays reachable while scrolling");
-     await page.screenshot({path:out+"/"+width+"-scroll.png",animations:"disabled"});
+      // The dock is intentionally hidden during downward browsing, including with a cart.
+      // Allow the short post-add reveal to expire before exercising a new scroll.
+      await page.waitForTimeout(1000);
+      await page.evaluate(()=>window.scrollTo({top:140,left:0,behavior:"instant"}));
+      await page.waitForFunction(()=>document.querySelector('[data-testid="storefront-bottom-nav"]')?.dataset.scrollHidden==="true");
+      await page.screenshot({path:out+"/"+width+"-scroll.png",animations:"disabled"});
+      await page.evaluate(()=>window.scrollTo({top:70,left:0,behavior:"instant"}));
+      await page.waitForFunction(()=>document.querySelector('[data-testid="storefront-bottom-nav"]')?.dataset.scrollHidden==="false");
+      await cartButton.waitFor();
    }
    await cartButton.click();
    await page.getByRole("dialog").getByText("Your Cart",{exact:true}).waitFor();
