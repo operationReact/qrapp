@@ -98,3 +98,19 @@
  .bb-unified-home .bb-unified-canvas.bb-canvas-searching .bb-store-diet-compact {color:#302b30}
 }
 @media(prefers-reduced-motion:reduce){.bb-diet-track,.bb-diet-track > span {transition:none}}
+
+/* Compact mobile storefront; keep all location/menu imagery and 44px header targets. */
+@media(max-width:1023px){
+ .bb-unified-home .bb-unified-canvas .bb-store-header-grid{padding-block:3px 1px;row-gap:1px}
+ .bb-unified-home .bb-unified-canvas .bb-store-search{height:44px;border-radius:14px}
+ .bb-unified-home .bb-unified-canvas .bb-store-location button > span{gap:0}
+ .bb-unified-home .bb-unified-canvas .bb-store-location button > span > span:first-child{font-size:10px}
+ .bb-unified-home .bb-unified-canvas .bb-store-location button > span > span:last-child{font-size:14px}
+ .bb-unified-home .bb-unified-canvas .bb-hero-promotion-space{height:clamp(150px,39vw,174px)}
+ /* The party artwork is a different composition; preserve its safe area. */
+ .bb-unified-home .bb-unified-canvas:has([data-party-artwork="celebration"]) .bb-hero-promotion-space{height:clamp(174px,46vw,208px)}
+ .bb-unified-home .bb-unified-canvas:has([data-party-artwork="environment"]) .bb-hero-promotion-space{height:clamp(174px,46vw,200px)}
+ .bb-unified-home .bb-store-layout{gap:9px}
+}
+.bb-storefront .hero-campaign-navigation .bb-hero-focus-control:not(:focus-visible){position:absolute;width:1px;height:1px;min-width:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.bb-storefront .hero-campaign-navigation .bb-hero-focus-control:focus-visible{outline:2px solid white;outline-offset:2px}
