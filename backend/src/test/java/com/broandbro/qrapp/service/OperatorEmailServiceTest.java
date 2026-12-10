@@ -8,7 +8,7 @@ class OperatorEmailServiceTest {
     @Test void constructsSingleRecipientTransactionalMessage(){
         var mail=new OperatorEmailService.InvitationMail("fixture@example.invalid","Mindspace","Fixture","https://broandbro.in/operator-onboarding#mode=apply&token=fixture",false);
         var request=OperatorEmailService.request(mail);
-        assertEquals("Bro & Bro <onboarding@broandbro.in>",request.fromEmailAddress());
+        assertEquals("Bro & Bro <admin@broandbro.in>",request.fromEmailAddress());
         assertEquals(java.util.List.of("fixture@example.invalid"),request.destination().toAddresses());
         assertTrue(request.content().simple().body().text().data().contains(mail.link()));
         assertTrue(request.content().simple().subject().data().contains("invitation"));
