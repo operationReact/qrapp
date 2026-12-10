@@ -397,7 +397,7 @@ try {
        await dialog.waitFor({state:"hidden"});
      }
      // Reload the same food court with an empty API catalogue.
-     await page.route("https://api.broandbro.in/api/combos**",route=>route.fulfill({json:[],headers:{"access-control-allow-origin":"*","access-control-allow-headers":"*"}}));
+     await page.route("https://api.broandbro.in/api/combos**",route=>{const headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET, OPTIONS"};return route.request().method()==="OPTIONS"?route.fulfill({status:204,headers}):route.fulfill({json:[],headers});});
      await page.reload();
      await home.waitFor();
      await selectCampaign(2);
