@@ -107,7 +107,7 @@ try {
    await page.evaluate(()=>window.scrollTo({top:0,left:0,behavior:"instant"}));
    const header=home.getByTestId("storefront-header");
    await home.getByTestId("preorder-entry").waitFor();
-   assert.match(await home.getByTestId("preorder-entry").innerText(),/1 special dish/);
+   assert.match(await home.getByTestId("preorder-entry").innerText(),/Coming soon/);
    const search=header.getByRole("searchbox",{name:"Search menu"});
    await search.waitFor();
    assert.equal(await home.getByRole("region",{name:"Sign in to place your order"}).count(),0,"Duplicate guest sign-in card must be absent");
@@ -357,17 +357,16 @@ try {
        const dialog=n===1?page.locator(".bb-preorder-page"):page.getByRole("dialog").filter({hasText:title});
        await dialog.waitFor({state:"visible"});
        if(n===1){
-         await dialog.getByText("Test Pre-Order Meal",{exact:true}).waitFor();
-         await dialog.getByRole("button",{name:"Add one Test Pre-Order Meal"}).click();
-         await dialog.getByRole("button",{name:"Add one Test Pre-Order Meal"}).click();
-         await dialog.getByLabel("Your phone number").fill("9999999999");
-         await dialog.getByTestId("preorder-checkout").click();
-         await page.waitForFunction(()=>window.__mockPreorderOpened===true);
-         assert.equal(preorderPayload.locationId,1);
-         assert.equal(preorderPayload.paymentMethod,"RAZORPAY");
-         assert.deepEqual(preorderPayload.items,[{itemId:501,quantity:2}]);
-         assert.ok(preorderPayload.scheduledAt,"Scheduled date required");
-         console.log("Verified mock pre-order payload and payment hand-off; no live transaction");
+         await dialog.getByRole("heading",{name:"Pre-orders are coming soon",exact:true}).waitFor();
+         assert.equal(await dialog.getByText("Coming soon",{exact:true}).count(),1);
+         assert.equal(await dialog.getByTestId("preorder-checkout").count(),0);
+         assert.equal(await dialog.getByText(/Scheduled for/).count(),0);
+         assert.equal(await dialog.getByText("Test Pre-Order Meal",{exact:true}).count(),0);
+         for(const image of await dialog.locator(".bb-preorder-launch-art img").all())await image.evaluate(async img=>{await img.decode();if(!img.naturalWidth)throw Error("Launch artwork failed");});
+         assert.equal(preorderPayload,null,"Pre-launch screen must not submit orders");
+         assert.equal(await page.evaluate(()=>Boolean(window.__mockPreorderOpened)),false);
+         await dialog.getByRole("link",{name:"Explore menu",exact:true}).waitFor();
+         console.log("Verified pre-order coming-soon screen without scheduling, ordering or payment controls");
        }
        if(n===2){
          assert.match(await dialog.innerText(),/From ₹99/);
@@ -389,7 +388,7 @@ try {
          await page.waitForFunction(()=>!JSON.parse(localStorage.getItem("bro_cart_1")||"[]").some(i=>i.id===31));
          console.log("Verified fixed combo catalogue, actual sale ID, savings, diet filter and quantity; mock API, no payment");
        }
-       if(n===1){await page.screenshot({path:out+"/412-exclusive-preorders.png",animations:"disabled"});await dialog.getByRole("button",{name:"Cancel",exact:true}).click();await page.waitForURL(origin+"/");await home.waitFor();}else await page.keyboard.press("Escape");
+       if(n===1){await page.screenshot({path:out+"/412-exclusive-preorders.png",animations:"disabled"});await dialog.getByRole("link",{name:"Got it",exact:true}).click();await page.waitForURL(origin+"/");await home.waitFor();}else await page.keyboard.press("Escape");
        await dialog.waitFor({state:"hidden"});
      }
      await selectCampaign(1);
