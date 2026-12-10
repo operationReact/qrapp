@@ -104,7 +104,7 @@ public class UserService {
     @Transactional
     public UserResponse createInternalUser(CreateUserRequest req) {
         UserRole role = req.getRole();
-        if (role == null || role == UserRole.CUSTOMER || role == UserRole.SUPER_ADMIN) {
+        if (role == null || role == UserRole.CUSTOMER || role == UserRole.SUPER_ADMIN || role == UserRole.OPERATOR_ADMIN || role == UserRole.OPERATOR_STAFF) {
             throw new IllegalArgumentException("role_not_assignable");
         }
         String phone;
@@ -160,7 +160,7 @@ public class UserService {
     @Transactional
     public LoginResponse login(String phone, String password, String portal) {
         if (portal == null || portal.isBlank()) return login(phone, password);
-        if (!java.util.Set.of("customer", "partner", "vendor").contains(portal))
+        if (!java.util.Set.of("customer", "partner", "vendor", "operator").contains(portal))
             throw new PortalLoginException("invalid_portal");
         final String canonical;
         try {
@@ -183,6 +183,7 @@ public class UserService {
         boolean allowed = switch (portal) {
             case "partner" -> role == UserRole.PARTNER_ADMIN || role == UserRole.PARTNER_USER;
             case "vendor" -> role == UserRole.VENDOR;
+            case "operator" -> role == UserRole.OPERATOR_ADMIN || role == UserRole.OPERATOR_STAFF;
             // Customer access is also the existing entry point for internal staff.
             case "customer" -> role == UserRole.CUSTOMER || role == UserRole.SUPER_ADMIN
                 || role == UserRole.ADMIN || role == UserRole.MANAGER || role == UserRole.KITCHEN_STAFF;
