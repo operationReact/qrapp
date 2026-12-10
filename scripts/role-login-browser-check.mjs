@@ -207,7 +207,7 @@ try {
         await page.clock.fastForward(40000);
         assert.equal(await preview.getAttribute("data-story-id"),before,"No automatic story advancement");
       }
-      for (const [role,title,icon] of [["Customer","Welcome back","utensils-crossed"],["Partner","Partner login","building-2"],["Vendor","Vendor login","truck"]]) {
+      for (const [role,title,icon] of [["Customer","Welcome back","utensils-crossed"],["Partner","Partner login","building-2"],["Supplier","Supplier login","truck"]]) {
         await page.goto((process.env.TEST_ORIGIN || "http://127.0.0.1:4173") + "/login");
         await page.getByRole("button",{name:role==="Customer"?/^Customer Login/:new RegExp("^" + role + " Login")}).click();
         await page.getByRole("heading",{name:title,exact:true}).waitFor();
