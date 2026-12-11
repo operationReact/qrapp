@@ -356,6 +356,59 @@ try {
     }
   }
   if(!baseline) {
+    // Public invitation flow, without sending real OTPs or modifying production.
+    for(const [width,height] of [[360,800],[768,1024],[1024,768],[1440,900],[1920,1080]]) {
+      const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,locale:"en-IN",timezoneId:"Asia/Kolkata",reducedMotion:"reduce",serviceWorkers:"block"});
+      try {
+        const token="A".repeat(43);
+        let verified=false;
+        await context.route("**/api/public/operator-onboarding/**",async route=>{
+          const path=new URL(route.request().url()).pathname;
+          const headers={"access-control-allow-origin":"*","access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"*"};
+          if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
+          const body=route.request().postDataJSON();
+          assert.equal(body.token,token);
+          if(path.endsWith("/application"))return route.fulfill({json:{locationName:"Meenakshi Towers",contact_name:"Sample Operator",email:"operator@example.invalid",phone:"+919876543210",invited_business:"Sample Food Services",phoneVerified:false},headers});
+          if(path.endsWith("/request-otp"))return route.fulfill({json:{status:"SENT"},headers});
+          if(path.endsWith("/verify-otp")){assert.equal(body.otp,"123456");verified=true;return route.fulfill({json:{status:"VERIFIED"},headers});}
+          if(path.endsWith("/submit")){assert(verified);assert.equal(body.gstRegistrationStatus,"UNREGISTERED");assert.equal(body.declaration,true);return route.fulfill({json:{status:"SUBMITTED"},headers});}
+          return route.fulfill({status:404,json:{message:"Fixture route not found"},headers});
+        });
+        const page=await context.newPage();
+        await page.goto(origin+"/operator-onboarding#mode=apply&token="+token);
+        const shell=page.getByTestId("operator-onboarding-shell"),panel=page.getByTestId("operator-form-panel"),sidebar=page.getByTestId("operator-desktop-sidebar");
+        await panel.getByRole("heading",{name:"Verify your contact"}).waitFor();
+        assert.equal(await sidebar.isVisible(),width>=1024,"Desktop sidebar breakpoint");
+        const check=async(name)=>{
+          assert(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),"Page horizontal overflow "+width+" "+name);
+          assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Form horizontal overflow "+width+" "+name);
+          if(width>=1024){const left=await sidebar.boundingBox(),right=await panel.boundingBox();assert(left&&right&&right.x>=left.x+left.width-1,"Desktop panes overlap");}
+          await page.screenshot({path:out+"/"+width+"x"+height+"-operator-onboarding-"+name+".png",animations:"disabled",fullPage:true});
+        };
+        await check("contact");
+        const next=panel.getByRole("button",{name:"Continue",exact:true});
+        assert(await next.isDisabled());
+        await panel.getByRole("button",{name:"Send WhatsApp verification code"}).click();
+        await panel.getByRole("textbox",{name:"Six digit verification code"}).fill("123456");
+        await panel.getByRole("button",{name:"Verify",exact:true}).click();
+        await next.click();
+        await panel.getByLabel("Legal business name").waitFor();
+        await panel.getByLabel("Business type").selectOption("SOLE_PROPRIETOR");
+        await panel.getByLabel("Registered business address").fill("Sample business address");
+        await check("business");
+        await next.click();
+        await panel.getByRole("radio",{name:"Not registered",exact:true}).check();
+        await check("compliance");
+        await next.click();
+        await panel.getByRole("checkbox").check();
+        await check("review");
+        await panel.getByRole("button",{name:"Submit application"}).click();
+        await panel.getByRole("heading",{name:"Application submitted"}).waitFor();
+        console.log("Public operator onboarding passed: "+width+"x"+height);
+      } finally { await context.close(); }
+    }
+  }
+  if(!baseline) {
     // Non-super-admin cannot select aggregate scope. Route has existing permission checks.
     const context=await fixture(412,915,"ADMIN");
     try {
