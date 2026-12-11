@@ -19,7 +19,7 @@ import software.amazon.awssdk.services.ssm.model.ParameterNotFoundException;
 
 @Service
 public class OperatorEmailService {
-    private static final String FROM="Bro & Bro <admin@broandbro.in>";
+    private static final String FROM="Bro & Bro Onboarding <onboarding@broandbro.in>";
     private static final String KEY_PARAMETER="/broandbro/prod/email/resend-api-key";
     private final Environment environment;
     private final ObjectMapper json=new ObjectMapper();
@@ -75,7 +75,7 @@ public class OperatorEmailService {
         }
     }
     static Map<String,Object> resendPayload(InvitationMail mail){
-        return Map.of("from",FROM,"to",List.of(mail.recipient()),"subject",subject(mail),"text",body(mail));
+        return Map.of("from",FROM,"to",List.of(mail.recipient()),"subject",subject(mail),"text",body(mail),"html",html(mail));
     }
     private static String subject(InvitationMail mail){
         return mail.activation()?"Bro & Bro | Activate your operator account":"Bro & Bro | Food court operator invitation";
@@ -84,10 +84,31 @@ public class OperatorEmailService {
         String action=mail.activation()?"Your operator application has been approved. Set your own password using the secure link below.":"You have been invited to complete the operator onboarding application for the food court below.";
         return "Hello "+mail.contact()+",\n\n"+action+"\n\nFood court: "+mail.location()+"\n\n"+mail.link()+"\n\nThis private link expires and can only be used for its intended purpose. Do not forward it or share your password. If you were not expecting this email, please disregard it.\n\nBro & Bro";
     }
+    private static String escape(String value){
+        return value==null?"":value.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&#39;");
+    }
+    static String html(InvitationMail mail){
+        String title=mail.activation()?"Activate your operator account":"Welcome to Bro & Bro";
+        String description=mail.activation()?"Your application has been approved. Review your commercial terms and create your password.":"You have been invited to manage a Bro &amp; Bro food court. Complete your application so our team can review your business details.";
+        String button=mail.activation()?"Activate account":"Start onboarding";
+        return """
+          <html><body style="margin:0;background:#f8f5f0;font-family:Arial,sans-serif;color:#292524">
+          <table role="presentation" width="100%%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px">
+          <table role="presentation" width="100%%" style="max-width:560px;background:white;border:1px solid #e7e0d8;border-radius:16px" cellspacing="0" cellpadding="0">
+          <tr><td style="padding:24px 28px;border-bottom:1px solid #e7e0d8"><strong style="color:#a31d32;font-size:19px;letter-spacing:1px">BRO &amp; BRO</strong><br><span style="font-size:12px;color:#78716c">OPERATOR PARTNERSHIPS</span></td></tr>
+          <tr><td style="padding:28px"><h1 style="font-size:25px;margin:0 0 20px">%s</h1><p>Hello %s,</p>
+          <p style="line-height:1.6">%s</p><p style="background:#f8f5f0;border-radius:10px;padding:16px"><span style="font-size:12px;color:#78716c">ASSIGNED FOOD COURT</span><br><strong>%s</strong></p>
+          <p style="margin:28px 0"><a href="%s" style="display:inline-block;padding:14px 22px;background:#a31d32;color:white;border-radius:8px;text-decoration:none;font-weight:bold">%s</a></p>
+          <p style="font-size:13px;line-height:1.5;color:#57534e">If the button does not work, copy this link into your browser:<br><span style="overflow-wrap:anywhere">%s</span></p>
+          <p style="font-size:12px;line-height:1.6;color:#78716c">This private link expires. Do not forward it or share passwords or OTPs. If you did not expect this message, disregard it.</p></td></tr>
+          <tr><td style="padding:18px 28px;border-top:1px solid #e7e0d8;font-size:12px;color:#78716c">Bro &amp; Bro · Operator onboarding</td></tr>
+          </table></td></tr></table></body></html>
+          """.formatted(title,escape(mail.contact()),description,escape(mail.location()),escape(mail.link()),button,escape(mail.link()));
+    }
     static SendEmailRequest request(InvitationMail mail){
         return SendEmailRequest.builder().fromEmailAddress(FROM)
             .destination(d->d.toAddresses(mail.recipient()))
             .content(c->c.simple(m->m.subject(x->x.charset("UTF-8").data(subject(mail)))
-                .body(b->b.text(t->t.charset("UTF-8").data(body(mail)))))).build();
+                .body(b->b.text(t->t.charset("UTF-8").data(body(mail))).html(h->h.charset("UTF-8").data(html(mail)))))).build();
     }
 }
