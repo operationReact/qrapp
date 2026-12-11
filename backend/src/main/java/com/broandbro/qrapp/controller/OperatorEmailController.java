@@ -45,15 +45,18 @@ public class OperatorEmailController {
         audit(id,"EMAIL_ATTEMPTED",auth.getName());
         try {
             email.send(new OperatorEmailService.InvitationMail((String)a.get("email"),(String)a.get("location_name"),(String)a.get("contact_name"),link,activation));
-        } catch(SesV2Exception ex){
+        } catch(OperatorEmailService.NotConfigured ex){
             audit(id,"EMAIL_REJECTED",auth.getName());
-            return ResponseEntity.status(503).body(Map.of("message","Email provider rejected the send. Check SES production access and recipient status, or copy the link."));
+            return ResponseEntity.status(503).body(Map.of("message","Email provider is not configured. Contact Super Admin to finish email setup, or copy the link."));
+        } catch(SesV2Exception | OperatorEmailService.ProviderRejected ex){
+            audit(id,"EMAIL_REJECTED",auth.getName());
+            return ResponseEntity.status(503).body(Map.of("message","Email provider rejected the send. Check provider domain verification, API key and sending quota, or copy the link."));
         } catch(RuntimeException ex){
             audit(id,"EMAIL_UNCONFIRMED",auth.getName());
             return ResponseEntity.status(503).body(Map.of("message","Email acceptance could not be confirmed. Check before retrying to avoid a duplicate."));
         }
         audit(id,"EMAIL_ACCEPTED",auth.getName());
-        return ResponseEntity.ok(Map.of("status","ACCEPTED","message","Email accepted by Amazon SES. Inbox delivery is not yet confirmed."));
+        return ResponseEntity.ok(Map.of("status","ACCEPTED","provider",email.provider(),"message","Email accepted by the email provider. Inbox delivery is not yet confirmed."));
     }
     private void audit(long id,String event,String actor){
         db.update("INSERT INTO operator_onboarding_audit(onboarding_id,event,actor) VALUES (?,?,?)",id,event,actor);
