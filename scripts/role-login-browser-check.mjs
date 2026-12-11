@@ -73,7 +73,7 @@ try {
         const arrow=card.querySelector(".bb-access-business-arrow"),copy=card.querySelector(".bb-access-business-copy");
         const r=card.getBoundingClientRect(),a=arrow.getBoundingClientRect(),c=copy.getBoundingClientRect();
         return {accent:getComputedStyle(card).backgroundImage.includes("linear-gradient"),visible:getComputedStyle(arrow).display!=="none"&&a.width>=15,
-          balanced:a.left>=c.right-1&&r.right-a.right>=8&&r.right-a.right<=42,centered:Math.abs((a.top+a.bottom)/2-(r.top+r.bottom)/2)<=2};
+          balanced:a.left>=c.right-1&&r.right-a.right>=8&&r.right-a.right<=42,centered:Math.abs((a.top+a.bottom)/2-(r.top+r.bottom)/2)<=2,copyCentered:[...copy.children].every(el=>{const t=el.getBoundingClientRect();return Math.abs((t.left+t.right)/2-(r.left+r.right)/2)<=2;}),rightArrow:arrow.classList.contains("lucide-arrow-right")};
       });
       assert(Object.values(partnerAccent).every(Boolean),"Partner card visual balance: "+JSON.stringify(partnerAccent));
       const heroPolish=await page.evaluate(()=>{
