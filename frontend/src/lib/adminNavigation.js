@@ -15,6 +15,7 @@ import { ROLE } from "./roles";
 
 export const ADMIN_NAVIGATION = [
   { section: "Dashboard", icon: SlidersIcon, items: [{ to: "/admin", label: "Dashboard", icon: SlidersIcon, roles: [ROLE.SUPER_ADMIN] }] },
+  { section: "Operating expenses", icon: WalletIcon, items: [{ to: "/admin/location-expenses", label: "Operating expenses", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] }] },
   { section: "Cost & Expenses", icon: WalletIcon, items: [{ to: "/admin/cost-expenses", label: "Cost & Expenses", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN] }] },
   { section: "Workspace", icon: ShieldCheckIcon, items: [
     { to: "/admin/control-center", label: "Control Center", icon: ShieldCheckIcon, roles: [ROLE.SUPER_ADMIN] },
