@@ -77,3 +77,13 @@ test("routing waits for validated authentication and never trusts a missing toke
 test("operator sessions stay in the dedicated workspace",()=>{
  for(const role of ["OPERATOR_ADMIN","OPERATOR_STAFF"]){const user={token:"test",role};assert.equal(restoredWorkspaceRedirect(user,true,"/"),"/operator");assert.equal(restoredWorkspaceRedirect(user,true,"/admin"),"/operator");assert.equal(restoredWorkspaceRedirect(user,true,"/operator"),null);assert.equal(canAccessAdmin(user),false);}
 });
+
+import { canViewOperationalDashboard } from "./roles.js";
+test("food court dashboard requires a selected admin location and never grants manager or kitchen roles",()=>{
+ const admin={role:ROLE.ADMIN,locationAccess:[{location:{id:1},role:ROLE.ADMIN},{location:{id:2},role:ROLE.KITCHEN_STAFF}]};
+ assert.equal(canViewOperationalDashboard(admin,1),true);
+ assert.equal(canViewOperationalDashboard(admin,null),false);
+ assert.equal(canViewOperationalDashboard(admin,2),false);
+ for(const role of [ROLE.MANAGER,ROLE.KITCHEN_STAFF,ROLE.CUSTOMER,ROLE.PARTNER_ADMIN]) assert.equal(canViewOperationalDashboard({role},1),false);
+ assert.equal(canViewOperationalDashboard({role:ROLE.SUPER_ADMIN},null),true);
+});
