@@ -81,7 +81,14 @@ jobs:
         with:
           gradle-version: "8.7"
       - name: Compile and validate local safeguards
-        run: gradle :backend:test --tests '*LocalDevelopmentGuardTest' :backend:bootJar --no-daemon
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if gradle :backend:test --tests '*LocalDevelopmentGuardTest' :backend:bootJar --no-daemon 2>&1 | tee "$RUNNER_TEMP/local-build.log"; then exit 0; fi
+            if ! grep -Eq '429|Too Many Requests' "$RUNNER_TEMP/local-build.log"; then exit 1; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep $((attempt * 15))
+          done
       - name: Boot isolated local backend
         env:
           SPRING_PROFILES_ACTIVE: local
