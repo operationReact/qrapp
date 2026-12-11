@@ -88,6 +88,6 @@ public class OperatorEmailService {
         return SendEmailRequest.builder().fromEmailAddress(FROM)
             .destination(d->d.toAddresses(mail.recipient()))
             .content(c->c.simple(m->m.subject(x->x.charset("UTF-8").data(subject(mail)))
-                .body(b->b.text(t->t.charset("UTF-8").data(body(mail))))).build();
+                .body(b->b.text(t->t.charset("UTF-8").data(body(mail)))))).build();
     }
 }
