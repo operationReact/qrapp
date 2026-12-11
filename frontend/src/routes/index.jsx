@@ -81,6 +81,11 @@ function MenuPage() {
     isLoading: locationsLoading,
   } = useActiveLocation();
 
+  const [orderingLocationRequested, setOrderingLocationRequested] = useState(false);
+  // Preview only: never persist this catalogue location or use it for cart/checkout.
+  const previewLocation = !activeLocationId ? availableLocations.filter(l => l.id != null && l.active !== false && l.isActive !== false).slice().sort((a,b) => String(a.name || a.id).localeCompare(String(b.name || b.id)))[0] : null;
+  const catalogueLocationId = activeLocationId || previewLocation?.id;
+  const requestOrderingLocation = !activeLocationId ? () => setOrderingLocationRequested(true) : undefined;
   const availableLocationsRef = useRef(availableLocations);
   const activeLocationIdRef = useRef(activeLocationId);
   useEffect(() => {
@@ -89,6 +94,7 @@ function MenuPage() {
   }, [availableLocations, activeLocationId]);
 
   const handleLocationSelect = (location) => {
+    setOrderingLocationRequested(false);
     setActiveLocation(location);
     navigate({ to: "/", search: {}, state: { menuLocationId: location.id } });
   };
@@ -136,9 +142,9 @@ function MenuPage() {
     isLoading: loading,
     isError: offline,
     refetch: fetchMenu,
-  } = useQuery(menuOptions({ ...opts, locationId: activeLocationId }));
+  } = useQuery(menuOptions({ ...opts, locationId: catalogueLocationId }));
 
-  const { data: categoriesData } = useQuery(categoriesOptions(activeLocationId));
+  const { data: categoriesData } = useQuery(categoriesOptions(catalogueLocationId || null));
 
   useEffect(()=>{
     const root=homeRef.current;
@@ -200,8 +206,7 @@ function MenuPage() {
     if (locationsLoading && savedLocation) {
       return <main className="grid min-h-[60vh] place-items-center" role="status">Loading your food court…</main>;
     }
-    // All visitors select a food court when no valid preference exists.
-    return <main className="min-h-dvh bg-background"><SocialLocationDialog required onSelect={handleLocationSelect}/></main>;
+    // A first-time visitor can browse without a selected ordering location.
   }
 
   const getCategoryName = (item) => item.category?.name || "";
@@ -274,7 +279,7 @@ function MenuPage() {
     <div ref={homeRef} className="page-shell customer-home-compact bb-storefront bb-premium-home bb-unified-home" data-meal-period={period.key}>
       {!isMobile && storefrontHeader}
       <MobileMenu storefront />
-      <SocialLocationDialog onSelect={handleLocationSelect}/>
+      <SocialLocationDialog onSelect={handleLocationSelect} requested={orderingLocationRequested && !activeLocationId} onDismiss={() => setOrderingLocationRequested(false)}/>
       {offline && (
         <div className="container-premium py-3">
           <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="status">
@@ -302,6 +307,10 @@ function MenuPage() {
         <section className="bb-store-categories" aria-labelledby="bb-discovery-heading">
           <h2 id="bb-discovery-heading">What's on your mind?</h2>
           <CategoryTabs categories={categoriesWithItems} active={category} />
+          {!activeLocationId && <div className="rounded-xl border border-border bg-card px-3 py-2 text-xs text-muted-foreground" role="status" data-testid="guest-catalogue-notice">
+            {previewLocation ? <>Browsing the {previewLocation.name || previewLocation.title || "food court"} menu. Prices and availability may vary by food court.</> : <>Browse our menu. Select a food court to order.</>}{" "}
+            <button type="button" className="font-semibold text-primary underline" onClick={requestOrderingLocation}>Choose food court</button>
+          </div>}
         </section>
         {!searchQuery.trim() && featuredItems.length > 0 && <section className="bb-store-featured" aria-labelledby="bb-featured-heading">
           <div className="bb-store-section-heading bb-live-intro" aria-label="Meal-time discovery">
@@ -309,15 +318,15 @@ function MenuPage() {
             <Link to="/" hash="All" className="bb-store-view-all">View All <CaretRightIcon size={14} weight="bold"/></Link>
           </div>
           <div className="customer-menu-rail" role="region" aria-label="Today's menu products" tabIndex={0}>
-            {featuredItems.map(item=><div key={item.id} className="customer-menu-slide"><MenuItemCard item={item} compact /></div>)}
+            {featuredItems.map(item=><div key={item.id} className="customer-menu-slide"><MenuItemCard item={item} onRequestLocation={requestOrderingLocation} compact /></div>)}
           </div>
         </section>}
 
         <div className="bb-store-snacks">
           {!searchQuery.trim() && snackItems.length > 0 && <section className="bb-store-desktop-snacks" aria-labelledby="bb-snack-menu-heading">
-            <div className="bb-store-section-heading"><h2 id="bb-snack-menu-heading">Snacks &amp; More</h2><Link to="/essentials" className="bb-store-view-all">View All <CaretRightIcon size={14}/></Link></div>
+            <div className="bb-store-section-heading"><h2 id="bb-snack-menu-heading">Snacks &amp; More</h2>{activeLocationId && <Link to="/essentials" className="bb-store-view-all">View All <CaretRightIcon size={14}/></Link>}</div>
             <div className="customer-menu-rail" role="region" aria-label="Snack menu products" tabIndex={0}>
-              {snackItems.map(item=><div key={item.id} className="customer-menu-slide"><MenuItemCard item={item} compact /></div>)}
+              {snackItems.map(item=><div key={item.id} className="customer-menu-slide"><MenuItemCard item={item} onRequestLocation={requestOrderingLocation} compact /></div>)}
             </div>
           </section>}
           <HomeMrpProductsSection locationId={activeLocationId} />
@@ -337,11 +346,11 @@ function MenuPage() {
             </div>
           </div>
 
-          {loading && (
+          {(loading || (!activeLocationId && locationsLoading)) && (
             <div role="status" aria-label="Loading menu"><div className="bb-live-skeletons" aria-hidden="true">{[0,1,2].map(i=><div key={i} className="bb-live-skeleton"><span/><span/><span/></div>)}</div></div>
           )}
 
-          {!loading && filtered.length === 0 && (
+          {!loading && !locationsLoading && filtered.length === 0 && (
             <Empty>
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -370,7 +379,7 @@ function MenuPage() {
                     {items.length} {items.length === 1 ? "item" : "items"}
                   </span>
                 </div>
-                {items.length > 1 && items[0]?.category?.id && (
+                {activeLocationId && items.length > 1 && items[0]?.category?.id && (
                   <Link
                     to={`/categories/${items[0].category.id}`}
                     className="bb-store-view-all"
@@ -384,7 +393,7 @@ function MenuPage() {
               <div className={`customer-menu-rail${items.length === 1 ? " bb-single-rail" : ""}`} role="region" aria-label={`${catName} products`} tabIndex={0}>
                 {items.map((item) => (
                   <div key={item.id} className="customer-menu-slide">
-                    <MenuItemCard item={item} compact horizontal={items.length === 1} />
+                    <MenuItemCard item={item} onRequestLocation={requestOrderingLocation} compact horizontal={items.length === 1} />
                   </div>
                 ))}
               </div>
