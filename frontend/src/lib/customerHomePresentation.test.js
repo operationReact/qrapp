@@ -19,7 +19,7 @@ test("homepage places discovery, retail and community before the full menu and a
  assert.equal((route.match(/className="customer-menu-rail"/g)||[]).length,2);
  assert.match(route,/className=\{`customer-menu-rail\$\{/);
  assert.match(route,/className="customer-menu-slide"/);
- assert.match(route,/<MenuItemCard item=\{item\} compact \/>/);
+ assert.match(route,/<MenuItemCard item=\{item\} onRequestLocation=\{requestOrderingLocation\} compact \/>/);
  assert.match(route,/customer-storefront.css/);
  assert.match(route,/CustomerStorefrontHeader/);
  assert.doesNotMatch(route,/<GuestOrderNotice/);
@@ -73,4 +73,14 @@ test("homepage has one cart action, truthful discovery copy and compact sparse s
  assert.match(nav,/bb-customer-cart-label/);
  assert.doesNotMatch(nav,/bb-store-nav-cart/);
  assert.match(read("../routes/__root.jsx"),/location.pathname !== "\/" && <StickyCartBar/);
+});
+
+test("guest catalogue previews do not select or mutate the ordering location",()=>{
+ const route=read("../routes/index.jsx");
+ const card=read("../components/MenuItemCard.jsx");
+ assert.match(route,/const catalogueLocationId = activeLocationId \|\| previewLocation\?\.id/);
+ assert.match(route,/menuOptions\(\{ \.\.\.opts, locationId: catalogueLocationId \}\)/);
+ assert.match(route,/data-testid="guest-catalogue-notice"/);
+ assert.match(card,/if\(onRequestLocation\)\{onRequestLocation\(\);return;\}/);
+ assert.match(card,/!onRequestLocation && !preOrderOnly/);
 });
