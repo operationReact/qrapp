@@ -66,6 +66,27 @@ public class OperatingModelController {
             @RequestParam boolean active) {
         int count = jdbc.update("UPDATE food_court_operator_user SET active = ? WHERE operator_id = ? AND user_id = ?", active, id, userId);
         if (count != 1) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "operator_account_not_found");
+        // Onboarded location admins use the regular admin console, so membership
+        // changes must also revoke/restore their explicit location grant and session.
+        var onboarded = jdbc.queryForList("""
+            SELECT a.location_id FROM operator_onboarding a JOIN users u ON u.id=a.user_id
+            WHERE a.operator_id=? AND a.user_id=? AND a.status='ACTIVE' AND u.role='ADMIN'
+            """, id,userId);
+        if (!onboarded.isEmpty()) {
+            if (active && !Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM operator_onboarding a JOIN locations l ON l.id=a.location_id
+                JOIN LATERAL (SELECT operator_id,operating_model FROM location_operating_model_revision
+                    WHERE location_id=a.location_id ORDER BY id DESC LIMIT 1) r ON true
+                WHERE a.operator_id=? AND a.user_id=? AND a.status='ACTIVE' AND l.is_active
+                  AND r.operator_id=a.operator_id AND r.operating_model='OPERATOR_MANAGED')
+                """,Boolean.class,id,userId))) throw bad("operator_location_no_longer_assigned");
+            jdbc.update("""
+                UPDATE user_location_access SET active=?
+                WHERE user_id=? AND location_id IN
+                (SELECT location_id FROM operator_onboarding WHERE operator_id=? AND user_id=? AND status='ACTIVE')
+                """,active,userId,id,userId);
+            jdbc.update("UPDATE users SET active=?,token=NULL WHERE id=? AND role='ADMIN'",active,userId);
+        }
         return Map.of("active", active);
     }
 
@@ -147,6 +168,26 @@ public class OperatingModelController {
             VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id
             """, Long.class, id, request.operatingModel(), request.operatorId(), request.platformCommission(),
             request.spaceCommission(), request.settlementCycle(), auth.getName());
+        // Do not leave a former operator with admin access after reassignment.
+        jdbc.update("""
+            UPDATE user_location_access g SET active=false
+            FROM operator_onboarding a JOIN users u ON u.id=a.user_id
+            WHERE a.location_id=? AND a.status='ACTIVE' AND u.role='ADMIN'
+              AND a.operator_id IS DISTINCT FROM CAST(? AS bigint)
+              AND g.user_id=a.user_id AND g.location_id=a.location_id
+            """,id,request.operatorId());
+        jdbc.update("""
+            UPDATE users u SET active=false,token=NULL FROM operator_onboarding a
+            WHERE a.location_id=? AND a.status='ACTIVE' AND u.id=a.user_id AND u.role='ADMIN'
+              AND a.operator_id IS DISTINCT FROM CAST(? AS bigint)
+            """,id,request.operatorId());
+        jdbc.update("""
+            UPDATE food_court_operator_user m SET active=false FROM operator_onboarding a
+            JOIN users u ON u.id=a.user_id
+            WHERE a.location_id=? AND a.status='ACTIVE' AND u.role='ADMIN'
+              AND a.operator_id IS DISTINCT FROM CAST(? AS bigint)
+              AND m.user_id=a.user_id AND m.operator_id=a.operator_id
+            """,id,request.operatorId());
         return Map.of("revisionId", revision);
     }
 
