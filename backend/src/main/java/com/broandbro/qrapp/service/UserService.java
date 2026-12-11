@@ -258,6 +258,23 @@ public class UserService {
         return res;
     }
 
+    /** Called only after the delegated staff controller has locked and authorized the target. */
+    @Transactional
+    public void setDelegatedStaffActive(Long userId, boolean active, Long locationId) {
+        User user = userRepository.findById(userId).orElseThrow();
+        if (user.getRole() != UserRole.MANAGER && user.getRole() != UserRole.KITCHEN_STAFF)
+            throw new IllegalArgumentException("role_not_assignable");
+        var grant = userLocationAccessRepository.findByUserIdAndLocationId(userId, locationId).orElseThrow();
+        if (grant.getRole() != user.getRole()) throw new IllegalArgumentException("role_not_assignable");
+        String previousToken = user.getToken();
+        user.setActive(active);
+        user.setToken(null);
+        grant.setActive(active);
+        userRepository.save(user);
+        userLocationAccessRepository.save(grant);
+        if (previousToken != null) tokenCache.remove(previousToken);
+    }
+
     @Transactional
     public UserResponse resetPasswordByAdmin(Long userId, String newPassword) {
         String password = trimToNull(newPassword);
