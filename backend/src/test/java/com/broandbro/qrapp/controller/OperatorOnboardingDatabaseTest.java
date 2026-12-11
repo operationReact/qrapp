@@ -87,6 +87,26 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         assertFalse(db.queryForObject("SELECT active FROM user_location_access WHERE user_id=100",Boolean.class));
         assertThrows(ResponseStatusException.class,()->operating.accountStatus(operatorId,100L,true));
     }
+    @Test void migrationUpgradesOnlyCurrentActiveOnboardedOperator() throws Exception {
+        // Simulate an already activated account from the previous release.
+        db.update("INSERT INTO users(id,role,token) VALUES (101,'OPERATOR_ADMIN','old-token'),(102,'OPERATOR_ADMIN','legacy-token')");
+        agreement(1,8,5);
+        db.update("INSERT INTO food_court_operator_user(user_id,operator_id,created_by) VALUES (101,1,'test'),(102,2,'test')");
+        db.update("""
+            INSERT INTO operator_onboarding(location_id,invited_business,contact_name,email,phone,status,
+                invite_expires_at,operator_id,user_id,created_by)
+            VALUES (1,'Fixture','Contact','test@example.invalid','9876543210','ACTIVE',now(),1,101,'test'),
+                   (2,'Other','Contact','other@example.invalid','9876543211','ACTIVE',now(),2,102,'test')
+            """);
+        try(var in=new ClassPathResource("db/migration/V181__onboarded_operator_location_admin.sql").getInputStream()){
+            db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
+        }
+        assertEquals("ADMIN",db.queryForObject("SELECT role FROM users WHERE id=101",String.class));
+        assertNull(db.queryForObject("SELECT token FROM users WHERE id=101",String.class));
+        assertEquals(1,db.queryForObject("SELECT count(*) FROM user_location_access WHERE user_id=101 AND location_id=1 AND active",Integer.class));
+        assertEquals("OPERATOR_ADMIN",db.queryForObject("SELECT role FROM users WHERE id=102",String.class));
+        assertEquals(0,db.queryForObject("SELECT count(*) FROM user_location_access WHERE user_id=102",Integer.class));
+    }
     @Test void expiredRevokedAndReissuedLinksCannotBeUsed(){
         var invite=controller.invite(request(),admin);long id=((Number)invite.get("id")).longValue();String first=(String)invite.get("token");
         db.update("UPDATE operator_onboarding SET invite_expires_at=now()-interval '1 hour' WHERE id=?",id);
