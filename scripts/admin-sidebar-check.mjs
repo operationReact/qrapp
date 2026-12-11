@@ -95,6 +95,7 @@ async function fixture(width,height,role="SUPER_ADMIN") {
       path==="/api/admin/growth/rec-analytics"?{recommendationViews:100,overallAcceptanceRate:25,attributedPaidOrders:12,attributedPaidUnits:14,attributedNetRevenue:280,mostAcceptedPairings:[{sourceItemId:101,sourceItemName:"Chicken Biryani",recommendedItemId:102,recommendedItemName:"Raita",acceptances:25}]}:
       path==="/api/recommendations/cart"?modes.get(String(route.request().postDataJSON().locationId))?.enabled===false?{resolvedBy:"RECOMMENDATIONS_DISABLED",suggestions:[]} : (blocks.get(String(route.request().postDataJSON().locationId))||[]).some(b=>b.sourceItemId===101&&b.targetItemId===102)?{resolvedBy:"NO_RELEVANT_PAIRING",suggestions:[]}:{resolvedBy:"CONTEXTUAL",mealPeriod:"SNACK",suggestions:[{itemId:102,sourceItemId:101,itemName:"Raita",price:25,source:"FAMILY",sourceFamily:"BIRYANI",targetFamily:"RAITA",reason:"A classic biryani accompaniment"}]}:
       path==="/admin/cost-center"?{ai:{output_estimate_usd:0.096,responses:16,attempts:19,input_tokens:4529,output_tokens:3136,uncertain:0,unpriced:0},aws:{current:{status:"AVAILABLE",totalUsd:2.1136,from:"2026-12-01",services:{"Amazon EC2":2.1136}},previous:{status:"AVAILABLE",totalUsd:1.25,from:"2026-11-01",services:{}}},locations:[{location_id:1,location_name:"Meenakshi Towers",responses:16,attempts:19,uncertain:0,output_estimate_usd:0.096}],operations:[],recentAttempts:[]}:
+      path==="/api/operator/location-admin/settlements"?[{id:17,periodFrom:"2026-12-01",periodTo:"2026-12-07",approvedAmount:12500,payoutState:"APPROVED",gatewayCharges:200,refundDeduction:100,collectionAdjustment:50}]:
       path==="/admin/orders/dashboard"?dashboard:
       path==="/admin/orders"?{content:[],totalPages:0,totalElements:0,number:0}:
       path.includes("inventory")?{content:[],totalElements:0}:[];
@@ -361,7 +362,7 @@ try {
     try {
       const page=await context.newPage();
       const scopedRequests=[];
-      page.on("request",req=>{const url=new URL(req.url());if(url.pathname==="/admin/orders/dashboard"||url.pathname.startsWith("/api/v1/analytics/sales/"))scopedRequests.push(url.searchParams.get("locationId"));});
+      page.on("request",req=>{const url=new URL(req.url());if(url.pathname==="/admin/orders/dashboard"||url.pathname.startsWith("/api/v1/analytics/sales/")||url.pathname==="/api/operator/location-admin/settlements")scopedRequests.push(url.searchParams.get("locationId"));});
       await Promise.all([page.waitForRequest(req=>new URL(req.url()).pathname==="/admin/orders/dashboard"),page.goto(origin+"/admin/menu")]);
       await page.getByRole("button",{name:"Toggle navigation",exact:true}).first().click();
       const shell=page.locator(".bb-compact-admin-sidebar:visible").first();
@@ -370,6 +371,7 @@ try {
       assert.equal(await shell.getByRole("link",{name:"Dashboard",exact:true}).count(),1);
       await shell.getByRole("link",{name:"Dashboard",exact:true}).click();
       await page.locator(".adp-workspace").waitFor();
+      await page.getByTestId("operator-settlement-panel").getByText("Statement #17",{exact:true}).waitFor();
       assert(scopedRequests.length>0&&scopedRequests.every(id=>id==="1"),"Location admin dashboard requests must be scoped");
       await page.getByRole("button",{name:"Toggle navigation",exact:true}).first().click();
       await shell.waitFor();
