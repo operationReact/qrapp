@@ -28,6 +28,9 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         try(var in=new ClassPathResource("db/migration/V181__operator_onboarding_mobile_verification.sql").getInputStream()){
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
+        try(var in=new ClassPathResource("db/migration/V182__operator_onboarding_secure_kyc.sql").getInputStream()){
+            db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
+        }
         db.queryForObject("SELECT setval(pg_get_serial_sequence('food_court_operator','id'),2)",Long.class);
         users=mock(UserRepository.class);PasswordEncoder encoder=mock(PasswordEncoder.class);admin=mock(Authentication.class);
         when(admin.getName()).thenReturn("super-admin-test");
@@ -41,7 +44,10 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         });
         whatsapp=mock(com.broandbro.qrapp.whatsapp.WhatsAppCloudApiClient.class);
         when(encoder.matches(eq("123456"),anyString())).thenReturn(true);
-        controller=new OperatorOnboardingController(db,users,encoder,whatsapp);
+        var crypto=mock(com.broandbro.qrapp.service.OperatorKycCryptoService.class);
+        when(crypto.seal(anyLong(),any())).thenReturn("fixture-encrypted");
+        when(crypto.open(anyLong(),anyString())).thenReturn(new com.broandbro.qrapp.service.OperatorKycCryptoService.Details("ABCDE1234F","Fixture Services","1234567890","ABCD0123456","Fixture Bank"));
+        controller=new OperatorOnboardingController(db,users,encoder,whatsapp,crypto);
     }
     private OperatorOnboardingController.Invitation request(){
         return new OperatorOnboardingController.Invitation(1L,"Fixture Services","Fixture Contact","test@example.invalid","9876543210",7);
@@ -50,7 +56,7 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         db.update("UPDATE operator_onboarding SET phone_verified_at=now(),verified_invite_hash=invite_hash WHERE invite_hash=?",OperatorOnboardingController.digest(token));
     }
     private OperatorOnboardingController.Application form(String token){
-        return new OperatorOnboardingController.Application(token,"Fixture Services","Fixture","LLP","Fixture address",null,"12345678901234",true);
+        return new OperatorOnboardingController.Application(token,"Fixture Services","Fixture","LLP","Fixture address",null,"12345678901234",true,"UNREGISTERED","Below threshold","ABCDE1234F","Fixture Services","1234567890","1234567890","ABCD0123456","Fixture Bank");
     }
     private OperatorOnboardingController.Approval approval(){
         return new OperatorOnboardingController.Approval(new BigDecimal("5.00"),new BigDecimal("8.00"),"WEEKLY","AGREEMENT-TEST",true);
@@ -65,6 +71,9 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         assertThrows(ResponseStatusException.class,()->controller.submit(form(token)));
         verifyPhone(token);controller.submit(form(token));assertThrows(ResponseStatusException.class,()->controller.submit(form(token)));
         verify(users,never()).saveAndFlush(any(User.class));
+        assertThrows(ResponseStatusException.class,()->controller.approve(id,approval(),admin));
+        controller.kycReview(id,admin);
+        controller.verifyBank(id,new OperatorOnboardingController.BankReview("fixture bank proof",true),admin);
         var result=controller.approve(id,approval(),admin);String activation=(String)result.get("token");
         assertNotEquals(token,activation);
         assertEquals(0,db.queryForObject("SELECT count(*) FROM location_operating_model_revision",Integer.class));
@@ -74,7 +83,7 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         assertEquals("OPERATOR_MANAGED",db.queryForObject("SELECT operating_model FROM location_operating_model_revision WHERE location_id=1",String.class));
         assertEquals(100L,db.queryForObject("SELECT user_id FROM food_court_operator_user WHERE user_id=100",Long.class));
         assertThrows(ResponseStatusException.class,()->controller.activate(new OperatorOnboardingController.Activation(activation,"long-fixture-password",true)));
-        assertEquals(4,db.queryForObject("SELECT count(*) FROM operator_onboarding_audit WHERE onboarding_id=?",Integer.class,id));
+        assertEquals(6,db.queryForObject("SELECT count(*) FROM operator_onboarding_audit WHERE onboarding_id=?",Integer.class,id));
     }
     @Test void expiredRevokedAndReissuedLinksCannotBeUsed(){
         var invite=controller.invite(request(),admin);long id=((Number)invite.get("id")).longValue();String first=(String)invite.get("token");
@@ -90,7 +99,7 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
     }
     @Test void staleLocationCannotBeApproved(){
         var invite=controller.invite(request(),admin);long id=((Number)invite.get("id")).longValue();
-        verifyPhone((String)invite.get("token"));controller.submit(form((String)invite.get("token")));agreement(1,8,5);
+        verifyPhone((String)invite.get("token"));controller.submit(form((String)invite.get("token")));controller.kycReview(id,admin);controller.verifyBank(id,new OperatorOnboardingController.BankReview("fixture bank proof",true),admin);agreement(1,8,5);
         assertThrows(ResponseStatusException.class,()->controller.approve(id,approval(),admin));
         verify(users,never()).saveAndFlush(any(User.class));
     }
