@@ -74,6 +74,11 @@ public class OperatorSettlementController {
     public Map<String,Object> detail(@PathVariable long id){
         var result=new java.util.LinkedHashMap<String,Object>();
         result.put("gateway",gatewayTotals(id));
+        result.put("beneficiary",db.queryForList("""
+            SELECT a.id AS "onboardingId",b.account_holder AS "accountHolder",b.bank_name AS "bankName",right(b.account_number,4) AS "bankLast4",b.ifsc,b.verified_at AS "verifiedAt"
+            FROM operator_settlement_draft d JOIN operator_onboarding a ON a.operator_id=d.operator_id AND a.location_id=d.location_id AND a.status='ACTIVE'
+            JOIN operator_onboarding_bank b ON b.onboarding_id=a.id WHERE d.id=?
+            """,id));
         result.put("payout",db.queryForList("SELECT id,amount,state,bank_reference AS \"bankReference\",requested_at AS \"requestedAt\",recorded_at AS \"recordedAt\",confirmed_at AS \"confirmedAt\" FROM operator_payout WHERE draft_id=?",id));
         result.put("audit",db.queryForList("SELECT action,actor,reference,created_at AS \"createdAt\" FROM operator_settlement_audit WHERE draft_id=? ORDER BY id DESC",id));
         return result;
@@ -133,7 +138,14 @@ public class OperatorSettlementController {
         assertFresh(id);
         var existing=db.queryForList("SELECT state FROM operator_payout WHERE draft_id=?",id);
         if(!existing.isEmpty())throw conflict("payout_already_exists");
-        db.update("INSERT INTO operator_payout(draft_id,amount,state,requested_by) VALUES (?,?,'REQUESTED',?)",id,d.get("approved_amount"),auth.getName());
+        var beneficiaries=db.queryForList("""
+            SELECT right(b.account_number,4) AS last4,b.ifsc FROM operator_onboarding a
+            JOIN operator_onboarding_bank b ON b.onboarding_id=a.id
+            WHERE a.operator_id=? AND a.location_id=? AND a.status='ACTIVE' AND b.verified_at IS NOT NULL
+            """,number(d,"operator_id"),number(d,"location_id"));
+        if(beneficiaries.size()!=1)throw conflict("verified_payout_bank_account_required");
+        var bank=beneficiaries.get(0);
+        db.update("INSERT INTO operator_payout(draft_id,amount,state,requested_by,beneficiary_last4,beneficiary_ifsc) VALUES (?,?,'REQUESTED',?,?,?)",id,d.get("approved_amount"),auth.getName(),bank.get("last4"),bank.get("ifsc"));
         audit(id,"PAYOUT_REQUESTED",auth.getName(),null);
         return Map.of("state","REQUESTED");
     }

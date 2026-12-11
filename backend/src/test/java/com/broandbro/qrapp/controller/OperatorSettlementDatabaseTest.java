@@ -22,6 +22,13 @@ class OperatorSettlementDatabaseTest extends OperatingModelDatabaseTest {
         try(var in=new ClassPathResource("db/migration/V179__operator_settlement_finalization.sql").getInputStream()){
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
+        for(String migration:java.util.List.of("V180__operator_invitation_onboarding.sql","V182__operator_payout_bank_details.sql")){
+            try(var in=new ClassPathResource("db/migration/"+migration).getInputStream()){
+                db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
+            }
+        }
+        db.update("INSERT INTO operator_onboarding(id,location_id,invited_business,contact_name,email,phone,status,invite_expires_at,operator_id,created_by) VALUES (99,1,'Fixture','Contact','fixture@example.invalid','0000000000','ACTIVE',now(),1,'test')");
+        db.update("INSERT INTO operator_onboarding_bank(onboarding_id,account_holder,bank_name,account_number,ifsc) VALUES (99,'Fixture','Fixture Bank','000000123456','TEST0123456')");
         finance=new OperatorSettlementController(db,mock(OperatorGatewayReconciliationService.class));
         auth=mock(Authentication.class);
         when(auth.getName()).thenReturn("finance-fixture");
@@ -46,7 +53,10 @@ class OperatorSettlementDatabaseTest extends OperatingModelDatabaseTest {
         assertThrows(ResponseStatusException.class,()->finance.approve(11,new OperatorSettlementController.Approval(amount("0"),"fixture",false),auth));
         assertAmount("87",finance.approve(11,approval(),auth).get("approvedAmount"));
         assertThrows(ResponseStatusException.class,()->finance.approve(11,approval(),auth));
+        assertThrows(ResponseStatusException.class,()->finance.requestPayout(11,auth));
+        db.update("UPDATE operator_onboarding_bank SET verified_at=now(),verified_by='fixture',verification_reference='fixture' WHERE onboarding_id=99");
         finance.requestPayout(11,auth);
+        assertEquals("3456",db.queryForObject("SELECT beneficiary_last4 FROM operator_payout WHERE draft_id=11",String.class));
         assertThrows(ResponseStatusException.class,()->finance.requestPayout(11,auth));
         assertThrows(ResponseStatusException.class,()->finance.recordPayout(11,evidence("bank-fixture","86"),auth));
         finance.recordPayout(11,evidence("bank-fixture","87"),auth);
