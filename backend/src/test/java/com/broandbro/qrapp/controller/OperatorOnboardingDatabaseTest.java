@@ -20,8 +20,12 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
     private OperatorOnboardingController controller;
     private UserRepository users;
     private Authentication admin;
+    private com.broandbro.qrapp.whatsapp.WhatsAppCloudApiClient whatsapp;
     @BeforeEach void onboarding() throws Exception {
         try(var in=new ClassPathResource("db/migration/V180__operator_invitation_onboarding.sql").getInputStream()){
+            db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
+        }
+        try(var in=new ClassPathResource("db/migration/V181__operator_onboarding_mobile_verification.sql").getInputStream()){
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
         db.queryForObject("SELECT setval(pg_get_serial_sequence('food_court_operator','id'),2)",Long.class);
@@ -35,10 +39,15 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
             assertFalse(user.getIsAdmin());assertFalse(user.getIsSuperUser());assertEquals("fixture-encoded",user.getPassword());
             user.setId(100L);db.update("INSERT INTO users(id) VALUES (?)",user.getId());return user;
         });
-        controller=new OperatorOnboardingController(db,users,encoder);
+        whatsapp=mock(com.broandbro.qrapp.whatsapp.WhatsAppCloudApiClient.class);
+        when(encoder.matches(eq("123456"),anyString())).thenReturn(true);
+        controller=new OperatorOnboardingController(db,users,encoder,whatsapp);
     }
     private OperatorOnboardingController.Invitation request(){
         return new OperatorOnboardingController.Invitation(1L,"Fixture Services","Fixture Contact","test@example.invalid","9876543210",7);
+    }
+    private void verifyPhone(String token){
+        db.update("UPDATE operator_onboarding SET phone_verified_at=now(),verified_invite_hash=invite_hash WHERE invite_hash=?",OperatorOnboardingController.digest(token));
     }
     private OperatorOnboardingController.Application form(String token){
         return new OperatorOnboardingController.Application(token,"Fixture Services","Fixture","LLP","Fixture address",null,"12345678901234",true);
@@ -53,7 +62,8 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         assertThrows(ResponseStatusException.class,()->controller.invite(request(),admin));
         assertThrows(ResponseStatusException.class,()->controller.approve(id,approval(),admin));
         assertThrows(ResponseStatusException.class,()->controller.activation(new OperatorOnboardingController.Token(token)));
-        controller.submit(form(token));assertThrows(ResponseStatusException.class,()->controller.submit(form(token)));
+        assertThrows(ResponseStatusException.class,()->controller.submit(form(token)));
+        verifyPhone(token);controller.submit(form(token));assertThrows(ResponseStatusException.class,()->controller.submit(form(token)));
         verify(users,never()).saveAndFlush(any(User.class));
         var result=controller.approve(id,approval(),admin);String activation=(String)result.get("token");
         assertNotEquals(token,activation);
@@ -71,7 +81,7 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         db.update("UPDATE operator_onboarding SET invite_expires_at=now()-interval '1 hour' WHERE id=?",id);
         assertThrows(ResponseStatusException.class,()->controller.submit(form(first)));
         String second=(String)controller.reissue(id,admin).get("token");
-        controller.submit(form(second));
+        verifyPhone(second);controller.submit(form(second));
         String correction=(String)controller.changes(id,new OperatorOnboardingController.Review("Correct registration"),admin).get("token");
         assertEquals("Correct registration",controller.application(new OperatorOnboardingController.Token(correction)).get("review_note"));
         controller.revoke(id,admin);
@@ -80,9 +90,21 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
     }
     @Test void staleLocationCannotBeApproved(){
         var invite=controller.invite(request(),admin);long id=((Number)invite.get("id")).longValue();
-        controller.submit(form((String)invite.get("token")));agreement(1,8,5);
+        verifyPhone((String)invite.get("token"));controller.submit(form((String)invite.get("token")));agreement(1,8,5);
         assertThrows(ResponseStatusException.class,()->controller.approve(id,approval(),admin));
         verify(users,never()).saveAndFlush(any(User.class));
+    }
+    @Test void otpVerificationRequiresValidCodeAndCurrentInvitation(){
+        var invite=controller.invite(request(),admin);String token=(String)invite.get("token");long id=((Number)invite.get("id")).longValue();
+        assertEquals(200,controller.requestOtp(new OperatorOnboardingController.Token(token)).getStatusCode().value());
+        assertEquals(429,controller.requestOtp(new OperatorOnboardingController.Token(token)).getStatusCode().value());
+        assertEquals(400,controller.verifyOtp(new OperatorOnboardingController.VerifyOtp(token,"000000")).getStatusCode().value());
+        assertEquals(1,db.queryForObject("SELECT attempts FROM operator_onboarding_otp WHERE onboarding_id=?",Integer.class,id));
+        assertEquals(200,controller.verifyOtp(new OperatorOnboardingController.VerifyOtp(token,"123456")).getStatusCode().value());
+        assertEquals(true,controller.application(new OperatorOnboardingController.Token(token)).get("phoneVerified"));
+        String next=(String)controller.reissue(id,admin).get("token");
+        assertEquals(false,controller.application(new OperatorOnboardingController.Token(next)).get("phoneVerified"));
+        assertThrows(ResponseStatusException.class,()->controller.submit(form(next)));
     }
     @Test void tokenIsRandomAndDigestIsNotTheBearer(){
         String a=OperatorOnboardingController.issueToken(),b=OperatorOnboardingController.issueToken();
