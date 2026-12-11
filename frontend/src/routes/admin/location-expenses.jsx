@@ -29,6 +29,7 @@ function ExpenseLedger({locationId,name,userId}){
  const [form,setForm]=useState(empty),[showForm,setShowForm]=useState(false),[voidId,setVoidId]=useState(null),[reason,setReason]=useState("");
  const key=["location-expenses",userId,locationId];
  const query=useQuery({queryKey:[...key,range],queryFn:async()=> (await apiClient.get(endpoint,{params:{locationId,...range}})).data});
+ const profitability=useQuery({queryKey:[...key,"profitability",range],queryFn:async()=> (await apiClient.get(endpoint+"/profitability",{params:{locationId,...range}})).data});
  const save=useMutation({mutationFn:()=>apiClient.post(endpoint,form,{params:{locationId}}),onSuccess:()=>{setForm(empty());setShowForm(false);qc.invalidateQueries({queryKey:key});}});
  const cancel=useMutation({mutationFn:()=>apiClient.post(endpoint+"/"+voidId+"/void",{reason},{params:{locationId}}),onSuccess:()=>{setVoidId(null);setReason("");qc.invalidateQueries({queryKey:key});}});
  const field="flex min-w-0 flex-col gap-1 text-xs font-medium text-stone-700";
@@ -49,8 +50,22 @@ function ExpenseLedger({locationId,name,userId}){
   </form>}
   {query.isPending?<p role="status">Loading expenses…</p>:query.isError?<div role="alert" className="rounded-xl border bg-white p-4 text-sm text-red-700">Unable to load expenses. Check food court access. <Button variant="outline" onClick={()=>query.refetch()}>Retry</Button></div>:<>
    <section className="rounded-xl border bg-white p-4"><p className="text-sm text-stone-500">Recorded operating expenses</p><p className="mt-1 text-2xl font-bold">{money(query.data.total)}</p><p className="mt-1 text-xs text-stone-500">Voided entries excluded. Expense totals are not net profit or a tax return.</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{query.data.categories.map(c=><div className="flex justify-between gap-2 rounded-lg bg-stone-50 p-2 text-sm" key={c.category}><span>{categories[c.category]||c.category}</span><strong>{money(c.amount)}</strong></div>)}</div></section>
+   <ProfitabilitySummary query={profitability}/>
    <section className="rounded-xl border bg-white p-4"><h2 className="font-semibold">Expense history</h2><p className="text-xs text-stone-500">Showing up to the latest {query.data.listLimit} entries for the selected period; totals include all entries.</p>
    {!query.data.expenses.length?<p className="py-4 text-sm text-stone-500">No expenses recorded.</p>:query.data.expenses.map(x=><article key={x.id} className="border-b py-3 last:border-0"><div className="flex items-start justify-between gap-2"><div className="min-w-0"><p className="break-words text-sm font-semibold">{x.description}</p><p className="text-xs text-stone-500">{x.expenseDate} · {categories[x.category]||x.category}</p></div><strong className="shrink-0 text-sm">{money(x.amount)}</strong></div>{x.voidedAt?<p className="text-xs text-stone-500">Voided: {x.voidReason}</p>:voidId===x.id?<form className="mt-2 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();cancel.mutate();}}><Input aria-label="Reason for voiding" required maxLength={240} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Reason for voiding"/><Button type="submit" disabled={cancel.isPending||!reason.trim()}>Confirm void</Button><Button type="button" variant="outline" onClick={()=>setVoidId(null)}>Cancel</Button>{cancel.isError&&<p role="alert" className="text-sm text-red-700">Unable to void expense.</p>}</form>:<Button className="mt-2" size="sm" variant="outline" onClick={()=>{setVoidId(x.id);setReason("");cancel.reset();}}>Void entry</Button>}</article>)}</section>
   </>}
  </main>;
+}
+
+function ProfitabilitySummary({query}){
+ if(query.isPending)return <p role="status" className="text-sm">Loading profitability estimate…</p>;
+ if(query.isError)return <section className="rounded-xl border bg-white p-4" role="alert">Profitability estimate unavailable. <Button variant="outline" onClick={()=>query.refetch()}>Retry</Button></section>;
+ const p=query.data;
+ return <section data-testid="location-profitability" className="space-y-3 rounded-xl border bg-white p-4">
+  <div><h2 className="font-semibold">Estimated operating contribution</h2><p className="text-xs text-stone-500">Eligible attributed sales only, excluding customer tax. Not a final profit &amp; loss statement.</p></div>
+  <div className="rounded-lg bg-stone-50 p-3"><p className="text-xs text-stone-500">Estimated contribution after recorded overhead</p><p className="text-2xl font-bold">{p.estimateAvailable?money(p.estimatedContribution):"Not enough cost data"}</p></div>
+  <dl className="divide-y text-sm">{[["Eligible sales",p.eligibleSales],["Estimated item cost",p.estimatedItemCost],["Platform commission",p.platformCommission],["Space commission",p.spaceCommission],["Recorded overhead",p.recordedOverhead]].map(([label,value])=><div className="flex justify-between gap-2 py-2" key={label}><dt>{label}</dt><dd className="font-medium">{money(value)}</dd></div>)}</dl>
+  <p className="text-xs text-stone-600">{p.eligibleOrders} eligible orders · {p.excludedOrders} excluded attributed orders · {p.missingCostLines} missing cost lines · {p.estimatedCostLines} lines without captured costs.</p>
+  <p className="text-xs text-stone-600">Ingredients, packaging and recorded commissions ({money(p.potentiallyOverlappingExpenses)}) are shown in the expense ledger but not deducted again here to avoid potential overlap. Refunds, gateway fees, add-on costs, inventory adjustments and unrecorded expenses still need reconciliation. Unattributed orders are not included.</p>
+ </section>;
 }
