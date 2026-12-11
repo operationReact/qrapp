@@ -106,7 +106,7 @@ public class OperatorEmailService {
           """.formatted(title,escape(mail.contact()),description,escape(mail.location()),escape(mail.link()),button,escape(mail.link()));
     }
     static SendEmailRequest request(InvitationMail mail){
-        return SendEmailRequest.builder().fromEmailAddress(FROM)
+        return SendEmailRequest.builder().fromEmailAddress("Bro & Bro <admin@broandbro.in>")
             .destination(d->d.toAddresses(mail.recipient()))
             .content(c->c.simple(m->m.subject(x->x.charset("UTF-8").data(subject(mail)))
                 .body(b->b.text(t->t.charset("UTF-8").data(body(mail))).html(h->h.charset("UTF-8").data(html(mail)))))).build();
