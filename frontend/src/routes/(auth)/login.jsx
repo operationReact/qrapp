@@ -182,9 +182,9 @@ export const Route = createFileRoute("/(auth)/login")({
 
     if (!selectedPortal) {
       const businessOptions = [
-        { portal: "partner", title: "Partner Login", description: "Sales & reports", Icon: Building2 },
-        { portal: "vendor", title: "Supplier Login", description: "Invoices & payments", Icon: Truck },
         { portal: "operator", title: "Operator Login", description: "Admin & food court staff", Icon: Store },
+        { portal: "vendor", title: "Supplier Login", description: "Invoices & payments", Icon: Truck },
+        { portal: "partner", title: "Partner Login", description: "Sales & reports", Icon: Building2 },
       ];
       return (
         <main className="bb-access-page bb-access-premium bb-access-discovery bb-entry-natural bb-entry-editorial bb-entry-signature">
@@ -226,7 +226,7 @@ export const Route = createFileRoute("/(auth)/login")({
               <h2 className="bb-access-section-title">Business access</h2>
               <div className="bb-access-business">
                 {businessOptions.map(({ portal, title, description, Icon }) => (
-                  <button key={portal} type="button" onClick={() => choosePortal(portal)} className="bb-access-business-row">
+                  <button key={portal} type="button" onClick={() => choosePortal(portal)} className="bb-access-business-row" data-portal={portal}>
                     <span className="bb-welcome-business-icon"><Icon size={19} strokeWidth={1.7} aria-hidden="true" className="bb-access-business-inline-icon"/></span>
                     <span className="bb-access-business-copy"><strong>{title}</strong><small>{description}</small></span><ArrowUpRight size={15} aria-hidden="true" className="bb-access-business-arrow"/>
                   </button>

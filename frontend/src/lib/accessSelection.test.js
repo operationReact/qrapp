@@ -14,6 +14,8 @@ test("access picker retains all four portal actions and customer priority",()=>{
  assert.match(view,/<strong>Customer Login<\/strong>/);
  assert.ok(view.indexOf("bb-access-customer")<view.indexOf("bb-access-business-row"));
  assert.match(view,/onClick=\{\(\) => choosePortal\(portal\)\}/);
+ assert.deepEqual([...view.matchAll(/portal: "(operator|vendor|partner)", title:/g)].map(m=>m[1]),["operator","vendor","partner"]);
+ assert.match(readFileSync(new URL("../styles/bro-bites.css",import.meta.url),"utf8"),/\.bb-access-business-row\[data-portal="partner"\]\{grid-column:1\/-1/);
 });
 test("chooser uses optional interactive discovery and retains the original rollback asset",()=>{
  assert.match(view,/<BroBites variant="login" foodMotionPaused=\{foodMotionPaused\} onFoodMotionChange=\{setFoodMotionPaused\}\s*\/>/);

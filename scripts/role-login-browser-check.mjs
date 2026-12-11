@@ -61,12 +61,13 @@ try {
         const rect = s => get(s).getBoundingClientRect();
         const style = s => getComputedStyle(get(s));
         const customer=rect(".bb-access-customer");
-        const [partner,vendor]=[...document.querySelectorAll(".bb-access-business-row")].map(el=>el.getBoundingClientRect());
+        const businessRows=[...document.querySelectorAll(".bb-access-business-row")];
+        const [operator,vendor,partner]=businessRows.map(el=>el.getBoundingClientRect());
         const within = r=>r.left>=-1&&r.right<=innerWidth+1;
         const img=get(".bb-bites-preview img");
-        return {overflow:document.documentElement.scrollWidth>innerWidth+1,visible:[customer,partner,vendor].every(within),image:img.naturalWidth>0,customerBg:style(".bb-access-customer").backgroundColor,customerGradient:style(".bb-access-customer").backgroundImage,sideBySide:Math.abs(partner.top-vendor.top)<2&&partner.right<=vendor.left,customerPriority:customer.width>partner.width&&customer.bottom<=partner.top,targets:[customer,partner,vendor].every(r=>r.height>=44)};
+        return {overflow:document.documentElement.scrollWidth>innerWidth+1,visible:[customer,operator,vendor,partner].every(within),image:img.naturalWidth>0,customerBg:style(".bb-access-customer").backgroundColor,customerGradient:style(".bb-access-customer").backgroundImage,sideBySide:Math.abs(operator.top-vendor.top)<2&&operator.right<=vendor.left&&Math.abs(operator.width-vendor.width)<=1&&Math.abs(operator.bottom-vendor.bottom)<=1,partnerFullWidth:Math.abs(partner.left-operator.left)<=1&&Math.abs(partner.right-vendor.right)<=1&&partner.top>=Math.max(operator.bottom,vendor.bottom),portalOrder:businessRows.map(el=>el.dataset.portal).join(",")==="operator,vendor,partner",customerPriority:customer.width>operator.width&&customer.bottom<=operator.top,targets:[customer,operator,vendor,partner].every(r=>r.height>=44)};
       });
-      assert(!chooser.overflow&&chooser.visible&&chooser.image&&chooser.sideBySide&&chooser.customerPriority&&chooser.targets,JSON.stringify(chooser));
+      assert(!chooser.overflow&&chooser.visible&&chooser.image&&chooser.sideBySide&&chooser.partnerFullWidth&&chooser.portalOrder&&chooser.customerPriority&&chooser.targets,JSON.stringify(chooser));
       assert(chooser.customerBg==="rgb(229, 29, 49)"||chooser.customerGradient.includes("rgb(229, 29, 49)"),"Customer CTA must retain brand red");
       const heroPolish=await page.evaluate(()=>{
         const get=s=>document.querySelector(s),rect=s=>get(s).getBoundingClientRect();
