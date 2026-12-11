@@ -251,6 +251,22 @@ public class WhatsAppOtpService {
                 legalProperties.getPrivacyPolicyVersion());
     }
 
+    // Reuse the existing OTP limits, bcrypt hashing and WhatsApp authentication template.
+    // registrationName is used solely as an opaque invitation digest for this purpose.
+    public void requestOperatorOnboardingOtp(String phone, String invitationDigest) {
+        requestOtp(PhoneNumberNormalizer.normalize(phone), OtpPurpose.OPERATOR_ONBOARDING, invitationDigest, null, null);
+    }
+
+    @Transactional(noRollbackFor = OtpException.class)
+    public void verifyOperatorOnboardingOtp(String rawPhone, String submittedOtp, String invitationDigest) {
+        String phone = PhoneNumberNormalizer.normalize(rawPhone);
+        var active = otpRepository.findTopByPhoneNumberAndPurposeAndStatusOrderByCreatedAtDesc(
+            phone, OtpPurpose.OPERATOR_ONBOARDING, OtpStatus.ACTIVE)
+            .orElseThrow(() -> new OtpException("invalid_or_expired_otp"));
+        if (!invitationDigest.equals(active.getRegistrationName())) throw new OtpException("invalid_or_expired_otp");
+        consume(phone, submittedOtp, OtpPurpose.OPERATOR_ONBOARDING);
+    }
+
     public void requestCustomerLoginOtp(String rawPhone) {
         String phone = PhoneNumberNormalizer.normalize(rawPhone);
         if (userService.findCustomerForPasswordless(phone).isEmpty()) return;
