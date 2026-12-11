@@ -20,6 +20,8 @@ class OperatorEmailServiceTest {
         assertEquals(java.util.List.of(mail.recipient()),payload.get("to"));
         assertTrue(payload.get("text").toString().contains(mail.link()));
         assertTrue(payload.get("subject").toString().contains("Activate"));
+        assertTrue(payload.get("html").toString().contains("Activate account"));
+        assertEquals("admin@broandbro.in",payload.get("reply_to"));
     }
     @Test void providerDefaultsToResendAndSesIsExplicit(){
         var environment=new MockEnvironment();environment.setActiveProfiles("prod");
