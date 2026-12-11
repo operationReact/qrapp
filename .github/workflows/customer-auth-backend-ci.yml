@@ -41,7 +41,14 @@ jobs:
       - name: Compile backend and run authentication and MRP catalog tests
         env:
           MENU_IMAGE_BATCH_TEST_JDBC_URL: jdbc:postgresql://localhost:5432/postgres
-        run: gradle :backend:test --tests '*WhatsAppOtpServiceTest' --tests '*GoogleCustomerAuthServiceTest' --tests '*AppleCustomerAuthServiceTest' --tests '*ProductCatalogServiceTest' --tests '*RecommendationEngineServiceTest' --tests '*RecommendationRuleServiceTest' --tests '*ComboAvailabilityServiceTest' --tests '*CuratedComboAdminServiceTest' --tests '*OperatingModelControllerTest' --tests '*OperatorPortalControllerTest' --tests '*OperatingModelDatabaseTest' --tests '*OperatorSettlementDatabaseTest' --tests '*OperatorOnboardingDatabaseTest' --tests '*GstSalesReportControllerTest' :backend:bootJar --no-daemon
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if gradle :backend:test --tests '*WhatsAppOtpServiceTest' --tests '*GoogleCustomerAuthServiceTest' --tests '*AppleCustomerAuthServiceTest' --tests '*ProductCatalogServiceTest' --tests '*RecommendationEngineServiceTest' --tests '*RecommendationRuleServiceTest' --tests '*ComboAvailabilityServiceTest' --tests '*CuratedComboAdminServiceTest' --tests '*OperatingModelControllerTest' --tests '*OperatorPortalControllerTest' --tests '*OperatingModelDatabaseTest' --tests '*OperatorSettlementDatabaseTest' --tests '*OperatorOnboardingDatabaseTest' --tests '*GstSalesReportControllerTest' :backend:bootJar --no-daemon 2>&1 | tee "$RUNNER_TEMP/gst-backend-ci.log"; then exit 0; fi
+            if ! grep -Eq '429|Too Many Requests' "$RUNNER_TEMP/gst-backend-ci.log"; then exit 1; fi
+            if [ "$attempt" = 3 ]; then exit 1; fi
+            sleep $((attempt * 15))
+          done
       - name: Validate deployment agent
         run: python3 -m py_compile scripts/deploy-backend-from-ssm.py
       - uses: actions/upload-artifact@v4
