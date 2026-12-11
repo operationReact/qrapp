@@ -70,6 +70,22 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         assertEquals(100L,db.queryForObject("SELECT user_id FROM food_court_operator_user WHERE user_id=100",Long.class));
         assertThrows(ResponseStatusException.class,()->controller.activate(new OperatorOnboardingController.Activation(activation,"long-fixture-password",true)));
         assertEquals(4,db.queryForObject("SELECT count(*) FROM operator_onboarding_audit WHERE onboarding_id=?",Integer.class,id));
+        // Membership controls also revoke the normal admin account and its grant.
+        var operating=new OperatingModelController(db,users,mock(PasswordEncoder.class));
+        Long operatorId=db.queryForObject("SELECT operator_id FROM operator_onboarding WHERE id=?",Long.class,id);
+        db.update("UPDATE users SET token='old-session' WHERE id=100");
+        operating.accountStatus(operatorId,100L,false);
+        assertFalse(db.queryForObject("SELECT active FROM users WHERE id=100",Boolean.class));
+        assertNull(db.queryForObject("SELECT token FROM users WHERE id=100",String.class));
+        assertFalse(db.queryForObject("SELECT active FROM user_location_access WHERE user_id=100",Boolean.class));
+        operating.accountStatus(operatorId,100L,true);
+        assertTrue(db.queryForObject("SELECT active FROM users WHERE id=100",Boolean.class));
+        assertTrue(db.queryForObject("SELECT active FROM user_location_access WHERE user_id=100",Boolean.class));
+        Long revision=db.queryForObject("SELECT max(id) FROM location_operating_model_revision WHERE location_id=1",Long.class);
+        operating.configure(1L,new OperatingModelController.ModelRequest("SELF_OPERATED",null,BigDecimal.ZERO,BigDecimal.ZERO,null,revision),admin);
+        assertFalse(db.queryForObject("SELECT active FROM users WHERE id=100",Boolean.class));
+        assertFalse(db.queryForObject("SELECT active FROM user_location_access WHERE user_id=100",Boolean.class));
+        assertThrows(ResponseStatusException.class,()->operating.accountStatus(operatorId,100L,true));
     }
     @Test void expiredRevokedAndReissuedLinksCannotBeUsed(){
         var invite=controller.invite(request(),admin);long id=((Number)invite.get("id")).longValue();String first=(String)invite.get("token");
