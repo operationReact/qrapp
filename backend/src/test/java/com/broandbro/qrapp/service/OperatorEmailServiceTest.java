@@ -16,7 +16,9 @@ class OperatorEmailServiceTest {
     @Test void resendUsesSameApprovedSenderAndRecipient(){
         var mail=new OperatorEmailService.InvitationMail("fixture@example.invalid","Mindspace","Fixture","https://broandbro.in/operator-onboarding#mode=activate&token=fixture",true);
         var payload=OperatorEmailService.resendPayload(mail);
-        assertEquals("Bro & Bro <admin@broandbro.in>",payload.get("from"));
+        assertEquals("Bro & Bro Onboarding <onboarding@broandbro.in>",payload.get("from"));
+        assertTrue(payload.get("html").toString().contains("Activate account"));
+        assertTrue(payload.get("html").toString().contains("&amp;token="));
         assertEquals(java.util.List.of(mail.recipient()),payload.get("to"));
         assertTrue(payload.get("text").toString().contains(mail.link()));
         assertTrue(payload.get("subject").toString().contains("Activate"));
