@@ -906,3 +906,27 @@
 .bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row:not([data-portal="partner"]) .bb-access-business-copy{grid-template-rows:18px minmax(26px,auto)}
 .bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row:not([data-portal="partner"]) .bb-access-business-copy strong{font-size:clamp(10px,3vw,13px);white-space:nowrap}
 .bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row[data-portal="partner"] .bb-access-business-copy{grid-template-rows:auto auto;align-self:center;gap:3px}
+
+/* A quiet partner-specific accent; the customer CTA remains the only solid red action. */
+.bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row[data-portal="partner"] {
+  grid-template-columns:30px minmax(0,1fr) 30px;
+  gap:10px;
+  padding:10px 12px;
+  min-height:56px;
+  background:linear-gradient(105deg,#fff5f5 0%,#fffafa 52%,#fff 100%);
+  border-color:#efcfd2;
+}
+.bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row[data-portal="partner"] .bb-access-business-arrow {
+  display:block;
+  position:static;
+  justify-self:center;
+  width:16px;height:16px;
+  color:#bd2636;
+}
+.bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row[data-portal="partner"] .bb-welcome-business-icon {background:#fce3e6;color:#bd2636}
+@media(hover:hover) {
+ .bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row[data-portal="partner"]:hover{background:#fff0f2;border-color:#eab7be}
+}
+@media(min-width:1024px){
+ .bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row[data-portal="partner"]{min-height:60px;padding:11px 14px}
+}
