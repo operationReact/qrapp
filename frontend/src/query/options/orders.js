@@ -42,10 +42,10 @@ export const liveOrdersAdminOptions = (limit = 12, locationId = null) =>
     staleTime: 1000 * 15,
   });
 
-export const adminOrderOptions = (id) =>
+export const adminOrderOptions = (id, locationId = null) =>
   queryOptions({
-    queryKey: ["orders", "admin", id],
-    queryFn: () => getAdminOrder(id),
+    queryKey: ["orders", "admin", id, locationId],
+    queryFn: () => getAdminOrder(id, locationId),
     enabled: !!id,
     staleTime: 1000 * 30,
   });
