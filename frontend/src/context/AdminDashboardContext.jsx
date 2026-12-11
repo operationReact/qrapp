@@ -12,7 +12,7 @@ import { adminOrdersOptions, adminOrderDashboardOptions, adminOrderOptions } fro
 import { updateAdminOrder } from "@/services/order-service";
 import { useAuth } from "./AuthContext";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
-import { hasRole, isKitchenStaffOnly } from "@/lib/roles";
+import { canViewOperationalDashboard } from "@/lib/roles";
 
 const AdminDashboardContext = createContext(null);
 
@@ -22,8 +22,7 @@ export const AdminDashboardProvider = ({ children }) => {
   const { setUser: setAdmin, isAdmin, isSuperUser, user } = useAuth();
   const { activeLocationId, isLoading: locationLoading } = useActiveLocation();
   const queryClient = useQueryClient();
-  const canViewAdmin = hasRole(user, "SUPER_ADMIN", activeLocationId)
-    && !isKitchenStaffOnly(user, activeLocationId);
+  const canViewAdmin = canViewOperationalDashboard(user, activeLocationId);
   const dashboardEnabled = canViewAdmin && !locationLoading;
 
 
@@ -182,7 +181,8 @@ export const useAdminDashboard = (selectedOrderId) => {
 
   const { ordersPage } = context;
   const { isAdmin, isSuperUser, user } = useAuth();
-  const canViewAdmin = hasRole(user, "SUPER_ADMIN");
+  const { activeLocationId, isLoading: locationLoading } = useActiveLocation();
+  const canViewAdmin = !locationLoading && canViewOperationalDashboard(user, activeLocationId);
 
   const orderFromPage = useMemo(() => {
     if (!selectedOrderId || !ordersPage?.content) return null;
@@ -190,7 +190,7 @@ export const useAdminDashboard = (selectedOrderId) => {
   }, [selectedOrderId, ordersPage]);
 
   const { data: fetchedOrder } = useQuery({
-    ...adminOrderOptions(selectedOrderId),
+    ...adminOrderOptions(selectedOrderId, activeLocationId),
     enabled: canViewAdmin && !!selectedOrderId && !orderFromPage,
   });
 

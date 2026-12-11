@@ -247,6 +247,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/partner/**")
                         .hasAnyRole("PARTNER_ADMIN", "PARTNER_USER")
 
+                        .requestMatchers(HttpMethod.GET, "/api/operator/location-admin/settlements").hasRole("ADMIN")
                         .requestMatchers("/api/operator/**").hasAnyRole("OPERATOR_ADMIN", "OPERATOR_STAFF")
                         .requestMatchers("/api/vendor/**")
                         .hasRole("VENDOR")

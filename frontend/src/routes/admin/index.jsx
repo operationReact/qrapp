@@ -10,7 +10,8 @@ import { useAuth } from "@/context/AuthContext";
 import { LocationSelector } from "@/components/LocationSelector";
 import { SectionLocationSelector } from "@/components/SectionLocationSelector";
 import { canUseRootLocationSelector } from "@/lib/sectionLocation";
-import { hasRole, isKitchenStaffOnly } from "@/lib/roles";
+import { canViewOperationalDashboard, canAccessAdmin, hasRole, ROLE } from "@/lib/roles";
+import OperatorSettlementPanel from "@/components/admin/dashboard/OperatorSettlementPanel";
 import { useAdminDashboard } from "@/context/AdminDashboardContext";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import {
@@ -339,9 +340,8 @@ function AdminDashboardPage() {
     isLoading: locationLoading,
     setActiveLocation,
   } = useActiveLocation();
-  const hasAdminAccess = isAdmin || isSuperUser;
-  const canViewAdmin = hasRole(user, "SUPER_ADMIN", activeLocationId)
-    && !isKitchenStaffOnly(user, activeLocationId);
+  const hasAdminAccess = canAccessAdmin(user);
+  const canViewAdmin = canViewOperationalDashboard(user, activeLocationId);
   const {
     dashboard,
     dashboardLoading,
@@ -372,7 +372,7 @@ function AdminDashboardPage() {
 
   const lastDashboardUpdateRef = useRef(0);
   useEffect(() => {
-    if (!dashboardUpdatedAt || lastDashboardUpdateRef.current === 0) {
+    if (!dashboardQueriesEnabled || !dashboardUpdatedAt || lastDashboardUpdateRef.current === 0) {
       lastDashboardUpdateRef.current = dashboardUpdatedAt || 0;
       return;
     }
@@ -380,7 +380,7 @@ function AdminDashboardPage() {
     lastDashboardUpdateRef.current = dashboardUpdatedAt;
 
     void refreshAnalytics();
-  }, [dashboardUpdatedAt, refreshAnalytics]);
+  }, [dashboardUpdatedAt, refreshAnalytics, dashboardQueriesEnabled]);
 
   const ownerName = user?.info?.name?.split(" ")[0] ?? "";
   const live = dashboard ?? {};
@@ -422,7 +422,8 @@ function AdminDashboardPage() {
 
   if (!hasAdminAccess) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   const locationAccess = user?.locationAccess || user?.info?.locationAccess || [];
-  if (!isSuperUser && locationAccess.length > 0) {
+  if (!canViewAdmin && locationLoading) return <p role="status" className="p-6">Loading your food court…</p>;
+  if (!canViewAdmin && locationAccess.length > 0) {
     return (
       <div className="mx-auto flex min-h-[60vh] w-full max-w-2xl flex-col gap-5 px-4 py-8 sm:px-6">
         <div>
@@ -458,6 +459,8 @@ function AdminDashboardPage() {
     );
   }
 
+  if (!canViewAdmin) return <Navigate to="/admin/kitchen-queue" replace />;
+
   return (
     <div className="adp-workspace min-h-screen bg-[#F8F6F3]">
       <DashboardHeader key={activeLocationId ?? "all"} rangeKey={rangeKey} onRangeChange={setRangeKey} ownerName={ownerName} notifications={notifications} />
@@ -471,6 +474,8 @@ function AdminDashboardPage() {
         <div className="adp-attention">
           <NeedsAttention dashboard={live} inventoryQuery={inventoryQuery} liveLoading={dashboardLoading} />
         </div>
+
+        {activeLocationId != null && hasRole(user, ROLE.ADMIN, activeLocationId) && !hasRole(user, ROLE.SUPER_ADMIN) && <div className="adp-operator-settlements"><OperatorSettlementPanel locationId={activeLocationId} userId={user?.id ?? user?.info?.id}/></div>}
 
         <div className="adp-revenue">
           <RevenueOrdersPanel

@@ -31,6 +31,11 @@ export function hasRole(user, roles, locationId = null) {
   return Boolean(user?.isSuperUser || allowed.some((role) => userRoles(user, locationId).includes(String(role).replace(/^ROLE_/, "").toUpperCase())));
 }
 
+/** Operational dashboard needs a selected food court for every non-super admin. */
+export function canViewOperationalDashboard(user, locationId = null) {
+  return hasRole(user, ROLE.SUPER_ADMIN) || (locationId != null && hasRole(user, ROLE.ADMIN, locationId) && !isKitchenStaffOnly(user, locationId));
+}
+
 export function canManageUsers(user) { return hasRole(user, [ROLE.SUPER_ADMIN]); }
 export function canManageLocations(user) { return hasRole(user, [ROLE.SUPER_ADMIN]); }
 
