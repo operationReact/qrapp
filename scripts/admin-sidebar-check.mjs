@@ -360,17 +360,16 @@ try {
     const context=await fixture(412,915,"ADMIN");
     try {
       const page=await context.newPage();
-      await page.goto(origin+"/admin/menu");
+      const scopedRequests=[];
+      page.on("request",req=>{const url=new URL(req.url());if(url.pathname==="/admin/orders/dashboard"||url.pathname.startsWith("/api/v1/analytics/sales/"))scopedRequests.push(url.searchParams.get("locationId"));});
+      await Promise.all([page.waitForRequest(req=>new URL(req.url()).pathname==="/admin/orders/dashboard"),page.goto(origin+"/admin/menu")]);
       await page.getByRole("button",{name:"Toggle navigation",exact:true}).first().click();
       const shell=page.locator(".bb-compact-admin-sidebar:visible").first();
       await shell.getByRole("button",{name:/Select location, currently/}).click();
       assert.equal(await shell.getByRole("button",{name:"All Locations",exact:true}).count(),0);
       assert.equal(await shell.getByRole("link",{name:"Dashboard",exact:true}).count(),1);
-      const scopedRequests=[];
-      page.on("request",req=>{const url=new URL(req.url());if(url.pathname==="/admin/orders/dashboard"||url.pathname.startsWith("/api/v1/analytics/sales/"))scopedRequests.push(url.searchParams.get("locationId"));});
       await shell.getByRole("link",{name:"Dashboard",exact:true}).click();
       await page.locator(".adp-workspace").waitFor();
-      await page.waitForRequest(req=>new URL(req.url()).pathname==="/admin/orders/dashboard");
       assert(scopedRequests.length>0&&scopedRequests.every(id=>id==="1"),"Location admin dashboard requests must be scoped");
       await page.getByRole("button",{name:"Toggle navigation",exact:true}).first().click();
       await shell.waitFor();
