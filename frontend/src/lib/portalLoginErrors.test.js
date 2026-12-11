@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {allowsPortal,describeLoginError} from "./portalLoginErrors.js";
-test("portal role matrix preserves admin entry and rejects cross-portal access",()=>{
- const matrix={CUSTOMER:"customer",SUPER_ADMIN:"customer",ADMIN:"customer",MANAGER:"customer",KITCHEN_STAFF:"customer",PARTNER_ADMIN:"partner",PARTNER_USER:"partner",VENDOR:"vendor",OPERATOR_ADMIN:"operator",OPERATOR_STAFF:"operator"};
+test("portal role matrix requires operator entry for staff and rejects cross-portal access",()=>{
+ const matrix={CUSTOMER:"customer",SUPER_ADMIN:"operator",ADMIN:"operator",MANAGER:"operator",KITCHEN_STAFF:"operator",PARTNER_ADMIN:"partner",PARTNER_USER:"partner",VENDOR:"vendor",OPERATOR_ADMIN:"operator",OPERATOR_STAFF:"operator"};
  for(const [role,allowed] of Object.entries(matrix))for(const portal of ["customer","partner","vendor","operator"])assert.equal(allowsPortal({role},portal),portal===allowed,role+" "+portal);
 });
 test("credential and wrong-portal errors are distinct and safe",()=>{
@@ -14,4 +14,12 @@ test("credential and wrong-portal errors are distinct and safe",()=>{
  assert.equal(describeLoginError(err(429,{}),"partner").code,"rate_limited");
  assert.equal(describeLoginError(err(503,{message:"internal database details"}),"partner").code,"sign_in_unavailable");
  assert.equal(describeLoginError(new Error("Network Error"),"partner").code,"network_error");
+});
+
+test("legacy admin flags require operator login",()=>{
+ for(const user of [{isAdmin:true},{isSuperUser:true}]) {
+  assert.equal(allowsPortal(user,"customer"),false);
+  assert.equal(allowsPortal(user,"operator"),true);
+ }
+ assert.match(describeLoginError({response:{status:403,data:{code:"portal_access_denied"}}},"customer").message,/Operator Login/);
 });
