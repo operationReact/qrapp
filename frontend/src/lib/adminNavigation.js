@@ -18,6 +18,7 @@ export const ADMIN_NAVIGATION = [
   { section: "Cost & Expenses", icon: WalletIcon, items: [{ to: "/admin/cost-expenses", label: "Cost & Expenses", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN] }] },
   { section: "Workspace", icon: ShieldCheckIcon, items: [
     { to: "/admin/control-center", label: "Control Center", icon: ShieldCheckIcon, roles: [ROLE.SUPER_ADMIN] },
+    { to: "/admin/gst-sales", label: "GST Filing Centre", icon: FileTextIcon, roles: [ROLE.SUPER_ADMIN] },
     { to: "/admin/control-center/invoice-management", label: "Invoice Management", icon: FileTextIcon, roles: [ROLE.SUPER_ADMIN] },
     { to: "/admin/control-center/wallet", label: "Wallet Management", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN] },
   ] },
