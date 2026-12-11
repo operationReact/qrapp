@@ -34,7 +34,7 @@ const primaryNavigation = [
 ];
 
 const moreNavigation = [
-  { to: "/admin/control-center/customer-companies", label: "Corporate Clients", roles: [ROLE.SUPER_ADMIN] },
+  { to: "/admin/control-center/customer-companies", label: "Companies", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/partners", label: "Corporate Partners", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/vendors", label: "Suppliers", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
   { to: "/admin/control-center/access", label: "Access Management", roles: [ROLE.SUPER_ADMIN] },
@@ -219,7 +219,7 @@ export function ControlCenterOverview() {
       cards: [
         { to: "/admin/control-center/users", title: "Users", count: usersError ? undefined : users.length, theme: "users" },
         { to: "/admin/control-center/locations", title: "Food Courts", count: locationsError ? undefined : locations.length, theme: "locations" },
-        { to: "/admin/control-center/customer-companies", title: "Corporate Clients", count: companiesError ? undefined : companies.length, theme: "customerCompanies" },
+        { to: "/admin/control-center/customer-companies", title: "Companies", count: companiesError ? undefined : companies.length, theme: "customerCompanies" },
         { to: "/admin/partners", title: "Corporate Partners", count: !partnersError && Array.isArray(overviewPartners) ? overviewPartners.length : undefined, theme: "partners" },
       ],
     },
@@ -659,7 +659,7 @@ function LocationFilterFields({ filters, locations, companies, onChange }) {
       onChange: (value) => onChange({ country: value }),
     },
     {
-      label: "Customer Company",
+      label: "Employee company",
       value: filters.customerCompanyId,
       placeholder: "All Companies",
       items: [["", "All Companies"], ...companies.map((company) => [String(company.id), company.name])],
@@ -957,7 +957,7 @@ export function CustomerCompanies() {
   const companyMutation = useMutation({
     mutationFn: ({ company, name, active }) => updateCustomerCompany(company.id, { name, active }),
     onSuccess: refresh,
-    onError: (error) => toast.error(error?.response?.data?.message || error.message || "Unable to update Customer Company."),
+    onError: (error) => toast.error(error?.response?.data?.message || error.message || "Unable to update company."),
   });
   const nameError = name.trim().length > 0 && (name.trim().length < COMPANY_NAME_MIN || name.trim().length > COMPANY_NAME_MAX)
     ? `Company name must be ${COMPANY_NAME_MIN}-${COMPANY_NAME_MAX} characters.`
@@ -976,11 +976,11 @@ export function CustomerCompanies() {
     createMutation.mutate();
   };
 
-  return <Shell title="Corporate Clients" description="Manage corporate client companies and their assigned food courts." showLocationContext={false}>
-    <div className="cc-company-toolbar"><p className="cc-record-count">{visibleCount} companies</p><Button className="cc-primary-action" onClick={() => openCompanyDialog()}><Plus size={16} /> Add Company</Button></div>
+  return <Shell title="Companies" description="Manage the companies where customers work and their associated food courts." showLocationContext={false}>
+    <div className="cc-company-toolbar"><p className="cc-record-count">{visibleCount} {visibleCount === 1 ? "company" : "companies"}</p><Button className="cc-primary-action" onClick={() => openCompanyDialog()}><Plus size={16} /> Add Company</Button></div>
     <Dialog open={companyCreateOpen} onOpenChange={open => { if (!createMutation.isPending) setCompanyCreateOpen(open); }}>
       <DialogContent className="cc-company-dialog" overlayClassName="cc-company-overlay" initialFocus={false} showCloseButton={!createMutation.isPending} style={viewport ? { "--cc-visible-height": `${viewport.height}px`, "--cc-visible-center": `${viewport.center}px` } : undefined}>
-        <DialogHeader><DialogTitle>{assignmentCompany ? "Add operating locations" : "Add Company"}</DialogTitle><DialogDescription>{assignmentCompany ? assignmentCompany.name : "Create one company and select its operating locations."}</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{assignmentCompany ? "Add operating locations" : "Add Company"}</DialogTitle><DialogDescription>{assignmentCompany ? assignmentCompany.name : "Add an employer company and select the food courts its employees can use."}</DialogDescription></DialogHeader>
         <form onSubmit={handleSubmit} className="cc-company-form">
           {!assignmentCompany && <label className="cc-company-label" htmlFor="cc-company-name">Company name
             <Input id="cc-company-name" className="cc-company-input" placeholder="Enter company name" value={name} onChange={event => setName(event.target.value)} maxLength={COMPANY_NAME_MAX} aria-invalid={!!nameError || duplicateName} disabled={!!createdCompany || createMutation.isPending} />
@@ -1066,7 +1066,7 @@ export function CustomerCompanies() {
         {companiesLoading && <p className="p-4 text-center text-sm text-[var(--cc-muted-text)]">Loading...</p>}
         {!companiesLoading && !visibleCompanies.length && (
           <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
-            <p className="text-sm font-semibold text-[var(--cc-text)]">No customer companies</p>
+            <p className="text-sm font-semibold text-[var(--cc-text)]">No companies</p>
             <p className="text-xs text-[var(--cc-secondary-text)]">{companies.length ? "No companies match the selected filters." : "Add a company to get started."}</p>
           </div>
         )}
