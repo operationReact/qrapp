@@ -73,6 +73,52 @@ public class LocationOperatingExpenseController {
         BigDecimal total=summary.stream().map(r->(BigDecimal)r.get("amount")).reduce(BigDecimal.ZERO,BigDecimal::add);
         return Map.of("expenses",rows,"categories",summary,"total",total,"listLimit",200);
     }
+    // Contribution estimate, not a settlement, cash balance or statutory P&L.
+    @GetMapping("/profitability")
+    public Map<String,Object> profitability(Authentication auth,@RequestParam Long locationId,@RequestParam LocalDate from,@RequestParam LocalDate to) {
+        validateRange(from,to); Scope s=scope(auth,locationId);
+        var sales=jdbc.queryForMap("""
+            WITH scoped AS (
+                SELECT order_id,eligible_sales,platform_commission,space_commission
+                FROM operating_order_commission_review
+                WHERE location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
+                  AND created_at>=? AND created_at<?
+            ), items AS (
+                SELECT oi.order_id, sum(oi.quantity * coalesce(oi.cost_price_snapshot,mi.estimated_cost,0)) AS cost,
+                    count(*) FILTER (WHERE coalesce(oi.cost_price_snapshot,mi.estimated_cost,0)<=0) AS missing,
+                    count(*) FILTER (WHERE oi.cost_price_snapshot IS NULL) AS estimated
+                FROM scoped s JOIN order_item oi ON oi.order_id=s.order_id
+                LEFT JOIN menu_item mi ON mi.id=oi.item_id
+                WHERE s.eligible_sales IS NOT NULL GROUP BY oi.order_id
+            )
+            SELECT count(*) AS "attributedOrders",count(s.eligible_sales) AS "eligibleOrders",
+                   count(*) FILTER (WHERE s.eligible_sales IS NULL) AS "excludedOrders",
+                   coalesce(sum(s.eligible_sales),0) AS "eligibleSales",
+                   coalesce(sum(round(s.eligible_sales*s.platform_commission/100,2)),0) AS "platformCommission",
+                   coalesce(sum(round(s.eligible_sales*s.space_commission/100,2)),0) AS "spaceCommission",
+                   coalesce(sum(i.cost),0) AS "estimatedItemCost",
+                   coalesce(sum(i.missing),0)+count(*) FILTER(WHERE s.eligible_sales IS NOT NULL AND i.order_id IS NULL) AS "missingCostLines",
+                   coalesce(sum(i.estimated),0) AS "estimatedCostLines"
+            FROM scoped s LEFT JOIN items i ON i.order_id=s.order_id
+            """,locationId,s.operatorId(),from.atStartOfDay(),to.plusDays(1).atStartOfDay());
+        var expense=jdbc.queryForMap("""
+            SELECT coalesce(sum(amount) FILTER(WHERE category NOT IN ('INGREDIENTS','PACKAGING','COMMISSION')),0) AS "recordedOverhead",
+                   coalesce(sum(amount) FILTER(WHERE category IN ('INGREDIENTS','PACKAGING','COMMISSION')),0) AS "potentiallyOverlappingExpenses"
+            FROM food_court_operating_expense
+            WHERE location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
+              AND expense_date BETWEEN ? AND ? AND voided_at IS NULL
+            """,locationId,s.operatorId(),from,to);
+        var result=new java.util.LinkedHashMap<String,Object>(sales);
+        result.putAll(expense);
+        boolean available=((Number)sales.get("eligibleOrders")).longValue()>0 && ((Number)sales.get("missingCostLines")).longValue()==0;
+        result.put("estimateAvailable",available);
+        result.put("estimatedContribution",available?contribution((BigDecimal)sales.get("eligibleSales"),(BigDecimal)sales.get("estimatedItemCost"),(BigDecimal)sales.get("platformCommission"),(BigDecimal)sales.get("spaceCommission"),(BigDecimal)expense.get("recordedOverhead")):null);
+        return result;
+    }
+    static BigDecimal contribution(BigDecimal sales,BigDecimal itemCost,BigDecimal platformCommission,BigDecimal spaceCommission,BigDecimal overhead) {
+        return sales.subtract(itemCost).subtract(platformCommission).subtract(spaceCommission).subtract(overhead);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String,Object> create(Authentication auth,@RequestParam Long locationId,@RequestBody ExpenseRequest request) {
