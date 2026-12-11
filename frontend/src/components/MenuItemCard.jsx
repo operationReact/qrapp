@@ -47,6 +47,7 @@ export default function MenuItemCard({
   unavailableLabel,
   compact = false,
   horizontal = false,
+  onRequestLocation,
 }) {
   const { cart, addItem, decreaseItem } = useCart();
   const { pathname } = useLocation();
@@ -59,7 +60,7 @@ export default function MenuItemCard({
 
   const preOrderOnly = isPreOrderOnly(item);
 
-  const qty = cart
+  const qty = onRequestLocation ? 0 : cart
     .filter((i) => String(i.id) === String(item.id))
     .reduce((sum, i) => sum + i.quantity, 0);
   const { data: addonItemIds } = useAddonItemIds();
@@ -110,14 +111,17 @@ export default function MenuItemCard({
         )}
         onClick={
           preOrderOnly && !isUnavailable
-            ? () => setPreOrderOpen(true)
+            ? () => onRequestLocation ? onRequestLocation() : setPreOrderOpen(true)
             : undefined
         }
       >
         <button
           type="button"
           onClick={() => {
-            if (!preOrderOnly) setDetailOpen(true);
+            if (!preOrderOnly) {
+              if (onRequestLocation) onRequestLocation();
+              else setDetailOpen(true);
+            }
           }}
           aria-label={preOrderOnly ? undefined : `View ${item.name} details`}
           aria-description={storefront && (!imageSrc || imgError) ? "Product photo unavailable." : undefined}
@@ -203,6 +207,7 @@ export default function MenuItemCard({
             {item.name}
           </h3>
 
+          {onRequestLocation && item.description && <p className="line-clamp-2 text-xs text-muted-foreground">{item.description}</p>}
           <div
             className={cn(
               "flex flex-wrap items-center justify-between gap-1.5 md:gap-2",
@@ -236,6 +241,7 @@ export default function MenuItemCard({
               <QuantitySelector
                 qty={qty}
                 onAdd={() => {
+                  if(onRequestLocation){onRequestLocation();return;}
                   if(hasAddons){setDetailOpen(true);return;}
                   const result=addItem(item);
                   if(storefront && result?.ok) animateCartFlight(cardRef.current);
@@ -249,14 +255,14 @@ export default function MenuItemCard({
         </div>
       </article>
 
-      {preOrderOnly && (
+      {!onRequestLocation && preOrderOnly && (
         <CustomerPreOrderDialog
           initialItem={item}
           open={preOrderOpen}
           onOpenChange={setPreOrderOpen}
         />
       )}
-      {!preOrderOnly && (
+      {!onRequestLocation && !preOrderOnly && (
         <ProductDetailDialog
           item={item}
           imageSrc={imageSrc && !imgError ? imageSrc : null}
@@ -275,6 +281,7 @@ MenuItemCard.propTypes = {
   unavailableLabel: PropTypes.string,
   compact: PropTypes.bool,
   horizontal: PropTypes.bool,
+  onRequestLocation: PropTypes.func,
   onEdit: PropTypes.func,
   onDelete: PropTypes.func,
 };
