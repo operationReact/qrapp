@@ -149,13 +149,15 @@ public class UserService {
         User u = o.get();
         if (Boolean.FALSE.equals(u.getActive())) return null;
         if (!passwordEncoder.matches(password, u.getPassword())) return null;
+        // Older clients without an explicit portal must not issue staff sessions.
+        if (usesOperatorLogin(effectiveRole(u))) throw new PortalLoginException("portal_access_denied");
         return issueSession(u);
     }
 
     /**
      * Portal-aware password authentication. No session is issued until the
      * password, account state and requested portal have all been checked.
-     * The legacy two-argument method remains compatible with older clients.
+     * Older clients without a portal remain compatible for non-operator accounts.
      */
     @Transactional
     public LoginResponse login(String phone, String password, String portal) {
@@ -183,14 +185,18 @@ public class UserService {
         boolean allowed = switch (portal) {
             case "partner" -> role == UserRole.PARTNER_ADMIN || role == UserRole.PARTNER_USER;
             case "vendor" -> role == UserRole.VENDOR;
-            case "operator" -> role == UserRole.OPERATOR_ADMIN || role == UserRole.OPERATOR_STAFF;
-            // Customer access is also the existing entry point for internal staff.
-            case "customer" -> role == UserRole.CUSTOMER || role == UserRole.SUPER_ADMIN
-                || role == UserRole.ADMIN || role == UserRole.MANAGER || role == UserRole.KITCHEN_STAFF;
+            case "operator" -> usesOperatorLogin(role);
+            case "customer" -> role == UserRole.CUSTOMER;
             default -> false;
         };
         if (!allowed) throw new PortalLoginException("portal_access_denied");
         return issueSession(user);
+    }
+
+    private static boolean usesOperatorLogin(UserRole role) {
+        return role == UserRole.SUPER_ADMIN || role == UserRole.ADMIN
+                || role == UserRole.MANAGER || role == UserRole.KITCHEN_STAFF
+                || role == UserRole.OPERATOR_ADMIN || role == UserRole.OPERATOR_STAFF;
     }
 
     public static final class PortalLoginException extends RuntimeException {
