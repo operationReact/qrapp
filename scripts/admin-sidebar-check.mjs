@@ -78,6 +78,10 @@ async function fixture(width,height,role="SUPER_ADMIN") {
     if(path==="/api/admin/operating-models/operators"&&route.request().method()==="POST"){
       const data=route.request().postDataJSON();operatorRows.push({id:21,...data});return route.fulfill({json:{id:21},headers});
     }
+    if(path==="/api/admin/operator-onboarding/31/email"&&route.request().method()==="POST"){
+      assert.deepEqual(route.request().postDataJSON(),{token:"A".repeat(43)});
+      return route.fulfill({json:{status:"ACCEPTED"},headers});
+    }
     if(path==="/api/admin/operator-onboarding"&&route.request().method()==="POST"){
       const data=route.request().postDataJSON();onboardingRows.push({id:31,...data,locationName:locations.find(l=>l.id===data.locationId)?.name,status:"INVITED",inviteExpiresAt:"2027-01-01T00:00:00Z"});return route.fulfill({json:{id:31,token:"A".repeat(43)},headers});
     }
@@ -314,6 +318,9 @@ try {
         await invite.getByRole("button",{name:"Generate onboarding link"}).click();
         await workspace.getByText("Onboarding link generated",{exact:true}).waitFor();
         await workspace.getByText("Sample Food Services",{exact:true}).waitFor();
+        assert.equal(await workspace.locator("a[href^=\"mailto:\"]").count(),0);
+        await workspace.getByRole("button",{name:"Send email",exact:true}).click();
+        await workspace.getByRole("button",{name:"Email accepted",exact:true}).waitFor();
         await workspace.getByRole("button",{name:"Dismiss",exact:true}).click();
         await tabs.getByRole("button",{name:"Locations",exact:true}).click();
         await workspace.getByRole("button",{name:/Meenakshi Towers/}).click();

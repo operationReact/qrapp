@@ -257,3 +257,22 @@ module "route53" {
   create_www_record         = var.frontend_hostname == var.domain_name
 
 }
+
+
+# Transactional operator onboarding only. No wildcard SES identities or SMTP keys.
+resource "aws_iam_role_policy" "operator_ses_send" {
+  name = "broandbro-prod-operator-ses-send"
+  role = module.ec2.role_name
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid      = "SendOperatorTransactionalMail"
+      Effect   = "Allow"
+      Action   = "ses:SendEmail"
+      Resource = "arn:aws:ses:${var.aws_region}:${var.expected_account_id}:identity/broandbro.in"
+      Condition = {
+        StringEquals = { "ses:FromAddress" = "admin@broandbro.in" }
+      }
+    }]
+  })
+}

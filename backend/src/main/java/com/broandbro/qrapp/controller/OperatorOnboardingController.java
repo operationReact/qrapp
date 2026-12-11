@@ -86,8 +86,10 @@ public class OperatorOnboardingController {
               a.business_type AS "businessType",a.business_address AS "businessAddress",a.gstin,a.fssai,a.review_note AS "reviewNote",
               a.platform_commission AS "platformCommission",a.space_commission AS "spaceCommission",a.settlement_cycle AS "settlementCycle",
               a.agreement_reference AS "agreementReference",a.operator_id AS "operatorId",a.created_at AS "createdAt",
-              a.approved_at AS "approvedAt",a.activated_at AS "activatedAt"
+              a.approved_at AS "approvedAt",a.activated_at AS "activatedAt",
+              mail.event AS "emailStatus",mail.created_at AS "emailAttemptAt"
             FROM operator_onboarding a JOIN locations l ON l.id=a.location_id
+            LEFT JOIN LATERAL (SELECT event,created_at FROM operator_onboarding_audit WHERE onboarding_id=a.id AND event LIKE 'EMAIL_%' ORDER BY id DESC LIMIT 1) mail ON true
             ORDER BY a.id DESC LIMIT 200
             """);
     }
