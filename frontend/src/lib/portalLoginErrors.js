@@ -1,10 +1,11 @@
+const OPERATOR_ROLES = ["SUPER_ADMIN","ADMIN","MANAGER","KITCHEN_STAFF","OPERATOR_ADMIN","OPERATOR_STAFF"];
 export function allowsPortal(user, portal) {
   if (!user || !portal) return false;
   const role = user.role || (user.isSuperUser ? "SUPER_ADMIN" : user.isAdmin ? "ADMIN" : "CUSTOMER");
   if (portal === "partner") return ["PARTNER_ADMIN","PARTNER_USER"].includes(role);
-  if (portal === "operator") return ["OPERATOR_ADMIN","OPERATOR_STAFF"].includes(role);
+  if (portal === "operator") return OPERATOR_ROLES.includes(role);
   if (portal === "vendor") return role === "VENDOR";
-  return portal === "customer" && ["CUSTOMER","SUPER_ADMIN","ADMIN","MANAGER","KITCHEN_STAFF"].includes(role);
+  return portal === "customer" && role === "CUSTOMER";
 }
 export function describeLoginError(error, portal) {
   const status = error?.response?.status;
@@ -12,7 +13,7 @@ export function describeLoginError(error, portal) {
   const code = typeof data === "string" ? data : data?.code || data?.error || data?.message;
   const portalName = portal === "partner" ? "Corporate Partner Portal" : portal === "vendor" ? "Supplier Portal" : portal === "operator" ? "Operator Portal" : "selected sign-in option";
   if (code === "portal_access_denied" && status === 403)
-    return {code, message: "Your account is not authorized to access the "+portalName+". Choose the appropriate sign-in option."};
+    return {code, message: portal === "customer" ? "Customer Login is only for customer accounts. Administrators and staff must use Operator Login. Partners and suppliers should use their own sign-in option." : "Your account is not authorized to access the "+portalName+". Choose the appropriate sign-in option."};
   if (code === "account_inactive" && status === 403)
     return {code, message: "Your account is inactive. Contact your Bro & Bro administrator."};
   if (status === 429) return {code:"rate_limited",message:"Too many sign-in attempts. Please wait and try again."};
