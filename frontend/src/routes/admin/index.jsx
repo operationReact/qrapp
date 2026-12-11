@@ -10,7 +10,8 @@ import { useAuth } from "@/context/AuthContext";
 import { LocationSelector } from "@/components/LocationSelector";
 import { SectionLocationSelector } from "@/components/SectionLocationSelector";
 import { canUseRootLocationSelector } from "@/lib/sectionLocation";
-import { canViewOperationalDashboard, canAccessAdmin } from "@/lib/roles";
+import { canViewOperationalDashboard, canAccessAdmin, hasRole, ROLE } from "@/lib/roles";
+import OperatorSettlementPanel from "@/components/admin/dashboard/OperatorSettlementPanel";
 import { useAdminDashboard } from "@/context/AdminDashboardContext";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import {
@@ -473,6 +474,8 @@ function AdminDashboardPage() {
         <div className="adp-attention">
           <NeedsAttention dashboard={live} inventoryQuery={inventoryQuery} liveLoading={dashboardLoading} />
         </div>
+
+        {activeLocationId != null && hasRole(user, ROLE.ADMIN, activeLocationId) && !hasRole(user, ROLE.SUPER_ADMIN) && <div className="adp-operator-settlements"><OperatorSettlementPanel locationId={activeLocationId} userId={user?.id ?? user?.info?.id}/></div>}
 
         <div className="adp-revenue">
           <RevenueOrdersPanel
