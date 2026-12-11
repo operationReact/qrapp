@@ -18,6 +18,14 @@ function Onboarding(){
  const [step,setStep]=useState(0);
  const [password,setPassword]=useState(""),[repeat,setRepeat]=useState(""),[accepted,setAccepted]=useState(false);
  useEffect(()=>{
+   // An activation invitation may be opened in the same tab after application submission.
+   // Fragment-only navigation does not remount this route. Reload to clear the old form,
+   // agreement acceptance and token before consuming the new single-use invitation.
+   const onNewInvitation=()=>{if(window.location.hash)window.location.reload();};
+   window.addEventListener("hashchange",onNewInvitation);
+   return ()=>window.removeEventListener("hashchange",onNewInvitation);
+ },[]);
+ useEffect(()=>{
    let active=true;
    // Fragment never goes to the server or referrer; remove it from the browser address.
    if(window.location.hash)window.history.replaceState(window.history.state,"",window.location.pathname+window.location.search);
