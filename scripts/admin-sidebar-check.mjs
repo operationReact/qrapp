@@ -374,7 +374,7 @@ try {
       await page.locator(".adp-workspace").waitFor();
       await page.getByTestId("operator-settlement-panel").getByText("Statement #17",{exact:true}).waitFor();
       assert(scopedRequests.length>0&&scopedRequests.every(id=>id==="1"),"Location admin dashboard requests must be scoped");
-      await page.getByRole("button",{name:"Toggle navigation",exact:true}).first().click();
+      await page.getByRole("button",{name:"Open admin menu",exact:true}).first().click();
       await shell.waitFor();
       assert.equal(await shell.getByRole("link",{name:"Cost & Expenses",exact:true}).count(),0);
       let unauthorizedCalls=0;
