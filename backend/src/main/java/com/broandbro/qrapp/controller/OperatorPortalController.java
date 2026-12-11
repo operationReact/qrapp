@@ -133,6 +133,35 @@ public class OperatorPortalController {
             ORDER BY d.id DESC LIMIT 100
             """,scope.operatorId());
     }
+    /**
+     * Canonical ADMIN accounts created by operator onboarding may read approved
+     * statements only for their selected, currently assigned operator food court.
+     * All grants, membership and operating-model checks are in the same SQL read.
+     */
+    @GetMapping("/location-admin/settlements")
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<Map<String,Object>> locationAdminSettlements(Authentication auth, @RequestParam Long locationId) {
+        return jdbc.queryForList("""
+            SELECT d.id,l.name AS "locationName",d.period_from AS "periodFrom",d.period_to AS "periodTo",
+              d.approved_amount AS "approvedAmount",d.approved_gateway_charges AS "gatewayCharges",
+              d.refund_deduction AS "refundDeduction",d.collection_adjustment AS "collectionAdjustment",
+              d.approved_at AS "approvedAt",coalesce(p.state,'APPROVED') AS "payoutState",p.confirmed_at AS "confirmedAt"
+            FROM users u
+            JOIN user_location_access g ON g.user_id=u.id AND g.active AND g.role='ADMIN'
+            JOIN locations l ON l.id=g.location_id AND l.is_active
+            JOIN food_court_operator_user m ON m.user_id=u.id AND m.active
+            JOIN LATERAL (
+              SELECT operator_id,operating_model FROM location_operating_model_revision
+              WHERE location_id=l.id ORDER BY id DESC LIMIT 1
+            ) r ON r.operator_id=m.operator_id AND r.operating_model='OPERATOR_MANAGED'
+            JOIN operator_settlement_draft d ON d.location_id=l.id AND d.operator_id=m.operator_id
+            LEFT JOIN operator_payout p ON p.draft_id=d.id
+            WHERE u.phone=? AND l.id=? AND u.active AND u.role='ADMIN' AND NOT u.is_super_user
+              AND NOT u.must_change_password AND d.approved_at IS NOT NULL AND d.voided_at IS NULL
+            ORDER BY d.id DESC LIMIT 100
+            """, auth.getName(), locationId);
+    }
+
     static void validateDates(LocalDate from, LocalDate to) {
         if (from == null || to == null || to.isBefore(from) || java.time.temporal.ChronoUnit.DAYS.between(from,to) > 92)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid_review_period");
