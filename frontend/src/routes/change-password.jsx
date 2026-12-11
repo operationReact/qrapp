@@ -4,6 +4,8 @@ import { setUserAuth } from "@/services";
 import { loginUser, updateCurrentUser } from "@/services/auth-service";
 import { getPartnerDisplayName, getPartnerLogoUrl } from "@/lib/partnerBranding";
 import { useAuth } from "@/context/AuthContext";
+import { allowsPortal } from "@/lib/portalLoginErrors";
+import { workspaceHome } from "@/lib/roles";
 
 export const Route = createFileRoute("/change-password")({ component: ChangePassword });
 
@@ -19,8 +21,8 @@ function ChangePassword() {
   })();
   const isPartner = storedUser?.role?.startsWith("PARTNER_");
   const isVendor = storedUser?.role === "VENDOR";
-  const isOperator = storedUser?.role?.startsWith("OPERATOR_");
-  const homePath = isOperator ? "/operator" : isPartner ? "/partner" : isVendor ? "/vendor" : "/";
+  const isOperator = allowsPortal(storedUser, "operator");
+  const homePath = workspaceHome(storedUser);
   const homeLabel = isOperator ? "Operator Portal" : isPartner ? "Partner Portal" : isVendor ? "Supplier Portal" : "your account";
   const partner = isPartner ? (storedUser.partner || { partnerCode: "URBANWRK", displayName: "UrbanWrk" }) : null;
   const partnerDisplayName = getPartnerDisplayName(partner);
@@ -41,7 +43,7 @@ function ChangePassword() {
     setSaving(true);
     try {
       await updateCurrentUser({ currentPassword, newPassword });
-      const refreshedSession = await loginUser({ phone: storedUser?.phone, password: newPassword, ...(isOperator ? {portal:"operator"} : {}) });
+      const refreshedSession = await loginUser({ phone: storedUser?.phone, password: newPassword, portal: isOperator ? "operator" : isPartner ? "partner" : isVendor ? "vendor" : "customer" });
       if (!refreshedSession?.token) throw new Error("Unable to create a new session.");
       setUserAuth(refreshedSession.token);
       setUser({ ...refreshedSession.user, token: refreshedSession.token });
