@@ -25,6 +25,21 @@ class OperatorPortalControllerTest {
         verifyNoInteractions(orders);
     }
 
+    @Test void canonicalAdminStatementsRequireActiveLocationGrantAndCurrentOperatorMembership() {
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        Authentication auth = mock(Authentication.class);
+        when(auth.getName()).thenReturn("location-admin-fixture");
+        when(jdbc.queryForList(anyString(), eq("location-admin-fixture"), eq(12L))).thenReturn(List.of());
+        var controller = new OperatorPortalController(jdbc, mock(OrderService.class));
+        assertTrue(controller.locationAdminSettlements(auth, 12L).isEmpty());
+        verify(jdbc).queryForList(argThat(sql -> sql.contains("g.role='ADMIN'")
+            && sql.contains("g.active") && sql.contains("l.is_active")
+            && sql.contains("m.active") && sql.contains("r.operator_id=m.operator_id")
+            && sql.contains("d.location_id=l.id") && sql.contains("d.operator_id=m.operator_id")
+            && sql.contains("d.approved_at IS NOT NULL") && sql.contains("d.voided_at IS NULL")),
+            eq("location-admin-fixture"), eq(12L));
+    }
+
     @Test void reportingPeriodsAreBounded() {
         LocalDate date=LocalDate.of(2026,12,1);
         assertDoesNotThrow(()->OperatorPortalController.validateDates(date,date.plusDays(30)));
