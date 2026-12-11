@@ -11,6 +11,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.Objects;
 import com.broandbro.qrapp.entity.User;
+import com.broandbro.qrapp.service.WhatsAppOtpService;
+import com.broandbro.qrapp.exception.OtpException;
+import com.broandbro.qrapp.exception.WhatsAppDeliveryException;
 import com.broandbro.qrapp.entity.UserRole;
 import com.broandbro.qrapp.otp.PhoneNumberNormalizer;
 import com.broandbro.qrapp.repository.UserRepository;
@@ -29,14 +32,16 @@ public class OperatorOnboardingController {
     private final JdbcTemplate db;
     private final UserRepository users;
     private final PasswordEncoder encoder;
+    private final WhatsAppOtpService otp;
     private static final SecureRandom RANDOM=new SecureRandom();
     private static final Set<String> PENDING=Set.of("INVITED","SUBMITTED","CHANGES_REQUIRED","APPROVED");
-    public OperatorOnboardingController(JdbcTemplate db,UserRepository users,PasswordEncoder encoder){
-        this.db=db;this.users=users;this.encoder=encoder;
+    public OperatorOnboardingController(JdbcTemplate db,UserRepository users,PasswordEncoder encoder,WhatsAppOtpService otp){
+        this.db=db;this.users=users;this.encoder=encoder;this.otp=otp;
     }
     public record Invitation(Long locationId,String businessName,String contactName,String email,String phone,Integer validityDays){}
     public record Token(String token){}
-    public record Application(String token,String legalName,String tradeName,String businessType,String businessAddress,String gstin,String fssai,boolean declaration){}
+    public record Application(String token,String legalName,String tradeName,String businessType,String businessAddress,String gstin,String fssai,String gstRegistrationStatus,boolean declaration){}
+    public record VerifyPhone(String token,String otp){}
     public record Review(String note){}
     public record Approval(BigDecimal platformCommission,BigDecimal spaceCommission,String settlementCycle,String agreementReference,boolean verified){}
     public record Activation(String token,String password,boolean accepted){}
@@ -83,7 +88,7 @@ public class OperatorOnboardingController {
             SELECT a.id,a.location_id AS "locationId",l.name AS "locationName",a.invited_business AS "businessName",
               a.contact_name AS "contactName",a.email,a.phone,a.status,a.invite_expires_at AS "inviteExpiresAt",
               a.activation_expires_at AS "activationExpiresAt",a.legal_name AS "legalName",a.trade_name AS "tradeName",
-              a.business_type AS "businessType",a.business_address AS "businessAddress",a.gstin,a.fssai,a.review_note AS "reviewNote",
+              a.business_type AS "businessType",a.business_address AS "businessAddress",a.gstin,a.fssai,a.gst_registration_status AS "gstRegistrationStatus",a.phone_verified_at AS "phoneVerifiedAt",a.review_note AS "reviewNote",
               a.platform_commission AS "platformCommission",a.space_commission AS "spaceCommission",a.settlement_cycle AS "settlementCycle",
               a.agreement_reference AS "agreementReference",a.operator_id AS "operatorId",a.created_at AS "createdAt",
               a.approved_at AS "approvedAt",a.activated_at AS "activatedAt",
@@ -122,7 +127,7 @@ public class OperatorOnboardingController {
         var a=lockAdmin(id);String status=(String)a.get("status");
         String token=issueToken();boolean activation="APPROVED".equals(status);
         if(activation)db.update("UPDATE operator_onboarding SET activation_hash=?,activation_expires_at=now()+interval '7 days',updated_at=now() WHERE id=?",digest(token),id);
-        else if(Set.of("INVITED","CHANGES_REQUIRED").contains(status))db.update("UPDATE operator_onboarding SET invite_hash=?,invite_expires_at=now()+interval '7 days',updated_at=now() WHERE id=?",digest(token),id);
+        else if(Set.of("INVITED","CHANGES_REQUIRED").contains(status))db.update("UPDATE operator_onboarding SET invite_hash=?,invite_expires_at=now()+interval '7 days',phone_verified_at=NULL,updated_at=now() WHERE id=?",digest(token),id);
         else throw conflict("link_not_reissuable");
         audit(id,"LINK_REISSUED",auth.getName());return Map.of("id",id,"token",token,"activation",activation);
     }
@@ -140,7 +145,7 @@ public class OperatorOnboardingController {
     public Map<String,Object> changes(@PathVariable long id,@RequestBody Review request,Authentication auth){
         var a=lockAdmin(id);if(!"SUBMITTED".equals(a.get("status")))throw conflict("application_not_submitted");
         String token=issueToken();
-        db.update("UPDATE operator_onboarding SET status='CHANGES_REQUIRED',review_note=?,invite_hash=?,invite_expires_at=now()+interval '7 days',updated_at=now() WHERE id=?",required(request.note(),1000),digest(token),id);
+        db.update("UPDATE operator_onboarding SET status='CHANGES_REQUIRED',review_note=?,invite_hash=?,invite_expires_at=now()+interval '7 days',phone_verified_at=NULL,updated_at=now() WHERE id=?",required(request.note(),1000),digest(token),id);
         audit(id,"CHANGES_REQUIRED",auth.getName());return Map.of("id",id,"token",token);
     }
     @PostMapping("/admin/operator-onboarding/{id}/approve")
@@ -169,23 +174,47 @@ public class OperatorOnboardingController {
         // Only this bearer-link holder can view the application. No token is returned.
         var result=new java.util.LinkedHashMap<String,Object>();
         result.put("locationName",db.queryForObject("SELECT name FROM locations WHERE id=?",String.class,number(a,"location_id")));
-        for(String field:List.of("invited_business","contact_name","email","phone","legal_name","trade_name","business_type","business_address","gstin","fssai","review_note"))result.put(field,a.get(field));
+        for(String field:List.of("invited_business","contact_name","email","phone","legal_name","trade_name","business_type","business_address","gstin","fssai","gst_registration_status","review_note"))result.put(field,a.get(field));
+        result.put("phoneVerified",a.get("phone_verified_at")!=null);
         return result;
+    }
+    @PostMapping("/public/operator-onboarding/request-otp")
+    @Transactional(noRollbackFor={OtpException.class,WhatsAppDeliveryException.class})
+    public Map<String,Object> requestOtp(@RequestBody Token request){
+        var a=byToken(request.token(),false,true);
+        if(a.get("phone_verified_at")!=null)return Map.of("status","VERIFIED");
+        otp.requestOperatorOnboardingOtp((String)a.get("phone"),digest(request.token()));
+        return Map.of("status","SENT");
+    }
+    @PostMapping("/public/operator-onboarding/verify-otp")
+    @Transactional(noRollbackFor=OtpException.class)
+    public Map<String,Object> verifyOtp(@RequestBody VerifyPhone request){
+        var a=byToken(request.token(),false,true);
+        if(a.get("phone_verified_at")!=null)return Map.of("status","VERIFIED");
+        if(request.otp()==null||!request.otp().matches("[0-9]{6}"))throw bad("invalid_otp");
+        otp.verifyOperatorOnboardingOtp((String)a.get("phone"),request.otp(),digest(request.token()));
+        db.update("UPDATE operator_onboarding SET phone_verified_at=now(),updated_at=now() WHERE id=?",number(a,"id"));
+        audit(number(a,"id"),"PHONE_VERIFIED","invite-holder");
+        return Map.of("status","VERIFIED");
     }
     @PostMapping("/public/operator-onboarding/submit")
     @Transactional
     public Map<String,Object> submit(@RequestBody Application request){
         var a=byToken(request.token(),false,true);
+        if(a.get("phone_verified_at")==null)throw bad("phone_verification_required");
         if(!request.declaration())throw bad("declaration_required");
         if(request.businessType()==null||!Set.of("SOLE_PROPRIETOR","PARTNERSHIP","LLP","PRIVATE_LIMITED","OTHER").contains(request.businessType()))throw bad("business_type_required");
         String gst=optional(request.gstin(),15),fssai=optional(request.fssai(),14);
+        String gstStatus=request.gstRegistrationStatus();
+        if(gstStatus==null||!Set.of("REGISTERED","UNREGISTERED","PENDING").contains(gstStatus))throw bad("gst_registration_status_required");
+        if("REGISTERED".equals(gstStatus)!=(gst!=null))throw bad("gstin_registration_status_mismatch");
         if(gst!=null&&!gst.toUpperCase(java.util.Locale.ROOT).matches("[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9]"))throw bad("invalid_gstin");
         if(fssai!=null&&!fssai.matches("[0-9]{14}"))throw bad("invalid_fssai");
         long id=number(a,"id");
         db.update("""
-            UPDATE operator_onboarding SET legal_name=?,trade_name=?,business_type=?,business_address=?,gstin=?,fssai=?,
+            UPDATE operator_onboarding SET legal_name=?,trade_name=?,business_type=?,business_address=?,gstin=?,fssai=?,gst_registration_status=?,
               declaration_at=now(),status='SUBMITTED',invite_hash=NULL,updated_at=now() WHERE id=?
-            """,required(request.legalName(),200),optional(request.tradeName(),200),request.businessType(),required(request.businessAddress(),1000),gst==null?null:gst.toUpperCase(java.util.Locale.ROOT),fssai,id);
+            """,required(request.legalName(),200),optional(request.tradeName(),200),request.businessType(),required(request.businessAddress(),1000),gst==null?null:gst.toUpperCase(java.util.Locale.ROOT),fssai,gstStatus,id);
         audit(id,"SUBMITTED","invite-holder");return Map.of("status","SUBMITTED");
     }
     @PostMapping("/public/operator-onboarding/activation")
