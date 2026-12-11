@@ -34,12 +34,52 @@ class UserServiceLoginTest {
         when(userRepository.findByPhone("+919000000001")).thenReturn(Optional.empty());
         when(userRepository.findByPhone("9000000001")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("secret", "hash")).thenReturn(true);
-        for (String portal : java.util.List.of("partner", "vendor")) {
+        for (String portal : java.util.List.of("customer", "partner", "vendor")) {
             var ex = assertThrows(UserService.PortalLoginException.class,
                     () -> service.login("9000000001", "secret", portal));
             assertEquals("portal_access_denied", ex.getMessage());
         }
         assertEquals("existing", user.getToken());
+        verify(userRepository, never()).save(any(User.class));
+    }
+
+    @Test
+    void everyStaffRoleRequiresOperatorPortalIncludingLegacyRequests() {
+        User user = User.builder().id(7L).phone("9000000001").password("hash")
+                .active(true).token("existing").build();
+        when(userRepository.findByPhone("+919000000001")).thenReturn(Optional.empty());
+        when(userRepository.findByPhone("9000000001")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("secret", "hash")).thenReturn(true);
+        for (UserRole role : java.util.List.of(UserRole.SUPER_ADMIN, UserRole.ADMIN,
+                UserRole.MANAGER, UserRole.KITCHEN_STAFF, UserRole.OPERATOR_ADMIN, UserRole.OPERATOR_STAFF)) {
+            user.setRole(role);
+            String before = user.getToken();
+            for (String portal : java.util.List.of("customer", "partner", "vendor")) {
+                var denied = assertThrows(UserService.PortalLoginException.class,
+                        () -> service.login("9000000001", "secret", portal));
+                assertEquals("portal_access_denied", denied.getMessage());
+            }
+            var legacy = assertThrows(UserService.PortalLoginException.class,
+                    () -> service.login("9000000001", "secret"));
+            assertEquals("portal_access_denied", legacy.getMessage());
+            assertEquals(before, user.getToken());
+            var response = service.login("9000000001", "secret", "operator");
+            assertNotNull(response.getToken());
+            assertNotEquals(before, response.getToken());
+            assertEquals(role.name(), response.getUser().getRole());
+        }
+    }
+
+    @Test
+    void customerCannotSignInToOperatorPortal() {
+        User user = User.builder().id(7L).phone("9000000001").password("hash")
+                .role(UserRole.CUSTOMER).active(true).build();
+        when(userRepository.findByPhone("+919000000001")).thenReturn(Optional.empty());
+        when(userRepository.findByPhone("9000000001")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("secret", "hash")).thenReturn(true);
+        var denied = assertThrows(UserService.PortalLoginException.class,
+                () -> service.login("9000000001", "secret", "operator"));
+        assertEquals("portal_access_denied", denied.getMessage());
         verify(userRepository, never()).save(any(User.class));
     }
 
