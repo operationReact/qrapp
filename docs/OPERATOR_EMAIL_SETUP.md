@@ -1,6 +1,6 @@
 # Operator transactional email setup (production)
  
-Default provider: Resend. Sender: Bro & Bro <admin@broandbro.in>.
+Default provider: Resend. Sender: Bro & Bro Onboarding <onboarding@broandbro.in>. The disabled-by-default SES alternative retains its existing admin@broandbro.in IAM restriction.
  
 1. Create or sign in to the Bro & Bro organization at https://resend.com/signup.
 2. Add broandbro.in under https://resend.com/domains. Select a region and use only the DNS values Resend supplies for this domain. Add the records to its existing Route 53 public hosted zone. Preserve the existing root MX and SPF records, DMARC policy, and SES DKIM records. Do not replace unrelated records; if Resend proposes a conflicting record, review the conflict before changing it.
