@@ -368,6 +368,7 @@ try {
       const shell=page.locator(".bb-compact-admin-sidebar:visible").first();
       await shell.getByRole("button",{name:/Select location, currently/}).click();
       assert.equal(await shell.getByRole("button",{name:"All Locations",exact:true}).count(),0);
+      await shell.getByRole("button",{name:/Select location, currently/}).click();
       assert.equal(await shell.getByRole("link",{name:"Dashboard",exact:true}).count(),1);
       await shell.getByRole("link",{name:"Dashboard",exact:true}).click();
       await page.locator(".adp-workspace").waitFor();
