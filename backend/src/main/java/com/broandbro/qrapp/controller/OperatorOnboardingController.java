@@ -15,6 +15,8 @@ import com.broandbro.qrapp.entity.UserRole;
 import com.broandbro.qrapp.otp.PhoneNumberNormalizer;
 import com.broandbro.qrapp.repository.UserRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import com.broandbro.qrapp.whatsapp.WhatsAppCloudApiClient;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
@@ -29,13 +31,15 @@ public class OperatorOnboardingController {
     private final JdbcTemplate db;
     private final UserRepository users;
     private final PasswordEncoder encoder;
+    private final WhatsAppCloudApiClient whatsapp;
     private static final SecureRandom RANDOM=new SecureRandom();
     private static final Set<String> PENDING=Set.of("INVITED","SUBMITTED","CHANGES_REQUIRED","APPROVED");
-    public OperatorOnboardingController(JdbcTemplate db,UserRepository users,PasswordEncoder encoder){
-        this.db=db;this.users=users;this.encoder=encoder;
+    public OperatorOnboardingController(JdbcTemplate db,UserRepository users,PasswordEncoder encoder,WhatsAppCloudApiClient whatsapp){
+        this.db=db;this.users=users;this.encoder=encoder;this.whatsapp=whatsapp;
     }
     public record Invitation(Long locationId,String businessName,String contactName,String email,String phone,Integer validityDays){}
     public record Token(String token){}
+    public record VerifyOtp(String token,String code){}
     public record Application(String token,String legalName,String tradeName,String businessType,String businessAddress,String gstin,String fssai,boolean declaration){}
     public record Review(String note){}
     public record Approval(BigDecimal platformCommission,BigDecimal spaceCommission,String settlementCycle,String agreementReference,boolean verified){}
@@ -86,7 +90,7 @@ public class OperatorOnboardingController {
               a.business_type AS "businessType",a.business_address AS "businessAddress",a.gstin,a.fssai,a.review_note AS "reviewNote",
               a.platform_commission AS "platformCommission",a.space_commission AS "spaceCommission",a.settlement_cycle AS "settlementCycle",
               a.agreement_reference AS "agreementReference",a.operator_id AS "operatorId",a.created_at AS "createdAt",
-              a.approved_at AS "approvedAt",a.activated_at AS "activatedAt",
+              a.approved_at AS "approvedAt",a.activated_at AS "activatedAt",a.phone_verified_at AS "phoneVerifiedAt",
               mail.event AS "emailStatus",mail.created_at AS "emailAttemptAt"
             FROM operator_onboarding a JOIN locations l ON l.id=a.location_id
             LEFT JOIN LATERAL (SELECT event,created_at FROM operator_onboarding_audit WHERE onboarding_id=a.id AND event LIKE 'EMAIL_%' ORDER BY id DESC LIMIT 1) mail ON true
@@ -122,7 +126,7 @@ public class OperatorOnboardingController {
         var a=lockAdmin(id);String status=(String)a.get("status");
         String token=issueToken();boolean activation="APPROVED".equals(status);
         if(activation)db.update("UPDATE operator_onboarding SET activation_hash=?,activation_expires_at=now()+interval '7 days',updated_at=now() WHERE id=?",digest(token),id);
-        else if(Set.of("INVITED","CHANGES_REQUIRED").contains(status))db.update("UPDATE operator_onboarding SET invite_hash=?,invite_expires_at=now()+interval '7 days',updated_at=now() WHERE id=?",digest(token),id);
+        else if(Set.of("INVITED","CHANGES_REQUIRED").contains(status))db.update("UPDATE operator_onboarding SET invite_hash=?,invite_expires_at=now()+interval '7 days',phone_verified_at=NULL,verified_invite_hash=NULL,updated_at=now() WHERE id=?",digest(token),id);
         else throw conflict("link_not_reissuable");
         audit(id,"LINK_REISSUED",auth.getName());return Map.of("id",id,"token",token,"activation",activation);
     }
@@ -140,7 +144,7 @@ public class OperatorOnboardingController {
     public Map<String,Object> changes(@PathVariable long id,@RequestBody Review request,Authentication auth){
         var a=lockAdmin(id);if(!"SUBMITTED".equals(a.get("status")))throw conflict("application_not_submitted");
         String token=issueToken();
-        db.update("UPDATE operator_onboarding SET status='CHANGES_REQUIRED',review_note=?,invite_hash=?,invite_expires_at=now()+interval '7 days',updated_at=now() WHERE id=?",required(request.note(),1000),digest(token),id);
+        db.update("UPDATE operator_onboarding SET status='CHANGES_REQUIRED',review_note=?,invite_hash=?,invite_expires_at=now()+interval '7 days',phone_verified_at=NULL,verified_invite_hash=NULL,updated_at=now() WHERE id=?",required(request.note(),1000),digest(token),id);
         audit(id,"CHANGES_REQUIRED",auth.getName());return Map.of("id",id,"token",token);
     }
     @PostMapping("/admin/operator-onboarding/{id}/approve")
@@ -149,6 +153,7 @@ public class OperatorOnboardingController {
     public Map<String,Object> approve(@PathVariable long id,@RequestBody Approval request,Authentication auth){
         var a=lockAdmin(id);if(!"SUBMITTED".equals(a.get("status")))throw conflict("application_not_submitted");
         if(!request.verified())throw bad("verify_business_and_agreement");
+        if(a.get("phone_verified_at")==null)throw conflict("mobile_verification_required_request_changes");
         // Validate rates using the operating model's existing policy.
         OperatingModelController.validate(new OperatingModelController.ModelRequest("OPERATOR_MANAGED",1L,request.platformCommission(),request.spaceCommission(),request.settlementCycle(),null));
         assertPhoneAvailable((String)a.get("phone"));
@@ -170,12 +175,54 @@ public class OperatorOnboardingController {
         var result=new java.util.LinkedHashMap<String,Object>();
         result.put("locationName",db.queryForObject("SELECT name FROM locations WHERE id=?",String.class,number(a,"location_id")));
         for(String field:List.of("invited_business","contact_name","email","phone","legal_name","trade_name","business_type","business_address","gstin","fssai","review_note"))result.put(field,a.get(field));
+        result.put("phoneVerified",a.get("phone_verified_at")!=null&&Objects.equals(a.get("verified_invite_hash"),digest(request.token())));
         return result;
+    }
+    @PostMapping("/public/operator-onboarding/request-otp")
+    @Transactional
+    public ResponseEntity<Map<String,Object>> requestOtp(@RequestBody Token request){
+        var a=byToken(request.token(),false,true);long id=number(a,"id");
+        String phone=(String)a.get("phone"),hash=digest(request.token());
+        if(a.get("phone_verified_at")!=null&&Objects.equals(a.get("verified_invite_hash"),hash))
+            return ResponseEntity.ok(Map.of("verified",true));
+        // Serialize the per-phone quota even if separate locations invite the same person.
+        db.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,181))",phone);
+        if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM operator_onboarding_otp WHERE phone=? AND created_at>now()-interval '60 seconds')",Boolean.class,phone))
+           ||db.queryForObject("SELECT count(*) FROM operator_onboarding_otp WHERE phone=? AND created_at>now()-interval '1 hour'",Integer.class,phone)>=5)
+            return ResponseEntity.status(429).body(Map.of("message","Please wait before requesting another code."));
+        db.update("UPDATE operator_onboarding_otp SET state='EXPIRED' WHERE onboarding_id=? AND state='ACTIVE'",id);
+        String code=String.format(java.util.Locale.ROOT,"%06d",RANDOM.nextInt(1_000_000));
+        Long otpId=db.queryForObject("INSERT INTO operator_onboarding_otp(onboarding_id,phone,invite_hash,otp_hash,expires_at,state) VALUES (?,?,?,?,now()+interval '5 minutes','ACTIVE') RETURNING id",Long.class,id,phone,hash,encoder.encode(code));
+        try{whatsapp.sendAuthenticationCode(phone,code);}
+        catch(RuntimeException ex){
+            db.update("UPDATE operator_onboarding_otp SET state='FAILED' WHERE id=?",otpId);
+            return ResponseEntity.status(503).body(Map.of("message","WhatsApp verification is unavailable. Please retry later."));
+        }
+        audit(id,"MOBILE_OTP_SENT","invite-holder");
+        return ResponseEntity.ok(Map.of("verified",false,"sent",true));
+    }
+    @PostMapping("/public/operator-onboarding/verify-otp")
+    @Transactional
+    public ResponseEntity<Map<String,Object>> verifyOtp(@RequestBody VerifyOtp request){
+        var a=byToken(request.token(),false,true);long id=number(a,"id");String hash=digest(request.token());
+        if(a.get("phone_verified_at")!=null&&Objects.equals(a.get("verified_invite_hash"),hash))return ResponseEntity.ok(Map.of("verified",true));
+        var rows=db.queryForList("SELECT * FROM operator_onboarding_otp WHERE onboarding_id=? AND invite_hash=? AND state='ACTIVE' AND expires_at>now() AND attempts<5 FOR UPDATE",id,hash);
+        if(rows.size()!=1)return ResponseEntity.badRequest().body(Map.of("message","Code expired or unavailable. Request a new code."));
+        var otp=rows.get(0);long otpId=number(otp,"id");
+        if(request.code()==null||!request.code().matches("[0-9]{6}")||!encoder.matches(request.code(),(String)otp.get("otp_hash"))){
+            db.update("UPDATE operator_onboarding_otp SET attempts=attempts+1,state=CASE WHEN attempts+1>=5 THEN 'EXPIRED' ELSE state END WHERE id=?",otpId);
+            return ResponseEntity.badRequest().body(Map.of("message","Invalid verification code."));
+        }
+        db.update("UPDATE operator_onboarding_otp SET state='USED' WHERE id=?",otpId);
+        db.update("UPDATE operator_onboarding SET phone_verified_at=now(),verified_invite_hash=? WHERE id=?",hash,id);
+        audit(id,"MOBILE_VERIFIED","invite-holder");
+        return ResponseEntity.ok(Map.of("verified",true));
     }
     @PostMapping("/public/operator-onboarding/submit")
     @Transactional
     public Map<String,Object> submit(@RequestBody Application request){
         var a=byToken(request.token(),false,true);
+        if(a.get("phone_verified_at")==null||!Objects.equals(a.get("verified_invite_hash"),digest(request.token())))throw bad("mobile_verification_required");
         if(!request.declaration())throw bad("declaration_required");
         if(request.businessType()==null||!Set.of("SOLE_PROPRIETOR","PARTNERSHIP","LLP","PRIVATE_LIMITED","OTHER").contains(request.businessType()))throw bad("business_type_required");
         String gst=optional(request.gstin(),15),fssai=optional(request.fssai(),14);
