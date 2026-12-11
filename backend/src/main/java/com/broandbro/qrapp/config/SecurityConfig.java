@@ -99,6 +99,8 @@ public class SecurityConfig {
                                 HttpMethod.POST,
                                 "/api/public/operator-onboarding/application",
                                 "/api/public/operator-onboarding/submit",
+                                "/api/public/operator-onboarding/request-otp",
+                                "/api/public/operator-onboarding/verify-otp",
                                 "/api/public/operator-onboarding/activation",
                                 "/api/public/operator-onboarding/activate",
                                 "/auth/register",
