@@ -8,16 +8,17 @@ import { nearbyRows, formatDistance, matchesLocationQuery } from "@/lib/location
 import { LocateFixed, Check, ShieldCheck, ArrowRight, Store, Search, X } from "lucide-react";
 import "../../styles/social-location-dialog.css";
 
-export default function SocialLocationDialog({ onSelect, required = false }) {
+export default function SocialLocationDialog({ onSelect, required = false, requested = false, onDismiss }) {
   const { user, socialIdentity } = useAuth();
   const { activeLocation } = useLocation();
   if (socialIdentity && (!socialIdentity.locationConfirmed || !activeLocation))
     return <FoodCourtChooser key={socialIdentity.ticket} provider={socialIdentity.provider} onSelect={onSelect} />;
+  if (requested && !activeLocation) return <FoodCourtChooser key="ordering-location" onSelect={onSelect} onDismiss={onDismiss} />;
   if (required && !activeLocation) return <FoodCourtChooser key="required-location" onSelect={onSelect} allowLogin={!user?.token && !socialIdentity} />;
   return null;
 }
 
-function FoodCourtChooser({ provider, onSelect, allowLogin = false }) {
+function FoodCourtChooser({ provider, onSelect, allowLogin = false, onDismiss }) {
   const { availableLocations, activeLocation, isLoading, error, refetch } = useLocation();
   const [selected, setSelected] = useState(activeLocation?.id ? String(activeLocation.id) : "");
   const [origin, setOrigin] = useState(null);
@@ -55,12 +56,12 @@ function FoodCourtChooser({ provider, onSelect, allowLogin = false }) {
     onSelect(choice);
     if (provider) confirmSocialLocation();
   }
-  return <Dialog open={true} onOpenChange={() => {}}>
-    <DialogContent showCloseButton={false} overlayClassName="bb-social-location-overlay" className="bb-social-location-dialog">
+  return <Dialog open={true} onOpenChange={open => { if (!open) onDismiss?.(); }}>
+    <DialogContent showCloseButton={Boolean(onDismiss)} overlayClassName="bb-social-location-overlay" className="bb-social-location-dialog">
       <DialogHeader className="bb-social-location-header">
         <div className="bb-social-location-brand"><img src="/bro-logo.png" alt="Bro & Bro" />{provider && <span><Check size={14} aria-hidden="true" /> {provider === "Apple" ? "Apple" : "Google"} confirmed</span>}</div>
         <DialogTitle className="bb-social-location-title">Choose your food court</DialogTitle>
-        <DialogDescription className="bb-social-location-description">Select where you want to browse and order.</DialogDescription>
+        <DialogDescription className="bb-social-location-description">{onDismiss ? "Choose a food court, then confirm the item and price in its menu before adding it." : "Select where you want to browse and order."}</DialogDescription>
       </DialogHeader>
       <div className="bb-social-location-body">
         <button type="button" disabled={finding || isLoading} onClick={locate} className="bb-social-location-gps">
@@ -84,6 +85,7 @@ function FoodCourtChooser({ provider, onSelect, allowLogin = false }) {
       </div>
       <div className="bb-social-location-footer">
         <button type="button" disabled={!canContinue} onClick={proceed} className="bb-social-location-continue"><span>{choice ? "Continue to menu" : "Select a food court"}</span><ArrowRight size={19} aria-hidden="true"/></button>
+        {onDismiss && <button type="button" onClick={onDismiss} className="bb-social-location-signout">Keep browsing</button>}
         {choice && <p className="bb-social-location-selection" aria-live="polite">Selected: {choice.name || choice.title}</p>}
         {allowLogin && <Link to="/login" className="bb-social-location-signout">Login</Link>}
         {provider && <><div className="bb-social-location-note"><ShieldCheck size={17} aria-hidden="true"/><span>Verify your WhatsApp number at your first checkout.</span></div>
