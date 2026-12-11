@@ -8,6 +8,9 @@ on:
       - "frontend/src/routes/admin/(growth)/recommendations.jsx"
       - "frontend/src/routes/admin/cost-expenses.jsx"
       - "frontend/src/routes/admin/operators.jsx"
+      - "frontend/src/routes/operator-onboarding.jsx"
+      - "frontend/src/styles/operator-onboarding.css"
+      - "scripts/operator-onboarding-check.mjs"
       - "frontend/src/components/admin/dashboard/CostCenterPanel.jsx"
       - "frontend/src/styles/admin-cost-expenses.css"
       - "frontend/src/routes/admin/index.jsx"
@@ -25,6 +28,9 @@ on:
       - "frontend/src/routes/admin/(growth)/recommendations.jsx"
       - "frontend/src/routes/admin/cost-expenses.jsx"
       - "frontend/src/routes/admin/operators.jsx"
+      - "frontend/src/routes/operator-onboarding.jsx"
+      - "frontend/src/styles/operator-onboarding.css"
+      - "scripts/operator-onboarding-check.mjs"
       - "frontend/src/components/admin/dashboard/CostCenterPanel.jsx"
       - "frontend/src/styles/admin-cost-expenses.css"
       - "frontend/src/routes/admin/index.jsx"
@@ -51,7 +57,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/sidebar-browser"
           npm install --prefix "$RUNNER_TEMP/sidebar-browser" --no-audit --no-fund --save-exact playwright@1.56.1
-          cp scripts/admin-sidebar-check.mjs "$RUNNER_TEMP/sidebar-browser/"
+          cp scripts/admin-sidebar-check.mjs scripts/operator-onboarding-check.mjs "$RUNNER_TEMP/sidebar-browser/"
           "$RUNNER_TEMP/sidebar-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Build and test candidate
         working-directory: frontend
@@ -69,6 +75,7 @@ jobs:
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in {1..30}; do curl -fsS http://127.0.0.1:4173/admin >/dev/null && break; sleep 1; done
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/after" node "$RUNNER_TEMP/sidebar-browser/admin-sidebar-check.mjs"
+          SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/onboarding" node "$RUNNER_TEMP/sidebar-browser/operator-onboarding-check.mjs"
       - name: Capture base screenshots
         if: github.event_name == 'pull_request'
         env:
