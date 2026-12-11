@@ -13,6 +13,7 @@ function Onboarding(){
  const [link]=useState(()=>{const p=new URLSearchParams(window.location.hash.slice(1));return {token:p.get("token")||"",activation:p.get("mode")==="activate"};});
  const [data,setData]=useState(null),[error,setError]=useState(""),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[done,setDone]=useState(false);
  const [form,setForm]=useState({legalName:"",tradeName:"",businessType:"",businessAddress:"",gstin:"",fssai:"",declaration:false});
+ const [phoneVerified,setPhoneVerified]=useState(false),[otpSent,setOtpSent]=useState(false),[otpCode,setOtpCode]=useState(""),[otpBusy,setOtpBusy]=useState(false),[otpMessage,setOtpMessage]=useState("");
  const [password,setPassword]=useState(""),[repeat,setRepeat]=useState(""),[accepted,setAccepted]=useState(false);
  useEffect(()=>{
    let active=true;
@@ -20,12 +21,19 @@ function Onboarding(){
    if(window.location.hash)window.history.replaceState(window.history.state,"",window.location.pathname+window.location.search);
    if(!/^[A-Za-z0-9_-]{43}$/.test(link.token)){setLoading(false);setError("This link is missing or invalid. Ask Bro & Bro for a new invitation.");return;}
    client.post(prefix+(link.activation?"activation":"application"),{token:link.token}).then(r=>{
-     if(!active)return;setData(r.data);
+     if(!active)return;setData(r.data);setPhoneVerified(r.data.phoneVerified===true);
      if(!link.activation)setForm({legalName:r.data.legal_name||r.data.invited_business||"",tradeName:r.data.trade_name||"",businessType:r.data.business_type||"",businessAddress:r.data.business_address||"",gstin:r.data.gstin||"",fssai:r.data.fssai||"",declaration:false});
    }).catch(()=>{if(active)setError("This link has expired, already been used, or was revoked. Ask the Super Admin to issue a new link.");}).finally(()=>{if(active)setLoading(false);});
    return ()=>{active=false;};
  },[link]);
  const change=(k,v)=>setForm(f=>({...f,[k]:v}));
+ const handleOtp=async verify=>{
+   setOtpBusy(true);setOtpMessage("");setError("");
+   try{const r=await client.post(prefix+(verify?"verify-otp":"request-otp"),{token:link.token,...(verify?{code:otpCode}:{})});
+     if(r.data.verified){setPhoneVerified(true);setOtpCode("");setOtpMessage("Mobile number verified.");}
+     else{setOtpSent(true);setOtpMessage("Check WhatsApp for your six-digit code.");}
+   }catch(ex){setOtpMessage(ex.response?.data?.message||"Unable to verify. Try again.");}finally{setOtpBusy(false);}
+ };
  const submit=async e=>{
    e.preventDefault();setBusy(true);setError("");
    try{
@@ -44,6 +52,8 @@ function Onboarding(){
  {link.activation?<><div className="rounded-lg border p-3 text-sm"><h2 className="font-semibold">Approved commercial terms</h2><p>App commission: {data.platformCommission}%</p><p>Space commission: {data.spaceCommission}%</p><p>Settlement: {data.settlementCycle}</p><p>Agreement: {data.agreementReference}</p></div>
  <label className="block text-sm">Create password<Input type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={password} onChange={e=>setPassword(e.target.value)}/></label><label className="block text-sm">Confirm password<Input type="password" autoComplete="new-password" required value={repeat} onChange={e=>setRepeat(e.target.value)}/></label><p className="text-xs text-stone-500">At least 12 characters; maximum 72 UTF-8 bytes. Never share your password.</p><label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)} required/>I accept the approved commercial terms and have reviewed the referenced agreement.</label></>:<>
  {data.review_note&&<div className="rounded-lg border border-amber-300 p-3 text-sm"><strong>Changes requested</strong><p className="whitespace-pre-wrap">{data.review_note}</p></div>}
+ <section className="space-y-2 rounded-xl border p-3"><h2 className="font-semibold">Mobile verification</h2>{phoneVerified?<p role="status" className="text-sm font-medium text-green-700">Mobile number verified</p>:<><p className="text-sm text-stone-600">Verify the invited WhatsApp number to continue.</p><Button type="button" variant="outline" disabled={otpBusy} onClick={()=>handleOtp(false)}>{otpSent?"Resend WhatsApp code":"Send WhatsApp code"}</Button>{otpSent&&<div className="flex flex-wrap gap-2"><Input aria-label="Verification code" className="max-w-40" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otpCode} onChange={e=>setOtpCode(e.target.value.replace(/[^0-9]/g,""))}/><Button type="button" disabled={otpBusy||otpCode.length!==6} onClick={()=>handleOtp(true)}>Verify</Button></div>}</>}{otpMessage&&<p role="status" className="text-xs text-stone-600">{otpMessage}</p>}</section>
+ <fieldset disabled={!phoneVerified} className="space-y-4 disabled:opacity-50">
  <h2 className="font-semibold">Business profile</h2>
  <label className="block text-sm">Legal business name<Input required maxLength={200} value={form.legalName} onChange={e=>change("legalName",e.target.value)}/></label>
  <label className="block text-sm">Trade name (optional)<Input maxLength={200} value={form.tradeName} onChange={e=>change("tradeName",e.target.value)}/></label>
@@ -53,8 +63,8 @@ function Onboarding(){
  <label className="block text-sm">GSTIN (if registered)<Input maxLength={15} value={form.gstin} onChange={e=>change("gstin",e.target.value.toUpperCase())}/></label>
  <label className="block text-sm">FSSAI licence / registration number (if available)<Input inputMode="numeric" maxLength={14} value={form.fssai} onChange={e=>change("fssai",e.target.value)}/></label>
  <p className="text-xs text-stone-500">Bro &amp; Bro will verify applicable business documents separately before approval. Do not upload or share banking credentials through this form.</p>
- <label className="flex items-start gap-2 text-sm"><input type="checkbox" required checked={form.declaration} onChange={e=>change("declaration",e.target.checked)}/>I confirm the information is accurate and may be reviewed by Bro &amp; Bro for operator onboarding.</label></>}
- <Button type="submit" className="w-full" disabled={busy||(link.activation?(!accepted||password.length<12||password!==repeat):!form.declaration)}>{busy?"Submitting…":link.activation?"Activate account":"Submit application"}</Button>
+ <label className="flex items-start gap-2 text-sm"><input type="checkbox" required checked={form.declaration} onChange={e=>change("declaration",e.target.checked)}/>I confirm the information is accurate and may be reviewed by Bro &amp; Bro for operator onboarding.</label></fieldset></>}
+ <Button type="submit" className="w-full" disabled={busy||(link.activation?(!accepted||password.length<12||password!==repeat):(!phoneVerified||!form.declaration))}>{busy?"Submitting…":link.activation?"Activate account":"Submit application"}</Button>
  </form>}
  </>}
  </section></main>;
