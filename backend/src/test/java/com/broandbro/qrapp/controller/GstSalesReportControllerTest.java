@@ -13,6 +13,18 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class GstSalesReportControllerTest {
+    @Test void groupsRegistrationsAndPreservesUnknownTax(){
+        var rows=List.<Map<String,Object>>of(
+            Map.of("gstin","36ABCDE1234F1Z5","model","SELF_OPERATED","tax",new BigDecimal("5.00")),
+            Map.of("gstin","36ABCDE1234F1Z5","model","OPERATOR_MANAGED","tax",new BigDecimal("5.00")),
+            Map.of("gstin","36ABCDE1234F1Z5","model","SELF_OPERATED"),
+            Map.of("gstin","29ABCDE1234F1Z5","model","SELF_OPERATED","tax",new BigDecimal("10.00")));
+        var grouped=GstSalesReportController.groupTotals(rows,List.of("gstin","model"),List.of("tax"));
+        assertEquals(3,grouped.size());
+        assertEquals("Incomplete - review",grouped.get(0).get("tax"));
+        assertEquals(new BigDecimal("5.00"),grouped.get(1).get("tax"));
+        assertEquals(new BigDecimal("10.00"),grouped.get(2).get("tax"));
+    }
     @Test void rejectsReversedAndOversizedPeriods(){
         var db=mock(JdbcTemplate.class);
         var controller=new GstSalesReportController(db);
@@ -32,7 +44,9 @@ class GstSalesReportControllerTest {
         assertEquals(200,response.getStatusCode().value());
         assertNotNull(response.getBody());
         try(var wb=new XSSFWorkbook(new ByteArrayInputStream(response.getBody()))){
-            assertEquals(9,wb.getNumberOfSheets());
+            assertEquals(11,wb.getNumberOfSheets());
+            assertNotNull(wb.getSheet("GSTR3B preparation"));
+            assertNotNull(wb.getSheet("GSTR1 HSN preparation"));
             assertEquals(5.0,wb.getSheet("Invoice totals").getRow(1).getCell(6).getNumericCellValue());
             assertEquals("BB-1",wb.getSheet("Invoice register").getRow(1).getCell(0).getStringCellValue());
             assertNotNull(wb.getSheet("Refund review"));
