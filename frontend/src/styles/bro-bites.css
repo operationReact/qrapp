@@ -905,7 +905,7 @@
 .bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row[data-portal="partner"]{grid-column:1/-1;min-height:52px;align-items:center}
 .bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row:not([data-portal="partner"]) .bb-access-business-copy{grid-template-rows:18px minmax(26px,auto)}
 .bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row:not([data-portal="partner"]) .bb-access-business-copy strong{font-size:clamp(10px,3vw,13px);white-space:nowrap}
-.bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row[data-portal="partner"] .bb-access-business-copy{grid-template-rows:auto auto;align-self:center;gap:3px}
+.bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row[data-portal="partner"] .bb-access-business-copy{grid-template-rows:auto auto;align-self:center;justify-items:center;text-align:center;gap:3px;width:100%}
 
 /* A quiet partner-specific accent; the customer CTA remains the only solid red action. */
 .bb-entry-signature.bb-access-premium.bb-access-discovery .bb-access-business-row[data-portal="partner"] {
