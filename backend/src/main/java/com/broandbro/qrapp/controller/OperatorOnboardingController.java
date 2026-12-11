@@ -208,12 +208,15 @@ public class OperatorOnboardingController {
         if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM food_court_operator WHERE lower(trim(legal_name))=lower(trim(?)))",Boolean.class,a.get("legal_name"))))
             throw conflict("operator_already_registered_contact_super_admin");
         Long operator=db.queryForObject("INSERT INTO food_court_operator(legal_name,contact_name,contact_phone,created_by) VALUES (?,?,?,?) RETURNING id",Long.class,a.get("legal_name"),a.get("contact_name"),phone,a.get("approved_by"));
-        User u=users.saveAndFlush(User.builder().name((String)a.get("contact_name")).phone(phone).password(encoder.encode(request.password())).role(UserRole.OPERATOR_ADMIN).isAdmin(false).isSuperUser(false).active(true).termsAccepted(false).mustChangePassword(false).build());
+        User u=users.saveAndFlush(User.builder().name((String)a.get("contact_name")).phone(phone).password(encoder.encode(request.password())).role(UserRole.ADMIN).isAdmin(true).isSuperUser(false).active(true).termsAccepted(false).mustChangePassword(false).build());
         db.update("INSERT INTO food_court_operator_user(user_id,operator_id,created_by) VALUES (?,?,?)",u.getId(),operator,a.get("approved_by"));
         db.update("""
             INSERT INTO location_operating_model_revision(location_id,operating_model,operator_id,platform_commission,space_commission,settlement_cycle,created_by)
             VALUES (?,'OPERATOR_MANAGED',?,?,?,?,?)
             """,location,operator,a.get("platform_commission"),a.get("space_commission"),a.get("settlement_cycle"),a.get("approved_by"));
+        // Reuse the existing location-scoped Admin permission model, not a parallel role.
+        db.update("UPDATE users SET default_location_id=? WHERE id=?",location,u.getId());
+        db.update("INSERT INTO user_location_access(user_id,location_id,role,active) VALUES (?,?,'ADMIN',true)",u.getId(),location);
         db.update("UPDATE operator_onboarding SET status='ACTIVE',operator_id=?,user_id=?,activated_at=now(),activation_hash=NULL,updated_at=now() WHERE id=?",operator,u.getId(),id);
         audit(id,"ACTIVATED","activation-link-holder");return Map.of("status","ACTIVE");
     }

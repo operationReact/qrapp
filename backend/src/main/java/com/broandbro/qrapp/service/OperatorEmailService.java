@@ -78,10 +78,10 @@ public class OperatorEmailService {
         return Map.of("from",FROM,"to",List.of(mail.recipient()),"subject",subject(mail),"text",body(mail));
     }
     private static String subject(InvitationMail mail){
-        return mail.activation()?"Bro & Bro | Activate your operator account":"Bro & Bro | Food court operator invitation";
+        return mail.activation()?"Bro & Bro | Activate your location admin account":"Bro & Bro | Food court operator invitation";
     }
     private static String body(InvitationMail mail){
-        String action=mail.activation()?"Your operator application has been approved. Set your own password using the secure link below.":"You have been invited to complete the operator onboarding application for the food court below.";
+        String action=mail.activation()?"Your operator application has been approved. Set your own password using the secure link below. After activation, use Operator Login to access the standard admin dashboard for your assigned food court.":"You have been invited to complete the operator onboarding application for the food court below. Approval and activation will grant location Admin access only for that food court.";
         return "Hello "+mail.contact()+",\n\n"+action+"\n\nFood court: "+mail.location()+"\n\n"+mail.link()+"\n\nThis private link expires and can only be used for its intended purpose. Do not forward it or share your password. If you were not expecting this email, please disregard it.\n\nBro & Bro";
     }
     static SendEmailRequest request(InvitationMail mail){

@@ -24,6 +24,8 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         try(var in=new ClassPathResource("db/migration/V180__operator_invitation_onboarding.sql").getInputStream()){
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
+        db.execute("ALTER TABLE users ADD COLUMN default_location_id BIGINT, ADD COLUMN role TEXT, ADD COLUMN active BOOLEAN DEFAULT true, ADD COLUMN token TEXT, ADD COLUMN is_admin BOOLEAN DEFAULT false, ADD COLUMN is_super_user BOOLEAN DEFAULT false");
+        db.execute("CREATE TABLE user_location_access(user_id BIGINT NOT NULL REFERENCES users(id),location_id BIGINT NOT NULL REFERENCES locations(id),role TEXT NOT NULL,active BOOLEAN NOT NULL,UNIQUE(user_id,location_id))");
         db.queryForObject("SELECT setval(pg_get_serial_sequence('food_court_operator','id'),2)",Long.class);
         users=mock(UserRepository.class);PasswordEncoder encoder=mock(PasswordEncoder.class);admin=mock(Authentication.class);
         when(admin.getName()).thenReturn("super-admin-test");
@@ -31,9 +33,9 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         when(encoder.encode(anyString())).thenReturn("fixture-encoded");
         when(users.saveAndFlush(any(User.class))).thenAnswer(invocation->{
             User user=invocation.getArgument(0);
-            assertEquals(UserRole.OPERATOR_ADMIN,user.getRole());
-            assertFalse(user.getIsAdmin());assertFalse(user.getIsSuperUser());assertEquals("fixture-encoded",user.getPassword());
-            user.setId(100L);db.update("INSERT INTO users(id) VALUES (?)",user.getId());return user;
+            assertEquals(UserRole.ADMIN,user.getRole());
+            assertTrue(user.getIsAdmin());assertFalse(user.getIsSuperUser());assertEquals("fixture-encoded",user.getPassword());
+            user.setId(100L);db.update("INSERT INTO users(id,role,is_admin,is_super_user) VALUES (?,'ADMIN',true,false)",user.getId());return user;
         });
         controller=new OperatorOnboardingController(db,users,encoder);
     }
@@ -62,9 +64,48 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         assertEquals("Fixture Services",controller.activation(new OperatorOnboardingController.Token(activation)).get("legalName"));
         assertEquals("ACTIVE",controller.activate(new OperatorOnboardingController.Activation(activation,"long-fixture-password",true)).get("status"));
         assertEquals("OPERATOR_MANAGED",db.queryForObject("SELECT operating_model FROM location_operating_model_revision WHERE location_id=1",String.class));
+        assertEquals(1L,db.queryForObject("SELECT default_location_id FROM users WHERE id=100",Long.class));
+        assertEquals(1,db.queryForObject("SELECT count(*) FROM user_location_access WHERE user_id=100 AND location_id=1 AND role='ADMIN' AND active",Integer.class));
+        assertEquals(0,db.queryForObject("SELECT count(*) FROM user_location_access WHERE user_id=100 AND location_id<>1",Integer.class));
         assertEquals(100L,db.queryForObject("SELECT user_id FROM food_court_operator_user WHERE user_id=100",Long.class));
         assertThrows(ResponseStatusException.class,()->controller.activate(new OperatorOnboardingController.Activation(activation,"long-fixture-password",true)));
         assertEquals(4,db.queryForObject("SELECT count(*) FROM operator_onboarding_audit WHERE onboarding_id=?",Integer.class,id));
+        // Membership controls also revoke the normal admin account and its grant.
+        var operating=new OperatingModelController(db,users,mock(PasswordEncoder.class));
+        Long operatorId=db.queryForObject("SELECT operator_id FROM operator_onboarding WHERE id=?",Long.class,id);
+        db.update("UPDATE users SET token='old-session' WHERE id=100");
+        operating.accountStatus(operatorId,100L,false);
+        assertFalse(db.queryForObject("SELECT active FROM users WHERE id=100",Boolean.class));
+        assertNull(db.queryForObject("SELECT token FROM users WHERE id=100",String.class));
+        assertFalse(db.queryForObject("SELECT active FROM user_location_access WHERE user_id=100",Boolean.class));
+        operating.accountStatus(operatorId,100L,true);
+        assertTrue(db.queryForObject("SELECT active FROM users WHERE id=100",Boolean.class));
+        assertTrue(db.queryForObject("SELECT active FROM user_location_access WHERE user_id=100",Boolean.class));
+        Long revision=db.queryForObject("SELECT max(id) FROM location_operating_model_revision WHERE location_id=1",Long.class);
+        operating.configure(1L,new OperatingModelController.ModelRequest("SELF_OPERATED",null,BigDecimal.ZERO,BigDecimal.ZERO,null,revision),admin);
+        assertFalse(db.queryForObject("SELECT active FROM users WHERE id=100",Boolean.class));
+        assertFalse(db.queryForObject("SELECT active FROM user_location_access WHERE user_id=100",Boolean.class));
+        assertThrows(ResponseStatusException.class,()->operating.accountStatus(operatorId,100L,true));
+    }
+    @Test void migrationUpgradesOnlyCurrentActiveOnboardedOperator() throws Exception {
+        // Simulate an already activated account from the previous release.
+        db.update("INSERT INTO users(id,role,token) VALUES (101,'OPERATOR_ADMIN','old-token'),(102,'OPERATOR_ADMIN','legacy-token')");
+        agreement(1,8,5);
+        db.update("INSERT INTO food_court_operator_user(user_id,operator_id,created_by) VALUES (101,1,'test'),(102,2,'test')");
+        db.update("""
+            INSERT INTO operator_onboarding(location_id,invited_business,contact_name,email,phone,status,
+                invite_expires_at,operator_id,user_id,created_by)
+            VALUES (1,'Fixture','Contact','test@example.invalid','9876543210','ACTIVE',now(),1,101,'test'),
+                   (2,'Other','Contact','other@example.invalid','9876543211','ACTIVE',now(),2,102,'test')
+            """);
+        try(var in=new ClassPathResource("db/migration/V181__onboarded_operator_location_admin.sql").getInputStream()){
+            db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
+        }
+        assertEquals("ADMIN",db.queryForObject("SELECT role FROM users WHERE id=101",String.class));
+        assertNull(db.queryForObject("SELECT token FROM users WHERE id=101",String.class));
+        assertEquals(1,db.queryForObject("SELECT count(*) FROM user_location_access WHERE user_id=101 AND location_id=1 AND active",Integer.class));
+        assertEquals("OPERATOR_ADMIN",db.queryForObject("SELECT role FROM users WHERE id=102",String.class));
+        assertEquals(0,db.queryForObject("SELECT count(*) FROM user_location_access WHERE user_id=102",Integer.class));
     }
     @Test void expiredRevokedAndReissuedLinksCannotBeUsed(){
         var invite=controller.invite(request(),admin);long id=((Number)invite.get("id")).longValue();String first=(String)invite.get("token");

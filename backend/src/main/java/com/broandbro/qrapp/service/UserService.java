@@ -404,6 +404,10 @@ public class UserService {
         if (cu != null) {
             if (Duration.between(cu.ts, Instant.now()).compareTo(TOKEN_CACHE_TTL) < 0) {
                 if (Boolean.TRUE.equals(cu.u.getActive())) {
+                    // Location-admin revocation must not wait for the bearer cache TTL.
+                    if (effectiveRole(cu.u) == UserRole.ADMIN) {
+                        return userRepository.findByTokenAndActiveTrue(token);
+                    }
                     return Optional.of(cu.u);
                 }
                 tokenCache.remove(token, cu);
