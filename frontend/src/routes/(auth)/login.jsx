@@ -228,7 +228,7 @@ export const Route = createFileRoute("/(auth)/login")({
                 {businessOptions.map(({ portal, title, description, Icon }) => (
                   <button key={portal} type="button" onClick={() => choosePortal(portal)} className="bb-access-business-row" data-portal={portal}>
                     <span className="bb-welcome-business-icon"><Icon size={19} strokeWidth={1.7} aria-hidden="true" className="bb-access-business-inline-icon"/></span>
-                    <span className="bb-access-business-copy"><strong>{title}</strong><small>{description}</small></span><ArrowUpRight size={15} aria-hidden="true" className="bb-access-business-arrow"/>
+                    <span className="bb-access-business-copy"><strong>{title}</strong><small>{description}</small></span>{portal === "partner" ? <ArrowRight size={16} aria-hidden="true" className="bb-access-business-arrow"/> : <ArrowUpRight size={15} aria-hidden="true" className="bb-access-business-arrow"/>}
                   </button>
                 ))}
               </div>
