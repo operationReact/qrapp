@@ -13,6 +13,10 @@ import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 
 class LocationOperatingExpenseControllerTest {
+ @Test void contributionSubtractsCostCommissionsAndOverheadExactlyOnce(){
+  assertEquals(new BigDecimal("370.00"),LocationOperatingExpenseController.contribution(new BigDecimal("1000.00"),new BigDecimal("400.00"),new BigDecimal("100.00"),new BigDecimal("50.00"),new BigDecimal("80.00")));
+  assertEquals(new BigDecimal("-30.00"),LocationOperatingExpenseController.contribution(new BigDecimal("100.00"),new BigDecimal("80.00"),new BigDecimal("10.00"),new BigDecimal("10.00"),new BigDecimal("30.00")));
+ }
  @Test void invalidExpenseAmountsAndDatesAreRejected(){
   var today=com.broandbro.qrapp.time.BusinessTime.today();
   var valid=new LocationOperatingExpenseController.ExpenseRequest(today,"RENT",new BigDecimal("500.00"),"Monthly rent");
