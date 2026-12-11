@@ -46,7 +46,7 @@ public class GstSalesReportController {
             WHERE i.invoice_date>=? AND i.invoice_date<? ORDER BY i.invoice_date,i.invoice_number LIMIT 100001
             """,from,end);
         var lines=db.queryForList("""
-            SELECT i.invoice_number,i.invoice_date,o.order_number,l.name AS location,
+            SELECT i.invoice_number,i.invoice_date,o.order_number,l.name AS location,i.supplier_gstin,
              r.operating_model,r.operator_id,oi.item_id,oi.hsn_sac,oi.quantity,oi.gst_rate,
              oi.gross_base_amount,oi.discount_amount,oi.taxable_amount,oi.cgst_amount,oi.sgst_amount,
              oi.igst_amount,oi.total_tax,oi.total_customer_price,
@@ -77,7 +77,7 @@ public class GstSalesReportController {
             ORDER BY m.invoice_date,m.id LIMIT 100001
             """,from,end);
         var manualLines=db.queryForList("""
-            SELECT m.invoice_number,m.invoice_date,m.status,m.link_type,m.customer_gstin,mi.line_number,mi.hsn_sac,
+            SELECT m.invoice_number,m.invoice_date,m.status,m.link_type,m.supplier_gstin,m.customer_gstin,mi.line_number,mi.hsn_sac,
              mi.quantity,mi.gst_rate,mi.taxable_amount,mi.cgst_amount,mi.sgst_amount,mi.igst_amount,mi.total_tax,mi.line_total
             FROM manual_invoice m JOIN manual_invoice_line_item mi ON mi.manual_invoice_id=m.id
             WHERE m.invoice_date>=? AND m.invoice_date<? AND m.status IN ('FINALIZED','CANCELLED')
@@ -119,6 +119,9 @@ public class GstSalesReportController {
                     {"Classification","Own supplies and Section 9(5) must be classified independently, based on actual supply; operator attribution alone is not enough."},
                     {"GSTR-1","Review own B2B/B2C supplies, HSN/SAC, credit notes and Section 9(5) Table 15"},
                     {"GSTR-3B","Review own output liability and Section 9(5) Table 3.1.1(i) separately"},
+                    {"Return preparation tabs","GSTIN-wise gross invoice totals and rate/HSN detail. Not a filed return or GSTN import template. Do not sum review categories without reconciliation."},
+                    {"Official utility","https://www.gst.gov.in/download/returns"},
+                    {"Restaurant rate","Qualifying restaurant service outside specified premises generally 5%; do not override actual recorded rates or classify other supplies as restaurant service."},
                     {"Scope","Sales and orders only. Other taxable receipts, expenses, ITC and tax obligations require separate accounting."},
                     {"Privacy","No customer phone numbers, payment credentials or bank details included."},
                     {"Timezone","Invoice dates as recorded. Order and refund timestamps as stored; manual cancellations use IST."}};
@@ -130,18 +133,71 @@ public class GstSalesReportController {
                 summaryRow(summary,2,"Manual finalized standalone",manual.stream().filter(r->"FINALIZED".equals(r.get("status"))&&"STANDALONE".equals(r.get("link_type"))).toList(),number);
                 summary.createFreezePane(0,1);
                 sheet(wb,"Invoice register",invoices,"invoice_number,invoice_date,order_number,location,supplier_gstin,supplier_state_code,place_of_supply,invoice_status,order_status,payment_status,payment_method,operating_model,operator_id,taxable_amount,discount_amount,cgst_amount,sgst_amount,igst_amount,total_tax,grand_total,classification_review",header,number);
-                sheet(wb,"Item tax snapshots",lines,"invoice_number,invoice_date,order_number,location,operating_model,operator_id,item_id,hsn_sac,quantity,gst_rate,gross_base_amount,discount_amount,taxable_amount,cgst_amount,sgst_amount,igst_amount,total_tax,total_customer_price,review",header,number);
+                sheet(wb,"Item tax snapshots",lines,"invoice_number,invoice_date,order_number,location,supplier_gstin,operating_model,operator_id,item_id,hsn_sac,quantity,gst_rate,gross_base_amount,discount_amount,taxable_amount,cgst_amount,sgst_amount,igst_amount,total_tax,total_customer_price,review",header,number);
                 sheet(wb,"Orders",orders,"order_number,created_at,completed_at,location,status,payment_status,payment_method,pre_order,subtotal,coupon_discount,tax,grand_total,refund_status,refund_amount,invoice_number,invoice_date,review",header,number);
                 sheet(wb,"Manual invoices",manual,"invoice_number,invoice_date,status,source_type,link_type,order_number,linked_reference,automatic_invoice_number,supplier_gstin,customer_gstin,place_of_supply_state_code,taxable_amount,discount_amount,cgst_amount,sgst_amount,igst_amount,total_tax,grand_total,cancelled_at,review",header,number);
-                sheet(wb,"Manual item taxes",manualLines,"invoice_number,invoice_date,status,link_type,customer_gstin,line_number,hsn_sac,quantity,gst_rate,taxable_amount,cgst_amount,sgst_amount,igst_amount,total_tax,line_total",header,number);
+                sheet(wb,"Manual item taxes",manualLines,"invoice_number,invoice_date,status,link_type,supplier_gstin,customer_gstin,line_number,hsn_sac,quantity,gst_rate,taxable_amount,cgst_amount,sgst_amount,igst_amount,total_tax,line_total",header,number);
                 sheet(wb,"Refund review",refunds,"refund_id,order_number,invoice_number,invoice_date,location,created_at,completed_at,status,method,amount,provider_refund_id,operator_settlement_tax_reversal,review",header,number);
                 sheet(wb,"Manual cancellation review",cancellations,"invoice_number,invoice_date,cancelled_at,customer_gstin,taxable_amount,total_tax,grand_total,review",header,number);
+                var candidates=new java.util.ArrayList<Map<String,Object>>();
+                for(var invoice:invoices){
+                    var row=new java.util.LinkedHashMap<String,Object>(invoice);
+                    String model=String.valueOf(invoice.get("operating_model"));
+                    String category="SELF_OPERATED".equals(model)?"Own supplies - review 3.1(a)"
+                        :"OPERATOR_MANAGED".equals(model)?"Operator supplies - review Table 15 / 3.1.1(i)"
+                        :"Unclassified - resolve before filing";
+                    if(!"ISSUED".equals(invoice.get("invoice_status")))category="Invoice status - review";
+                    row.put("return_review",category);
+                    candidates.add(row);
+                }
+                for(var invoice:manual){
+                    var row=new java.util.LinkedHashMap<String,Object>(invoice);
+                    row.put("return_review","FINALIZED".equals(invoice.get("status"))&&"STANDALONE".equals(invoice.get("link_type"))
+                        ?"Manual standalone - classify and reconcile":"Manual linked/cancelled - review, avoid duplication");
+                    candidates.add(row);
+                }
+                var grouped=groupTotals(candidates,List.of("supplier_gstin","return_review"),
+                    List.of("taxable_amount","cgst_amount","sgst_amount","igst_amount","total_tax","grand_total"));
+                sheet(wb,"GSTR3B preparation",grouped,"supplier_gstin,return_review,record_count,taxable_amount,cgst_amount,sgst_amount,igst_amount,total_tax,grand_total",header,number);
+                var hsnRows=new java.util.ArrayList<Map<String,Object>>();
+                for(var item:lines){
+                    var row=new java.util.LinkedHashMap<String,Object>(item);
+                    row.put("source","Automatic - recipient status and classification review");
+                    hsnRows.add(row);
+                }
+                for(var item:manualLines){
+                    var row=new java.util.LinkedHashMap<String,Object>(item);
+                    row.put("source","Manual "+item.get("link_type")+" "+item.get("status")+" - reconcile");
+                    hsnRows.add(row);
+                }
+                var hsn=groupTotals(hsnRows,List.of("supplier_gstin","source","hsn_sac","gst_rate"),
+                    List.of("taxable_amount","cgst_amount","sgst_amount","igst_amount","total_tax"));
+                sheet(wb,"GSTR1 HSN preparation",hsn,"supplier_gstin,source,hsn_sac,gst_rate,record_count,taxable_amount,cgst_amount,sgst_amount,igst_amount,total_tax",header,number);
                 wb.write(output);
                 return ResponseEntity.ok().contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                     .header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=BroBro-GST-"+from+"-"+to+".xlsx")
                     .cacheControl(CacheControl.noStore()).body(output.toByteArray());
             }finally{wb.dispose();}
         }
+    }
+    static List<Map<String,Object>> groupTotals(List<Map<String,Object>> records,List<String> dimensions,List<String> measures){
+        var groups=new java.util.LinkedHashMap<List<String>,List<Map<String,Object>>>();
+        for(var row:records){
+            var key=dimensions.stream().map(k->row.get(k)==null?"MISSING - review":row.get(k).toString()).toList();
+            groups.computeIfAbsent(key,k->new java.util.ArrayList<>()).add(row);
+        }
+        var result=new java.util.ArrayList<Map<String,Object>>();
+        for(var entry:groups.entrySet()){
+            var out=new java.util.LinkedHashMap<String,Object>();
+            for(int i=0;i<dimensions.size();i++)out.put(dimensions.get(i),entry.getKey().get(i));
+            out.put("record_count",entry.getValue().size());
+            for(String measure:measures){
+                if(entry.getValue().stream().anyMatch(r->r.get(measure)==null))out.put(measure,"Incomplete - review");
+                else out.put(measure,entry.getValue().stream().map(r->new BigDecimal(r.get(measure).toString())).reduce(BigDecimal.ZERO,BigDecimal::add));
+            }
+            result.add(out);
+        }
+        return result;
     }
     private static void summaryRow(Sheet s,int index,String label,List<Map<String,Object>> data,CellStyle style){
         var row=s.createRow(index);row.createCell(0).setCellValue(label);row.createCell(1).setCellValue(data.size());
