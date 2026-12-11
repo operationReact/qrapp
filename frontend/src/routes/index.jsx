@@ -60,6 +60,7 @@ function HomeEntry() {
 
 function MenuPage() {
   const isMobile = useIsMobile();
+  const { socialIdentity } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [period, setPeriod] = useState(()=>mealPeriod());
   const homeRef = useRef(null);
@@ -83,7 +84,7 @@ function MenuPage() {
 
   const [orderingLocationRequested, setOrderingLocationRequested] = useState(false);
   // Preview only: never persist this catalogue location or use it for cart/checkout.
-  const previewLocation = !activeLocationId ? availableLocations.filter(l => l.id != null && l.active !== false && l.isActive !== false).slice().sort((a,b) => String(a.name || a.id).localeCompare(String(b.name || b.id)))[0] : null;
+  const previewLocation = !activeLocationId && !socialIdentity ? availableLocations.filter(l => l.id != null && l.active !== false && l.isActive !== false).slice().sort((a,b) => String(a.name || a.id).localeCompare(String(b.name || b.id)))[0] : null;
   const catalogueLocationId = activeLocationId || previewLocation?.id;
   const requestOrderingLocation = !activeLocationId ? () => setOrderingLocationRequested(true) : undefined;
   const availableLocationsRef = useRef(availableLocations);
@@ -206,6 +207,8 @@ function MenuPage() {
     if (locationsLoading && savedLocation) {
       return <main className="grid min-h-[60vh] place-items-center" role="status">Loading your food court…</main>;
     }
+    // Preserve the existing social account onboarding confirmation flow.
+    if (socialIdentity) return <main className="min-h-dvh bg-background"><SocialLocationDialog required onSelect={handleLocationSelect}/></main>;
     // A first-time visitor can browse without a selected ordering location.
   }
 
