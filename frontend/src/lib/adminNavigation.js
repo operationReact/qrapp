@@ -45,6 +45,7 @@ export const ADMIN_NAVIGATION = [
     { to: "/admin/promotions", label: "Promotions", icon: TicketIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/milestones", label: "Milestones", icon: TrophyIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
   ] },
+  { section: "Stock Management", icon: CubeIcon, items: [{ to: "/admin/stock-management", label: "Stock Management", icon: CubeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] }] },
   { section: "Food Court", icon: BuildingOfficeIcon, items: [
     { to: "/admin/food-court", label: "Food Court", icon: BuildingOfficeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
   ] },
