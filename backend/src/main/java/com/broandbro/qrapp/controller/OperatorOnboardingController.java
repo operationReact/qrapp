@@ -91,12 +91,13 @@ public class OperatorOnboardingController {
               a.activation_expires_at AS "activationExpiresAt",a.legal_name AS "legalName",a.trade_name AS "tradeName",
               a.business_type AS "businessType",a.business_address AS "businessAddress",a.gstin,a.fssai,a.review_note AS "reviewNote",
               a.platform_commission AS "platformCommission",a.space_commission AS "spaceCommission",a.settlement_cycle AS "settlementCycle",
-              a.agreement_reference AS "agreementReference",a.agreement_required AS "agreementRequired",a.operator_id AS "operatorId",a.created_at AS "createdAt",
+              a.agreement_reference AS "agreementReference",a.agreement_required AS "agreementRequired",g.id AS "currentAgreementId",g.state AS "currentAgreementState",g.platform_commission AS "agreementPlatformCommission",g.space_commission AS "agreementSpaceCommission",g.settlement_cycle AS "agreementSettlementCycle",a.operator_id AS "operatorId",a.created_at AS "createdAt",
               a.approved_at AS "approvedAt",a.activated_at AS "activatedAt",
               mail.event AS "emailStatus",mail.created_at AS "emailAttemptAt",
               b.account_holder AS "accountHolder",b.bank_name AS "bankName",right(b.account_number,4) AS "bankLast4",b.ifsc,b.verified_at AS "bankVerifiedAt"
             FROM operator_onboarding a JOIN locations l ON l.id=a.location_id
             LEFT JOIN operator_onboarding_bank b ON b.onboarding_id=a.id
+            LEFT JOIN operator_agreement g ON g.onboarding_id=a.id AND g.state IN ('ISSUED','EXECUTION_RECORDED')
             LEFT JOIN LATERAL (SELECT event,created_at FROM operator_onboarding_audit WHERE onboarding_id=a.id AND event LIKE 'EMAIL_%' ORDER BY id DESC LIMIT 1) mail ON true
             ORDER BY a.id DESC LIMIT 200
             """);
@@ -147,6 +148,7 @@ public class OperatorOnboardingController {
     @Transactional
     public Map<String,Object> changes(@PathVariable long id,@RequestBody Review request,Authentication auth){
         var a=lockAdmin(id);if(!"SUBMITTED".equals(a.get("status")))throw conflict("application_not_submitted");
+        if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM operator_agreement WHERE onboarding_id=? AND state IN ('ISSUED','EXECUTION_RECORDED'))",Boolean.class,id)))throw conflict("cancel_unsigned_agreement_before_changing_application");
         String token=issueToken();
         db.update("UPDATE operator_onboarding SET status='CHANGES_REQUIRED',review_note=?,invite_hash=?,invite_expires_at=now()+interval '7 days',updated_at=now() WHERE id=?",required(request.note(),1000),digest(token),id);
         audit(id,"CHANGES_REQUIRED",auth.getName());return Map.of("id",id,"token",token);
