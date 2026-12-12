@@ -66,4 +66,12 @@ class LocationAdminStaffControllerTest {
   assertEquals(new java.math.BigDecimal("187.50"),LocationAdminStaffController.overtimePay(75,new java.math.BigDecimal("150.00")));
   assertEquals(new java.math.BigDecimal("0.00"),LocationAdminStaffController.overtimePay(0,new java.math.BigDecimal("150.00")));
  }
+
+ @Test void configuredPoliciesProrateAndApplyExplicitDeductionBases(){
+  var amount=new java.math.BigDecimal("26000.00");var days=new java.math.BigDecimal("13");var standard=new java.math.BigDecimal("26");
+  assertEquals(new java.math.BigDecimal("13000.00"),LocationAdminStaffController.policyBase("MONTHLY",amount,days,standard));
+  assertEquals(new java.math.BigDecimal("26000.00"),LocationAdminStaffController.policyBase("MONTHLY",amount,new java.math.BigDecimal("30"),standard));
+  assertEquals(new java.math.BigDecimal("6500.00"),LocationAdminStaffController.policyBase("DAILY",new java.math.BigDecimal("500"),days,standard));
+  assertEquals(new java.math.BigDecimal("1800.00"),LocationAdminStaffController.percentage(new java.math.BigDecimal("15000"),new java.math.BigDecimal("12")));
+ }
 }
