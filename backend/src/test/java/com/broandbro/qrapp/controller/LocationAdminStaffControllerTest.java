@@ -61,4 +61,9 @@ class LocationAdminStaffControllerTest {
   assertEquals(403,assertThrows(ResponseStatusException.class,()->controller.saveWorkday(auth,99L,12L,new LocationAdminStaffController.WorkdayRequest(today,null,null,"PRESENT",null,null))).getStatusCode().value());
   verifyNoInteractions(users);
  }
+
+ @Test void overtimeIsComputedFromMinutesAndAgreedRate(){
+  assertEquals(new java.math.BigDecimal("187.50"),LocationAdminStaffController.overtimePay(75,new java.math.BigDecimal("150.00")));
+  assertEquals(new java.math.BigDecimal("0.00"),LocationAdminStaffController.overtimePay(0,new java.math.BigDecimal("150.00")));
+ }
 }
