@@ -79,7 +79,21 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         assertThrows(ResponseStatusException.class,()->controller.approve(id,approval(),admin));
         byte[] issued=agreements.download(agreementId,false,admin).getBody();
         assertThrows(ResponseStatusException.class,()->agreements.execution(agreementId,new org.springframework.mock.web.MockMultipartFile("document","issued.pdf","application/pdf",issued),"EXTERNAL_WET_INK","fixture authority","fixture stamp","fixture registration","fixture execution",true,admin));
+        var signing=new OperatorAgreementSigningController(db);
+        String firstSigning=(String)agreements.signingLink(agreementId,admin).get("token");
+        String signingToken=(String)agreements.signingLink(agreementId,admin).get("token");
+        assertThrows(ResponseStatusException.class,()->signing.review(new OperatorAgreementSigningController.Token(firstSigning)));
+        assertEquals("Operator representative",signing.review(new OperatorAgreementSigningController.Token(signingToken)).getBody().get("operator_signer"));
+        assertArrayEquals(issued,signing.pdf(new OperatorAgreementSigningController.Token(signingToken)).getBody());
         byte[] signedFixture=OperatorAgreementController.pdf("Synthetic test execution evidence only");
+        String issuedHash=OperatorAgreementController.hash(issued);
+        var upload=new org.springframework.mock.web.MockMultipartFile("document","fixture.pdf","application/pdf",signedFixture);
+        assertThrows(ResponseStatusException.class,()->signing.returned(signingToken,"wrong","Operator representative",true,upload));
+        assertThrows(ResponseStatusException.class,()->signing.returned(signingToken,issuedHash,"Wrong representative",true,upload));
+        try{assertEquals("RETURNED_FOR_VERIFICATION",signing.returned(signingToken,issuedHash,"Operator representative",true,upload).getBody().get("status"));}catch(java.io.IOException e){throw new AssertionError(e);}
+        assertThrows(ResponseStatusException.class,()->signing.review(new OperatorAgreementSigningController.Token(signingToken)));
+        assertThrows(ResponseStatusException.class,()->agreements.signingLink(agreementId,admin));
+        assertArrayEquals(signedFixture,agreements.returnedPdf(agreementId,admin).getBody());
         try{agreements.execution(agreementId,new org.springframework.mock.web.MockMultipartFile("document","fixture.pdf","application/pdf",signedFixture),"EXTERNAL_WET_INK","fixture authority","fixture stamp","fixture registration","fixture execution",true,admin);}catch(java.io.IOException e){throw new AssertionError(e);}
         assertThrows(ResponseStatusException.class,()->controller.approve(id,approval(),admin));
         var correctApproval=new OperatorOnboardingController.Approval(new BigDecimal("5.00"),new BigDecimal("8.00"),"WEEKLY",OperatorAgreementController.reference(agreementId),true);
