@@ -43,7 +43,9 @@ public class OperatorOnboardingController {
     public record BankVerification(String reference){}
     public record Review(String note){}
     public record Approval(BigDecimal platformCommission,BigDecimal spaceCommission,String settlementCycle,String agreementReference,boolean verified){}
-    public record Activation(String token,String password,boolean accepted){}
+    public record Activation(String token,String password,boolean accepted,String agreementHash){
+        public Activation(String token,String password,boolean accepted){this(token,password,accepted,null);}
+    }
     static String issueToken(){byte[] bytes=new byte[32];RANDOM.nextBytes(bytes);return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);}
     static String digest(String token){
         if(token==null||!token.matches("[A-Za-z0-9_-]{43}"))throw invalidLink();
@@ -89,7 +91,7 @@ public class OperatorOnboardingController {
               a.activation_expires_at AS "activationExpiresAt",a.legal_name AS "legalName",a.trade_name AS "tradeName",
               a.business_type AS "businessType",a.business_address AS "businessAddress",a.gstin,a.fssai,a.review_note AS "reviewNote",
               a.platform_commission AS "platformCommission",a.space_commission AS "spaceCommission",a.settlement_cycle AS "settlementCycle",
-              a.agreement_reference AS "agreementReference",a.operator_id AS "operatorId",a.created_at AS "createdAt",
+              a.agreement_reference AS "agreementReference",a.agreement_required AS "agreementRequired",a.operator_id AS "operatorId",a.created_at AS "createdAt",
               a.approved_at AS "approvedAt",a.activated_at AS "activatedAt",
               mail.event AS "emailStatus",mail.created_at AS "emailAttemptAt",
               b.account_holder AS "accountHolder",b.bank_name AS "bankName",right(b.account_number,4) AS "bankLast4",b.ifsc,b.verified_at AS "bankVerifiedAt"
@@ -158,6 +160,14 @@ public class OperatorOnboardingController {
         if(!Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM operator_onboarding_bank WHERE onboarding_id=? AND verified_at IS NOT NULL)",Boolean.class,id)))throw conflict("verify_payout_bank_account_first");
         // Validate rates using the operating model's existing policy.
         OperatingModelController.validate(new OperatingModelController.ModelRequest("OPERATOR_MANAGED",1L,request.platformCommission(),request.spaceCommission(),request.settlementCycle(),null));
+        if(Boolean.TRUE.equals(a.get("agreement_required"))){
+            var g=verifiedAgreement(id);
+            if(!OperatorAgreementController.reference(number(g,"id")).equals(request.agreementReference())
+              ||((BigDecimal)g.get("platform_commission")).compareTo(request.platformCommission())!=0
+              ||((BigDecimal)g.get("space_commission")).compareTo(request.spaceCommission())!=0
+              ||!Objects.equals(g.get("settlement_cycle"),request.settlementCycle()))
+                throw conflict("approval_must_match_executed_agreement");
+        }
         assertPhoneAvailable((String)a.get("phone"));
         Long current=lockLocation(number(a,"location_id"));
         if(!Objects.equals(current,a.get("expected_revision_id")))throw conflict("location_configuration_changed_reissue");
@@ -244,8 +254,15 @@ public class OperatorOnboardingController {
     @PostMapping("/public/operator-onboarding/activation")
     public Map<String,Object> activation(@RequestBody Token request){
         var a=byToken(request.token(),true,false);
-        return Map.of("legalName",a.get("legal_name"),"phone",a.get("phone"),"locationName",db.queryForObject("SELECT name FROM locations WHERE id=?",String.class,number(a,"location_id")),
-            "platformCommission",a.get("platform_commission"),"spaceCommission",a.get("space_commission"),"settlementCycle",a.get("settlement_cycle"),"agreementReference",a.get("agreement_reference"));
+        var result=new java.util.LinkedHashMap<String,Object>();
+        result.putAll(Map.of("legalName",a.get("legal_name"),"phone",a.get("phone"),"locationName",db.queryForObject("SELECT name FROM locations WHERE id=?",String.class,number(a,"location_id")),
+            "platformCommission",a.get("platform_commission"),"spaceCommission",a.get("space_commission"),"settlementCycle",a.get("settlement_cycle"),"agreementReference",a.get("agreement_reference")));
+        if(Boolean.TRUE.equals(a.get("agreement_required"))){
+            var g=verifiedAgreement(number(a,"id"));
+            result.put("agreementHash",g.get("executed_hash"));result.put("terms",g.get("terms_text"));
+            result.put("agreementRequired",true);
+        }
+        return result;
     }
     @PostMapping("/public/operator-onboarding/activate")
     @Transactional
@@ -255,6 +272,12 @@ public class OperatorOnboardingController {
         if(!Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM operator_onboarding_bank WHERE onboarding_id=? AND verified_at IS NOT NULL)",Boolean.class,number(a,"id"))))throw conflict("verify_payout_bank_account_first");
         if(request.password()==null||request.password().length()<12||request.password().getBytes(StandardCharsets.UTF_8).length>72)throw bad("password_min_12_max_72_bytes");
         long id=number(a,"id"),location=number(a,"location_id");
+        if(Boolean.TRUE.equals(a.get("agreement_required"))){
+            var g=verifiedAgreement(id);
+            if(!Objects.equals(request.agreementHash(),g.get("executed_hash")))throw conflict("review_current_executed_agreement");
+            if(db.update("UPDATE operator_agreement SET accepted_at=now(),accepted_hash=executed_hash WHERE id=? AND state='EXECUTION_RECORDED' AND accepted_at IS NULL",number(g,"id"))!=1)throw conflict("agreement_already_accepted");
+            db.update("INSERT INTO operator_agreement_audit(agreement_id,event,actor,detail) VALUES (?,'TERMS_ACCEPTED','activation-link-holder',?)",number(g,"id"),request.agreementHash());
+        }
         Long current=lockLocation(location);
         if(!Objects.equals(current,a.get("expected_revision_id")))throw conflict("location_configuration_changed_contact_super_admin");
         checkUnassigned(current);
@@ -273,5 +296,19 @@ public class OperatorOnboardingController {
         db.update("INSERT INTO user_location_access(user_id,location_id,role,active) VALUES (?,?,'ADMIN',true)",u.getId(),location);
         db.update("UPDATE operator_onboarding SET status='ACTIVE',operator_id=?,user_id=?,activated_at=now(),activation_hash=NULL,updated_at=now() WHERE id=?",operator,u.getId(),id);
         audit(id,"ACTIVATED","activation-link-holder");return Map.of("status","ACTIVE");
+    }
+
+    private Map<String,Object> verifiedAgreement(long id){
+        var rows=db.queryForList("SELECT id,platform_commission,space_commission,settlement_cycle,executed_hash,terms_text,effective_to FROM operator_agreement WHERE onboarding_id=? AND state='EXECUTION_RECORDED' AND effective_to>=? AND executed_pdf IS NOT NULL",id,com.broandbro.qrapp.time.BusinessTime.today());
+        if(rows.size()!=1)throw conflict("verified_executed_agreement_required");
+        return rows.get(0);
+    }
+    @PostMapping("/public/operator-onboarding/agreement-pdf")
+    public org.springframework.http.ResponseEntity<byte[]> activationAgreement(@RequestBody Token request){
+        var a=byToken(request.token(),true,false);
+        if(!Boolean.TRUE.equals(a.get("agreement_required")))throw invalidLink();
+        var g=verifiedAgreement(number(a,"id"));
+        byte[] data=db.queryForObject("SELECT executed_pdf FROM operator_agreement WHERE id=?",byte[].class,number(g,"id"));
+        return OperatorAgreementController.pdfResponse(number(g,"id"),true,data);
     }
 }
