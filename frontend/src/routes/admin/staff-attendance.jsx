@@ -44,7 +44,7 @@ function AttendanceWorkspace({locationId,name,userId}){
  <label className={field}>Attendance<select className="h-10 rounded-md border bg-white px-2" value={form.status} onChange={e=>setForm({...form,status:e.target.value})}>{Object.entries(statuses).map(([k,v])=><option value={k} key={k}>{v}</option>)}</select></label>
  <label className={field}>Agreed daily rate (₹)<Input type="number" min="0" max="9999999999.99" step="0.01" value={form.dailyRate} onChange={e=>setForm({...form,dailyRate:e.target.value})}/></label>
  <label className={field+" sm:col-span-2"}>Note<Input maxLength={240} value={form.note} onChange={e=>setForm({...form,note:e.target.value})}/></label>
- <p className="text-xs text-stone-500 sm:col-span-2">Future shifts must remain unmarked. Only same-day shifts are supported. Daily rate is optional until payroll review.</p>
+ <p className="text-xs text-stone-500 sm:col-span-2">Future shifts must remain unmarked. Only same-day shifts are supported. Daily rate is optional until payroll review. Saving the same staff member and date updates their existing workday with an audit record.</p>
  <Button type="submit" disabled={!valid||save.isPending}>{save.isPending?"Saving…":"Save workday"}</Button>
  {save.isError&&<p role="alert" className="text-sm text-red-700">Could not save workday. Check staff, dates and access.</p>}
  </form>}
