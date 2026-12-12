@@ -405,7 +405,7 @@ try {
         const workspace=page.getByTestId(testid);await workspace.waitFor();
         assert(await workspace.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Workspace overflow: "+route);
         if(route==="ingredients"){
-          await workspace.getByText("Rice",{exact:true}).waitFor();
+          await workspace.getByRole("button",{name:/Rice/}).waitFor();
           await workspace.getByRole("button",{name:"Order consumption",exact:true}).click();
           await workspace.getByRole("button",{name:"Review",exact:true}).click();
           await workspace.getByText("0.25 KG · available 10",{exact:true}).waitFor();
