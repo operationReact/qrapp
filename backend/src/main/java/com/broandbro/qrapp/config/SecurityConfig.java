@@ -101,6 +101,7 @@ public class SecurityConfig {
                                 "/api/public/operator-onboarding/submit",
                                 "/api/public/operator-onboarding/activation",
                                 "/api/public/operator-onboarding/activate",
+                                "/api/public/operator-onboarding/agreement-pdf",
                                 "/auth/register",
                                 "/auth/register/request-otp",
                                 "/auth/register/verify-otp",
