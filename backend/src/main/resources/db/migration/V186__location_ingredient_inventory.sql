@@ -25,6 +25,8 @@ CREATE TABLE location_ingredient_consumption (
  location_id BIGINT NOT NULL REFERENCES locations(id),
  operator_id BIGINT REFERENCES food_court_operator(id),
  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ configured_item_lines INTEGER NOT NULL DEFAULT 0 CHECK(configured_item_lines>=0),
+ unconfigured_item_lines INTEGER NOT NULL DEFAULT 0 CHECK(unconfigured_item_lines>=0),
  applied_at TIMESTAMPTZ,
  applied_by BIGINT REFERENCES users(id)
 );
@@ -62,6 +64,14 @@ BEGIN
     JOIN location_ingredient i ON i.id=rec.ingredient_id WHERE oi.order_id=NEW.id AND i.location_id=NEW.location_id AND i.operator_id IS NOT DISTINCT FROM r.operator_id)
    ON CONFLICT(order_id) DO NOTHING;
    IF FOUND THEN
+    UPDATE location_ingredient_consumption c SET
+     configured_item_lines=(SELECT count(*) FROM order_item oi WHERE oi.order_id=NEW.id AND EXISTS(
+      SELECT 1 FROM location_ingredient_recipe rec JOIN location_ingredient i ON i.id=rec.ingredient_id
+      WHERE rec.menu_item_id=oi.item_id AND i.location_id=c.location_id AND i.operator_id IS NOT DISTINCT FROM c.operator_id)),
+     unconfigured_item_lines=(SELECT count(*) FROM order_item oi WHERE oi.order_id=NEW.id AND NOT EXISTS(
+      SELECT 1 FROM location_ingredient_recipe rec JOIN location_ingredient i ON i.id=rec.ingredient_id
+      WHERE rec.menu_item_id=oi.item_id AND i.location_id=c.location_id AND i.operator_id IS NOT DISTINCT FROM c.operator_id))
+    WHERE c.order_id=NEW.id;
     INSERT INTO location_ingredient_consumption_line(order_id,ingredient_id,quantity)
     SELECT NEW.id,i.id,sum(oi.quantity*rec.quantity)
     FROM order_item oi JOIN location_ingredient_recipe rec ON rec.menu_item_id=oi.item_id
