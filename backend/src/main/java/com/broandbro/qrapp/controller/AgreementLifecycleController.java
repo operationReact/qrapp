@@ -36,7 +36,7 @@ public class AgreementLifecycleController {
  public List<Map<String,Object>> expiry(){
   return db.queryForList("""
    SELECT g.id,a.legal_name AS "operatorName",l.name AS "locationName",g.effective_to AS "effectiveTo",
-    g.effective_to-? AS "daysRemaining"
+    g.effective_to-CAST(? AS DATE) AS "daysRemaining"
    FROM operator_agreement g JOIN operator_onboarding a ON a.id=g.onboarding_id JOIN locations l ON l.id=a.location_id
    WHERE g.state='EXECUTION_RECORDED' AND a.status='ACTIVE'
     AND a.operator_id=(SELECT v.operator_id FROM location_operating_model_revision v WHERE v.location_id=a.location_id ORDER BY v.id DESC LIMIT 1)
