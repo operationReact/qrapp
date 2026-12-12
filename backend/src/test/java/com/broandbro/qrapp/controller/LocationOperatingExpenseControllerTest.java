@@ -44,4 +44,10 @@ class LocationOperatingExpenseControllerTest {
   assertEquals(403,assertThrows(ResponseStatusException.class,()->c.list(auth,9L,today,today)).getStatusCode().value());
   verify(jdbc).query(argThat(sql->sql.contains("g.role='ADMIN'")&&sql.contains("g.active")&&sql.contains("m.active")&&sql.contains("m.operator_id=r.operator_id")),any(org.springframework.jdbc.core.RowMapper.class),eq(9L),eq("test-admin"));
  }
+
+ @Test void reviewedProfitUsesAllActualExpenseCategoriesOnce(){
+  var date=LocalDate.of(2026,12,1);
+  var r=new LocationOperatingExpenseController.CloseRequest(date,date,new BigDecimal("1000.00"),new BigDecimal("300.00"),new BigDecimal("20.00"),new BigDecimal("100.00"),new BigDecimal("10.00"),new BigDecimal("200.00"),new BigDecimal("-5.00"),"test",true);
+  assertEquals(new BigDecimal("375.00"),LocationOperatingExpenseController.closeProfit(r));
+ }
 }

@@ -22,6 +22,7 @@ export const ADMIN_NAVIGATION = [
     { to: "/admin/control-center/invoice-management", label: "Invoice Management", icon: FileTextIcon, roles: [ROLE.SUPER_ADMIN] },
     { to: "/admin/control-center/wallet", label: "Wallet Management", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN] },
   ] },
+  { section: "Financial Review", icon: WalletIcon, items: [{ to: "/admin/financial-review", label: "Financial Review", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] }] },
   { section: "Attendance & Payroll", icon: CalendarCheckIcon, items: [{ to: "/admin/staff-attendance", label: "Attendance & Payroll", icon: CalendarCheckIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] }] },
   { section: "Staff Management", icon: UsersThreeIcon, items: [{ to: "/admin/location-staff", label: "Staff Management", icon: UsersThreeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] }] },
   { section: "Menu", icon: BowlFoodIcon, items: [
@@ -46,6 +47,7 @@ export const ADMIN_NAVIGATION = [
     { to: "/admin/promotions", label: "Promotions", icon: TicketIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/milestones", label: "Milestones", icon: TrophyIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
   ] },
+  { section: "Ingredient Inventory", icon: CubeIcon, items: [{ to: "/admin/ingredients", label: "Ingredient Inventory", icon: CubeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] }] },
   { section: "Stock Management", icon: CubeIcon, items: [{ to: "/admin/stock-management", label: "Stock Management", icon: CubeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] }] },
   { section: "Food Court", icon: BuildingOfficeIcon, items: [
     { to: "/admin/food-court", label: "Food Court", icon: BuildingOfficeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },

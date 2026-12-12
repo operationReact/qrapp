@@ -164,4 +164,106 @@ public class LocationAdminStaffController {
   jdbc.update("INSERT INTO location_staff_workday_audit(workday_id,actor_id,before_state,after_state) VALUES(?,?,CAST(? AS JSONB),CAST(? AS JSONB))",
      saved.get(0).get("id"),s.actorId(),before.isEmpty()?null:before.get(0).get("state"),saved.get(0).get("state"));
  }
+
+ public record PayrollRequest(java.time.LocalDate month,java.math.BigDecimal basePay,Integer overtimeMinutes,java.math.BigDecimal overtimeRate,
+   java.math.BigDecimal allowances,java.math.BigDecimal pf,java.math.BigDecimal esi,java.math.BigDecimal tds,java.math.BigDecimal professionalTax,
+   java.math.BigDecimal otherDeductions,String evidence,boolean reviewed){}
+ static java.math.BigDecimal overtimePay(int minutes,java.math.BigDecimal rate){
+   return rate.multiply(java.math.BigDecimal.valueOf(minutes)).divide(java.math.BigDecimal.valueOf(60),2,java.math.RoundingMode.HALF_UP);
+ }
+ @PostMapping("/{id}/payroll-review") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String,Object> payroll(Authentication auth,@RequestParam Long locationId,@PathVariable Long id,@RequestBody PayrollRequest r){
+  Scope s=scope(auth,locationId);requireTarget(s,locationId,id);
+  if(r==null||r.month()==null||r.month().getDayOfMonth()!=1||r.month().isAfter(com.broandbro.qrapp.time.BusinessTime.today().withDayOfMonth(1))||r.overtimeMinutes()==null||r.overtimeMinutes()<0||r.overtimeMinutes()>44640||!r.reviewed()||r.evidence()==null||r.evidence().isBlank()||r.evidence().length()>500)
+   throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"payroll_review_required");
+  for(var amount:new java.math.BigDecimal[]{r.basePay(),r.overtimeRate(),r.allowances(),r.pf(),r.esi(),r.tds(),r.professionalTax(),r.otherDeductions()})
+   if(amount==null||amount.signum()<0||amount.scale()>2||amount.compareTo(new java.math.BigDecimal("9999999999.99"))>0)
+    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"invalid_payroll_amount");
+  var overtime=overtimePay(r.overtimeMinutes(),r.overtimeRate());
+  var gross=r.basePay().add(overtime).add(r.allowances());
+  var net=gross.subtract(r.pf()).subtract(r.esi()).subtract(r.tds()).subtract(r.professionalTax()).subtract(r.otherDeductions());
+  if(net.signum()<0)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"deductions_exceed_gross");
+  Long review=dbPayrollInsert(s,locationId,id,r,overtime,gross,net);
+  return Map.of("id",review,"gross",gross,"net",net);
+ }
+ private Long dbPayrollInsert(Scope s,Long locationId,Long id,PayrollRequest r,java.math.BigDecimal overtime,java.math.BigDecimal gross,java.math.BigDecimal net){
+  return jdbc.queryForObject("""
+    INSERT INTO location_staff_payroll_review(user_id,location_id,operator_id,pay_month,base_pay,overtime_minutes,overtime_hourly_rate,overtime_pay,
+     allowances,employee_pf,employee_esi,tds,professional_tax,other_deductions,gross,net,evidence,reviewed_by)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id
+    """,Long.class,id,locationId,s.operatorId(),r.month(),r.basePay(),r.overtimeMinutes(),r.overtimeRate(),overtime,r.allowances(),r.pf(),r.esi(),r.tds(),r.professionalTax(),r.otherDeductions(),gross,net,r.evidence().trim(),s.actorId());
+ }
+ @GetMapping("/payroll-reviews")
+ public List<Map<String,Object>> payrollReviews(Authentication auth,@RequestParam Long locationId,@RequestParam java.time.LocalDate month){
+  if(month==null||month.getDayOfMonth()!=1)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"invalid_month");
+  Scope s=scope(auth,locationId);
+  return jdbc.queryForList("""
+   SELECT p.id,p.user_id AS "userId",p.pay_month AS month,p.base_pay AS "basePay",p.overtime_minutes AS "overtimeMinutes",
+    p.overtime_hourly_rate AS "overtimeRate",p.overtime_pay AS "overtimePay",p.allowances,p.employee_pf AS pf,p.employee_esi AS esi,p.tds,
+    p.professional_tax AS "professionalTax",p.other_deductions AS "otherDeductions",p.gross,p.net,p.evidence,p.created_at AS "createdAt"
+   FROM location_staff_payroll_review p WHERE p.location_id=? AND p.operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
+    AND p.pay_month=? AND p.user_id IN (SELECT u.id
+   """+OWNED+") ORDER BY p.id DESC",locationId,s.operatorId(),month,locationId,s.operatorId());
+ }
+
+ public record PayPolicyRequest(java.time.LocalDate effectiveMonth,String payBasis,java.math.BigDecimal baseRate,
+   java.math.BigDecimal standardPaidDays,Boolean weeklyOffPaid,java.math.BigDecimal overtimeRate,
+   java.math.BigDecimal pfRate,java.math.BigDecimal pfBase,java.math.BigDecimal esiRate,java.math.BigDecimal esiBase,
+   java.math.BigDecimal tds,java.math.BigDecimal professionalTax,String evidence,boolean reviewed){}
+ static java.math.BigDecimal percentage(java.math.BigDecimal base,java.math.BigDecimal rate){
+  return base.multiply(rate).divide(new java.math.BigDecimal("100"),2,java.math.RoundingMode.HALF_UP);
+ }
+ static java.math.BigDecimal policyBase(String basis,java.math.BigDecimal rate,java.math.BigDecimal paidDays,java.math.BigDecimal standardDays){
+  if("DAILY".equals(basis))return rate.multiply(paidDays).setScale(2,java.math.RoundingMode.HALF_UP);
+  return rate.multiply(paidDays.min(standardDays)).divide(standardDays,2,java.math.RoundingMode.HALF_UP);
+ }
+ @PostMapping("/{id}/pay-policy") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String,Object> savePolicy(Authentication auth,@RequestParam Long locationId,@PathVariable Long id,@RequestBody PayPolicyRequest r){
+  Scope s=scope(auth,locationId);requireTarget(s,locationId,id);
+  if(r==null||r.effectiveMonth()==null||r.effectiveMonth().getDayOfMonth()!=1||r.payBasis()==null||!java.util.Set.of("DAILY","MONTHLY").contains(r.payBasis())||r.weeklyOffPaid()==null||!r.reviewed()||r.evidence()==null||r.evidence().isBlank()||r.evidence().length()>500)
+   throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"verified_policy_required");
+  for(var amount:new java.math.BigDecimal[]{r.baseRate(),r.overtimeRate(),r.pfBase(),r.esiBase(),r.tds(),r.professionalTax()})
+   if(amount==null||amount.signum()<0||amount.scale()>2||amount.compareTo(new java.math.BigDecimal("9999999999.99"))>0)
+    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"invalid_policy_amount");
+  for(var rate:new java.math.BigDecimal[]{r.pfRate(),r.esiRate()})
+   if(rate==null||rate.signum()<0||rate.scale()>4||rate.compareTo(new java.math.BigDecimal("100"))>0)
+    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"invalid_policy_rate");
+  if(r.standardPaidDays()==null||r.standardPaidDays().signum()<=0||r.standardPaidDays().scale()>2||r.standardPaidDays().compareTo(new java.math.BigDecimal("31"))>0)
+   throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"invalid_standard_paid_days");
+  Long policy=jdbc.queryForObject("""
+   INSERT INTO location_staff_pay_policy(user_id,location_id,operator_id,effective_month,pay_basis,base_rate,standard_paid_days,weekly_off_paid,
+     overtime_hourly_rate,pf_rate,pf_assessment_base,esi_rate,esi_assessment_base,tds,professional_tax,evidence,reviewed_by)
+   VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id
+   """,Long.class,id,locationId,s.operatorId(),r.effectiveMonth(),r.payBasis(),r.baseRate(),r.standardPaidDays(),r.weeklyOffPaid(),
+     r.overtimeRate(),r.pfRate(),r.pfBase(),r.esiRate(),r.esiBase(),r.tds(),r.professionalTax(),r.evidence().trim(),s.actorId());
+  return Map.of("id",policy);
+ }
+ @GetMapping("/{id}/pay-policy-draft")
+ public Map<String,Object> policyDraft(Authentication auth,@RequestParam Long locationId,@PathVariable Long id,@RequestParam java.time.LocalDate month){
+  Scope s=scope(auth,locationId);requireTarget(s,locationId,id);
+  if(month==null||month.getDayOfMonth()!=1||month.isAfter(com.broandbro.qrapp.time.BusinessTime.today().withDayOfMonth(1)))
+   throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"invalid_month");
+  var policies=jdbc.queryForList("""
+   SELECT * FROM location_staff_pay_policy WHERE user_id=? AND location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
+     AND effective_month<=? ORDER BY effective_month DESC,id DESC LIMIT 1
+   """,id,locationId,s.operatorId(),month);
+  if(policies.isEmpty())return Map.of("available",false);
+  var p=policies.get(0);
+  var days=jdbc.queryForMap("""
+   SELECT count(*) AS recorded,count(*) FILTER(WHERE attendance_status='UNMARKED') AS unmarked,
+      coalesce(sum(CASE WHEN attendance_status IN ('PRESENT','PAID_LEAVE') THEN 1 WHEN attendance_status='HALF_DAY' THEN 0.5
+       WHEN attendance_status='WEEKLY_OFF' AND ? THEN 1 ELSE 0 END),0) AS paid
+   FROM location_staff_workday WHERE user_id=? AND location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT) AND work_date>=? AND work_date<?
+   """,p.get("weekly_off_paid"),id,locationId,s.operatorId(),month,month.plusMonths(1));
+  var paid=(java.math.BigDecimal)days.get("paid");
+  var base=policyBase((String)p.get("pay_basis"),(java.math.BigDecimal)p.get("base_rate"),paid,(java.math.BigDecimal)p.get("standard_paid_days"));
+  var result=new java.util.LinkedHashMap<String,Object>();
+  result.put("available",true);result.put("policyId",p.get("id"));result.put("evidence",p.get("evidence"));result.put("paidDays",paid);
+  result.put("unmarkedDays",days.get("unmarked"));result.put("unrecordedCalendarDays",month.lengthOfMonth()-((Number)days.get("recorded")).longValue());
+  result.put("basePay",base);result.put("overtimeRate",p.get("overtime_hourly_rate"));
+  result.put("pf",percentage((java.math.BigDecimal)p.get("pf_assessment_base"),(java.math.BigDecimal)p.get("pf_rate")));
+  result.put("esi",percentage((java.math.BigDecimal)p.get("esi_assessment_base"),(java.math.BigDecimal)p.get("esi_rate")));
+  result.put("tds",p.get("tds"));result.put("professionalTax",p.get("professional_tax"));
+  return result;
+ }
 }
