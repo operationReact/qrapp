@@ -38,9 +38,11 @@ public class OperatorAgreementController {
     g.space_commission AS "spaceCommission",g.settlement_cycle AS "settlementCycle",g.unsigned_hash AS "unsignedHash",
     g.executed_hash AS "executedHash",g.execution_method AS "executionMethod",g.executed_recorded_at AS "executionRecordedAt",
     g.accepted_at AS "acceptedAt",g.created_at AS "createdAt",a.legal_name AS "operatorName",l.name AS "locationName",
+    sr.expires_at AS "signingLinkExpiresAt",sr.returned_at AS "returnedAt",sr.returned_hash AS "returnedHash",
     t.title AS "templateTitle",t.version AS "templateVersion"
    FROM operator_agreement g JOIN operator_onboarding a ON a.id=g.onboarding_id
    JOIN locations l ON l.id=a.location_id JOIN agreement_template t ON t.id=g.template_id
+   LEFT JOIN operator_agreement_signing_request sr ON sr.agreement_id=g.id
    """;
  private Map<String,Object> onboarding(long id){var rows=db.queryForList("SELECT * FROM operator_onboarding WHERE id=? FOR UPDATE",id);if(rows.size()!=1)throw missing();return rows.get(0);}
  private Map<String,Object> agreement(long id){var rows=db.queryForList("SELECT * FROM operator_agreement WHERE id=?",id);if(rows.size()!=1)throw missing();return rows.get(0);}
@@ -113,6 +115,28 @@ public class OperatorAgreementController {
    doc.save(out);return out.toByteArray();
   }catch(IllegalArgumentException e){throw bad("unsupported_pdf_character_use_latin_script");}catch(IOException e){throw new IllegalStateException("agreement_pdf_generation_failed",e);}
  }
+ @PostMapping("/{id}/signing-link") @PreAuthorize("hasRole('SUPER_ADMIN')")
+ public Map<String,Object> signingLink(@PathVariable long id,Authentication auth){
+  var g=agreement(id);var a=onboarding(((Number)g.get("onboarding_id")).longValue());
+  if(!"SUBMITTED".equals(a.get("status"))||!"ISSUED".equals(agreement(id).get("state")))throw conflict("agreement_not_awaiting_signature");
+  String token=OperatorOnboardingController.issueToken();
+  if(db.update("""
+    INSERT INTO operator_agreement_signing_request(agreement_id,token_hash,expires_at)
+    VALUES(?,?,now()+interval '7 days')
+    ON CONFLICT(agreement_id) DO UPDATE SET token_hash=excluded.token_hash,expires_at=excluded.expires_at
+    WHERE operator_agreement_signing_request.returned_at IS NULL
+    """,id,OperatorOnboardingController.digest(token))!=1)throw conflict("signed_copy_already_returned");
+  audit(id,"SIGNING_LINK_ISSUED",auth.getName(),null);return Map.of("id",id,"token",token);
+ }
+ @GetMapping("/{id}/returned-pdf") @PreAuthorize("hasRole('SUPER_ADMIN')")
+ public ResponseEntity<byte[]> returnedPdf(@PathVariable long id,Authentication auth){
+  var rows=db.queryForList("SELECT returned_pdf FROM operator_agreement_signing_request WHERE agreement_id=? AND returned_at IS NOT NULL",id);
+  if(rows.size()!=1)throw missing();
+  audit(id,"RETURNED_PDF_DOWNLOADED",auth.getName(),null);
+  return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).cacheControl(CacheControl.noStore())
+   .header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=\""+reference(id)+"-operator-returned.pdf\"")
+   .header("X-Content-Type-Options","nosniff").body((byte[])rows.get(0).get("returned_pdf"));
+ }
  @PostMapping(value="/{id}/execution",consumes=MediaType.MULTIPART_FORM_DATA_VALUE) @PreAuthorize("hasRole('SUPER_ADMIN')")
  public Map<String,Object> execution(@PathVariable long id,@RequestParam MultipartFile document,@RequestParam String method,@RequestParam String authorityReference,@RequestParam String stampReference,@RequestParam String registrationReference,@RequestParam String executionReference,@RequestParam boolean confirmed,Authentication auth) throws IOException {
   var original=agreement(id);var a=onboarding(((Number)original.get("onboarding_id")).longValue());var g=agreement(id);
@@ -129,12 +153,14 @@ public class OperatorAgreementController {
    WHERE id=? AND state='ISSUED'
    """,bytes,digest,method,required(authorityReference,500),required(stampReference,500),required(registrationReference,500),required(executionReference,500),auth.getName(),id);
   if(changed!=1)throw conflict("agreement_already_changed");
+  db.update("UPDATE operator_agreement_signing_request SET token_hash=NULL WHERE agreement_id=?",id);
   audit(id,"EXTERNAL_EXECUTION_RECORDED",auth.getName(),digest);return Map.of("state","EXECUTION_RECORDED","hash",digest);
  }
  @PostMapping("/{id}/cancel") @PreAuthorize("hasRole('SUPER_ADMIN')")
  public Map<String,Object> cancel(@PathVariable long id,@RequestBody Review r,Authentication auth){
   var g=agreement(id);var a=onboarding(((Number)g.get("onboarding_id")).longValue());
   if(!"SUBMITTED".equals(a.get("status"))||!r.confirmed()||db.update("UPDATE operator_agreement SET state='CANCELLED' WHERE id=? AND state='ISSUED'",id)!=1)throw conflict("only_unsigned_issued_agreements_can_be_cancelled");
+  db.update("UPDATE operator_agreement_signing_request SET token_hash=NULL WHERE agreement_id=?",id);
   audit(id,"CANCELLED",auth.getName(),required(r.reference(),500));return Map.of("state","CANCELLED");
  }
  @GetMapping("/mine") @PreAuthorize("hasRole('ADMIN')")
