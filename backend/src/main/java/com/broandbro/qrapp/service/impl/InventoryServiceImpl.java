@@ -440,10 +440,14 @@ public class InventoryServiceImpl implements InventoryService {
         Long oldQuantity = inventory.getAvailableQuantity();
         Long newQuantity = oldQuantity;
 
+        if (request.getQuantity() == null || request.getQuantity() < 0
+                || (request.getOperation() != com.broandbro.qrapp.enums.InventoryOperation.SET && request.getQuantity() == 0))
+            throw new InventoryOperationException("Invalid movement quantity");
         // Apply operation
         switch (request.getOperation()) {
             case ADD:
-                newQuantity = oldQuantity + request.getQuantity();
+                try { newQuantity = Math.addExact(oldQuantity, request.getQuantity()); }
+                catch (ArithmeticException e) { throw new InventoryOperationException("Quantity exceeds supported range"); }
                 log.info("Admin {} added {} units to item {}. {} → {}",
                     adminUserId, request.getQuantity(), request.getMenuItemId(), oldQuantity, newQuantity);
                 break;
