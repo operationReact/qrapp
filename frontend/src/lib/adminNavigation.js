@@ -36,6 +36,7 @@ export const ADMIN_NAVIGATION = [
     { to: "/admin/operators", label: "Food Court Operators", icon: StorefrontIcon, roles: [ROLE.SUPER_ADMIN] },
     { to: "/admin/agreements", label: "Agreement Management", icon: FileTextIcon, roles: [ROLE.SUPER_ADMIN] },
     { to: "/admin/my-agreements", label: "My Agreements", icon: FileTextIcon, roles: [ROLE.ADMIN] },
+    { to: "/admin/agreement-lifecycle", label: "Agreement Lifecycle", icon: FileTextIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/vendors", label: "Supplier Management", icon: StorefrontIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/partners", label: "Corporate Partners", icon: BuildingOfficeIcon, roles: [ROLE.SUPER_ADMIN] },
     { to: "/admin/manual-invoices", label: "Manual Invoices", icon: FileTextIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
