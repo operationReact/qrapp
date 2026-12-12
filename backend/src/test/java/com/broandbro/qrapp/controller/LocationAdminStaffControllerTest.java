@@ -34,4 +34,31 @@ class LocationAdminStaffControllerTest {
   assertEquals(403,assertThrows(ResponseStatusException.class,()->controller.password(auth,99L,12L,new LocationAdminStaffController.PasswordRequest("Valid-Test-Only-123"))).getStatusCode().value());
   verifyNoInteractions(users);
  }
+
+ @Test void draftPayRequiresReviewForUnmarkedAndWeeklyOff(){
+  var rate=new java.math.BigDecimal("501.25");
+  assertEquals(rate,LocationAdminStaffController.estimatedPay("PRESENT",rate));
+  assertEquals(rate,LocationAdminStaffController.estimatedPay("PAID_LEAVE",rate));
+  assertEquals(new java.math.BigDecimal("250.63"),LocationAdminStaffController.estimatedPay("HALF_DAY",rate));
+  assertEquals(java.math.BigDecimal.ZERO,LocationAdminStaffController.estimatedPay("UNPAID_LEAVE",rate));
+  assertNull(LocationAdminStaffController.estimatedPay("WEEKLY_OFF",rate));
+  assertNull(LocationAdminStaffController.estimatedPay("UNMARKED",rate));
+  assertNull(LocationAdminStaffController.estimatedPay("PRESENT",null));
+ }
+ @Test void attendanceCannotBeMarkedForFutureShift(){
+  var tomorrow=com.broandbro.qrapp.time.BusinessTime.today().plusDays(1);
+  var start=java.time.LocalTime.of(9,0);var end=java.time.LocalTime.of(17,0);
+  assertDoesNotThrow(()->LocationAdminStaffController.validateWorkday(new LocationAdminStaffController.WorkdayRequest(tomorrow,start,end,"UNMARKED",null,null)));
+  assertThrows(ResponseStatusException.class,()->LocationAdminStaffController.validateWorkday(new LocationAdminStaffController.WorkdayRequest(tomorrow,start,end,"PRESENT",null,null)));
+  assertThrows(ResponseStatusException.class,()->LocationAdminStaffController.validateWorkday(new LocationAdminStaffController.WorkdayRequest(tomorrow,end,start,"UNMARKED",null,null)));
+ }
+ @Test void unassignedAdminCannotReadAttendanceOrPayroll(){
+  var jdbc=mock(JdbcTemplate.class);var users=mock(UserService.class);var auth=mock(Authentication.class);
+  when(jdbc.queryForList(anyString(),eq(99L))).thenReturn(List.of());
+  var controller=new LocationAdminStaffController(jdbc,users);
+  var today=com.broandbro.qrapp.time.BusinessTime.today();
+  assertEquals(403,assertThrows(ResponseStatusException.class,()->controller.workdays(auth,99L,today,today)).getStatusCode().value());
+  assertEquals(403,assertThrows(ResponseStatusException.class,()->controller.saveWorkday(auth,99L,12L,new LocationAdminStaffController.WorkdayRequest(today,null,null,"PRESENT",null,null))).getStatusCode().value());
+  verifyNoInteractions(users);
+ }
 }

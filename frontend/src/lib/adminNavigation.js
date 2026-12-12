@@ -22,6 +22,7 @@ export const ADMIN_NAVIGATION = [
     { to: "/admin/control-center/invoice-management", label: "Invoice Management", icon: FileTextIcon, roles: [ROLE.SUPER_ADMIN] },
     { to: "/admin/control-center/wallet", label: "Wallet Management", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN] },
   ] },
+  { section: "Attendance & Payroll", icon: CalendarCheckIcon, items: [{ to: "/admin/staff-attendance", label: "Attendance & Payroll", icon: CalendarCheckIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] }] },
   { section: "Staff Management", icon: UsersThreeIcon, items: [{ to: "/admin/location-staff", label: "Staff Management", icon: UsersThreeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] }] },
   { section: "Menu", icon: BowlFoodIcon, items: [
     { to: "/admin/item-recommendations", label: "Add-on Options", icon: ListPlusIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },

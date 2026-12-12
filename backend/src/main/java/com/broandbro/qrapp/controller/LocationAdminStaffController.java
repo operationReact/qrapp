@@ -95,4 +95,73 @@ public class LocationAdminStaffController {
   if(request==null||!validPassword(request.password()))throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"invalid_password");
   users.resetPasswordByAdmin(id,request.password());audit(id,s,"PASSWORD_RESET");
  }
+
+ public record WorkdayRequest(java.time.LocalDate date,java.time.LocalTime shiftStart,java.time.LocalTime shiftEnd,String status,java.math.BigDecimal dailyRate,String note){}
+ static java.math.BigDecimal estimatedPay(String status,java.math.BigDecimal rate){
+  if(rate==null||status==null||status.equals("UNMARKED"))return null;
+  return switch(status){
+   case "PRESENT","PAID_LEAVE" -> rate;
+   case "HALF_DAY" -> rate.divide(new java.math.BigDecimal("2"),2,java.math.RoundingMode.HALF_UP);
+   case "ABSENT","UNPAID_LEAVE" -> java.math.BigDecimal.ZERO;
+   case "WEEKLY_OFF" -> null;
+   default -> throw new IllegalArgumentException("invalid_status");
+  };
+ }
+ static void validateWorkday(WorkdayRequest r){
+  var today=com.broandbro.qrapp.time.BusinessTime.today();
+  if(r==null||r.date()==null||r.date().isAfter(today.plusDays(366))||r.status()==null
+   ||!java.util.Set.of("UNMARKED","PRESENT","HALF_DAY","ABSENT","PAID_LEAVE","UNPAID_LEAVE","WEEKLY_OFF").contains(r.status())
+   ||(r.date().isAfter(today)&&!r.status().equals("UNMARKED"))
+   ||((r.shiftStart()==null)!=(r.shiftEnd()==null))
+   ||(r.shiftStart()!=null&&!r.shiftEnd().isAfter(r.shiftStart()))
+   ||(r.dailyRate()!=null&&(r.dailyRate().signum()<0||r.dailyRate().scale()>2||r.dailyRate().compareTo(new java.math.BigDecimal("9999999999.99"))>0))
+   ||(r.note()!=null&&r.note().length()>240))
+    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"invalid_workday");
+ }
+ @GetMapping("/workdays")
+ public Map<String,Object> workdays(Authentication auth,@RequestParam Long locationId,@RequestParam java.time.LocalDate from,@RequestParam java.time.LocalDate to){
+  if(from==null||to==null||to.isBefore(from)||java.time.temporal.ChronoUnit.DAYS.between(from,to)>31)
+    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"invalid_period");
+  Scope s=scope(auth,locationId);
+  var rows=jdbc.queryForList("""
+      SELECT w.id,w.user_id AS "userId",w.work_date AS "workDate",w.shift_start AS "shiftStart",w.shift_end AS "shiftEnd",
+         w.attendance_status AS status,w.daily_rate AS "dailyRate",w.note
+      FROM location_staff_workday w
+      WHERE w.location_id=? AND w.operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
+        AND w.work_date BETWEEN ? AND ?
+        AND w.user_id IN (SELECT u.id
+      """+OWNED+") ORDER BY w.work_date DESC,w.user_id",locationId,s.operatorId(),from,to,locationId,s.operatorId());
+  java.math.BigDecimal total=java.math.BigDecimal.ZERO;
+  long incomplete=0;
+  for(var row:rows){
+   var estimate=estimatedPay((String)row.get("status"),(java.math.BigDecimal)row.get("dailyRate"));
+   row.put("estimatedPay",estimate);
+   if(estimate==null)incomplete++;else total=total.add(estimate);
+  }
+  return Map.of("workdays",rows,"estimatedGross",total,"incompleteRecords",incomplete);
+ }
+ @PutMapping("/{id}/workday")
+ @ResponseStatus(HttpStatus.NO_CONTENT)
+ public void saveWorkday(Authentication auth,@RequestParam Long locationId,@PathVariable Long id,@RequestBody WorkdayRequest request){
+  validateWorkday(request);Scope s=scope(auth,locationId);requireTarget(s,locationId,id);
+  // Lock the staff row through requireTarget. The audit and upsert commit together.
+  var before=jdbc.queryForList("""
+      SELECT to_jsonb(w)::text AS state FROM location_staff_workday w
+      WHERE user_id=? AND work_date=? AND location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
+      """,id,request.date(),locationId,s.operatorId());
+  if(before.isEmpty()&&jdbc.queryForList("SELECT u.id "+OWNED+" AND u.id=? AND u.active AND g.active",locationId,s.operatorId(),id).isEmpty())
+     throw denied();
+  var saved=jdbc.queryForList("""
+      INSERT INTO location_staff_workday(user_id,location_id,operator_id,work_date,shift_start,shift_end,attendance_status,daily_rate,note,updated_by)
+      VALUES(?,?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(user_id,work_date) DO UPDATE SET shift_start=excluded.shift_start,shift_end=excluded.shift_end,
+         attendance_status=excluded.attendance_status,daily_rate=excluded.daily_rate,note=excluded.note,updated_by=excluded.updated_by,updated_at=now()
+      WHERE location_staff_workday.location_id=excluded.location_id
+        AND location_staff_workday.operator_id IS NOT DISTINCT FROM excluded.operator_id
+      RETURNING id,to_jsonb(location_staff_workday)::text AS state
+      """,id,locationId,s.operatorId(),request.date(),request.shiftStart(),request.shiftEnd(),request.status(),request.dailyRate(),request.note(),s.actorId());
+  if(saved.size()!=1)throw denied();
+  jdbc.update("INSERT INTO location_staff_workday_audit(workday_id,actor_id,before_state,after_state) VALUES(?,?,CAST(? AS JSONB),CAST(? AS JSONB))",
+     saved.get(0).get("id"),s.actorId(),before.isEmpty()?null:before.get(0).get("state"),saved.get(0).get("state"));
+ }
 }
