@@ -56,7 +56,7 @@ CREATE TABLE operator_agreement (
  CHECK(state<>'EXECUTION_RECORDED' OR (executed_pdf IS NOT NULL AND executed_hash IS NOT NULL
    AND executed_recorded_by IS NOT NULL AND executed_recorded_at IS NOT NULL AND authority_reference IS NOT NULL
    AND stamp_reference IS NOT NULL AND registration_reference IS NOT NULL AND execution_reference IS NOT NULL AND execution_method IS NOT NULL)),
- CHECK((accepted_at IS NULL AND accepted_hash IS NULL) OR (accepted_at IS NOT NULL AND accepted_hash=unsigned_hash))
+ CHECK((accepted_at IS NULL AND accepted_hash IS NULL) OR (accepted_at IS NOT NULL AND accepted_hash=executed_hash))
 );
 CREATE UNIQUE INDEX uq_operator_agreement_current ON operator_agreement(onboarding_id) WHERE state IN ('ISSUED','EXECUTION_RECORDED');
 CREATE TABLE operator_agreement_audit (
