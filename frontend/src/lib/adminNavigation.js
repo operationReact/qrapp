@@ -52,6 +52,7 @@ export const ADMIN_NAVIGATION = [
     { to: "/admin/combo-campaigns", label: "BYOC Campaigns", icon: SparkleIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/home-content", label: "Customer Home Content", icon: ImageIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
   ] },
+  { section: "Operating expenses", icon: WalletIcon, items: [{ to: "/admin/location-expenses", label: "Operating expenses", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] }] },
   { section: "Analytics", icon: ChartLineUpIcon, items: [
     { to: "/admin/analytics", label: "Overview", icon: ChartLineUpIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/analytics/sales", label: "Sales", icon: ChartBarIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
