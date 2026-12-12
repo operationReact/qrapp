@@ -2,7 +2,7 @@ package com.broandbro.qrapp.dto;
 
 import com.broandbro.qrapp.enums.InventoryOperation;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import com.broandbro.qrapp.enums.InventoryAuditActionType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -34,7 +34,7 @@ public class InventoryUpdateRequest {
      * Quantity to add/remove/set.
      */
     @NotNull(message = "Quantity is required")
-    @Positive(message = "Quantity must be positive")
+    @PositiveOrZero(message = "Quantity cannot be negative")
     private Long quantity;
 
     /**
