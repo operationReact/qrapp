@@ -102,7 +102,8 @@ public class LocationAdminStaffController {
   return switch(status){
    case "PRESENT","PAID_LEAVE" -> rate;
    case "HALF_DAY" -> rate.divide(new java.math.BigDecimal("2"),2,java.math.RoundingMode.HALF_UP);
-   case "ABSENT","UNPAID_LEAVE","WEEKLY_OFF" -> java.math.BigDecimal.ZERO;
+   case "ABSENT","UNPAID_LEAVE" -> java.math.BigDecimal.ZERO;
+   case "WEEKLY_OFF" -> null;
    default -> throw new IllegalArgumentException("invalid_status");
   };
  }
