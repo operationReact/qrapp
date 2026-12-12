@@ -164,4 +164,45 @@ public class LocationAdminStaffController {
   jdbc.update("INSERT INTO location_staff_workday_audit(workday_id,actor_id,before_state,after_state) VALUES(?,?,CAST(? AS JSONB),CAST(? AS JSONB))",
      saved.get(0).get("id"),s.actorId(),before.isEmpty()?null:before.get(0).get("state"),saved.get(0).get("state"));
  }
+
+ public record PayrollRequest(java.time.LocalDate month,java.math.BigDecimal basePay,Integer overtimeMinutes,java.math.BigDecimal overtimeRate,
+   java.math.BigDecimal allowances,java.math.BigDecimal pf,java.math.BigDecimal esi,java.math.BigDecimal tds,java.math.BigDecimal professionalTax,
+   java.math.BigDecimal otherDeductions,String evidence,boolean reviewed){}
+ static java.math.BigDecimal overtimePay(int minutes,java.math.BigDecimal rate){
+   return rate.multiply(java.math.BigDecimal.valueOf(minutes)).divide(java.math.BigDecimal.valueOf(60),2,java.math.RoundingMode.HALF_UP);
+ }
+ @PostMapping("/{id}/payroll-review") @ResponseStatus(HttpStatus.CREATED)
+ public Map<String,Object> payroll(Authentication auth,@RequestParam Long locationId,@PathVariable Long id,@RequestBody PayrollRequest r){
+  Scope s=scope(auth,locationId);requireTarget(s,locationId,id);
+  if(r==null||r.month()==null||r.month().getDayOfMonth()!=1||r.month().isAfter(com.broandbro.qrapp.time.BusinessTime.today().withDayOfMonth(1))||r.overtimeMinutes()==null||r.overtimeMinutes()<0||r.overtimeMinutes()>44640||!r.reviewed()||r.evidence()==null||r.evidence().isBlank()||r.evidence().length()>500)
+   throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"payroll_review_required");
+  for(var amount:new java.math.BigDecimal[]{r.basePay(),r.overtimeRate(),r.allowances(),r.pf(),r.esi(),r.tds(),r.professionalTax(),r.otherDeductions()})
+   if(amount==null||amount.signum()<0||amount.scale()>2||amount.compareTo(new java.math.BigDecimal("9999999999.99"))>0)
+    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"invalid_payroll_amount");
+  var overtime=overtimePay(r.overtimeMinutes(),r.overtimeRate());
+  var gross=r.basePay().add(overtime).add(r.allowances());
+  var net=gross.subtract(r.pf()).subtract(r.esi()).subtract(r.tds()).subtract(r.professionalTax()).subtract(r.otherDeductions());
+  if(net.signum()<0)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"deductions_exceed_gross");
+  Long review=dbPayrollInsert(s,locationId,id,r,overtime,gross,net);
+  return Map.of("id",review,"gross",gross,"net",net);
+ }
+ private Long dbPayrollInsert(Scope s,Long locationId,Long id,PayrollRequest r,java.math.BigDecimal overtime,java.math.BigDecimal gross,java.math.BigDecimal net){
+  return jdbc.queryForObject("""
+    INSERT INTO location_staff_payroll_review(user_id,location_id,operator_id,pay_month,base_pay,overtime_minutes,overtime_hourly_rate,overtime_pay,
+     allowances,employee_pf,employee_esi,tds,professional_tax,other_deductions,gross,net,evidence,reviewed_by)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id
+    """,Long.class,id,locationId,s.operatorId(),r.month(),r.basePay(),r.overtimeMinutes(),r.overtimeRate(),overtime,r.allowances(),r.pf(),r.esi(),r.tds(),r.professionalTax(),r.otherDeductions(),gross,net,r.evidence().trim(),s.actorId());
+ }
+ @GetMapping("/payroll-reviews")
+ public List<Map<String,Object>> payrollReviews(Authentication auth,@RequestParam Long locationId,@RequestParam java.time.LocalDate month){
+  if(month==null||month.getDayOfMonth()!=1)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"invalid_month");
+  Scope s=scope(auth,locationId);
+  return jdbc.queryForList("""
+   SELECT p.id,p.user_id AS "userId",p.pay_month AS month,p.base_pay AS "basePay",p.overtime_minutes AS "overtimeMinutes",
+    p.overtime_hourly_rate AS "overtimeRate",p.overtime_pay AS "overtimePay",p.allowances,p.employee_pf AS pf,p.employee_esi AS esi,p.tds,
+    p.professional_tax AS "professionalTax",p.other_deductions AS "otherDeductions",p.gross,p.net,p.evidence,p.created_at AS "createdAt"
+   FROM location_staff_payroll_review p WHERE p.location_id=? AND p.operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
+    AND p.pay_month=? AND p.user_id IN (SELECT u.id
+   """+OWNED+") ORDER BY p.id DESC",locationId,s.operatorId(),month,locationId,s.operatorId());
+ }
 }
