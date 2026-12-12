@@ -143,6 +143,15 @@ public class OperatorAgreementController {
   var original=agreement(id);var a=onboarding(((Number)original.get("onboarding_id")).longValue());var g=agreement(id);
   if(!"SUBMITTED".equals(a.get("status"))||!"ISSUED".equals(g.get("state")))throw conflict("agreement_not_awaiting_execution");
   if(!confirmed||!Set.of("EXTERNAL_WET_INK","EXTERNAL_ESIGN").contains(method))throw bad("execution_verification_required");
+  var provider=db.queryForList("SELECT environment,state,document_id FROM agreement_provider_request WHERE agreement_id=?",id);
+  if(!provider.isEmpty()){
+   var p=provider.get(0);
+   if(!"PRODUCTION".equals(p.get("environment")))throw conflict("sandbox_signature_cannot_execute_live_agreement");
+   if(!"RESPONSE_RECEIVED".equals(p.get("state"))||!"EXTERNAL_ESIGN".equals(method)||p.get("document_id")==null)
+    throw conflict("reconcile_provider_execution_first");
+   if(executionReference==null||!executionReference.contains(String.valueOf(p.get("document_id"))))
+    throw bad("provider_document_id_required_in_execution_evidence");
+  }
   if("EXTERNAL_ESIGN".equals(method)&&!"OPERATING_SERVICES".equals(g.get("instrument_type")))throw bad("external_physical_execution_review_required");
   if(document.isEmpty()||document.getSize()>8*1024*1024)throw bad("pdf_size_invalid");
   byte[] bytes=document.getBytes();
