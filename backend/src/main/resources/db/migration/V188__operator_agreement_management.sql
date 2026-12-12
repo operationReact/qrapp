@@ -64,3 +64,16 @@ CREATE TABLE operator_agreement_audit (
  event VARCHAR(40) NOT NULL, actor VARCHAR(160) NOT NULL, detail VARCHAR(500),
  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Separate capability for the operator to review and return an externally signed copy.
+CREATE TABLE operator_agreement_signing_request (
+ agreement_id BIGINT PRIMARY KEY REFERENCES operator_agreement(id),
+ token_hash VARCHAR(64) UNIQUE,
+ expires_at TIMESTAMPTZ NOT NULL,
+ returned_pdf BYTEA,
+ returned_hash VARCHAR(64),
+ returned_at TIMESTAMPTZ,
+ returned_signer VARCHAR(160),
+ CHECK((returned_at IS NULL AND returned_pdf IS NULL AND returned_hash IS NULL AND returned_signer IS NULL)
+ OR (returned_at IS NOT NULL AND returned_pdf IS NOT NULL AND returned_hash IS NOT NULL AND returned_signer IS NOT NULL AND token_hash IS NULL))
+);
