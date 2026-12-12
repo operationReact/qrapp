@@ -85,6 +85,23 @@ async function fixture(width,height,role="SUPER_ADMIN") {
     if(path==="/api/admin/operator-onboarding"&&route.request().method()==="POST"){
       const data=route.request().postDataJSON();onboardingRows.push({id:31,...data,locationName:locations.find(l=>l.id===data.locationId)?.name,status:"INVITED",inviteExpiresAt:"2027-01-01T00:00:00Z"});return route.fulfill({json:{id:31,token:"A".repeat(43)},headers});
     }
+    if(path.startsWith("/api/admin/location-ingredients")||path.startsWith("/api/admin/location-expenses")||path.startsWith("/api/admin/location-staff")){
+      assert.equal(new URL(route.request().url()).searchParams.get("locationId"),"1","Admin operational API must retain the selected location");
+      const method=route.request().method();
+      const key=path.replace("/api/admin/","");
+      if(method!=="GET") return route.fulfill({status:200,json:{id:1,profit:375,gross:1000,net:900},headers});
+      const json=key==="location-ingredients"?{ingredients:[{id:11,name:"Rice",unit:"KG",onHand:10,lowThreshold:1,averageUnitCost:100}],pendingConsumption:[{orderId:101,ingredientCount:1,status:"COMPLETED",unconfiguredItemLines:0}]}:
+        key==="location-ingredients/menu"?[{id:101,name:"Chicken Biryani"}]:
+        key==="location-ingredients/recipes"?[{menuItemId:101,ingredientId:11,quantity:0.25}]:
+        key.includes("/preview")?[{name:"Rice",unit:"KG",quantity:0.25,onHand:10,averageUnitCost:100}]:
+        key==="location-expenses"?{expenses:[],categories:[],total:0,listLimit:200}:
+        key==="location-expenses/profitability"?{estimateAvailable:true,estimatedContribution:370,eligibleOrders:1,excludedOrders:0,missingCostLines:0,estimatedCostLines:0,eligibleSales:1000,estimatedItemCost:400,platformCommission:100,spaceCommission:50,recordedOverhead:80,potentiallyOverlappingExpenses:0}:
+        key==="location-expenses/reconciliation"?{settledSales:1000,refundSalesReversal:0,netSettledSales:1000,netPlatformCommission:100,netSpaceCommission:50,commissionTax:0,gatewayFees:10,recordedIngredientConsumption:300,recordedIngredientWastage:20,absoluteStockAdjustments:0,recordedOverhead:200,withholding:0,collectionAdjustment:0,approvedPayable:840,approvedStatements:1,unapprovedStatements:0,boundaryStatements:0,unsettledAttributedOrders:0,unknownGatewayStatements:0}:
+        key==="location-staff"?[{id:12,name:"Fixture Manager",role:"MANAGER",phone:"0000000000",active:true}]:
+        key==="location-staff/workdays"?{workdays:[{id:1,userId:12,workDate:"2026-12-01",status:"PRESENT",dailyRate:500,estimatedPay:500}],estimatedGross:500,incompleteRecords:0}:
+        key.includes("pay-policy-draft")?{available:true,policyId:1,paidDays:1,unrecordedCalendarDays:30,unmarkedDays:0,basePay:500,overtimeRate:100,pf:0,esi:0,tds:0,professionalTax:0}:[];
+      return route.fulfill({json,headers});
+    }
     const json=path==="/api/admin/operating-models/operators"?operatorRows:
       path==="/api/admin/operating-models/locations"?locations.map(l=>({...l,operatingModel:null})):
       path==="/api/admin/operator-onboarding"?onboardingRows:
@@ -383,6 +400,25 @@ try {
       await page.waitForURL(url=>!url.pathname.startsWith("/admin/cost-expenses"));
       assert.equal(await page.getByTestId("cost-expenses-page").count(),0);
       assert.equal(unauthorizedCalls,0,"Unauthorized user must not request cost data");
+      for(const [route,testid] of [["location-expenses","location-expense-ledger"],["location-staff","location-staff-workspace"],["stock-management","stock-management-workspace"],["staff-attendance","staff-attendance-workspace"],["ingredients","ingredient-workspace"],["financial-review","operator-financial-review"]]){
+        await page.goto(origin+"/admin/"+route);
+        const workspace=page.getByTestId(testid);await workspace.waitFor();
+        assert(await workspace.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Workspace overflow: "+route);
+        if(route==="ingredients"){
+          await workspace.getByText("Rice",{exact:true}).waitFor();
+          await workspace.getByRole("button",{name:"Order consumption",exact:true}).click();
+          await workspace.getByRole("button",{name:"Review",exact:true}).click();
+          await workspace.getByText("0.25 KG · available 10",{exact:true}).waitFor();
+        }
+        if(route==="financial-review"){
+          await workspace.getByText("Net settled sales",{exact:true}).waitFor();
+          await workspace.getByRole("button",{name:"Payroll review",exact:true}).click();
+          await workspace.getByLabel("Staff",{exact:true}).selectOption("12");
+          await workspace.getByRole("button",{name:"Prefill from policy",exact:true}).click();
+          assert.equal(await workspace.getByLabel("Reviewed base salary",{exact:true}).inputValue(),"500");
+        }
+        await page.screenshot({path:out+"/412x915-"+route+".png",animations:"disabled"});
+      }
       console.log("Admin role-scoped navigation and location check passed");
     } finally { await context.close(); }
   }
