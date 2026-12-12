@@ -20,7 +20,7 @@ public class LocationIngredientController {
  private static ResponseStatusException denied(){return new ResponseStatusException(HttpStatus.FORBIDDEN,"ingredient_access_denied");}
  private static ResponseStatusException bad(String message){return new ResponseStatusException(HttpStatus.BAD_REQUEST,message);}
  private Scope scope(Authentication auth,Long location){
-  if(auth==null||location==null||db.queryForList("SELECT id FROM locations WHERE id=? AND is_active FOR UPDATE",location).isEmpty())throw denied();
+  if(auth==null||location==null||db.queryForList("SELECT id FROM locations WHERE id=? AND is_active FOR NO KEY UPDATE",location).isEmpty())throw denied();
   var rows=db.query("""
    SELECT u.id,r.operator_id FROM users u JOIN locations l ON l.id=? AND l.is_active
    LEFT JOIN LATERAL (SELECT operator_id FROM location_operating_model_revision WHERE location_id=l.id ORDER BY id DESC LIMIT 1) r ON true
@@ -53,6 +53,7 @@ public class LocationIngredientController {
   var items=db.queryForList("SELECT id,name,unit,on_hand AS \"onHand\",low_threshold AS \"lowThreshold\",average_unit_cost AS \"averageUnitCost\" FROM location_ingredient WHERE "+FILTER+" ORDER BY name",locationId,s.operator());
   var pending=db.queryForList("""
    SELECT c.order_id AS "orderId",c.created_at AS "createdAt",o.status,
+   c.configured_item_lines AS "configuredItemLines",c.unconfigured_item_lines AS "unconfiguredItemLines",
    (SELECT count(*) FROM location_ingredient_consumption_line l WHERE l.order_id=c.order_id) AS "ingredientCount"
    FROM location_ingredient_consumption c JOIN orders o ON o.id=c.order_id
    WHERE c.location_id=? AND c.operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT) AND c.applied_at IS NULL
@@ -103,6 +104,18 @@ public class LocationIngredientController {
   if(db.queryForList("SELECT id FROM menu_item WHERE id=? AND location_id=?",r.menuItemId(),locationId).size()!=1)throw denied();
   if(r.quantity().signum()==0)db.update("DELETE FROM location_ingredient_recipe WHERE menu_item_id=? AND ingredient_id=?",r.menuItemId(),r.ingredientId());
   else db.update("INSERT INTO location_ingredient_recipe(menu_item_id,ingredient_id,quantity,updated_by) VALUES(?,?,?,?) ON CONFLICT(menu_item_id,ingredient_id) DO UPDATE SET quantity=excluded.quantity,updated_by=excluded.updated_by,updated_at=now()",r.menuItemId(),r.ingredientId(),r.quantity(),s.actor());
+ }
+ @GetMapping("/consumption/{orderId}/preview")
+ public List<Map<String,Object>> preview(Authentication auth,@RequestParam Long locationId,@PathVariable Long orderId){
+  Scope s=scope(auth,locationId);
+  return db.queryForList("""
+   SELECT i.name,i.unit,l.quantity,i.on_hand AS "onHand",i.average_unit_cost AS "averageUnitCost"
+   FROM location_ingredient_consumption c JOIN location_ingredient_consumption_line l ON l.order_id=c.order_id
+   JOIN location_ingredient i ON i.id=l.ingredient_id
+   WHERE c.order_id=? AND c.location_id=? AND c.operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
+     AND i.location_id=c.location_id AND i.operator_id IS NOT DISTINCT FROM c.operator_id
+   ORDER BY i.name,i.id
+   """,orderId,locationId,s.operator());
  }
  @PostMapping("/consumption/{orderId}") @ResponseStatus(HttpStatus.NO_CONTENT)
  public void consume(Authentication auth,@RequestParam Long locationId,@PathVariable Long orderId){
