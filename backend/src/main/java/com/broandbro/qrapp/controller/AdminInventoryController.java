@@ -96,7 +96,7 @@ public class AdminInventoryController {
             Authentication authentication) {
 
         User user = requireUser(authentication);
-        locationAccessService.requireNonKitchenAdmin(user);
+        locationAccessService.requireNonKitchenAdmin(user, locationId);
         Optional<List<Long>> scope = locationAccessService.resolveDashboardLocationScope(user, locationId);
 
         InventoryItemFilter filter = new InventoryItemFilter();
@@ -195,9 +195,9 @@ public class AdminInventoryController {
 
     /** Ensures the caller may manage the location that owns the given menu item. */
     private void requireMenuItemLocationAccess(User user, Long menuItemId) {
-        locationAccessService.requireNonKitchenAdmin(user);
         Long locationId = inventoryService.getMenuItemLocationId(menuItemId);
         locationAccessService.requireLocationAccess(user, locationId);
+        locationAccessService.requireNonKitchenAdmin(user, locationId);
     }
 
     private Pageable buildPageable(int page, int size, String sort) {
