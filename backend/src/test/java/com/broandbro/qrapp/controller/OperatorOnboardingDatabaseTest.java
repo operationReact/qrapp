@@ -30,6 +30,9 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         try(var in=new ClassPathResource("db/migration/V188__operator_agreement_management.sql").getInputStream()){
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
+        try(var in=new ClassPathResource("db/migration/V189__agreement_lifecycle_provider.sql").getInputStream()){
+            db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
+        }
         db.execute("ALTER TABLE users ADD COLUMN default_location_id BIGINT, ADD COLUMN role TEXT, ADD COLUMN active BOOLEAN DEFAULT true, ADD COLUMN token TEXT, ADD COLUMN is_admin BOOLEAN DEFAULT false, ADD COLUMN is_super_user BOOLEAN DEFAULT false, ADD COLUMN phone TEXT, ADD COLUMN must_change_password BOOLEAN DEFAULT false");
         db.execute("CREATE TABLE user_location_access(user_id BIGINT NOT NULL REFERENCES users(id),location_id BIGINT NOT NULL REFERENCES locations(id),role TEXT NOT NULL,active BOOLEAN NOT NULL,UNIQUE(user_id,location_id))");
         db.queryForObject("SELECT setval(pg_get_serial_sequence('food_court_operator','id'),2)",Long.class);
@@ -115,6 +118,18 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         assertTrue(agreements.mine(operatorAuth,2L).isEmpty());
         assertThrows(ResponseStatusException.class,()->agreements.downloadMine(agreementId,2L,operatorAuth));
         assertArrayEquals(signedFixture,agreements.downloadMine(agreementId,1L,operatorAuth).getBody());
+        var lifecycle=new AgreementLifecycleController(db,agreements);
+        var renewal=new AgreementLifecycleController.Request(agreementId,"RENEWAL","Fixture renewal",today.plusMonths(1));
+        assertThrows(ResponseStatusException.class,()->lifecycle.requestMine(operatorAuth,2L,renewal));
+        long requestId=((Number)lifecycle.requestMine(operatorAuth,1L,renewal).get("id")).longValue();
+        assertThrows(ResponseStatusException.class,()->lifecycle.requestMine(operatorAuth,1L,renewal));
+        assertEquals(1,lifecycle.mine(operatorAuth,1L).size());
+        assertTrue(lifecycle.mine(operatorAuth,2L).isEmpty());
+        lifecycle.review(admin,requestId,new AgreementLifecycleController.Decision("IN_REVIEW","fixture review",true));
+        lifecycle.review(admin,requestId,new AgreementLifecycleController.Decision("RESOLVED","fixture disposition only",true));
+        assertEquals("EXECUTION_RECORDED",db.queryForObject("SELECT state FROM operator_agreement WHERE id=?",String.class,agreementId));
+        assertEquals(3,db.queryForObject("SELECT count(*) FROM agreement_lifecycle_audit WHERE request_id=?",Integer.class,requestId));
+        assertDoesNotThrow(lifecycle::expiry);
         assertEquals("OPERATOR_MANAGED",db.queryForObject("SELECT operating_model FROM location_operating_model_revision WHERE location_id=1",String.class));
         assertEquals(1L,db.queryForObject("SELECT default_location_id FROM users WHERE id=100",Long.class));
         assertEquals(1,db.queryForObject("SELECT count(*) FROM user_location_access WHERE user_id=100 AND location_id=1 AND role='ADMIN' AND active",Integer.class));

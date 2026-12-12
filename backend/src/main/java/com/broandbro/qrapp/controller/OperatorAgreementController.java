@@ -119,6 +119,7 @@ public class OperatorAgreementController {
  public Map<String,Object> signingLink(@PathVariable long id,Authentication auth){
   var g=agreement(id);var a=onboarding(((Number)g.get("onboarding_id")).longValue());
   if(!"SUBMITTED".equals(a.get("status"))||!"ISSUED".equals(agreement(id).get("state")))throw conflict("agreement_not_awaiting_signature");
+  if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM agreement_provider_request WHERE agreement_id=?)",Boolean.class,id)))throw conflict("provider_signing_request_already_reserved");
   String token=OperatorOnboardingController.issueToken();
   if(db.update("""
     INSERT INTO operator_agreement_signing_request(agreement_id,token_hash,expires_at)
@@ -142,6 +143,15 @@ public class OperatorAgreementController {
   var original=agreement(id);var a=onboarding(((Number)original.get("onboarding_id")).longValue());var g=agreement(id);
   if(!"SUBMITTED".equals(a.get("status"))||!"ISSUED".equals(g.get("state")))throw conflict("agreement_not_awaiting_execution");
   if(!confirmed||!Set.of("EXTERNAL_WET_INK","EXTERNAL_ESIGN").contains(method))throw bad("execution_verification_required");
+  var provider=db.queryForList("SELECT environment,state,document_id FROM agreement_provider_request WHERE agreement_id=?",id);
+  if(!provider.isEmpty()){
+   var p=provider.get(0);
+   if(!"PRODUCTION".equals(p.get("environment")))throw conflict("sandbox_signature_cannot_execute_live_agreement");
+   if(!"RESPONSE_RECEIVED".equals(p.get("state"))||!"EXTERNAL_ESIGN".equals(method)||p.get("document_id")==null)
+    throw conflict("reconcile_provider_execution_first");
+   if(executionReference==null||!executionReference.contains(String.valueOf(p.get("document_id"))))
+    throw bad("provider_document_id_required_in_execution_evidence");
+  }
   if("EXTERNAL_ESIGN".equals(method)&&!"OPERATING_SERVICES".equals(g.get("instrument_type")))throw bad("external_physical_execution_review_required");
   if(document.isEmpty()||document.getSize()>8*1024*1024)throw bad("pdf_size_invalid");
   byte[] bytes=document.getBytes();
@@ -159,6 +169,7 @@ public class OperatorAgreementController {
  @PostMapping("/{id}/cancel") @PreAuthorize("hasRole('SUPER_ADMIN')")
  public Map<String,Object> cancel(@PathVariable long id,@RequestBody Review r,Authentication auth){
   var g=agreement(id);var a=onboarding(((Number)g.get("onboarding_id")).longValue());
+  if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM agreement_provider_request WHERE agreement_id=?)",Boolean.class,id)))throw conflict("resolve_provider_request_before_cancellation");
   if(!"SUBMITTED".equals(a.get("status"))||!r.confirmed()||db.update("UPDATE operator_agreement SET state='CANCELLED' WHERE id=? AND state='ISSUED'",id)!=1)throw conflict("only_unsigned_issued_agreements_can_be_cancelled");
   db.update("UPDATE operator_agreement_signing_request SET token_hash=NULL WHERE agreement_id=?",id);
   audit(id,"CANCELLED",auth.getName(),required(r.reference(),500));return Map.of("state","CANCELLED");
