@@ -4,6 +4,7 @@ import {useQuery,useMutation,useQueryClient} from "@tanstack/react-query";
 import {RoleGuard} from "@/components/RoleGuard";
 import {ROLE} from "@/lib/roles";
 import {useLocation} from "@/context/LocationContext";
+import {useAuth} from "@/context/AuthContext";
 import {apiClient} from "@/services";
 import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
@@ -12,9 +13,9 @@ const base="/api/admin/location-ingredients";
 const money=x=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(Number(x||0));
 const initial={name:"",unit:"KG",lowThreshold:"0"};
 const moveInitial={type:"PURCHASE",quantity:"",unitCost:"",reason:""};
-function Page(){const {activeLocationId,isLoading}=useLocation();if(isLoading)return <p>Loading food court…</p>;return activeLocationId==null?<p className="p-4">Select a food court.</p>:<Workspace key={activeLocationId} locationId={activeLocationId}/>;}
-function Workspace({locationId}){
- const qc=useQueryClient(),key=["location-ingredients",locationId],params={locationId};
+function Page(){const {activeLocationId,isLoading}=useLocation();const {user}=useAuth();if(isLoading)return <p>Loading food court…</p>;return activeLocationId==null?<p className="p-4">Select a food court.</p>:<Workspace key={activeLocationId} locationId={activeLocationId} userId={user?.id??user?.info?.id}/>;}
+function Workspace({locationId,userId}){
+ const qc=useQueryClient(),key=["location-ingredients",userId,locationId],params={locationId};
  const [tab,setTab]=useState("stock"),[newItem,setNewItem]=useState(initial),[selected,setSelected]=useState(""),[movement,setMovement]=useState(moveInitial),[recipe,setRecipe]=useState({menuItemId:"",ingredientId:"",quantity:""}),[confirmOrder,setConfirmOrder]=useState(null);
  const data=useQuery({queryKey:key,queryFn:async()=> (await apiClient.get(base,{params})).data});
  const menu=useQuery({queryKey:[...key,"menu"],enabled:tab==="recipes",queryFn:async()=> (await apiClient.get(base+"/menu",{params})).data});
