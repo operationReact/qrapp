@@ -295,3 +295,14 @@ jobs:
             [[ "$STATUS" == "401" || "$STATUS" == "403" ]] || { echo "::error::Unexpected unauthenticated response $STATUS for $route"; exit 1; }
           done
           echo "Unauthenticated recommendation administration denied"
+
+      - name: Verify operator administrative APIs reject unauthenticated access
+        run: |
+          set -euo pipefail
+          API="$(aws ssm get-parameter --name /broandbro/backend/prod/app/api/domain --query Parameter.Value --output text)"
+          [[ "$API" == "migrate-prod-api.broandbro.in" ]]
+          for route in 'location-ingredients?locationId=1' 'location-ingredients/recipes?locationId=1' 'location-expenses/reconciliation?locationId=1&from=2026-12-01&to=2026-12-01' 'location-expenses/reviewed-close?locationId=1' 'location-staff?locationId=1' 'location-staff/workdays?locationId=1&from=2026-12-01&to=2026-12-01' 'location-staff/payroll-reviews?locationId=1&month=2026-12-01'; do
+            STATUS="$(curl --silent --show-error --max-time 20 --retry 2 -o /dev/null -w '%{http_code}' "https://$API/api/admin/$route")"
+            [[ "$STATUS" == "401" || "$STATUS" == "403" ]] || { echo "::error::Unexpected response $STATUS for $route"; exit 1; }
+          done
+          echo "Unauthenticated operator administration denied; no production records modified"
