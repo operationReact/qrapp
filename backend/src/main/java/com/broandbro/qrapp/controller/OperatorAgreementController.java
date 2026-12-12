@@ -119,6 +119,7 @@ public class OperatorAgreementController {
  public Map<String,Object> signingLink(@PathVariable long id,Authentication auth){
   var g=agreement(id);var a=onboarding(((Number)g.get("onboarding_id")).longValue());
   if(!"SUBMITTED".equals(a.get("status"))||!"ISSUED".equals(agreement(id).get("state")))throw conflict("agreement_not_awaiting_signature");
+  if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM agreement_provider_request WHERE agreement_id=?)",Boolean.class,id)))throw conflict("provider_signing_request_already_reserved");
   String token=OperatorOnboardingController.issueToken();
   if(db.update("""
     INSERT INTO operator_agreement_signing_request(agreement_id,token_hash,expires_at)
@@ -159,6 +160,7 @@ public class OperatorAgreementController {
  @PostMapping("/{id}/cancel") @PreAuthorize("hasRole('SUPER_ADMIN')")
  public Map<String,Object> cancel(@PathVariable long id,@RequestBody Review r,Authentication auth){
   var g=agreement(id);var a=onboarding(((Number)g.get("onboarding_id")).longValue());
+  if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM agreement_provider_request WHERE agreement_id=?)",Boolean.class,id)))throw conflict("resolve_provider_request_before_cancellation");
   if(!"SUBMITTED".equals(a.get("status"))||!r.confirmed()||db.update("UPDATE operator_agreement SET state='CANCELLED' WHERE id=? AND state='ISSUED'",id)!=1)throw conflict("only_unsigned_issued_agreements_can_be_cancelled");
   db.update("UPDATE operator_agreement_signing_request SET token_hash=NULL WHERE agreement_id=?",id);
   audit(id,"CANCELLED",auth.getName(),required(r.reference(),500));return Map.of("state","CANCELLED");
