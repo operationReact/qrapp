@@ -399,7 +399,7 @@ public class InventoryController {
     /** Resolves the caller's dashboard location scope for admin inventory reads. */
     private Optional<List<Long>> resolveAdminScope(Authentication authentication, Long locationId) {
         User user = requireUser(authentication);
-        locationAccessService.requireNonKitchenAdmin(user);
+        locationAccessService.requireNonKitchenAdmin(user, locationId);
         return locationAccessService.resolveDashboardLocationScope(user, locationId);
     }
 
@@ -414,9 +414,9 @@ public class InventoryController {
     static com.broandbro.qrapp.enums.InventoryOperation movementOperation(com.broandbro.qrapp.enums.InventoryAuditActionType type) {
         if (type == null) throw new IllegalArgumentException("movementType is required");
         return switch (type) {
-            case PURCHASE, RETURN -> com.broandbro.qrapp.enums.InventoryOperation.ADD;
+            case PURCHASE, RETURN, OPENING_STOCK -> com.broandbro.qrapp.enums.InventoryOperation.ADD;
             case DAMAGE, WASTAGE, SALE -> com.broandbro.qrapp.enums.InventoryOperation.REMOVE;
-            case OPENING_STOCK, ADJUSTMENT -> com.broandbro.qrapp.enums.InventoryOperation.SET;
+            case ADJUSTMENT -> com.broandbro.qrapp.enums.InventoryOperation.SET;
             default -> throw new IllegalArgumentException("Unsupported manual movement type");
         };
     }
