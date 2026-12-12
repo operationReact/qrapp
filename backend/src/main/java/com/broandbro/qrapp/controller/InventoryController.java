@@ -131,10 +131,11 @@ public class InventoryController {
      */
     @PostMapping("/deduct")
     @CacheEvict(cacheNames = {"menu", "menuRecommended"}, allEntries = true)
-    @PreAuthorize("hasRole('ADMIN') or isAuthenticated()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'SUPERUSER', 'MANAGER')")
     public ResponseEntity<?> deductInventory(
             @Valid @RequestBody OrderItemInventoryRequest request,
-            @RequestParam(required = false) String orderId) {
+            @RequestParam(required = false) String orderId, Authentication authentication) {
+        requireMenuItemLocationAccess(authentication, request.getMenuItemId());
         try {
             inventoryService.deductInventory(request.getMenuItemId(), request.getQuantity(), orderId);
             return ResponseEntity.ok().body(Map.of(
@@ -164,10 +165,11 @@ public class InventoryController {
      */
     @PostMapping("/restore")
     @CacheEvict(cacheNames = {"menu", "menuRecommended"}, allEntries = true)
-    @PreAuthorize("hasRole('ADMIN') or isAuthenticated()")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'SUPERUSER', 'MANAGER')")
     public ResponseEntity<?> restoreInventory(
             @Valid @RequestBody OrderItemInventoryRequest request,
-            @RequestParam(required = false) String orderId) {
+            @RequestParam(required = false) String orderId, Authentication authentication) {
+        requireMenuItemLocationAccess(authentication, request.getMenuItemId());
         try {
             inventoryService.restoreInventory(request.getMenuItemId(), request.getQuantity(), orderId);
             return ResponseEntity.ok().body(Map.of(
@@ -199,6 +201,7 @@ public class InventoryController {
     public ResponseEntity<?> updateInventory(
             @Valid @RequestBody InventoryUpdateRequest request,
             Authentication authentication) {
+        requireMenuItemLocationAccess(authentication, request.getMenuItemId());
         try {
             Long adminUserId = extractUserId(authentication);
             var response = inventoryService.updateInventory(request, adminUserId);
@@ -217,22 +220,12 @@ public class InventoryController {
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'SUPERUSER', 'MANAGER')")
     public ResponseEntity<?> recordMovement(@Valid @RequestBody InventoryUpdateRequest request,
                                             Authentication authentication) {
+        requireMenuItemLocationAccess(authentication, request.getMenuItemId());
         try {
             Long adminUserId = extractUserId(authentication);
-            if (request.getMovementType() == null) {
-                throw new IllegalArgumentException("movementType is required");
-            }
-            if (request.getMovementType() == com.broandbro.qrapp.enums.InventoryAuditActionType.PURCHASE
-                    || request.getMovementType() == com.broandbro.qrapp.enums.InventoryAuditActionType.OPENING_STOCK
-                    || request.getMovementType() == com.broandbro.qrapp.enums.InventoryAuditActionType.RETURN) {
-                request.setOperation(com.broandbro.qrapp.enums.InventoryOperation.ADD);
-            } else if (request.getMovementType() == com.broandbro.qrapp.enums.InventoryAuditActionType.SALE
-                    || request.getMovementType() == com.broandbro.qrapp.enums.InventoryAuditActionType.DAMAGE
-                    || request.getMovementType() == com.broandbro.qrapp.enums.InventoryAuditActionType.WASTAGE) {
-                request.setOperation(com.broandbro.qrapp.enums.InventoryOperation.REMOVE);
-            } else {
-                request.setOperation(com.broandbro.qrapp.enums.InventoryOperation.SET);
-            }
+            if (request.getReason() == null || request.getReason().isBlank() || request.getReason().length() > 240)
+                throw new IllegalArgumentException("A reason of up to 240 characters is required");
+            request.setOperation(movementOperation(request.getMovementType()));
             return ResponseEntity.ok(inventoryService.updateInventory(request, adminUserId));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -250,6 +243,7 @@ public class InventoryController {
     public ResponseEntity<?> bulkUpdateInventory(
             @Valid @RequestBody List<InventoryUpdateRequest> requests,
             Authentication authentication) {
+        for (var request : requests) requireMenuItemLocationAccess(authentication, request.getMenuItemId());
         try {
             Long adminUserId = extractUserId(authentication);
             var responses = inventoryService.bulkUpdateInventory(requests, adminUserId);
@@ -412,9 +406,19 @@ public class InventoryController {
     /** Ensures the caller may access the location that owns the given menu item. */
     private void requireMenuItemLocationAccess(Authentication authentication, Long menuItemId) {
         User user = requireUser(authentication);
-        locationAccessService.requireNonKitchenAdmin(user);
         Long locationId = inventoryService.getMenuItemLocationId(menuItemId);
         locationAccessService.requireLocationAccess(user, locationId);
+        locationAccessService.requireNonKitchenAdmin(user, locationId);
+    }
+
+    static com.broandbro.qrapp.enums.InventoryOperation movementOperation(com.broandbro.qrapp.enums.InventoryAuditActionType type) {
+        if (type == null) throw new IllegalArgumentException("movementType is required");
+        return switch (type) {
+            case PURCHASE, RETURN -> com.broandbro.qrapp.enums.InventoryOperation.ADD;
+            case DAMAGE, WASTAGE, SALE -> com.broandbro.qrapp.enums.InventoryOperation.REMOVE;
+            case OPENING_STOCK, ADJUSTMENT -> com.broandbro.qrapp.enums.InventoryOperation.SET;
+            default -> throw new IllegalArgumentException("Unsupported manual movement type");
+        };
     }
 
     // For Java 17+ Map convenience
