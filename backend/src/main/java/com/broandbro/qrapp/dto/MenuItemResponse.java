@@ -32,6 +32,7 @@ public class MenuItemResponse {
     private Long id;
     private String name;
     private ProductType productType;
+    private com.broandbro.qrapp.enums.OrderingAvailability orderingAvailability;
     private String description;
 
     /**

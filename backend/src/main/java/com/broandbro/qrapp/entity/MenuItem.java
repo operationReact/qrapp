@@ -23,6 +23,10 @@ public class MenuItem {
     @Column(name = "product_type", nullable = false)
     private ProductType productType = ProductType.PREPARED_FOOD;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "ordering_availability", nullable = false, length = 20)
+    private com.broandbro.qrapp.enums.OrderingAvailability orderingAvailability = com.broandbro.qrapp.enums.OrderingAvailability.REGULAR_ONLY;
+
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "category_id")
     private Category category;

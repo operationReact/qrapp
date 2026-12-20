@@ -1,3 +1,4 @@
+import { isPreOrderOnly } from "@/lib/preOrderFlow";
 import { useState } from "react";
 import { useCart } from "@/context/CartContext";
 import { baseURL } from "@/services";
@@ -33,8 +34,8 @@ export default function HeroProductCard({ item, badge }) {
   const isUnavailable = !isAvailable || item.stockStatus === "OUT_OF_STOCK";
 
   const isPreOrder =
-    item?.tag?.name === "PreOrderOnly" ||
-    badge?.toLowerCase().includes("pre");
+    isPreOrderOnly(item) ||
+    (!item?.orderingAvailability && badge?.toLowerCase().includes("pre"));
 
   const computeImageSrc = (url) => {
     if (!url) return null;

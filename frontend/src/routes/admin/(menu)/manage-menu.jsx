@@ -1,3 +1,4 @@
+import OrderingAvailabilityField from "@/components/OrderingAvailabilityField";
 import { createFileRoute, Navigate, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -44,6 +45,7 @@ const EMPTY_FORM = {
   imageUrl: "",
   tag: "",
   tagId: null,
+  orderingAvailability:"REGULAR_ONLY",
   available: true,
   recommended: false,
   isVeg: false,
@@ -182,6 +184,7 @@ function AdminCreateMenuPage() {
     fd.append("recommended", String(form.recommended));
     fd.append("isVeg",       String(Boolean(form.isVeg)));
     fd.append("productType", form.productType);
+    fd.append("orderingAvailability", form.productType==="RETAIL_PRODUCT"?"REGULAR_ONLY":form.orderingAvailability);
 
     if (form.categoryId != null) fd.append("categoryId", String(form.categoryId));
     if (form.tagId      != null) fd.append("tagId",      String(form.tagId));
@@ -723,6 +726,7 @@ function AdminCreateMenuPage() {
               </FieldSet>
             </div>
 
+            <OrderingAvailabilityField value={form.orderingAvailability} onChange={value=>setForm(f=>({...f,orderingAvailability:value}))} retail={form.productType==="RETAIL_PRODUCT"}/>
             {/* ── Attributes ────────────────────────────────────────── */}
             <div className="border p-4 rounded-lg">
               <FieldSet>

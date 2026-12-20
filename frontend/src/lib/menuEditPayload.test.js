@@ -27,3 +27,5 @@ test("clearing an external image is not silently replaced by previous URL", () =
   assert.equal(buildMenuEditPayload({ ...form, imageUrl: "" }).imageUrl, "");
   assert.equal(buildMenuEditPayload(form, "https://example.com/ai.png").imageUrl, "https://example.com/ai.png");
 });
+
+test("ordering availability is persisted through JSON and multipart",()=>{const f={...form,orderingAvailability:"BOTH"};assert.equal(buildMenuEditPayload(f).orderingAvailability,"BOTH");assert.equal(buildMenuEditPayload({...f,imageFile:new Blob(["photo"])}).get("orderingAvailability"),"BOTH");});

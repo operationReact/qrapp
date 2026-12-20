@@ -2,8 +2,13 @@
 export const PREORDER_LAUNCHED = true;
 // API is authoritative. Do not fabricate a count or make unavailable items
 // orderable. The date sent to Spring is a local India business timestamp.
+export function orderingAvailability(item) {
+ return item?.orderingAvailability || (item?.tag?.name==="PreOrderOnly"?"PREORDER_ONLY":"REGULAR_ONLY");
+}
+export const isPreOrderOnly = item => orderingAvailability(item)==="PREORDER_ONLY";
+export const allowsPreOrder = item => ["BOTH","PREORDER_ONLY"].includes(orderingAvailability(item));
 export function eligiblePreOrderItems(items,locationId){
- return (Array.isArray(items)?items:[]).filter(item=>item?.tag?.name==="PreOrderOnly"&&item.available!==false&&item.isHidden!==true&&item.stockStatus!=="OUT_OF_STOCK"&&Number(item.price)>0&&(!locationId||String(item.locationId)===String(locationId)));
+ return (Array.isArray(items)?items:[]).filter(item=>allowsPreOrder(item)&&item.productType!=="RETAIL_PRODUCT"&&item.available!==false&&item.isHidden!==true&&item.stockStatus!=="OUT_OF_STOCK"&&Number(item.price)>0&&(!locationId||String(item.locationId)===String(locationId)));
 }
 export function nextPreOrderSchedule(now=new Date()){
  const date=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);

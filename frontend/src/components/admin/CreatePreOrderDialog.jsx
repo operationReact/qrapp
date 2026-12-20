@@ -163,7 +163,7 @@ export default function CreatePreOrderDialog({ open, onOpenChange, locationId })
               </div>
             ) : items.length === 0 ? (
               <div className="rounded-xl border border-dashed border-zinc-200 py-8 text-center text-sm text-zinc-400">
-                No items tagged &quot;PreOrderOnly&quot; found.
+                No dishes enabled for pre-orders. Open Manage pre-order menu to configure eligible dishes.
               </div>
             ) : (
               <div className="divide-y divide-zinc-100 rounded-xl border border-zinc-100 overflow-hidden">

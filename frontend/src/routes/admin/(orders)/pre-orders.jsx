@@ -1,4 +1,5 @@
-import { createFileRoute, Navigate, useLocation, Link } from "@tanstack/react-router";
+import ManagePreOrderMenu from "@/components/admin/ManagePreOrderMenu";
+import { createFileRoute, Navigate, useLocation } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo, useCallback } from "react";
 import PreOrderCard from "@/components/admin/PreOrderCard";
@@ -147,6 +148,7 @@ function PreOrdersPage() {
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [settingsOpen,setSettingsOpen]=useState(false);
+  const [menuOpen,setMenuOpen]=useState(false);
   const [pickupDate,setPickupDate]=useState("");
   const [page,setPage]=useState(0);
 
@@ -286,7 +288,7 @@ function PreOrdersPage() {
             )}
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <Link className="text-sm font-semibold text-primary" to="/admin/manage-menu">Menu availability</Link><Button size="sm" variant="outline" disabled={!activeLocationId} onClick={()=>setSettingsOpen(true)}>Booking rules</Button>
+            <Button size="sm" variant="outline" disabled={!activeLocationId} onClick={()=>setMenuOpen(true)}>Manage pre-order menu</Button><Button size="sm" variant="outline" disabled={!activeLocationId} onClick={()=>setSettingsOpen(true)}>Booking rules</Button>
             <Button
               size="sm"
               disabled={!activeLocationId}
@@ -490,6 +492,7 @@ function PreOrdersPage() {
 
       <div className="flex items-center justify-center gap-3 border-t py-2"><Button size="sm" variant="outline" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</Button><span className="text-sm">Page {page+1} of {Math.max(1,preOrdersPage?.totalPages??1)}</span><Button size="sm" variant="outline" disabled={page+1>=(preOrdersPage?.totalPages??1)} onClick={()=>setPage(p=>p+1)}>Next</Button></div>
       {createOpen&&<CreatePreOrderDialog key={activeLocationId} locationId={activeLocationId} open={createOpen} onOpenChange={setCreateOpen} />}
+      {menuOpen&&<ManagePreOrderMenu key={activeLocationId} locationId={activeLocationId} open={menuOpen} onOpenChange={setMenuOpen}/>}
       {settingsOpen&&<PreOrderSettings key={activeLocationId} locationId={activeLocationId} open={settingsOpen} onOpenChange={setSettingsOpen}/> }
     </div>
   );

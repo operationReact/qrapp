@@ -112,3 +112,6 @@ export const setItemCost = (id, estimatedCost, locationId) =>
 export const getMenuImageBatch = (locationId) => apiClient.get("/admin/menu-items/image-batch", {params:{locationId}}).then(r=>r.data);
 export const startMenuImageBatch = (locationId) => apiClient.post("/admin/menu-items/image-batch",null,{params:{locationId}}).then(r=>r.data);
 export const controlMenuImageBatch = (locationId,batchId,action) => apiClient.post(`/admin/menu-items/image-batch/${batchId}/${action}`,null,{params:{locationId}}).then(r=>r.data);
+
+export const getOrderingAvailability = locationId => apiClient.get("/menu/ordering-availability",{params:{locationId}}).then(r=>r.data);
+export const updateOrderingAvailability = (locationId,itemIds,orderingAvailability) => apiClient.patch("/menu/ordering-availability",{itemIds,orderingAvailability},{params:{locationId}}).then(r=>r.data);

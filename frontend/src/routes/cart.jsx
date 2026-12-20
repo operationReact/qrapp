@@ -1,3 +1,4 @@
+import { isPreOrderOnly } from "@/lib/preOrderFlow";
 import { createFileRoute } from "@tanstack/react-router";
 import CartItem from "@/components/shared/CartItem";
 import CartRecommendations from "@/components/CartRecommendations";
@@ -263,7 +264,7 @@ function CartPage() {
     }
 
     // Guard: PreOrderOnly items cannot go through regular checkout
-    const preOrderItems = cart.filter((i) => i?.tag?.name === "PreOrderOnly");
+    const preOrderItems = cart.filter(isPreOrderOnly);
     if (preOrderItems.length > 0) {
       const names = preOrderItems.map((i) => i.name).join(", ");
       alert(
