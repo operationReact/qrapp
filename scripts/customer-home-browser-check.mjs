@@ -400,7 +400,7 @@ try {
          await page.waitForFunction(()=>!JSON.parse(localStorage.getItem("bro_cart_1")||"[]").some(i=>i.id===31));
          console.log("Verified fixed combo catalogue, actual sale ID, savings, diet filter and quantity; mock API, no payment");
        }
-       if(n===1){await page.screenshot({path:out+"/412-exclusive-preorders.png",animations:"disabled"});await dialog.getByRole("link",{name:/Back to menu/}).click();await page.waitForURL(origin+"/");await home.waitFor();}else await page.keyboard.press("Escape");
+       if(n===1){await page.screenshot({path:out+"/412-exclusive-preorders.png",animations:"disabled"});await dialog.getByRole("button",{name:"Back",exact:true}).click();await page.waitForURL(origin+"/");await home.waitFor();}else await page.keyboard.press("Escape");
        await dialog.waitFor({state:"hidden"});
      }
      // Reload the same food court with an empty API catalogue.
