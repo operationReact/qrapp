@@ -36,4 +36,39 @@ class PreOrderScheduleServiceTest {
         when(orders.countPreOrderReservations(12L,pickup,OrderStatus.CANCELLED,23L)).thenReturn(29L);
         assertDoesNotThrow(()->service.reserve(12L,pickup,23L));
     }
+
+    @Test void defaultPeriodsKeepLegacySlotsAndAddBreakfast() {
+        var times = PreOrderScheduleService.slotTimes(PreOrderScheduleService.DEFAULT_PERIODS);
+        assertEquals("breakfast", times.get(LocalTime.of(8,0)));
+        assertEquals("lunch", times.get(LocalTime.of(14,0)));
+        assertEquals("evening", times.get(LocalTime.of(17,0)));
+        assertNull(times.get(LocalTime.of(16,30)));
+        for (String t : new String[]{"11:30","12:00","12:30","13:00","13:30","14:00","16:00","17:00"}) assertTrue(times.containsKey(LocalTime.parse(t)), t);
+    }
+    @Test void mealPeriodValidation() {
+        var ok = PreOrderScheduleService.validatePeriods(java.util.List.of(
+            new PreOrderScheduleService.MealPeriod(null,"Lunch","12:00","14:00",30),
+            new PreOrderScheduleService.MealPeriod("","Early Breakfast","07:30","09:00",30)));
+        assertEquals("early-breakfast", ok.get(0).id());
+        assertEquals("lunch", ok.get(1).id());
+        assertThrows(OrderValidationException.class, () -> PreOrderScheduleService.validatePeriods(java.util.List.of(
+            new PreOrderScheduleService.MealPeriod("a","A","08:00","10:00",30),
+            new PreOrderScheduleService.MealPeriod("b","B","10:00","11:00",30))));
+        assertThrows(OrderValidationException.class, () -> PreOrderScheduleService.validatePeriods(java.util.List.of(
+            new PreOrderScheduleService.MealPeriod("a","A","10:00","08:00",30))));
+        assertThrows(OrderValidationException.class, () -> PreOrderScheduleService.validatePeriods(java.util.List.of(
+            new PreOrderScheduleService.MealPeriod("a","A","08:00","10:00",7))));
+    }
+    @Test void dishesAreCheckedAgainstPickupPeriod() {
+        var settings=mock(AppSettingRepository.class);
+        var service=new PreOrderScheduleService(settings,mock(LocationRepository.class),mock(OrderRepository.class));
+        when(settings.findById("pre_order_meal_periods_7")).thenReturn(Optional.empty());
+        var thali=new com.broandbro.qrapp.entity.MenuItem(); thali.setName("Mini Thali"); thali.setPreorderMealPeriods("lunch");
+        var sandwich=new com.broandbro.qrapp.entity.MenuItem(); sandwich.setName("Cheese Sandwich");
+        var breakfast=LocalDate.of(2027,1,4).atTime(8,30);
+        var e=assertThrows(OrderValidationException.class,()->service.requireServedAt(7L,breakfast,java.util.List.of(thali,sandwich)));
+        assertEquals("ITEM_NOT_SERVED_AT_PICKUP",e.getErrorCode());
+        assertTrue(e.getMessage().contains("Mini Thali"));
+        assertDoesNotThrow(()->service.requireServedAt(7L,LocalDate.of(2027,1,4).atTime(12,30),java.util.List.of(thali,sandwich)));
+    }
 }

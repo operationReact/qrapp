@@ -27,6 +27,10 @@ public class MenuItem {
     @Column(name = "ordering_availability", nullable = false, length = 20)
     private com.broandbro.qrapp.enums.OrderingAvailability orderingAvailability = com.broandbro.qrapp.enums.OrderingAvailability.REGULAR_ONLY;
 
+    /** Comma-separated pre-order meal period ids (e.g. "breakfast,lunch"); null or blank = every period. */
+    @Column(name = "preorder_meal_periods", length = 255)
+    private String preorderMealPeriods;
+
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "category_id")
     private Category category;

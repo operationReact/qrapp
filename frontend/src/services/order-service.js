@@ -175,6 +175,10 @@ export const getPreOrderRules = (locationId) =>
   apiClient.get("/admin/pre-orders/rules", {params:{locationId}}).then(r=>r.data);
 export const updatePreOrderRules = (locationId, rules) =>
   apiClient.patch("/admin/pre-orders/rules", rules, {params:{locationId}}).then(r=>r.data);
+export const getPreOrderMealPeriods = (locationId) =>
+  apiClient.get("/admin/pre-orders/meal-periods", {params:{locationId}}).then(r=>r.data);
+export const updatePreOrderMealPeriods = (locationId, periods) =>
+  apiClient.put("/admin/pre-orders/meal-periods", periods, {params:{locationId}}).then(r=>r.data);
 
 // ── Payment Config ────────────────────────────────────────────────────────────
 

@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, Navigate } from "@tanstack/react-router";
 import { PREORDER_LAUNCHED,eligiblePreOrderItems,readPreOrderDraft,savePreOrderDraft,clearPreOrderDraft } from "@/lib/preOrderFlow";
+import { groupPreOrderMenu,pruneCartForPeriod,servedInPeriod } from "@/lib/preOrderMenu";
 import "@/styles/pre-order-experience.css";
 import PreOrderSchedulePicker,{usePreOrderSchedule,pickupLabel} from "@/components/PreOrderSchedulePicker";
 import { toast } from "sonner";
@@ -22,7 +23,7 @@ import {
   PhoneIcon,
   MinusIcon,
   PlusIcon,
-  LeafIcon,
+  MagnifyingGlassIcon,
   WalletIcon,
   CreditCardIcon,
   InfoIcon,
@@ -79,6 +80,12 @@ function LiveCustomerPreOrderDialog({
   const {scheduledAt} = schedule;
   const scheduledLabel = pickupLabel(scheduledAt);
   const [diet,setDiet]=useState("ALL");
+  const [search,setSearch]=useState("");
+  const [activeSection,setActiveSection]=useState("");
+  const periodId=schedule.periodId;
+  const sections=useMemo(()=>groupPreOrderMenu(allItems,{periodId,diet,search}),[allItems,periodId,diet,search]);
+  const shownCount=sections.reduce((n,s)=>n+s.items.length,0);
+  const jumpTo=key=>{setActiveSection(key);document.getElementById("preorder-cat-"+key)?.scrollIntoView({behavior:"smooth",block:"start"});};
 
   const [quantities, setQuantities] = useState(() =>
     initialItem ? { [initialItem.id]: 1 } : readPreOrderDraft(activeLocationId),
@@ -126,16 +133,26 @@ function LiveCustomerPreOrderDialog({
     });
   };
 
+  // A dish not served at the newly chosen meal period can't be pre-ordered for it.
+  const handleTimeChange=slot=>{
+    if(!slot?.period)return;
+    const {kept,removed}=pruneCartForPeriod(quantities,allItems,slot.period);
+    if(!removed.length)return;
+    setQuantities(kept);
+    const name=schedule.schedule?.periods?.find(p=>p.id===slot.period)?.name?.toLowerCase()||"this time";
+    toast.info(`${removed.join(", ")} ${removed.length>1?"aren't":"isn't"} served at ${name}, so ${removed.length>1?"they were":"it was"} removed.`);
+  };
+
   const selectedItems = useMemo(
     () =>
       Object.entries(quantities)
         .filter(([, q]) => q > 0)
         .map(([id, q]) => {
           const item = allItems.find((i) => String(i.id) === String(id));
-          return item ? { item, qty: q } : null;
+          return item && servedInPeriod(item, periodId) ? { item, qty: q } : null;
         })
         .filter(Boolean),
-    [quantities, allItems],
+    [quantities, allItems, periodId],
   );
 
   const grandTotal = useMemo(
@@ -261,20 +278,20 @@ function LiveCustomerPreOrderDialog({
         </Header>
 
         <div className="bb-preorder-body flex-1 overflow-y-auto px-4 py-4 space-y-4">
-          <PreOrderSchedulePicker model={schedule}/>
+          <PreOrderSchedulePicker model={schedule} onTimeChange={handleTimeChange}/>
 
-          {/* Items */}
-          <div className="space-y-1.5">
+          {/* Items, grouped by the same menu categories as the home page */}
+          <div className="space-y-2">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-zinc-600">
-                Pre-order menu · {allItems.length} {allItems.length===1?"dish":"dishes"}
-              </span>
-              <Badge className="h-4 bg-primary/10 text-primary border-primary/20 text-[10px] px-1.5">
-                Advance ordering
-              </Badge>
+              <h2 className="text-sm font-semibold text-zinc-700">
+                {periodId&&schedule.period?`${schedule.period.name} menu`:"Pre-order menu"} · {shownCount} {shownCount===1?"dish":"dishes"}
+              </h2>
             </div>
-
-            <div className="bb-booking-filters">{[["ALL","All"],["VEG","Veg"],["NONVEG","Non-veg"]].map(([key,label])=><button type="button" key={key} aria-pressed={diet===key} onClick={()=>setDiet(key)}>{label}</button>)}</div>
+            <div className="bb-preorder-menu-bar">
+              <label className="bb-preorder-search"><MagnifyingGlassIcon size={16} aria-hidden="true"/><input type="search" aria-label="Search dishes" placeholder="Search dishes" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+              <div className="bb-booking-filters" role="group" aria-label="Diet">{[["ALL","All"],["VEG","Veg"],["NONVEG","Non-veg"]].map(([key,label])=><button type="button" key={key} aria-pressed={diet===key} onClick={()=>setDiet(key)}>{label}</button>)}</div>
+              {sections.length>1&&<nav className="bb-preorder-cats" aria-label="Menu categories">{sections.map(sec=><button type="button" key={sec.key} aria-pressed={activeSection===sec.key} onClick={()=>jumpTo(sec.key)}>{sec.name} <span>{sec.items.length}</span></button>)}</nav>}
+            </div>
             {isLoading ? (
               <div className="space-y-2">
                 {[1, 2, 3].map((i) => (
@@ -287,75 +304,55 @@ function LiveCustomerPreOrderDialog({
               <div className="rounded-xl border border-dashed border-zinc-200 py-6 text-center text-sm text-zinc-400">
                 No pre-order items available right now.
               </div>
-            ) : (
-              <div className="bb-preorder-item-list">
-                {allItems.filter(item=>diet==="ALL"||(diet==="VEG"?item.isVeg===true:item.isVeg===false)).map((item) => {
+            ) : !sections.length ? (
+              <div className="rounded-xl border border-dashed border-zinc-200 py-6 text-center text-sm text-zinc-500">
+                {search||diet!=="ALL"?"No dishes match. Try another search or filter.":"No dishes are served at this time. Please pick another time."}
+              </div>
+            ) : sections.map(sec=>(
+              <section key={sec.key} id={"preorder-cat-"+sec.key} className="bb-preorder-section">
+                <h3>{sec.name} <span>· {sec.items.length}</span></h3>
+                <div className="bb-preorder-item-list">
+                {sec.items.map((item) => {
                   const qty = quantities[item.id] ?? 0;
                   return (
                     <div
                       key={item.id}
                       className={cn(
                         "bb-preorder-item flex items-center gap-3 px-3 py-3 transition-colors",
-                        qty > 0 && "bg-primary/10",
+                        qty > 0 && "bg-primary/5",
                       )}
                     >
                       {item.imageUrl ? (
                         <img
                           src={item.imageUrl}
-                          alt={item.name}
+                          alt=""
                           className="size-16 rounded-xl object-cover shrink-0"
                         />
                       ) : (
-                        <div className="size-16 rounded-xl bg-zinc-100 shrink-0 grid place-items-center"><CalendarCheckIcon size={24} className="text-zinc-400"/></div>
+                        <div className="size-16 rounded-xl bg-zinc-100 shrink-0" aria-hidden="true"/>
                       )}
                       <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1 flex-wrap">
+                        <div className="flex items-start gap-1.5">
+                          {item.isVeg!=null&&<span className={cn("bb-diet-mark",item.isVeg?"is-veg":"is-nonveg")} role="img" aria-label={item.isVeg?"Veg":"Non-veg"}/>}
                           <span className="text-sm font-semibold text-zinc-800 break-words">
                             {item.name}
                           </span>
-                          {item.isVeg && (
-                            <LeafIcon
-                              className="size-3.5 text-emerald-500 shrink-0"
-                              weight="fill"
-                            />
-                          )}
                         </div>
                         <span className="text-xs text-zinc-500">
                           {formatCurrency(item.price)}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Button
-                          aria-label={"Remove one "+item.name}
-                          size="icon-sm"
-                          variant="ghost"
-                          onClick={() => setQty(item.id, -1)}
-                          disabled={qty === 0}
-                        >
-                          <MinusIcon weight="bold" />
-                        </Button>
-                        <span
-                          className={cn(
-                            "w-5 text-center text-sm font-bold",
-                            qty > 0 ? "text-primary" : "text-zinc-300",
-                          )}
-                        >
-                          {qty || "—"}
-                        </span>
-                        <Button
-                          aria-label={"Add one "+item.name}
-                          size="icon-sm"
-                          variant="outline"
-                          onClick={() => setQty(item.id, 1)}
-                        >
-                          <PlusIcon weight="bold" />
-                        </Button>
-                      </div>
+                      {qty>0?<div className="bb-qty-stepper shrink-0">
+                        <button type="button" aria-label={"Remove one "+item.name} onClick={() => setQty(item.id, -1)}><MinusIcon weight="bold"/></button>
+                        <span aria-live="polite">{qty}</span>
+                        <button type="button" aria-label={"Add one more "+item.name} onClick={() => setQty(item.id, 1)}><PlusIcon weight="bold"/></button>
+                      </div>:<button type="button" className="bb-add-button shrink-0" aria-label={"Add one "+item.name} onClick={() => setQty(item.id, 1)}>ADD</button>}
                     </div>
                   );
                 })}
-              </div>
-            )}
+                </div>
+              </section>
+            ))}
           </div>
 
           {allItems.length>0&&<>
@@ -508,7 +505,7 @@ function LiveCustomerPreOrderDialog({
               <CalendarCheckIcon className="size-4" weight="fill" />
               {submitting
                 ? "Processing…"
-                : needsLogin ? "Sign in to pre-order" : pendingSocial ? "Complete profile" : effectivePaymentMethod === "WALLET"
+                : selectedItems.length>0&&!schedule.valid ? "Pick a pickup time" : needsLogin ? "Sign in to pre-order" : pendingSocial ? "Complete profile" : effectivePaymentMethod === "WALLET"
                   ? "Pay & Pre-Order"
                   : "Pay Online"}
             </Button>
