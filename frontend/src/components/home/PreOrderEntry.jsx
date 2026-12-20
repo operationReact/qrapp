@@ -9,7 +9,7 @@ export default function PreOrderEntry({locationId}){
  const count=eligiblePreOrderItems(data,locationId).length;
  return <Link to="/pre-orders" className="bb-preorder-entry" data-testid="preorder-entry">
    <span className="bb-preorder-entry-icon"><CalendarClock size={23}/></span>
-   <span className="bb-preorder-entry-copy"><strong>Pre-order exclusives</strong><small>{!PREORDER_LAUNCHED?"Coming soon":isLoading?"Checking availability…":isError?"View availability":count?count+" special "+(count===1?"dish":"dishes")+" · Order ahead":"View the next-day menu"}</small></span>
+   <span className="bb-preorder-entry-copy"><strong>Pre-order exclusives</strong><small>{!PREORDER_LAUNCHED?"Coming soon":isLoading?"Checking availability…":isError?"View availability":count?count+" special "+(count===1?"dish":"dishes")+" · Order ahead":"Schedule a future pickup"}</small></span>
    <ChevronRight size={20} aria-hidden="true"/>
  </Link>;
 }

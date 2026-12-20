@@ -9,6 +9,7 @@ import {
 } from "@phosphor-icons/react";
 
 const ORDER_STATUS_META = {
+  PRE_ORDERED: {label:"Awaiting confirmation",icon:ClockIcon,tone:"border-amber-200 bg-amber-50 text-amber-800",step:-1},
   ORDER_PLACED: {
     label: "Order placed",
     icon: PackageIcon,
@@ -95,6 +96,7 @@ const FALLBACK_PAYMENT_STATUS = {
 
 export const ORDER_STATUS_FILTER_ORDER = [
   "ALL",
+  "PRE_ORDERED",
   "ORDER_PLACED",
   "PREPARING",
   "READY",

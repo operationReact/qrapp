@@ -1,7 +1,9 @@
-import { createFileRoute, Navigate, useLocation } from "@tanstack/react-router";
+import { createFileRoute, Navigate, useLocation, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo, useCallback } from "react";
 import PreOrderCard from "@/components/admin/PreOrderCard";
+import PreOrderSettings from "@/components/admin/PreOrderSettings";
+import {indiaDate} from "@/components/PreOrderSchedulePicker";
 import CreatePreOrderDialog from "@/components/admin/CreatePreOrderDialog";
 import {
   adminPreOrdersOptions,
@@ -49,7 +51,7 @@ function isOverdue(order) {
   return (
     order.status === "PRE_ORDERED" &&
     order.scheduledAt &&
-    new Date(order.scheduledAt) < new Date()
+    new Date(order.scheduledAt+"+05:30") < new Date()
   );
 }
 
@@ -144,21 +146,28 @@ function PreOrdersPage() {
   const [activeFilter, setActiveFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
+  const [settingsOpen,setSettingsOpen]=useState(false);
+  const [pickupDate,setPickupDate]=useState("");
+  const [page,setPage]=useState(0);
 
   const params = useMemo(() => {
-    const p = { size: 100 };
+    const p = { size: 50, page };
+    if(pickupDate){p.scheduledFrom=pickupDate+"T00:00:00";p.scheduledTo=pickupDate+"T23:59:59";}
+    if(activeFilter!=="ALL"&&activeFilter!=="OVERDUE")p.status=activeFilter;
+    if(activeFilter==="OVERDUE"){p.status="PRE_ORDERED";p.scheduledTo=new Date(Date.now()+330*60000).toISOString().slice(0,19);}
     if (search.trim()) p.query = search.trim();
     if (activeLocationId != null) p.locationId = activeLocationId;
     return p;
-  }, [search, activeLocationId]);
+  }, [search, activeLocationId,pickupDate,page,activeFilter]);
 
   const {
     data: preOrdersPage,
     isLoading,
     isFetching,
+    isError,
   } = useQuery({
     ...adminPreOrdersOptions(params),
-    refetchInterval: 30000,
+    refetchInterval: 10000,
     refetchIntervalInBackground: true,
   });
 
@@ -262,7 +271,7 @@ function PreOrdersPage() {
       {/* ════════════════════════════════════════════════════
           Sticky header
           ════════════════════════════════════════════════════ */}
-      <div className="border-b px-4 pt-3 pb-3 space-y-3">
+      <div className="border-b px-4 pt-3 pb-3 space-y-3 bg-[#fffdfa]">
         {/* ── Title row ── */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -276,9 +285,11 @@ function PreOrdersPage() {
               </span>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Link className="text-sm font-semibold text-primary" to="/admin/manage-menu">Menu availability</Link><Button size="sm" variant="outline" disabled={!activeLocationId} onClick={()=>setSettingsOpen(true)}>Booking rules</Button>
             <Button
               size="sm"
+              disabled={!activeLocationId}
               variant="branded-secondary"
               onClick={() => setCreateOpen(true)}
               className="gap-1.5"
@@ -308,11 +319,7 @@ function PreOrdersPage() {
           {STATS.map((s) => (
             <button
               key={s.key}
-              onClick={() =>
-                setActiveFilter(
-                  s.key === "TODAY" || s.key === "TOMORROW" ? "ALL" : s.key,
-                )
-              }
+              onClick={()=>{setPage(0);setPickupDate(s.key==="TODAY"?indiaDate():s.key==="TOMORROW"?indiaDate(1):"");setActiveFilter(["TODAY","TOMORROW"].includes(s.key)?"ALL":s.key)}}
               className={cn(
                 "flex flex-col items-center justify-center rounded-sm py-2 px-1 transition-all active:scale-95",
                 s.bg,
@@ -339,6 +346,7 @@ function PreOrdersPage() {
           ))}
         </div>
 
+        <div className="flex gap-2 flex-wrap items-center"><label className="text-sm font-semibold">Pickup date <input type="date" className="rounded-lg border p-2" value={pickupDate} onChange={e=>{setPickupDate(e.target.value);setPage(0)}}/></label>{pickupDate&&<Button size="sm" variant="outline" onClick={()=>{setPickupDate("");setPage(0)}}>All dates</Button>}</div>
         {/* ── Search ── */}
         <InputGroup className="max-w-sm">
           <InputGroupAddon>
@@ -349,7 +357,7 @@ function PreOrdersPage() {
           </InputGroupAddon>
           <InputGroupInput
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {setSearch(e.target.value);setPage(0)}}
             placeholder="Search phone, order number…"
             className="w-full"
           />
@@ -368,7 +376,7 @@ function PreOrdersPage() {
                 key={f.key}
                 size="sm"
                 variant="ghost"
-                onClick={() => setActiveFilter(f.key)}
+                onClick={() => {setActiveFilter(f.key);setPage(0)}}
                 className={cn(
                   "",
                   isActive
@@ -403,7 +411,7 @@ function PreOrdersPage() {
           Scrollable content
           ════════════════════════════════════════════════════ */}
       <div className="flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-24">
-        {isLoading ? (
+        {isError ? <div role="alert" className="p-4 border rounded-xl">Unable to load pre-orders. <Button onClick={refresh}>Retry</Button></div> : isLoading ? (
           <div className="space-y-2.5">
             {Array.from({ length: 4 }).map((_, i) => (
               <Skeleton key={i} className="h-44 rounded-2xl" />
@@ -480,7 +488,9 @@ function PreOrdersPage() {
         )}
       </div>
 
-      <CreatePreOrderDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <div className="flex items-center justify-center gap-3 border-t py-2"><Button size="sm" variant="outline" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</Button><span className="text-sm">Page {page+1} of {Math.max(1,preOrdersPage?.totalPages??1)}</span><Button size="sm" variant="outline" disabled={page+1>=(preOrdersPage?.totalPages??1)} onClick={()=>setPage(p=>p+1)}>Next</Button></div>
+      {createOpen&&<CreatePreOrderDialog key={activeLocationId} locationId={activeLocationId} open={createOpen} onOpenChange={setCreateOpen} />}
+      {settingsOpen&&<PreOrderSettings key={activeLocationId} locationId={activeLocationId} open={settingsOpen} onOpenChange={setSettingsOpen}/> }
     </div>
   );
 }

@@ -10,6 +10,10 @@ import java.util.List;
 import java.util.Optional;
 
 public interface LocationRepository extends JpaRepository<Location, Long> {
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from Location l where l.id = :id and l.active = true")
+    Optional<Location> findByIdForPreOrderUpdate(@Param("id") Long id);
+
     Optional<Location> findByCode(String code);
     boolean existsByCode(String code);
     boolean existsByCodeAndIdNot(String code, Long id);

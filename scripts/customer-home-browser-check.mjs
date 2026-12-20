@@ -33,6 +33,7 @@ try {
       preorderPayload=route.request().postDataJSON();
       return route.fulfill({status:201,json:{orderId:999,orderNumber:"TEST-ONLY",payment:{key:"rzp_test_mock",rzpOrderId:"order_mock"}},headers});
     }
+    if(path==="/orders/pre-order/schedule"){const first=new Date(Date.now()+2*86400000).toISOString().slice(0,10);const date=new URL(route.request().url()).searchParams.get("date")||first;return route.fulfill({json:{rules:{enabled:true,leadDays:1,capacity:30,cutoff:"18:00",weekends:true},earliestDate:first,date,slots:[{time:"12:00",remaining:30},{time:"12:30",remaining:15},{time:"13:00",remaining:0}]},headers});}
     const data=path==="/api/payment/config"?{razorpayEnabled:true,walletEnabled:false,payAtStallEnabled:false}:path==="/api/combos"?fixedCombos:path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/orders/pre-order/items"?(new URL(route.request().url()).searchParams.get("locationId")==="1"?[{...menu[0],id:501,name:"Test Pre-Order Meal",price:120,tag:{name:"PreOrderOnly"}}]:[]):path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"BroBro Combos",targetType:"COMBO",targetId:"combos",animationPreset:width===412?"PREMIUM_REVEAL":"NONE"},{id:2,type:"HERO",title:"Party & Team Orders",targetType:"PARTY_ORDER",animationPreset:"PREMIUM_REVEAL"},{id:3,type:"HERO",title:"Build Your Own Combo",targetType:"COMBO",targetId:"byoc",animationPreset:"DYNAMIC"},{id:4,type:"HERO",title:"Old promotion",targetType:"CATEGORY",targetId:"Lunch%20Meals",animationPreset:"NONE"}],discovery:[],promotions:[{id:5,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
     return route.fulfill({json:data,headers});
    });
@@ -355,16 +356,17 @@ try {
        const dialog=n===1?page.locator(".bb-preorder-page"):page.getByRole("dialog").filter({hasText:title});
        await dialog.waitFor({state:"visible"});
        if(n===1){
-         await dialog.getByRole("heading",{name:"Pre-orders are coming soon",exact:true}).waitFor();
-         assert.equal(await dialog.getByText("Coming soon",{exact:true}).count(),1);
-         assert.equal(await dialog.getByTestId("preorder-checkout").count(),0);
-         assert.equal(await dialog.getByText(/Scheduled for/).count(),0);
-         assert.equal(await dialog.getByText("Test Pre-Order Meal",{exact:true}).count(),0);
-         for(const image of await dialog.locator(".bb-preorder-launch-art img").all())await image.evaluate(async img=>{await img.decode();if(!img.naturalWidth)throw Error("Launch artwork failed");});
-         assert.equal(preorderPayload,null,"Pre-launch screen must not submit orders");
+         await dialog.getByRole("heading",{name:"Place Pre-Order",exact:true}).waitFor();
+         await dialog.getByText("Test Pre-Order Meal",{exact:true}).waitFor();
+         await dialog.getByRole("button",{name:/12:30 PM/}).click();
+         assert.equal(await dialog.getByRole("button",{name:/12:30 PM/}).getAttribute("aria-pressed"),"true");
+         assert.equal(await dialog.getByRole("button",{name:/1:00 PM/}).isDisabled(),true);
+         await dialog.getByRole("button",{name:"Add one Test Pre-Order Meal"}).click();
+         assert.equal(await dialog.getByTestId("preorder-checkout").count(),1);
+         assert.match(await dialog.getByTestId("preorder-checkout").innerText(),/Sign in/);
+         assert.equal(preorderPayload,null,"Browsing must not submit an order");
          assert.equal(await page.evaluate(()=>Boolean(window.__mockPreorderOpened)),false);
-         await dialog.getByRole("link",{name:"Explore menu",exact:true}).waitFor();
-         console.log("Verified pre-order coming-soon screen without scheduling, ordering or payment controls");
+         console.log("Verified live future-date selector, available slots, full-slot guard, exclusive menu and authenticated checkout");
        }
        if(n===2){
          const filters=dialog.getByRole("group",{name:"Filter combo deals"});
@@ -391,7 +393,7 @@ try {
          await page.waitForFunction(()=>!JSON.parse(localStorage.getItem("bro_cart_1")||"[]").some(i=>i.id===31));
          console.log("Verified fixed combo catalogue, actual sale ID, savings, diet filter and quantity; mock API, no payment");
        }
-       if(n===1){await page.screenshot({path:out+"/412-exclusive-preorders.png",animations:"disabled"});await dialog.getByRole("link",{name:"Got it",exact:true}).click();await page.waitForURL(origin+"/");await home.waitFor();}else await page.keyboard.press("Escape");
+       if(n===1){await page.screenshot({path:out+"/412-exclusive-preorders.png",animations:"disabled"});await dialog.getByRole("link",{name:/Back to menu/}).click();await page.waitForURL(origin+"/");await home.waitFor();}else await page.keyboard.press("Escape");
        await dialog.waitFor({state:"hidden"});
      }
      // Reload the same food court with an empty API catalogue.

@@ -42,6 +42,8 @@ public class OrderController {
     private final WalletService walletService;
     private final AppSettingService appSettingService;
     private final OrderSupportService orderSupportService;
+    @org.springframework.beans.factory.annotation.Autowired
+    private PreOrderScheduleService preOrderScheduleService;
 
     @PostMapping
     @Transactional
@@ -155,8 +157,9 @@ public class OrderController {
         User currentUser = resolveCurrentUser(authentication);
         PaymentMethod paymentMethod = req.getPaymentMethod() != null ? req.getPaymentMethod() : PaymentMethod.RAZORPAY;
 
-        log.info("[PRE-ORDER] Request received — phone={} scheduledAt={} paymentMethod={} items={}",
-                req.getPhone(), req.getScheduledAt(), paymentMethod,
+        if (currentUser == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        log.info("[PRE-ORDER] Request received — scheduledAt={} paymentMethod={} items={}",
+                req.getScheduledAt(), paymentMethod,
                 req.getItems().stream()
                         .map(i -> "id=" + i.getItemId() + "×" + i.getQuantity())
                         .toList());
@@ -209,6 +212,12 @@ public class OrderController {
             return ResponseEntity.status(HttpStatus.CREATED).body(body);
         }
 
+        if (paymentMethod == PaymentMethod.PAY_AT_STALL) {
+            body.put("paymentStatus", "PENDING");
+            body.put("amount", payableAmount);
+            return ResponseEntity.status(HttpStatus.CREATED).body(body);
+        }
+
         // Razorpay — derive paise directly from the already-computed grandTotal;
         // avoids the native-SQL query that cannot see unflushed inserts in this tx.
         BigDecimal grandTotal = payableAmount;
@@ -235,6 +244,23 @@ public class OrderController {
     @GetMapping("/pre-order/items")
     public ResponseEntity<java.util.List<com.broandbro.qrapp.dto.MenuItemResponse>> preOrderItems(@RequestParam(required = false) Long locationId) {
         return ResponseEntity.ok(service.getPreOrderItems(locationId));
+    }
+
+    @GetMapping("/pre-order/schedule")
+    public PreOrderScheduleService.Schedule preOrderSchedule(@RequestParam Long locationId,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) java.time.LocalDate date) {
+        return preOrderScheduleService.schedule(locationId, date);
+    }
+
+    public record RescheduleRequest(@jakarta.validation.constraints.NotNull java.time.LocalDateTime scheduledAt) {}
+
+    @org.springframework.web.bind.annotation.PatchMapping("/{orderId}/pre-order/schedule")
+    public ResponseEntity<Map<String,Object>> rescheduleMyPreOrder(@PathVariable Long orderId,
+            @Valid @RequestBody RescheduleRequest request, Authentication authentication) {
+        User user = resolveCurrentUser(authentication);
+        if (user == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        service.reschedulePreOrder(orderId, request.scheduledAt(), user, java.util.Optional.empty(), "CUSTOMER:" + user.getId());
+        return ResponseEntity.ok(Map.of("scheduledAt", request.scheduledAt(), "status", "PRE_ORDERED"));
     }
 
     private User resolveCurrentUser(Authentication authentication) {

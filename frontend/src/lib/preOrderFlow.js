@@ -1,5 +1,5 @@
 // Customer-facing launch gate. Keep checkout code for the later release.
-export const PREORDER_LAUNCHED = false;
+export const PREORDER_LAUNCHED = true;
 // API is authoritative. Do not fabricate a count or make unavailable items
 // orderable. The date sent to Spring is a local India business timestamp.
 export function eligiblePreOrderItems(items,locationId){

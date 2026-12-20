@@ -2,7 +2,6 @@ package com.broandbro.qrapp.dto;
 
 import com.broandbro.qrapp.enums.PaymentMethod;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -20,6 +19,7 @@ public class CreatePreOrderRequest {
 
     private PaymentMethod paymentMethod;
 
+    @NotNull(message = "locationId is required")
     private Long locationId;
 
     @NotEmpty
@@ -30,6 +30,7 @@ public class CreatePreOrderRequest {
     private String promotionCode;
 
     /** Optional customer-visible note (e.g. "no onions") */
+    @jakarta.validation.constraints.Size(max = 1000)
     private String customerNote;
 
     /**
@@ -37,7 +38,6 @@ public class CreatePreOrderRequest {
      * Must be in the future.
      */
     @NotNull(message = "scheduledAt is required for pre-orders")
-    @Future(message = "scheduledAt must be a future date/time")
     private LocalDateTime scheduledAt;
 
     @Data
@@ -46,6 +46,7 @@ public class CreatePreOrderRequest {
         private Long itemId;
 
         @Min(1)
+        @jakarta.validation.constraints.Max(100)
         private int quantity = 1;
     }
 }

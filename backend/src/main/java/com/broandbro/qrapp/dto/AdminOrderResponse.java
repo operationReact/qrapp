@@ -13,6 +13,8 @@ import java.util.List;
 @Data
 public class AdminOrderResponse {
     private Long id;
+    private Long locationId;
+    private String locationName;
     /** Human-readable order number e.g. BB-20260515-001 */
     private String orderNumber;
     private String phone;

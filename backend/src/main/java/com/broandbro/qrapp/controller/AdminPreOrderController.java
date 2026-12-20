@@ -37,6 +37,10 @@ public class AdminPreOrderController {
     private final OrderService orderService;
     private final UserService userService;
     private final LocationAccessService locationAccessService;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.broandbro.qrapp.service.PreOrderScheduleService scheduleService;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.broandbro.qrapp.service.AppSettingService appSettingService;
 
     // ── Available items (PreOrderOnly tagged) ────────────────────────────────
 
@@ -46,8 +50,11 @@ public class AdminPreOrderController {
      * that can appear in a pre-order.
      */
     @GetMapping("/available-items")
-    public ResponseEntity<List<MenuItemResponse>> availableItems() {
-        return ResponseEntity.ok(orderService.getPreOrderItems());
+    public ResponseEntity<List<MenuItemResponse>> availableItems(@RequestParam Long locationId, Authentication authentication) {
+        User user = requireUser(authentication);
+        locationAccessService.requireNonKitchenAdmin(user, locationId);
+        locationAccessService.resolveDashboardLocationScope(user, locationId);
+        return ResponseEntity.ok(orderService.getPreOrderItems(locationId));
     }
 
     // ── Dashboard ─────────────────────────────────────────────────────────────
@@ -63,7 +70,7 @@ public class AdminPreOrderController {
             Authentication authentication
     ) {
         User user = requireUser(authentication);
-        locationAccessService.requireNonKitchenAdmin(user);
+        locationAccessService.requireNonKitchenAdmin(user, locationId);
         Optional<List<Long>> scope = locationAccessService.resolveDashboardLocationScope(user, locationId);
         return ResponseEntity.ok(orderService.getAdminPreOrderDashboard(upcomingLimit, scope));
     }
@@ -94,7 +101,7 @@ public class AdminPreOrderController {
             Pageable pageable
     ) {
         User user = requireUser(authentication);
-        locationAccessService.requireNonKitchenAdmin(user);
+        locationAccessService.requireNonKitchenAdmin(user, locationId);
         Optional<List<Long>> scope = locationAccessService.resolveDashboardLocationScope(user, locationId);
         return ResponseEntity.ok(orderService.getAdminPreOrders(
                 status, query,
@@ -114,7 +121,7 @@ public class AdminPreOrderController {
                                                      @RequestParam(required = false) Long locationId,
                                                      Authentication authentication) {
         User user = requireUser(authentication);
-        locationAccessService.requireNonKitchenAdmin(user);
+        locationAccessService.requireNonKitchenAdmin(user, locationId);
         Optional<List<Long>> scope = locationAccessService.resolveDashboardLocationScope(user, locationId);
         orderService.assertOrderWithinScope(id, scope);
         return ResponseEntity.ok(orderService.getAdminOrder(id));
@@ -135,7 +142,7 @@ public class AdminPreOrderController {
             Authentication authentication
     ) {
         User user = requireUser(authentication);
-        locationAccessService.requireNonKitchenAdmin(user);
+        locationAccessService.requireNonKitchenAdmin(user, locationId);
         Optional<List<Long>> scope = locationAccessService.resolveDashboardLocationScope(user, locationId);
         orderService.assertOrderWithinScope(id, scope);
         String actor = authentication.getName();
@@ -158,11 +165,11 @@ public class AdminPreOrderController {
             Authentication authentication
     ) {
         User user = requireUser(authentication);
-        locationAccessService.requireNonKitchenAdmin(user);
+        locationAccessService.requireNonKitchenAdmin(user, locationId);
         Optional<List<Long>> scope = locationAccessService.resolveDashboardLocationScope(user, locationId);
         orderService.assertOrderWithinScope(id, scope);
         String actor = authentication.getName();
-        return ResponseEntity.ok(orderService.updateAdminOrder(id, request, actor));
+        return ResponseEntity.ok(orderService.updateAdminOrder(id, request, actor, scope));
     }
 
     // ── Create (admin placing a pre-order on behalf of customer) ─────────────
@@ -172,15 +179,55 @@ public class AdminPreOrderController {
      * Admin creates a pre-order on behalf of a customer.
      */
     @PostMapping
+    @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<AdminOrderResponse> create(
             @Valid @RequestBody CreatePreOrderRequest request,
             Authentication authentication
     ) {
         User user = requireUser(authentication);
         locationAccessService.requireNonKitchenAdmin(user);
-        // Admin-created pre-orders have no linked user object
+        locationAccessService.requireNonKitchenAdmin(user, request.getLocationId());
+        locationAccessService.resolveDashboardLocationScope(user, request.getLocationId());
+        // No online payment is initiated by this operator action. Pay at pickup only.
+        if (!appSettingService.isPayAtStallEnabled(request.getLocationId())) throw new com.broandbro.qrapp.exception.OrderValidationException("PAY_AT_STALL_DISABLED", "Enable pay at stall for manual pre-orders.");
+        request.setPaymentMethod(com.broandbro.qrapp.enums.PaymentMethod.PAY_AT_STALL);
         OrderService.CreateOrderResult result = orderService.createPreOrder(request, null);
-        return ResponseEntity.ok(orderService.getAdminOrder(result.order().getId()));
+        return ResponseEntity.ok(orderService.acceptPreOrder(result.order().getId(), null, authentication.getName()));
+    }
+
+    @GetMapping("/kitchen")
+    public ResponseEntity<List<AdminOrderResponse>> kitchen(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) java.time.LocalDate date,
+            @RequestParam Long locationId, Authentication authentication) {
+        User user = requireUser(authentication);
+        return ResponseEntity.ok(orderService.getKitchenPreOrders(date,
+                locationAccessService.resolveDashboardLocationScope(user, locationId)));
+    }
+
+    @GetMapping("/rules")
+    public com.broandbro.qrapp.service.PreOrderScheduleService.Rules rules(@RequestParam Long locationId, Authentication authentication) {
+        User user = requireUser(authentication);
+        locationAccessService.requireNonKitchenAdmin(user, locationId);
+        locationAccessService.resolveDashboardLocationScope(user, locationId);
+        return scheduleService.schedule(locationId, null).rules();
+    }
+
+    @PatchMapping("/rules")
+    public com.broandbro.qrapp.service.PreOrderScheduleService.Rules updateRules(@RequestParam Long locationId,
+            @RequestBody com.broandbro.qrapp.service.PreOrderScheduleService.Rules rules, Authentication authentication) {
+        User user = requireUser(authentication);
+        locationAccessService.requireNonKitchenAdmin(user, locationId);
+        locationAccessService.resolveDashboardLocationScope(user, locationId);
+        return scheduleService.update(locationId, rules);
+    }
+
+    @PatchMapping("/{id}/schedule")
+    public AdminOrderResponse reschedule(@PathVariable Long id, @RequestParam Long locationId,
+            @Valid @RequestBody OrderController.RescheduleRequest request, Authentication authentication) {
+        User user = requireUser(authentication);
+        locationAccessService.requireNonKitchenAdmin(user, locationId);
+        return orderService.reschedulePreOrder(id, request.scheduledAt(), null,
+                locationAccessService.resolveDashboardLocationScope(user, locationId), authentication.getName());
     }
 
     private User requireUser(Authentication authentication) {
