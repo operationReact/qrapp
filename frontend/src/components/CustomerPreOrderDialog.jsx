@@ -346,7 +346,7 @@ function LiveCustomerPreOrderDialog({
                         <button type="button" aria-label={"Remove one "+item.name} onClick={() => setQty(item.id, -1)}><MinusIcon weight="bold"/></button>
                         <span aria-live="polite">{qty}</span>
                         <button type="button" aria-label={"Add one more "+item.name} onClick={() => setQty(item.id, 1)}><PlusIcon weight="bold"/></button>
-                      </div>:<button type="button" className="bb-add-button shrink-0" aria-label={"Add "+item.name} onClick={() => setQty(item.id, 1)}>ADD</button>}
+                      </div>:<button type="button" className="bb-add-button shrink-0" aria-label={"Add one "+item.name} onClick={() => setQty(item.id, 1)}>ADD</button>}
                     </div>
                   );
                 })}
