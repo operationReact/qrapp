@@ -173,7 +173,7 @@ public class SecurityConfig {
                                 "/api/combos",
                                 "/api/combo-campaigns",
                                 "/api/home/campaigns",
-                                "/orders/pre-order/items"
+                                "/orders/pre-order/items", "/orders/pre-order/schedule"
                         ).permitAll()
 
                         .requestMatchers("/api/mrp-product/**")
@@ -201,7 +201,7 @@ public class SecurityConfig {
 
                         // Kitchen Queue — the only admin surface KITCHEN_STAFF may reach.
                         // These specific matchers must precede the generic /admin/** rule.
-                        .requestMatchers(HttpMethod.GET, "/admin/orders/live")
+                        .requestMatchers(HttpMethod.GET, "/admin/orders/live", "/admin/pre-orders/kitchen")
                         .hasAnyRole("ADMIN", "SUPERUSER", "SUPER_ADMIN", "MANAGER", "KITCHEN_STAFF")
                         .requestMatchers(HttpMethod.PATCH, "/admin/orders/*/status")
                         .hasAnyRole("ADMIN", "SUPERUSER", "SUPER_ADMIN", "MANAGER", "KITCHEN_STAFF")

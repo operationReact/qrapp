@@ -58,6 +58,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import PreOrderRescheduleDialog from "@/components/PreOrderRescheduleDialog";
+import {pickupLabel} from "@/components/PreOrderSchedulePicker";
 import { cancelMyOrder, downloadInvoice, raiseOrderSupportRequest } from "@/services/order-service";
 import {
   formatOrderDate,
@@ -618,6 +620,7 @@ function OrderMenuRow({ tone = "default", iconNode, title, hint, onSelect, disab
 export default function OrderCard({ order }) {
   const [downloadingInvoice, setDownloadingInvoice] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [rescheduleOpen,setRescheduleOpen]=useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [reorderOpen, setReorderOpen] = useState(false);
   const { addItemsToLocationCart } = useCart();
@@ -626,7 +629,7 @@ export default function OrderCard({ order }) {
   const status = normalizeOrderStatus(order.status);
   const canDownloadInvoice = order.invoiceAvailable && status === "COMPLETED";
   const canRaiseSupport = status === "COMPLETED" || status === "CANCELLED";
-  const canReorder = Array.isArray(order.items) && order.items.some((item) => item.itemId != null);
+  const canReorder = !order.preOrder && Array.isArray(order.items) && order.items.some((item) => item.itemId != null);
   const hasMenuActions = canDownloadInvoice || order.cancellable || canRaiseSupport;
 
   const confirmReorder = () => {
@@ -706,6 +709,8 @@ export default function OrderCard({ order }) {
         </div>
       </header>
 
+      {order.preOrder&&order.scheduledAt&&<div className="rounded-xl border border-red-100 bg-red-50 p-3 mt-3"><span className="text-xs font-bold text-primary">SCHEDULED PICKUP</span><p className="font-semibold">{pickupLabel(order.scheduledAt)} · IST</p>{order.cancellable&&<Button size="sm" variant="outline" className="mt-2" onClick={()=>setRescheduleOpen(true)}>Reschedule</Button>}</div>}
+      {rescheduleOpen&&<PreOrderRescheduleDialog order={order} open={rescheduleOpen} onOpenChange={setRescheduleOpen}/>}
       <div className="mt-4 min-w-0">
         <OrderProgress status={status} />
       </div>

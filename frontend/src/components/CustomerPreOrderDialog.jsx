@@ -1,10 +1,11 @@
 import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, Navigate } from "@tanstack/react-router";
-import { PREORDER_LAUNCHED,eligiblePreOrderItems,nextPreOrderSchedule,readPreOrderDraft,savePreOrderDraft,clearPreOrderDraft } from "@/lib/preOrderFlow";
+import { PREORDER_LAUNCHED,eligiblePreOrderItems,readPreOrderDraft,savePreOrderDraft,clearPreOrderDraft } from "@/lib/preOrderFlow";
 import "@/styles/pre-order-experience.css";
+import PreOrderSchedulePicker,{usePreOrderSchedule,pickupLabel} from "@/components/PreOrderSchedulePicker";
 import { toast } from "sonner";
-import { createPreOrder } from "@/services/order-service";
+import { createPreOrder,cancelMyOrder } from "@/services/order-service";
 import { walletGetBalance } from "@/services/wallet-service";
 import { preOrderItemsOptions } from "@/query/options/orders";
 import { Button } from "@/components/ui/button";
@@ -73,13 +74,18 @@ function LiveCustomerPreOrderDialog({
   );
 
   const allItems=useMemo(()=>eligiblePreOrderItems(rawItems,activeLocationId),[rawItems,activeLocationId]);
-  const {label:scheduledLabel,scheduledAt}=nextPreOrderSchedule();
+  const schedule = usePreOrderSchedule(activeLocationId,sessionStorage.getItem("bb-preorder-pickup:"+activeLocationId));
+  useEffect(()=>{if(schedule.scheduledAt&&activeLocationId)sessionStorage.setItem("bb-preorder-pickup:"+activeLocationId,schedule.scheduledAt)},[schedule.scheduledAt,activeLocationId]);
+  const {scheduledAt} = schedule;
+  const scheduledLabel = pickupLabel(scheduledAt);
+  const [diet,setDiet]=useState("ALL");
 
   const [quantities, setQuantities] = useState(() =>
     initialItem ? { [initialItem.id]: 1 } : readPreOrderDraft(activeLocationId),
   );
   const [phone, setPhone] = useState(user?.phone ?? "");
   const pendingSocial=!user?.token&&Boolean(socialIdentity);
+  const needsLogin=!user?.token&&!pendingSocial;
   const [note, setNote] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("RAZORPAY");
   const [walletBalance, setWalletBalance] = useState(null);
@@ -154,16 +160,19 @@ function LiveCustomerPreOrderDialog({
           ? "WALLET"
           : ""
     : paymentMethod;
-  const isValid = Boolean(activeLocationId) && (pendingSocial || /^(?:\+91|91)?[6-9]\d{9}$/.test(phone.trim())) && selectedItems.length > 0 && !isError && !isLoading;
+  const isValid = Boolean(activeLocationId) && schedule.valid && (needsLogin || pendingSocial || /^(?:\+91|91)?[6-9]\d{9}$/.test((user?.phone||phone).trim())) && selectedItems.length > 0 && !isError && !isLoading;
 
   const handleCheckout = async () => {
     if (!isValid || submitting) return;
+    if(needsLogin){savePreOrderDraft(activeLocationId,quantities);onOpenChange?.(false);navigate({to:"/login",state:{from:"/pre-orders"}});return;}
     if(pendingSocial){savePreOrderDraft(activeLocationId,quantities);onOpenChange?.(false);navigate({to:"/register",state:{from:"/pre-orders"}});return;}
     if(paymentConfigLoading || !paymentConfig || !effectivePaymentMethod) return;
     setSubmitting(true);
+    let paymentOpen=false;
     try {
+      if(effectivePaymentMethod === "RAZORPAY" && (!(await loadRazorpayScript()) || !window.Razorpay)) { toast.error("Could not open online payment."); return; }
       const res = await createPreOrder({
-        phone: phone.trim(),
+        phone: (user?.phone||phone).trim(),
         scheduledAt,
         paymentMethod: effectivePaymentMethod,
         locationId: activeLocationId,
@@ -201,10 +210,14 @@ function LiveCustomerPreOrderDialog({
         toast.error("Could not open online payment. Please check your connection.");
         return;
       }
+      let paymentFinished=false;
       const rzp = new window.Razorpay({
         key: payment.key,
         order_id: rzpOrderId,
+        modal:{ondismiss:()=>{setSubmitting(false);if(!paymentFinished&&res?.orderId)cancelMyOrder(res.orderId).catch(()=>toast.info("Check My Orders for the payment status."));}},
         handler: () => {
+          paymentFinished=true;
+          setSubmitting(false);
           clearPreOrderDraft(activeLocationId);
           if(!asPage)onOpenChange(false);
           navigate({
@@ -223,6 +236,7 @@ function LiveCustomerPreOrderDialog({
         );
       });
       rzp.open();
+      paymentOpen=true;
     } catch (err) {
       const msg =
         err?.response?.data?.message || err?.response?.data?.error ||
@@ -230,7 +244,7 @@ function LiveCustomerPreOrderDialog({
         "Failed to place pre-order";
       toast.error(msg);
     } finally {
-      setSubmitting(false);
+      if(!paymentOpen)setSubmitting(false);
     }
   };
 
@@ -238,27 +252,16 @@ function LiveCustomerPreOrderDialog({
   const body=<>
         <Header className="bb-preorder-heading">
           {asPage&&<Link to="/" className="bb-preorder-back">‹ Back to menu</Link>}
-          <span className="bb-preorder-kicker">THE AHEAD-OF-TIME MENU</span>
+          <span className="bb-preorder-kicker">EXCLUSIVE PRE-ORDER MENU</span><img className="bb-preorder-live-art" src="/premium-artwork/preorder-hero.webp" alt=""/>
           <Title className="flex items-center gap-2 text-xl font-bold">
             <CalendarCheckIcon className="size-5 text-primary" weight="fill" />
             Place Pre-Order
           </Title>
-          <p>Special dishes made for advance orders. Choose yours for the next working day.</p>
+          <p>Your next meal, planned perfectly. Pick a future date and time for fresh pickup.</p>
         </Header>
 
         <div className="bb-preorder-body flex-1 overflow-y-auto px-4 py-4 space-y-4">
-          {/* Schedule banner */}
-          <div className="rounded-lg bg-primary/3 border border-primary/5 px-4 py-3 flex items-start gap-3">
-            <CalendarCheckIcon className="size-5 text-primary shrink-0 mt-0.5" weight="fill" />
-            <div>
-              <p className="text-sm font-semibold text-primary">
-                Scheduled for {scheduledLabel}
-              </p>
-              <p className="text-xs text-primary mt-0.5">
-                Pre-orders are prepared on the next working day.
-              </p>
-            </div>
-          </div>
+          <PreOrderSchedulePicker model={schedule}/>
 
           {/* Items */}
           <div className="space-y-1.5">
@@ -271,6 +274,7 @@ function LiveCustomerPreOrderDialog({
               </Badge>
             </div>
 
+            <div className="bb-booking-filters">{[["ALL","All"],["VEG","Veg"],["NONVEG","Non-veg"]].map(([key,label])=><button type="button" key={key} aria-pressed={diet===key} onClick={()=>setDiet(key)}>{label}</button>)}</div>
             {isLoading ? (
               <div className="space-y-2">
                 {[1, 2, 3].map((i) => (
@@ -285,7 +289,7 @@ function LiveCustomerPreOrderDialog({
               </div>
             ) : (
               <div className="bb-preorder-item-list">
-                {allItems.map((item) => {
+                {allItems.filter(item=>diet==="ALL"||(diet==="VEG"?item.isVeg===true:item.isVeg===false)).map((item) => {
                   const qty = quantities[item.id] ?? 0;
                   return (
                     <div
@@ -356,7 +360,7 @@ function LiveCustomerPreOrderDialog({
 
           {allItems.length>0&&<>
           {/* Phone */}
-          {!pendingSocial&&<div className="space-y-1.5">
+          {!pendingSocial&&!needsLogin&&<div className="space-y-1.5">
             <label htmlFor="preorder-phone" className="text-xs font-semibold text-zinc-600 flex items-center gap-1">
               <PhoneIcon className="size-3.5" weight="fill" />
               Your phone number
@@ -364,7 +368,8 @@ function LiveCustomerPreOrderDialog({
             <input
               id="preorder-phone"
               type="tel"
-              value={phone}
+              value={user?.phone||phone}
+              readOnly={!!user?.phone}
               onChange={(e) => setPhone(e.target.value)}
               className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary/30"
             />
@@ -462,7 +467,7 @@ function LiveCustomerPreOrderDialog({
           <div className="flex items-start gap-2 text-xs text-zinc-400">
             <InfoIcon className="size-3.5 shrink-0 mt-0.5" weight="fill" />
             <span>
-              Our team will confirm your order via phone before preparation.
+              Track confirmation, preparation and pickup in My Orders.
             </span>
           </div>
           </>}
@@ -495,7 +500,7 @@ function LiveCustomerPreOrderDialog({
             </Button>
             <Button
               size="sm"
-              disabled={!isValid || submitting || (!pendingSocial&&(paymentConfigLoading || !paymentConfig || !effectivePaymentMethod))}
+              disabled={!isValid || submitting || (!pendingSocial&&!needsLogin&&(paymentConfigLoading || !paymentConfig || !effectivePaymentMethod))}
               className="bg-primary hover:bg-primary text-white gap-1.5"
               data-testid="preorder-checkout"
               onClick={handleCheckout}
@@ -503,7 +508,7 @@ function LiveCustomerPreOrderDialog({
               <CalendarCheckIcon className="size-4" weight="fill" />
               {submitting
                 ? "Processing…"
-                : pendingSocial ? "Complete profile" : effectivePaymentMethod === "WALLET"
+                : needsLogin ? "Sign in to pre-order" : pendingSocial ? "Complete profile" : effectivePaymentMethod === "WALLET"
                   ? "Pay & Pre-Order"
                   : "Pay Online"}
             </Button>

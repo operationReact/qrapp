@@ -14,6 +14,8 @@ import {
   PencilLineIcon,
   PencilSimpleLineIcon,
 } from "@phosphor-icons/react";
+import PreOrderRescheduleDialog from "@/components/PreOrderRescheduleDialog";
+import { pickupLabel,indiaDate } from "@/components/PreOrderSchedulePicker";
 import { cn, isOrderPaid } from "@/lib/utils";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -22,27 +24,7 @@ import { Textarea } from "../ui/textarea";
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 /** "Today · 06:30 AM" / "Tomorrow · 02:00 PM" / "Mon, 8 Jun · 06:30 AM" */
-function formatScheduled(dt) {
-  if (!dt) return "Not scheduled";
-  const d = new Date(dt);
-  const now = new Date();
-  const tmw = new Date(now);
-  tmw.setDate(now.getDate() + 1);
-  const time = d.toLocaleTimeString("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
-  if (d.toDateString() === now.toDateString()) return `Today · ${time}`;
-  if (d.toDateString() === tmw.toDateString()) return `Tomorrow · ${time}`;
-  return (
-    d.toLocaleDateString("en-IN", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-    }) + ` · ${time}`
-  );
-}
+function formatScheduled(dt) { return dt ? pickupLabel(dt) : "Not scheduled"; }
 
 function formatCurrency(v) {
   return `₹${Number(v || 0).toFixed(0)}`;
@@ -128,15 +110,17 @@ const NEXT_ACTION = {
 export default function PreOrderCard({ order, onUpdated }) {
   const qc = useQueryClient();
   const [showNote, setShowNote] = useState(false);
+  const [rescheduleOpen,setRescheduleOpen]=useState(false);
   const [noteInput, setNoteInput] = useState(order.adminNote ?? "");
 
   const invalidate = () => {
-    qc.invalidateQueries({ queryKey: ["pre-orders", "admin"] });
+    qc.invalidateQueries({ queryKey: ["pre-orders"] });
+    qc.invalidateQueries({ queryKey: ["orders"] });
     onUpdated?.();
   };
 
   const acceptMut = useMutation({
-    mutationFn: ({ id, note }) => acceptPreOrder(id, note),
+    mutationFn: ({ id, note }) => acceptPreOrder(id, note, order.locationId),
     onSuccess: () => {
       toast.success("Accepted — moved to kitchen queue");
       invalidate();
@@ -146,7 +130,7 @@ export default function PreOrderCard({ order, onUpdated }) {
   });
 
   const updateMut = useMutation({
-    mutationFn: ({ id, status }) => updatePreOrder(id, { status }),
+    mutationFn: ({ id, status, reason, paymentStatus }) => updatePreOrder(id, { status, reason, paymentStatus }, order.locationId),
     onSuccess: (_, { msg }) => {
       toast.success(msg ?? "Updated");
       invalidate();
@@ -156,7 +140,7 @@ export default function PreOrderCard({ order, onUpdated }) {
   });
 
   const noteMut = useMutation({
-    mutationFn: ({ id, note }) => updatePreOrder(id, { adminNote: note }),
+    mutationFn: ({ id, note }) => updatePreOrder(id, { adminNote: note }, order.locationId),
     onSuccess: () => {
       toast.success("Note saved");
       setShowNote(false);
@@ -169,7 +153,7 @@ export default function PreOrderCard({ order, onUpdated }) {
   const isOverdue =
     order.status === "PRE_ORDERED" &&
     order.scheduledAt &&
-    new Date(order.scheduledAt) < new Date();
+    new Date(order.scheduledAt+"+05:30") < new Date();
   const isDone = ["COMPLETED", "CANCELLED"].includes(order.status);
   const loading =
     acceptMut.isPending || updateMut.isPending || noteMut.isPending;
@@ -186,6 +170,8 @@ export default function PreOrderCard({ order, onUpdated }) {
     : (STATUS_CFG[order.status] ?? STATUS_CFG.PRE_ORDERED);
 
   const nextAction = NEXT_ACTION[order.status];
+  const manualPay=order.paymentMethod==="PAY_AT_STALL";
+  const blocked=(order.status==="PRE_ORDERED"&&!isPaid&&!manualPay)||(order.status==="ORDER_PLACED"&&order.scheduledAt?.slice(0,10)>indiaDate())||(order.status==="READY"&&!isPaid);
 
   const handlePrimary = () => {
     if (loading) return;
@@ -338,12 +324,16 @@ export default function PreOrderCard({ order, onUpdated }) {
           </div>
         )}
 
+        {["PRE_ORDERED","ORDER_PLACED"].includes(order.status)&&<Button variant="outline" size="sm" onClick={()=>setRescheduleOpen(true)}>Reschedule pickup</Button>}
+        {rescheduleOpen&&<PreOrderRescheduleDialog order={order} admin open={rescheduleOpen} onOpenChange={setRescheduleOpen}/>}
+        {manualPay&&!isPaid&&!isDone&&<Button variant="outline" size="sm" disabled={loading} onClick={()=>{if(window.confirm("Confirm payment was received at the food court?"))updateMut.mutate({id:order.id,paymentStatus:"PAID",msg:"Payment recorded"})}}>Record payment received</Button>}
+        {blocked&&<p className="text-xs text-muted-foreground">{order.status==="ORDER_PLACED"?"Preparation opens on pickup day.":"Payment must be confirmed before this action."}</p>}
         {/* ── Actions: primary button + reject + note ── */}
         {!isDone && nextAction && (
           <div className="flex gap-2">
             <button
               onClick={handlePrimary}
-              disabled={loading}
+              disabled={loading||blocked}
               className={cn(
                 "flex-1 flex items-center gap-2 rounded-xl py-3 px-4 text-sm font-semibold transition-all select-none",
                 isOverdue
@@ -366,10 +356,12 @@ export default function PreOrderCard({ order, onUpdated }) {
                 variant="destructive"
                 size="icon-lg"
                 onClick={() => {
-                  if (window.confirm("Cancel this pre-order?")) {
+                  const reason=window.prompt("Why are you cancelling this pre-order?");
+                  if (reason?.trim()) {
                     updateMut.mutate({
                       id: order.id,
                       status: "CANCELLED",
+                      reason:reason.trim(),
                       msg: "Pre-order cancelled",
                     });
                   }

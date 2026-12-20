@@ -41,6 +41,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { KitchenQueueOrderDetailPanel } from "@/components/admin/kitchen-queue/OrderDetailPanel";
+import ScheduledPreOrders from "@/components/admin/kitchen-queue/ScheduledPreOrders";
 import { CompletedOrdersView } from "@/components/admin/kitchen-queue/CompletedOrdersView";
 import { useMarkOrderAsPaid } from "@/hooks/useOrderMutations";
 import { parseApiError, getBusinessErrorMessage } from "@/lib/api-error-parser";
@@ -527,6 +528,7 @@ function KitchenQueuePage() {
           <div className="flex min-w-0 rounded-full bg-[var(--kq-surface-subtle)] p-0.5 md:max-w-sm">
             {[
               { key: "active", label: `Active${orders.length > 0 ? ` (${orders.length})` : ""}` },
+              { key: "scheduled", label: "Pre-orders" },
               { key: "completed", label: "Completed" },
             ].map((tab) => (
               <button
@@ -644,7 +646,7 @@ function KitchenQueuePage() {
       </header>
 
       <main className="min-h-0 min-w-0 w-full max-w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-3.5 py-3.5 pb-[calc(1rem+env(safe-area-inset-bottom))] [touch-action:pan-y] sm:px-4 sm:py-4">
-        {activeTab === "active" ? (
+        {activeTab === "scheduled" ? <ScheduledPreOrders locationId={activeLocationId}/> : activeTab === "active" ? (
           <>
             {isError && (
               <div className="mb-4 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-red-800" role="alert">

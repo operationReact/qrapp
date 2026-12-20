@@ -24,21 +24,10 @@ import {
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import PreOrderSchedulePicker,{usePreOrderSchedule,pickupLabel} from "@/components/PreOrderSchedulePicker";
+import { eligiblePreOrderItems } from "@/lib/preOrderFlow";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
-
-function getNextWorkingDay() {
-  const d = new Date();
-  d.setHours(12, 0, 0, 0);
-  do { d.setDate(d.getDate() + 1); } while (d.getDay() === 0 || d.getDay() === 6);
-  return d;
-}
-
-function formatScheduledDate(d) {
-  return d.toLocaleDateString("en-IN", {
-    weekday: "long", day: "numeric", month: "long",
-  });
-}
 
 function formatCurrency(amount) {
   return new Intl.NumberFormat("en-IN", {
@@ -48,12 +37,12 @@ function formatCurrency(amount) {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export default function CreatePreOrderDialog({ open, onOpenChange }) {
+export default function CreatePreOrderDialog({ open, onOpenChange, locationId }) {
   const qc = useQueryClient();
-  const { data: items = [], isLoading } = useQuery(adminPreOrderItemsOptions);
-
-  const scheduledDate = useMemo(() => getNextWorkingDay(), []);
-  const scheduledAt = scheduledDate.toISOString().slice(0, 19);
+  const { data: rawItems = [], isLoading, isError } = useQuery({...adminPreOrderItemsOptions(locationId),enabled:open&&!!locationId});
+  const items=useMemo(()=>eligiblePreOrderItems(rawItems,locationId),[rawItems,locationId]);
+  const schedule=usePreOrderSchedule(open?locationId:null);
+  const {scheduledAt}=schedule;
 
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
@@ -87,12 +76,12 @@ export default function CreatePreOrderDialog({ open, onOpenChange }) {
     [selectedItems],
   );
 
-  const isValid = phone.trim().length >= 10 && selectedItems.length > 0;
+  const isValid = /^(?:\+91|91)?[6-9]\d{9}$/.test(phone.trim()) && selectedItems.length > 0 && schedule.valid && !isError;
 
   const mutation = useMutation({
     mutationFn: (payload) => createAdminPreOrder(payload),
     onSuccess: () => {
-      toast.success(`Pre-order created — scheduled for ${formatScheduledDate(scheduledDate)}`);
+      toast.success(`Pre-order created — scheduled for ${pickupLabel(scheduledAt)}`);
       qc.invalidateQueries({ queryKey: ["pre-orders", "admin"] });
       onOpenChange(false);
       setPhone("");
@@ -107,6 +96,8 @@ export default function CreatePreOrderDialog({ open, onOpenChange }) {
     mutation.mutate({
       phone: phone.trim(),
       scheduledAt,
+      locationId,
+      paymentMethod:"PAY_AT_STALL",
       customerNote: note.trim() || undefined,
       items: selectedItems.map(({ item, qty }) => ({
         itemId: item.id,
@@ -126,18 +117,7 @@ export default function CreatePreOrderDialog({ open, onOpenChange }) {
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
-          {/* ── Schedule banner ──────────────────────────────────────── */}
-          <div className="rounded-lg bg-primary/5 border border-primary/20 px-4 py-3 flex items-start gap-3">
-            <CalendarCheckIcon className="size-5 text-primary shrink-0 mt-0.5" weight="fill" />
-            <div>
-              <p className="text-sm font-semibold text-primary">
-                Scheduled for {formatScheduledDate(scheduledDate)}
-              </p>
-              <p className="text-xs text-primary mt-0.5">
-                Pre-orders are fulfilled on the next working day.
-              </p>
-            </div>
-          </div>
+          <PreOrderSchedulePicker model={schedule}/><p className="text-sm text-muted-foreground">Manual orders are accepted with payment at pickup (if enabled at this location).</p>
 
           {/* ── Phone ──────────────────────────────────────────────────── */}
           <div className="space-y-1.5">

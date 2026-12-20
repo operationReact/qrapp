@@ -51,3 +51,21 @@
 .bb-preorder-got-it{background:#e74960;color:#fff;border:1px solid #e74960;box-shadow:0 3px 6px #d9506020}
 .bb-preorder-launch-footer a:focus-visible,.bb-preorder-launch-heading a:focus-visible{outline:2px solid #cd9b47;outline-offset:3px}
 @media(min-width:768px){.bb-preorder-coming{min-height:100dvh}.bb-preorder-launch-feature{padding-block:28px}}
+
+/* Live booking experience uses the approved Bro & Bro storefront palette. */
+.bb-preorder-entry{background:#fff0f2;border-color:#f7d4da;color:#15151c}
+.bb-preorder-entry-icon{background:#ffe1e7;color:#ee1236}.bb-preorder-entry-copy small{color:#63636c}
+.bb-preorder-heading:not(.bb-preorder-launch-heading){background:linear-gradient(112deg,#810b21,#b80e2a 65%,#ee1236);color:white;overflow:hidden;isolation:isolate;min-height:155px}
+.bb-preorder-heading:not(.bb-preorder-launch-heading) p{color:#fff5f4;max-width:65%}
+.bb-preorder-live-art{position:absolute;right:-2%;bottom:-7%;height:88%;width:45%;object-fit:contain;z-index:-1}
+.bb-preorder-page{background:#faf9f7;max-width:800px}.bb-preorder-body{background:#faf9f7}
+.bb-booking-panel{background:white;border:1px solid #ece8e4;border-radius:14px;padding:14px;display:grid;gap:12px;color:#15151c}
+.bb-booking-title{display:flex;gap:9px;align-items:center}.bb-booking-title svg{color:#ee1236;flex:none}.bb-booking-title h2{font-weight:800;font-size:17px}.bb-booking-title p{font-size:13px;color:#63636c}
+.bb-booking-date{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;gap:8px;flex-wrap:wrap}.bb-booking-date input{border:1px solid #ece8e4;border-radius:8px;padding:8px;color:#15151c;background:white;min-width:0}
+.bb-booking-days{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.bb-booking-days button,.bb-booking-slots button,.bb-booking-filters button{border:1px solid #ece8e4;border-radius:9px;background:white;color:#15151c;font-weight:650;padding:8px 4px;min-width:0}
+.bb-booking-days button{display:grid;place-items:center;gap:2px}.bb-booking-days strong{font-size:19px;line-height:1.1}.bb-booking-days small,.bb-booking-slots small{font-size:11px;color:#63636c;display:block}
+.bb-booking-days button[aria-pressed=true],.bb-booking-slots button[aria-pressed=true],.bb-booking-filters button[aria-pressed=true]{background:#fff0f2;border-color:#ee1236;color:#ee1236}
+.bb-booking-days button:disabled,.bb-booking-slots button:disabled{opacity:.4;cursor:not-allowed}
+.bb-booking-label{font-size:13px;font-weight:700}.bb-booking-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:12px}.bb-booking-hint{font-size:12px;color:#805821;background:#fff5e5;border-radius:8px;padding:9px}
+.bb-booking-filters{display:flex;gap:6px;margin:8px 0}.bb-booking-filters button{padding:7px 12px;font-size:13px}
+@media(max-width:360px){.bb-booking-slots{grid-template-columns:repeat(3,minmax(0,1fr))}.bb-booking-panel{padding:10px}}

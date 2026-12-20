@@ -178,6 +178,10 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
     @Query("SELECT COALESCE(SUM(o.grandTotal), 0) FROM Order o WHERE o.userId = :userId AND o.status = 'COMPLETED'")
     BigDecimal sumLifetimeSpendByUserId(@Param("userId") Long userId);
 
+    @Query("select count(o) from Order o where o.preOrder = true and o.location.id = :locationId and o.scheduledAt = :pickup and o.status <> :cancelled and o.id <> :excluded")
+    long countPreOrderReservations(@Param("locationId") Long locationId, @Param("pickup") LocalDateTime pickup,
+            @Param("cancelled") OrderStatus cancelled, @Param("excluded") Long excluded);
+
     /** All pre-orders scheduled within a time range, sorted by scheduled time */
     @Query("SELECT o FROM Order o WHERE o.preOrder = true AND o.scheduledAt BETWEEN :from AND :to ORDER BY o.scheduledAt ASC")
     List<Order> findPreOrdersScheduledBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);

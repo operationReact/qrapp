@@ -40,7 +40,7 @@ function SuccessPage() {
               {preOrder?"Pre-order placed":"Order placed successfully"}
             </CardTitle>
             <CardDescription className="mt-1 text-sm text-muted-foreground">
-              {preOrder?("Scheduled for "+(scheduledLabel||"the next working day")+". The food court will confirm your order before preparation."):"Thanks for ordering — we’re preparing your food and will keep your order status updated."}
+              {preOrder?("Scheduled for "+(scheduledLabel||"your selected pickup date")+". The food court will confirm your order before preparation."):"Thanks for ordering — we’re preparing your food and will keep your order status updated."}
             </CardDescription>
           </CardHeader>
 

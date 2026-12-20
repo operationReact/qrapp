@@ -48,6 +48,7 @@ function OrdersPage() {
   } = useQuery({
     ...myOrdersOptions,
     enabled: !!user?.token,
+    refetchInterval: 15000,
   });
 
   const [activeFilter, setActiveFilter] = useState("ALL");

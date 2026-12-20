@@ -160,8 +160,21 @@ export const getPreOrderItems = (locationId) =>
   apiClient.get("/orders/pre-order/items", {params:locationId ? {locationId} : undefined}).then((r) => r.data);
 
 // Admin — requires ROLE_ADMIN
-export const getAdminPreOrderItems = () =>
-  apiClient.get("/admin/pre-orders/available-items").then((r) => r.data);
+export const getAdminPreOrderItems = (locationId) =>
+  apiClient.get("/admin/pre-orders/available-items", { params: { locationId } }).then((r) => r.data);
+
+export const getPreOrderSchedule = (locationId, date) =>
+  apiClient.get("/orders/pre-order/schedule", {params: {locationId, ...(date ? {date} : {})}}).then(r=>r.data);
+export const getKitchenPreOrders = (locationId, date) =>
+  apiClient.get("/admin/pre-orders/kitchen", {params:{locationId,date}}).then(r=>r.data);
+export const rescheduleMyPreOrder = (id, scheduledAt) =>
+  apiClient.patch(`/orders/${id}/pre-order/schedule`, {scheduledAt}).then(r=>r.data);
+export const rescheduleAdminPreOrder = (id, locationId, scheduledAt) =>
+  apiClient.patch(`/admin/pre-orders/${id}/schedule`, {scheduledAt}, {params:{locationId}}).then(r=>r.data);
+export const getPreOrderRules = (locationId) =>
+  apiClient.get("/admin/pre-orders/rules", {params:{locationId}}).then(r=>r.data);
+export const updatePreOrderRules = (locationId, rules) =>
+  apiClient.patch("/admin/pre-orders/rules", rules, {params:{locationId}}).then(r=>r.data);
 
 // ── Payment Config ────────────────────────────────────────────────────────────
 

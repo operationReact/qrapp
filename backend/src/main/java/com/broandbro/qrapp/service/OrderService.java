@@ -108,6 +108,8 @@ public class OrderService {
     private final OrderItemAddonRepository orderItemAddonRepository;
     @Autowired
     private InventoryService inventoryService;
+    @Autowired
+    private PreOrderScheduleService preOrderScheduleService;
 
     /**
      * Creates a new order with a human-readable, location-specific order number.
@@ -899,11 +901,18 @@ public class OrderService {
            return;
        }
 
+       if (order.isPreOrder()) {
+           order = orderRepo.findByIdForUpdate(order.getId()).orElseThrow();
+           if ("PAID".equalsIgnoreCase(order.getPaymentStatus())) return;
+       }
        order.setPaymentStatus("PAID");
        order.setPaymentMethod(PaymentMethod.RAZORPAY);
         if (razorpayPaymentId != null && !razorpayPaymentId.isBlank()) {
             order.setRazorpayPaymentId(razorpayPaymentId.trim());
         }
+       if (order.isPreOrder() && order.getStatus() == OrderStatus.CANCELLED) {
+           refundService.initiateCancellationRefund(order, BusinessTime.now());
+       }
        orderRepo.save(order);
 
        log.info("[PaymentGateway] Order payment confirmed | orderId={} orderNumber={} paymentStatus=PAID | Now eligible for Kitchen Queue",
@@ -1050,6 +1059,8 @@ public class OrderService {
         AdminOrderResponse response = new AdminOrderResponse();
         response.setId(order.getId());
         response.setOrderNumber(order.getOrderNumber());
+        response.setLocationId(order.getLocation() == null ? null : order.getLocation().getId());
+        response.setLocationName(order.getLocation() == null ? null : order.getLocation().getName());
         response.setPhone(order.getPhone());
         response.setUserId(order.getUserId());
         // Resolve customer display name from users table; fall back to phone
@@ -1208,7 +1219,7 @@ public class OrderService {
         List<com.broandbro.qrapp.entity.MenuItem> items = locationId == null
                 ? menuRepository.findVisibleByTagName(PRE_ORDER_ONLY_TAG)
                 : menuRepository.findVisibleByTagName(locationId, PRE_ORDER_ONLY_TAG);
-        return items.stream().map(item -> {
+        return items.stream().filter(item -> Boolean.TRUE.equals(item.getAvailable()) && !Boolean.TRUE.equals(item.getIsHidden()) && !Boolean.TRUE.equals(item.getIsDeleted()) && item.getProductType() != ProductType.RETAIL_PRODUCT).map(item -> {
             com.broandbro.qrapp.dto.MenuItemResponse r = new com.broandbro.qrapp.dto.MenuItemResponse();
             r.setId(item.getId());
             r.setLocationId(item.getLocation() == null ? null : item.getLocation().getId());
@@ -1244,8 +1255,8 @@ public class OrderService {
      */
     @Transactional
     public CreateOrderResult createPreOrder(CreatePreOrderRequest req, User user) {
-        log.info("[createPreOrder] Starting — phone={} scheduledAt={} itemCount={}",
-                req.getPhone(), req.getScheduledAt(), req.getItems().size());
+        log.info("[createPreOrder] Starting — scheduledAt={} itemCount={}", req.getScheduledAt(), req.getItems().size());
+        preOrderScheduleService.reserve(req.getLocationId(), req.getScheduledAt(), null);
 
         // ── Guard: ALL items must be tagged PreOrderOnly ─────────────────────
         List<Long> requestedIds = req.getItems().stream()
@@ -1301,6 +1312,10 @@ public class OrderService {
             log.info("[createPreOrder] Looking up menuItem id={}", i.getItemId());
             MenuItem menuItem = menuRepository.findById(i.getItemId())
                     .orElseThrow(() -> new RuntimeException("MenuItem not found: " + i.getItemId()));
+            if (!Boolean.TRUE.equals(menuItem.getAvailable()) || Boolean.TRUE.equals(menuItem.getIsHidden())
+                    || Boolean.TRUE.equals(menuItem.getIsDeleted()) || menuItem.getProductType() == ProductType.RETAIL_PRODUCT) {
+                throw new OrderValidationException("ITEM_UNAVAILABLE", "Item is not available for advance preparation: " + menuItem.getName());
+            }
             // Scope the pre-order to the location of its items (menu is location-owned).
             if (order.getLocation() == null && menuItem.getLocation() != null) {
                 order.setLocation(menuItem.getLocation());
@@ -1316,8 +1331,8 @@ public class OrderService {
             log.info("[createPreOrder] Snapshot — itemId={} qty={} sellingPrice={} lineTotal={}",
                     i.getItemId(), i.getQuantity(), snap.sellingPriceSnapshot(), snap.lineTotal());
 
-            if (snap.sellingPriceSnapshot() == null || snap.sellingPriceSnapshot().compareTo(java.math.BigDecimal.ZERO) == 0) {
-                log.warn("[createPreOrder] WARNING — itemId={} has ZERO selling price. Razorpay will reject amount=0.", i.getItemId());
+            if (snap.sellingPriceSnapshot() == null || snap.sellingPriceSnapshot().compareTo(java.math.BigDecimal.ZERO) <= 0) {
+                throw new OrderValidationException("INVALID_PRICE", "Pre-order item must have a positive selling price.");
             }
 
             itemSnaps.add(new Object[]{i, snap});
@@ -1518,11 +1533,13 @@ public class OrderService {
      */
     @Transactional
     public AdminOrderResponse acceptPreOrder(Long orderId, String adminNote, String actor) {
-        Order order = orderRepo.findById(orderId)
+        Order order = orderRepo.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Pre-order not found: " + orderId));
-        if (order.getStatus() != OrderStatus.PRE_ORDERED) {
+        if (!order.isPreOrder() || order.getStatus() != OrderStatus.PRE_ORDERED) {
             throw new IllegalStateException("Order " + orderId + " is not in PRE_ORDERED status");
         }
+        if (!"PAID".equalsIgnoreCase(order.getPaymentStatus()) && order.getPaymentMethod() != PaymentMethod.PAY_AT_STALL)
+            throw new OrderValidationException("PAYMENT_NOT_CONFIRMED", "Online payment must be confirmed before acceptance.");
         LocalDateTime now = BusinessTime.now();
         order.setStatus(OrderStatus.ORDER_PLACED);
         order.setLastStatusChangedAt(now);
@@ -1536,12 +1553,60 @@ public class OrderService {
         return getAdminOrder(orderId);
     }
 
+    @Transactional
+    public AdminOrderResponse reschedulePreOrder(Long id, LocalDateTime pickup, User customer,
+                                                    Optional<List<Long>> scope, String actor) {
+        Order order = orderRepo.findByIdForUpdate(id).orElseThrow(() -> new IllegalArgumentException("Pre-order not found"));
+        assertOrderWithinScope(order, scope);
+        if (customer != null && !(order.getUserId() != null ? order.getUserId().equals(customer.getId())
+                : customer.getPhone() != null && customer.getPhone().equals(order.getPhone()))) {
+            throw new AccessDeniedException("order_access_denied");
+        }
+        if (!order.isPreOrder() || !isCustomerCancellable(order))
+            throw new OrderValidationException("PREORDER_NOT_EDITABLE", "Only orders awaiting preparation may be rescheduled.");
+        preOrderScheduleService.reserve(order.getLocation().getId(), pickup, id);
+        LocalDateTime oldPickup = order.getScheduledAt();
+        OrderStatus oldStatus = order.getStatus();
+        order.setScheduledAt(pickup);
+        order.setStatus(OrderStatus.PRE_ORDERED);
+        order.setLastStatusChangedAt(BusinessTime.now());
+        orderRepo.save(order);
+        recordStatusHistory(id, oldStatus, OrderStatus.PRE_ORDERED, "Pickup rescheduled from " + oldPickup + " to " + pickup, actor, BusinessTime.now());
+        return buildAdminOrderResponses(List.of(order)).get(0);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminOrderResponse> getKitchenPreOrders(LocalDate date, Optional<List<Long>> scope) {
+        Specification<Order> spec = (root, cq, cb) -> cb.and(cb.isTrue(root.get("preOrder")),
+                cb.greaterThanOrEqualTo(root.get("scheduledAt"), date.atStartOfDay()),
+                cb.lessThan(root.get("scheduledAt"), date.plusDays(1).atStartOfDay()),
+                root.get("status").in(List.of(OrderStatus.ORDER_PLACED, OrderStatus.PREPARING, OrderStatus.READY, OrderStatus.COMPLETED)));
+        Specification<Order> locationSpec = locationScopeSpec(scope);
+        if (locationSpec != null) spec = spec.and(locationSpec);
+        return buildAdminOrderResponses(orderRepo.findAll(spec, Sort.by("scheduledAt")).stream()
+                .filter(o -> "PAID".equalsIgnoreCase(o.getPaymentStatus()) || o.getPaymentMethod() == PaymentMethod.PAY_AT_STALL)
+                .toList());
+    }
+
     private void validateTransition(OrderStatus currentStatus, OrderStatus nextStatus, Order order, String reason) {
         List<OrderStatus> allowed = allowedTransitionsFor(currentStatus);
         if (!allowed.contains(nextStatus)) {
             throw new IllegalArgumentException("Cannot move order from " + currentStatus + " to " + nextStatus);
         }
         
+        if (order != null && order.isPreOrder() && nextStatus != OrderStatus.CANCELLED) {
+            boolean valid = (currentStatus == OrderStatus.PRE_ORDERED && nextStatus == OrderStatus.ORDER_PLACED)
+                || (currentStatus == OrderStatus.ORDER_PLACED && nextStatus == OrderStatus.PREPARING)
+                || (currentStatus == OrderStatus.PREPARING && nextStatus == OrderStatus.READY)
+                || (currentStatus == OrderStatus.READY && nextStatus == OrderStatus.COMPLETED);
+            if (!valid) throw new OrderValidationException("INVALID_PREORDER_STATUS", "Complete each pre-order preparation step in sequence.");
+            if (!"PAID".equalsIgnoreCase(order.getPaymentStatus()) && order.getPaymentMethod() != PaymentMethod.PAY_AT_STALL)
+                throw new OrderValidationException("PAYMENT_NOT_CONFIRMED", "Confirm payment before preparation.");
+            if (nextStatus == OrderStatus.PREPARING && order.getScheduledAt() != null
+                    && order.getScheduledAt().toLocalDate().isAfter(BusinessTime.today()))
+                throw new OrderValidationException("PREORDER_TOO_EARLY", "Preparation starts on the scheduled pickup date.");
+        }
+
         // Corrective transitions require a reason (audit trail)
         if (isCorrectiveTransition(currentStatus, nextStatus)) {
             if (reason == null || reason.trim().isEmpty()) {
