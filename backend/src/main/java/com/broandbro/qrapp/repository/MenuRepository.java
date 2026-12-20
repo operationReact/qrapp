@@ -101,6 +101,13 @@ public interface MenuRepository extends JpaRepository<MenuItem, Long> {
     @Query("SELECT m FROM MenuItem m WHERE m.tag.name = :tagName AND m.isHidden = false AND m.isDeleted = false ORDER BY m.id ASC")
     List<MenuItem> findVisibleByTagName(@Param("tagName") String tagName);
 
+    @Query("SELECT m FROM MenuItem m WHERE (:locationId IS NULL OR m.location.id = :locationId) " +
+           "AND m.isHidden = false AND m.isDeleted = false AND m.available = true " +
+           "AND m.orderingAvailability IN :modes ORDER BY m.id ASC")
+    @EntityGraph(attributePaths = {"category", "tag", "vendor", "taxProfile", "catalogProduct"})
+    List<MenuItem> findPreOrderEligible(@Param("locationId") Long locationId,
+            @Param("modes") List<com.broandbro.qrapp.enums.OrderingAvailability> modes);
+
     Optional<MenuItem> findBySkuCodeAndLocationId(String skuCode, Long locationId);
 
     /** All soft-deleted menu items (admin trash view). */

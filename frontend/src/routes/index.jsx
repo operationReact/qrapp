@@ -1,3 +1,4 @@
+import { isPreOrderOnly } from "@/lib/preOrderFlow";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -216,6 +217,7 @@ function MenuPage() {
   const getTagName = (item) => item.tag?.name || "";
 
   const filtered = menuItems.filter((item) => {
+    if (isPreOrderOnly(item)) return false;
     const isVeg =
       item.isVeg === true ||
       item.isVeg === "true" ||
@@ -253,7 +255,7 @@ function MenuPage() {
   // offer prices or a hard-coded menu from the visual concept.
   const availableForDiscovery = filtered.filter(item =>
     ![false, "false", 0, "0"].includes(item.available) &&
-    item.stockStatus !== "OUT_OF_STOCK" && item.tag?.name !== "PreOrderOnly");
+    item.stockStatus !== "OUT_OF_STOCK" && !isPreOrderOnly(item));
   const isSnack = item => /snack|sandwich|beverage|drink|juice|coffee|tea|biscuit|bakery|cake/i.test(getCategoryName(item));
   const isBestseller = item => item.tag?.name?.toLowerCase() === "bestseller";
   const discoveryPool = prioritizeForPeriod([...availableForDiscovery].sort((a,b)=>Number(isBestseller(b))-Number(isBestseller(a)) || Number(isSnack(a))-Number(isSnack(b))),period).sort((a,b)=>Number(Boolean(b.imageUrl))-Number(Boolean(a.imageUrl)));

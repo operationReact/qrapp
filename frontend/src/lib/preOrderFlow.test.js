@@ -3,3 +3,5 @@ test("only real location-scoped exclusive purchasable menu items",()=>{const ite
 test("next working day in India and never UTC-shift local pickup time",()=>{assert.equal(nextPreOrderSchedule(new Date("2026-12-11T20:00:00Z")).scheduledAt,"2026-12-14T12:00:00");assert.equal(nextPreOrderSchedule(new Date("2026-12-10T20:00:00Z")).scheduledAt,"2026-12-14T12:00:00");assert(isCustomerCheckout("/pre-orders"));assert(!isCustomerCheckout("/profile"))});
 
 test("customer advance-order flow is launched",()=>assert.equal(PREORDER_LAUNCHED,true));
+
+test("explicit modes supersede old tags and preserve regular + advance availability",()=>{const item={id:1,locationId:1,available:true,price:100,productType:"PREPARED_FOOD"};const both={...item,orderingAvailability:"BOTH"},only={...item,id:2,orderingAvailability:"PREORDER_ONLY"},regular={...item,id:3,orderingAvailability:"REGULAR_ONLY",tag:{name:"PreOrderOnly"}};assert.deepEqual(eligiblePreOrderItems([both,only,regular,{...both,id:4,productType:"RETAIL_PRODUCT"}],1),[both,only]);});

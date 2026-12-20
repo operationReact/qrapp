@@ -81,7 +81,7 @@ public class OrderService {
 
     private static final Set<OrderStatus> LIVE_STATUSES = EnumSet.of(OrderStatus.ORDER_PLACED, OrderStatus.PREPARING, OrderStatus.READY);
     private static final Collection<PaymentMethod> COD_PAYMENT_METHODS = List.of(PaymentMethod.PAY_AT_STALL, PaymentMethod.WALLET);
-    private static final String PRE_ORDER_ONLY_TAG = "PreOrderOnly";
+
     private static final String CUSTOMER_CANCEL_REASON = "Cancelled by customer";
     private static final Set<String> REFUND_PROBLEM_STATUSES = Set.of("FAILED", "MANUAL_REQUIRED");
 
@@ -1205,10 +1205,7 @@ public class OrderService {
 
     // ── Pre-order methods ────────────────────────────────────────────────────
 
-    /**
-     * Returns all menu items tagged as PreOrderOnly — these are the only items
-     * eligible for pre-orders and must NOT appear in regular orders.
-     */
+    /** Returns available meals explicitly enabled for advance ordering. */
     @Transactional(readOnly = true)
     public List<com.broandbro.qrapp.dto.MenuItemResponse> getPreOrderItems() {
         return getPreOrderItems(null);
@@ -1216,9 +1213,7 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public List<com.broandbro.qrapp.dto.MenuItemResponse> getPreOrderItems(Long locationId) {
-        List<com.broandbro.qrapp.entity.MenuItem> items = locationId == null
-                ? menuRepository.findVisibleByTagName(PRE_ORDER_ONLY_TAG)
-                : menuRepository.findVisibleByTagName(locationId, PRE_ORDER_ONLY_TAG);
+        List<MenuItem> items = menuRepository.findPreOrderEligible(locationId, List.of(com.broandbro.qrapp.enums.OrderingAvailability.BOTH, com.broandbro.qrapp.enums.OrderingAvailability.PREORDER_ONLY));
         return items.stream().filter(item -> Boolean.TRUE.equals(item.getAvailable()) && !Boolean.TRUE.equals(item.getIsHidden()) && !Boolean.TRUE.equals(item.getIsDeleted()) && item.getProductType() != ProductType.RETAIL_PRODUCT).map(item -> {
             com.broandbro.qrapp.dto.MenuItemResponse r = new com.broandbro.qrapp.dto.MenuItemResponse();
             r.setId(item.getId());
@@ -1229,6 +1224,8 @@ public class OrderService {
             r.setIsVeg(item.getIsVeg());
             r.setCategory(item.getCategory());
             r.setTag(item.getTag());
+            r.setOrderingAvailability(item.getOrderingAvailability());
+            r.setProductType(item.getProductType());
             r.setAvailable(item.getAvailable());
             r.setIsHidden(item.getIsHidden());
             try {
@@ -1240,11 +1237,11 @@ public class OrderService {
         }).toList();
     }
 
-    /** Returns the set of item IDs that are tagged PreOrderOnly. */
+    /** Returns IDs explicitly restricted to scheduled orders. */
     private java.util.Set<Long> resolvePreOrderOnlyItemIds(List<Long> itemIds) {
         if (itemIds == null || itemIds.isEmpty()) return java.util.Set.of();
         return menuRepository.findAllById(itemIds).stream()
-                .filter(m -> m.getTag() != null && PRE_ORDER_ONLY_TAG.equals(m.getTag().getName()))
+                .filter(m -> m.getOrderingAvailability() != null && !m.getOrderingAvailability().allowsRegularOrder())
                 .map(com.broandbro.qrapp.entity.MenuItem::getId)
                 .collect(java.util.stream.Collectors.toSet());
     }
@@ -1257,23 +1254,6 @@ public class OrderService {
     public CreateOrderResult createPreOrder(CreatePreOrderRequest req, User user) {
         log.info("[createPreOrder] Starting — scheduledAt={} itemCount={}", req.getScheduledAt(), req.getItems().size());
         preOrderScheduleService.reserve(req.getLocationId(), req.getScheduledAt(), null);
-
-        // ── Guard: ALL items must be tagged PreOrderOnly ─────────────────────
-        List<Long> requestedIds = req.getItems().stream()
-                .map(CreatePreOrderRequest.Item::getItemId)
-                .toList();
-        java.util.Set<Long> preOrderOnlyIds = resolvePreOrderOnlyItemIds(requestedIds);
-        log.info("[createPreOrder] PreOrderOnly tag check — requested={} eligible={}", requestedIds, preOrderOnlyIds);
-
-        List<Long> nonPreOrderItems = requestedIds.stream()
-                .filter(id -> !preOrderOnlyIds.contains(id))
-                .distinct().toList();
-        if (!nonPreOrderItems.isEmpty()) {
-            log.warn("[createPreOrder] Rejected — items not tagged PreOrderOnly: {}", nonPreOrderItems);
-            throw new IllegalArgumentException(
-                "Item(s) " + nonPreOrderItems + " are not eligible for pre-orders. " +
-                "Only items tagged 'PreOrderOnly' can be pre-ordered.");
-        }
 
         LocalDateTime now = BusinessTime.now();
         Order order = new Order();
@@ -1312,6 +1292,9 @@ public class OrderService {
             log.info("[createPreOrder] Looking up menuItem id={}", i.getItemId());
             MenuItem menuItem = menuRepository.findById(i.getItemId())
                     .orElseThrow(() -> new RuntimeException("MenuItem not found: " + i.getItemId()));
+            if (menuItem.getOrderingAvailability() == null || !menuItem.getOrderingAvailability().allowsPreOrder()) {
+                throw new OrderValidationException("PREORDER_NOT_ELIGIBLE", "Item is not enabled for pre-orders: " + menuItem.getName());
+            }
             if (!Boolean.TRUE.equals(menuItem.getAvailable()) || Boolean.TRUE.equals(menuItem.getIsHidden())
                     || Boolean.TRUE.equals(menuItem.getIsDeleted()) || menuItem.getProductType() == ProductType.RETAIL_PRODUCT) {
                 throw new OrderValidationException("ITEM_UNAVAILABLE", "Item is not available for advance preparation: " + menuItem.getName());

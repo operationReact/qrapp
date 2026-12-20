@@ -252,7 +252,7 @@ function LiveCustomerPreOrderDialog({
   const body=<>
         <Header className="bb-preorder-heading">
           {asPage&&<Link to="/" className="bb-preorder-back">‹ Back to menu</Link>}
-          <span className="bb-preorder-kicker">EXCLUSIVE PRE-ORDER MENU</span><img className="bb-preorder-live-art" src="/premium-artwork/preorder-hero.webp" alt=""/>
+          <span className="bb-preorder-kicker">PRE-ORDER MENU</span><img className="bb-preorder-live-art" src="/premium-artwork/preorder-hero.webp" alt=""/>
           <Title className="flex items-center gap-2 text-xl font-bold">
             <CalendarCheckIcon className="size-5 text-primary" weight="fill" />
             Place Pre-Order
@@ -267,10 +267,10 @@ function LiveCustomerPreOrderDialog({
           <div className="space-y-1.5">
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-semibold text-zinc-600">
-                Exclusive menu · {allItems.length} {allItems.length===1?"dish":"dishes"}
+                Pre-order menu · {allItems.length} {allItems.length===1?"dish":"dishes"}
               </span>
               <Badge className="h-4 bg-primary/10 text-primary border-primary/20 text-[10px] px-1.5">
-                Pre-order only
+                Advance ordering
               </Badge>
             </div>
 

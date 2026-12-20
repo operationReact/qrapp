@@ -35,11 +35,7 @@ function animateCartFlight(card) {
   flight.onfinish=()=>{clone.remove();target.animate([{scale:1},{scale:1.06},{scale:1}],{duration:200});};
   flight.oncancel=()=>clone.remove();
 }
-const PRE_ORDER_ONLY_TAG = "PreOrderOnly";
-
-function isPreOrderOnly(item) {
-  return item?.tag?.name === PRE_ORDER_ONLY_TAG;
-}
+import { isPreOrderOnly } from "@/lib/preOrderFlow";
 
 export default function MenuItemCard({
   item,

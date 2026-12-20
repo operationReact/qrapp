@@ -1,3 +1,5 @@
+import OrderingAvailabilityField from "@/components/OrderingAvailabilityField";
+import {orderingAvailability} from "@/lib/preOrderFlow";
 import { useEffect, useState, useRef } from "react";
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
 import PropTypes from "prop-types";
@@ -54,6 +56,7 @@ export default function MenuItemEditModal({
     recommended: false,
     tag: "",
     tagId: null,
+    orderingAvailability:"REGULAR_ONLY",
     isVeg: false,
     imageFile: null,
     previewUrl: "",
@@ -151,6 +154,7 @@ export default function MenuItemEditModal({
         recommended: !!item.recommended,
         tag: item?.tag?.name || "",
         tagId: item?.tag?.id ?? null,
+        orderingAvailability: orderingAvailability(item),
         isVeg: !!item.isVeg,
         imageFile: null,
         previewUrl: initialPreview,
@@ -628,6 +632,7 @@ export default function MenuItemEditModal({
 
             </div>
             <div data-edit-panel="settings" className={editTab === "settings" ? "" : "hidden"}>
+            <OrderingAvailabilityField value={form.orderingAvailability} onChange={value=>setForm(f=>({...f,orderingAvailability:value}))} retail={item?.productType==="RETAIL_PRODUCT"}/>
             {/* ── Meal Recommendation Classification ── */}
             {item?.id && (
               <div className="mb-4">

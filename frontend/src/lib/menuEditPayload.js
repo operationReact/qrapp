@@ -8,6 +8,7 @@ export function buildMenuEditPayload(form, selectedAiImage = null) {
     available: !!form.available,
     recommended: !!form.recommended,
     tagId: form.tagId,
+    ...(form.orderingAvailability ? {orderingAvailability:form.orderingAvailability} : {}),
     isVeg: !!form.isVeg,
     estimatedCost: form.estimatedCost.trim() === "" ? null : Number(form.estimatedCost),
   };

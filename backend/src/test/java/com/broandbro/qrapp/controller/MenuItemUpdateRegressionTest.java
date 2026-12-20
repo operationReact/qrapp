@@ -112,6 +112,30 @@ class MenuItemUpdateRegressionTest {
         assertThat(item.getAvailable()).isTrue();
     }
 
+    @Test void orderingModePersistsAndRetainsOtherFields() {
+        assertThat(controller.updateMenuItemFlexible(7L, json("{\"orderingAvailability\":\"BOTH\"}"), null, 1L, auth).getStatusCode().value()).isEqualTo(200);
+        assertThat(item.getOrderingAvailability()).isEqualTo(com.broandbro.qrapp.enums.OrderingAvailability.BOTH);
+        assertThat(item.getName()).isEqualTo("Original");
+        MockMultipartHttpServletRequest request = new MockMultipartHttpServletRequest();
+        request.setContentType("multipart/form-data");
+        request.addParameter("orderingAvailability", "PREORDER_ONLY");
+        assertThat(controller.updateMenuItemFlexible(7L, request, null, 1L, auth).getStatusCode().value()).isEqualTo(200);
+        assertThat(item.getOrderingAvailability().allowsRegularOrder()).isFalse();
+    }
+
+    @Test void bulkModeRespectsLocationAndRejectsRetailWithoutPartialChanges() {
+        var mode = com.broandbro.qrapp.enums.OrderingAvailability.BOTH;
+        when(repo.findByIdInAndLocationId(java.util.List.of(7L, 8L), 1L)).thenReturn(java.util.List.of(item));
+        assertThat(controller.updateOrderingAvailability(1L, new MenuController.OrderingAvailabilityUpdate(java.util.List.of(7L,8L),mode), auth).getStatusCode().value()).isEqualTo(400);
+        assertThat(item.getOrderingAvailability()).isEqualTo(com.broandbro.qrapp.enums.OrderingAvailability.REGULAR_ONLY);
+        when(repo.findByIdInAndLocationId(java.util.List.of(7L), 1L)).thenReturn(java.util.List.of(item));
+        item.setProductType(com.broandbro.qrapp.enums.ProductType.RETAIL_PRODUCT);
+        assertThat(controller.updateOrderingAvailability(1L,new MenuController.OrderingAvailabilityUpdate(java.util.List.of(7L),mode),auth).getStatusCode().value()).isEqualTo(400);
+        item.setProductType(com.broandbro.qrapp.enums.ProductType.PREPARED_FOOD);
+        assertThat(controller.updateOrderingAvailability(1L,new MenuController.OrderingAvailabilityUpdate(java.util.List.of(7L),mode),auth).getStatusCode().value()).isEqualTo(200);
+        assertThat(item.getOrderingAvailability()).isEqualTo(mode);
+    }
+
     private MockHttpServletRequest json(String body) {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setContentType("application/json");

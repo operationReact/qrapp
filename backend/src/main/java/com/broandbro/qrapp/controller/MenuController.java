@@ -16,6 +16,7 @@ import com.broandbro.qrapp.service.LocationAccessService;
 import com.broandbro.qrapp.service.UserService;
 import com.broandbro.qrapp.service.TaxCalculationService;
 import com.broandbro.qrapp.enums.ProductType;
+import com.broandbro.qrapp.enums.OrderingAvailability;
 import com.broandbro.qrapp.repository.LocationRepository;
 import com.broandbro.qrapp.repository.TaxProfileRepository;
 import com.broandbro.qrapp.repository.InventoryRepository;
@@ -225,6 +226,7 @@ public class MenuController {
         item.setCategory(resolveCategory(item.getCategory(), locationId));
         // Ensure id is null so a new entity is created rather than updated
         item.setId(null);
+        item.setOrderingAvailability(parseOrderingAvailability(item.getOrderingAvailability() == null ? "REGULAR_ONLY" : item.getOrderingAvailability().name(), item));
         MenuItem saved = repo.save(item);
         String categoryName = saved.getCategory() != null ? saved.getCategory().getName() : null;
         eventPublisher.publishEvent(new MenuItemCreatedEvent(this, saved.getId(), saved.getName(), categoryName, saved.getIsVeg()));
@@ -247,6 +249,7 @@ public class MenuController {
             @RequestPart(value = "inventoryMode",  required = false) String inventoryModeStr,
             @RequestPart(value = "estimatedCost",  required = false) String estimatedCostStr,
             @RequestPart(value = "productType", required = false) String productTypeStr,
+            @RequestPart(value = "orderingAvailability", required = false) String orderingAvailability,
             @RequestPart(value = "mrp", required = false) String mrpStr,
             @RequestPart(value = "purchaseCost", required = false) String purchaseCostStr,
             @RequestPart(value = "barcode", required = false) String barcode,
@@ -266,6 +269,7 @@ public class MenuController {
             if (productTypeStr != null && !productTypeStr.isBlank()) {
                 item.setProductType(ProductType.valueOf(productTypeStr.trim().toUpperCase()));
             }
+            item.setOrderingAvailability(parseOrderingAvailability(orderingAvailability == null ? "REGULAR_ONLY" : orderingAvailability, item));
             item.setBarcode(trimToNull(barcode));
             item.setMrp(parseMoney(mrpStr, "mrp"));
             item.setPurchaseCost(parseMoney(purchaseCostStr, "purchaseCost"));
@@ -465,6 +469,8 @@ public class MenuController {
                 // multipart/form-data - use MultipartHttpServletRequest to access files and params
                 if (request instanceof org.springframework.web.multipart.MultipartHttpServletRequest mreq) {
                     // params
+                    String rawMode = mreq.getParameter("orderingAvailability");
+                    OrderingAvailability nextMode = rawMode == null ? existing.getOrderingAvailability() : parseOrderingAvailability(rawMode, existing);
                     String name = mreq.getParameter("name");
                     String priceStr = mreq.getParameter("price");
                     String categoryIdStr = mreq.getParameter("categoryId");
@@ -523,6 +529,7 @@ public class MenuController {
                     applyVendorFields(existing, vendorIdStr, fulfillmentTypeStr);
 
                     if (uploadedUrl != null) existing.setImageUrl(uploadedUrl);
+                    existing.setOrderingAvailability(nextMode);
 
                     MenuItem saved = repo.save(existing);
                     return ResponseEntity.ok(saved);
@@ -537,6 +544,7 @@ public class MenuController {
                 com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
                 java.util.Map<String, Object> payload = mapper.readValue(request.getInputStream(), new com.fasterxml.jackson.core.type.TypeReference<>(){});
 
+                OrderingAvailability nextMode = payload.containsKey("orderingAvailability") ? parseOrderingAvailability(String.valueOf(payload.get("orderingAvailability")), existing) : existing.getOrderingAvailability();
                 boolean costProvided = payload.containsKey("estimatedCost");
                 BigDecimal nextCost = parseMenuUpdateCost(payload.get("estimatedCost"), costProvided, existing.getEstimatedCost());
                 BigDecimal nextPrice = parseMenuUpdatePrice(payload.get("price"));
@@ -608,6 +616,7 @@ public class MenuController {
                     applyVendorFields(existing, payload.containsKey("vendorId") && vendorId == null ? "null" : (vendorId == null ? null : String.valueOf(vendorId)),
                             payload.get("fulfillmentType") == null ? null : String.valueOf(payload.get("fulfillmentType")));
                 }
+                existing.setOrderingAvailability(nextMode);
                 if (nextAvailable != null) existing.setAvailable(nextAvailable);
                 if (costProvided) existing.setEstimatedCost(nextCost);
                 if (payload.containsKey("imageUrl") && payload.get("imageUrl") != null) {
@@ -748,6 +757,7 @@ public class MenuController {
             .id(item.getId())
             .name(catalogProduct == null ? item.getName() : catalogProduct.getName())
             .productType(item.getProductType())
+            .orderingAvailability(item.getOrderingAvailability())
             .description(catalogProduct == null ? item.getDescription() : catalogProduct.getDescription())
             .locationId(item.getLocation() != null ? item.getLocation().getId() : null)
             .price(price == null ? null : taxCalculationService
@@ -802,6 +812,48 @@ public class MenuController {
                 "gstRate", preview.gstRate(),
                 "gstAmount", preview.totalTax(),
                 "customerPrice", preview.totalAmount()));
+    }
+
+    private static OrderingAvailability parseOrderingAvailability(String raw, MenuItem item) {
+        final OrderingAvailability mode;
+        try { mode = OrderingAvailability.valueOf(raw); }
+        catch (RuntimeException e) { throw new InvalidMenuUpdateValue("Invalid ordering availability"); }
+        if (item.getProductType() != ProductType.PREPARED_FOOD && mode != OrderingAvailability.REGULAR_ONLY)
+            throw new InvalidMenuUpdateValue("Only prepared food can be enabled for pre-orders");
+        return mode;
+    }
+
+    public record OrderingAvailabilityRow(Long id, String name, String category, boolean available, boolean hidden, OrderingAvailability orderingAvailability) {}
+    public record OrderingAvailabilityUpdate(List<Long> itemIds, OrderingAvailability orderingAvailability) {}
+
+    @GetMapping("/ordering-availability")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')")
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public List<OrderingAvailabilityRow> orderingAvailability(@RequestParam Long locationId, org.springframework.security.core.Authentication authentication) {
+        requireManagementLocation(locationId, authentication);
+        return repo.findByLocationIdAndIsDeletedFalse(locationId).stream()
+            .filter(item -> item.getProductType() == ProductType.PREPARED_FOOD && item.getCatalogProduct() == null)
+            .map(item -> new OrderingAvailabilityRow(item.getId(), item.getName(), item.getCategory() == null ? "" : item.getCategory().getName(),
+            Boolean.TRUE.equals(item.getAvailable()), Boolean.TRUE.equals(item.getIsHidden()), item.getOrderingAvailability()))
+            .sorted(java.util.Comparator.comparing(OrderingAvailabilityRow::name, String.CASE_INSENSITIVE_ORDER)).toList();
+    }
+
+    @PatchMapping("/ordering-availability")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')")
+    @CacheEvict(cacheNames = {"menu", "menuRecommended"}, allEntries = true)
+    @org.springframework.transaction.annotation.Transactional
+    public ResponseEntity<?> updateOrderingAvailability(@RequestParam Long locationId, @RequestBody OrderingAvailabilityUpdate body,
+            org.springframework.security.core.Authentication authentication) {
+        requireManagementLocation(locationId, authentication);
+        if (body == null || body.itemIds() == null || body.itemIds().isEmpty() || body.itemIds().size() > 200 || body.itemIds().stream().anyMatch(java.util.Objects::isNull) || body.orderingAvailability() == null)
+            return ResponseEntity.badRequest().body(Map.of("message", "Select 1 to 200 prepared dishes and a valid ordering mode"));
+        List<Long> ids = body.itemIds().stream().distinct().toList();
+        List<MenuItem> items = repo.findByIdInAndLocationId(ids, locationId);
+        if (items.size() != ids.size() || items.stream().anyMatch(item -> Boolean.TRUE.equals(item.getIsDeleted()) || item.getProductType() != ProductType.PREPARED_FOOD || item.getCatalogProduct() != null))
+            return ResponseEntity.badRequest().body(Map.of("message", "All selected dishes must be prepared food belonging to this food court"));
+        items.forEach(item -> item.setOrderingAvailability(body.orderingAvailability()));
+        repo.saveAll(items);
+        return ResponseEntity.ok(Map.of("updated", items.size()));
     }
 
     public record TaxConfigurationRequest(Long taxProfileId, String hsnSac) {}
