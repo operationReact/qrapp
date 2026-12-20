@@ -1238,7 +1238,7 @@ public class OrderService {
                 r.setPrice(java.math.BigDecimal.ZERO);
             }
             return r;
-        }).toList();
+        }).filter(r -> !r.getPreorderMealPeriods().isEmpty()).toList();
     }
 
     /** Returns IDs explicitly restricted to scheduled orders. */

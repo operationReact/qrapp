@@ -25,6 +25,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import PreOrderSchedulePicker,{usePreOrderSchedule,pickupLabel} from "@/components/PreOrderSchedulePicker";
+import { servedInPeriod } from "@/lib/preOrderMenu";
 import { eligiblePreOrderItems } from "@/lib/preOrderFlow";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -40,8 +41,8 @@ function formatCurrency(amount) {
 export default function CreatePreOrderDialog({ open, onOpenChange, locationId }) {
   const qc = useQueryClient();
   const { data: rawItems = [], isLoading, isError } = useQuery({...adminPreOrderItemsOptions(locationId),enabled:open&&!!locationId});
-  const items=useMemo(()=>eligiblePreOrderItems(rawItems,locationId),[rawItems,locationId]);
   const schedule=usePreOrderSchedule(open?locationId:null);
+  const items=useMemo(()=>eligiblePreOrderItems(rawItems,locationId).filter(i=>servedInPeriod(i,schedule.periodId)),[rawItems,locationId,schedule.periodId]);
   const {scheduledAt}=schedule;
 
   const [phone, setPhone] = useState("");
@@ -117,7 +118,7 @@ export default function CreatePreOrderDialog({ open, onOpenChange, locationId })
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
-          <PreOrderSchedulePicker model={schedule}/><p className="text-sm text-muted-foreground">Manual orders are accepted with payment at pickup (if enabled at this location).</p>
+          <PreOrderSchedulePicker model={schedule} onPeriodChange={()=>setQuantities({})}/><p className="text-sm text-muted-foreground">Manual orders are accepted with payment at pickup (if enabled at this location).</p>
 
           {/* ── Phone ──────────────────────────────────────────────────── */}
           <div className="space-y-1.5">

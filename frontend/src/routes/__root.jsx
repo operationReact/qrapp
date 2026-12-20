@@ -38,6 +38,7 @@ function AuthenticatedRoot() {
   const isPartnerRoute = location.pathname === "/partner" || location.pathname.startsWith("/partner/");
   const isVendorRoute = location.pathname === "/vendor" || location.pathname.startsWith("/vendor/") || location.pathname === "/operator" || location.pathname.startsWith("/operator/");
   const isOrdersRoute = location.pathname === "/orders";
+  const isPreOrderRoute = location.pathname === "/pre-orders";
   const isAuthRoute = ["/login", "/register", "/forget-password", "/operator-onboarding", "/operator-agreement"].includes(location.pathname);
 
   useEffect(() => {
@@ -56,15 +57,15 @@ function AuthenticatedRoot() {
 
   return (
     <PreferencesProvider>
-      {!isPartnerRoute && !isVendorRoute && <OffCanvasCart />}
+      {!isPartnerRoute && !isVendorRoute && !isPreOrderRoute && <OffCanvasCart />}
       <SafeAreaWrapper>
         <HeadContent />
         <Outlet />
-        {!isAdminRoute && !isPartnerRoute && !isVendorRoute && !isOrdersRoute && !isAuthRoute && location.pathname !== "/profile" && location.pathname !== "/wallet" && <SiteFooter storefront={(location.pathname === "/" || location.pathname === "/essentials") && Boolean(activeLocationId)} />}
+        {!isAdminRoute && !isPartnerRoute && !isVendorRoute && !isOrdersRoute && !isPreOrderRoute && !isAuthRoute && location.pathname !== "/profile" && location.pathname !== "/wallet" && <SiteFooter storefront={(location.pathname === "/" || location.pathname === "/essentials") && Boolean(activeLocationId)} />}
       </SafeAreaWrapper>
       <Toast />
       <Toaster position={location.pathname === "/" && activeLocationId ? "top-center" : "bottom-right"} />
-      {!isPartnerRoute && !isVendorRoute && location.pathname !== "/operator-onboarding" && location.pathname !== "/operator-agreement" && location.pathname !== "/" && <StickyCartBar />}
+      {!isPartnerRoute && !isVendorRoute && !isPreOrderRoute && location.pathname !== "/operator-onboarding" && location.pathname !== "/operator-agreement" && location.pathname !== "/" && <StickyCartBar />}
     </PreferencesProvider>
   );
 }
