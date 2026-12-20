@@ -33,6 +33,8 @@ public class MenuItemResponse {
     private String name;
     private ProductType productType;
     private com.broandbro.qrapp.enums.OrderingAvailability orderingAvailability;
+    /** Pre-order meal period ids this dish is served in; empty = every period. */
+    private java.util.List<String> preorderMealPeriods;
     private String description;
 
     /**

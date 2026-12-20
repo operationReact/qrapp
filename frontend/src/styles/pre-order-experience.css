@@ -69,3 +69,38 @@
 .bb-booking-label{font-size:13px;font-weight:700}.bb-booking-slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font-size:12px}.bb-booking-hint{font-size:12px;color:#805821;background:#fff5e5;border-radius:8px;padding:9px}
 .bb-booking-filters{display:flex;gap:6px;margin:8px 0}.bb-booking-filters button{padding:7px 12px;font-size:13px}
 @media(max-width:360px){.bb-booking-slots{grid-template-columns:repeat(3,minmax(0,1fr))}.bb-booking-panel{padding:10px}}
+
+/* Pre-order revamp: scrollable date chips, meal-period slots, category sections */
+.bb-booking-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.bb-booking-note{font-size:12px;color:#63636c}
+.bb-booking-days{display:flex;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.bb-booking-days::-webkit-scrollbar{display:none}
+.bb-booking-days button{flex:0 0 58px;min-height:72px}
+.bb-booking-days .bb-booking-other{border-style:dashed;color:#63636c;gap:4px}
+.bb-booking-period{display:grid;gap:6px}
+.bb-booking-period-name{font-size:12px;font-weight:600;color:#63636c}
+.bb-booking-slots button{min-height:44px}
+.bb-booking-hint{display:flex;align-items:center;gap:6px}
+.bb-preorder-menu-bar{position:sticky;top:0;z-index:2;display:grid;gap:8px;padding:6px 0;background:#faf9f6}
+.bb-preorder-search{display:flex;align-items:center;gap:8px;border:1px solid #ece8e4;border-radius:10px;background:white;padding:0 10px;min-height:44px;color:#63636c}
+.bb-preorder-search input{border:0;outline:0;flex:1;min-width:0;font-size:14px;background:transparent;color:#15151c}
+.bb-preorder-menu-bar .bb-booking-filters{margin:0}
+.bb-preorder-cats{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.bb-preorder-cats::-webkit-scrollbar{display:none}
+.bb-preorder-cats button{flex:0 0 auto;border:1px solid #ece8e4;border-radius:999px;background:white;padding:7px 12px;font-size:13px;font-weight:600;white-space:nowrap;min-height:36px}
+.bb-preorder-cats button span{color:#63636c;font-weight:500}
+.bb-preorder-cats button[aria-pressed=true]{background:#fff0f2;border-color:#ee1236;color:#ee1236}
+.bb-preorder-section{scroll-margin-top:150px}
+.bb-preorder-section h3{font-size:16px;font-weight:700;margin:14px 0 8px;color:#15151c}
+.bb-preorder-section h3 span{font-size:13px;font-weight:500;color:#63636c}
+.bb-diet-mark{width:13px;height:13px;flex:0 0 13px;margin-top:3px;border:1.5px solid;border-radius:2px;display:inline-grid;place-items:center}
+.bb-diet-mark::after{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.bb-diet-mark.is-veg{color:#138a3c}
+.bb-diet-mark.is-nonveg{color:#8a3b12}
+.bb-diet-mark.is-nonveg::after{border-radius:0;width:0;height:0;background:none;border-left:4px solid transparent;border-right:4px solid transparent;border-bottom:7px solid currentColor}
+.bb-add-button{min-width:76px;min-height:40px;border:1.5px solid #ee1236;background:#fff0f2;color:#d10f30;border-radius:10px;font-weight:700;font-size:13px}
+.bb-qty-stepper{display:flex;align-items:center;background:#d10f30;color:white;border-radius:10px;min-height:40px}
+.bb-qty-stepper button{width:36px;height:40px;display:grid;place-items:center;color:white;background:none;border:0}
+.bb-qty-stepper span{min-width:18px;text-align:center;font-weight:700;font-size:14px}
+/* Keep the hero copy clear of the food artwork on the right */
+.bb-preorder-heading:has(.bb-preorder-live-art) p{max-width:min(40ch,56%)}

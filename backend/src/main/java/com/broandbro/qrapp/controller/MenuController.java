@@ -88,6 +88,8 @@ public class MenuController {
     private final TaxCalculationService taxCalculationService;
     private final TaxProfileRepository taxProfileRepository;
     @Autowired
+    private com.broandbro.qrapp.service.PreOrderScheduleService preOrderScheduleService;
+    @Autowired
     private InventoryRepository inventoryRepository;
     @Autowired
     private InventoryAuditRepository inventoryAuditRepository;
@@ -823,7 +825,8 @@ public class MenuController {
         return mode;
     }
 
-    public record OrderingAvailabilityRow(Long id, String name, String category, boolean available, boolean hidden, OrderingAvailability orderingAvailability) {}
+    public record OrderingAvailabilityRow(Long id, String name, String category, boolean available, boolean hidden, OrderingAvailability orderingAvailability, List<String> mealPeriods) {}
+    public record MealPeriodsUpdate(List<Long> itemIds, List<String> mealPeriods) {}
     public record OrderingAvailabilityUpdate(List<Long> itemIds, OrderingAvailability orderingAvailability) {}
 
     @GetMapping("/ordering-availability")
@@ -831,10 +834,12 @@ public class MenuController {
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public List<OrderingAvailabilityRow> orderingAvailability(@RequestParam Long locationId, org.springframework.security.core.Authentication authentication) {
         requireManagementLocation(locationId, authentication);
+        var periods = preOrderScheduleService.periods(locationId);
         return repo.findByLocationIdAndIsDeletedFalse(locationId).stream()
             .filter(item -> item.getProductType() == ProductType.PREPARED_FOOD && item.getCatalogProduct() == null)
             .map(item -> new OrderingAvailabilityRow(item.getId(), item.getName(), item.getCategory() == null ? "" : item.getCategory().getName(),
-            Boolean.TRUE.equals(item.getAvailable()), Boolean.TRUE.equals(item.getIsHidden()), item.getOrderingAvailability()))
+            Boolean.TRUE.equals(item.getAvailable()), Boolean.TRUE.equals(item.getIsHidden()), item.getOrderingAvailability(),
+            com.broandbro.qrapp.service.PreOrderScheduleService.activePeriodIds(item, periods)))
             .sorted(java.util.Comparator.comparing(OrderingAvailabilityRow::name, String.CASE_INSENSITIVE_ORDER)).toList();
     }
 
@@ -852,6 +857,31 @@ public class MenuController {
         if (items.size() != ids.size() || items.stream().anyMatch(item -> Boolean.TRUE.equals(item.getIsDeleted()) || item.getProductType() != ProductType.PREPARED_FOOD || item.getCatalogProduct() != null))
             return ResponseEntity.badRequest().body(Map.of("message", "All selected dishes must be prepared food belonging to this food court"));
         items.forEach(item -> item.setOrderingAvailability(body.orderingAvailability()));
+        repo.saveAll(items);
+        return ResponseEntity.ok(Map.of("updated", items.size()));
+    }
+
+    /** Sets the pre-order meal periods for up to 200 dishes; an empty list means every period. */
+    @PatchMapping("/preorder-meal-periods")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')")
+    @CacheEvict(cacheNames = {"menu", "menuRecommended"}, allEntries = true)
+    @org.springframework.transaction.annotation.Transactional
+    public ResponseEntity<?> updatePreOrderMealPeriods(@RequestParam Long locationId, @RequestBody MealPeriodsUpdate body,
+            org.springframework.security.core.Authentication authentication) {
+        requireManagementLocation(locationId, authentication);
+        if (body == null || body.itemIds() == null || body.itemIds().isEmpty() || body.itemIds().size() > 200 || body.itemIds().stream().anyMatch(java.util.Objects::isNull))
+            return ResponseEntity.badRequest().body(Map.of("message", "Select 1 to 200 prepared dishes"));
+        java.util.Set<String> known = preOrderScheduleService.periods(locationId).stream()
+            .map(com.broandbro.qrapp.service.PreOrderScheduleService.MealPeriod::id).collect(java.util.stream.Collectors.toSet());
+        List<String> periods = body.mealPeriods() == null ? List.of() : body.mealPeriods().stream().filter(java.util.Objects::nonNull).map(String::trim).distinct().toList();
+        if (!known.containsAll(periods))
+            return ResponseEntity.badRequest().body(Map.of("message", "Choose meal periods set up for this food court"));
+        List<Long> ids = body.itemIds().stream().distinct().toList();
+        List<MenuItem> items = repo.findByIdInAndLocationId(ids, locationId);
+        if (items.size() != ids.size() || items.stream().anyMatch(item -> Boolean.TRUE.equals(item.getIsDeleted()) || item.getProductType() != ProductType.PREPARED_FOOD || item.getCatalogProduct() != null))
+            return ResponseEntity.badRequest().body(Map.of("message", "All selected dishes must be prepared food belonging to this food court"));
+        String value = periods.isEmpty() || periods.containsAll(known) ? null : String.join(",", periods);
+        items.forEach(item -> item.setPreorderMealPeriods(value));
         repo.saveAll(items);
         return ResponseEntity.ok(Map.of("updated", items.size()));
     }

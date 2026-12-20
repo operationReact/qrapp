@@ -221,6 +221,23 @@ public class AdminPreOrderController {
         return scheduleService.update(locationId, rules);
     }
 
+    @GetMapping("/meal-periods")
+    public java.util.List<com.broandbro.qrapp.service.PreOrderScheduleService.MealPeriod> mealPeriods(@RequestParam Long locationId, Authentication authentication) {
+        User user = requireUser(authentication);
+        locationAccessService.requireNonKitchenAdmin(user, locationId);
+        locationAccessService.resolveDashboardLocationScope(user, locationId);
+        return scheduleService.periods(locationId);
+    }
+
+    @org.springframework.web.bind.annotation.PutMapping("/meal-periods")
+    public java.util.List<com.broandbro.qrapp.service.PreOrderScheduleService.MealPeriod> updateMealPeriods(@RequestParam Long locationId,
+            @RequestBody java.util.List<com.broandbro.qrapp.service.PreOrderScheduleService.MealPeriod> periods, Authentication authentication) {
+        User user = requireUser(authentication);
+        locationAccessService.requireNonKitchenAdmin(user, locationId);
+        locationAccessService.resolveDashboardLocationScope(user, locationId);
+        return scheduleService.updatePeriods(locationId, periods);
+    }
+
     @PatchMapping("/{id}/schedule")
     public AdminOrderResponse reschedule(@PathVariable Long id, @RequestParam Long locationId,
             @Valid @RequestBody OrderController.RescheduleRequest request, Authentication authentication) {

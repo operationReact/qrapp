@@ -1214,6 +1214,7 @@ public class OrderService {
     @Transactional(readOnly = true)
     public List<com.broandbro.qrapp.dto.MenuItemResponse> getPreOrderItems(Long locationId) {
         List<MenuItem> items = menuRepository.findPreOrderEligible(locationId, List.of(com.broandbro.qrapp.enums.OrderingAvailability.BOTH, com.broandbro.qrapp.enums.OrderingAvailability.PREORDER_ONLY));
+        java.util.Map<Long, List<PreOrderScheduleService.MealPeriod>> periodsByLocation = new java.util.HashMap<>();
         return items.stream().filter(item -> Boolean.TRUE.equals(item.getAvailable()) && !Boolean.TRUE.equals(item.getIsHidden()) && !Boolean.TRUE.equals(item.getIsDeleted()) && item.getProductType() != ProductType.RETAIL_PRODUCT).map(item -> {
             com.broandbro.qrapp.dto.MenuItemResponse r = new com.broandbro.qrapp.dto.MenuItemResponse();
             r.setId(item.getId());
@@ -1225,6 +1226,9 @@ public class OrderService {
             r.setCategory(item.getCategory());
             r.setTag(item.getTag());
             r.setOrderingAvailability(item.getOrderingAvailability());
+            Long periodLocation = item.getLocation() == null ? null : item.getLocation().getId();
+            r.setPreorderMealPeriods(periodLocation == null ? List.of() : PreOrderScheduleService.activePeriodIds(item,
+                    periodsByLocation.computeIfAbsent(periodLocation, preOrderScheduleService::periods)));
             r.setProductType(item.getProductType());
             r.setAvailable(item.getAvailable());
             r.setIsHidden(item.getIsHidden());
@@ -1280,6 +1284,7 @@ public class OrderService {
         // ── Build item list and resolve location before order number generation ────
         List<Object[]> itemSnaps = new java.util.ArrayList<>();
         java.math.BigDecimal subtotal = java.math.BigDecimal.ZERO;
+        List<MenuItem> preOrderMenuItems = new java.util.ArrayList<>();
 
         List<CreateOrderRequest.Item> orderItems = req.getItems().stream().map(i -> {
             CreateOrderRequest.Item item = new CreateOrderRequest.Item();
@@ -1318,9 +1323,12 @@ public class OrderService {
                 throw new OrderValidationException("INVALID_PRICE", "Pre-order item must have a positive selling price.");
             }
 
+            preOrderMenuItems.add(menuItem);
             itemSnaps.add(new Object[]{i, snap});
             subtotal = subtotal.add(snap.lineTotal());
         }
+        preOrderScheduleService.requireServedAt(req.getLocationId() != null ? req.getLocationId() : order.getLocation().getId(),
+                req.getScheduledAt(), preOrderMenuItems);
 
         // ── Validate location and extract location code ────────────────────────────
         if (order.getLocation() == null) {
@@ -1548,6 +1556,8 @@ public class OrderService {
         if (!order.isPreOrder() || !isCustomerCancellable(order))
             throw new OrderValidationException("PREORDER_NOT_EDITABLE", "Only orders awaiting preparation may be rescheduled.");
         preOrderScheduleService.reserve(order.getLocation().getId(), pickup, id);
+        List<Long> orderedItemIds = orderItemRepo.findAllByOrderId(id).stream().map(OrderItem::getItemId).distinct().toList();
+        preOrderScheduleService.requireServedAt(order.getLocation().getId(), pickup, menuRepository.findAllById(orderedItemIds));
         LocalDateTime oldPickup = order.getScheduledAt();
         OrderStatus oldStatus = order.getStatus();
         order.setScheduledAt(pickup);

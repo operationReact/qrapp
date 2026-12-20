@@ -115,3 +115,4 @@ export const controlMenuImageBatch = (locationId,batchId,action) => apiClient.po
 
 export const getOrderingAvailability = locationId => apiClient.get("/menu/ordering-availability",{params:{locationId}}).then(r=>r.data);
 export const updateOrderingAvailability = (locationId,itemIds,orderingAvailability) => apiClient.patch("/menu/ordering-availability",{itemIds,orderingAvailability},{params:{locationId}}).then(r=>r.data);
+export const updatePreOrderMealPeriodsForItems = (locationId,itemIds,mealPeriods) => apiClient.patch("/menu/preorder-meal-periods",{itemIds,mealPeriods},{params:{locationId}}).then(r=>r.data);
