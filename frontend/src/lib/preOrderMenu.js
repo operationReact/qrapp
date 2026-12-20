@@ -2,10 +2,10 @@
 // menu category, in the category's display order. Nothing is hard-coded here;
 // categories come from the menu API.
 
-/** True when the dish is served in the meal period (no periods set = every period). */
+/** True when the dish is served in the meal period (explicitly assigned only). */
 export function servedInPeriod(item, periodId) {
   const ids = Array.isArray(item?.preorderMealPeriods) ? item.preorderMealPeriods : [];
-  return !periodId || ids.length === 0 || ids.includes(periodId);
+  return periodId ? ids.includes(periodId) : ids.length > 0;
 }
 
 function categoryOf(item) {

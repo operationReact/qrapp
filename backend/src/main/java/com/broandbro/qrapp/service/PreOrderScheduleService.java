@@ -28,14 +28,14 @@ public class PreOrderScheduleService {
     /** A serving window, e.g. Lunch 11:30–14:00 with a pickup slot every 30 minutes (end inclusive). */
     public record MealPeriod(String id, String name, String start, String end, int intervalMinutes) {}
     public record Slot(String time, int remaining, String period) {}
-    public record Schedule(Rules rules, LocalDate earliestDate, LocalDate date, List<MealPeriod> periods, List<Slot> slots) {}
+    public record Schedule(Rules rules, LocalDate earliestDate, LocalDate date, List<MealPeriod> periods, List<Slot> slots, LocalDate maxDate) {}
 
-    public static Rules defaults() { return new Rules(true, 1, 30, "18:00", true); }
-    /** Breakfast is new; Lunch and Evening reproduce the slots used before periods were configurable. */
+    public static Rules defaults() { return new Rules(true, 1, 30, "18:00", false); }
+    /** Fixed meal categories; location administrators can adjust their serving times. */
     public static final List<MealPeriod> DEFAULT_PERIODS = List.of(
             new MealPeriod("breakfast", "Breakfast", "08:00", "10:30", 30),
             new MealPeriod("lunch", "Lunch", "11:30", "14:00", 30),
-            new MealPeriod("evening", "Evening", "16:00", "17:00", 60));
+            new MealPeriod("dinner", "Dinner", "18:00", "20:30", 30));
     private static final Set<Integer> INTERVALS = Set.of(15, 20, 30, 45, 60, 90, 120);
 
     private String key(Long id) { return "pre_order_rules_" + id; }
@@ -43,13 +43,21 @@ public class PreOrderScheduleService {
     private Rules rules(Long id) {
         return settings.findById(key(id)).map(s -> {
             String[] v = s.getValue().split(",", -1);
-            return new Rules(Boolean.parseBoolean(v[0]), Integer.parseInt(v[1]), Integer.parseInt(v[2]), v[3], Boolean.parseBoolean(v[4]));
+            return new Rules(Boolean.parseBoolean(v[0]), Integer.parseInt(v[1]), Integer.parseInt(v[2]), v[3], false);
         }).orElseGet(PreOrderScheduleService::defaults);
     }
 
     public List<MealPeriod> periods(Long id) {
         return settings.findById(periodsKey(id)).map(s -> {
-            try { return List.copyOf(JSON.readValue(s.getValue(), new TypeReference<List<MealPeriod>>() {})); }
+            try {
+                List<MealPeriod> stored = JSON.readValue(s.getValue(), new TypeReference<List<MealPeriod>>() {});
+                // Ignore retired/custom meal ids; retain valid serving windows for canonical meals.
+                List<MealPeriod> canonical = DEFAULT_PERIODS.stream().map(def -> stored.stream()
+                        .filter(p -> def.id().equals(p.id())).findFirst()
+                        .map(p -> new MealPeriod(def.id(), def.name(), p.start(), p.end(), p.intervalMinutes()))
+                        .orElse(def)).toList();
+                return validatePeriods(canonical);
+            }
             catch (Exception e) { return DEFAULT_PERIODS; }
         }).orElse(DEFAULT_PERIODS);
     }
@@ -70,7 +78,7 @@ public class PreOrderScheduleService {
     public static LocalDate earliestDate(Rules r, LocalDateTime now) {
         LocalDate date = now.toLocalDate().plusDays(r.leadDays());
         if (!now.toLocalTime().isBefore(LocalTime.parse(r.cutoff()))) date = date.plusDays(1);
-        while (!r.weekends() && isWeekend(date)) date = date.plusDays(1);
+        while (isWeekend(date)) date = date.plusDays(1);
         return date;
     }
     private static boolean isWeekend(LocalDate d) { return d.getDayOfWeek() == DayOfWeek.SATURDAY || d.getDayOfWeek() == DayOfWeek.SUNDAY; }
@@ -79,15 +87,16 @@ public class PreOrderScheduleService {
     }
     public static boolean validDate(Rules r, LocalDateTime pickup, LocalDateTime now, List<MealPeriod> periods) {
         return pickup != null && pickup.isAfter(now) && !pickup.toLocalDate().isBefore(earliestDate(r, now))
-                && (r.weekends() || !isWeekend(pickup.toLocalDate())) && slotTimes(periods).containsKey(pickup.toLocalTime());
+                && !pickup.toLocalDate().isAfter(now.toLocalDate().plusDays(7))
+                && !isWeekend(pickup.toLocalDate()) && slotTimes(periods).containsKey(pickup.toLocalTime());
     }
 
-    /** Ids stored on a dish; empty means the dish is served in every period. */
+    /** Explicit meal assignments; empty means not yet configured. */
     public static List<String> parsePeriodIds(String value) {
         if (value == null || value.isBlank()) return List.of();
         return Arrays.stream(value.split(",")).map(String::trim).filter(s -> !s.isEmpty()).distinct().toList();
     }
-    /** The dish's periods that still exist at the food court; empty = every period. */
+    /** The dish's active meal assignments; empty means not eligible for any meal. */
     public static List<String> activePeriodIds(MenuItem item, List<MealPeriod> periods) {
         Set<String> known = new HashSet<>();
         periods.forEach(p -> known.add(p.id()));
@@ -95,7 +104,7 @@ public class PreOrderScheduleService {
     }
     public static boolean servedIn(MenuItem item, String periodId, List<MealPeriod> periods) {
         List<String> ids = activePeriodIds(item, periods);
-        return ids.isEmpty() || periodId == null || ids.contains(periodId);
+        return periodId != null && ids.contains(periodId);
     }
 
     /** The period a pickup time belongs to at this food court, or null when the time is not a slot. */
@@ -136,12 +145,12 @@ public class PreOrderScheduleService {
                 ? Math.max(0, r.capacity() - (int)Math.min(Integer.MAX_VALUE, orders.countPreOrderReservations(id, pickup, OrderStatus.CANCELLED, 0L))) : 0;
             return new Slot(e.getKey().toString(), remaining, e.getValue());
         }).toList();
-        return new Schedule(r, first, chosen, periods, slots);
+        return new Schedule(r, first, chosen, periods, slots, now.toLocalDate().plusDays(7));
     }
     @Transactional
     public Rules update(Long id, Rules r) {
         lockLocation(id);
-        if (r == null || r.leadDays() < 1 || r.leadDays() > 30 || r.capacity() < 1 || r.capacity() > 300
+        if (r == null || r.leadDays() < 1 || r.leadDays() > 7 || r.capacity() < 1 || r.capacity() > 300
                 || r.cutoff() == null || !r.cutoff().matches("[0-2][0-9]:[0-5][0-9]"))
             throw new OrderValidationException("INVALID_BOOKING_RULES", "Enter a valid lead time, capacity and daily cutoff.");
         try { LocalTime.parse(r.cutoff()); } catch (DateTimeException e) {
@@ -150,9 +159,9 @@ public class PreOrderScheduleService {
         AppSetting setting = settings.findById(key(id)).orElseGet(AppSetting::new);
         setting.setKey(key(id));
         setting.setDescription("Location pre-order booking rules");
-        setting.setValue(r.enabled()+","+r.leadDays()+","+r.capacity()+","+r.cutoff()+","+r.weekends());
+        setting.setValue(r.enabled()+","+r.leadDays()+","+r.capacity()+","+r.cutoff()+",false");
         settings.save(setting);
-        return r;
+        return new Rules(r.enabled(), r.leadDays(), r.capacity(), r.cutoff(), false);
     }
 
     /** Checks names, times and overlaps; returns the periods sorted by start time. */
@@ -190,6 +199,12 @@ public class PreOrderScheduleService {
     public List<MealPeriod> updatePeriods(Long id, List<MealPeriod> input) {
         lockLocation(id);
         List<MealPeriod> periods = validatePeriods(input);
+        if (!periods.stream().map(MealPeriod::id).collect(java.util.stream.Collectors.toSet())
+                .equals(Set.of("breakfast", "lunch", "dinner")) || periods.size() != 3)
+            throw new OrderValidationException("INVALID_MEAL_PERIODS", "Configure Breakfast, Lunch and Dinner only.");
+        periods = periods.stream().map(p -> new MealPeriod(p.id(),
+                DEFAULT_PERIODS.stream().filter(d -> d.id().equals(p.id())).findFirst().orElseThrow().name(),
+                p.start(), p.end(), p.intervalMinutes())).toList();
         AppSetting setting = settings.findById(periodsKey(id)).orElseGet(AppSetting::new);
         setting.setKey(periodsKey(id));
         setting.setDescription("Location pre-order meal periods");

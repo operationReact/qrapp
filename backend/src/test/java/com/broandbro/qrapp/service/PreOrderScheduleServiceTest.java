@@ -18,9 +18,17 @@ class PreOrderScheduleServiceTest {
         var rules = new PreOrderScheduleService.Rules(true,1,30,"18:00",false);
         assertEquals(LocalDate.of(2026,12,21),PreOrderScheduleService.earliestDate(rules,LocalDateTime.of(2026,12,18,17,59)));
         assertEquals(LocalDate.of(2026,12,22),PreOrderScheduleService.earliestDate(rules,LocalDateTime.of(2026,12,20,18,0)));
-        assertTrue(PreOrderScheduleService.validDate(rules,LocalDateTime.of(2027,1,4,12,30),LocalDateTime.of(2026,12,20,17,0)));
+        assertFalse(PreOrderScheduleService.validDate(rules,LocalDateTime.of(2027,1,4,12,30),LocalDateTime.of(2026,12,20,17,0)));
         assertFalse(PreOrderScheduleService.validDate(rules,LocalDateTime.of(2027,1,4,12,15),LocalDateTime.of(2026,12,20,17,0)));
         assertFalse(PreOrderScheduleService.validDate(rules,LocalDateTime.of(2026,12,26,12,30),LocalDateTime.of(2026,12,20,17,0)));
+    }
+    @Test void sevenCalendarDaysAndWeekendsAreHardLimits() {
+        var rules = new PreOrderScheduleService.Rules(true,1,30,"18:00",true);
+        var now = LocalDateTime.of(2026,12,21,12,0);
+        assertTrue(PreOrderScheduleService.validDate(rules,now.plusDays(7),now));
+        assertFalse(PreOrderScheduleService.validDate(rules,now.plusDays(8),now));
+        assertFalse(PreOrderScheduleService.validDate(rules,now.plusDays(5),now));
+        assertFalse(PreOrderScheduleService.validDate(rules,now.plusDays(6),now));
     }
     @Test void capacityIsCheckedUnderLocationLockAndExcludesRescheduledOrder() {
         var settings=mock(AppSettingRepository.class);
@@ -29,21 +37,23 @@ class PreOrderScheduleServiceTest {
         var service=new PreOrderScheduleService(settings,locations,orders);
         when(locations.findByIdForPreOrderUpdate(12L)).thenReturn(Optional.of(new Location()));
         when(settings.findById("pre_order_rules_12")).thenReturn(Optional.empty());
-        var pickup=BusinessTime.today().plusDays(5).atTime(12,30);
+        var pickup=BusinessTime.today().plusDays(3).atTime(12,30);
+        while (pickup.getDayOfWeek() == DayOfWeek.SATURDAY || pickup.getDayOfWeek() == DayOfWeek.SUNDAY) pickup=pickup.plusDays(1);
+        final var pickupAt = pickup;
         when(orders.countPreOrderReservations(12L,pickup,OrderStatus.CANCELLED,0L)).thenReturn(30L);
-        assertEquals("PICKUP_SLOT_FULL",assertThrows(OrderValidationException.class,()->service.reserve(12L,pickup,null)).getErrorCode());
+        assertEquals("PICKUP_SLOT_FULL",assertThrows(OrderValidationException.class,()->service.reserve(12L,pickupAt,null)).getErrorCode());
         verify(locations).findByIdForPreOrderUpdate(12L);
         when(orders.countPreOrderReservations(12L,pickup,OrderStatus.CANCELLED,23L)).thenReturn(29L);
-        assertDoesNotThrow(()->service.reserve(12L,pickup,23L));
+        assertDoesNotThrow(()->service.reserve(12L,pickupAt,23L));
     }
 
-    @Test void defaultPeriodsKeepLegacySlotsAndAddBreakfast() {
+    @Test void defaultPeriodsAreBreakfastLunchDinnerOnly() {
         var times = PreOrderScheduleService.slotTimes(PreOrderScheduleService.DEFAULT_PERIODS);
         assertEquals("breakfast", times.get(LocalTime.of(8,0)));
         assertEquals("lunch", times.get(LocalTime.of(14,0)));
-        assertEquals("evening", times.get(LocalTime.of(17,0)));
+        assertEquals("dinner", times.get(LocalTime.of(18,0)));
         assertNull(times.get(LocalTime.of(16,30)));
-        for (String t : new String[]{"11:30","12:00","12:30","13:00","13:30","14:00","16:00","17:00"}) assertTrue(times.containsKey(LocalTime.parse(t)), t);
+        for (String t : new String[]{"11:30","12:00","12:30","13:00","13:30","14:00","18:00","20:30"}) assertTrue(times.containsKey(LocalTime.parse(t)), t);
     }
     @Test void mealPeriodValidation() {
         var ok = PreOrderScheduleService.validatePeriods(java.util.List.of(
@@ -64,11 +74,15 @@ class PreOrderScheduleServiceTest {
         var service=new PreOrderScheduleService(settings,mock(LocationRepository.class),mock(OrderRepository.class));
         when(settings.findById("pre_order_meal_periods_7")).thenReturn(Optional.empty());
         var thali=new com.broandbro.qrapp.entity.MenuItem(); thali.setName("Mini Thali"); thali.setPreorderMealPeriods("lunch");
-        var sandwich=new com.broandbro.qrapp.entity.MenuItem(); sandwich.setName("Cheese Sandwich");
+        var sandwich=new com.broandbro.qrapp.entity.MenuItem(); sandwich.setName("Cheese Sandwich"); sandwich.setPreorderMealPeriods("breakfast,lunch");
         var breakfast=LocalDate.of(2027,1,4).atTime(8,30);
         var e=assertThrows(OrderValidationException.class,()->service.requireServedAt(7L,breakfast,java.util.List.of(thali,sandwich)));
         assertEquals("ITEM_NOT_SERVED_AT_PICKUP",e.getErrorCode());
         assertTrue(e.getMessage().contains("Mini Thali"));
+        var unassigned = new com.broandbro.qrapp.entity.MenuItem(); unassigned.setName("Unassigned");
+        assertThrows(OrderValidationException.class,()->service.requireServedAt(7L,breakfast,java.util.List.of(unassigned)));
+        unassigned.setPreorderMealPeriods("evening");
+        assertThrows(OrderValidationException.class,()->service.requireServedAt(7L,breakfast,java.util.List.of(unassigned)));
         assertDoesNotThrow(()->service.requireServedAt(7L,LocalDate.of(2027,1,4).atTime(12,30),java.util.List.of(thali,sandwich)));
     }
 }

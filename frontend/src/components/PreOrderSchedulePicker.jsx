@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getPreOrderSchedule } from "@/services/order-service";
-import { CalendarClock, CalendarDays, Clock } from "lucide-react";
+import { Clock, ChevronDown, Sun, Utensils, Moon, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import "@/styles/pre-order-experience.css";
 
@@ -32,54 +32,66 @@ export function groupSlots(schedule) {
   return groups.filter(g => g.slots.length);
 }
 
-export function usePreOrderSchedule(locationId, initial) {
+export function usePreOrderSchedule(locationId, initial, autoSelect = false) {
   const [date,setDate]=useState(initial?.slice(0,10)||"");
   const [time,setTime]=useState(initial?.slice(11,16)||"");
+  const [selectedPeriod,setSelectedPeriod]=useState("");
   const query=useQuery({queryKey:["pre-orders","schedule",locationId,date],queryFn:()=>getPreOrderSchedule(locationId,date),enabled:!!locationId,staleTime:0,refetchInterval:15000});
   const schedule=query.data;
   const chosen=date||schedule?.date||"";
-  const available=schedule?.slots?.filter(s=>s.remaining>0)||[];
-  const valid=!query.isError&&schedule?.rules?.enabled&&schedule.date===chosen&&available.some(s=>s.time===time);
-  useEffect(()=>{if(schedule&&!date)setDate(schedule.date)},[schedule,date]);
-  // Drop a time that is no longer bookable on this date; never pick one for the customer.
-  useEffect(()=>{if(time&&schedule?.date===chosen&&!available.some(s=>s.time===time))setTime("")},[schedule,chosen,time]);
-  const slot=schedule?.slots?.find(s=>s.time===time);
-  const period=slot?.period?schedule?.periods?.find(p=>p.id===slot.period)||null:null;
-  return {date:chosen,time,setDate,setTime,schedule,query,valid,period,periodId:period?.id||"",scheduledAt:valid?`${chosen}T${time}:00`:""};
+  const maximum=schedule?.maxDate||indiaDate(7);
+  const available=(schedule?.slots||[]).filter(s=>s.remaining>0);
+  const slot=available.find(s=>s.time===time);
+  const periodId=selectedPeriod||slot?.period||schedule?.periods?.[0]?.id||"";
+  const period=schedule?.periods?.find(p=>p.id===periodId)||null;
+  const bookable=!!schedule&&chosen>=schedule.earliestDate&&chosen<=maximum&&!isWeekend(chosen);
+  const valid=!query.isError&&bookable&&schedule.rules.enabled&&schedule.date===chosen&&slot?.period===periodId&&!!slot;
+  useEffect(()=>{
+    if(!schedule)return;
+    if(!date||date<schedule.earliestDate||date>maximum||isWeekend(date)){
+      const next=schedule.earliestDate<=maximum?schedule.earliestDate:maximum;
+      if(next!==date){setDate(next);setTime("");}
+    }
+  },[schedule,date,maximum]);
+  useEffect(()=>{
+    if(!schedule||schedule.date!==chosen)return;
+    if(!slot||slot.period!==periodId){
+      const next=autoSelect&&bookable?available.find(s=>s.period===periodId)?.time||"":"";
+      if(next!==time)setTime(next);
+    }
+  },[schedule,chosen,time,periodId,slot,autoSelect,bookable,available]);
+  const selectPeriod=id=>{setSelectedPeriod(id);setTime(autoSelect?available.find(s=>s.period===id)?.time||"":"")};
+  const selectDate=day=>{setSelectedPeriod(periodId);setDate(day);setTime("")};
+  return {date:chosen,time,setDate:selectDate,setTime,schedule,query,valid,period,periodId,selectPeriod,scheduledAt:valid?`${chosen}T${time}:00`:""};
 }
 
-export default function PreOrderSchedulePicker({model,onTimeChange}){
-  const {date,time,setDate,setTime,schedule,query}=model;
-  const [showCalendar,setShowCalendar]=useState(false);
-  const days=schedule?.earliestDate?Array.from({length:7},(_,i)=>addDays(schedule.earliestDate,i)):[];
-  const outside=date&&days.length&&!days.includes(date);
-  const chips=outside?[...days,date]:days;
-  const pickDate=day=>{setTime("");setDate(day);};
-  const pickTime=slot=>{setTime(slot.time);onTimeChange?.(slot);};
+const ICONS={breakfast:Sun,lunch:Utensils,dinner:Moon};
+export default function PreOrderSchedulePicker({model,onTimeChange,onPeriodChange,mealCounts}){
+  const {date,time,setDate,setTime,schedule,query,periodId,selectPeriod}=model;
+  const [showTimes,setShowTimes]=useState(false);
+  const [pendingTime,setPendingTime]=useState("");
+  const max=schedule?.maxDate||indiaDate(7);
+  const days=Array.from({length:7},(_,i)=>addDays(max,i-6));
   const groups=groupSlots(schedule);
-  const lead=schedule?.rules?.leadDays;
-  return <section className="bb-booking-panel">
-    <div className="bb-booking-title"><CalendarClock size={20}/><div><h2>Schedule pickup</h2><p>Choose a date, then a pickup time</p></div></div>
-    {query.isError?<p role="alert" className="text-sm text-red-700">Could not load pickup availability. <Button variant="link" onClick={()=>query.refetch()}>Retry</Button></p>:<>
-    <div className="bb-booking-row"><span className="bb-booking-label">Pickup date</span>
-      {schedule&&<span className="bb-booking-note">Order by {slotLabel(schedule.rules.cutoff)}, {lead>1?`${lead} days before`:"the day before"}</span>}</div>
-    {!!chips.length&&<div className="bb-booking-days" role="group" aria-label="Pickup date">
-      {chips.map(day=><button key={day} type="button" aria-pressed={day===date} onClick={()=>pickDate(day)} disabled={!schedule.rules.weekends&&isWeekend(day)}>
-        <small>{datePart(day,{weekday:"short"})}</small><strong>{datePart(day,{day:"numeric"})}</strong><small>{datePart(day,{month:"short"})}</small></button>)}
-      <button type="button" className="bb-booking-other" aria-expanded={showCalendar} onClick={()=>setShowCalendar(v=>!v)}><CalendarDays size={18} aria-hidden="true"/><small>Other date</small></button>
-    </div>}
-    {(showCalendar||!chips.length)&&<label className="bb-booking-date">Choose a later date
-      <input type="date" min={schedule?.earliestDate||indiaDate(1)} value={date} onChange={e=>{if(e.target.value){pickDate(e.target.value);setShowCalendar(false);}}}/></label>}
-
-    <span className="bb-booking-label">Pickup time · IST</span>
-    {query.isFetching&&!schedule?<p className="text-sm">Loading pickup times…</p>:schedule&&!schedule.rules.enabled?<p className="text-sm text-red-700">Pre-orders are temporarily paused.</p>:
-      !groups.some(g=>g.slots.some(s=>s.remaining>0))?<p className="text-sm text-zinc-600">No pickup times left on this date. Please choose another date.</p>:
-      groups.map(g=><div key={g.id||"all"} className="bb-booking-period">
-        <span className="bb-booking-period-name">{g.name}</span>
-        <div className="bb-booking-slots">{g.slots.map(slot=><button key={slot.time} type="button" aria-pressed={time===slot.time} disabled={!slot.remaining} onClick={()=>pickTime(slot)}>
-          {slotLabel(slot.time)}{!slot.remaining&&<small>Full</small>}</button>)}</div>
-      </div>)}
-    {schedule&&<p className="bb-booking-hint"><Clock size={14} aria-hidden="true"/>{model.valid?<>Pickup: <strong>{pickupLabel(model.scheduledAt)}</strong></>:"Pick a time to see the dishes served then."}</p>}
+  const slots=groups.find(g=>g.id===periodId)?.slots||[];
+  const choosePeriod=p=>{selectPeriod(p.id);onPeriodChange?.(p.id);setShowTimes(false)};
+  const chooseTime=slot=>{if(mealCounts){setPendingTime(slot.time);return;}setTime(slot.time);onTimeChange?.(slot);setShowTimes(false)};
+  const applyTime=()=>{const slot=slots.find(s=>s.time===pendingTime&&s.remaining>0);if(slot){setTime(slot.time);onTimeChange?.(slot);setShowTimes(false);}};
+  return <section className="bb-compact-schedule">
+    <div className="bb-compact-date-head"><strong>Pickup date</strong><small>{datePart(days[0],{month:"short",day:"numeric"})} – {datePart(days[6],{month:"short",day:"numeric"})}</small></div>
+    <div className="bb-compact-days" role="group" aria-label="Pickup date">
+      {days.map(day=>{const closed=isWeekend(day),cutoff=!closed&&!!schedule&&day<schedule.earliestDate;
+        return <button key={day} type="button" aria-pressed={date===day} aria-label={datePart(day,{weekday:"long",day:"numeric",month:"long"})+(closed?", Closed":cutoff?", Cutoff":"")} disabled={!schedule||!schedule.rules.enabled||closed||cutoff} onClick={()=>setDate(day)}>
+          <small>{datePart(day,{weekday:"short"})}</small><strong>{datePart(day,{day:"numeric"})}</strong><small>{closed?"Closed":cutoff?"Cutoff":datePart(day,{month:"short"})}</small></button>})}
+    </div>
+    <p className="bb-compact-rule"><Clock size={12}/> Weekdays only · {schedule?`Order by ${slotLabel(schedule.rules.cutoff)}, ${schedule.rules.leadDays===1?"day before":schedule.rules.leadDays+" days before"}`:"Up to 7 days ahead"}</p>
+    {query.isError?<p role="alert">Could not load pickup availability. <Button variant="link" onClick={()=>query.refetch()}>Retry</Button></p>:schedule&&!schedule.rules.enabled?<p role="status">Pre-orders are temporarily paused.</p>:<>
+      <div className="bb-compact-meals" role="tablist" aria-label="Meal categories">
+        {(schedule?.periods||[]).map(p=>{const Icon=ICONS[p.id];return <button key={p.id} type="button" role="tab" aria-selected={periodId===p.id} onClick={()=>choosePeriod(p)}>{Icon&&<Icon size={14}/>} {p.name}{mealCounts&&<small>{mealCounts[p.id]??0}</small>}</button>})}
+      </div>
+      <div className="bb-compact-time"><span><Clock size={15}/> Pickup time <small>· IST</small></span><button type="button" aria-expanded={showTimes} disabled={!slots.length} onClick={()=>{setPendingTime(time);setShowTimes(v=>!v)}}>{model.valid?slotLabel(time):"Select time"} <ChevronDown size={15}/></button></div>
+      {showTimes&&<>{mealCounts&&<button type="button" className="bb-compact-slot-backdrop" aria-label="Dismiss pickup times" onClick={()=>setShowTimes(false)}/>}<div className={mealCounts?"bb-compact-slots bb-compact-slot-sheet":"bb-compact-slots"} role="group" aria-label="Pickup slots"><div><strong>Pickup time</strong><button type="button" aria-label="Close pickup slots" onClick={()=>setShowTimes(false)}><X size={16}/></button></div><div className="bb-compact-slot-grid">{slots.map(s=><button type="button" key={s.time} aria-pressed={s.time===(mealCounts?pendingTime:time)} disabled={!s.remaining} onClick={()=>chooseTime(s)}>{slotLabel(s.time)}<small>{s.remaining?s.remaining+" left":"Full"}</small></button>)}</div>{mealCounts&&<button type="button" className="bb-compact-slot-done" disabled={!slots.some(s=>s.time===pendingTime&&s.remaining>0)} onClick={applyTime}>Done</button>}</div></>}
+      {schedule&&schedule.date===date&&!slots.some(s=>s.remaining>0)&&<p className="bb-compact-empty">No available slots for this meal. Choose another date or meal.</p>}
     </>}
   </section>
 }

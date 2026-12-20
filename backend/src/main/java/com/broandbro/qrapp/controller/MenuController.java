@@ -880,7 +880,7 @@ public class MenuController {
         List<MenuItem> items = repo.findByIdInAndLocationId(ids, locationId);
         if (items.size() != ids.size() || items.stream().anyMatch(item -> Boolean.TRUE.equals(item.getIsDeleted()) || item.getProductType() != ProductType.PREPARED_FOOD || item.getCatalogProduct() != null))
             return ResponseEntity.badRequest().body(Map.of("message", "All selected dishes must be prepared food belonging to this food court"));
-        String value = periods.isEmpty() || periods.containsAll(known) ? null : String.join(",", periods);
+        String value = periods.isEmpty() ? null : String.join(",", periods);
         items.forEach(item -> item.setPreorderMealPeriods(value));
         repo.saveAll(items);
         return ResponseEntity.ok(Map.of("updated", items.size()));
