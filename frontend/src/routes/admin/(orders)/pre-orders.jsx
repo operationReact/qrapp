@@ -27,10 +27,11 @@ import {
   MagnifyingGlassIcon,
   ArrowCounterClockwiseIcon,
   PlusIcon,
+  ForkKnifeIcon,
+  GearSixIcon,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
-import { Input } from "@/components/ui/input";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import "@/styles/admin-preorders.css";
 
 export const Route = createFileRoute("/admin/(orders)/pre-orders")({
   component: PreOrdersPage,
@@ -38,35 +39,24 @@ export const Route = createFileRoute("/admin/(orders)/pre-orders")({
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-function isSameDay(a, b) {
-  const da = new Date(a),
-    db = new Date(b);
-  return (
-    da.getFullYear() === db.getFullYear() &&
-    da.getMonth() === db.getMonth() &&
-    da.getDate() === db.getDate()
-  );
-}
-
 function isOverdue(order) {
   return (
     order.status === "PRE_ORDERED" &&
     order.scheduledAt &&
-    new Date(order.scheduledAt+"+05:30") < new Date()
+    new Date(order.scheduledAt.slice(0,19)+"+05:30") < new Date()
   );
 }
 
 function getTimeGroup(order) {
+  if (["COMPLETED","CANCELLED"].includes(order.status)) return "closed";
   if (!order.scheduledAt) return "upcoming";
-  const d = new Date(order.scheduledAt);
-  const now = new Date();
   if (isOverdue(order)) return "overdue";
-  const twoH = new Date(now.getTime() + 2 * 3_600_000);
-  const tomorrow = new Date(now);
-  tomorrow.setDate(now.getDate() + 1);
-  if (d <= twoH && isSameDay(d, now)) return "next2h";
-  if (isSameDay(d, now)) return "todayLater";
-  if (isSameDay(d, tomorrow)) return "tomorrow";
+  const date = order.scheduledAt.slice(0,10);
+  if (date === indiaDate()) {
+    const scheduled = new Date(order.scheduledAt.slice(0,19)+"+05:30");
+    return scheduled <= new Date(Date.now()+2*3_600_000) ? "next2h" : "todayLater";
+  }
+  if (date === indiaDate(1)) return "tomorrow";
   return "upcoming";
 }
 
@@ -106,6 +96,7 @@ const TIME_GROUPS = [
     bg: "bg-zinc-100 border-zinc-200",
     dot: "bg-zinc-400",
   },
+  {key:"closed", label:"Closed orders", accent:"text-zinc-600", bg:"bg-zinc-100 border-zinc-200", dot:"bg-zinc-400"},
 ];
 
 const FILTER_LIST = [
@@ -118,24 +109,6 @@ const FILTER_LIST = [
   { key: "COMPLETED", label: "Completed" },
   { key: "CANCELLED", label: "Cancelled" },
 ];
-
-const FILTER_ACTIVE_CLS = {
-  ALL: "bg-gray-900  border-gray-900  text-white hover:text-white hover:bg-gray-900/90",
-  OVERDUE:
-    "bg-red-600   border-red-600   text-white hover:text-white hover:bg-red-600/90",
-  PRE_ORDERED:
-    "bg-violet-600 border-violet-600 text-white hover:text-white hover:bg-violet-600/90",
-  ORDER_PLACED:
-    "bg-amber-500 border-amber-500 text-white hover:text-white hover:bg-amber-500/90",
-  PREPARING:
-    "bg-orange-500 border-orange-500 text-white hover:text-white hover:bg-orange-500/90",
-  READY:
-    "bg-green-600 border-green-600 text-white hover:text-white hover:bg-green-600/90",
-  COMPLETED:
-    "bg-gray-900  border-gray-900  text-white hover:text-white hover:bg-gray-900/90",
-  CANCELLED:
-    "bg-gray-900  border-gray-900  text-white hover:text-white hover:bg-gray-900/90",
-};
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 
@@ -156,7 +129,7 @@ function PreOrdersPage() {
     const p = { size: 50, page };
     if(pickupDate){p.scheduledFrom=pickupDate+"T00:00:00";p.scheduledTo=pickupDate+"T23:59:59";}
     if(activeFilter!=="ALL"&&activeFilter!=="OVERDUE")p.status=activeFilter;
-    if(activeFilter==="OVERDUE"){p.status="PRE_ORDERED";p.scheduledTo=new Date(Date.now()+330*60000).toISOString().slice(0,19);}
+    if(activeFilter==="OVERDUE"){p.status="PRE_ORDERED";const now=new Date(Date.now()+330*60000).toISOString().slice(0,19);p.scheduledTo=p.scheduledTo && p.scheduledTo<now?p.scheduledTo:now;}
     if (search.trim()) p.query = search.trim();
     if (activeLocationId != null) p.locationId = activeLocationId;
     return p;
@@ -173,7 +146,7 @@ function PreOrdersPage() {
     refetchIntervalInBackground: true,
   });
 
-  const { data: dashboard, isLoading: dashLoad } = useQuery(
+  const { data: dashboard, isLoading: dashLoad, isError: dashError } = useQuery(
     adminPreOrderDashboardOptions(12, activeLocationId),
   );
 
@@ -192,21 +165,6 @@ function PreOrdersPage() {
     tomorrowPreOrders: 0,
     overduePreOrders: 0,
   };
-
-  // ── Filter counts ──
-  const counts = useMemo(
-    () => ({
-      ALL: allOrders.length,
-      OVERDUE: allOrders.filter(isOverdue).length,
-      PRE_ORDERED: allOrders.filter((o) => o.status === "PRE_ORDERED").length,
-      ORDER_PLACED: allOrders.filter((o) => o.status === "ORDER_PLACED").length,
-      PREPARING: allOrders.filter((o) => o.status === "PREPARING").length,
-      READY: allOrders.filter((o) => o.status === "READY").length,
-      COMPLETED: allOrders.filter((o) => o.status === "COMPLETED").length,
-      CANCELLED: allOrders.filter((o) => o.status === "CANCELLED").length,
-    }),
-    [allOrders],
-  );
 
   // ── Filtered list ──
   const filteredOrders = useMemo(() => {
@@ -232,195 +190,49 @@ function PreOrdersPage() {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
-  // ── Summary stats (4-grid, same as Kitchen Queue) ──
   const STATS = [
-    {
-      key: "PRE_ORDERED",
-      label: "Pending",
-      count: dashLoad ? null : dash.pendingPreOrders,
-      bg: dash.pendingPreOrders > 0 ? "bg-violet-50" : "bg-gray-50",
-      numCls: dash.pendingPreOrders > 0 ? "text-violet-700" : "text-gray-300",
-      lblCls: dash.pendingPreOrders > 0 ? "text-violet-600" : "text-gray-300",
-    },
-    {
-      key: "TODAY",
-      label: "Today",
-      count: dashLoad ? null : dash.todayPreOrders,
-      bg: dash.todayPreOrders > 0 ? "bg-amber-50" : "bg-gray-50",
-      numCls: dash.todayPreOrders > 0 ? "text-amber-700" : "text-gray-300",
-      lblCls: dash.todayPreOrders > 0 ? "text-amber-600" : "text-gray-300",
-    },
-    {
-      key: "TOMORROW",
-      label: "Tomorrow",
-      count: dashLoad ? null : dash.tomorrowPreOrders,
-      bg: dash.tomorrowPreOrders > 0 ? "bg-sky-50" : "bg-gray-50",
-      numCls: dash.tomorrowPreOrders > 0 ? "text-sky-700" : "text-gray-300",
-      lblCls: dash.tomorrowPreOrders > 0 ? "text-sky-600" : "text-gray-300",
-    },
-    {
-      key: "OVERDUE",
-      label: "Overdue",
-      count: dashLoad ? null : dash.overduePreOrders,
-      bg: dash.overduePreOrders > 0 ? "bg-red-50" : "bg-gray-50",
-      numCls: dash.overduePreOrders > 0 ? "text-red-700" : "text-gray-300",
-      lblCls: dash.overduePreOrders > 0 ? "text-red-600" : "text-gray-300",
-    },
+    {key:"PRE_ORDERED",label:"Pending",count:dash.pendingPreOrders},
+    {key:"TODAY",label:"Today",count:dash.todayPreOrders},
+    {key:"TOMORROW",label:"Tomorrow",count:dash.tomorrowPreOrders},
+    {key:"OVERDUE",label:"Overdue",count:dash.overduePreOrders},
   ];
 
   return (
-    <div className="flex flex-col h-full min-h-0">
-      {/* ════════════════════════════════════════════════════
-          Sticky header
-          ════════════════════════════════════════════════════ */}
-      <div className="border-b px-4 pt-3 pb-3 space-y-3 bg-[#fffdfa]">
-        {/* ── Title row ── */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-lg font-semibold tracking-tight text-foreground">
-              Pre-Orders
-            </span>
-            {isFetching && !isLoading && (
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-foreground opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-              </span>
-            )}
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button size="sm" variant="outline" disabled={!activeLocationId} onClick={()=>setMenuOpen(true)}>Manage pre-order menu</Button><Button size="sm" variant="outline" disabled={!activeLocationId} onClick={()=>setSettingsOpen(true)}>Booking rules</Button>
-            <Button
-              size="sm"
-              disabled={!activeLocationId}
-              variant="branded-secondary"
-              onClick={() => setCreateOpen(true)}
-              className="gap-1.5"
-            >
-              <PlusIcon weight="bold" data-icon="inline-start" />
-              New
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={refresh}
-              disabled={isFetching}
-              className="gap-1.5"
-            >
-              <ArrowCounterClockwiseIcon
-                weight="bold"
-                data-icon="inline-start"
-                className={cn(isFetching && "animate-spin")}
-              />
-              Refresh
-            </Button>
-          </div>
+    <div className="bb-ap-page flex flex-col h-full min-h-0">
+      <div className="bb-ap-page-tools">
+        <div className="bb-ap-action-strip">
+          <button disabled={!activeLocationId} onClick={()=>setMenuOpen(true)}><ForkKnifeIcon size={17}/> Menu</button>
+          <button disabled={!activeLocationId} onClick={()=>setSettingsOpen(true)}><GearSixIcon size={17}/> Settings</button>
+          <button className="bb-ap-primary" disabled={!activeLocationId} onClick={()=>setCreateOpen(true)}><PlusIcon size={17} weight="bold"/> New</button>
+          <button className="bb-ap-refresh" aria-label="Refresh orders" onClick={refresh} disabled={isFetching}><ArrowCounterClockwiseIcon size={18} className={cn(isFetching&&"animate-spin")}/></button>
         </div>
-
-        {/* ── 4-stat summary grid (tap to filter) ── */}
-        <div className="grid grid-cols-4 gap-2">
-          {STATS.map((s) => (
-            <button
-              key={s.key}
-              onClick={()=>{setPage(0);setPickupDate(s.key==="TODAY"?indiaDate():s.key==="TOMORROW"?indiaDate(1):"");setActiveFilter(["TODAY","TOMORROW"].includes(s.key)?"ALL":s.key)}}
-              className={cn(
-                "flex flex-col items-center justify-center rounded-sm py-2 px-1 transition-all active:scale-95",
-                s.bg,
-                activeFilter === s.key && "ring-1 ring-current ring-offset-1",
-              )}
-            >
-              <span
-                className={cn(
-                  "text-2xl font-bold leading-none tabular-nums",
-                  s.numCls,
-                )}
-              >
-                {s.count ?? "—"}
-              </span>
-              <span
-                className={cn(
-                  "text-xs font-medium mt-0.5 leading-none",
-                  s.lblCls,
-                )}
-              >
-                {s.label}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <div className="flex gap-2 flex-wrap items-center"><label className="text-sm font-semibold">Pickup date <input type="date" className="rounded-lg border p-2" value={pickupDate} onChange={e=>{setPickupDate(e.target.value);setPage(0)}}/></label>{pickupDate&&<Button size="sm" variant="outline" onClick={()=>{setPickupDate("");setPage(0)}}>All dates</Button>}</div>
-        {/* ── Search ── */}
-        <InputGroup className="max-w-sm">
-          <InputGroupAddon>
-            <MagnifyingGlassIcon
-              weight="bold"
-              className=""
-            />
-          </InputGroupAddon>
-          <InputGroupInput
-            value={search}
-            onChange={(e) => {setSearch(e.target.value);setPage(0)}}
-            placeholder="Search phone, order number…"
-            className="w-full"
-          />
-        </InputGroup>
-
-        {/* ── Filter chips ── */}
-        <div
-          className="flex gap-2 overflow-x-auto pb-0.5"
-          style={{ scrollbarWidth: "none" }}
-        >
-          {FILTER_LIST.map((f) => {
-            const count = counts[f.key] ?? 0;
-            const isActive = activeFilter === f.key;
-            return (
-              <Button
-                key={f.key}
-                size="sm"
-                variant="ghost"
-                onClick={() => {setActiveFilter(f.key);setPage(0)}}
-                className={cn(
-                  "",
-                  isActive
-                    ? FILTER_ACTIVE_CLS[f.key]
-                    : f.key === "OVERDUE" && count > 0
-                      ? "bg-red-50 border-red-200 text-red-600 hover:bg-initial"
-                      : "bg-white border-gray-200 text-gray-600",
-                )}
-              >
-                {f.label}
-                {count > 0 && (
-                  <span
-                    className={cn(
-                      "rounded-full text-[10px] font-black px-1.5 py-0.5 leading-none",
-                      isActive
-                        ? "bg-white/25 text-inherit"
-                        : f.key === "OVERDUE"
-                          ? "bg-red-100 text-red-600"
-                          : "bg-gray-100 text-gray-500",
-                    )}
-                  >
-                    {count}
-                  </span>
-                )}
-              </Button>
-            );
+        <div className="bb-ap-stat-strip">
+          {STATS.map(s=>{
+            const date=s.key==="TODAY"?indiaDate():s.key==="TOMORROW"?indiaDate(1):"";
+            const active=date?pickupDate===date&&activeFilter==="ALL":activeFilter===s.key;
+            return <button key={s.key} aria-pressed={active} onClick={()=>{setPage(0);setPickupDate(active?"":date);setActiveFilter(active||date?"ALL":s.key)}}><strong>{dashLoad||dashError?"—":s.count}</strong><span>{s.label}</span></button>
           })}
         </div>
+        <div className="bb-ap-order-search">
+          <div className="bb-ap-search"><MagnifyingGlassIcon size={17}/><input aria-label="Search orders" placeholder="Order or phone" value={search} onChange={e=>{setSearch(e.target.value);setPage(0)}}/></div>
+          <div className="bb-ap-date"><input aria-label="Pickup date" type="date" value={pickupDate} onChange={e=>{setPickupDate(e.target.value);setPage(0)}}/>{pickupDate&&<button aria-label="Clear pickup date" onClick={()=>{setPickupDate("");setPage(0)}}>×</button>}</div>
+        </div>
+        <div className="bb-ap-scroll-chips" aria-label="Order status">
+          {FILTER_LIST.map(f=><button key={f.key} aria-pressed={activeFilter===f.key} onClick={()=>{setActiveFilter(f.key);setPage(0)}}>{f.label}</button>)}
+        </div>
       </div>
-
       {/* ════════════════════════════════════════════════════
           Scrollable content
           ════════════════════════════════════════════════════ */}
-      <div className="flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-24">
+      <div className="flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-4">
         {isError ? <div role="alert" className="p-4 border rounded-xl">Unable to load pre-orders. <Button onClick={refresh}>Retry</Button></div> : isLoading ? (
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-44 rounded-2xl" />
+              <Skeleton key={i} className="h-28 rounded-xl" />
             ))}
           </div>
         ) : filteredOrders.length === 0 ? (
-          <Empty className="border border-dashed border-border bg-card py-12">
+          <Empty className="border border-dashed border-border bg-card py-8">
             <EmptyHeader>
               <EmptyMedia variant="icon">
                 <CalendarCheckIcon weight="duotone" />
@@ -439,14 +251,14 @@ function PreOrdersPage() {
           </Empty>
         ) : activeFilter !== "ALL" ? (
           // Flat list for filtered views
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {filteredOrders.map((order) => (
               <PreOrderCard key={order.id} order={order} onUpdated={refresh} />
             ))}
           </div>
         ) : (
           // Grouped by time window for ALL view
-          <div className="space-y-6">
+          <div className="space-y-4">
             {TIME_GROUPS.map((grp) => {
               const orders = grouped[grp.key] ?? [];
               if (!orders.length) return null;
@@ -474,7 +286,7 @@ function PreOrdersPage() {
                       {orders.length}
                     </span>
                   </div>
-                  <div className="space-y-2.5">
+                  <div className="space-y-2">
                     {orders.map((order) => (
                       <PreOrderCard
                         key={order.id}
@@ -490,7 +302,7 @@ function PreOrdersPage() {
         )}
       </div>
 
-      <div className="flex items-center justify-center gap-3 border-t py-2"><Button size="sm" variant="outline" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</Button><span className="text-sm">Page {page+1} of {Math.max(1,preOrdersPage?.totalPages??1)}</span><Button size="sm" variant="outline" disabled={page+1>=(preOrdersPage?.totalPages??1)} onClick={()=>setPage(p=>p+1)}>Next</Button></div>
+      {(preOrdersPage?.totalPages??0)>1&&<div className="flex items-center justify-center gap-3 border-t py-2"><Button size="sm" variant="outline" disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</Button><span className="text-sm">Page {page+1} of {Math.max(1,preOrdersPage?.totalPages??1)}</span><Button size="sm" variant="outline" disabled={page+1>=(preOrdersPage?.totalPages??1)} onClick={()=>setPage(p=>p+1)}>Next</Button></div>}
       {createOpen&&<CreatePreOrderDialog key={activeLocationId} locationId={activeLocationId} open={createOpen} onOpenChange={setCreateOpen} />}
       {menuOpen&&<ManagePreOrderMenu key={activeLocationId} locationId={activeLocationId} open={menuOpen} onOpenChange={setMenuOpen}/>}
       {settingsOpen&&<PreOrderSettings key={activeLocationId} locationId={activeLocationId} open={settingsOpen} onOpenChange={setSettingsOpen}/> }
