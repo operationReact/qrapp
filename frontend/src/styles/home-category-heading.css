@@ -1,0 +1,77 @@
+/* Editorial headings for the customer home menu only; no card or admin styling. */
+.bb-storefront .bb-home-category-header {
+  --category-accent:#755e49;
+  --category-surface:#f5f0e9;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-width:0;
+  padding-block:3px;
+}
+.bb-storefront .bb-home-category-header[data-tone="gold"] { --category-accent:#946024;--category-surface:#fff2de; }
+.bb-storefront .bb-home-category-header[data-tone="rose"] { --category-accent:#a91c43;--category-surface:#fcecef; }
+.bb-storefront .bb-home-category-header[data-tone="sage"] { --category-accent:#49724e;--category-surface:#edf3e7; }
+.bb-home-category-emblem {
+  flex:none;
+  width:39px;
+  height:39px;
+  display:grid;
+  place-items:center;
+  border-radius:12px;
+  background:var(--category-surface);
+  color:var(--category-accent);
+}
+.bb-home-category-emblem svg { width:23px;height:23px; }
+.bb-home-category-copy { flex:1;min-width:0; }
+.bb-storefront .bb-home-category-copy .bb-menu-category-heading {
+  margin:0;
+  color:#252124;
+  font-size:clamp(16px,4.2vw,19px);
+  font-weight:720;
+  line-height:1.2;
+  letter-spacing:-.025em;
+  overflow-wrap:anywhere;
+}
+.bb-home-category-copy p {
+  margin:2px 0 0;
+  color:#77716d;
+  font-size:11px;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+}
+.bb-home-category-explore {
+  flex:none;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  min-height:40px;
+  padding:0 8px;
+  border-radius:999px;
+  color:#a91c43;
+  font-size:12px;
+  font-weight:680;
+  white-space:nowrap;
+  transition:background .18s,color .18s;
+}
+.bb-home-category-explore svg { width:16px;height:16px; }
+.bb-home-category-explore:hover { background:#fcecef;color:#951938; }
+.bb-home-category-explore:focus-visible { outline:2px solid #a91c43;outline-offset:2px; }
+@media(max-width:350px) {
+  .bb-storefront .bb-home-category-header { gap:7px; }
+  .bb-home-category-emblem { width:35px;height:35px;border-radius:10px; }
+  .bb-home-category-emblem svg { width:20px;height:20px; }
+  .bb-home-category-explore { width:40px;background:#fcecef;padding:0; }
+  .bb-home-category-explore span { display:none; }
+}
+@media(min-width:768px) {
+  .bb-home-category-emblem { width:42px;height:42px; }
+  .bb-home-category-copy p { font-size:12px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .bb-home-category-header[data-revealed="true"] { animation:bb-category-heading-in .38s ease-out both; }
+  @keyframes bb-category-heading-in {
+    from { opacity:.7; transform:translateY(4px); }
+    to { opacity:1; transform:translateY(0); }
+  }
+}

@@ -13,6 +13,7 @@ import { useLocation } from "@tanstack/react-router";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import ImmersiveHomeHero from "@/components/home/ImmersiveHomeHero";
 import HomeCampaignRails from "@/components/home/HomeCampaignRails";
+import HomeCategoryHeading from "@/components/home/HomeCategoryHeading";
 import HallOfHappinessSection from "@/components/HallOfHappinessSection";
 import HomeMrpProductsSection from "@/components/home/HomeMrpProductsSection";
 import LocationLandingPage from "@/components/home/LocationLandingPage";
@@ -375,25 +376,8 @@ function MenuPage() {
               id={encodeURIComponent(catName)}
               className={`customer-menu-section${items.length === 1 ? " bb-single-category" : ""}`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-baseline gap-2 min-w-0">
-                  <h2 className="bb-menu-category-heading">
-                    {catName}
-                  </h2>
-                  <span className="bb-menu-count">
-                    {items.length} {items.length === 1 ? "item" : "items"}
-                  </span>
-                </div>
-                {activeLocationId && items.length > 1 && items[0]?.category?.id && (
-                  <Link
-                    to={`/categories/${items[0].category.id}`}
-                    className="bb-store-view-all"
-                  >
-                    See all
-                    <CaretRightIcon weight="bold" className="size-3.5" />
-                  </Link>
-                )}
-              </div>
+              <HomeCategoryHeading name={catName}
+                categoryId={activeLocationId && items.length > 1 ? items[0]?.category?.id : undefined} />
 
               <div className={`customer-menu-rail${items.length === 1 ? " bb-single-rail" : ""}`} role="region" aria-label={`${catName} products`} tabIndex={0}>
                 {items.map((item) => (

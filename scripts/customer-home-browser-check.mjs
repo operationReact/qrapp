@@ -63,7 +63,17 @@ try {
    assert.equal(await single.locator(".bb-live-fallback").getAttribute("data-artwork"),"unavailable");
    assert.equal(await single.getByText("Illustration",{exact:true}).count(),0);
    assert.equal(await single.locator(".bb-premium-art-neutral .sr-only").textContent(),"Photo unavailable");
-   assert.equal(await home.locator("section[id='Biscuits']").getByRole("link",{name:"See all"}).count(),0);
+   assert.equal(await home.locator("section[id='Biscuits']").locator(".bb-home-category-explore").count(),0,"Single-product category has no redundant Explore link");
+   const breakfast=home.locator("section[id='Breakfast%20Specials']");
+   const lunch=home.locator("section[id='Lunch%20Meals']");
+   await breakfast.getByRole("heading",{name:"Breakfast Favourites",exact:true}).waitFor();
+   await lunch.getByRole("heading",{name:"The Lunch Table",exact:true}).waitFor();
+   assert.equal(await breakfast.getByRole("link",{name:"Explore Breakfast Favourites"}).getAttribute("href"),"/categories/3","Editorial title must retain the original category ID");
+   assert.equal(await home.locator(".bb-menu-count").count(),0,"Category headers do not repeat item counts");
+   for (const header of await home.locator(".bb-home-category-header").all()) {
+     assert(await header.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Category heading must fit at "+width+"px");
+   }
+   if(width===390){await breakfast.scrollIntoViewIfNeeded();await page.screenshot({path:out+"/390-premium-categories.png",animations:"disabled"});}
    for (const {name:category} of categories) {
     const rail=home.locator("section[id='"+encodeURIComponent(category)+"'] .customer-menu-rail");
     await rail.waitFor();
