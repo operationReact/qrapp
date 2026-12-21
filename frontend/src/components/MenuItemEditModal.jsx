@@ -544,6 +544,8 @@ export default function MenuItemEditModal({
                   </Button>
                 </div>
 
+                <p className="text-xs text-muted-foreground">If this dish is queued in a paused batch, generating a preview moves only this dish to manual generation. The rest of the batch stays paused.</p>
+
                 {/* Additional prompt hint — shown always so admin can pre-fill before first generation too */}
                 <div className="space-y-1">
                   <label className="text-sm font-medium text-[#a61e38]">

@@ -93,6 +93,23 @@ public class MenuImageBatchService {
     public boolean hasActiveItem(long locationId,long itemId) {
         return jdbc.queryForObject("SELECT count(*) FROM menu_image_batch_item i JOIN menu_image_batch b ON b.id=i.batch_id WHERE b.location_id=? AND i.menu_item_id=? AND (i.state='RUNNING' OR (b.state IN ('RUNNING','PAUSED') AND i.state IN ('PENDING','WAITING')))",Integer.class,locationId,itemId)>0;
     }
+    /**
+     * A manual preview explicitly takes only this dish out of a paused batch.
+     * A live/diagnostic claim must never be overridden; the remainder stays untouched.
+     */
+    public void releasePausedItemForManualPreview(long locationId,long itemId) {
+        tx.executeWithoutResult(status -> {
+            var rows=jdbc.queryForList("SELECT i.id,i.state AS item_state,b.state AS batch_state,b.diagnostic_requested FROM menu_image_batch_item i JOIN menu_image_batch b ON b.id=i.batch_id WHERE b.location_id=? AND i.menu_item_id=? AND (i.state='RUNNING' OR (b.state IN ('RUNNING','PAUSED') AND i.state IN ('PENDING','WAITING'))) FOR UPDATE OF b,i",locationId,itemId);
+            for(var row:rows) {
+                if(!"PAUSED".equals(row.get("batch_state")) || "RUNNING".equals(row.get("item_state")) || Boolean.TRUE.equals(row.get("diagnostic_requested"))) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,"This item has active batch work. Pause the batch and wait for in-flight images before generating manually.");
+                }
+            }
+            for(var row:rows) {
+                jdbc.update("UPDATE menu_image_batch_item SET state='SKIPPED',message='Removed from paused batch for manual preview; apply or retry in item editor',updated_at=now() WHERE id=?",row.get("id"));
+            }
+        });
+    }
     public Map<String,Object> control(long locationId,long id,String action) {
         tx.executeWithoutResult(status->{
             List<String> states=jdbc.queryForList("SELECT state FROM menu_image_batch WHERE id=? AND location_id=? FOR UPDATE",String.class,id,locationId);
