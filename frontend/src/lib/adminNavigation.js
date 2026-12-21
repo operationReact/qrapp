@@ -79,3 +79,22 @@ export const ADMIN_NAVIGATION = [
 ];
 // Keep existing bookmarked management screens within their new workspace.
 export const recommendationWorkspacePath = pathname => /^\/admin\/(classification|cart-rules|auto-suggestions)(?:\/|$)/.test(pathname) ? "/admin/recommendations" : pathname;
+
+export const EMPTY_NAVIGATION_VISIBILITY = Object.freeze({ hiddenSections: [], hiddenPages: [] });
+
+/** Removes sections and pages a Super Admin has hidden. Navigation only: access rules are unchanged. */
+export function applyNavigationVisibility(groups, visibility) {
+  const sections = new Set(visibility?.hiddenSections || []);
+  const pages = new Set(visibility?.hiddenPages || []);
+  return groups
+    .filter(group => !sections.has(group.section))
+    .map(group => ({ ...group, items: group.items.filter(item => !pages.has(item.to)) }))
+    .filter(group => group.items.length);
+}
+
+/** Adds the name to the list, or removes it if it is already there. */
+export function toggleHidden(visibility, key, value) {
+  const current = visibility?.[key] || [];
+  const next = current.includes(value) ? current.filter(v => v !== value) : [...current, value];
+  return { ...EMPTY_NAVIGATION_VISIBILITY, ...visibility, [key]: next };
+}

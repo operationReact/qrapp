@@ -33,3 +33,21 @@ test("section membership matches task workflow", () => {
   assert.equal(section("/admin/financial-review"), section("/admin/location-expenses"));
   assert.equal(section("/admin/ingredients"), section("/admin/stock-management"));
 });
+
+import { applyNavigationVisibility, toggleHidden, EMPTY_NAVIGATION_VISIBILITY } from "./adminNavigation.js";
+test("hidden sections and pages leave the menu without losing page settings", () => {
+  const groups = visible(ROLE.SUPER_ADMIN);
+  const vis = { hiddenSections: ["Finance"], hiddenPages: ["/admin/gst-sales", "/admin/promotions"] };
+  const shown = applyNavigationVisibility(groups, vis);
+  const paths = shown.flatMap(g => g.items.map(i => i.to));
+  assert.ok(!shown.some(g => g.section === "Finance"));
+  assert.ok(!paths.includes("/admin/promotions"));
+  assert.ok(paths.includes("/admin/milestones"));
+  const reshown = applyNavigationVisibility(groups, toggleHidden(vis, "hiddenSections", "Finance"));
+  const financePaths = reshown.find(g => g.section === "Finance").items.map(i => i.to);
+  assert.ok(financePaths.includes("/admin/financial-review"));
+  assert.ok(!financePaths.includes("/admin/gst-sales"), "page hidden on its own stays hidden");
+  assert.deepEqual(applyNavigationVisibility(groups, EMPTY_NAVIGATION_VISIBILITY), groups.filter(g => g.items.length));
+  const allHidden = applyNavigationVisibility(visible(ROLE.ADMIN), { hiddenSections: ["Marketing & growth"], hiddenPages: [] });
+  assert.ok(!allHidden.some(g => g.section === "Marketing & growth"));
+});
