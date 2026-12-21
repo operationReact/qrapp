@@ -1,4 +1,5 @@
 import { useState } from "react";
+import "@/styles/mrp-category-artwork.css";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SparkleIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
@@ -230,17 +231,17 @@ export default function ProductCategoryImages({ locationId, categoryNames = [] }
   };
 
   return (
-      <section aria-labelledby="product-category-images-title" className="rounded-2xl border border-stone-200 bg-white">
+      <section aria-labelledby="product-category-images-title" className="mrp-category-artwork rounded-2xl border border-stone-200 bg-white">
           <header className="flex items-start justify-between gap-3 border-b border-[#ece8e2] p-4">
             <div className="min-w-0">
               <h2 id="product-category-images-title" className="text-base font-bold text-[#242220]">MRP category artwork</h2>
-              <p className="mt-1 text-xs leading-5 text-[#77736f]">Create premium packaged-product artwork for Snacks & More.</p>
+              <p className="mt-1 text-xs leading-5 text-[#77736f]">Generate a unique AI image for each category, preview it, then publish it to Snacks & More.</p>
             </div>
 
           </header>
           <form onSubmit={(event) => { event.preventDefault(); addCategory(); }} className="flex gap-2 border-b border-[#ece8e2] p-3 sm:p-4">
             <input value={newCategoryName} onChange={(event) => setNewCategoryName(event.target.value)} placeholder="New category name" className="h-10 min-w-0 flex-1 rounded-lg border border-[#e5e2dd] px-3 text-sm outline-none focus:border-[#ff2438] focus:ring-2 focus:ring-[#ff2438]/10" />
-            <button type="submit" disabled={!newCategoryName.trim() || Boolean(busyName)} className="h-10 shrink-0 rounded-lg bg-[#d92334] px-4 text-xs font-bold text-white disabled:opacity-50">Add category</button>
+            <button type="submit" disabled={!newCategoryName.trim() || Boolean(busyName)} className="mrp-artwork-primary">Add category</button>
           </form>
           <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
             {categoriesQuery.isLoading ? <p role="status" className="p-6 text-center text-sm">Loading categories…</p> : categoriesQuery.isError ? <p role="alert" className="p-4 text-sm text-red-700">Unable to load categories. <button type="button" onClick={() => categoriesQuery.refetch()} className="underline">Retry</button></p> : displayNames.length === 0 ? <p className="p-6 text-center text-sm text-[#77736f]">No product categories found.</p> :
@@ -249,7 +250,7 @@ export default function ProductCategoryImages({ locationId, categoryNames = [] }
                     const category = categoryByName.get(name.trim().toLowerCase());
                     const busy = Boolean(busyName);
                     return (
-                        <div key={name} className="grid min-w-0 gap-2 rounded-xl border border-[#e9e6e1] p-2.5">
+                        <div key={name} className="grid min-w-0 gap-2 rounded-xl border border-[#e9e6e1] p-2.5" data-testid={`mrp-category-${category?.id ?? name}`}>
                         <div className="flex min-w-0 items-start gap-3">
                           {category?.imageUrl ? <img src={category.imageUrl} alt="" className="size-20 shrink-0 rounded-xl border border-[#eeeae5] object-cover" /> : <div className="grid size-12 shrink-0 place-items-center rounded-lg bg-[#f8f7f4] text-[10px] text-[#99938c]">No image</div>}
                           <div className="flex min-w-0 flex-1 flex-col gap-2">
@@ -257,7 +258,7 @@ export default function ProductCategoryImages({ locationId, categoryNames = [] }
                               <span className="truncate text-sm font-semibold text-[#393632]">{name}</span>
                             )}
                             <span className="text-xs text-stone-500">{category?.imageUrl ? "Artwork ready" : "No artwork"}{usageByName.get(name.trim().toLowerCase())?.data != null ? ` · ${usageByName.get(name.trim().toLowerCase()).data} products` : ""}</span>
-                            <button type="button" disabled={busy} onClick={() => { setStudio(studio === name ? null : name); setHint(""); setPreview(null); setGenerationError(""); }} className="flex w-fit items-center gap-1.5 rounded-lg bg-[#d92334] px-3 py-2 text-xs font-bold text-white disabled:opacity-50"><SparkleIcon size={15}/> AI artwork</button>
+                            <button type="button" disabled={busy} onClick={() => { setStudio(studio === name ? null : name); setHint(""); setPreview(null); setGenerationError(""); }} aria-expanded={studio === name} className="mrp-artwork-primary mrp-artwork-generate"><SparkleIcon size={18} aria-hidden="true"/> {studio === name ? "Close AI image studio" : category?.imageUrl ? "Generate new AI image" : "Generate AI image"}</button>
                             <div className="flex min-w-0 flex-wrap items-center gap-2">
                               {renameDraft?.from !== name && (
                                 <button type="button" disabled={busy} onClick={() => setRenameDraft({ from: name, value: name })} className="shrink-0 rounded-lg border border-[#e5e2dd] px-2.5 py-2 text-xs font-semibold text-[#514d48] disabled:opacity-50">Rename</button>
@@ -275,25 +276,26 @@ export default function ProductCategoryImages({ locationId, categoryNames = [] }
                           </div>
                         </div>
                         {studio === name && <div className="grid gap-3 rounded-xl border border-[#f0d9db] bg-[#fff8f5] p-3">
-                          <div className="text-xs font-semibold text-[#9b1721]">Retail studio · square product still life</div>
+                          <div className="text-xs font-semibold text-[#9b1721]">AI image studio</div>
                           <label className="grid gap-1 text-xs font-semibold text-stone-700">Creative direction (optional)
                             <textarea value={hint} maxLength={300} disabled={busy} onChange={event => setHint(event.target.value)} placeholder="e.g. coral backdrop, crisp studio highlights" className="min-h-16 rounded-lg border border-stone-200 bg-white p-2 text-sm font-normal" />
                           </label>
+                          <p className="mrp-artwork-tip">No prompt needed — the AI uses the category name and our retail artwork style.</p>
                           {preview?.name === name && <div className="grid grid-cols-2 gap-2">
                             <div><p className="mb-1 text-xs text-stone-600">Current</p>{category?.imageUrl ? <img className="aspect-square w-full rounded-lg object-cover" src={category.imageUrl} alt="Current artwork"/> : <div className="grid aspect-square place-items-center rounded-lg bg-white text-xs text-stone-500">No artwork</div>}</div>
                             <div><p className="mb-1 text-xs font-semibold text-[#9b1721]">AI preview</p><img className="aspect-square w-full rounded-lg object-cover" src={preview.url} alt="Generated retail category artwork"/></div>
                           </div>}
                           {generationError && <p role="alert" className="text-xs text-red-700">{generationError}</p>}
                           <div className="flex flex-wrap gap-2">
-                            <button type="button" disabled={busy} onClick={() => generate(name)} className="rounded-lg border border-[#e6adad] bg-white px-3 py-2 text-xs font-bold text-[#b51f30] disabled:opacity-50">{busy ? "Please wait…" : preview ? "Regenerate" : "Generate preview"}</button>
-                            {preview?.name === name && <button type="button" disabled={busy} onClick={publish} className="rounded-lg bg-[#d92334] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Use artwork</button>}
+                            <button type="button" disabled={busy} onClick={() => generate(name)} className="mrp-artwork-primary">{busy ? "Please wait…" : preview ? "Regenerate" : "Generate preview"}</button>
+                            {preview?.name === name && <button type="button" disabled={busy} onClick={publish} className="mrp-artwork-primary">Use artwork</button>}
                             <button type="button" disabled={busy} onClick={() => {setStudio(null);setPreview(null);}} className="px-2 text-xs text-stone-600">Close</button>
                           </div>
                         </div>}
                         {renameDraft?.from === name && (
                           <form onSubmit={(event) => { event.preventDefault(); saveRename(name); }} className="flex min-w-0 items-center gap-2 flex-wrap">
                             <input autoFocus value={renameDraft.value} onChange={(event) => setRenameDraft({ from: name, value: event.target.value })} onKeyDown={(event) => { if (event.key === "Escape") setRenameDraft(null); }} aria-label={`New name for ${name}`} className="h-9 min-w-0 flex-1 rounded-lg border border-[#e5e2dd] px-2.5 text-sm outline-none focus:border-[#ff2438] focus:ring-2 focus:ring-[#ff2438]/10" />
-                            <button type="submit" disabled={busy || !renameDraft.value.trim()} className="bg-[#d92334] text-white h-9 shrink-0 rounded-lg px-3 text-xs font-bold disabled:opacity-50">Save</button>
+                            <button type="submit" disabled={busy || !renameDraft.value.trim()} className="mrp-artwork-primary">Save</button>
                             <button type="button" onClick={() => setRenameDraft(null)} className="shrink-0 px-1 text-xs font-semibold text-[#514d48]">Cancel</button>
                           </form>
                         )}
@@ -329,7 +331,7 @@ export default function ProductCategoryImages({ locationId, categoryNames = [] }
                                 <div key={source.categoryId} className="flex min-w-0 items-center gap-3">
                                   <img src={source.imageUrl} alt="" className="size-10 shrink-0 rounded-md border border-[#eeeae5] object-cover" />
                                   <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#393632]">{source.locationName}</span>
-                                  <button type="button" disabled={Boolean(busyName)} onClick={() => reuseFrom(source.categoryId)} className="bg-[#d92334] text-white h-8 shrink-0 rounded-lg px-3 text-xs font-bold disabled:opacity-50">Use image</button>
+                                  <button type="button" disabled={Boolean(busyName)} onClick={() => reuseFrom(source.categoryId)} className="mrp-artwork-primary">Use image</button>
                                 </div>
                               ))}
                             <button type="button" onClick={() => setReuse(null)} className="justify-self-end text-xs font-semibold text-[#77736f]">Close</button>
