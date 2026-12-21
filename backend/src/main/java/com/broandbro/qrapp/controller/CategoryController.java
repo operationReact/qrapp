@@ -254,6 +254,27 @@ public class CategoryController {
         return ResponseEntity.ok(motionArtworkService.remove(locationId, id, currentUser(authentication)));
     }
 
+    /**
+     * Image-provider failures from this controller's AI endpoints become a readable message with the
+     * right status, instead of falling through to the generic 500 handler (which prints class names).
+     */
+    @ExceptionHandler(com.broandbro.qrapp.exception.ImageProviderThrottleException.class)
+    public ResponseEntity<Map<String, String>> imageProviderBusy(com.broandbro.qrapp.exception.ImageProviderThrottleException ex) {
+        long seconds = Math.max(1, ex.getRetrySeconds());
+        String message = ex.isOperatorAction()
+                ? "The image service needs attention from an administrator (billing or access). Please try again later."
+                : "The image service is busy with another picture. Please try again in about " + seconds + " seconds.";
+        return ResponseEntity.status(ex.isOperatorAction() ? HttpStatus.SERVICE_UNAVAILABLE : HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", Long.toString(seconds))
+                .body(Map.of("message", message));
+    }
+
+    @ExceptionHandler(com.broandbro.qrapp.exception.OpenAiImageGenerationException.class)
+    public ResponseEntity<Map<String, String>> imageProviderFailed(com.broandbro.qrapp.exception.OpenAiImageGenerationException ex) {
+        String message = ex.getMessage() == null || ex.getMessage().isBlank() ? "Image generation failed. Please try again." : ex.getMessage();
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("message", message));
+    }
+
     private com.broandbro.qrapp.entity.User currentUser(Authentication authentication) {
         return userService.findByPhone(authentication.getName()).orElseThrow();
     }
