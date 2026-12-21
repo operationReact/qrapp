@@ -15,15 +15,12 @@ import { Route as TermsAndConditionsRouteImport } from './routes/terms-and-condi
 import { Route as SuccessRouteImport } from './routes/success'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as RefundCancellationPolicyRouteImport } from './routes/refund-cancellation-policy'
+import { Route as PreOrdersRouteImport } from './routes/pre-orders'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
-import { Route as PreOrdersRouteImport } from './routes/pre-orders'
 import { Route as PartyOrdersRouteImport } from './routes/party-orders'
 import { Route as PartnerRouteImport } from './routes/partner'
 import { Route as OrdersRouteImport } from './routes/orders'
-import { Route as OperatorOnboardingRouteImport } from './routes/operator-onboarding'
-import { Route as OperatorAgreementRouteImport } from './routes/operator-agreement'
-import { Route as OperatorRouteImport } from './routes/operator'
 import { Route as NewPartyOrderRouteImport } from './routes/new-party-order'
 import { Route as MilestonesRouteImport } from './routes/milestones'
 import { Route as HelpSupportRouteImport } from './routes/help-support'
@@ -58,22 +55,10 @@ import { Route as PartnerFeedbackRouteImport } from './routes/partner/feedback'
 import { Route as CategoriesCategoryIdRouteImport } from './routes/categories.$categoryId'
 import { Route as AdminVendorsRouteImport } from './routes/admin/vendors'
 import { Route as AdminVendorBillsRouteImport } from './routes/admin/vendor-bills'
-import { Route as AdminStockManagementRouteImport } from './routes/admin/stock-management'
-import { Route as AdminStaffAttendanceRouteImport } from './routes/admin/staff-attendance'
 import { Route as AdminPartnersRouteImport } from './routes/admin/partners'
 import { Route as AdminOpsCenterRouteImport } from './routes/admin/ops-center'
-import { Route as AdminOperatorsRouteImport } from './routes/admin/operators'
-import { Route as AdminMyAgreementsRouteImport } from './routes/admin/my-agreements'
-import { Route as AdminMenuVisibilityRouteImport } from './routes/admin/menu-visibility'
-import { Route as AdminLocationStaffRouteImport } from './routes/admin/location-staff'
-import { Route as AdminLocationExpensesRouteImport } from './routes/admin/location-expenses'
-import { Route as AdminIngredientsRouteImport } from './routes/admin/ingredients'
-import { Route as AdminGstSalesRouteImport } from './routes/admin/gst-sales'
-import { Route as AdminFinancialReviewRouteImport } from './routes/admin/financial-review'
 import { Route as AdminCustomerCompaniesRouteImport } from './routes/admin/customer-companies'
-import { Route as AdminCostExpensesRouteImport } from './routes/admin/cost-expenses'
 import { Route as AdminBackgroundTasksRouteImport } from './routes/admin/background-tasks'
-import { Route as AdminAgreementsRouteImport } from './routes/admin/agreements'
 import { Route as authRegisterRouteImport } from './routes/(auth)/register'
 import { Route as authLoginRouteImport } from './routes/(auth)/login'
 import { Route as authForgetPasswordRouteImport } from './routes/(auth)/forget-password'
@@ -111,16 +96,10 @@ import { Route as AdminoperationsRefundsRouteImport } from './routes/admin/(oper
 import { Route as AdminoperationsManualInvoicesRouteImport } from './routes/admin/(operations)/manual-invoices'
 import { Route as AdminmilestonesMilestonesRouteImport } from './routes/admin/(milestones)/milestones'
 import { Route as AdminmenuMrpProductRouteImport } from './routes/admin/(menu)/mrp-product'
-import { Route as AdminmenuMrpCategoriesRouteImport } from './routes/admin/(menu)/mrp-categories'
-import { Route as AdminmenuMenuTrashRouteImport } from './routes/admin/(menu)/menu-trash'
-import { Route as AdminmenuMenuImageStudioRouteImport } from './routes/admin/(menu)/menu-image-studio'
-import { Route as AdminmenuMenuCategoriesRouteImport } from './routes/admin/(menu)/menu-categories'
-import { Route as AdminmenuMenuBulkUploadRouteImport } from './routes/admin/(menu)/menu-bulk-upload'
 import { Route as AdminmenuMenuRouteImport } from './routes/admin/(menu)/menu'
 import { Route as AdminmenuMealRolesRouteImport } from './routes/admin/(menu)/meal-roles'
 import { Route as AdminmenuManageMenuRouteImport } from './routes/admin/(menu)/manage-menu'
 import { Route as AdminmenuGlobalProductsRouteImport } from './routes/admin/(menu)/global-products'
-import { Route as AdminmenuCuratedCombosRouteImport } from './routes/admin/(menu)/curated-combos'
 import { Route as AdminmenuClassificationRouteImport } from './routes/admin/(menu)/classification'
 import { Route as AdmingrowthRecommendationsRouteImport } from './routes/admin/(growth)/recommendations'
 import { Route as AdmingrowthItemRecommendationsRouteImport } from './routes/admin/(growth)/item-recommendations'
@@ -165,6 +144,11 @@ const RefundCancellationPolicyRoute =
     path: '/refund-cancellation-policy',
     getParentRoute: () => rootRouteImport,
   } as any)
+const PreOrdersRoute = PreOrdersRouteImport.update({
+  id: '/pre-orders',
+  path: '/pre-orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -173,11 +157,6 @@ const ProfileRoute = ProfileRouteImport.update({
 const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
   id: '/privacy-policy',
   path: '/privacy-policy',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const PreOrdersRoute = PreOrdersRouteImport.update({
-  id: '/pre-orders',
-  path: '/pre-orders',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PartyOrdersRoute = PartyOrdersRouteImport.update({
@@ -193,21 +172,6 @@ const PartnerRoute = PartnerRouteImport.update({
 const OrdersRoute = OrdersRouteImport.update({
   id: '/orders',
   path: '/orders',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OperatorOnboardingRoute = OperatorOnboardingRouteImport.update({
-  id: '/operator-onboarding',
-  path: '/operator-onboarding',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OperatorAgreementRoute = OperatorAgreementRouteImport.update({
-  id: '/operator-agreement',
-  path: '/operator-agreement',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const OperatorRoute = OperatorRouteImport.update({
-  id: '/operator',
-  path: '/operator',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NewPartyOrderRoute = NewPartyOrderRouteImport.update({
@@ -380,16 +344,6 @@ const AdminVendorBillsRoute = AdminVendorBillsRouteImport.update({
   path: '/vendor-bills',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminStockManagementRoute = AdminStockManagementRouteImport.update({
-  id: '/stock-management',
-  path: '/stock-management',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminStaffAttendanceRoute = AdminStaffAttendanceRouteImport.update({
-  id: '/staff-attendance',
-  path: '/staff-attendance',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminPartnersRoute = AdminPartnersRouteImport.update({
   id: '/partners',
   path: '/partners',
@@ -400,64 +354,14 @@ const AdminOpsCenterRoute = AdminOpsCenterRouteImport.update({
   path: '/ops-center',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminOperatorsRoute = AdminOperatorsRouteImport.update({
-  id: '/operators',
-  path: '/operators',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminMyAgreementsRoute = AdminMyAgreementsRouteImport.update({
-  id: '/my-agreements',
-  path: '/my-agreements',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminMenuVisibilityRoute = AdminMenuVisibilityRouteImport.update({
-  id: '/menu-visibility',
-  path: '/menu-visibility',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminLocationStaffRoute = AdminLocationStaffRouteImport.update({
-  id: '/location-staff',
-  path: '/location-staff',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminLocationExpensesRoute = AdminLocationExpensesRouteImport.update({
-  id: '/location-expenses',
-  path: '/location-expenses',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminIngredientsRoute = AdminIngredientsRouteImport.update({
-  id: '/ingredients',
-  path: '/ingredients',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminGstSalesRoute = AdminGstSalesRouteImport.update({
-  id: '/gst-sales',
-  path: '/gst-sales',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminFinancialReviewRoute = AdminFinancialReviewRouteImport.update({
-  id: '/financial-review',
-  path: '/financial-review',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminCustomerCompaniesRoute = AdminCustomerCompaniesRouteImport.update({
   id: '/customer-companies',
   path: '/customer-companies',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminCostExpensesRoute = AdminCostExpensesRouteImport.update({
-  id: '/cost-expenses',
-  path: '/cost-expenses',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminBackgroundTasksRoute = AdminBackgroundTasksRouteImport.update({
   id: '/background-tasks',
   path: '/background-tasks',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminAgreementsRoute = AdminAgreementsRouteImport.update({
-  id: '/agreements',
-  path: '/agreements',
   getParentRoute: () => AdminRoute,
 } as any)
 const authRegisterRoute = authRegisterRouteImport.update({
@@ -661,32 +565,6 @@ const AdminmenuMrpProductRoute = AdminmenuMrpProductRouteImport.update({
   path: '/mrp-product',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminmenuMrpCategoriesRoute = AdminmenuMrpCategoriesRouteImport.update({
-  id: '/(menu)/mrp-categories',
-  path: '/mrp-categories',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminmenuMenuTrashRoute = AdminmenuMenuTrashRouteImport.update({
-  id: '/(menu)/menu-trash',
-  path: '/menu-trash',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminmenuMenuImageStudioRoute =
-  AdminmenuMenuImageStudioRouteImport.update({
-    id: '/(menu)/menu-image-studio',
-    path: '/menu-image-studio',
-    getParentRoute: () => AdminRoute,
-  } as any)
-const AdminmenuMenuCategoriesRoute = AdminmenuMenuCategoriesRouteImport.update({
-  id: '/(menu)/menu-categories',
-  path: '/menu-categories',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminmenuMenuBulkUploadRoute = AdminmenuMenuBulkUploadRouteImport.update({
-  id: '/(menu)/menu-bulk-upload',
-  path: '/menu-bulk-upload',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AdminmenuMenuRoute = AdminmenuMenuRouteImport.update({
   id: '/(menu)/menu',
   path: '/menu',
@@ -705,11 +583,6 @@ const AdminmenuManageMenuRoute = AdminmenuManageMenuRouteImport.update({
 const AdminmenuGlobalProductsRoute = AdminmenuGlobalProductsRouteImport.update({
   id: '/(menu)/global-products',
   path: '/global-products',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminmenuCuratedCombosRoute = AdminmenuCuratedCombosRouteImport.update({
-  id: '/(menu)/curated-combos',
-  path: '/curated-combos',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminmenuClassificationRoute = AdminmenuClassificationRouteImport.update({
@@ -799,14 +672,11 @@ export interface FileRoutesByFullPath {
   '/help-support': typeof HelpSupportRoute
   '/milestones': typeof MilestonesRoute
   '/new-party-order': typeof NewPartyOrderRoute
-  '/operator': typeof OperatorRoute
-  '/operator-agreement': typeof OperatorAgreementRoute
-  '/operator-onboarding': typeof OperatorOnboardingRoute
   '/orders': typeof OrdersRoute
   '/partner': typeof PartnerRouteWithChildren
   '/party-orders': typeof PartyOrdersRoute
-  '/pre-orders': typeof PreOrdersRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
+  '/pre-orders': typeof PreOrdersRoute
   '/profile': typeof ProfileRoute
   '/refund-cancellation-policy': typeof RefundCancellationPolicyRoute
   '/search': typeof SearchRoute
@@ -817,22 +687,10 @@ export interface FileRoutesByFullPath {
   '/forget-password': typeof authForgetPasswordRoute
   '/login': typeof authLoginRoute
   '/register': typeof authRegisterRoute
-  '/admin/agreements': typeof AdminAgreementsRoute
   '/admin/background-tasks': typeof AdminBackgroundTasksRoute
-  '/admin/cost-expenses': typeof AdminCostExpensesRoute
   '/admin/customer-companies': typeof AdminCustomerCompaniesRoute
-  '/admin/financial-review': typeof AdminFinancialReviewRoute
-  '/admin/gst-sales': typeof AdminGstSalesRoute
-  '/admin/ingredients': typeof AdminIngredientsRoute
-  '/admin/location-expenses': typeof AdminLocationExpensesRoute
-  '/admin/location-staff': typeof AdminLocationStaffRoute
-  '/admin/menu-visibility': typeof AdminMenuVisibilityRoute
-  '/admin/my-agreements': typeof AdminMyAgreementsRoute
-  '/admin/operators': typeof AdminOperatorsRoute
   '/admin/ops-center': typeof AdminOpsCenterRoute
   '/admin/partners': typeof AdminPartnersRoute
-  '/admin/staff-attendance': typeof AdminStaffAttendanceRoute
-  '/admin/stock-management': typeof AdminStockManagementRoute
   '/admin/vendor-bills': typeof AdminVendorBillsRoute
   '/admin/vendors': typeof AdminVendorsRoute
   '/categories/$categoryId': typeof CategoriesCategoryIdRoute
@@ -858,16 +716,10 @@ export interface FileRoutesByFullPath {
   '/admin/item-recommendations': typeof AdmingrowthItemRecommendationsRoute
   '/admin/recommendations': typeof AdmingrowthRecommendationsRoute
   '/admin/classification': typeof AdminmenuClassificationRoute
-  '/admin/curated-combos': typeof AdminmenuCuratedCombosRoute
   '/admin/global-products': typeof AdminmenuGlobalProductsRoute
   '/admin/manage-menu': typeof AdminmenuManageMenuRoute
   '/admin/meal-roles': typeof AdminmenuMealRolesRoute
   '/admin/menu': typeof AdminmenuMenuRoute
-  '/admin/menu-bulk-upload': typeof AdminmenuMenuBulkUploadRoute
-  '/admin/menu-categories': typeof AdminmenuMenuCategoriesRoute
-  '/admin/menu-image-studio': typeof AdminmenuMenuImageStudioRoute
-  '/admin/menu-trash': typeof AdminmenuMenuTrashRoute
-  '/admin/mrp-categories': typeof AdminmenuMrpCategoriesRoute
   '/admin/mrp-product': typeof AdminmenuMrpProductRoute
   '/admin/milestones': typeof AdminmilestonesMilestonesRoute
   '/admin/manual-invoices': typeof AdminoperationsManualInvoicesRoute
@@ -924,13 +776,10 @@ export interface FileRoutesByTo {
   '/help-support': typeof HelpSupportRoute
   '/milestones': typeof MilestonesRoute
   '/new-party-order': typeof NewPartyOrderRoute
-  '/operator': typeof OperatorRoute
-  '/operator-agreement': typeof OperatorAgreementRoute
-  '/operator-onboarding': typeof OperatorOnboardingRoute
   '/orders': typeof OrdersRoute
   '/party-orders': typeof PartyOrdersRoute
-  '/pre-orders': typeof PreOrdersRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
+  '/pre-orders': typeof PreOrdersRoute
   '/profile': typeof ProfileRoute
   '/refund-cancellation-policy': typeof RefundCancellationPolicyRoute
   '/search': typeof SearchRoute
@@ -940,22 +789,10 @@ export interface FileRoutesByTo {
   '/forget-password': typeof authForgetPasswordRoute
   '/login': typeof authLoginRoute
   '/register': typeof authRegisterRoute
-  '/admin/agreements': typeof AdminAgreementsRoute
   '/admin/background-tasks': typeof AdminBackgroundTasksRoute
-  '/admin/cost-expenses': typeof AdminCostExpensesRoute
   '/admin/customer-companies': typeof AdminCustomerCompaniesRoute
-  '/admin/financial-review': typeof AdminFinancialReviewRoute
-  '/admin/gst-sales': typeof AdminGstSalesRoute
-  '/admin/ingredients': typeof AdminIngredientsRoute
-  '/admin/location-expenses': typeof AdminLocationExpensesRoute
-  '/admin/location-staff': typeof AdminLocationStaffRoute
-  '/admin/menu-visibility': typeof AdminMenuVisibilityRoute
-  '/admin/my-agreements': typeof AdminMyAgreementsRoute
-  '/admin/operators': typeof AdminOperatorsRoute
   '/admin/ops-center': typeof AdminOpsCenterRoute
   '/admin/partners': typeof AdminPartnersRoute
-  '/admin/staff-attendance': typeof AdminStaffAttendanceRoute
-  '/admin/stock-management': typeof AdminStockManagementRoute
   '/admin/vendor-bills': typeof AdminVendorBillsRoute
   '/admin/vendors': typeof AdminVendorsRoute
   '/categories/$categoryId': typeof CategoriesCategoryIdRoute
@@ -981,16 +818,10 @@ export interface FileRoutesByTo {
   '/admin/item-recommendations': typeof AdmingrowthItemRecommendationsRoute
   '/admin/recommendations': typeof AdmingrowthRecommendationsRoute
   '/admin/classification': typeof AdminmenuClassificationRoute
-  '/admin/curated-combos': typeof AdminmenuCuratedCombosRoute
   '/admin/global-products': typeof AdminmenuGlobalProductsRoute
   '/admin/manage-menu': typeof AdminmenuManageMenuRoute
   '/admin/meal-roles': typeof AdminmenuMealRolesRoute
   '/admin/menu': typeof AdminmenuMenuRoute
-  '/admin/menu-bulk-upload': typeof AdminmenuMenuBulkUploadRoute
-  '/admin/menu-categories': typeof AdminmenuMenuCategoriesRoute
-  '/admin/menu-image-studio': typeof AdminmenuMenuImageStudioRoute
-  '/admin/menu-trash': typeof AdminmenuMenuTrashRoute
-  '/admin/mrp-categories': typeof AdminmenuMrpCategoriesRoute
   '/admin/mrp-product': typeof AdminmenuMrpProductRoute
   '/admin/milestones': typeof AdminmilestonesMilestonesRoute
   '/admin/manual-invoices': typeof AdminoperationsManualInvoicesRoute
@@ -1049,14 +880,11 @@ export interface FileRoutesById {
   '/help-support': typeof HelpSupportRoute
   '/milestones': typeof MilestonesRoute
   '/new-party-order': typeof NewPartyOrderRoute
-  '/operator': typeof OperatorRoute
-  '/operator-agreement': typeof OperatorAgreementRoute
-  '/operator-onboarding': typeof OperatorOnboardingRoute
   '/orders': typeof OrdersRoute
   '/partner': typeof PartnerRouteWithChildren
   '/party-orders': typeof PartyOrdersRoute
-  '/pre-orders': typeof PreOrdersRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
+  '/pre-orders': typeof PreOrdersRoute
   '/profile': typeof ProfileRoute
   '/refund-cancellation-policy': typeof RefundCancellationPolicyRoute
   '/search': typeof SearchRoute
@@ -1067,22 +895,10 @@ export interface FileRoutesById {
   '/(auth)/forget-password': typeof authForgetPasswordRoute
   '/(auth)/login': typeof authLoginRoute
   '/(auth)/register': typeof authRegisterRoute
-  '/admin/agreements': typeof AdminAgreementsRoute
   '/admin/background-tasks': typeof AdminBackgroundTasksRoute
-  '/admin/cost-expenses': typeof AdminCostExpensesRoute
   '/admin/customer-companies': typeof AdminCustomerCompaniesRoute
-  '/admin/financial-review': typeof AdminFinancialReviewRoute
-  '/admin/gst-sales': typeof AdminGstSalesRoute
-  '/admin/ingredients': typeof AdminIngredientsRoute
-  '/admin/location-expenses': typeof AdminLocationExpensesRoute
-  '/admin/location-staff': typeof AdminLocationStaffRoute
-  '/admin/menu-visibility': typeof AdminMenuVisibilityRoute
-  '/admin/my-agreements': typeof AdminMyAgreementsRoute
-  '/admin/operators': typeof AdminOperatorsRoute
   '/admin/ops-center': typeof AdminOpsCenterRoute
   '/admin/partners': typeof AdminPartnersRoute
-  '/admin/staff-attendance': typeof AdminStaffAttendanceRoute
-  '/admin/stock-management': typeof AdminStockManagementRoute
   '/admin/vendor-bills': typeof AdminVendorBillsRoute
   '/admin/vendors': typeof AdminVendorsRoute
   '/categories/$categoryId': typeof CategoriesCategoryIdRoute
@@ -1108,16 +924,10 @@ export interface FileRoutesById {
   '/admin/(growth)/item-recommendations': typeof AdmingrowthItemRecommendationsRoute
   '/admin/(growth)/recommendations': typeof AdmingrowthRecommendationsRoute
   '/admin/(menu)/classification': typeof AdminmenuClassificationRoute
-  '/admin/(menu)/curated-combos': typeof AdminmenuCuratedCombosRoute
   '/admin/(menu)/global-products': typeof AdminmenuGlobalProductsRoute
   '/admin/(menu)/manage-menu': typeof AdminmenuManageMenuRoute
   '/admin/(menu)/meal-roles': typeof AdminmenuMealRolesRoute
   '/admin/(menu)/menu': typeof AdminmenuMenuRoute
-  '/admin/(menu)/menu-bulk-upload': typeof AdminmenuMenuBulkUploadRoute
-  '/admin/(menu)/menu-categories': typeof AdminmenuMenuCategoriesRoute
-  '/admin/(menu)/menu-image-studio': typeof AdminmenuMenuImageStudioRoute
-  '/admin/(menu)/menu-trash': typeof AdminmenuMenuTrashRoute
-  '/admin/(menu)/mrp-categories': typeof AdminmenuMrpCategoriesRoute
   '/admin/(menu)/mrp-product': typeof AdminmenuMrpProductRoute
   '/admin/(milestones)/milestones': typeof AdminmilestonesMilestonesRoute
   '/admin/(operations)/manual-invoices': typeof AdminoperationsManualInvoicesRoute
@@ -1177,14 +987,11 @@ export interface FileRouteTypes {
     | '/help-support'
     | '/milestones'
     | '/new-party-order'
-    | '/operator'
-    | '/operator-agreement'
-    | '/operator-onboarding'
     | '/orders'
     | '/partner'
     | '/party-orders'
-    | '/pre-orders'
     | '/privacy-policy'
+    | '/pre-orders'
     | '/profile'
     | '/refund-cancellation-policy'
     | '/search'
@@ -1195,22 +1002,10 @@ export interface FileRouteTypes {
     | '/forget-password'
     | '/login'
     | '/register'
-    | '/admin/agreements'
     | '/admin/background-tasks'
-    | '/admin/cost-expenses'
     | '/admin/customer-companies'
-    | '/admin/financial-review'
-    | '/admin/gst-sales'
-    | '/admin/ingredients'
-    | '/admin/location-expenses'
-    | '/admin/location-staff'
-    | '/admin/menu-visibility'
-    | '/admin/my-agreements'
-    | '/admin/operators'
     | '/admin/ops-center'
     | '/admin/partners'
-    | '/admin/staff-attendance'
-    | '/admin/stock-management'
     | '/admin/vendor-bills'
     | '/admin/vendors'
     | '/categories/$categoryId'
@@ -1236,16 +1031,10 @@ export interface FileRouteTypes {
     | '/admin/item-recommendations'
     | '/admin/recommendations'
     | '/admin/classification'
-    | '/admin/curated-combos'
     | '/admin/global-products'
     | '/admin/manage-menu'
     | '/admin/meal-roles'
     | '/admin/menu'
-    | '/admin/menu-bulk-upload'
-    | '/admin/menu-categories'
-    | '/admin/menu-image-studio'
-    | '/admin/menu-trash'
-    | '/admin/mrp-categories'
     | '/admin/mrp-product'
     | '/admin/milestones'
     | '/admin/manual-invoices'
@@ -1302,13 +1091,10 @@ export interface FileRouteTypes {
     | '/help-support'
     | '/milestones'
     | '/new-party-order'
-    | '/operator'
-    | '/operator-agreement'
-    | '/operator-onboarding'
     | '/orders'
     | '/party-orders'
-    | '/pre-orders'
     | '/privacy-policy'
+    | '/pre-orders'
     | '/profile'
     | '/refund-cancellation-policy'
     | '/search'
@@ -1318,22 +1104,10 @@ export interface FileRouteTypes {
     | '/forget-password'
     | '/login'
     | '/register'
-    | '/admin/agreements'
     | '/admin/background-tasks'
-    | '/admin/cost-expenses'
     | '/admin/customer-companies'
-    | '/admin/financial-review'
-    | '/admin/gst-sales'
-    | '/admin/ingredients'
-    | '/admin/location-expenses'
-    | '/admin/location-staff'
-    | '/admin/menu-visibility'
-    | '/admin/my-agreements'
-    | '/admin/operators'
     | '/admin/ops-center'
     | '/admin/partners'
-    | '/admin/staff-attendance'
-    | '/admin/stock-management'
     | '/admin/vendor-bills'
     | '/admin/vendors'
     | '/categories/$categoryId'
@@ -1359,16 +1133,10 @@ export interface FileRouteTypes {
     | '/admin/item-recommendations'
     | '/admin/recommendations'
     | '/admin/classification'
-    | '/admin/curated-combos'
     | '/admin/global-products'
     | '/admin/manage-menu'
     | '/admin/meal-roles'
     | '/admin/menu'
-    | '/admin/menu-bulk-upload'
-    | '/admin/menu-categories'
-    | '/admin/menu-image-studio'
-    | '/admin/menu-trash'
-    | '/admin/mrp-categories'
     | '/admin/mrp-product'
     | '/admin/milestones'
     | '/admin/manual-invoices'
@@ -1426,14 +1194,11 @@ export interface FileRouteTypes {
     | '/help-support'
     | '/milestones'
     | '/new-party-order'
-    | '/operator'
-    | '/operator-agreement'
-    | '/operator-onboarding'
     | '/orders'
     | '/partner'
     | '/party-orders'
-    | '/pre-orders'
     | '/privacy-policy'
+    | '/pre-orders'
     | '/profile'
     | '/refund-cancellation-policy'
     | '/search'
@@ -1444,22 +1209,10 @@ export interface FileRouteTypes {
     | '/(auth)/forget-password'
     | '/(auth)/login'
     | '/(auth)/register'
-    | '/admin/agreements'
     | '/admin/background-tasks'
-    | '/admin/cost-expenses'
     | '/admin/customer-companies'
-    | '/admin/financial-review'
-    | '/admin/gst-sales'
-    | '/admin/ingredients'
-    | '/admin/location-expenses'
-    | '/admin/location-staff'
-    | '/admin/menu-visibility'
-    | '/admin/my-agreements'
-    | '/admin/operators'
     | '/admin/ops-center'
     | '/admin/partners'
-    | '/admin/staff-attendance'
-    | '/admin/stock-management'
     | '/admin/vendor-bills'
     | '/admin/vendors'
     | '/categories/$categoryId'
@@ -1485,16 +1238,10 @@ export interface FileRouteTypes {
     | '/admin/(growth)/item-recommendations'
     | '/admin/(growth)/recommendations'
     | '/admin/(menu)/classification'
-    | '/admin/(menu)/curated-combos'
     | '/admin/(menu)/global-products'
     | '/admin/(menu)/manage-menu'
     | '/admin/(menu)/meal-roles'
     | '/admin/(menu)/menu'
-    | '/admin/(menu)/menu-bulk-upload'
-    | '/admin/(menu)/menu-categories'
-    | '/admin/(menu)/menu-image-studio'
-    | '/admin/(menu)/menu-trash'
-    | '/admin/(menu)/mrp-categories'
     | '/admin/(menu)/mrp-product'
     | '/admin/(milestones)/milestones'
     | '/admin/(operations)/manual-invoices'
@@ -1553,14 +1300,11 @@ export interface RootRouteChildren {
   HelpSupportRoute: typeof HelpSupportRoute
   MilestonesRoute: typeof MilestonesRoute
   NewPartyOrderRoute: typeof NewPartyOrderRoute
-  OperatorRoute: typeof OperatorRoute
-  OperatorAgreementRoute: typeof OperatorAgreementRoute
-  OperatorOnboardingRoute: typeof OperatorOnboardingRoute
   OrdersRoute: typeof OrdersRoute
   PartnerRoute: typeof PartnerRouteWithChildren
   PartyOrdersRoute: typeof PartyOrdersRoute
-  PreOrdersRoute: typeof PreOrdersRoute
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
+  PreOrdersRoute: typeof PreOrdersRoute
   ProfileRoute: typeof ProfileRoute
   RefundCancellationPolicyRoute: typeof RefundCancellationPolicyRoute
   SearchRoute: typeof SearchRoute
@@ -1618,6 +1362,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RefundCancellationPolicyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pre-orders': {
+      id: '/pre-orders'
+      path: '/pre-orders'
+      fullPath: '/pre-orders'
+      preLoaderRoute: typeof PreOrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile': {
       id: '/profile'
       path: '/profile'
@@ -1630,13 +1381,6 @@ declare module '@tanstack/react-router' {
       path: '/privacy-policy'
       fullPath: '/privacy-policy'
       preLoaderRoute: typeof PrivacyPolicyRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/pre-orders': {
-      id: '/pre-orders'
-      path: '/pre-orders'
-      fullPath: '/pre-orders'
-      preLoaderRoute: typeof PreOrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/party-orders': {
@@ -1658,27 +1402,6 @@ declare module '@tanstack/react-router' {
       path: '/orders'
       fullPath: '/orders'
       preLoaderRoute: typeof OrdersRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/operator-onboarding': {
-      id: '/operator-onboarding'
-      path: '/operator-onboarding'
-      fullPath: '/operator-onboarding'
-      preLoaderRoute: typeof OperatorOnboardingRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/operator-agreement': {
-      id: '/operator-agreement'
-      path: '/operator-agreement'
-      fullPath: '/operator-agreement'
-      preLoaderRoute: typeof OperatorAgreementRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/operator': {
-      id: '/operator'
-      path: '/operator'
-      fullPath: '/operator'
-      preLoaderRoute: typeof OperatorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/new-party-order': {
@@ -1919,20 +1642,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminVendorBillsRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/stock-management': {
-      id: '/admin/stock-management'
-      path: '/stock-management'
-      fullPath: '/admin/stock-management'
-      preLoaderRoute: typeof AdminStockManagementRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/staff-attendance': {
-      id: '/admin/staff-attendance'
-      path: '/staff-attendance'
-      fullPath: '/admin/staff-attendance'
-      preLoaderRoute: typeof AdminStaffAttendanceRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/admin/partners': {
       id: '/admin/partners'
       path: '/partners'
@@ -1947,62 +1656,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminOpsCenterRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/operators': {
-      id: '/admin/operators'
-      path: '/operators'
-      fullPath: '/admin/operators'
-      preLoaderRoute: typeof AdminOperatorsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/my-agreements': {
-      id: '/admin/my-agreements'
-      path: '/my-agreements'
-      fullPath: '/admin/my-agreements'
-      preLoaderRoute: typeof AdminMyAgreementsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/menu-visibility': {
-      id: '/admin/menu-visibility'
-      path: '/menu-visibility'
-      fullPath: '/admin/menu-visibility'
-      preLoaderRoute: typeof AdminMenuVisibilityRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/location-staff': {
-      id: '/admin/location-staff'
-      path: '/location-staff'
-      fullPath: '/admin/location-staff'
-      preLoaderRoute: typeof AdminLocationStaffRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/location-expenses': {
-      id: '/admin/location-expenses'
-      path: '/location-expenses'
-      fullPath: '/admin/location-expenses'
-      preLoaderRoute: typeof AdminLocationExpensesRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/ingredients': {
-      id: '/admin/ingredients'
-      path: '/ingredients'
-      fullPath: '/admin/ingredients'
-      preLoaderRoute: typeof AdminIngredientsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/gst-sales': {
-      id: '/admin/gst-sales'
-      path: '/gst-sales'
-      fullPath: '/admin/gst-sales'
-      preLoaderRoute: typeof AdminGstSalesRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/financial-review': {
-      id: '/admin/financial-review'
-      path: '/financial-review'
-      fullPath: '/admin/financial-review'
-      preLoaderRoute: typeof AdminFinancialReviewRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/admin/customer-companies': {
       id: '/admin/customer-companies'
       path: '/customer-companies'
@@ -2010,25 +1663,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCustomerCompaniesRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/cost-expenses': {
-      id: '/admin/cost-expenses'
-      path: '/cost-expenses'
-      fullPath: '/admin/cost-expenses'
-      preLoaderRoute: typeof AdminCostExpensesRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/admin/background-tasks': {
       id: '/admin/background-tasks'
       path: '/background-tasks'
       fullPath: '/admin/background-tasks'
       preLoaderRoute: typeof AdminBackgroundTasksRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/agreements': {
-      id: '/admin/agreements'
-      path: '/agreements'
-      fullPath: '/admin/agreements'
-      preLoaderRoute: typeof AdminAgreementsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/(auth)/register': {
@@ -2290,41 +1929,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminmenuMrpProductRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/(menu)/mrp-categories': {
-      id: '/admin/(menu)/mrp-categories'
-      path: '/mrp-categories'
-      fullPath: '/admin/mrp-categories'
-      preLoaderRoute: typeof AdminmenuMrpCategoriesRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/(menu)/menu-trash': {
-      id: '/admin/(menu)/menu-trash'
-      path: '/menu-trash'
-      fullPath: '/admin/menu-trash'
-      preLoaderRoute: typeof AdminmenuMenuTrashRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/(menu)/menu-image-studio': {
-      id: '/admin/(menu)/menu-image-studio'
-      path: '/menu-image-studio'
-      fullPath: '/admin/menu-image-studio'
-      preLoaderRoute: typeof AdminmenuMenuImageStudioRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/(menu)/menu-categories': {
-      id: '/admin/(menu)/menu-categories'
-      path: '/menu-categories'
-      fullPath: '/admin/menu-categories'
-      preLoaderRoute: typeof AdminmenuMenuCategoriesRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/(menu)/menu-bulk-upload': {
-      id: '/admin/(menu)/menu-bulk-upload'
-      path: '/menu-bulk-upload'
-      fullPath: '/admin/menu-bulk-upload'
-      preLoaderRoute: typeof AdminmenuMenuBulkUploadRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/admin/(menu)/menu': {
       id: '/admin/(menu)/menu'
       path: '/menu'
@@ -2351,13 +1955,6 @@ declare module '@tanstack/react-router' {
       path: '/global-products'
       fullPath: '/admin/global-products'
       preLoaderRoute: typeof AdminmenuGlobalProductsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/(menu)/curated-combos': {
-      id: '/admin/(menu)/curated-combos'
-      path: '/curated-combos'
-      fullPath: '/admin/curated-combos'
-      preLoaderRoute: typeof AdminmenuCuratedCombosRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/(menu)/classification': {
@@ -2448,22 +2045,10 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
-  AdminAgreementsRoute: typeof AdminAgreementsRoute
   AdminBackgroundTasksRoute: typeof AdminBackgroundTasksRoute
-  AdminCostExpensesRoute: typeof AdminCostExpensesRoute
   AdminCustomerCompaniesRoute: typeof AdminCustomerCompaniesRoute
-  AdminFinancialReviewRoute: typeof AdminFinancialReviewRoute
-  AdminGstSalesRoute: typeof AdminGstSalesRoute
-  AdminIngredientsRoute: typeof AdminIngredientsRoute
-  AdminLocationExpensesRoute: typeof AdminLocationExpensesRoute
-  AdminLocationStaffRoute: typeof AdminLocationStaffRoute
-  AdminMenuVisibilityRoute: typeof AdminMenuVisibilityRoute
-  AdminMyAgreementsRoute: typeof AdminMyAgreementsRoute
-  AdminOperatorsRoute: typeof AdminOperatorsRoute
   AdminOpsCenterRoute: typeof AdminOpsCenterRoute
   AdminPartnersRoute: typeof AdminPartnersRoute
-  AdminStaffAttendanceRoute: typeof AdminStaffAttendanceRoute
-  AdminStockManagementRoute: typeof AdminStockManagementRoute
   AdminVendorBillsRoute: typeof AdminVendorBillsRoute
   AdminVendorsRoute: typeof AdminVendorsRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -2475,16 +2060,10 @@ interface AdminRouteChildren {
   AdmingrowthItemRecommendationsRoute: typeof AdmingrowthItemRecommendationsRoute
   AdmingrowthRecommendationsRoute: typeof AdmingrowthRecommendationsRoute
   AdminmenuClassificationRoute: typeof AdminmenuClassificationRoute
-  AdminmenuCuratedCombosRoute: typeof AdminmenuCuratedCombosRoute
   AdminmenuGlobalProductsRoute: typeof AdminmenuGlobalProductsRoute
   AdminmenuManageMenuRoute: typeof AdminmenuManageMenuRoute
   AdminmenuMealRolesRoute: typeof AdminmenuMealRolesRoute
   AdminmenuMenuRoute: typeof AdminmenuMenuRoute
-  AdminmenuMenuBulkUploadRoute: typeof AdminmenuMenuBulkUploadRoute
-  AdminmenuMenuCategoriesRoute: typeof AdminmenuMenuCategoriesRoute
-  AdminmenuMenuImageStudioRoute: typeof AdminmenuMenuImageStudioRoute
-  AdminmenuMenuTrashRoute: typeof AdminmenuMenuTrashRoute
-  AdminmenuMrpCategoriesRoute: typeof AdminmenuMrpCategoriesRoute
   AdminmenuMrpProductRoute: typeof AdminmenuMrpProductRoute
   AdminmilestonesMilestonesRoute: typeof AdminmilestonesMilestonesRoute
   AdminoperationsManualInvoicesRoute: typeof AdminoperationsManualInvoicesRoute
@@ -2520,22 +2099,10 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
-  AdminAgreementsRoute: AdminAgreementsRoute,
   AdminBackgroundTasksRoute: AdminBackgroundTasksRoute,
-  AdminCostExpensesRoute: AdminCostExpensesRoute,
   AdminCustomerCompaniesRoute: AdminCustomerCompaniesRoute,
-  AdminFinancialReviewRoute: AdminFinancialReviewRoute,
-  AdminGstSalesRoute: AdminGstSalesRoute,
-  AdminIngredientsRoute: AdminIngredientsRoute,
-  AdminLocationExpensesRoute: AdminLocationExpensesRoute,
-  AdminLocationStaffRoute: AdminLocationStaffRoute,
-  AdminMenuVisibilityRoute: AdminMenuVisibilityRoute,
-  AdminMyAgreementsRoute: AdminMyAgreementsRoute,
-  AdminOperatorsRoute: AdminOperatorsRoute,
   AdminOpsCenterRoute: AdminOpsCenterRoute,
   AdminPartnersRoute: AdminPartnersRoute,
-  AdminStaffAttendanceRoute: AdminStaffAttendanceRoute,
-  AdminStockManagementRoute: AdminStockManagementRoute,
   AdminVendorBillsRoute: AdminVendorBillsRoute,
   AdminVendorsRoute: AdminVendorsRoute,
   AdminIndexRoute: AdminIndexRoute,
@@ -2547,16 +2114,10 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdmingrowthItemRecommendationsRoute: AdmingrowthItemRecommendationsRoute,
   AdmingrowthRecommendationsRoute: AdmingrowthRecommendationsRoute,
   AdminmenuClassificationRoute: AdminmenuClassificationRoute,
-  AdminmenuCuratedCombosRoute: AdminmenuCuratedCombosRoute,
   AdminmenuGlobalProductsRoute: AdminmenuGlobalProductsRoute,
   AdminmenuManageMenuRoute: AdminmenuManageMenuRoute,
   AdminmenuMealRolesRoute: AdminmenuMealRolesRoute,
   AdminmenuMenuRoute: AdminmenuMenuRoute,
-  AdminmenuMenuBulkUploadRoute: AdminmenuMenuBulkUploadRoute,
-  AdminmenuMenuCategoriesRoute: AdminmenuMenuCategoriesRoute,
-  AdminmenuMenuImageStudioRoute: AdminmenuMenuImageStudioRoute,
-  AdminmenuMenuTrashRoute: AdminmenuMenuTrashRoute,
-  AdminmenuMrpCategoriesRoute: AdminmenuMrpCategoriesRoute,
   AdminmenuMrpProductRoute: AdminmenuMrpProductRoute,
   AdminmilestonesMilestonesRoute: AdminmilestonesMilestonesRoute,
   AdminoperationsManualInvoicesRoute: AdminoperationsManualInvoicesRoute,
@@ -2689,14 +2250,11 @@ const rootRouteChildren: RootRouteChildren = {
   HelpSupportRoute: HelpSupportRoute,
   MilestonesRoute: MilestonesRoute,
   NewPartyOrderRoute: NewPartyOrderRoute,
-  OperatorRoute: OperatorRoute,
-  OperatorAgreementRoute: OperatorAgreementRoute,
-  OperatorOnboardingRoute: OperatorOnboardingRoute,
   OrdersRoute: OrdersRoute,
   PartnerRoute: PartnerRouteWithChildren,
   PartyOrdersRoute: PartyOrdersRoute,
-  PreOrdersRoute: PreOrdersRoute,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
+  PreOrdersRoute: PreOrdersRoute,
   ProfileRoute: ProfileRoute,
   RefundCancellationPolicyRoute: RefundCancellationPolicyRoute,
   SearchRoute: SearchRoute,
