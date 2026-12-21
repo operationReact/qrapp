@@ -545,8 +545,24 @@ try {
      await page.waitForFunction(()=>document.querySelector(".category-marquee").scrollLeft>8,{},{timeout:8000});
      await marquee.evaluate(el=>{el.scrollLeft=el.scrollWidth-el.clientWidth;});
      await page.waitForFunction(()=>document.querySelector(".category-marquee").scrollLeft<10,{},{timeout:9000});
-     assert.equal(await home.locator(".bb-retail-art img").first().evaluate(el=>getComputedStyle(el).animationName),"bb-retail-float");
+     const retailScene=home.locator(".bb-retail-section");
+     await retailScene.scrollIntoViewIfNeeded();
+     const drink=retailScene.locator('[data-motion-preset="drinks"]');
+     await drink.waitFor();
+     await page.waitForFunction(()=> {
+       const art=document.querySelector('[data-motion-preset="drinks"]');
+       const scene=art?.querySelector(".bb-retail-motion-scene");
+       const product=art?.querySelector(".bb-retail-motion-product");
+       const accent=art?.querySelector(".bb-retail-motion-accent");
+       return scene && product && accent && Number(getComputedStyle(scene).opacity)>.95 &&
+         Number(getComputedStyle(accent).opacity)>.8 &&
+         product.getBoundingClientRect().top < art.getBoundingClientRect().top-6 &&
+         getComputedStyle(product).transform!==getComputedStyle(accent).transform;
+     },{},{timeout:12000});
+     assert.match(await drink.locator(".bb-retail-motion-product").evaluate(el=>getComputedStyle(el).backgroundImage),/retail-motion-atlas/);
+     await page.screenshot({path:out+"/320-retail-popout.png"});
      await page.emulateMedia({reducedMotion:"reduce"});
+     await page.waitForFunction(()=>document.querySelectorAll(".bb-retail-motion-scene").length===0);
      assert.equal(await home.locator(".bb-retail-art img").first().evaluate(el=>getComputedStyle(el).animationName),"none");
      await marquee.evaluate(el=>{el.scrollLeft=0;});
      await page.evaluate(()=>window.scrollTo({top:0,left:0,behavior:"instant"}));
@@ -556,7 +572,7 @@ try {
    if(sparse){
      assert.equal(await hall.locator(".bb-community-carousel").count(),0,"Single memory must use compact story row");
      const retailHeight=await home.locator(".bb-retail-rail").evaluate(el=>el.getBoundingClientRect().height);
-     assert(retailHeight<=80,"Sparse retail categories must remain compact");
+     assert(retailHeight<=116,"Sparse retail categories must remain compact with room for pop-out motion");
    }
    if(width<1024){
      const strip=home.locator(".bb-retail-section");
@@ -566,7 +582,7 @@ try {
        const tile=el.querySelector(".bb-retail-tile"), style=getComputedStyle(el), t=getComputedStyle(tile);
        return {border:style.borderTopWidth,tileBorder:t.borderTopWidth,background:style.backgroundColor,height:el.getBoundingClientRect().height,images:el.querySelectorAll(".bb-retail-tile img").length,tiles:el.querySelectorAll(".bb-retail-tile").length};
      });
-     assert(visuals.border==="0px"&&visuals.tileBorder==="0px"&&visuals.background==="rgba(0, 0, 0, 0)"&&visuals.height<=135&&visuals.images===visuals.tiles,"Lightweight retail strip must avoid nested boxes: "+JSON.stringify(visuals));
+     assert(visuals.border==="0px"&&visuals.tileBorder==="0px"&&visuals.background==="rgba(0, 0, 0, 0)"&&visuals.height<=165&&visuals.images===visuals.tiles,"Lightweight retail strip must avoid nested boxes: "+JSON.stringify(visuals));
    }
    const fidelity=await home.evaluate(el=>{
      const rect=s=>{const r=el.querySelector(s)?.getBoundingClientRect();return r?{x:r.x,y:r.y,w:r.width,h:r.height,bottom:r.bottom,right:r.right}:null;};
