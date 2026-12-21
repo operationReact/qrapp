@@ -13,7 +13,7 @@ export default function PreOrderSettings({ locationId, open, onOpenChange }) {
   const [draft,setDraft] = useState(null);
   const [tab,setTab] = useState("rules");
   const rules = draft ?? data;
-  const mutation = useMutation({ mutationFn: () => updatePreOrderRules(locationId,{...rules,weekends:false}), onSuccess: async () => { await qc.invalidateQueries({queryKey:["pre-orders"]}); setDraft(null); toast.success("Booking rules saved"); }, onError:e => toast.error(e?.response?.data?.message || "Unable to save settings") });
+  const mutation = useMutation({ mutationFn: () => updatePreOrderRules(locationId,{...rules,capacity:0,weekends:false}), onSuccess: async () => { await qc.invalidateQueries({queryKey:["pre-orders"]}); setDraft(null); toast.success("Booking rules saved"); }, onError:e => toast.error(e?.response?.data?.message || "Unable to save settings") });
   const set = (name,value) => setDraft({...rules,[name]:value});
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent className="bb-ap-dialog bb-ap-settings" showCloseButton={false}>
@@ -28,7 +28,7 @@ export default function PreOrderSettings({ locationId, open, onOpenChange }) {
             <p className="bb-ap-subtle">Weekdays only · Up to 7 calendar days ahead</p>
             <div className="bb-ap-fields"><label>Advance notice (days)<input type="number" min="1" max="7" required value={rules.leadDays} onChange={e=>set("leadDays",e.target.valueAsNumber)}/></label><label>Daily cutoff (IST)<input type="time" required value={rules.cutoff} onChange={e=>set("cutoff",e.target.value)}/></label></div>
           </div>
-          <div className="bb-ap-settings-group"><h3>Capacity</h3><label>Maximum orders per pickup slot<input type="number" min="1" max="300" required value={rules.capacity} onChange={e=>set("capacity",e.target.valueAsNumber)}/></label></div>
+          <p className="bb-ap-subtle">No order limit per pickup time.</p>
           <p className="bb-ap-subtle">Changes apply to new bookings and reschedules, not existing orders.</p>
           <div className="bb-ap-settings-save">{draft && <button type="button" onClick={()=>setDraft(null)} disabled={mutation.isPending}>Discard</button>}<button className="bb-ap-primary" type="submit" disabled={!draft || mutation.isPending}>{mutation.isPending?"Saving…":"Save rules"}</button></div>
         </form>}

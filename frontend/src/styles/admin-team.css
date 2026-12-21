@@ -1,0 +1,46 @@
+@import "./admin-preorders.css";
+.bb-team,.bb-team-dialog{--team-red:#df1239;--team-line:#e9e5e2;--team-muted:#756e69;color:#211d1d}
+.bb-team{width:100%;max-width:1000px;margin:0 auto;padding:12px;display:grid;align-content:start;gap:10px;font-size:13px}
+.bb-team button{cursor:pointer}.bb-team button:disabled,.bb-team-dialog button:disabled{opacity:.48;cursor:not-allowed}
+.bb-team-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bb-team-toolbar>div{display:grid;gap:2px}.bb-team-toolbar strong{font-size:15px;font-weight:750}.bb-team-toolbar small{font-size:11px;color:var(--team-muted)}
+.bb-team-primary{display:flex;align-items:center;justify-content:center;gap:5px;background:var(--team-red);color:white;border:1px solid var(--team-red);border-radius:9px;min-height:38px;font-size:13px;font-weight:700;padding:8px 12px}
+.bb-team-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--team-line);background:#fff;border-radius:11px;overflow:hidden}
+.bb-team-stats>*{min-width:0;display:grid;gap:3px;text-align:left;padding:10px;border-right:1px solid var(--team-line)}.bb-team-stats>*:last-child{border:0}
+.bb-team-stats strong{font-size:19px;line-height:1.15;font-weight:750;overflow-wrap:anywhere;letter-spacing:-.4px}.bb-team-stats span{font-size:11px;color:var(--team-muted)}.bb-team-stats button[aria-pressed=true]{background:#fff0f3;color:#b50e2f}
+.bb-team-search{display:flex;align-items:center;gap:8px;background:white;border:1px solid var(--team-line);border-radius:9px;padding:0 10px;height:40px;color:var(--team-muted)}
+.bb-team-search input{flex:1;min-width:0;height:100%;outline:0;background:transparent;color:#211d1d;font-size:13px}
+.bb-team-list{background:white;border:1px solid var(--team-line);border-radius:11px;overflow:hidden}
+.bb-team-person,.bb-team-attendance{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center;border-bottom:1px solid var(--team-line);padding:11px}
+.bb-team-person:last-child,.bb-team-attendance:last-child{border:0}
+.bb-team-avatar{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:#f3eeea;color:#84766b}
+.bb-team-person-copy{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}.bb-team-person-copy strong{font-size:13px;font-weight:700;line-height:1.25}.bb-team-person-copy small{font-size:11px;color:var(--team-muted);line-height:1.35}
+.bb-team-status{font-size:10px;font-weight:650;border-radius:6px;padding:4px 6px;background:#f1eeea;color:#6d6660;white-space:nowrap;justify-self:end}
+.bb-team-status[data-status=PRESENT],.bb-team-status[data-status=PAID_LEAVE]{background:#e8f4eb;color:#216343}.bb-team-status[data-status=ABSENT],.bb-team-status[data-status=UNPAID_LEAVE]{background:#fff0f2;color:#b50e2f}.bb-team-status[data-status=HALF_DAY],.bb-team-status[data-status=UNMARKED]{background:#fff5e4;color:#98661a}
+.bb-team-row-actions{grid-column:2/-1;display:flex;gap:7px;flex-wrap:wrap}.bb-team-row-actions button,.bb-team-small{min-height:30px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--team-line);border-radius:7px;padding:4px 8px;font-size:11px;font-weight:650}
+.bb-team-row-actions button:last-child{color:#b50e2f}
+.bb-team-empty{display:grid;justify-items:center;text-align:center;gap:8px;padding:26px 12px;background:#fff;border-radius:11px;border:1px solid var(--team-line);color:var(--team-muted);font-size:12px}
+.bb-team-empty strong{font-size:14px;color:#211d1d}.bb-team-empty p{max-width:260px}.bb-team-empty svg{color:#9a8c82}
+.bb-team-info{font-size:11px;color:var(--team-muted);padding:8px 3px}.bb-team-info summary{font-weight:650;cursor:pointer;color:#554a44}.bb-team-info p{margin-top:7px;line-height:1.5}
+.bb-team-dialog{width:min(500px,calc(100vw - 32px));height:auto;max-height:90dvh}.bb-team-action-dialog{max-height:90dvh}
+.bb-team-form{display:grid;gap:13px;padding:16px;overflow:auto;min-height:0;font-size:13px;align-content:start}
+.bb-team-form label,.bb-team-form legend{font-size:12px;font-weight:600;color:#3e3531;min-width:0}
+.bb-team-form input{display:block;width:100%;min-width:0;height:42px;margin-top:5px;border:1px solid var(--team-line);border-radius:8px;background:#faf9f7;padding:7px 10px;color:#211d1d;font-size:14px}
+.bb-team-form fieldset{border:0;padding:0;min-width:0}.bb-team-form legend{margin-bottom:7px}
+.bb-team-options,.bb-team-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.bb-team-options button,.bb-team-status-options button{min-height:38px;padding:6px;border:1px solid var(--team-line);border-radius:8px;font-weight:650;font-size:12px}
+.bb-team-options button[aria-pressed=true],.bb-team-status-options button[aria-pressed=true]{background:#fff0f3;color:#b50e2f;border-color:#e494a4}
+.bb-team-options .bb-team-primary{border-color:var(--team-red)}
+.bb-team-status-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.bb-team-hint,.bb-team-error{font-size:11px;line-height:1.45;color:var(--team-muted)}.bb-team-error{color:#b50e2f}
+.bb-team-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:5px;background:#eeeae6;border-radius:10px}
+.bb-team-tabs button{font-size:13px;font-weight:700;min-height:35px;border-radius:7px;color:#756e69}
+.bb-team-tabs button[aria-selected=true]{background:#fff;color:#b50e2f;box-shadow:0 1px 3px #0001}
+.bb-team-datebar{display:flex;align-items:center;gap:6px}
+.bb-team-datebar button,.bb-team-datebar label{height:39px;border:1px solid var(--team-line);background:white;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:0 9px;font-size:12px;font-weight:650;gap:5px}
+.bb-team-datebar label{flex:1;min-width:0}.bb-team-datebar input{flex:1;min-width:0;font-size:13px}
+.bb-team-scroll{display:flex;gap:5px;overflow:auto;scrollbar-width:none}.bb-team-scroll button{white-space:nowrap;border:1px solid var(--team-line);background:white;min-height:33px;border-radius:7px;padding:5px 9px;font-size:11px;font-weight:600}
+.bb-team-scroll button[aria-pressed=true]{background:#fff0f3;color:#b50e2f;border-color:#e494a4}
+.bb-team-attendance-end{display:grid;justify-items:end;gap:5px}.bb-team-attendance-end small{font-size:11px;color:var(--team-muted)}
+@media(min-width:768px){.bb-team{padding:18px;gap:12px}.bb-team-person{grid-template-columns:38px minmax(0,1fr) auto auto}.bb-team-row-actions{grid-column:auto}.bb-team-stats strong{font-size:23px}}
+@media(max-width:640px){.bb-team-dialog{height:100dvh!important}.bb-team-form{padding:14px;flex:1}.bb-team-stat strong{font-size:17px}}

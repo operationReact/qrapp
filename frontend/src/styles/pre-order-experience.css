@@ -122,3 +122,44 @@
 @media(max-width:350px){.bb-compact-menu,.bb-compact-schedule{padding-left:9px;padding-right:9px}.bb-compact-meals button{font-size:11px;gap:2px}.bb-compact-filters button{padding:0 4px;font-size:10px}.bb-compact-dish-copy{padding:6px}.bb-compact-step button{width:23px}}
 
 .bb-compact-slot-backdrop{position:fixed;inset:0;background:#15151c55;z-index:30;border:0}.bb-compact-slot-sheet{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,450px);padding:18px 14px calc(14px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;box-shadow:0 -10px 32px #0002;z-index:31}.bb-compact-slot-done{width:100%;min-height:44px;background:#ed1236;color:#fff;border-radius:10px;font-weight:700;margin-top:12px}.bb-compact-slot-done:disabled{opacity:.5}
+
+/* Compact review: one concise pickup row, actionable items, payment and bill. */
+.bb-review-v2{display:grid;gap:10px;padding:12px 14px 18px;font-size:13px;color:#211d1d}
+.bb-review-v2 section{background:#fff;border:1px solid #e9e5e2;border-radius:12px;min-width:0}
+.bb-review-pickup{display:grid;grid-template-columns:39px minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px}
+.bb-review-icon{width:39px;height:39px;display:grid;place-items:center;background:#fff0f3;color:#d51236;border-radius:10px}
+.bb-review-pickup-copy{display:grid;gap:3px;line-height:1.3}
+.bb-review-pickup-copy span,.bb-review-pickup-copy small{font-size:11px;color:#746e6b}
+.bb-review-pickup-copy strong{font-size:14px;font-weight:750}
+.bb-review-pickup [role=alert]{grid-column:1/-1;color:#b60e30;font-size:12px}
+.bb-review-edit{font-size:12px;color:#ca0d33;font-weight:700;padding:6px 2px;white-space:nowrap;min-height:32px}
+.bb-review-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid #eeeae7}
+.bb-review-heading h2{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:750}
+.bb-review-heading h2 small{font-size:11px;color:#9e1532;background:#fff0f3;padding:1px 6px;border-radius:20px}
+.bb-review-item{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:9px;padding:10px 12px;border-bottom:1px solid #eeeae7}
+.bb-review-item:last-child{border-bottom:0}
+.bb-review-thumb{position:relative;width:42px;height:42px;border-radius:9px;background:#f4f0eb;color:#a09a94;display:grid;place-items:center;overflow:hidden}
+.bb-review-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.bb-review-item-name{display:grid;gap:3px;line-height:1.3;overflow-wrap:anywhere}
+.bb-review-item-name strong{font-size:13px;font-weight:650}
+.bb-review-item-name small{font-size:11px;color:#79716c}
+.bb-review-item-end{display:grid;justify-items:end;gap:5px}
+.bb-review-item-end>strong{font-size:13px}
+.bb-review-item-end .bb-compact-step{min-width:76px}
+.bb-review-item-end .bb-compact-step button{width:26px;height:28px}
+.bb-review-secure{display:flex;align-items:center;gap:3px;color:#36654c;font-size:11px;font-weight:600}
+.bb-review-options{display:grid;padding:4px 10px}
+.bb-review-options button{display:flex;align-items:center;gap:9px;text-align:left;padding:10px 3px;border-bottom:1px solid #eeeae7;min-height:49px}
+.bb-review-options button:last-child{border:0}
+.bb-review-options button>span{flex:1;display:grid;gap:2px;min-width:0}
+.bb-review-options button>span strong{font-size:13px;line-height:1.3;font-weight:650}
+.bb-review-options button small{font-size:11px;color:#77706c}
+.bb-review-options button i{width:17px;height:17px;border:1px solid #c8c0bc;border-radius:50%;flex:none}
+.bb-review-options button[aria-pressed=true]{color:#bc1232}
+.bb-review-options button[aria-pressed=true] i{border:5px solid #e91437}
+.bb-review-options button:disabled{opacity:.52}
+.bb-review-bill .bb-compact-line{padding:10px 12px;color:#6e6661;font-size:12px}
+.bb-review-total{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#faf8f5;border-radius:0 0 12px 12px;border-top:1px solid #eeeae7;font-size:14px}
+.bb-review-hint{display:flex;align-items:center;gap:6px;color:#78716c;font-size:11px;padding:3px 4px}
+.bb-review-items>.bb-review-hint{padding:12px}
+@media(max-width:360px){.bb-review-v2{padding:10px;gap:8px}.bb-review-item{grid-template-columns:34px minmax(0,1fr) auto;padding:8px;gap:6px}.bb-review-thumb{width:34px;height:34px}.bb-review-pickup{padding:10px;gap:7px}.bb-review-pickup-copy strong{font-size:12px}}

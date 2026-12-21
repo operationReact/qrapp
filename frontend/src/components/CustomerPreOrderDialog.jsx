@@ -10,7 +10,7 @@ import { createPreOrder,cancelMyOrder } from "@/services/order-service";
 import { walletGetBalance } from "@/services/wallet-service";
 import { preOrderItemsOptions } from "@/query/options/orders";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, MapPin, UtensilsCrossed } from "lucide-react";
+import { ChevronLeft, MapPin, UtensilsCrossed, CalendarDays, Clock3, ShoppingBag, ShieldCheck } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -286,17 +286,32 @@ function LiveCustomerPreOrderDialog({
             <div className="bb-compact-dish-copy"><h3>{item.name}</h3><div><strong>{formatCurrency(item.price)}</strong>{qty>0?<div className="bb-compact-step"><button type="button" aria-label={"Remove one "+item.name} onClick={()=>setQty(item.id,-1)}><MinusIcon/></button><span>{qty}</span><button type="button" disabled={qty>=100} aria-label={"Add one more "+item.name} onClick={()=>setQty(item.id,1)}><PlusIcon/></button></div>:<button type="button" className="bb-compact-add" aria-label={"Add one "+item.name} onClick={()=>setQty(item.id,1)}>ADD +</button>}</div></div>
           </article>})}
         </div>}
-      </div></>:<div className="bb-compact-review">
-        <section><div className="bb-compact-review-head"><h2>Scheduled pickup</h2><button type="button" onClick={()=>setReview(false)} disabled={submitting}>Edit</button></div><strong>{scheduledLabel} · {schedule.period?.name} · IST</strong>{!schedule.valid&&<p role="alert">Pickup is no longer available. Edit your pickup time.</p>}</section>
-        <section><div className="bb-compact-review-head"><h2>Your items</h2><button type="button" onClick={()=>setReview(false)} disabled={submitting}>Edit</button></div>{selectedItems.map(({item,qty})=><div className="bb-compact-line" key={item.id}><span>{item.name} × {qty}</span><strong>{formatCurrency(item.price*qty)}</strong></div>)}</section>
-        {!needsLogin&&!pendingSocial&&<section><h2>Payment method</h2>
-        {paymentConfigLoading?<p>Loading payment methods…</p>:paymentConfigError?<button type="button" onClick={()=>retryPaymentConfig()}>Payment methods unavailable. Retry</button>:<div className="bb-compact-payment">
-          {razorpayEnabled&&<button type="button" aria-pressed={effectivePaymentMethod==="RAZORPAY"} onClick={()=>setPaymentMethod("RAZORPAY")}><CreditCardIcon size={20}/><span><strong>UPI, card or net banking</strong><small>Secure online payment</small></span></button>}
-          {walletEnabled&&<button type="button" aria-pressed={effectivePaymentMethod==="WALLET"} disabled={!canPayWallet} onClick={()=>setPaymentMethod("WALLET")}><WalletIcon size={20}/><span><strong>Bro &amp; Bro Wallet</strong><small>{formatCurrency(walletBalance)} balance{canPayWallet?"":" · insufficient"}</small></span></button>}
-          {!razorpayEnabled&&(!walletEnabled||!canPayWallet)&&<p role="alert">No available payment method for this order.</p>}
-        </div>}</section>}
-        <section><h2>Bill summary</h2><div className="bb-compact-line"><span>Item total</span><strong>{formatCurrency(grandTotal)}</strong></div><div className="bb-compact-line bb-compact-total"><strong>Total payable</strong><strong>{formatCurrency(grandTotal)}</strong></div></section>
-        <p className="bb-compact-review-note"><InfoIcon size={16}/> Pickup updates will appear in My Orders.</p>
+      </div></>:<div className="bb-review-v2">
+        <section className="bb-review-pickup">
+          <div className="bb-review-icon"><CalendarDays size={21}/></div>
+          <div className="bb-review-pickup-copy"><span>Scheduled pickup</span><strong>{scheduledLabel || "Choose a pickup time"}</strong><small>{schedule.period?.name} · IST</small></div>
+          <button className="bb-review-edit" type="button" onClick={()=>setReview(false)} disabled={submitting}>Edit</button>
+          {!schedule.valid&&<p role="alert">Pickup is no longer available. Edit your pickup time.</p>}
+        </section>
+        <section className="bb-review-items">
+          <div className="bb-review-heading"><h2><ShoppingBag size={17}/> Your order <small>{count}</small></h2><button className="bb-review-edit" type="button" onClick={()=>setReview(false)} disabled={submitting}>Add items</button></div>
+          {selectedItems.map(({item,qty})=><article className="bb-review-item" key={item.id}>
+            <div className="bb-review-thumb"><UtensilsCrossed size={19}/>{item.imageUrl&&<img src={item.imageUrl} alt="" onError={e=>{e.currentTarget.hidden=true}}/>}</div>
+            <div className="bb-review-item-name"><strong>{item.name}</strong><small>{formatCurrency(item.price)} each</small></div>
+            <div className="bb-review-item-end"><strong>{formatCurrency(item.price*qty)}</strong><div className="bb-compact-step"><button type="button" aria-label={"Remove one "+item.name} disabled={submitting} onClick={()=>setQty(item.id,-1)}><MinusIcon/></button><span>{qty}</span><button type="button" aria-label={"Add one more "+item.name} disabled={submitting||qty>=100} onClick={()=>setQty(item.id,1)}><PlusIcon/></button></div></div>
+          </article>)}
+          {!selectedItems.length&&<p className="bb-review-hint">No items selected. Add dishes to continue.</p>}
+        </section>
+        {!needsLogin&&!pendingSocial&&<section className="bb-review-payment">
+          <div className="bb-review-heading"><h2>Payment method</h2><span className="bb-review-secure"><ShieldCheck size={14}/> Secure</span></div>
+          {paymentConfigLoading?<p>Loading payment methods…</p>:paymentConfigError?<button type="button" onClick={()=>retryPaymentConfig()}>Payment methods unavailable. Retry</button>:<div className="bb-review-options">
+            {razorpayEnabled&&<button type="button" aria-pressed={effectivePaymentMethod==="RAZORPAY"} disabled={submitting} onClick={()=>setPaymentMethod("RAZORPAY")}><CreditCardIcon size={20}/><span><strong>UPI, card or net banking</strong><small>Pay online</small></span><i aria-hidden="true"/></button>}
+            {walletEnabled&&<button type="button" aria-pressed={effectivePaymentMethod==="WALLET"} disabled={!canPayWallet||submitting} onClick={()=>setPaymentMethod("WALLET")}><WalletIcon size={20}/><span><strong>Bro &amp; Bro Wallet</strong><small>{formatCurrency(walletBalance)} balance{canPayWallet?"":" · insufficient"}</small></span><i aria-hidden="true"/></button>}
+            {!razorpayEnabled&&(!walletEnabled||!canPayWallet)&&<p role="alert">No available payment method for this order.</p>}
+          </div>}
+        </section>}
+        <section className="bb-review-bill"><div className="bb-review-heading"><h2>Bill summary</h2></div><div className="bb-compact-line"><span>Item total</span><strong>{formatCurrency(grandTotal)}</strong></div><div className="bb-review-total"><strong>Total payable</strong><strong>{formatCurrency(grandTotal)}</strong></div></section>
+        <p className="bb-review-hint"><Clock3 size={14}/> Track your pickup in My Orders.</p>
       </div>}
     </div>
     <Footer className="bb-compact-bottom"><div><strong>{formatCurrency(grandTotal)}</strong><small>{count} {count===1?"item":"items"}{!review&&schedule.period?" · "+schedule.period.name:""}</small></div>

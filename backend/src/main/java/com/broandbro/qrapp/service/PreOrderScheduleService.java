@@ -5,8 +5,6 @@ import com.broandbro.qrapp.entity.MenuItem;
 import com.broandbro.qrapp.exception.OrderValidationException;
 import com.broandbro.qrapp.repository.AppSettingRepository;
 import com.broandbro.qrapp.repository.LocationRepository;
-import com.broandbro.qrapp.repository.OrderRepository;
-import com.broandbro.qrapp.enums.OrderStatus;
 import com.broandbro.qrapp.time.BusinessTime;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,16 +19,16 @@ import java.util.*;
 public class PreOrderScheduleService {
     private final AppSettingRepository settings;
     private final LocationRepository locations;
-    private final OrderRepository orders;
     private static final ObjectMapper JSON = new ObjectMapper();
 
     public record Rules(boolean enabled, int leadDays, int capacity, String cutoff, boolean weekends) {}
     /** A serving window, e.g. Lunch 11:30–14:00 with a pickup slot every 30 minutes (end inclusive). */
     public record MealPeriod(String id, String name, String start, String end, int intervalMinutes) {}
-    public record Slot(String time, int remaining, String period) {}
+    /** remaining is a legacy availability flag (1=open, 0=closed), not an order count. */
+    public record Slot(String time, int remaining, String period, boolean available) {}
     public record Schedule(Rules rules, LocalDate earliestDate, LocalDate date, List<MealPeriod> periods, List<Slot> slots, LocalDate maxDate) {}
 
-    public static Rules defaults() { return new Rules(true, 1, 30, "18:00", false); }
+    public static Rules defaults() { return new Rules(true, 1, 0, "18:00", false); }
     /** Fixed meal categories; location administrators can adjust their serving times. */
     public static final List<MealPeriod> DEFAULT_PERIODS = List.of(
             new MealPeriod("breakfast", "Breakfast", "08:00", "10:30", 30),
@@ -43,7 +41,7 @@ public class PreOrderScheduleService {
     private Rules rules(Long id) {
         return settings.findById(key(id)).map(s -> {
             String[] v = s.getValue().split(",", -1);
-            return new Rules(Boolean.parseBoolean(v[0]), Integer.parseInt(v[1]), Integer.parseInt(v[2]), v[3], false);
+            return new Rules(Boolean.parseBoolean(v[0]), Integer.parseInt(v[1]), 0, v[3], false);
         }).orElseGet(PreOrderScheduleService::defaults);
     }
 
@@ -141,27 +139,26 @@ public class PreOrderScheduleService {
         LocalDate chosen = date == null ? first : date;
         List<Slot> slots = slotTimes(periods).entrySet().stream().map(e -> {
             LocalDateTime pickup = chosen.atTime(e.getKey());
-            int remaining = r.enabled() && validDate(r, pickup, now, periods)
-                ? Math.max(0, r.capacity() - (int)Math.min(Integer.MAX_VALUE, orders.countPreOrderReservations(id, pickup, OrderStatus.CANCELLED, 0L))) : 0;
-            return new Slot(e.getKey().toString(), remaining, e.getValue());
+            boolean available = r.enabled() && validDate(r, pickup, now, periods);
+            return new Slot(e.getKey().toString(), available ? 1 : 0, e.getValue(), available);
         }).toList();
         return new Schedule(r, first, chosen, periods, slots, now.toLocalDate().plusDays(7));
     }
     @Transactional
     public Rules update(Long id, Rules r) {
         lockLocation(id);
-        if (r == null || r.leadDays() < 1 || r.leadDays() > 7 || r.capacity() < 1 || r.capacity() > 300
+        if (r == null || r.leadDays() < 1 || r.leadDays() > 7
                 || r.cutoff() == null || !r.cutoff().matches("[0-2][0-9]:[0-5][0-9]"))
-            throw new OrderValidationException("INVALID_BOOKING_RULES", "Enter a valid lead time, capacity and daily cutoff.");
+            throw new OrderValidationException("INVALID_BOOKING_RULES", "Enter a valid lead time and daily cutoff.");
         try { LocalTime.parse(r.cutoff()); } catch (DateTimeException e) {
             throw new OrderValidationException("INVALID_BOOKING_RULES", "Enter a valid cutoff time.");
         }
         AppSetting setting = settings.findById(key(id)).orElseGet(AppSetting::new);
         setting.setKey(key(id));
         setting.setDescription("Location pre-order booking rules");
-        setting.setValue(r.enabled()+","+r.leadDays()+","+r.capacity()+","+r.cutoff()+",false");
+        setting.setValue(r.enabled()+","+r.leadDays()+",0,"+r.cutoff()+",false");
         settings.save(setting);
-        return new Rules(r.enabled(), r.leadDays(), r.capacity(), r.cutoff(), false);
+        return new Rules(r.enabled(), r.leadDays(), 0, r.cutoff(), false);
     }
 
     /** Checks names, times and overlaps; returns the periods sorted by start time. */
@@ -214,7 +211,7 @@ public class PreOrderScheduleService {
         return periods;
     }
 
-    /** Serializes booking/capacity validation per food court, in the caller's transaction. */
+    /** Serializes booking-rule validation per food court, in the caller's transaction. */
     @Transactional
     public void reserve(Long id, LocalDateTime pickup, Long excludedOrderId) {
         lockLocation(id);
@@ -222,7 +219,5 @@ public class PreOrderScheduleService {
         if (!r.enabled()) throw new OrderValidationException("PREORDER_PAUSED", "Pre-orders are paused at this food court.");
         if (!validDate(r, pickup, BusinessTime.now(), periods(id)))
             throw new OrderValidationException("INVALID_PICKUP", "Choose an available future pickup date and slot.");
-        if (orders.countPreOrderReservations(id, pickup, OrderStatus.CANCELLED, excludedOrderId == null ? 0L : excludedOrderId) >= r.capacity())
-            throw new OrderValidationException("PICKUP_SLOT_FULL", "This pickup slot is full. Please choose another.");
     }
 }

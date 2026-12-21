@@ -19,6 +19,7 @@ export function pickupLabel(value) {
 function addDays(day,n) { const d=new Date(day+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10); }
 function datePart(day,options) {return new Intl.DateTimeFormat("en-IN",{...options,timeZone:"UTC"}).format(new Date(day+"T00:00:00Z"))}
 export function slotLabel(time) {const [h,m]=time.split(":").map(Number);return `${h%12||12}:${String(m).padStart(2,"0")} ${h<12?"AM":"PM"}`}
+const slotAvailable = slot => slot.available ?? slot.remaining > 0;
 const isWeekend = day => [0,6].includes(new Date(day+"T00:00:00Z").getUTCDay());
 
 /** Groups the API's slots under its meal periods, in period order. */
@@ -40,7 +41,7 @@ export function usePreOrderSchedule(locationId, initial, autoSelect = false) {
   const schedule=query.data;
   const chosen=date||schedule?.date||"";
   const maximum=schedule?.maxDate||indiaDate(7);
-  const available=(schedule?.slots||[]).filter(s=>s.remaining>0);
+  const available=(schedule?.slots||[]).filter(slotAvailable);
   const slot=available.find(s=>s.time===time);
   const periodId=selectedPeriod||slot?.period||schedule?.periods?.[0]?.id||"";
   const period=schedule?.periods?.find(p=>p.id===periodId)||null;
@@ -76,7 +77,7 @@ export default function PreOrderSchedulePicker({model,onTimeChange,onPeriodChang
   const slots=groups.find(g=>g.id===periodId)?.slots||[];
   const choosePeriod=p=>{selectPeriod(p.id);onPeriodChange?.(p.id);setShowTimes(false)};
   const chooseTime=slot=>{if(mealCounts){setPendingTime(slot.time);return;}setTime(slot.time);onTimeChange?.(slot);setShowTimes(false)};
-  const applyTime=()=>{const slot=slots.find(s=>s.time===pendingTime&&s.remaining>0);if(slot){setTime(slot.time);onTimeChange?.(slot);setShowTimes(false);}};
+  const applyTime=()=>{const slot=slots.find(s=>s.time===pendingTime&&slotAvailable(s));if(slot){setTime(slot.time);onTimeChange?.(slot);setShowTimes(false);}};
   return <section className="bb-compact-schedule">
     <div className="bb-compact-date-head"><strong>Pickup date</strong><small>{datePart(days[0],{month:"short",day:"numeric"})} – {datePart(days[6],{month:"short",day:"numeric"})}</small></div>
     <div className="bb-compact-days" role="group" aria-label="Pickup date">
@@ -90,8 +91,8 @@ export default function PreOrderSchedulePicker({model,onTimeChange,onPeriodChang
         {(schedule?.periods||[]).map(p=>{const Icon=ICONS[p.id];return <button key={p.id} type="button" role="tab" aria-selected={periodId===p.id} onClick={()=>choosePeriod(p)}>{Icon&&<Icon size={14}/>} {p.name}{mealCounts&&<small>{mealCounts[p.id]??0}</small>}</button>})}
       </div>
       <div className="bb-compact-time"><span><Clock size={15}/> Pickup time <small>· IST</small></span><button type="button" aria-expanded={showTimes} disabled={!slots.length} onClick={()=>{setPendingTime(time);setShowTimes(v=>!v)}}>{model.valid?slotLabel(time):"Select time"} <ChevronDown size={15}/></button></div>
-      {showTimes&&<>{mealCounts&&<button type="button" className="bb-compact-slot-backdrop" aria-label="Dismiss pickup times" onClick={()=>setShowTimes(false)}/>}<div className={mealCounts?"bb-compact-slots bb-compact-slot-sheet":"bb-compact-slots"} role="group" aria-label="Pickup slots"><div><strong>Pickup time</strong><button type="button" aria-label="Close pickup slots" onClick={()=>setShowTimes(false)}><X size={16}/></button></div><div className="bb-compact-slot-grid">{slots.map(s=><button type="button" key={s.time} aria-pressed={s.time===(mealCounts?pendingTime:time)} disabled={!s.remaining} onClick={()=>chooseTime(s)}>{slotLabel(s.time)}<small>{s.remaining?s.remaining+" left":"Full"}</small></button>)}</div>{mealCounts&&<button type="button" className="bb-compact-slot-done" disabled={!slots.some(s=>s.time===pendingTime&&s.remaining>0)} onClick={applyTime}>Done</button>}</div></>}
-      {schedule&&schedule.date===date&&!slots.some(s=>s.remaining>0)&&<p className="bb-compact-empty">No available slots for this meal. Choose another date or meal.</p>}
+      {showTimes&&<>{mealCounts&&<button type="button" className="bb-compact-slot-backdrop" aria-label="Dismiss pickup times" onClick={()=>setShowTimes(false)}/>}<div className={mealCounts?"bb-compact-slots bb-compact-slot-sheet":"bb-compact-slots"} role="group" aria-label="Pickup slots"><div><strong>Pickup time</strong><button type="button" aria-label="Close pickup slots" onClick={()=>setShowTimes(false)}><X size={16}/></button></div><div className="bb-compact-slot-grid">{slots.map(s=><button type="button" key={s.time} aria-pressed={s.time===(mealCounts?pendingTime:time)} disabled={!slotAvailable(s)} onClick={()=>chooseTime(s)}>{slotLabel(s.time)}</button>)}</div>{mealCounts&&<button type="button" className="bb-compact-slot-done" disabled={!slots.some(s=>s.time===pendingTime&&slotAvailable(s))} onClick={applyTime}>Done</button>}</div></>}
+      {schedule&&schedule.date===date&&!slots.some(slotAvailable)&&<p className="bb-compact-empty">No available slots for this meal. Choose another date or meal.</p>}
     </>}
   </section>
 }
