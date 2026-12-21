@@ -1,3 +1,4 @@
+import { imageGenerationError } from "@/lib/imageGenerationError";
 import { useState, useRef, useEffect } from "react";
 import PropTypes from "prop-types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -106,7 +107,8 @@ function ItemCard({ item, onSaved }) {
       setSelectedAiUrl(null);
       setAiError(null);
     },
-    onError: () => setAiError("Failed to generate AI images. Try again."),
+    onMutate: () => setAiError(null),
+    onError: (err) => setAiError(imageGenerationError(err)),
   });
   const saveAiMutation = useMutation({
     mutationFn: async () => {
@@ -410,7 +412,7 @@ function ItemCard({ item, onSaved }) {
               </Button>
 
               {aiError && (
-                <p className="text-xs text-destructive">{aiError}</p>
+                <p className="bb-menu-ai-error" role="alert">{aiError}</p>
               )}
 
               {/* AI thumbnails */}

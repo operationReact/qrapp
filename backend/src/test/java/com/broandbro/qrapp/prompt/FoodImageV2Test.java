@@ -57,4 +57,21 @@ class FoodImageV2Test {
         out.reset(); ImageIO.write(image,"png",out);
         assertThat(CategoryImageQuality.requireAcceptable(out.toByteArray(), true)).isNotEmpty();
     }
+
+    @Test void previewPreservesProviderThrottleWithoutWrappingItAsGeneric500() {
+        var repo = org.mockito.Mockito.mock(com.broandbro.qrapp.repository.MenuRepository.class);
+        var ai = org.mockito.Mockito.mock(com.broandbro.qrapp.service.ai.ImageGenerationService.class);
+        var storage = org.mockito.Mockito.mock(com.broandbro.qrapp.storage.ImageStorageService.class);
+        var item = org.mockito.Mockito.mock(com.broandbro.qrapp.entity.MenuItem.class);
+        var location = com.broandbro.qrapp.entity.Location.builder().id(7L).build();
+        org.mockito.Mockito.when(repo.findById(11L)).thenReturn(java.util.Optional.of(item));
+        org.mockito.Mockito.when(item.getName()).thenReturn("Full Meal Thali");
+        org.mockito.Mockito.when(item.getLocation()).thenReturn(location);
+        org.mockito.Mockito.when(item.getIsVeg()).thenReturn(true);
+        var providerFailure = new com.broandbro.qrapp.exception.ImageProviderThrottleException("Provider rate limit", 30, false, false);
+        org.mockito.Mockito.when(ai.generateFoodImage("Full Meal Thali", null, true, null, null)).thenThrow(providerFailure);
+        var service = new com.broandbro.qrapp.service.ai.MenuItemImageGenerationService(repo, ai, storage, builder, Runnable::run);
+        assertThatThrownBy(() -> service.generateImageOptions(11L, 1)).isSameAs(providerFailure);
+        org.mockito.Mockito.verifyNoInteractions(storage);
+    }
 }

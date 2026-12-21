@@ -54,7 +54,6 @@ import {
   CaretRightIcon,
   CurrencyInrIcon,
   ImageIcon,
-  TagIcon,
   FunnelIcon,
   LegoIcon,
   MagnifyingGlassIcon,
@@ -63,7 +62,6 @@ import {
   SparkleIcon,
   TrashIcon,
   UploadIcon,
-  WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
@@ -109,7 +107,6 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
     const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
 
     const openToolsMenu  = () => { setToolsView("menu");  setToolsOpen(true); };
-    const openTrashView  = () => { setToolsView("trash"); setToolsOpen(true); };
     const handleToolsClose = (open) => {
       setToolsOpen(open);
       if (!open) setTimeout(() => setToolsView("menu"), 300);
@@ -329,7 +326,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
     );
 
     const filteredItems = menu.filter((item) => {
-      const haystack = [item.name, item.description, item.category, item.tag]
+      const haystack = [item.name, item.description, item.category?.name, item.tag?.name]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
@@ -374,7 +371,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
 
       // MISSING_IMAGE quick-filter
       if (quickFilter === "MISSING_IMAGE") {
-        return !item.imageUrl;
+        return !item.imageUrl || brokenImageIds.has(item.id);
       }
 
       if (quickFilter === "AVAILABLE"   && !item.available) return false;
@@ -387,7 +384,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
       let count = 0;
       if (selectedTags.length > 0) count += selectedTags.length;
       if (filters.showRecommended) count += 1;
-      if (filters.isVeg === true) count += 1;
+      if (filters.isVeg !== null) count += 1;
       return count;
     }, [selectedTags, filters]);
 
@@ -404,29 +401,15 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
         <section className="bb-catalog" aria-label="Menu catalog">
           <div className="bb-catalog-toolbar">
             <div className="bb-catalog-metrics">
-              <span className="bb-catalog-stat"><LegoIcon aria-hidden="true" /><span>Items</span><strong>{totalItems}</strong></span>
-              <span className="bb-catalog-stat"><TagIcon aria-hidden="true" /><span>Categories</span><strong>{allCategories.length}</strong></span>
+              <div><strong>{totalItems}</strong><span>Items</span></div>
+              <div><strong>{allCategories.length}</strong><span>Categories</span></div>
+              <div><strong>{avgMargin == null ? "—" : avgMargin+"%"}</strong><span>Avg. margin</span></div>
             </div>
             <div className="bb-catalog-actions">
-              <button type="button" className="bb-catalog-primary" onClick={() => navigate({ to: "/admin/manage-menu" })}>
-                <PlusIcon weight="bold" aria-hidden="true" /> Add Item
-              </button>
-              <button type="button" className="bb-catalog-secondary" onClick={openToolsMenu}>
-                <SlidersIcon aria-hidden="true" /> Tools
-              </button>
+              <button type="button" className="bb-catalog-primary" onClick={() => navigate({ to: "/admin/manage-menu" })}><PlusIcon weight="bold" aria-hidden="true"/> Add item</button>
+              <button type="button" className="bb-catalog-secondary" onClick={openToolsMenu}><SlidersIcon aria-hidden="true"/> Tools</button>
             </div>
           </div>
-          {(avgMargin != null || deletedItems.length > 0) && (
-            <div className="bb-catalog-extra">
-              {avgMargin != null && (
-                <span className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-semibold ${avgMargin >= 50 ? "bg-emerald-50 text-emerald-700" : avgMargin >= 25 ? "bg-yellow-50 text-yellow-700" : "bg-red-50 text-red-600"}`}>Avg Margin {avgMargin}%</span>
-              )}
-              {deletedItems.length > 0 && (
-                <button type="button" className="bb-catalog-stat" onClick={openTrashView}><TrashIcon aria-hidden="true" /> Trash <strong>{deletedItems.length}</strong></button>
-              )}
-            </div>
-          )}
-
         {/* ── Search ──────────────────────────────────────────────── */}
         <div className="bb-catalog-search">
           <ButtonGroup className="w-full">
@@ -457,37 +440,16 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
           </ButtonGroup>
         </div>
 
-        {/* Compact catalog health actions */}
-        {(missingCostCount > 0 || totalMissingImageCount > 0) && (
-          <div className="bb-catalog-health">
-            <div className="bb-catalog-health-heading">
-              <WarningCircleIcon weight="fill" aria-hidden="true" />
-              <strong>{missingCostCount + totalMissingImageCount} issues need attention</strong>
-            </div>
-            <div className="bb-catalog-health-actions">
-              {missingCostCount > 0 && (
-                <button type="button" className="bb-catalog-issue" onClick={() => setBulkCostOpen(true)} title="Set missing costs">
-                  <CurrencyInrIcon aria-hidden="true" /><strong>{missingCostCount}</strong> missing costs
-                </button>
-              )}
-              {totalMissingImageCount > 0 && (
-                <>
-                  <button type="button" className="bb-catalog-issue" onClick={() => setMissingImagesOpen(true)} title="Manage missing images">
-                    <ImageIcon aria-hidden="true" /><strong>{totalMissingImageCount}</strong> missing images
-                  </button>
-                  <MenuImageBatchPanel compact locationId={activeLocationId} onOpen={()=>setMissingImagesOpen(true)}/>
-                  {(imageSummary.completed != null || imageSummary.failed != null) && (
-                    <span className="bb-catalog-progress" role="status">
-                      {imageSummary.completed || 0} completed · {imageSummary.failed || 0} failed
-                    </span>
-                  )}
-                </>
-              )}
-            </div>
+        <div className="bb-catalog-health" aria-label="Catalog maintenance">
+          <div className="bb-catalog-health-actions">
+            <button type="button" className="bb-catalog-issue" onClick={()=>setBulkCostOpen(true)}><CurrencyInrIcon/><strong>{missingCostCount}</strong> Missing costs</button>
+            <button type="button" className="bb-catalog-issue" onClick={()=>setMissingImagesOpen(true)}><ImageIcon/><strong>{totalMissingImageCount}</strong> Missing images</button>
           </div>
-        )}
-
-        <div className="bb-batch-entry"><button type="button" className="bb-catalog-secondary" onClick={()=>setMissingImagesOpen(true)}>Image generation progress</button></div>
+          <div className="bb-catalog-batch-line">
+            <MenuImageBatchPanel compact locationId={activeLocationId} onOpen={()=>setMissingImagesOpen(true)}/>
+            {(imageSummary.completed != null || imageSummary.failed != null) && <span className="bb-catalog-progress" role="status">{imageSummary.completed || 0} done · {imageSummary.failed || 0} failed</span>}
+          </div>
+        </div>
         {/* CONTENT */}
         <div className="bb-catalog-list">
           <CategoriesScroll
@@ -498,6 +460,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
             onChange={setActiveCategoryId}
           />
 
+          <div className="bb-catalog-results"><span>{filteredItems.length} of {totalItems} items</span>{quickFilter!=="ALL"&&<button onClick={()=>setQuickFilter("ALL")}>Clear status filter</button>}</div>
           <div className="bb-catalog-grid">
             {loadingMenu &&
               Array.from({ length: 6 }).map((_, i) => (
@@ -583,13 +546,14 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
                   <div className="bb-catalog-tool-icon"><SlidersIcon aria-hidden="true" /></div>
                   <div>
                     <DrawerTitle className="text-lg font-bold">Menu Tools</DrawerTitle>
-                    <DrawerDescription className="text-xs">Manage your catalog in one place.</DrawerDescription>
+                    <DrawerDescription className="sr-only">Manage catalog tools</DrawerDescription>
                   </div>
                 </DrawerHeader>
                 <div className="bb-catalog-tool-list">
                   {[
                     { title: "Manage Categories", description: "Create and manage menu categories", Icon: LegoIcon, action: () => { setToolsOpen(false); setCategoriesModalOpen(true); } },
                     { title: "Bulk Upload", description: "Add or update multiple items at once", Icon: UploadIcon, action: () => { setToolsOpen(false); setBulkUploadOpen(true); } },
+                    { title: "Image studio", description: "Generate or review images", Icon: SparkleIcon, action: ()=>{setToolsOpen(false);setMissingImagesOpen(true);} },
                     { title: "Trash", description: "View and restore deleted menu items", Icon: TrashIcon, action: () => setToolsView("trash"), count: deletedItems.length },
                   ].map(({title, description, Icon, action, count}) => (
                     <button key={title} type="button" className="bb-catalog-tool" onClick={action}>

@@ -1,3 +1,5 @@
+import { imageGenerationError } from "@/lib/imageGenerationError";
+import "@/styles/menu-catalog-premium.css";
 import OrderingAvailabilityField from "@/components/OrderingAvailabilityField";
 import {orderingAvailability} from "@/lib/preOrderFlow";
 import { useEffect, useState, useRef } from "react";
@@ -128,7 +130,8 @@ export default function MenuItemEditModal({
       selectedAiImageRef.current = null;
       setAiError(null);
     },
-    onError: () => setAiError("Failed to generate AI images. Please try again."),
+    onMutate: () => setAiError(null),
+    onError: (err) => setAiError(imageGenerationError(err)),
   });
 
   const applyAiImageMutation = useMutation({
@@ -344,12 +347,12 @@ export default function MenuItemEditModal({
         }
       }}
     >
-      <SheetContent className="data-[side=right]:w-full! max-w-full! sm:max-w-2xl! gap-0 overflow-hidden">
-        <SheetHeader className="shrink-0 border-b px-4 py-3 pr-14">
-          <SheetTitle className="text-base font-semibold">Update Menu Item</SheetTitle>
+      <SheetContent className="bb-menu-editor gap-0 overflow-hidden">
+        <SheetHeader className="bb-menu-editor-header shrink-0 border-b px-4 py-3 pr-14">
+          <SheetTitle className="text-base font-semibold">Edit menu item</SheetTitle>
           <p className="truncate text-xs text-muted-foreground">{item.name}</p>
         </SheetHeader>
-        <nav aria-label="Edit menu item sections" className="grid shrink-0 grid-cols-4 gap-1 border-b bg-muted/30 px-2 py-2">
+        <nav aria-label="Edit menu item sections" className="bb-menu-editor-tabs grid shrink-0 grid-cols-4 gap-1 border-b px-2 py-2">
           {[["details", "Details"], ["pricing", "Pricing"], ["media", "Media"], ["settings", "Settings"]].map(([id, label]) => (
             <button key={id} type="button" aria-pressed={editTab === id}
               onClick={() => setEditTab(id)}
@@ -367,10 +370,7 @@ export default function MenuItemEditModal({
           <div className="space-y-3">
             <div data-edit-panel="details" className={editTab === "details" ? "" : "hidden"}>
             <FieldSet className="gap-3">
-              <FieldLegend>Essential Details</FieldLegend>
-              <FieldDescription className="mt-1 text-sm text-muted-foreground">
-                The essential information customers will see.
-              </FieldDescription>
+
               <FieldGroup className="mt-2 grid gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel>Name</FieldLabel>
@@ -429,9 +429,10 @@ export default function MenuItemEditModal({
             <div data-edit-panel="pricing" className={editTab === "pricing" ? "" : "hidden"}>
               <FieldSet className="gap-3">
                 <FieldLegend>Pricing &amp; cost</FieldLegend>
+                {form.price !== "" && form.estimatedCost !== "" && Number(form.price)>0 && <div className="bb-editor-margin"><span>Profit ₹{(Number(form.price)-Number(form.estimatedCost)).toFixed(2)}</span><strong>{((Number(form.price)-Number(form.estimatedCost))/Number(form.price)*100).toFixed(1)}% margin</strong></div>}
                 <FieldGroup className="grid gap-3 sm:grid-cols-2">
                 <Field>
-                  <FieldLabel>Price</FieldLabel>
+                  <FieldLabel>Selling price (₹)</FieldLabel>
                   <FieldContent>
                     <Input
                       type="number"
@@ -465,14 +466,11 @@ export default function MenuItemEditModal({
             </div>
             <div data-edit-panel="media" className={editTab === "media" ? "" : "hidden"}>
             <FieldSet className="gap-3">
-              <FieldLegend className="font-medium">Visuals</FieldLegend>
-              <FieldDescription className="mt-1 text-sm text-muted-foreground">
-                Upload an image, provide an external link, or generate one with AI.
-              </FieldDescription>
+
 
               <FieldGroup className="mt-2 grid gap-3 sm:grid-cols-2">
                 <Field>
-                  <FieldLabel>Upload Image</FieldLabel>
+                  <FieldLabel>Upload photo <span className="text-muted-foreground text-xs font-normal">· up to 5 MB</span></FieldLabel>
                   <FieldContent>
                     <div className="flex items-center gap-4">
                       <Input
@@ -482,14 +480,12 @@ export default function MenuItemEditModal({
                         onChange={handleFileChange}
                       />
                     </div>
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      Max 5MB limit.
-                    </p>
+
                   </FieldContent>
                 </Field>
 
                 <Field>
-                  <FieldLabel>External Image URL</FieldLabel>
+                  <FieldLabel>Image URL</FieldLabel>
                   <FieldContent>
                     <Input
                       value={form.imageUrl}
@@ -507,7 +503,7 @@ export default function MenuItemEditModal({
                       <img
                         src={computeImageSrc(form.previewUrl)}
                         alt="Preview"
-                        className="h-32 w-32 rounded-2xl object-cover shadow-sm border"
+                        className="h-24 w-24 rounded-xl object-cover border"
                       />
                       {form.previewUrl && (
                         <Button
@@ -525,22 +521,22 @@ export default function MenuItemEditModal({
                 )}
               </FieldGroup>
 
-              {/* AI Image Generation */}
-              <div className="mt-6 rounded-lg border border-dashed border-purple-300 bg-purple-50/50 p-4 space-y-3">
+              {/* AI image studio */}
+              <div className="bb-menu-ai-studio">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <div className="flex items-center gap-2">
-                    <Wand2 className="size-4 text-purple-700" />
-                    <span className="text-sm font-medium text-purple-800">AI Image Generation</span>
+                    <Wand2 className="size-4 text-[#a61e38]" />
+                    <span className="text-sm font-medium text-[#a61e38]">AI image studio</span>
                   </div>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="border-purple-300 text-purple-700 hover:bg-purple-100"
+                    className="border-rose-200 text-[#a61e38] hover:bg-rose-50"
                     disabled={generateAiOptionsMutation.isPending}
                     onClick={() => generateAiOptionsMutation.mutate({ isRetry: false })}
                   >
-                    {generateAiOptionsMutation.isPending && !additionalPrompt ? (
+                    {generateAiOptionsMutation.isPending ? (
                       <><Loader2 className="size-3.5 mr-1 animate-spin" />Generating…</>
                     ) : (
                       <><Wand2 className="size-3.5 mr-1" />{aiImageOptions.length > 0 ? "Regenerate" : "Generate Image"}</>
@@ -550,16 +546,16 @@ export default function MenuItemEditModal({
 
                 {/* Additional prompt hint — shown always so admin can pre-fill before first generation too */}
                 <div className="space-y-1">
-                  <label className="text-sm font-medium text-purple-700">
-                    Prompt hint <span className="text-purple-500 font-medium">(optional – describe what you want)</span>
+                  <label className="text-sm font-medium text-[#a61e38]">
+                    Prompt <span className="text-muted-foreground font-normal">(optional)</span>
                   </label>
                   <div className="flex gap-2 mt-1">
                     <Textarea
                       value={additionalPrompt}
                       onChange={(e) => setAdditionalPrompt(e.target.value)}
-                      placeholder='e.g. "add steam rising, more golden colour, show side garnish, rustic wooden plate"'
+                      placeholder="e.g. Warm lighting, fresh garnish"
                       rows={2}
-                      className="resize-none text-xs bg-white border-purple-200 focus:border-purple-400"
+                      className="resize-none text-xs bg-white border-rose-100 focus:border-rose-300"
                       disabled={generateAiOptionsMutation.isPending}
                     />
                     {aiImageOptions.length > 0 && (
@@ -567,7 +563,7 @@ export default function MenuItemEditModal({
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="self-end shrink-0 border-purple-400 text-purple-700 hover:bg-purple-100"
+                        className="self-end shrink-0 border-rose-300 text-[#a61e38] hover:bg-rose-50"
                         disabled={generateAiOptionsMutation.isPending || !additionalPrompt.trim()}
                         onClick={() => generateAiOptionsMutation.mutate({ isRetry: true })}
                         title="Retry generation with your prompt hint"
@@ -580,13 +576,13 @@ export default function MenuItemEditModal({
                       </Button>
                     )}
                   </div>
-                  <p className="text-xs text-purple-500 font-medium">
-                    Your hint is appended to the base prompt. You can retry as many times as needed.
+                  <p className="text-xs text-muted-foreground font-medium">
+                    One image per request. Verify the result before generating again.
                   </p>
                 </div>
 
                 {aiError && (
-                  <p className="text-xs text-red-600">{aiError}</p>
+                  <p className="bb-menu-ai-error" role="alert">{aiError}</p>
                 )}
 
                 {aiImageOptions.length > 0 && (
@@ -602,8 +598,8 @@ export default function MenuItemEditModal({
                           onClick={() => selectAiImage(url)}
                           className={`relative rounded-xl overflow-hidden border-2 transition-all ${
                             selectedAiImage === url
-                              ? "border-purple-500 ring-2 ring-purple-300"
-                              : "border-transparent hover:border-purple-300"
+                              ? "border-rose-500 ring-2 ring-rose-300"
+                              : "border-transparent hover:border-rose-200"
                           }`}
                         >
                           <img
@@ -612,15 +608,15 @@ export default function MenuItemEditModal({
                             className="h-24 w-24 object-cover"
                           />
                           {selectedAiImage === url && (
-                            <div className="absolute inset-0 bg-purple-500/20 flex items-center justify-center">
-                              <Check className="size-6 text-purple-700 bg-white rounded-full p-0.5" />
+                            <div className="absolute inset-0 bg-rose-500/20 flex items-center justify-center">
+                              <Check className="size-6 text-[#a61e38] bg-white rounded-full p-0.5" />
                             </div>
                           )}
                         </button>
                       ))}
                     </div>
                     {selectedAiImage && (
-                      <p className="text-xs text-purple-600 font-medium flex items-center gap-1">
+                      <p className="text-xs text-[#a61e38] font-medium flex items-center gap-1">
                         <Check className="size-3" />
                         AI image selected — click <strong>Save Changes</strong> below to save it.
                       </p>
@@ -721,7 +717,7 @@ export default function MenuItemEditModal({
             ) : null}
           </div>
         </form>
-        <SheetFooter className="shrink-0 flex-row gap-2 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <SheetFooter className="bb-menu-editor-footer shrink-0 flex-row gap-2 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <Button
             size="lg"
             type="submit"

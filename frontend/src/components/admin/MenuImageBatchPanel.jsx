@@ -27,7 +27,7 @@ export default function MenuImageBatchPanel({locationId,enabled=true,compact=fal
  const waitUntil=data?.nextRequestAt?new Date(data.nextRequestAt).getTime():0;
  const wait=Math.max(0,Math.ceil((waitUntil-now)/1000));
  const current=items.find(i=>i.state==="RUNNING");
- if(compact)return <button type="button" className="bb-catalog-primary bb-catalog-generate" onClick={onOpen}><Sparkles size={15}/>{running?`Image batch · ${done}/${total}`:"Generate all missing"}</button>;
+ if(compact)return <button type="button" className="bb-catalog-secondary bb-catalog-generate" onClick={onOpen}><Sparkles size={15}/>{running?`Image studio · ${done}/${total}`:"Image studio"}</button>;
  if(query.isLoading)return <div className="bb-batch-panel">Loading generation queue…</div>;
  if(query.isError)return <div className="bb-batch-panel" role="alert">Queue unavailable. <button onClick={()=>query.refetch()}>Retry</button></div>;
  return <section className="bb-batch-panel" aria-label="AI image generation queue">
