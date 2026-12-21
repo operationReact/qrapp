@@ -95,3 +95,17 @@ test("retail projections never enter the regular food catalogue, even in a share
  assert.doesNotMatch(route,/bb-store-desktop-snacks/);
  assert.match(read("../routes/categories.$categoryId.jsx"),/\.filter\(isRegularMenuItem\)/);
 });
+
+test("retail motion has independent product and accent layers, with reduced-motion artwork fallback",()=>{
+ const component=read("../components/home/HomeMrpProductsSection.jsx");
+ const css=read("../styles/premium-home.css");
+ assert.match(component,/bb-retail-motion-product/);
+ assert.match(component,/bb-retail-motion-accent/);
+ assert.match(component,/IntersectionObserver/);
+ assert.match(component,/prefers-reduced-motion: reduce/);
+ assert.match(css,/bb-retail-drink-launch/);
+ assert.match(css,/bb-retail-biscuit-launch/);
+ assert.match(css,/bb-retail-cookie-launch/);
+ assert.match(css,/bb-retail-ice-launch/);
+ assert.doesNotMatch(css,/bb-retail-float/);
+});

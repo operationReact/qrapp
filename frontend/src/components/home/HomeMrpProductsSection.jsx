@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import retailMotionAtlas from "@/assets/retail-motion-atlas.webp";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -20,17 +21,48 @@ function fallbackArt(label) {
   return resolveCategoryIcon(label).src;
 }
 
-function RetailCategoryTile({ category }) {
+// Use category-level illustrations, never substitute product/SKU imagery.
+function motionPreset(label) {
+  if (/biscuit|cookie|cracker/i.test(label)) return "biscuits";
+  if (/drink|beverage|soda|juice|water/i.test(label)) return "drinks";
+  return "artwork";
+}
+
+function RetailCategoryTile({ category, atlasReady }) {
+  const preset = motionPreset(category.label);
+  const layered = atlasReady && preset !== "artwork";
   const fallback = fallbackArt(category.label);
   return <Link to="/essentials" hash={category.routeKey || category.key} className={`bb-retail-tile${category.retailArtwork ? " bb-retail-tile--artwork" : ""}`} aria-label={`Shop ${category.label}, ${category.count} products`}>
-    <div className="bb-retail-art">
-      <img src={category.image || fallback} alt="" loading="lazy" decoding="async" onError={event=>{if(event.currentTarget.getAttribute("src")!==fallback)event.currentTarget.src=fallback;}} />
+    <div className="bb-retail-art" data-motion-preset={layered ? preset : "artwork"} style={layered ? {"--retail-motion-atlas": `url("${retailMotionAtlas}")`} : undefined}>
+      <img className="bb-retail-poster" src={category.image || fallback} alt="" loading="lazy" decoding="async" onError={event=>{if(event.currentTarget.getAttribute("src")!==fallback)event.currentTarget.src=fallback;}} />
+      {layered && <div className="bb-retail-motion-scene" aria-hidden="true">
+        <div className="bb-retail-motion-backdrop" />
+        <div className="bb-retail-motion-plinth" />
+        <div className="bb-retail-motion-sprite bb-retail-motion-product" />
+        <div className="bb-retail-motion-sprite bb-retail-motion-accent" />
+      </div>}
     </div>
     <span>{category.label}</span>
   </Link>;
 }
 
 export default function HomeMrpProductsSection({ locationId }) {
+  const sectionRef = useRef(null);
+  const [visible, setVisible] = useState(false);
+  const [atlasReady, setAtlasReady] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let cancelled = false;
+    const loadAtlas = () => {
+      if (media.matches) { setAtlasReady(false); return; }
+      const image = new Image();
+      image.onload = () => { if (!cancelled && !media.matches) setAtlasReady(true); };
+      image.src = retailMotionAtlas;
+    };
+    loadAtlas();
+    media.addEventListener("change", loadAtlas);
+    return () => { cancelled = true; media.removeEventListener("change", loadAtlas); };
+  }, []);
   const { data: products = [] } = useQuery({
     queryKey: ["home-mrp-products", locationId],
     queryFn: () => getCatalogProducts(locationId),
@@ -80,15 +112,28 @@ export default function HomeMrpProductsSection({ locationId }) {
     return Array.from(grouped.values()).map(category=>({...category,retailArtwork:retailArtwork.get(category.key)||category.retailArtwork,image:retailArtwork.get(category.key)||category.retailArtwork||categoryImages.get(category.key)||category.image}));
   }, [backendCategories, productCategoryImages, products, legacyProducts]);
 
-  if (!categories.length) return null;
+  const hasCategories = categories.length > 0;
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {threshold: 0.25});
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [hasCategories]);
+
+  if (!hasCategories) return null;
   return (
-    <section className="bb-retail-section" data-category-count={categories.length} aria-labelledby="home-mrp-products-heading">
+    <section ref={sectionRef} data-motion-visible={visible} className="bb-retail-section" data-category-count={categories.length} aria-labelledby="home-mrp-products-heading">
       <div className="bb-retail-header">
         <div className="bb-retail-title"><div><h2 id="home-mrp-products-heading">Snacks &amp; More</h2><p>Grab-and-go essentials</p></div></div>
         <Link to="/essentials" className="bb-retail-shop">View All <CaretRightIcon size={14}/></Link>
       </div>
       {categories.length > 0 && <div className="bb-retail-rail" role="region" aria-label="Snacks & More categories" tabIndex={0}>
-        {categories.map(category=><RetailCategoryTile key={category.key} category={category}/>)}
+        {categories.map(category=><RetailCategoryTile key={category.key} category={category} atlasReady={atlasReady}/>)}
       </div>}
     </section>
   );
