@@ -447,7 +447,6 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
           </div>
           <div className="bb-catalog-batch-line">
             <MenuImageBatchPanel compact locationId={activeLocationId} onOpen={()=>setMissingImagesOpen(true)}/>
-            {(imageSummary.completed != null || imageSummary.failed != null) && <span className="bb-catalog-progress" role="status">{imageSummary.completed || 0} done · {imageSummary.failed || 0} failed</span>}
           </div>
         </div>
         {/* CONTENT */}
