@@ -8,16 +8,16 @@ const visible = role => ADMIN_NAVIGATION.map(group => ({
   ...group, items: group.items.filter(item => hasRole({role}, item.roles))
 })).filter(group => group.items.length);
 
-test("all 43 existing admin routes are unique and assigned to a section", () => {
-  assert.equal(all.length, 43);
-  assert.equal(new Set(all.map(item => item.to)).size, 43);
+test("all 47 existing admin routes are unique and assigned to a section", () => {
+  assert.equal(all.length, 47);
+  assert.equal(new Set(all.map(item => item.to)).size, 47);
   assert.equal(ADMIN_NAVIGATION.length, 10);
   assert.equal(recommendationWorkspacePath("/admin/cart-rules"), "/admin/recommendations");
 });
 test("role filtering retains admin boundaries and limited kitchen / manager navigation", () => {
   const paths = role => visible(role).flatMap(group => group.items.map(item => item.to));
   assert.deepEqual(paths(ROLE.KITCHEN_STAFF), ["/admin/kitchen-queue"]);
-  assert.deepEqual(paths(ROLE.MANAGER).sort(), ["/admin/kitchen-queue","/admin/menu","/admin/mrp-product","/admin/global-products","/admin/stock-management"].sort());
+  assert.deepEqual(paths(ROLE.MANAGER).sort(), ["/admin/kitchen-queue","/admin/menu","/admin/menu-categories","/admin/menu-bulk-upload","/admin/menu-image-studio","/admin/menu-trash","/admin/mrp-product","/admin/global-products","/admin/stock-management"].sort());
   assert.ok(paths(ROLE.ADMIN).includes("/admin/staff-attendance"));
   assert.ok(!paths(ROLE.ADMIN).includes("/admin/cost-expenses"));
   assert.ok(!paths(ROLE.ADMIN).includes("/admin/control-center"));
@@ -28,6 +28,7 @@ test("role filtering retains admin boundaries and limited kitchen / manager navi
 test("section membership matches task workflow", () => {
   const section = path => ADMIN_NAVIGATION.find(group => group.items.some(item => item.to === path)).section;
   assert.equal(section("/admin/menu"), "Menu management");
+  for (const p of ["/admin/menu-categories", "/admin/menu-bulk-upload", "/admin/menu-image-studio", "/admin/menu-trash"]) assert.equal(section(p), "Menu management");
   assert.equal(section("/admin/pre-orders"), "Orders & service");
   assert.equal(section("/admin/staff-attendance"), section("/admin/location-staff"));
   assert.equal(section("/admin/financial-review"), section("/admin/location-expenses"));

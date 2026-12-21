@@ -159,3 +159,6 @@
 .bb-menu-editor-footer{padding:9px 12px max(9px,env(safe-area-inset-bottom))!important}
 .bb-menu-editor-footer button{height:43px;min-height:43px;border-radius:9px;font-size:13px}
 @media(min-width:560px){.bb-menu-editor form{padding:18px!important}}
+/* Menu tools moved to the sidebar (Menu management): Add item takes the whole row */
+.bb-catalog-actions.bb-catalog-actions-single{grid-template-columns:1fr}
+@media(min-width:768px){.bb-catalog-actions.bb-catalog-actions-single{grid-template-columns:auto;justify-content:end}.bb-catalog-actions-single .bb-catalog-primary{min-width:180px}}
