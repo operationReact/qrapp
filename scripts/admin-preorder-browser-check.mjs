@@ -48,7 +48,8 @@ try {
     await page.locator(".bb-ap-dish").first().waitFor();
     assert.equal(await page.locator(".bb-ap-dish").count(),63);
     assert((await page.locator(".bb-ap-list").boundingBox()).height>height*.43,"List must occupy substantial screen height");
-    assert(await page.locator(".bb-ap-dialog").evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+    assert(await page.locator(".bb-ap-dialog").evaluate(e=>{const b=e.getBoundingClientRect();return e.scrollWidth<=e.clientWidth+1&&b.left>=-1&&b.top>=-1&&b.right<=innerWidth+1&&b.bottom<=innerHeight+1;}),"Dialog must be fully inside viewport");
+    await page.screenshot({path:out+"/"+width+"-initial-menu.png"});
     await page.getByRole("button",{name:"Chapathi Combo: Lunch",exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('[aria-label="Chapathi Combo: Lunch"]')?.getAttribute("aria-pressed")==="true");
     assert.deepEqual(dishes[0].mealPeriods,["lunch"]);
