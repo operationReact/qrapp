@@ -12,6 +12,12 @@ import {
   SparkleIcon,
   CaretUpIcon,
   CaretDownIcon,
+  CameraIcon,
+  ImageBrokenIcon,
+  DotsThreeVerticalIcon,
+  PencilSimpleIcon,
+  ArrowLineUpIcon,
+  ArrowsDownUpIcon,
 } from "@phosphor-icons/react";
 
 import {
@@ -32,12 +38,19 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
 import {
   createCategory,
+  updateCategory,
   deleteCategory,
   getDeletedCategories,
   restoreCategory,
@@ -52,141 +65,125 @@ import { categoriesOptions, menuOptions } from "@/query/options/menu";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 
 /**
- * Per-category image cell: shows the current image (or a placeholder),
- * lets the admin upload a file or generate one with AI. AI generation always
- * produces a preview first — nothing is saved until the admin explicitly
- * accepts it, and generation only ever runs on this admin-triggered action
- * (never while a customer is browsing the Home page).
+ * One category: photo, full name, item count and a single actions menu.
+ * AI images are always previewed first and saved only when the admin accepts.
  */
-function CategoryImageCell({ category, activeLocationId, onChanged }) {
+function CategoryRow({ category, count, index, total, reordering, busy, activeLocationId, onChanged, onMove, onRename, onDelete }) {
   const fileInputRef = useRef(null);
-  const [preview, setPreview] = useState(null); // { imageUrl, prompt }
+  const [preview, setPreview] = useState(null); // { imageUrl }
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(category.name);
+  const name = category.name;
 
   const uploadMut = useMutation({
     mutationFn: (file) => uploadCategoryImage(category.id, file, activeLocationId),
-    onSuccess: (updated) => {
-      onChanged(updated);
-      toast.success("Image uploaded");
-    },
-    onError: (err) => toast.error(err?.response?.data?.message || "Failed to upload image"),
+    onSuccess: () => { onChanged(); toast.success("Photo updated"); },
+    onError: (err) => toast.error(err?.response?.data?.message || "Couldn't upload the photo"),
   });
-
   const removeMut = useMutation({
     mutationFn: () => removeCategoryImage(category.id, activeLocationId),
-    onSuccess: (updated) => {
-      onChanged(updated);
-      toast.success("Image removed");
-    },
-    onError: () => toast.error("Failed to remove image"),
+    onSuccess: () => { onChanged(); toast.success("Photo removed"); },
+    onError: () => toast.error("Couldn't remove the photo"),
   });
-
   const generateMut = useMutation({
     mutationFn: () => generateCategoryImage(category.id, activeLocationId),
-    onSuccess: (res) => setPreview({ imageUrl: res.imageUrl, prompt: res.prompt }),
-    onError: (err) => toast.error(err?.response?.data?.message || "AI generation failed"),
+    onSuccess: (res) => setPreview({ imageUrl: res.imageUrl }),
+    onError: (err) => toast.error(err?.response?.data?.message || "AI photo generation failed"),
   });
-
   const applyMut = useMutation({
     mutationFn: () => applyGeneratedCategoryImage(category.id, activeLocationId, preview.imageUrl, preview.imageUrl),
-    onSuccess: (updated) => {
-      onChanged(updated);
-      setPreview(null);
-      toast.success("AI image applied");
-    },
-    onError: () => toast.error("Failed to apply image"),
+    onSuccess: () => { onChanged(); setPreview(null); toast.success("AI photo saved"); },
+    onError: () => toast.error("Couldn't save the AI photo"),
   });
+  const imageBusy = uploadMut.isPending || removeMut.isPending || generateMut.isPending;
+
+  const submitRename = (e) => {
+    e.preventDefault();
+    const next = draft.trim();
+    if (!next || next === name) { setEditing(false); setDraft(name); return; }
+    onRename(category, next, () => setEditing(false));
+  };
+
+  const imageItems = <>
+    <DropdownMenuItem onClick={() => fileInputRef.current?.click()}><UploadSimpleIcon size={16} /> Upload photo</DropdownMenuItem>
+    <DropdownMenuItem onClick={() => generateMut.mutate()}><SparkleIcon size={16} /> Generate photo with AI</DropdownMenuItem>
+    {category.imageUrl && <DropdownMenuItem onClick={() => removeMut.mutate()}><ImageBrokenIcon size={16} /> Remove photo</DropdownMenuItem>}
+  </>;
 
   return (
-    <div className="flex items-center gap-2">
-      <div className="size-10 shrink-0 overflow-hidden rounded-md bg-muted">
-        {category.imageUrl ? (
-          <img src={category.imageUrl} alt="" className="size-full object-cover" />
+    <li className="flex items-center gap-3 rounded-xl border border-border bg-card p-2.5">
+      <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+        onChange={(e) => { const file = e.target.files?.[0]; if (file) uploadMut.mutate(file); e.target.value = ""; }} />
+
+      <DropdownMenu>
+        <DropdownMenuTrigger disabled={reordering}
+          className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-muted outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          aria-label={category.imageUrl ? `Change photo for ${name}` : `Add photo for ${name}`}>
+          {category.imageUrl
+            ? <img src={category.imageUrl} alt="" className="size-full object-cover" />
+            : <span className="flex size-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-muted-foreground"><CameraIcon size={18} />Add</span>}
+          {imageBusy && <span className="absolute inset-0 flex items-center justify-center bg-background/70 text-[10px] font-semibold">{generateMut.isPending ? "AI…" : "…"}</span>}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start" className="w-56">{imageItems}</DropdownMenuContent>
+      </DropdownMenu>
+
+      <div className="min-w-0 flex-1">
+        {editing ? (
+          <form onSubmit={submitRename} className="flex items-center gap-1.5">
+            <Input autoFocus value={draft} maxLength={80} onChange={(e) => setDraft(e.target.value)} aria-label={`New name for ${name}`} className="h-9"
+              onKeyDown={(e) => { if (e.key === "Escape") { setEditing(false); setDraft(name); } }} />
+            <Button type="submit" size="sm" disabled={busy || !draft.trim()}>Save</Button>
+          </form>
         ) : (
-          <div className="flex size-full items-center justify-center text-muted-foreground">
-            <BowlFoodIcon size={16} />
-          </div>
+          <>
+            <p className="break-words text-sm font-semibold leading-snug">{name}</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {count} {count === 1 ? "item" : "items"}{!category.imageUrl && " · No photo"}
+            </p>
+          </>
         )}
       </div>
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/jpeg,image/png,image/webp"
-        className="hidden"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) uploadMut.mutate(file);
-          e.target.value = "";
-        }}
-      />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        title="Upload image"
-        aria-label={`Upload image for ${category.name}`}
-        disabled={uploadMut.isPending}
-        onClick={() => fileInputRef.current?.click()}
-      >
-        <UploadSimpleIcon size={16} />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        title="Generate with AI"
-        disabled={generateMut.isPending}
-        onClick={() => generateMut.mutate()}
-      >
-        <SparkleIcon size={14} className={generateMut.isPending ? "animate-pulse" : ""} />
-      </Button>
-      {category.imageUrl && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          title="Remove image"
-          className="text-muted-foreground hover:text-destructive"
-          disabled={removeMut.isPending}
-          onClick={() => removeMut.mutate()}
-        >
-          <TrashIcon size={14} />
-        </Button>
+
+      {reordering ? (
+        <div className="flex shrink-0 items-center gap-1">
+          <Button type="button" variant="outline" size="icon" className="size-10" disabled={index === 0 || busy}
+            onClick={() => onMove(index, -1)} aria-label={`Move ${name} up`}><CaretUpIcon size={18} /></Button>
+          <Button type="button" variant="outline" size="icon" className="size-10" disabled={index === total - 1 || busy}
+            onClick={() => onMove(index, 1)} aria-label={`Move ${name} down`}><CaretDownIcon size={18} /></Button>
+        </div>
+      ) : !editing && (
+        <DropdownMenu>
+          <DropdownMenuTrigger className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary"
+            aria-label={`Actions for ${name}`}>
+            <DotsThreeVerticalIcon size={20} weight="bold" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuItem onClick={() => { setDraft(name); setEditing(true); }}><PencilSimpleIcon size={16} /> Rename</DropdownMenuItem>
+            {imageItems}
+            {index > 0 && <DropdownMenuItem onClick={() => onMove(index, -index)}><ArrowLineUpIcon size={16} /> Move to top</DropdownMenuItem>}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onClick={() => onDelete(category, count)}><TrashIcon size={16} /> Delete category</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
 
-      {/* AI preview-then-accept dialog */}
       <Dialog open={!!preview} onOpenChange={(v) => !v && setPreview(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>AI image preview — {category.name}</DialogTitle>
-            <DialogDescription>
-              Review the generated image before it is saved to this category.
-            </DialogDescription>
+            <DialogTitle>AI photo for {name}</DialogTitle>
+            <DialogDescription>Check the photo before it's saved to this category.</DialogDescription>
           </DialogHeader>
-          {preview && (
-            <>
-              <img src={preview.imageUrl} alt="" className="aspect-square w-full rounded-lg object-cover" />
-              <div className="flex justify-end gap-2 pt-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={generateMut.isPending}
-                  onClick={() => generateMut.mutate()}
-                >
-                  Regenerate
-                </Button>
-                <Button type="button" variant="ghost" size="sm" onClick={() => setPreview(null)}>
-                  Cancel
-                </Button>
-                <Button type="button" size="sm" disabled={applyMut.isPending} onClick={() => applyMut.mutate()}>
-                  {applyMut.isPending ? "Saving…" : "Use Image"}
-                </Button>
-              </div>
-            </>
-          )}
+          {preview && <>
+            <img src={preview.imageUrl} alt="" className="aspect-square w-full rounded-lg object-cover" />
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" size="sm" disabled={generateMut.isPending} onClick={() => generateMut.mutate()}>{generateMut.isPending ? "Generating…" : "Try again"}</Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setPreview(null)}>Cancel</Button>
+              <Button type="button" size="sm" disabled={applyMut.isPending} onClick={() => applyMut.mutate()}>{applyMut.isPending ? "Saving…" : "Use this photo"}</Button>
+            </div>
+          </>}
         </DialogContent>
       </Dialog>
-    </div>
+    </li>
   );
 }
 
@@ -197,6 +194,8 @@ export default function CategoriesManageModal({
   const [search, setSearch] = useState("");
   const [newName, setNewName] = useState("");
   const [tab, setTab] = useState("active"); // "active" | "trash"
+  const [reordering, setReordering] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState(null); // { category, count }
   const queryClient = useQueryClient();
   const { activeLocationId } = useActiveLocation();
 
@@ -239,23 +238,50 @@ export default function CategoriesManageModal({
       )
     : sortedCategories;
 
+  // Moving renumbers the whole list 0..n so equal or missing display orders can't stall a move.
   const reorderMutation = useMutation({
-    mutationFn: ({ id, displayOrder }) => reorderCategory(id, displayOrder, activeLocationId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["categories", activeLocationId] });
+    mutationFn: async (ordered) => {
+      const changes = ordered.map((cat, i) => ({ cat, i })).filter(({ cat, i }) => cat.displayOrder !== i);
+      for (const { cat, i } of changes) await reorderCategory(cat.id, i, activeLocationId);
     },
-    onError: () => toast.error("Failed to reorder category"),
+    onMutate: async (ordered) => {
+      const key = categoriesOptions(activeLocationId).queryKey;
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData(key);
+      queryClient.setQueryData(key, ordered.map((cat, i) => ({ ...cat, displayOrder: i })));
+      return { previous, key };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx) queryClient.setQueryData(ctx.key, ctx.previous);
+      toast.error("Couldn't save the new order");
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ["categories", activeLocationId] }),
   });
 
-  const moveCategory = (index, direction) => {
-    const targetIndex = index + direction;
-    if (targetIndex < 0 || targetIndex >= filtered.length) return;
-    const current = filtered[index];
-    const target = filtered[targetIndex];
-    const currentOrder = current.displayOrder ?? index;
-    const targetOrder = target.displayOrder ?? targetIndex;
-    reorderMutation.mutate({ id: current.id, displayOrder: targetOrder });
-    reorderMutation.mutate({ id: target.id, displayOrder: currentOrder });
+  const moveCategory = (index, delta) => {
+    const target = Math.max(0, Math.min(sortedCategories.length - 1, index + delta));
+    if (target === index) return;
+    const next = [...sortedCategories];
+    const [moved] = next.splice(index, 1);
+    next.splice(target, 0, moved);
+    reorderMutation.mutate(next);
+  };
+
+  const renameMutation = useMutation({
+    mutationFn: ({ id, name }) => updateCategory(id, { name }, activeLocationId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["categories", activeLocationId] });
+      queryClient.invalidateQueries({ queryKey: ["menu", activeLocationId] });
+      toast.success("Category renamed");
+    },
+    onError: (err) => toast.error(err?.response?.data?.message || "Couldn't rename the category"),
+  });
+  const renameCategory = (category, name, done) => {
+    if (knownNames.some((n) => n?.toLowerCase() === name.toLowerCase() && n !== category.name)) {
+      toast.error("A category with this name already exists");
+      return;
+    }
+    renameMutation.mutate({ id: category.id, name }, { onSuccess: done });
   };
 
   const createMutation = useMutation({
@@ -276,6 +302,7 @@ export default function CategoriesManageModal({
   const deleteMutation = useMutation({
     mutationFn: (id) => deleteCategory(id, activeLocationId),
     onSuccess: () => {
+      setPendingDelete(null);
       queryClient.invalidateQueries({ queryKey: ["categories", activeLocationId] });
       queryClient.invalidateQueries({ queryKey: ["menu", activeLocationId] });
       toast.success("Category deleted");
@@ -330,13 +357,13 @@ export default function CategoriesManageModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] overflow-hidden flex flex-col p-0 gap-0">
-        <DialogHeader className="p-5 pb-3 border-b">
+        <DialogHeader className="p-5 pb-3 border-b text-left">
           <DialogTitle className="flex items-center gap-2">
             <TagIcon weight="bold" />
-            Manage Categories
+            Menu categories
           </DialogTitle>
           <DialogDescription>
-            Add categories, upload category images, or remove categories used by your menu items.
+            Customers see categories in this order. Tap a photo to change it, or ⋯ for more.
           </DialogDescription>
         </DialogHeader>
 
@@ -355,7 +382,8 @@ export default function CategoriesManageModal({
           ].map(({ key, label }) => (
             <button
               key={key}
-              onClick={() => setTab(key)}
+              type="button"
+              onClick={() => { setTab(key); setReordering(false); }}
               className={cn(
                 "py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors",
                 tab === key
@@ -370,36 +398,32 @@ export default function CategoriesManageModal({
 
         {tab === "active" && (
           <>
-            <form
-              onSubmit={handleCreate}
-              className="px-5 py-3 border-b flex gap-2"
-            >
-              <Input
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="New category name"
-                className="h-10"
-                disabled={createMutation.isPending}
-              />
-              <Button
-                type="submit"
-                disabled={!newName.trim() || createMutation.isPending}
-                className="shrink-0"
-              >
-                <PlusIcon data-icon="inline-start" />
-                Add
-              </Button>
-            </form>
-
-            <div className="px-5 py-2 border-b">
-              <div className="relative">
-                <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
+            <div className="flex flex-col gap-2 border-b px-5 py-3">
+              {!reordering && <form onSubmit={handleCreate} className="flex gap-2">
                 <Input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Filter categories..."
-                  className="h-9 pl-9"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="New category name"
+                  aria-label="New category name"
+                  className="h-10"
+                  maxLength={80}
+                  disabled={createMutation.isPending}
                 />
+                <Button type="submit" disabled={!newName.trim() || createMutation.isPending} className="h-10 shrink-0">
+                  <PlusIcon data-icon="inline-start" />
+                  Add
+                </Button>
+              </form>}
+              <div className="flex items-center gap-2">
+                {!reordering && sortedCategories.length > 6 && <div className="relative flex-1">
+                  <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search categories" aria-label="Search categories" className="h-9 pl-9" />
+                </div>}
+                {reordering && <p className="flex-1 text-xs text-muted-foreground">Use the arrows to move categories. Changes save right away.</p>}
+                {sortedCategories.length > 1 && <Button type="button" variant={reordering ? "default" : "outline"} size="sm" className="h-9 shrink-0"
+                  onClick={() => { setReordering((v) => !v); setSearch(""); }}>
+                  {reordering ? "Done" : <><ArrowsDownUpIcon size={16} data-icon="inline-start" /> Reorder</>}
+                </Button>}
               </div>
             </div>
 
@@ -407,10 +431,7 @@ export default function CategoriesManageModal({
               {loadingCategories ? (
                 <div className="space-y-2">
                   {Array.from({ length: 4 }).map((_, i) => (
-                    <div
-                      key={i}
-                      className="h-14 rounded-md border border-border bg-muted/50 animate-pulse"
-                    />
+                    <div key={i} className="h-[76px] animate-pulse rounded-xl border border-border bg-muted/50" />
                   ))}
                 </div>
               ) : sortedCategories.length === 0 ? (
@@ -422,93 +443,53 @@ export default function CategoriesManageModal({
                   No categories match "{search}".
                 </div>
               ) : (
-                <ul className="flex flex-col gap-1.5">
-                  {filtered.map((cat, index) => {
-                    const name = cat.name ?? cat;
-                    const id = cat.id ?? name;
-                    const count = counts[name] ?? 0;
+                <ul className="flex flex-col gap-2">
+                  {(reordering ? sortedCategories : filtered).map((cat) => {
+                    const index = sortedCategories.indexOf(cat);
                     return (
-                      <li
-                        key={id}
-                        className="flex items-center gap-3 p-2.5 rounded-md border border-border bg-card"
-                      >
-                        <div className="flex shrink-0 flex-col">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            className="h-5"
-                            disabled={index === 0 || reorderMutation.isPending}
-                            onClick={() => moveCategory(index, -1)}
-                            aria-label={`Move ${name} up`}
-                          >
-                            <CaretUpIcon size={12} />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            className="h-5"
-                            disabled={index === filtered.length - 1 || reorderMutation.isPending}
-                            onClick={() => moveCategory(index, 1)}
-                            aria-label={`Move ${name} down`}
-                          >
-                            <CaretDownIcon size={12} />
-                          </Button>
-                        </div>
-                        <CategoryImageCell
-                          category={cat}
-                          activeLocationId={activeLocationId}
-                          onChanged={() =>
-                            queryClient.invalidateQueries({ queryKey: ["categories", activeLocationId] })
-                          }
-                        />
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium truncate">{name}</p>
-                          <p className="text-[11px] text-muted-foreground">
-                            {count} {count === 1 ? "item" : "items"}
-                          </p>
-                        </div>
-                        <AlertDialog>
-                          <AlertDialogTrigger
-                            render={
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                className="text-muted-foreground hover:text-destructive"
-                                disabled={deleteMutation.isPending}
-                                aria-label={`Delete ${name}`}
-                              >
-                                <TrashIcon />
-                              </Button>
-                            }
-                          />
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>Delete category?</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                "{name}" has {count} {count === 1 ? "item" : "items"}.
-                                All items in this category will also be soft-deleted and hidden from the menu.
-                                You can restore them later from the Trash tab.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>Cancel</AlertDialogCancel>
-                              <AlertDialogAction
-                                onClick={() => deleteMutation.mutate(id)}
-                                className="bg-destructive text-white hover:bg-destructive/90"
-                              >
-                                Delete
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </li>
+                      <CategoryRow
+                        key={cat.id ?? cat.name}
+                        category={cat}
+                        count={counts[cat.name] ?? 0}
+                        index={index}
+                        total={sortedCategories.length}
+                        reordering={reordering}
+                        busy={reorderMutation.isPending || renameMutation.isPending}
+                        activeLocationId={activeLocationId}
+                        onChanged={() => queryClient.invalidateQueries({ queryKey: ["categories", activeLocationId] })}
+                        onMove={moveCategory}
+                        onRename={renameCategory}
+                        onDelete={(category, count) => setPendingDelete({ category, count })}
+                      />
                     );
                   })}
                 </ul>
               )}
             </div>
+
+            <AlertDialog open={!!pendingDelete} onOpenChange={(v) => !v && setPendingDelete(null)}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete "{pendingDelete?.category.name}"?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {pendingDelete?.count
+                      ? `Its ${pendingDelete.count} ${pendingDelete.count === 1 ? "item" : "items"} will also be hidden from the menu. `
+                      : ""}
+                    You can restore it from the Trash tab.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={() => pendingDelete && deleteMutation.mutate(pendingDelete.category.id)}
+                    disabled={deleteMutation.isPending}
+                    className="bg-destructive text-white hover:bg-destructive/90"
+                  >
+                    Delete
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </>
         )}
 
