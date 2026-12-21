@@ -73,7 +73,7 @@ test("preorder hero remains visible without inventory and uses honest copy",()=>
 });
 
 test("each launch campaign has an explicit distinct visual layout",()=>{
- assert.deepEqual(Object.values(SCENES).map(s=>s.layout),["breakfast-clock","menu-board","celebration-table"]);
+ assert.deepEqual(Object.values(SCENES).map(s=>s.layout),["calendar-serve","menu-board","celebration-table"]);
  const scene=readFileSync(new URL("./CampaignMotionScene.jsx",import.meta.url),"utf8");
  assert.match(scene,/data-scene-layout=\{scene.layout\}/);
  const registry=readFileSync(new URL("./campaignCreatives.jsx",import.meta.url),"utf8");
@@ -124,3 +124,15 @@ test("golden combo food has a visibly larger approach and a hold before closing"
 });
 
 test("party uses independent foreground animation even when legacy campaign was static",()=>{const live=readFileSync(new URL("./PartyCelebrationLayers.jsx",import.meta.url),"utf8");const css=readFileSync(new URL("../../styles/campaign-motion-scene.css",import.meta.url),"utf8");for(const track of ["bb-party-float","bb-party-balloon-pop","bb-party-confetti-burst","bb-party-light-chase","bb-party-open-left"])assert.ok(css.includes("@keyframes "+track));assert.match(live,/data-celebration-playing=\{playing\}/);assert.equal(selectLaunchCampaigns([{targetType:"PARTY_ORDER",animationPreset:"NONE"}],false)[0].animationPreset,"PREMIUM_REVEAL");});
+
+import { buildHeroCalendar } from "./preOrderHeroCalendar.js";
+test("calendar illustration uses Kolkata dates and does not select weekends",()=>{
+ const calendar=buildHeroCalendar(new Date("2026-12-20T20:00:00Z"));
+ assert.equal(calendar.month,"December");
+ assert.deepEqual(calendar.days.map(d=>d.date),[22,23,24,25,26]);
+ assert.equal(calendar.days[calendar.selected].date,23);
+ assert.equal(calendar.days[4].weekend,true);
+ const spanning=buildHeroCalendar(new Date("2026-12-30T12:00:00Z"));
+ assert.equal(spanning.month,"Dec – Jan");
+ assert.equal(spanning.days[spanning.selected].weekend,false);
+});

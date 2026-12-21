@@ -163,7 +163,7 @@ export default function ImmersiveHomeHero({
   const heroCampaigns=useMemo(()=>{
     const prices=(Array.isArray(fixedCombos)?fixedCombos:[]).filter(c=>c.availabilityStatus==="AVAILABLE"&&Number(c.sellableMenuItemId)>0&&Number(c.comboPrice)>0).map(c=>Number(c.comboPrice));
     const min=prices.length?Math.min(...prices):null;
-    return selectLaunchCampaigns(data?.hero,PREORDER_LAUNCHED&&eligiblePreOrderItems(preOrderItems,locationId).length>0).map(c=>c.targetType==="CAMPAIGN"&&c.targetId==="preorder"?{...c,subtitle:PREORDER_LAUNCHED?"Reserve a meal for a future pickup.":"Advance ordering is coming soon.",ctaLabel:"Explore pre-orders"}:c.targetType==="COMBO"&&min!=null?{...c,subtitle:"Complete meals from "+min.toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2})}:c);
+    return selectLaunchCampaigns(data?.hero,PREORDER_LAUNCHED&&eligiblePreOrderItems(preOrderItems,locationId).length>0).map(c=>c.targetType==="CAMPAIGN"&&c.targetId==="preorder"?{...c,subtitle:PREORDER_LAUNCHED?"Plan ahead. Pick up fresh.":"Advance ordering is coming soon.",ctaLabel:"Pre-order"}:c.targetType==="COMBO"&&min!=null?{...c,subtitle:"Complete meals from "+min.toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2})}:c);
   },[data?.hero,preOrderItems,fixedCombos,locationId]);
   const slides = heroCampaigns.length > 0 ? heroCampaigns : [{ id: "fallback", title: "Good food. Great breaks.", subtitle: "Explore your food court menu.", badge: "BRO & BRO", animationPreset: "NONE" }];
 
