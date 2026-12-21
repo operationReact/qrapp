@@ -88,3 +88,17 @@ export const applyGeneratedCategoryImage = (id, locationId, imageUrl, previousGe
       { params: { locationId } },
     )
     .then((r) => r.data);
+
+// ── AI layered motion artwork (MRP product categories) ────────────────────────
+// Generation takes one AI image call plus server-side layer cutting; allow it time.
+export const generateCategoryMotionArtwork = (id, locationId, creativeDirection) =>
+  apiClient
+    .post(`/categories/${id}/motion-artwork/generate`, creativeDirection ? { creativeDirection } : {}, { params: { locationId }, timeout: 180000 })
+    .then((r) => r.data);
+
+// Publishes the preview the server holds for this category; no URLs are sent.
+export const publishCategoryMotionArtwork = (id, locationId) =>
+  apiClient.post(`/categories/${id}/motion-artwork/publish`, null, { params: { locationId } }).then((r) => r.data);
+
+export const removeCategoryMotionArtwork = (id, locationId) =>
+  apiClient.delete(`/categories/${id}/motion-artwork`, { params: { locationId } }).then((r) => r.data);

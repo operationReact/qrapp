@@ -4,6 +4,8 @@ import com.broandbro.qrapp.entity.Category;
 import com.broandbro.qrapp.entity.MenuItem;
 import com.broandbro.qrapp.service.CategoryService;
 import com.broandbro.qrapp.service.UserService;
+import com.broandbro.qrapp.service.motion.RetailMotionArtworkService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.broandbro.qrapp.repository.MenuRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -27,6 +29,8 @@ public class CategoryController {
     private final CategoryService categoryService;
     private final MenuRepository menuRepository;
     private final UserService userService;
+    private final RetailMotionArtworkService motionArtworkService;
+    private final ObjectMapper objectMapper;
 
     @GetMapping
     public ResponseEntity<List<Category>> getAllCategories(@RequestParam Long locationId) {
@@ -35,18 +39,29 @@ public class CategoryController {
     }
 
     @GetMapping("/product-images")
-    public ResponseEntity<List<Map<String, String>>> getProductCategoryImages(@RequestParam Long locationId) {
-        List<Map<String, String>> images = categoryService.getAllMrpProductCategories(locationId).stream()
-                .filter(category -> hasText(category.getImageUrl()) || hasText(category.getVideoKey()))
+    public ResponseEntity<List<Map<String, Object>>> getProductCategoryImages(@RequestParam Long locationId) {
+        List<Map<String, Object>> images = categoryService.getAllMrpProductCategories(locationId).stream()
+                .filter(category -> hasText(category.getImageUrl()) || hasText(category.getVideoKey())
+                        || hasText(category.getMotionArtwork()))
                 .map(category -> {
-                    Map<String, String> entry = new HashMap<>();
+                    Map<String, Object> entry = new HashMap<>();
                     entry.put("name", category.getName());
                     entry.put("imageUrl", category.getImageUrl());
                     entry.put("videoKey", category.getVideoKey());
+                    entry.put("motionArtwork", readManifest(category.getMotionArtwork()));
                     return entry;
                 })
                 .toList();
         return ResponseEntity.ok(images);
+    }
+
+    private Object readManifest(String json) {
+        if (!hasText(json)) return null;
+        try {
+            return objectMapper.readTree(json);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            return null;
+        }
     }
 
     private static boolean hasText(String value) {
@@ -204,6 +219,39 @@ public class CategoryController {
         Category updated = categoryService.applyGeneratedImage(
                 locationId, id, imageUrl, previousGeneratedUrl, currentUser(authentication));
         return ResponseEntity.ok(updated);
+    }
+
+    // ── AI layered motion artwork (MRP product categories) ───────────────────
+
+    /** Generates a layered motion preview from the category name and its real products. Not shown to customers. */
+    @PostMapping("/{id}/motion-artwork/generate")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')")
+    public ResponseEntity<RetailMotionArtworkService.MotionPreview> generateMotionArtwork(
+            @PathVariable Long id,
+            @RequestParam Long locationId,
+            @RequestBody(required = false) Map<String, String> body,
+            Authentication authentication) {
+        String direction = body != null ? body.get("creativeDirection") : null;
+        return ResponseEntity.ok(motionArtworkService.generate(locationId, id, direction, currentUser(authentication)));
+    }
+
+    /** Publishes the server-held preview. Takes no URLs from the client. */
+    @PostMapping("/{id}/motion-artwork/publish")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')")
+    public ResponseEntity<Category> publishMotionArtwork(
+            @PathVariable Long id,
+            @RequestParam Long locationId,
+            Authentication authentication) {
+        return ResponseEntity.ok(motionArtworkService.publish(locationId, id, currentUser(authentication)));
+    }
+
+    @DeleteMapping("/{id}/motion-artwork")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')")
+    public ResponseEntity<Category> removeMotionArtwork(
+            @PathVariable Long id,
+            @RequestParam Long locationId,
+            Authentication authentication) {
+        return ResponseEntity.ok(motionArtworkService.remove(locationId, id, currentUser(authentication)));
     }
 
     private com.broandbro.qrapp.entity.User currentUser(Authentication authentication) {

@@ -2,6 +2,8 @@ package com.broandbro.qrapp.entity;
 
 import jakarta.persistence.*;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonRawValue;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
@@ -60,4 +62,19 @@ public class Category {
     /** File name of a bundled square (1:1), 3-second video chosen for this category; null when unset. */
     @Column(name = "video_key", length = 255)
     private String videoKey;
+
+    /**
+     * Published layered motion artwork manifest (JSON), produced by
+     * {@code RetailMotionArtworkService} and approved by an admin. Serialized as a raw
+     * JSON object so clients can animate it directly; never accepted from request bodies.
+     */
+    @Column(name = "motion_artwork", columnDefinition = "TEXT")
+    @JsonRawValue
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String motionArtwork;
+
+    /** Latest unpublished motion artwork preview (JSON). Server-side only. */
+    @Column(name = "motion_artwork_draft", columnDefinition = "TEXT")
+    @JsonIgnore
+    private String motionArtworkDraft;
 }

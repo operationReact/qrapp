@@ -96,16 +96,16 @@ test("retail projections never enter the regular food catalogue, even in a share
  assert.match(read("../routes/categories.$categoryId.jsx"),/\.filter\(isRegularMenuItem\)/);
 });
 
-test("retail motion has independent product and accent layers, with reduced-motion artwork fallback",()=>{
+test("retail motion is driven by each category's AI layers, never by name presets",()=>{
  const component=read("../components/home/HomeMrpProductsSection.jsx");
- const css=read("../styles/premium-home.css");
- assert.match(component,/bb-retail-motion-product/);
- assert.match(component,/bb-retail-motion-accent/);
+ const art=read("../components/motion/RetailMotionArt.jsx");
+ const css=read("../styles/retail-motion-art.css");
+ assert.match(component,/RetailMotionArt/);
+ assert.match(component,/motionArtwork/);
  assert.match(component,/IntersectionObserver/);
- assert.match(component,/prefers-reduced-motion: reduce/);
- assert.match(css,/bb-retail-drink-launch/);
- assert.match(css,/bb-retail-biscuit-launch/);
- assert.match(css,/bb-retail-cookie-launch/);
- assert.match(css,/bb-retail-ice-launch/);
- assert.doesNotMatch(css,/bb-retail-float/);
+ assert.doesNotMatch(component,/motionPreset|retail-motion-atlas|data-motion-preset/);
+ for(const layer of ["rma-hero","rma-companion--\\$\\{","rma-piece","rma-gloss","rma-shadow"]) assert.match(art,new RegExp(layer));
+ for(const frames of ["rma-hero-launch","rma-hero-idle","rma-piece-burst","rma-piece-drift","rma-left-in","rma-right-in","rma-gloss"]) assert.match(css,new RegExp("@keyframes "+frames));
+ assert.match(css,/prefers-reduced-motion: no-preference/);
+ assert.match(css,/data-playing="false"/);
 });

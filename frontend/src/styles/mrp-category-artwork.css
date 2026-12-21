@@ -23,3 +23,42 @@
 .mrp-category-artwork button.mrp-artwork-primary:disabled { background: #f4dce0 !important; color: #803141 !important; border-color: #e5b8c0 !important; cursor: not-allowed; opacity: 1; }
 .mrp-category-artwork button.mrp-artwork-generate { width: 100%; white-space: normal; }
 .mrp-category-artwork .mrp-artwork-tip { font-size: 12px; color: #514d48; line-height: 1.4; }
+
+/* ── Motion artwork studio ─────────────────────────────────────────────── */
+.mrp-category-artwork .mrp-motion-toggle {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; width: 100%;
+  border-radius: 10px; border: 1px solid #1d1b19; background: #1d1b19; color: #fff;
+  font-size: 13px; font-weight: 700; letter-spacing: -.01em;
+  background-image: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.16) 46%, transparent 60%);
+  background-size: 250% 100%; background-position: 120% 0; transition: background-position .8s ease;
+}
+.mrp-category-artwork .mrp-motion-toggle:not(:disabled):hover { background-position: -40% 0; }
+.mrp-category-artwork .mrp-motion-toggle:focus-visible { outline: 2px solid #a91730; outline-offset: 3px; }
+.mrp-category-artwork .mrp-motion-toggle:disabled { opacity: .5; }
+.mrp-motion-studio { display: grid; gap: 12px; padding: 12px; border-radius: 14px; border: 1px solid #e6e1da; background: #fbfaf8; }
+.mrp-motion-preview { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.mrp-motion-stage-frame { width: min(100%, 300px); aspect-ratio: 1; padding: 10px; border-radius: 22px; background: #f1eeea; }
+.mrp-motion-meta { display: grid; gap: 10px; justify-items: start; }
+.mrp-motion-badge { font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 999px; background: #fff3d6; color: #7a5200; }
+.mrp-motion-badge--live { background: #dcf5e4; color: #12663a; }
+.mrp-motion-tile-preview { display: grid; justify-items: center; gap: 4px; width: 88px; padding-top: 18px; font-size: 11px; font-weight: 650; color: #3b3834; }
+.mrp-motion-tile-art { width: 66px; height: 66px; }
+.mrp-motion-replay { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 650; color: #514d48; padding: 6px 10px; border-radius: 8px; border: 1px solid #e5e2dd; background: #fff; }
+.mrp-motion-empty { font-size: 12px; line-height: 1.55; color: #625d57; max-width: 52ch; }
+.mrp-motion-working { display: grid; gap: 8px; width: min(100%, 300px); aspect-ratio: 1; align-content: center; justify-items: start; padding: 22px; border-radius: 22px; background: radial-gradient(circle at 30% 20%, #fff, #f1eeea 70%); font-size: 12px; color: #4b4741; }
+.mrp-motion-working strong { font-size: 14px; color: #1d1b19; }
+.mrp-motion-working ol { margin: 0; padding-left: 18px; display: grid; gap: 4px; line-height: 1.45; }
+.mrp-motion-elapsed { font-variant-numeric: tabular-nums; color: #8a847c; }
+.mrp-motion-spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid #e7ded4; border-top-color: #d92334; animation: mrp-motion-spin .9s linear infinite; }
+@keyframes mrp-motion-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .mrp-motion-spinner { animation-duration: 3s; } }
+.mrp-motion-layers { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.mrp-motion-layer { display: grid; gap: 3px; justify-items: center; margin: 0; font-size: 10px; color: #77736f; }
+.mrp-motion-checker {
+  width: 52px; height: 52px; padding: 4px; border-radius: 10px; border: 1px solid #e9e6e1;
+  background: repeating-conic-gradient(#efece8 0 25%, #fff 0 50%) 0 0 / 10px 10px;
+}
+.mrp-motion-checker img { width: 100%; height: 100%; object-fit: contain; }
+.mrp-motion-more { font-size: 11px; color: #77736f; align-self: center; }
+.mrp-motion-palette { display: flex; gap: 3px; align-self: center; margin-left: 4px; }
+.mrp-motion-palette span { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(0,0,0,.08); }

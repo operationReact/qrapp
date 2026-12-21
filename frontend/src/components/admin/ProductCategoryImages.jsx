@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { getCatalogProducts } from "@/services/mrp-product-service";
 import { createMrpProductCategory, getMrpProductCategories, removeCategoryImage, setMrpProductCategoryVideo, renameMrpProductCategory, deleteMrpProductCategory, uploadCategoryImage, getCategoryImageSources, reuseCategoryImage, generateCategoryImage, applyGeneratedCategoryImage } from "@/services/category-service";
 import { CATEGORY_VIDEOS, getCategoryVideoSrc, validateCategoryVideo } from "@/lib/categoryVideos";
+import MotionArtworkStudio from "@/components/admin/MotionArtworkStudio";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const NO_VIDEO = "__none__";
@@ -235,7 +236,7 @@ export default function ProductCategoryImages({ locationId, categoryNames = [] }
           <header className="flex items-start justify-between gap-3 border-b border-[#ece8e2] p-4">
             <div className="min-w-0">
               <h2 id="product-category-images-title" className="text-base font-bold text-[#242220]">MRP category artwork</h2>
-              <p className="mt-1 text-xs leading-5 text-[#77736f]">Generate a unique AI image for each category, preview it, then publish it to Snacks & More.</p>
+              <p className="mt-1 text-xs leading-5 text-[#77736f]">Generate a unique AI image or a layered motion stage for each category, preview it, then publish it to Snacks & More.</p>
             </div>
 
           </header>
@@ -292,6 +293,7 @@ export default function ProductCategoryImages({ locationId, categoryNames = [] }
                             <button type="button" disabled={busy} onClick={() => {setStudio(null);setPreview(null);}} className="px-2 text-xs text-stone-600">Close</button>
                           </div>
                         </div>}
+                        <MotionArtworkStudio category={category} locationId={locationId} disabled={Boolean(busyName)} onChanged={refreshCategories} />
                         {renameDraft?.from === name && (
                           <form onSubmit={(event) => { event.preventDefault(); saveRename(name); }} className="flex min-w-0 items-center gap-2 flex-wrap">
                             <input autoFocus value={renameDraft.value} onChange={(event) => setRenameDraft({ from: name, value: event.target.value })} onKeyDown={(event) => { if (event.key === "Escape") setRenameDraft(null); }} aria-label={`New name for ${name}`} className="h-9 min-w-0 flex-1 rounded-lg border border-[#e5e2dd] px-2.5 text-sm outline-none focus:border-[#ff2438] focus:ring-2 focus:ring-[#ff2438]/10" />

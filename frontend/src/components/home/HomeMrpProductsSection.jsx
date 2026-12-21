@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import retailMotionAtlas from "@/assets/retail-motion-atlas.webp";
+import RetailMotionArt from "@/components/motion/RetailMotionArt";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -21,26 +21,15 @@ function fallbackArt(label) {
   return resolveCategoryIcon(label).src;
 }
 
-// Use category-level illustrations, never substitute product/SKU imagery.
-function motionPreset(label) {
-  if (/biscuit|cookie|cracker/i.test(label)) return "biscuits";
-  if (/drink|beverage|soda|juice|water/i.test(label)) return "drinks";
-  return "artwork";
-}
-
-function RetailCategoryTile({ category, atlasReady }) {
-  const preset = motionPreset(category.label);
-  const layered = atlasReady && preset !== "artwork";
+// Categories with published AI motion artwork get a live layered stage; the rest keep their still.
+function RetailCategoryTile({ category, playing }) {
   const fallback = fallbackArt(category.label);
-  return <Link to="/essentials" hash={category.routeKey || category.key} className={`bb-retail-tile${category.retailArtwork ? " bb-retail-tile--artwork" : ""}`} aria-label={`Shop ${category.label}, ${category.count} products`}>
-    <div className="bb-retail-art" data-motion-preset={layered ? preset : "artwork"} style={layered ? {"--retail-motion-atlas": `url("${retailMotionAtlas}")`} : undefined}>
-      <img className="bb-retail-poster" src={category.image || fallback} alt="" loading="lazy" decoding="async" onError={event=>{if(event.currentTarget.getAttribute("src")!==fallback)event.currentTarget.src=fallback;}} />
-      {layered && <div className="bb-retail-motion-scene" aria-hidden="true">
-        <div className="bb-retail-motion-backdrop" />
-        <div className="bb-retail-motion-plinth" />
-        <div className="bb-retail-motion-sprite bb-retail-motion-product" />
-        <div className="bb-retail-motion-sprite bb-retail-motion-accent" />
-      </div>}
+  const animated = Boolean(category.motionArtwork);
+  return <Link to="/essentials" hash={category.routeKey || category.key} className={`bb-retail-tile${category.retailArtwork ? " bb-retail-tile--artwork" : ""}${animated ? " bb-retail-tile--motion" : ""}`} aria-label={`Shop ${category.label}, ${category.count} products`}>
+    <div className="bb-retail-art">
+      {animated
+        ? <RetailMotionArt artwork={category.motionArtwork} playing={playing} fallback={category.image || fallback} seed={category.key} variant="tile" resolveUrl={resolveImageUrl} />
+        : <img className="bb-retail-poster" src={category.image || fallback} alt="" loading="lazy" decoding="async" onError={event=>{if(event.currentTarget.getAttribute("src")!==fallback)event.currentTarget.src=fallback;}} />}
     </div>
     <span>{category.label}</span>
   </Link>;
@@ -49,20 +38,6 @@ function RetailCategoryTile({ category, atlasReady }) {
 export default function HomeMrpProductsSection({ locationId }) {
   const sectionRef = useRef(null);
   const [visible, setVisible] = useState(false);
-  const [atlasReady, setAtlasReady] = useState(false);
-  useEffect(() => {
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let cancelled = false;
-    const loadAtlas = () => {
-      if (media.matches) { setAtlasReady(false); return; }
-      const image = new Image();
-      image.onload = () => { if (!cancelled && !media.matches) setAtlasReady(true); };
-      image.src = retailMotionAtlas;
-    };
-    loadAtlas();
-    media.addEventListener("change", loadAtlas);
-    return () => { cancelled = true; media.removeEventListener("change", loadAtlas); };
-  }, []);
   const { data: products = [] } = useQuery({
     queryKey: ["home-mrp-products", locationId],
     queryFn: () => getCatalogProducts(locationId),
@@ -94,6 +69,9 @@ export default function HomeMrpProductsSection({ locationId }) {
     const retailArtwork = new Map(productCategoryImages
       .filter(category => category.name && category.imageUrl)
       .map(category => [category.name.trim().toLowerCase(), resolveImageUrl(category.imageUrl)]));
+    const motionArtwork = new Map(productCategoryImages
+      .filter(category => category.name && category.motionArtwork)
+      .map(category => [category.name.trim().toLowerCase(), category.motionArtwork]));
     const grouped = new Map();
     // Match the retail page's catalogue-first, legacy-menu fallback.
     const source = products.length ? products : legacyProducts;
@@ -109,7 +87,7 @@ export default function HomeMrpProductsSection({ locationId }) {
       current.image = current.image || categoryImages.get(rawKey) || resolveImageUrl(product.imageUrl);
       grouped.set(key, current);
     });
-    return Array.from(grouped.values()).map(category=>({...category,retailArtwork:retailArtwork.get(category.key)||category.retailArtwork,image:retailArtwork.get(category.key)||category.retailArtwork||categoryImages.get(category.key)||category.image}));
+    return Array.from(grouped.values()).map(category=>({...category,motionArtwork:motionArtwork.get(category.key)||motionArtwork.get(category.label.toLowerCase())||null,retailArtwork:retailArtwork.get(category.key)||category.retailArtwork,image:retailArtwork.get(category.key)||category.retailArtwork||categoryImages.get(category.key)||category.image}));
   }, [backendCategories, productCategoryImages, products, legacyProducts]);
 
   const hasCategories = categories.length > 0;
@@ -133,7 +111,7 @@ export default function HomeMrpProductsSection({ locationId }) {
         <Link to="/essentials" className="bb-retail-shop">View All <CaretRightIcon size={14}/></Link>
       </div>
       {categories.length > 0 && <div className="bb-retail-rail" role="region" aria-label="Snacks & More categories" tabIndex={0}>
-        {categories.map(category=><RetailCategoryTile key={category.key} category={category} atlasReady={atlasReady}/>)}
+        {categories.map(category=><RetailCategoryTile key={category.key} category={category} playing={visible}/>)}
       </div>}
     </section>
   );

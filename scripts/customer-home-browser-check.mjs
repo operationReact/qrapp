@@ -19,6 +19,11 @@ const fixedCombos=[
  {id:903,comboName:"Unavailable legacy deal",comboPrice:49,originalPrice:90,availabilityStatus:"UNAVAILABLE",comboType:"VEG",locationId:1,sellableMenuItemId:null,itemNames:[],items:[]}
 ];
 const retail=["Chips & Munchies","Cold Drinks","Biscuits & Cookies","Chocolates","Instant Food"].map((categoryName,i)=>({id:900+i,categoryName,name:categoryName,price:40,available:true,imageUrl:origin+"/category-icons/"+["snacks","beverage","bakery","dessert","noodles"][i]+".svg"}));
+// AI motion artwork as the API publishes it: transparent layers + a product-derived palette.
+const motionLayer=(name,width,height)=>({url:origin+"/layout-fixture-motion-"+name+".svg",width,height});
+const coldDrinksMotion={version:1,palette:{light:"#dff4fb",base:"#8fd3ea",deep:"#185d74",accent:"#1fa5d1",glow:"#7fd0e6"},
+ hero:motionLayer("hero",120,220),companions:[motionLayer("left",110,150),motionLayer("right",100,160)],
+ pieces:[motionLayer("piece",60,60),motionLayer("piece",54,50),motionLayer("piece",48,46),motionLayer("piece",40,40)]};
 const eventPhotos=[{id:1,sourceType:"ADMIN_CURATED",caption:"Caption",eventLabel:"Client Nane",imageUrl:origin+"/layout-fixture-event.svg"},{id:2,sourceType:"ADMIN_CURATED",caption:"Team celebration",imageUrl:origin+"/layout-fixture-event.svg"},{id:3,sourceType:"ADMIN_CURATED",caption:"Food court gathering",imageUrl:origin+"/layout-fixture-event.svg"}];
 const browser=await chromium.launch({headless:true});
 try {
@@ -36,12 +41,20 @@ try {
       return route.fulfill({status:201,json:{orderId:999,orderNumber:"TEST-ONLY",payment:{key:"rzp_test_mock",rzpOrderId:"order_mock"}},headers});
     }
     if(path==="/orders/pre-order/schedule"){const now=new Date();const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);const get=k=>Number(parts.find(p=>p.type===k).value);const base=new Date(Date.UTC(get("year"),get("month")-1,get("day")));const day=n=>new Date(+base+n*86400000).toISOString().slice(0,10);let offset=1;while([0,6].includes(new Date(day(offset)+"T00:00:00Z").getUTCDay()))offset++;const first=day(offset),date=new URL(route.request().url()).searchParams.get("date")||first;return route.fulfill({json:{rules:{enabled:true,leadDays:1,capacity:0,cutoff:"18:00",weekends:false},earliestDate:first,maxDate:day(7),date,periods:[{id:"breakfast",name:"Breakfast"},{id:"lunch",name:"Lunch"},{id:"dinner",name:"Dinner"}],slots:[{time:"08:00",remaining:1,available:true,period:"breakfast"},{time:"12:00",remaining:1,available:true,period:"lunch"},{time:"12:30",remaining:1,available:true,period:"lunch"},{time:"13:00",remaining:1,available:true,period:"lunch"},{time:"18:00",remaining:1,available:true,period:"dinner"}]},headers});}
-    const data=path==="/api/payment/config"?{razorpayEnabled:true,walletEnabled:false,payAtStallEnabled:false}:path==="/api/combos"?fixedCombos:path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?[...categories,retailOnlyCategory]:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/orders/pre-order/items"?(new URL(route.request().url()).searchParams.get("locationId")==="1"?[{...menu[0],id:501,name:"Test Pre-Order Meal",price:120,preorderMealPeriods:["lunch"],orderingAvailability:"BOTH",tag:{name:"Regular"}}]:[]):path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"BroBro Combos",targetType:"COMBO",targetId:"combos",animationPreset:width===412?"PREMIUM_REVEAL":"NONE"},{id:2,type:"HERO",title:"Party & Team Orders",targetType:"PARTY_ORDER",animationPreset:"PREMIUM_REVEAL"},{id:3,type:"HERO",title:"Build Your Own Combo",targetType:"COMBO",targetId:"byoc",animationPreset:"DYNAMIC"},{id:4,type:"HERO",title:"Old promotion",targetType:"CATEGORY",targetId:"Lunch%20Meals",animationPreset:"NONE"}],discovery:[],promotions:[{id:5,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
+    const data=path==="/api/payment/config"?{razorpayEnabled:true,walletEnabled:false,payAtStallEnabled:false}:path==="/api/combos"?fixedCombos:path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?[...categories,retailOnlyCategory]:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/orders/pre-order/items"?(new URL(route.request().url()).searchParams.get("locationId")==="1"?[{...menu[0],id:501,name:"Test Pre-Order Meal",price:120,preorderMealPeriods:["lunch"],orderingAvailability:"BOTH",tag:{name:"Regular"}}]:[]):path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"BroBro Combos",targetType:"COMBO",targetId:"combos",animationPreset:width===412?"PREMIUM_REVEAL":"NONE"},{id:2,type:"HERO",title:"Party & Team Orders",targetType:"PARTY_ORDER",animationPreset:"PREMIUM_REVEAL"},{id:3,type:"HERO",title:"Build Your Own Combo",targetType:"COMBO",targetId:"byoc",animationPreset:"DYNAMIC"},{id:4,type:"HERO",title:"Old promotion",targetType:"CATEGORY",targetId:"Lunch%20Meals",animationPreset:"NONE"}],discovery:[],promotions:[{id:5,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/categories/product-images"?[{name:"Cold Drinks",imageUrl:null,videoKey:null,motionArtwork:coldDrinksMotion}]:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
     return route.fulfill({json:data,headers});
    });
    await context.route("**/layout-fixture-*.svg", route=>{
     const url=route.request().url();
     if(url.endsWith("broken.svg"))return route.fulfill({status:404,body:""});
+    if(url.includes("layout-fixture-motion-")){
+      const shape=url.endsWith("hero.svg")?'<rect x="8" y="6" width="104" height="208" rx="26" fill="#1c8fc0"/><rect x="22" y="60" width="76" height="70" rx="10" fill="#fff"/>'
+        :url.endsWith("left.svg")?'<rect x="10" y="8" width="90" height="134" rx="18" fill="#f0a020"/>'
+        :url.endsWith("right.svg")?'<ellipse cx="50" cy="80" rx="42" ry="74" fill="#3cb46e"/>'
+        :'<rect x="8" y="8" width="44" height="44" rx="10" fill="#d8f3ff" stroke="#9fd8ee" stroke-width="4"/>';
+      const size=url.endsWith("hero.svg")?[120,220]:url.endsWith("left.svg")?[110,150]:url.endsWith("right.svg")?[100,160]:[60,60];
+      return route.fulfill({contentType:"image/svg+xml",headers:{"access-control-allow-origin":"*"},body:`<svg xmlns="http://www.w3.org/2000/svg" width="${size[0]}" height="${size[1]}" viewBox="0 0 ${size[0]} ${size[1]}">${shape}</svg>`});
+    }
     const tall=url.endsWith("tall.svg");
     if(url.endsWith("campaign.svg")||url.endsWith("event.svg"))return route.fulfill({contentType:"image/svg+xml",body:`<svg xmlns="http://www.w3.org/2000/svg" width="900" height="540" viewBox="0 0 900 540"><rect width="900" height="540" fill="#edcead"/><circle cx="470" cy="280" r="220" fill="#fff7e7"/><circle cx="470" cy="280" r="190" fill="#9b6337"/><circle cx="390" cy="230" r="60" fill="#e5ad3a"/><circle cx="560" cy="330" r="70" fill="#af351b"/><circle cx="530" cy="180" r="42" fill="#6b923b"/></svg>`});
     return route.fulfill({contentType:"image/svg+xml",body:`<svg xmlns="http://www.w3.org/2000/svg" width="${tall?700:4000}" height="${tall?4000:2400}"><rect width="100%" height="100%" fill="#deb887"/></svg>`});
@@ -547,23 +560,27 @@ try {
      await page.waitForFunction(()=>document.querySelector(".category-marquee").scrollLeft<10,{},{timeout:9000});
      const retailScene=home.locator(".bb-retail-section");
      await retailScene.scrollIntoViewIfNeeded();
-     const drink=retailScene.locator('[data-motion-preset="drinks"]');
-     await drink.waitFor();
-     await page.waitForFunction(()=> {
-       const art=document.querySelector('[data-motion-preset="drinks"]');
-       const scene=art?.querySelector(".bb-retail-motion-scene");
-       const product=art?.querySelector(".bb-retail-motion-product");
-       const accent=art?.querySelector(".bb-retail-motion-accent");
-       return scene && product && accent && Number(getComputedStyle(scene).opacity)>.95 &&
-         Number(getComputedStyle(accent).opacity)>.8 &&
-         product.getBoundingClientRect().top < art.getBoundingClientRect().top-6 &&
-         getComputedStyle(product).transform!==getComputedStyle(accent).transform;
+     // A category with published AI motion artwork animates its own layers; others keep their still.
+     const stage=retailScene.locator(".bb-retail-tile--motion .rma");
+     await stage.waitFor();
+     assert.equal(await retailScene.locator(".bb-retail-tile--motion").count(),1,"Only the category with motion artwork animates");
+     await page.waitForFunction(()=>{
+       const root=document.querySelector(".bb-retail-tile--motion .rma");
+       const art=root?.closest(".bb-retail-art");
+       const hero=root?.querySelector(".rma-hero .rma-move");
+       const left=root?.querySelector(".rma-companion--left .rma-move");
+       const pieces=root?.querySelectorAll(".rma-piece .rma-move")||[];
+       return root?.dataset.entered==="true" && hero && left && pieces.length===4 &&
+         hero.getBoundingClientRect().top < art.getBoundingClientRect().top-4 &&
+         getComputedStyle(hero).animationName.includes("rma-hero") &&
+         getComputedStyle(hero).transform!==getComputedStyle(left).transform &&
+         new Set([...pieces].map(p=>p.getBoundingClientRect().left.toFixed(0))).size===pieces.length;
      },{},{timeout:12000});
-     assert.match(await drink.locator(".bb-retail-motion-product").evaluate(el=>getComputedStyle(el).backgroundImage),/retail-motion-atlas/);
-     await page.screenshot({path:out+"/320-retail-popout.png"});
+     await page.waitForTimeout(1900);
+     await page.screenshot({path:out+"/320-retail-motion.png"});
      await page.emulateMedia({reducedMotion:"reduce"});
-     await page.waitForFunction(()=>document.querySelectorAll(".bb-retail-motion-scene").length===0);
-     assert.equal(await home.locator(".bb-retail-art img").first().evaluate(el=>getComputedStyle(el).animationName),"none");
+     await page.waitForFunction(()=>getComputedStyle(document.querySelector(".bb-retail-tile--motion .rma-hero .rma-move")).animationName==="none");
+     assert.equal(await home.locator(".bb-retail-tile:not(.bb-retail-tile--motion) .bb-retail-art img").first().evaluate(el=>getComputedStyle(el).animationName),"none");
      await marquee.evaluate(el=>{el.scrollLeft=0;});
      await page.evaluate(()=>window.scrollTo({top:0,left:0,behavior:"instant"}));
    }
@@ -580,7 +597,7 @@ try {
      assert.equal(await strip.locator(".bb-retail-symbol").count(),0,"No redundant shopping bag decoration");
      const visuals=await strip.evaluate(el=>{
        const tile=el.querySelector(".bb-retail-tile"), style=getComputedStyle(el), t=getComputedStyle(tile);
-       return {border:style.borderTopWidth,tileBorder:t.borderTopWidth,background:style.backgroundColor,height:el.getBoundingClientRect().height,images:el.querySelectorAll(".bb-retail-tile img").length,tiles:el.querySelectorAll(".bb-retail-tile").length};
+       return {border:style.borderTopWidth,tileBorder:t.borderTopWidth,background:style.backgroundColor,height:el.getBoundingClientRect().height,images:el.querySelectorAll(".bb-retail-art > img.bb-retail-poster, .bb-retail-art .rma-fallback").length,tiles:el.querySelectorAll(".bb-retail-tile").length};
      });
      assert(visuals.border==="0px"&&visuals.tileBorder==="0px"&&visuals.background==="rgba(0, 0, 0, 0)"&&visuals.height<=165&&visuals.images===visuals.tiles,"Lightweight retail strip must avoid nested boxes: "+JSON.stringify(visuals));
    }
