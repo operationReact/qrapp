@@ -1,5 +1,6 @@
 import { CalendarBlankIcon, ClockIcon, ArrowRightIcon, ForkKnifeIcon, CheckCircleIcon } from "@phosphor-icons/react";
 import { buildHeroCalendar } from "./preOrderHeroCalendar";
+import PreOrderFeast from "./PreOrderFeast";
 import "@/styles/preorder-calendar-hero.css";
 
 export default function PreOrderCalendarHero({ rootRef, active, playing, enabled, replayKey, onAction, subtitle }) {
@@ -28,7 +29,7 @@ export default function PreOrderCalendarHero({ rootRef, active, playing, enabled
         <div className="bb-table-shadow"/>
         <div className="bb-serving">
           <div className="bb-tray"><div className="bb-tray-top"/><div className="bb-tray-rim"/></div>
-          <div className="bb-food-mini"><div className="bb-porcelain"/><div className="bb-dumpling bb-dumpling-one"/><div className="bb-dumpling bb-dumpling-two"/><div className="bb-dumpling bb-dumpling-three"/><div className="bb-sauce"/><div className="bb-garnish"/></div>
+          <div className="bb-food-mini"><PreOrderFeast/></div>
           <div className="bb-steam"><span/><span/><span/></div>
           <div className="bb-cloche"><div className="bb-dome"/><div className="bb-dome-rim"/><div className="bb-knob"/><div className="bb-dome-highlight"/></div>
           <div className="bb-fork"><ForkKnifeIcon weight="regular"/></div>
