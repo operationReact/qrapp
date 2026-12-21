@@ -129,6 +129,34 @@ public class CategoryImagePromptBuilder {
         BACKDROPS.put("combo", "soft coral");
     }
 
+    /** Distinct retail category art: an illustrative packaged assortment, not a dish photo. */
+    public String buildRetailCategoryImagePrompt(String categoryName, String description, String creativeDirection) {
+        validateInputs(categoryName);
+        String name = categoryName.trim();
+        String lower = name.toLowerCase(Locale.ROOT);
+        String cue = lower.matches(".*(biscuit|cookie|cracker|wafer).*")
+                ? "two upright generic wrapped biscuit packs, one horizontally placed pack and two crisp biscuits in front; warm apricot and butter-yellow studio colour"
+                : lower.matches(".*(drink|beverage|water|juice|soda).*")
+                ? "a generic chilled aluminium can and sealed bottle at contrasting heights, realistic condensation, subtle cool aqua and citrus studio colour"
+                : lower.matches(".*(chip|crisp|snack|namkeen).*")
+                ? "two generic sealed snack pouches with a few representative crisps or packaged snack pieces; vivid coral or golden studio colour"
+                : lower.matches(".*(chocolate|candy|sweet|confection).*")
+                ? "two generic wrapped confectionery packs with a small representative piece; rich raspberry and cream studio colour"
+                : "two or three recognisable generic sealed retail packages appropriate to the category, using a coordinated bright accent colour";
+        String context = description == null || description.isBlank() ? "" : " Category context: " + description.trim() + ".";
+        String direction = creativeDirection == null || creativeDirection.isBlank() ? "" :
+                " Optional styling preference, only if compatible with the retail brief: " + creativeDirection.trim() + ".";
+        return "Premium commercial 3D packaged-product still life for an Indian grab-and-go shop. Category: " + name + ". " +
+                cue + "." + context + direction +
+                " Stage a tiny sculptural retail display on a low tonal plinth, with softly rounded geometry, " +
+                "realistic packaging materials, clean dimensional rim lighting, subtle contact shadows and a seamless colourful pastel studio backdrop. " +
+                "Bright sophisticated colour, true-to-life texture, high contrast silhouette and intentional negative space. " +
+                "Square 1:1 composition, centred ensemble entirely within the middle 78 percent, especially legible at 48 to 80 pixel thumbnails. " +
+                "Use illustrative unbranded packages only; do not imitate logos, trademarks or specific products, assert availability, " +
+                "invent flavours or dietary claims, or print any words, prices, numbers or typography. No people, hands, UI, " +
+                "watermarks, clutter, dark backgrounds, prepared meal plates or bowls. The artwork represents the category, not a particular SKU.";
+    }
+
     /**
      * Builds a CATEGORY COVER prompt: a top-down spread of several different items on the
      * category's own pastel colour. Dish photos are single close-ups on neutral backgrounds,

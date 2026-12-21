@@ -34,3 +34,12 @@ test("image studio reveals preview only after generation and retains explicit ap
  assert.match(route,/Approve & publish/);
  assert.match(route,/Nothing is published until approval/);
 });
+
+test("dedicated retail category studio preserves category management and preview approval",()=>{
+ const component=readFileSync(new URL("../components/admin/ProductCategoryImages.jsx",import.meta.url),"utf8");
+ const page=readFileSync(new URL("../routes/admin/(menu)/mrp-categories.jsx",import.meta.url),"utf8");
+ for(const token of ["createMrpProductCategory","renameMrpProductCategory","deleteMrpProductCategory","uploadCategoryImage","reuseCategoryImage","setMrpProductCategoryVideo","generateCategoryImage","applyGeneratedCategoryImage","home-product-category-images","Use artwork"]) assert.ok(component.includes(token),token);
+ assert.match(route,/to="\/admin\/mrp-categories"/);
+ assert.match(page,/RoleGuard roles=\{\[ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER\]\}/);
+ assert.match(component,/applyGeneratedCategoryImage\(preview.id, locationId, preview.url\)/);
+});

@@ -1,9 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { importMrpPhoto } from "@/lib/mrpPhotoImport";
 import "@/styles/mrp-product-premium.css";
 import { ArchiveIcon, CheckCircleIcon, MagnifyingGlassIcon, PackageIcon, PlusIcon, SidebarIcon, WarningIcon, PencilSimpleIcon, ImageIcon, SparkleIcon, MinusIcon } from "@phosphor-icons/react";
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useLocation } from "@/context/LocationContext";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -42,20 +42,7 @@ import {
   reuseCatalogProductImage,
   assignCatalogProduct,
 } from "@/services/mrp-product-service";
-import {
-  createMrpProductCategory,
-  getMrpProductCategories,
-  removeCategoryImage,
-  setMrpProductCategoryVideo,
-  renameMrpProductCategory,
-  deleteMrpProductCategory,
-  uploadCategoryImage,
-  getCategoryImageSources,
-  reuseCategoryImage,
-} from "@/services/category-service";
-import { CATEGORY_VIDEOS, getCategoryVideoSrc, validateCategoryVideo } from "@/lib/categoryVideos";
-
-const NO_VIDEO = "__none__";
+import { getMrpProductCategories } from "@/services/category-service";
 import {
   Drawer,
   DrawerClose,
@@ -118,7 +105,7 @@ function formatMoney(value) {
 }
 
 function ProductCatalogPage() {
-  const { availableLocations = [], activeLocationId } = useLocation();
+  const { availableLocations = [], activeLocationId, setActiveLocation } = useLocation();
   const { toggleSidebar } = useSidebar();
   const queryClient = useQueryClient();
   const [form, setForm] = useState(EMPTY);
@@ -129,7 +116,6 @@ function ProductCatalogPage() {
   const [availabilityFilter, setAvailabilityFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [sortBy, setSortBy] = useState("name");
-  const [categoryImagesOpen, setCategoryImagesOpen] = useState(false);
   const [page, setPage] = useState(0);
   const [stock, setStock] = useState({});
   const [selectedProductId, setSelectedProductId] = useState(null);
@@ -510,9 +496,9 @@ function ProductCatalogPage() {
               </div>
             </div>
             <div className="mrp-hdr-actions">
-              <button type="button" onClick={() => setCategoryImagesOpen(true)} disabled={!effectiveLocationId} className="mrp-hdr-btn mrp-hdr-btn-ghost">
+              <Link to="/admin/mrp-categories" onClick={() => { if (selectedLocation) setActiveLocation(selectedLocation); }} className="mrp-hdr-btn mrp-hdr-btn-ghost">
                 Manage categories
-              </button>
+              </Link>
               <button type="button" onClick={openCreateForm} disabled={!effectiveLocationId} className="mrp-btn-brand mrp-hdr-btn">
                 <PlusIcon weight="bold" className="size-4" /> Add product
               </button>
@@ -665,11 +651,7 @@ function ProductCatalogPage() {
               </div>
             </footer>
           </section>
-          {categoryImagesOpen && <ProductCategoryImages
-              locationId={effectiveLocationId}
-              categoryNames={categoryNames}
-              onClose={() => setCategoryImagesOpen(false)}
-          />}
+
         </div>
 
         {formOpen && <div className="mrp-compact-overlay fixed inset-0 z-50 flex min-h-0 items-start justify-center overflow-hidden bg-[#1f1614]/40 sm:items-center sm:p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setFormOpen(false); setEditingId(null); } }}>
@@ -938,278 +920,6 @@ function ProductManageDrawer({ product, onClose, locationId, stock, setStock, up
           <DrawerFooter className="shrink-0 border-t border-[#ece8e2] bg-white px-4 py-3 sm:px-6"><DrawerClose asChild><button type="button" className="h-11 w-full rounded-xl border border-[#e5e2dd] px-4 text-sm font-bold text-[#514d48] transition hover:bg-[#f8f7f4]">Close</button></DrawerClose></DrawerFooter>
         </DrawerContent>
       </Drawer>
-  );
-}
-
-function ProductCategoryImages({ locationId, categoryNames, onClose }) {
-  const queryClient = useQueryClient();
-  const categoriesQuery = useQuery({
-    queryKey: ["mrp-product-category-options", locationId],
-    queryFn: () => getMrpProductCategories(locationId),
-    enabled: Boolean(locationId),
-  });
-  const [busyName, setBusyName] = useState("");
-  const [newCategoryName, setNewCategoryName] = useState("");
-  const [renameDraft, setRenameDraft] = useState(null);
-  const [reuse, setReuse] = useState(null);
-  const sourcesQuery = useQuery({
-    queryKey: ["mrp-category-image-sources", locationId, reuse?.id],
-    queryFn: () => getCategoryImageSources(reuse.id, locationId),
-    enabled: Boolean(reuse?.id && locationId),
-  });
-  const imageSources = sourcesQuery.data || [];
-  const categories = categoriesQuery.data || [];
-  const categoryByName = new Map(categories.map((category) => [category.name.trim().toLowerCase(), category]));
-  const usageQueries = useQueries({
-    queries: categories.map((category) => ({
-      queryKey: ["mrp-products", "category-usage", locationId, category.name],
-      queryFn: () => getCatalogProducts(locationId, true, { category: category.name, size: 1 }).then((page) => page.totalElements),
-      enabled: Boolean(locationId),
-    })),
-  });
-  const usageByName = new Map(categories.map((category, index) => [category.name.trim().toLowerCase(), usageQueries[index]]));
-  const displayNames = Array.from(new Set([...categoryNames, ...categories.map((category) => category.name)])).sort((a, b) => a.localeCompare(b));
-
-  const addCategory = async () => {
-    const name = newCategoryName.trim();
-    if (!name) return;
-    if (categoryByName.has(name.toLowerCase())) {
-      toast.error("That category already exists");
-      return;
-    }
-    setBusyName(name);
-    try {
-      await createMrpProductCategory({ name }, locationId);
-      await queryClient.invalidateQueries({ queryKey: ["mrp-product-category-options", locationId] });
-      setNewCategoryName("");
-      toast.success(`${name} category added`);
-    } catch (error) {
-      toast.error(mrpError(error, "Unable to add category"));
-    } finally {
-      setBusyName("");
-    }
-  };
-
-  const saveRename = async (name) => {
-    const nextName = renameDraft?.value.trim() || "";
-    if (!nextName || nextName === name) {
-      setRenameDraft(null);
-      return;
-    }
-    setBusyName(name);
-    try {
-      let category = categoryByName.get(name.trim().toLowerCase());
-      if (!category) category = await createMrpProductCategory({ name }, locationId);
-      await renameMrpProductCategory(category.id, nextName, locationId);
-      await queryClient.invalidateQueries({ queryKey: ["mrp-product-category-options", locationId] });
-      await queryClient.invalidateQueries({ queryKey: ["mrp-products"] });
-      setRenameDraft(null);
-      setReuse(null);
-      toast.success(`Renamed to ${nextName}`);
-    } catch (error) {
-      toast.error(mrpError(error, "Unable to rename category"));
-    } finally {
-      setBusyName("");
-    }
-  };
-
-  const saveImage = async (name, file) => {
-    if (!file) return;
-    setBusyName(name);
-    try {
-      let category = categoryByName.get(name.trim().toLowerCase());
-      if (!category) category = await createMrpProductCategory({ name }, locationId);
-      await uploadCategoryImage(category.id, file, locationId);
-      await queryClient.invalidateQueries({ queryKey: ["mrp-product-category-options", locationId] });
-      toast.success(`${name} image saved`);
-    } catch (error) {
-      toast.error(mrpError(error, "Unable to save category image"));
-    } finally {
-      setBusyName("");
-    }
-  };
-
-  const removeImage = async (name) => {
-    const category = categoryByName.get(name.trim().toLowerCase());
-    if (!category) return;
-    setBusyName(name);
-    try {
-      await removeCategoryImage(category.id, locationId);
-      await queryClient.invalidateQueries({ queryKey: ["mrp-product-category-options", locationId] });
-      toast.success(`${name} image removed`);
-    } catch (error) {
-      toast.error(mrpError(error, "Unable to remove category image"));
-    } finally {
-      setBusyName("");
-    }
-  };
-
-  const deleteEmptyCategory = async (name) => {
-    const category = categoryByName.get(name.trim().toLowerCase());
-    if (!category) return;
-    if (!window.confirm(`Delete the "${name}" category? It has no products attached.`)) return;
-    setBusyName(name);
-    try {
-      await deleteMrpProductCategory(category.id, locationId);
-      await queryClient.invalidateQueries({ queryKey: ["mrp-product-category-options", locationId] });
-      toast.success(`${name} deleted`);
-    } catch (error) {
-      toast.error(mrpError(error, "Unable to delete category"));
-    } finally {
-      setBusyName("");
-    }
-  };
-
-  const saveVideo = async (name, videoKey) => {
-    const category = categoryByName.get(name.trim().toLowerCase());
-    if (!category) return;
-    if (videoKey) {
-      const check = await validateCategoryVideo(getCategoryVideoSrc(videoKey));
-      if (!check.ok) {
-        toast.error(`${videoKey}: ${check.message}`);
-        return;
-      }
-    }
-    setBusyName(name);
-    try {
-      await setMrpProductCategoryVideo(category.id, videoKey || null, locationId);
-      await queryClient.invalidateQueries({ queryKey: ["mrp-product-category-options", locationId] });
-      toast.success(videoKey ? `${name} video set` : `${name} video removed`);
-    } catch (error) {
-      toast.error(mrpError(error, "Unable to save category video"));
-    } finally {
-      setBusyName("");
-    }
-  };
-
-  const openReuse = async (name) => {
-    if (reuse?.name === name) {
-      setReuse(null);
-      return;
-    }
-    try {
-      let category = categoryByName.get(name.trim().toLowerCase());
-      if (!category) {
-        category = await createMrpProductCategory({ name }, locationId);
-        await queryClient.invalidateQueries({ queryKey: ["mrp-product-category-options", locationId] });
-      }
-      setReuse({ id: category.id, name });
-    } catch (error) {
-      toast.error(mrpError(error, "Unable to open image sources"));
-    }
-  };
-
-  const reuseFrom = async (sourceCategoryId) => {
-    if (!reuse) return;
-    setBusyName(reuse.name);
-    try {
-      await reuseCategoryImage(reuse.id, locationId, sourceCategoryId);
-      await queryClient.invalidateQueries({ queryKey: ["mrp-product-category-options", locationId] });
-      toast.success(`${reuse.name} image reused`);
-      setReuse(null);
-    } catch (error) {
-      toast.error(mrpError(error, "Unable to reuse category image"));
-    } finally {
-      setBusyName("");
-    }
-  };
-
-  return (
-      <div className="mrp-category-overlay fixed inset-0 z-[100] flex items-end justify-center bg-black/45 p-0 backdrop-blur-[3px] sm:items-center sm:p-4">
-        <section role="dialog" aria-modal="true" aria-labelledby="product-category-images-title" className="mrp-category-dialog flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl">
-          <header className="flex shrink-0 items-start justify-between gap-3 border-b border-[#ece8e2] p-4">
-            <div className="min-w-0">
-              <h2 id="product-category-images-title" className="text-base font-bold text-[#242220]">Product category images</h2>
-              <p className="mt-1 text-xs leading-5 text-[#77736f]">Upload an image for each category used by MRP products.</p>
-            </div>
-            <button type="button" onClick={onClose} aria-label="Close category images" className="grid size-9 shrink-0 place-items-center rounded-full border border-[#e5e2dd] text-xl leading-none text-[#514d48]">×</button>
-          </header>
-          <form onSubmit={(event) => { event.preventDefault(); addCategory(); }} className="flex gap-2 border-b border-[#ece8e2] p-3 sm:p-4">
-            <input value={newCategoryName} onChange={(event) => setNewCategoryName(event.target.value)} placeholder="New category name" className="h-10 min-w-0 flex-1 rounded-lg border border-[#e5e2dd] px-3 text-sm outline-none focus:border-[#ff2438] focus:ring-2 focus:ring-[#ff2438]/10" />
-            <button type="submit" disabled={!newCategoryName.trim() || Boolean(busyName)} className="mrp-btn-brand h-10 shrink-0 rounded-lg px-4 text-xs font-bold disabled:opacity-50">Add category</button>
-          </form>
-          <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
-            {displayNames.length === 0 ? <p className="p-6 text-center text-sm text-[#77736f]">No product categories found.</p> :
-                <div className="grid gap-2">
-                  {displayNames.map((name) => {
-                    const category = categoryByName.get(name.trim().toLowerCase());
-                    const busy = busyName === name;
-                    return (
-                        <div key={name} className="grid min-w-0 gap-2 rounded-xl border border-[#e9e6e1] p-2.5">
-                        <div className="flex min-w-0 items-start gap-3">
-                          {category?.imageUrl ? <img src={category.imageUrl} alt="" className="size-12 shrink-0 rounded-lg border border-[#eeeae5] object-cover" /> : <div className="grid size-12 shrink-0 place-items-center rounded-lg bg-[#f8f7f4] text-[10px] text-[#99938c]">No image</div>}
-                          <div className="flex min-w-0 flex-1 flex-col gap-2">
-                            {renameDraft?.from !== name && (
-                              <span className="truncate text-sm font-semibold text-[#393632]">{name}</span>
-                            )}
-                            <div className="flex min-w-0 flex-wrap items-center gap-2">
-                              {renameDraft?.from !== name && (
-                                <button type="button" disabled={busy} onClick={() => setRenameDraft({ from: name, value: name })} className="shrink-0 rounded-lg border border-[#e5e2dd] px-2.5 py-2 text-xs font-semibold text-[#514d48] disabled:opacity-50">Rename</button>
-                              )}
-                              <button type="button" disabled={busy} onClick={() => openReuse(name)} className="shrink-0 rounded-lg border border-[#ffd3cd] bg-[#fff7f5] px-2.5 py-2 text-xs font-semibold text-[#d92334] disabled:opacity-50">Reuse</button>
-                              <label className={`shrink-0 cursor-pointer rounded-lg border border-[#e5e2dd] px-2.5 py-2 text-xs font-semibold text-[#514d48] hover:bg-[#f8f7f4] ${busy ? "pointer-events-none opacity-50" : ""}`}>
-                                {busy ? "Saving…" : category?.imageUrl ? "Replace" : "Upload"}
-                                <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; saveImage(name, file); }} />
-                              </label>
-                              {category?.imageUrl && <button type="button" disabled={busy} onClick={() => removeImage(name)} className="shrink-0 px-1 text-xs font-semibold text-[#d92334] disabled:opacity-50">Remove</button>}
-                              {category && usageByName.get(name.trim().toLowerCase())?.data === 0 && (
-                                <button type="button" disabled={busy} onClick={() => deleteEmptyCategory(name)} className="shrink-0 rounded-lg border border-[#ffd3cd] px-2.5 py-2 text-xs font-semibold text-[#d92334] disabled:opacity-50">Delete</button>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                        {renameDraft?.from === name && (
-                          <form onSubmit={(event) => { event.preventDefault(); saveRename(name); }} className="flex min-w-0 items-center gap-2 pl-[60px]">
-                            <input autoFocus value={renameDraft.value} onChange={(event) => setRenameDraft({ from: name, value: event.target.value })} onKeyDown={(event) => { if (event.key === "Escape") setRenameDraft(null); }} aria-label={`New name for ${name}`} className="h-9 min-w-0 flex-1 rounded-lg border border-[#e5e2dd] px-2.5 text-sm outline-none focus:border-[#ff2438] focus:ring-2 focus:ring-[#ff2438]/10" />
-                            <button type="submit" disabled={busy || !renameDraft.value.trim()} className="mrp-btn-brand h-9 shrink-0 rounded-lg px-3 text-xs font-bold disabled:opacity-50">Save</button>
-                            <button type="button" onClick={() => setRenameDraft(null)} className="shrink-0 px-1 text-xs font-semibold text-[#514d48]">Cancel</button>
-                          </form>
-                        )}
-                        <div className="flex min-w-0 items-center gap-2 pl-[60px]">
-                          <span className="shrink-0 text-xs font-semibold text-[#77736f]">Video (1:1, ≤3s)</span>
-                          {CATEGORY_VIDEOS.length === 0 ? (
-                            <span className="min-w-0 truncate text-xs text-[#99938c]">Add .mp4 files to src/assets/category-videos</span>
-                          ) : (
-                            <Select value={category?.videoKey || NO_VIDEO} onValueChange={(value) => saveVideo(name, value === NO_VIDEO ? "" : value)} disabled={busy || !category}>
-                              <SelectTrigger aria-label={`Video for ${name}`} className="mrp-cf-trigger h-9 min-w-0 flex-1 max-w-full text-xs">
-                                <SelectValue className="mrp-cf-value truncate">{category?.videoKey || "No video"}</SelectValue>
-                              </SelectTrigger>
-                              <SelectContent className="mrp-cf-popup max-w-[calc(100vw-1rem)]">
-                                <SelectItem value={NO_VIDEO} className="mrp-cf-item">No video</SelectItem>
-                                {CATEGORY_VIDEOS.map((video) => (
-                                  <SelectItem key={video.key} value={video.key} className="mrp-cf-item max-w-full">
-                                    <span className="flex min-w-0 items-center gap-2.5">
-                                      <video src={video.src} className="size-9 shrink-0 rounded-lg object-cover" muted playsInline preload="metadata" aria-hidden="true" />
-                                      <span className="truncate">{video.key}</span>
-                                    </span>
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          )}
-                        </div>
-                        {reuse?.name === name && (
-                          <div className="grid gap-2 rounded-lg bg-[#fff7f5] p-2.5">
-                            <p className="text-xs font-semibold text-[#9b1721]">Images from other locations</p>
-                            {sourcesQuery.isLoading ? <p className="text-xs text-[#77736f]">Looking for images…</p>
-                              : imageSources.length === 0 ? <p className="text-xs leading-5 text-[#77736f]">No shared images yet. A same-named category in another location must have an image before it can be reused here.</p>
-                              : imageSources.map((source) => (
-                                <div key={source.categoryId} className="flex min-w-0 items-center gap-3">
-                                  <img src={source.imageUrl} alt="" className="size-10 shrink-0 rounded-md border border-[#eeeae5] object-cover" />
-                                  <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#393632]">{source.locationName}</span>
-                                  <button type="button" disabled={Boolean(busyName)} onClick={() => reuseFrom(source.categoryId)} className="mrp-btn-brand h-8 shrink-0 rounded-lg px-3 text-xs font-bold disabled:opacity-50">Use image</button>
-                                </div>
-                              ))}
-                            <button type="button" onClick={() => setReuse(null)} className="justify-self-end text-xs font-semibold text-[#77736f]">Close</button>
-                          </div>
-                        )}
-                        </div>
-                    );
-                  })}
-                </div>}
-          </div>
-        </section>
-      </div>
   );
 }
 

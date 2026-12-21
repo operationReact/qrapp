@@ -22,7 +22,7 @@ function fallbackArt(label) {
 
 function RetailCategoryTile({ category }) {
   const fallback = fallbackArt(category.label);
-  return <Link to="/essentials" hash={category.routeKey || category.key} className="bb-retail-tile" aria-label={`Shop ${category.label}, ${category.count} products`}>
+  return <Link to="/essentials" hash={category.routeKey || category.key} className={`bb-retail-tile${category.retailArtwork ? " bb-retail-tile--artwork" : ""}`} aria-label={`Shop ${category.label}, ${category.count} products`}>
     <div className="bb-retail-art">
       <img src={category.image || fallback} alt="" loading="lazy" decoding="async" onError={event=>{if(event.currentTarget.getAttribute("src")!==fallback)event.currentTarget.src=fallback;}} />
     </div>
@@ -59,6 +59,9 @@ export default function HomeMrpProductsSection({ locationId }) {
     productCategoryImages
       .filter((category) => category.name && category.imageUrl)
       .forEach((category) => categoryImages.set(category.name.trim().toLowerCase(), resolveImageUrl(category.imageUrl)));
+    const retailArtwork = new Map(productCategoryImages
+      .filter(category => category.name && category.imageUrl)
+      .map(category => [category.name.trim().toLowerCase(), resolveImageUrl(category.imageUrl)]));
     const grouped = new Map();
     // Match the retail page's catalogue-first, legacy-menu fallback.
     const source = products.length ? products : legacyProducts;
@@ -70,10 +73,11 @@ export default function HomeMrpProductsSection({ locationId }) {
       const key = rawKey==="packaged drinks" ? "drinks" : rawKey;
       const current = grouped.get(key) || { key, label: key==="drinks"?"Drinks":name, count: 0, image: null };
       current.count += 1;
+      current.retailArtwork = current.retailArtwork || retailArtwork.get(rawKey);
       current.image = current.image || categoryImages.get(rawKey) || resolveImageUrl(product.imageUrl);
       grouped.set(key, current);
     });
-    return Array.from(grouped.values()).map(category=>({...category,image:categoryImages.get(category.key)||category.image}));
+    return Array.from(grouped.values()).map(category=>({...category,retailArtwork:retailArtwork.get(category.key)||category.retailArtwork,image:retailArtwork.get(category.key)||category.retailArtwork||categoryImages.get(category.key)||category.image}));
   }, [backendCategories, productCategoryImages, products, legacyProducts]);
 
   if (!categories.length) return null;
