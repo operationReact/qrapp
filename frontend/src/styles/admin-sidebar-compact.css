@@ -127,21 +127,5 @@ button.bb-nav-section:hover { background: #f1ebe7; }
 [data-collapsible="icon"] .bb-compact-admin-sidebar .bb-nav-children { padding-left: 0; margin: 0; border: 0; }
 [data-collapsible="icon"] .bb-compact-admin-sidebar .bb-admin-footer { flex-direction: column; }
 
-/* Super Admin: menu visibility editor */
-.bb-nav-visibility-toggle{display:flex;align-items:center;gap:8px;width:calc(100% - 24px);margin:6px 12px 0;min-height:36px;padding:0 12px;border:1px dashed #d9cfc8;border-radius:10px;background:transparent;color:#5b4f49;font-size:13px;font-weight:600;cursor:pointer}
-.bb-nav-visibility-toggle svg{width:16px;height:16px}
-.bb-nav-visibility-toggle[aria-pressed=true]{border-style:solid;border-color:#c8102e;background:#fdf0f2;color:#a50d26}
-.bb-nav-visibility-note{margin:8px 12px 0;padding:8px 10px;border-radius:10px;background:#fff7e8;color:#6b4a14;font-size:12px;line-height:1.4;display:flex;gap:8px;align-items:flex-start}
-.bb-nav-visibility-note p{margin:0;flex:1}
-.bb-nav-visibility-note button{flex:none;border:0;background:none;color:#a50d26;font-weight:700;font-size:12px;cursor:pointer;min-height:28px}
-.bb-nav-section-edit{cursor:default}
-.bb-nav-section-edit small,.bb-nav-edit-row small{font-weight:500;color:#8a7f79}
-.bb-nav-section-edit[data-hidden=true] .bb-section-label,.bb-nav-section-edit[data-hidden=true] .bb-section-tile{opacity:.5}
-.bb-nav-edit-row{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 4px 0 10px;border-radius:8px}
-.bb-nav-edit-row .bb-nav-text{flex:1;min-width:0;font-size:13px}
-.bb-nav-edit-row[data-hidden=true] .bb-nav-icon,.bb-nav-edit-row[data-hidden=true] .bb-nav-text{opacity:.5}
-.bb-visibility-switch{flex:none;margin-left:auto;display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:#5b4f49;cursor:pointer}
-.bb-visibility-switch svg{width:18px;height:18px}
-.bb-visibility-switch[data-hidden=true]{color:#a50d26;background:#fdf0f2}
-.bb-visibility-switch:hover{background:#f3ece7}
-.bb-visibility-switch:disabled{opacity:.4;cursor:default}
+/* Super Admin sees items hidden from other admins (Menu Visibility page), marked with a small icon */
+.bb-nav-hidden-mark{width:14px;height:14px;flex:none;margin-left:auto;color:#9a8f89}

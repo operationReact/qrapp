@@ -10,6 +10,7 @@ import {
   FileTextIcon,
   ArrowsCounterClockwiseIcon,
   ClockCounterClockwiseIcon,
+  EyeSlashIcon,
 } from "@phosphor-icons/react";
 import { ROLE } from "./roles.js";
 
@@ -75,20 +76,23 @@ export const ADMIN_NAVIGATION = [
     { to: "/admin/global-controls", label: "Settings", icon: SlidersIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/ops-center", label: "Operations Center", icon: TerminalWindowIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/background-tasks", label: "Background Tasks", icon: ClockCounterClockwiseIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+    { to: "/admin/menu-visibility", label: "Menu Visibility", icon: EyeSlashIcon, roles: [ROLE.SUPER_ADMIN] },
   ] },
 ];
 // Keep existing bookmarked management screens within their new workspace.
 export const recommendationWorkspacePath = pathname => /^\/admin\/(classification|cart-rules|auto-suggestions)(?:\/|$)/.test(pathname) ? "/admin/recommendations" : pathname;
 
+export const MENU_VISIBILITY_PATH = "/admin/menu-visibility";
 export const EMPTY_NAVIGATION_VISIBILITY = Object.freeze({ hiddenSections: [], hiddenPages: [] });
 
 /** Removes sections and pages a Super Admin has hidden. Navigation only: access rules are unchanged. */
 export function applyNavigationVisibility(groups, visibility) {
+  // The Super Admin's own control page can never be hidden from the menu.
   const sections = new Set(visibility?.hiddenSections || []);
   const pages = new Set(visibility?.hiddenPages || []);
   return groups
-    .filter(group => !sections.has(group.section))
-    .map(group => ({ ...group, items: group.items.filter(item => !pages.has(item.to)) }))
+    .map(group => sections.has(group.section) ? { ...group, items: group.items.filter(item => item.to === MENU_VISIBILITY_PATH) } : group)
+    .map(group => ({ ...group, items: group.items.filter(item => item.to === MENU_VISIBILITY_PATH || !pages.has(item.to)) }))
     .filter(group => group.items.length);
 }
 

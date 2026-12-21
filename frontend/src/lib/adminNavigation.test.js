@@ -8,9 +8,9 @@ const visible = role => ADMIN_NAVIGATION.map(group => ({
   ...group, items: group.items.filter(item => hasRole({role}, item.roles))
 })).filter(group => group.items.length);
 
-test("all 42 existing admin routes are unique and assigned to a section", () => {
-  assert.equal(all.length, 42);
-  assert.equal(new Set(all.map(item => item.to)).size, 42);
+test("all 43 existing admin routes are unique and assigned to a section", () => {
+  assert.equal(all.length, 43);
+  assert.equal(new Set(all.map(item => item.to)).size, 43);
   assert.equal(ADMIN_NAVIGATION.length, 10);
   assert.equal(recommendationWorkspacePath("/admin/cart-rules"), "/admin/recommendations");
 });
@@ -50,4 +50,12 @@ test("hidden sections and pages leave the menu without losing page settings", ()
   assert.deepEqual(applyNavigationVisibility(groups, EMPTY_NAVIGATION_VISIBILITY), groups.filter(g => g.items.length));
   const allHidden = applyNavigationVisibility(visible(ROLE.ADMIN), { hiddenSections: ["Marketing & growth"], hiddenPages: [] });
   assert.ok(!allHidden.some(g => g.section === "Marketing & growth"));
+});
+test("Menu Visibility is Super Admin only and can't be hidden", () => {
+  const paths = role => visible(role).flatMap(g => g.items.map(i => i.to));
+  assert.ok(paths(ROLE.SUPER_ADMIN).includes("/admin/menu-visibility"));
+  assert.ok(!paths(ROLE.ADMIN).includes("/admin/menu-visibility"));
+  const shown = applyNavigationVisibility(visible(ROLE.SUPER_ADMIN), { hiddenSections: ["Administration"], hiddenPages: ["/admin/menu-visibility"] });
+  assert.deepEqual(shown.find(g => g.section === "Administration").items.map(i => i.to), ["/admin/menu-visibility"]);
+  assert.ok(!applyNavigationVisibility(visible(ROLE.ADMIN), { hiddenSections: ["Administration"], hiddenPages: [] }).some(g => g.section === "Administration"));
 });
