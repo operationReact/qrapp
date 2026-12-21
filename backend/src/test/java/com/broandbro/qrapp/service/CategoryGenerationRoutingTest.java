@@ -8,7 +8,8 @@ import com.broandbro.qrapp.prompt.FoodImagePromptBuilder;
 import com.broandbro.qrapp.repository.*;
 import com.broandbro.qrapp.service.ai.ImageGenerationService;
 import com.broandbro.qrapp.storage.ImageStorageService;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.awt.Color;
@@ -18,7 +19,9 @@ import static org.mockito.Mockito.*;
 import static org.assertj.core.api.Assertions.*;
 
 class CategoryGenerationRoutingTest {
-    @Test void categoryUsesExactPreviewPromptAndCorrectMime() throws Exception {
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void categoryUsesExactPreviewPromptAndCorrectMime(boolean retail) throws Exception {
         CategoryRepository categories = mock(CategoryRepository.class);
         LocationRepository locations = mock(LocationRepository.class);
         LocationAccessService access = mock(LocationAccessService.class);
@@ -28,13 +31,15 @@ class CategoryGenerationRoutingTest {
         Location location = Location.builder().id(1L).name("Cafe").code("CAFE").active(true).build();
         Category category = new Category();
         category.setId(2L);
-        category.setName("Fresh Juices");
+        category.setName(retail ? "Drinks" : "Fresh Juices");
+        category.setCategoryType(retail ? CategoryService.MRP_PRODUCT_CATEGORY : CategoryService.MENU_CATEGORY);
         category.setDescription("Fruit juices");
         category.setLocation(location);
         when(locations.findById(1L)).thenReturn(Optional.of(location));
         when(categories.findByIdAndLocationIdAndIsDeletedFalse(2L,1L)).thenReturn(Optional.of(category));
         CategoryImagePromptBuilder builder = new CategoryImagePromptBuilder();
-        String prompt = builder.buildCategoryFoodImagePrompt("Fresh Juices","Fruit juices","clear glass");
+        String prompt = retail ? builder.buildRetailCategoryImagePrompt("Drinks","Fruit juices","clear glass")
+                : builder.buildCategoryFoodImagePrompt("Fresh Juices","Fruit juices","clear glass");
         BufferedImage image = new BufferedImage(256,256,BufferedImage.TYPE_INT_RGB);
         for (int y=0;y<256;y++) for(int x=0;x<256;x++) image.setRGB(x,y,(x>48 && x<208 && y>48 && y<208 ? Color.ORANGE : Color.WHITE).getRGB());
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -49,6 +54,7 @@ class CategoryGenerationRoutingTest {
         assertThat(service.generateImageOption(1L,2L,"clear glass",user).prompt()).isEqualTo(prompt);
         verify(ai).generateImageFromPrompt(prompt,"1024x1024");
         verifyNoMoreInteractions(ai);
+        if (retail) verify(categories).findByIdAndLocationIdAndIsDeletedFalse(2L,1L);
         verify(storage).uploadImageWithKey(bytes,"categories/2/ai","image/png");
     }
 }

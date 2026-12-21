@@ -299,13 +299,18 @@ public class CategoryService {
                 .orElseThrow(() -> new RuntimeException("Category not found: " + id));
 
         String categoryName = category.getName();
-        // Real dishes from this section make the spread look like this menu, not a generic one.
-        List<String> dishNames = menuRepository.findByCategoryId(locationId, id).stream()
-                .filter(item -> !Boolean.TRUE.equals(item.getIsHidden()))
-                .map(MenuItem::getName)
-                .limit(8)
-                .toList();
-        String prompt = categoryPromptBuilder.buildCategoryFoodImagePrompt(categoryName, category.getDescription(), additionalPrompt, dishNames);
+        final String prompt;
+        if (MRP_PRODUCT_CATEGORY.equals(category.getCategoryType())) {
+            prompt = categoryPromptBuilder.buildRetailCategoryImagePrompt(categoryName, category.getDescription(), additionalPrompt);
+        } else {
+            // Real dishes from this section make the spread look like this menu, not a generic one.
+            List<String> dishNames = menuRepository.findByCategoryId(locationId, id).stream()
+                    .filter(item -> !Boolean.TRUE.equals(item.getIsHidden()))
+                    .map(MenuItem::getName)
+                    .limit(8)
+                    .toList();
+            prompt = categoryPromptBuilder.buildCategoryFoodImagePrompt(categoryName, category.getDescription(), additionalPrompt, dishNames);
+        }
         byte[] imageBytes = CategoryImageQuality.requireAcceptable(com.broandbro.qrapp.cost.ImageSpendContext.with(locationId,"CATEGORY_PREVIEW",id,null,()->imageGenerationService.generateImageFromPrompt(prompt, CategoryImagePromptBuilder.CATEGORY_IMAGE_SIZE)), true);
 
         String folder = "categories/" + category.getId() + "/ai";

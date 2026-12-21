@@ -313,3 +313,8 @@
    flex:0 0 auto;
  }
 }
+
+/* Full-bleed retail still lifes, without expanding the existing compact category strip. */
+.bb-premium-home .bb-store-snacks .bb-retail-tile--artwork .bb-retail-art img {
+  padding:0;object-fit:cover;
+}

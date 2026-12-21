@@ -73,4 +73,12 @@ class CategoryImagePromptBuilderTest {
         assertFalse(prompt.contains("Paper Dosa"));
         assertFalse(builder.buildCategoryFoodImagePrompt("Dosa Corner").contains("real dishes"));
     }
+
+    @Test void packagedRetailArtworkIsDistinctFromPreparedFood() {
+        String biscuits = builder.buildRetailCategoryImagePrompt("Biscuits", null, "coral backdrop");
+        String drinks = builder.buildRetailCategoryImagePrompt("Drinks", null, null);
+        org.assertj.core.api.Assertions.assertThat(biscuits).contains("wrapped biscuit packs", "coral backdrop", "unbranded packages", "Square 1:1");
+        org.assertj.core.api.Assertions.assertThat(drinks).contains("aluminium can and sealed bottle", "condensation", "not a particular SKU");
+        org.assertj.core.api.Assertions.assertThat(biscuits).isNotEqualTo(builder.buildCategoryFoodImagePrompt("Biscuits"));
+    }
 }
