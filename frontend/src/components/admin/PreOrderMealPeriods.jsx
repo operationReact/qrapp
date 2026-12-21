@@ -17,20 +17,17 @@ export default function PreOrderMealPeriods({locationId,enabled=true}){
  const set=(i,key,value)=>setDraft(rows.map((r,j)=>j===i?{...r,[key]:value}:r));
  if(q.isLoading)return <p className="text-sm">Loading meal periods…</p>;
  if(q.isError)return <Button variant="outline" onClick={()=>q.refetch()}>Retry meal periods</Button>;
- return <form className="grid gap-3" onSubmit={e=>{e.preventDefault();save.mutate()}}>
-  <div><h3 className="font-semibold">Meal periods</h3><p className="text-xs text-muted-foreground">Breakfast, Lunch and Dinner are fixed categories. Adjust pickup windows and explicitly assign dishes in Manage pre-order menu.</p></div>
-  {rows.map((r,i)=><fieldset key={r.id||"new-"+i} className="grid grid-cols-2 sm:grid-cols-4 items-end gap-2 rounded-lg border p-2">
-   <legend className="sr-only">{r.name||"New period"}</legend>
-   <label className="text-xs">Name<input className="w-full rounded-md border p-2 text-sm" readOnly value={r.name}/></label>
-   <label className="text-xs">From<input className="rounded-md border p-2 text-sm" type="time" required value={r.start} onChange={e=>set(i,"start",e.target.value)}/></label>
-   <label className="text-xs">Last slot<input className="rounded-md border p-2 text-sm" type="time" required value={r.end} onChange={e=>set(i,"end",e.target.value)}/></label>
-   <label className="text-xs">Every<select className="rounded-md border p-2 text-sm bg-background" value={r.intervalMinutes} onChange={e=>set(i,"intervalMinutes",Number(e.target.value))}>{INTERVALS.map(m=><option key={m} value={m}>{m} min</option>)}</select></label>
-
+ return <form className="bb-ap-settings-form" onSubmit={e=>{e.preventDefault();save.mutate()}}>
+  <p className="bb-ap-subtle">Set the first and last pickup times for each meal (IST).</p>
+  {rows.map((r,i)=><fieldset key={r.id||i} className="bb-ap-settings-group">
+   <legend>{r.name}</legend>
+   <div className="bb-ap-period-fields">
+    <label>First slot<input type="time" required value={r.start} onChange={e=>set(i,"start",e.target.value)}/></label>
+    <label>Last slot<input type="time" required value={r.end} onChange={e=>set(i,"end",e.target.value)}/></label>
+    <label>Interval<select value={r.intervalMinutes} onChange={e=>set(i,"intervalMinutes",Number(e.target.value))}>{INTERVALS.map(m=><option key={m} value={m}>{m} min</option>)}</select></label>
+   </div>
   </fieldset>)}
-  <p className="text-xs text-muted-foreground">Meal tags stay unchanged when pickup windows change.</p>
-  <div className="flex flex-wrap gap-2 justify-between">
-
-   <div className="flex gap-2">{draft&&<Button type="button" variant="ghost" onClick={()=>setDraft(null)}>Discard</Button>}<Button type="submit" disabled={!draft||save.isPending}>{save.isPending?"Saving…":"Save meal periods"}</Button></div>
-  </div>
+  <p className="bb-ap-subtle">Changing pickup times does not change assigned meal tags.</p>
+  <div className="bb-ap-settings-save">{draft&&<button type="button" onClick={()=>setDraft(null)} disabled={save.isPending}>Discard</button>}<button className="bb-ap-primary" type="submit" disabled={!draft||save.isPending}>{save.isPending?"Saving…":"Save pickup windows"}</button></div>
  </form>;
 }

@@ -194,20 +194,20 @@ export default function PreOrderCard({ order, onUpdated }) {
   return (
     <div
       className={cn(
-        "bg-white rounded-lg rounded-t-none border transition-opacity",
+        "bg-white rounded-xl overflow-hidden border transition-opacity",
         isOverdue
           ? "border-red-300 ring-1 ring-red-200"
           : "border-gray-100 shadow-sm",
-        (isDone || loading) && "opacity-60",
+        loading && "opacity-70",
       )}
     >
       {/* Colored top strip */}
       <div className={cn("h-[2px] rounded-t w-full", cfg.strip)} />
 
-      <div className="px-3.5 pt-3 pb-3.5 flex flex-col gap-2.5">
+      <div className="px-3 pt-2.5 pb-2.5 flex flex-col gap-2">
         {/* ── Row 1: Order # + status chip + scheduled badge ── */}
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-md font-semibold leading-none">
+          <span className="text-xs font-semibold leading-snug break-all">
             {order.orderNumber ?? `#${order.id}`}
           </span>
           <Badge className={cn(cfg.chipCls)}>
@@ -220,7 +220,7 @@ export default function PreOrderCard({ order, onUpdated }) {
               "sm:ml-auto",
               isOverdue
                 ? "bg-red-100 text-red-700"
-                : "bg-violet-50 text-violet-700",
+                : "bg-rose-50 text-rose-800",
             )}
           >
             <CalendarCheckIcon
@@ -234,14 +234,14 @@ export default function PreOrderCard({ order, onUpdated }) {
         {/* ── Row 2: Items ── */}
         <div className="space-y-1.5">
           {(order.items ?? []).map((item, i) => (
-            <div key={i} className="flex w-fit items-center gap-0">
+            <div key={i} className="flex items-center gap-1">
               <div className="flex items-center gap-2">
                 <VegDot isVeg={item.isVeg} />
-                <span className="flex-1 text-sm font-semibold text-secondary-foreground leading-tight truncate">
+                <span className="flex-1 text-sm font-semibold text-secondary-foreground leading-tight break-words">
                   {item.name}
                 </span>
               </div>
-              <DotIcon className="size-6" />
+              <DotIcon className="size-4" />
               <span className="shrink-0 text-sm font-medium text-zinc-600 tabular-nums">
                 ×{item.quantity}
               </span>
@@ -254,7 +254,7 @@ export default function PreOrderCard({ order, onUpdated }) {
 
         {/* ── Row 3: Customer + amount + payment pill ── */}
         <div className="flex items-center gap-1.5 pt-1.5 border-t border-gray-50">
-          <span className="flex-1 text-sm text-zinc-600 truncate">
+          <span className="flex-1 min-w-0 text-xs text-zinc-600 break-words">
             {order.userName
               ? `${order.userName}${order.phone ? ` · ${order.phone}` : ""}`
               : (order.phone ?? "Guest")}
