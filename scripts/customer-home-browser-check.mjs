@@ -8,7 +8,9 @@ await mkdir(out,{recursive:true});
 const location={id:1,name:"Meenakshi Towers",active:true,selectedByUser:true};
 const categories=[{id:1,name:"Biscuits"},{id:2,name:"Packaged Drinks"},{id:3,name:"Breakfast Specials"},{id:4,name:"Lunch Meals"},{id:5,name:"Evening Snacks"},{id:6,name:"Snacks"}];
 const names=[["Oreo Vanilla Creme 120g"],["Coca-Cola Can 300ml","Lemon Soda"],["Healthy Oat Meal","Oats Banana Smoothie","Peanut Butter Toast","Puri"],["Combo Meal","Chapathi Combo","Mini Thali","Full Meals"],["Palak Pakoda","Mirchi Bajji","Paanipuri"],Array.from({length:14},(_,i)=>i===0?"Protein Bhara Kebab with a particularly long product name (4pcs)":"Snack "+(i+1))];
-const menu=categories.flatMap((category,i)=>names[i].map((name,j)=>({id:i*10+j+1,name,category,price:40+j*10,available:true,isVeg:!(i===3&&j===0),locationId:1,...(i>=2&&j<3?{imageUrl:origin+"/layout-fixture-"+["large","tall","broken"][j]+".svg"}:{})})));
+const preparedMenu=categories.flatMap((category,i)=>names[i].map((name,j)=>({id:i*10+j+1,name,category,price:40+j*10,available:true,isVeg:!(i===3&&j===0),locationId:1,...(i>=2&&j<3?{imageUrl:origin+"/layout-fixture-"+["large","tall","broken"][j]+".svg"}:{})})));
+const retailOnlyCategory={id:77,name:"Retail-only snacks"};
+const menu=[...preparedMenu,{id:700,name:"Retail-only packet",category:retailOnlyCategory,productType:"RETAIL_PRODUCT",price:40,available:true,isVeg:true},{id:701,name:"Packaged shared-category biscuit",category:categories[0],productType:"RETAIL_PRODUCT",price:40,available:true,isVeg:true}];
 // Representative fixtures cover every populated mockup section, without
 // introducing any fake production event, promotion or product record.
 const fixedCombos=[
@@ -34,7 +36,7 @@ try {
       return route.fulfill({status:201,json:{orderId:999,orderNumber:"TEST-ONLY",payment:{key:"rzp_test_mock",rzpOrderId:"order_mock"}},headers});
     }
     if(path==="/orders/pre-order/schedule"){const now=new Date();const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);const get=k=>Number(parts.find(p=>p.type===k).value);const base=new Date(Date.UTC(get("year"),get("month")-1,get("day")));const day=n=>new Date(+base+n*86400000).toISOString().slice(0,10);let offset=1;while([0,6].includes(new Date(day(offset)+"T00:00:00Z").getUTCDay()))offset++;const first=day(offset),date=new URL(route.request().url()).searchParams.get("date")||first;return route.fulfill({json:{rules:{enabled:true,leadDays:1,capacity:0,cutoff:"18:00",weekends:false},earliestDate:first,maxDate:day(7),date,periods:[{id:"breakfast",name:"Breakfast"},{id:"lunch",name:"Lunch"},{id:"dinner",name:"Dinner"}],slots:[{time:"08:00",remaining:1,available:true,period:"breakfast"},{time:"12:00",remaining:1,available:true,period:"lunch"},{time:"12:30",remaining:1,available:true,period:"lunch"},{time:"13:00",remaining:1,available:true,period:"lunch"},{time:"18:00",remaining:1,available:true,period:"dinner"}]},headers});}
-    const data=path==="/api/payment/config"?{razorpayEnabled:true,walletEnabled:false,payAtStallEnabled:false}:path==="/api/combos"?fixedCombos:path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?categories:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/orders/pre-order/items"?(new URL(route.request().url()).searchParams.get("locationId")==="1"?[{...menu[0],id:501,name:"Test Pre-Order Meal",price:120,preorderMealPeriods:["lunch"],orderingAvailability:"BOTH",tag:{name:"Regular"}}]:[]):path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"BroBro Combos",targetType:"COMBO",targetId:"combos",animationPreset:width===412?"PREMIUM_REVEAL":"NONE"},{id:2,type:"HERO",title:"Party & Team Orders",targetType:"PARTY_ORDER",animationPreset:"PREMIUM_REVEAL"},{id:3,type:"HERO",title:"Build Your Own Combo",targetType:"COMBO",targetId:"byoc",animationPreset:"DYNAMIC"},{id:4,type:"HERO",title:"Old promotion",targetType:"CATEGORY",targetId:"Lunch%20Meals",animationPreset:"NONE"}],discovery:[],promotions:[{id:5,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
+    const data=path==="/api/payment/config"?{razorpayEnabled:true,walletEnabled:false,payAtStallEnabled:false}:path==="/api/combos"?fixedCombos:path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?[...categories,retailOnlyCategory]:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/orders/pre-order/items"?(new URL(route.request().url()).searchParams.get("locationId")==="1"?[{...menu[0],id:501,name:"Test Pre-Order Meal",price:120,preorderMealPeriods:["lunch"],orderingAvailability:"BOTH",tag:{name:"Regular"}}]:[]):path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"BroBro Combos",targetType:"COMBO",targetId:"combos",animationPreset:width===412?"PREMIUM_REVEAL":"NONE"},{id:2,type:"HERO",title:"Party & Team Orders",targetType:"PARTY_ORDER",animationPreset:"PREMIUM_REVEAL"},{id:3,type:"HERO",title:"Build Your Own Combo",targetType:"COMBO",targetId:"byoc",animationPreset:"DYNAMIC"},{id:4,type:"HERO",title:"Old promotion",targetType:"CATEGORY",targetId:"Lunch%20Meals",animationPreset:"NONE"}],discovery:[],promotions:[{id:5,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
     return route.fulfill({json:data,headers});
    });
    await context.route("**/layout-fixture-*.svg", route=>{
@@ -50,6 +52,10 @@ try {
    await page.goto(origin+"/");
    assert.equal(new URL(page.url()).pathname,"/","Guest entry must remain on menu");
    const home=page.locator(".customer-home-compact");
+   await home.getByRole("heading",{name:"Snacks & More",exact:true}).waitFor();
+   assert.equal(await home.locator(".category-strip").getByRole("link",{name:"Retail-only snacks",exact:true}).count(),0);
+   assert.equal(await home.getByText("Retail-only packet",{exact:true}).count(),0);
+   assert.equal(await home.getByText("Packaged shared-category biscuit",{exact:true}).count(),0);
    await home.waitFor();
    const single=home.locator("section[id='Biscuits'] .customer-menu-rail article");
    await single.waitFor();
@@ -530,6 +536,21 @@ try {
    await page.waitForFunction(()=>window.scrollY===0);
    await page.waitForFunction(()=>{const hero=document.querySelector(".bb-store-hero .customer-home-hero");const slide=hero?.querySelector('[data-campaign-active="true"]');return hero&&slide&&Math.abs(slide.getBoundingClientRect().left-hero.getBoundingClientRect().left)<2;});
    const sparse=width===320||width===390;
+   if (width===320) {
+     const marquee=home.locator(".category-marquee").first();
+     await marquee.scrollIntoViewIfNeeded();
+     assert(await marquee.evaluate(el=>el.scrollWidth>el.clientWidth),"Mobile fixture has overflowing categories");
+     await marquee.evaluate(el=>{el.scrollLeft=0;});
+     await page.emulateMedia({reducedMotion:"no-preference"});
+     await page.waitForFunction(()=>document.querySelector(".category-marquee").scrollLeft>8,{},{timeout:8000});
+     await marquee.evaluate(el=>{el.scrollLeft=el.scrollWidth-el.clientWidth;});
+     await page.waitForFunction(()=>document.querySelector(".category-marquee").scrollLeft<10,{},{timeout:9000});
+     assert.equal(await home.locator(".bb-retail-art img").first().evaluate(el=>getComputedStyle(el).animationName),"bb-retail-float");
+     await page.emulateMedia({reducedMotion:"reduce"});
+     assert.equal(await home.locator(".bb-retail-art img").first().evaluate(el=>getComputedStyle(el).animationName),"none");
+     await marquee.evaluate(el=>{el.scrollLeft=0;});
+     await page.evaluate(()=>window.scrollTo({top:0,left:0,behavior:"instant"}));
+   }
    assert.equal(await home.locator(".bb-retail-tile").count(),sparse?2:5,"All fixture retail categories must render");
    assert.equal(await hall.locator(".bb-community-card").count(),sparse?1:3,"All fixture memories must render");
    if(sparse){
@@ -569,8 +590,7 @@ try {
    if(width>=1024){
      assert(fidelity.hero.x<fidelity.community.x&&Math.abs(fidelity.hero.y-fidelity.community.y)<3,"Reference desktop top aligned hero/community");
      assert(fidelity.featured.x<fidelity.retail.x&&Math.abs(fidelity.featured.y-fidelity.retail.y)<3,"Reference desktop side by side meal and snack rails");
-     const snack=await home.locator(".bb-store-desktop-snacks article").first().boundingBox();
-     assert(snack&&Math.abs(snack.width-reference.width)<1&&Math.abs(snack.height-reference.height)<1,"Desktop snack cards follow universal geometry");
+     assert(await home.locator(".bb-retail-section").isVisible(),"Desktop shows the same retail categories as mobile");
      // Production can legitimately have community disabled for a location.
      // Temporarily remove its rendered child to exercise that exact layout state.
      const emptyCommunity=await home.evaluate(el=>{

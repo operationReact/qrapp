@@ -318,3 +318,36 @@
 .bb-premium-home .bb-store-snacks .bb-retail-tile--artwork .bb-retail-art img {
   padding:0;object-fit:cover;
 }
+
+
+/* Packaged-product artwork: staggered depth and a light sweep, without shifting
+   the tap target or making food/menu imagery move. */
+.bb-premium-home .bb-retail-section .bb-retail-art {
+  position:relative;
+  isolation:isolate;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .bb-premium-home .bb-retail-section .bb-retail-art img {
+    animation:bb-retail-float 5.6s ease-in-out infinite;
+    transform-origin:50% 55%;
+  }
+  .bb-premium-home .bb-retail-section .bb-retail-art::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    background:linear-gradient(110deg,transparent 25%,rgba(255,255,255,.26) 49%,transparent 73%);
+    transform:translateX(-125%);
+    animation:bb-retail-light 5.6s ease-in-out infinite;
+  }
+  .bb-premium-home .bb-retail-tile:nth-child(even) .bb-retail-art img,
+  .bb-premium-home .bb-retail-tile:nth-child(even) .bb-retail-art::after {animation-delay:1.4s}
+  @keyframes bb-retail-float {
+    0%,100% {transform:scale(1)}
+    45%,55% {transform:scale(1.09) translateY(-1%)}
+  }
+  @keyframes bb-retail-light {
+    0%,23% {transform:translateX(-125%)}
+    56%,100% {transform:translateX(125%)}
+  }
+}

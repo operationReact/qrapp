@@ -48,74 +48,92 @@ function useStripMotion(wrapperRef, scrollerRef, enabled, controlRef) {
     const el = scrollerRef.current;
     if (!enabled || !wrapper || !el) return undefined;
 
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const maxScroll = () => Math.max(0, el.scrollWidth - el.clientWidth);
     let pos = el.scrollLeft;
     let written = pos;
     let atEnd = false;
     let hovering = false;
-    let resumeAt = 0;
+    let keyboardFocus = false;
+    let pointerHeld = false;
+    let visible = true;
+    let resumeAt = performance.now() + 700;
     let last = performance.now();
     let frame = 0;
 
     const pauseFor = () => {
       resumeAt = performance.now() + RESUME_DELAY_MS;
     };
+    const observer = typeof IntersectionObserver !== "undefined"
+      ? new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; })
+      : null;
+    observer?.observe(wrapper);
+
     const tick = (now) => {
       const dt = Math.min(now - last, 64);
       last = now;
       if (Math.abs(el.scrollLeft - written) >= 1) {
-        // The user moved the strip themselves.
+        // Native swipe, wheel, or arrow movement takes precedence.
         pos = el.scrollLeft;
         atEnd = false;
         pauseFor();
       }
-      if (atEnd) {
-        if (now >= resumeAt) {
+      const limit = maxScroll();
+      const canMove = !reduceMotion.matches && !document.hidden && visible &&
+        !hovering && !keyboardFocus && !pointerHeld && now >= resumeAt && limit > 0;
+      if (canMove) {
+        if (atEnd) {
           atEnd = false;
           pos = 0;
+          el.scrollLeft = 0;
+          resumeAt = now + 700;
+        } else {
+          pos = Math.min(pos + (AUTO_SCROLL_PX_PER_SEC * dt) / 1000, limit);
           el.scrollLeft = pos;
-        }
-      } else if (!reduceMotion && !window.matchMedia("(pointer: coarse)").matches && !(wrapper.closest(".bb-premium-home") && window.matchMedia("(min-width: 1024px)").matches) && !hovering && now >= resumeAt && maxScroll() > 0) {
-        pos = Math.min(pos + (AUTO_SCROLL_PX_PER_SEC * dt) / 1000, maxScroll());
-        el.scrollLeft = pos;
-        if (pos >= maxScroll()) {
-          atEnd = true;
-          resumeAt = now + RESUME_DELAY_MS;
+          if (pos >= limit) {
+            atEnd = true;
+            resumeAt = now + RESUME_DELAY_MS;
+          }
         }
       }
       written = el.scrollLeft;
       frame = requestAnimationFrame(tick);
     };
 
-    const enter = () => { hovering = true; };
-    const leave = () => { hovering = false; pauseFor(); };
-    const interact = () => pauseFor();
+    const enter = event => { if (event.pointerType === "mouse") hovering = true; };
+    const leave = event => { if (event.pointerType === "mouse") { hovering = false; pauseFor(); } };
+    const focusIn = event => { keyboardFocus = event.target.matches(":focus-visible"); };
+    const focusOut = event => { if (!wrapper.contains(event.relatedTarget)) { keyboardFocus = false; pauseFor(); } };
+    const down = () => { pointerHeld = true; keyboardFocus = false; pauseFor(); };
+    const up = () => { if (pointerHeld) { pointerHeld = false; pauseFor(); } };
     wrapper.addEventListener("pointerenter", enter);
     wrapper.addEventListener("pointerleave", leave);
-    wrapper.addEventListener("focusin", enter);
-    wrapper.addEventListener("focusout", leave);
-    wrapper.addEventListener("pointerdown", interact, { passive: true });
-    wrapper.addEventListener("wheel", interact, { passive: true });
-    wrapper.addEventListener("touchstart", interact, { passive: true });
+    wrapper.addEventListener("focusin", focusIn);
+    wrapper.addEventListener("focusout", focusOut);
+    wrapper.addEventListener("pointerdown", down, { passive: true });
+    window.addEventListener("pointerup", up, { passive: true });
+    window.addEventListener("pointercancel", up, { passive: true });
+    wrapper.addEventListener("wheel", pauseFor, { passive: true });
 
     controlRef.current = {
       step(direction) {
         pauseFor();
-        el.scrollBy({ left: el.clientWidth * STEP_RATIO * direction, behavior: "smooth" });
+        el.scrollBy({ left: el.clientWidth * STEP_RATIO * direction, behavior: reduceMotion.matches ? "auto" : "smooth" });
       },
     };
 
     frame = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(frame);
+      observer?.disconnect();
       wrapper.removeEventListener("pointerenter", enter);
       wrapper.removeEventListener("pointerleave", leave);
-      wrapper.removeEventListener("focusin", enter);
-      wrapper.removeEventListener("focusout", leave);
-      wrapper.removeEventListener("pointerdown", interact);
-      wrapper.removeEventListener("wheel", interact);
-      wrapper.removeEventListener("touchstart", interact);
+      wrapper.removeEventListener("focusin", focusIn);
+      wrapper.removeEventListener("focusout", focusOut);
+      wrapper.removeEventListener("pointerdown", down);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      wrapper.removeEventListener("wheel", pauseFor);
       controlRef.current = null;
     };
   }, [wrapperRef, scrollerRef, controlRef, enabled]);
