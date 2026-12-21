@@ -314,24 +314,7 @@
  }
 }
 
-
-/* Dedicated packaged-art tiles — keep the surrounding home card layout intact. */
-.bb-premium-home .bb-store-snacks .bb-retail-section .bb-retail-tile {
-  flex-basis:80px; grid-template-rows:64px 24px;
-}
-.bb-premium-home .bb-store-snacks .bb-retail-section .bb-retail-tile .bb-retail-art {
-  width:64px;height:64px;border-radius:15px;
-  box-shadow:0 3px 9px rgb(72 43 24 / 10%);
-}
+/* Full-bleed retail still lifes, without expanding the existing compact category strip. */
 .bb-premium-home .bb-store-snacks .bb-retail-tile--artwork .bb-retail-art img {
   padding:0;object-fit:cover;
-}
-/* One or two categories must stay compact on narrow phones. */
-@media (max-width: 767px) {
-  .bb-premium-home .bb-store-snacks .bb-retail-section:is([data-category-count="1"],[data-category-count="2"]) .bb-retail-tile {
-    flex-basis:66px;grid-template-rows:50px 24px;
-  }
-  .bb-premium-home .bb-store-snacks .bb-retail-section:is([data-category-count="1"],[data-category-count="2"]) .bb-retail-tile .bb-retail-art {
-    width:50px;height:50px;
-  }
 }
