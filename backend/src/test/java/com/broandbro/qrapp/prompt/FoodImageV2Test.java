@@ -27,7 +27,7 @@ class FoodImageV2Test {
     }
     @Test void mobileCropSafeCompositionAndDishSpecificAngles() {
         String drink=builder.buildFoodImagePrompt("Oats Banana Smoothie","Breakfast Specials",true);
-        assertThat(drink).contains("V3","1.45:1","central 64 percent","complete upright glass","natural white balance","creamy drink").doesNotContain("cooked oat texture");
+        assertThat(drink).contains("V4","1.45:1","central 64 percent","complete upright glass","natural white balance","creamy drink").doesNotContain("cooked oat texture");
         assertThat(builder.buildFoodImagePrompt("Healthy Oat Meal","Breakfast Specials",true)).contains("cooked oat texture","visible food surface");
         assertThat(builder.buildFoodImagePrompt("Peanut Butter Toast","Breakfast Specials",true)).contains("named peanut butter spread","35-to-45-degree","no extra sides");
         assertThat(builder.buildFoodImagePrompt("Puri Bhaji","Breakfast Specials",true)).contains("puffed golden puri","60-degree","no invented accompaniments");
@@ -35,6 +35,24 @@ class FoodImageV2Test {
         assertThat(builder.buildFoodImagePrompt("Combo Meal","Lunch Meals",false)).contains("never guess separate combo components");
         assertThat(builder.buildFoodImagePrompt("Oreo Vanilla Creme 120g","Packaged Snacks",true)).contains("120g","complete package","admin verifies").doesNotContain("Camera and composition:");
         assertThat(new com.broandbro.qrapp.config.ProductAiImageProperties().getPromptTemplate()).contains("reference package design","central 64 percent","front label unobstructed");
+    }
+    @Test void premiumV4PreservesTheDishWhileIncreasingNaturalContrast() {
+        String combo=builder.buildFoodImagePrompt("Chapathi Combo","Lunch Meals",true,"2 chapathis, yellow dal and no rice","warmer light");
+        assertThat(combo).contains("V4","2 chapathis, yellow dal and no rice","rich natural sauce colours","clear midtone contrast",
+                "clear separation between food, plate and background","do not bleach the food","not a beige-on-beige wash",
+                "Do not add unlisted sides","warmer light","central 64 percent");
+        assertThat(builder.buildFoodImagePrompt("Idli","Breakfast Specials",true))
+                .contains("luminous natural whites","only when consistent","never invent colourful ingredients");
+        assertThat(builder.buildFoodImagePrompt("Oats Banana Smoothie","Breakfast Specials",true))
+                .contains("refreshing beverage photography","natural flavour colour","condensation only if chilled")
+                .doesNotContain("fresh breakfast cafe photography");
+        assertThat(builder.buildFoodImagePrompt("Tea","Beverages",true)).contains("rich natural tea or coffee tones","no unlisted foam");
+        assertThat(builder.buildFoodImagePrompt("Brownie","Desserts",true)).contains("luxurious dessert photography","no invented toppings");
+        assertThat(builder.buildFoodImagePrompt("Mini Samosa","Evening Snacks",true)).contains("appetising snack photography","no unlisted dips");
+        assertThat(builder.buildFoodImagePrompt("Healthy Oat Meal","Breakfast Specials",true)).contains("preserve naturally pale food");
+        assertThat(builder.buildFoodImagePrompt("Oreo Vanilla Creme 120g","Packaged Snacks",true))
+                .contains("Never boost or alter the package colours","no culinary styling")
+                .doesNotContain("Dish-specific art direction","rich natural sauce colours","naturally vibrant colour grading");
     }
     @Test void economicalDefaults() {
         OpenAiProperties props = new OpenAiProperties();

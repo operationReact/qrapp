@@ -109,7 +109,7 @@ public class FoodImagePromptBuilder {
         String categoryLower = category.toLowerCase(Locale.ROOT);
         boolean packaged = categoryLower.contains("packaged") || categoryLower.contains("mrp")
                 || categoryLower.contains("retail") || nameLower.matches(".*\\b(oreo|coca-cola|coca cola|pepsi|sprite|fanta)\\b.*");
-        StringBuilder prompt = new StringBuilder("Bro & Bro food photography V3 — mobile menu composition. ");
+        StringBuilder prompt = new StringBuilder("Bro & Bro food photography V4 — vibrant premium mobile menu photography. ");
         prompt.append("Subject: ").append(menuItemName.trim()).append(". ");
         if (!category.isBlank()) prompt.append("Menu category: ").append(category).append(". ");
         if (!details.isBlank()) prompt.append("Actual item description (preserve quantities, ingredients and exclusions): ").append(details).append(". ");
@@ -123,6 +123,7 @@ public class FoodImagePromptBuilder {
             if (!appearance.isBlank()) prompt.append("Visual cue, only when consistent with the item description: ").append(appearance).append(". ");
             String style = buildCuisineStyle(category);
             if (!style.isBlank()) prompt.append("Presentation context: ").append(style).append(". ");
+            prompt.append("Dish-specific art direction: ").append(resolveArtDirection(nameLower, categoryLower)).append(". ");
             if (Boolean.TRUE.equals(isVeg)) prompt.append("Vegetarian ingredients only; no meat, fish or eggs; do not add vegetables as decoration. ");
             prompt.append("Show the actual menu portion, not an oversized serving. Do not add unlisted sides, ingredients, toppings or garnish. ")
                     .append("If the description is absent or incomplete, depict only the clearly named food and its inherent preparation; never guess separate combo components, counts, flavours or optional extras. ");
@@ -131,10 +132,16 @@ public class FoodImagePromptBuilder {
         prompt.append("Premium realistic food-commerce photography for a compact mobile menu card. Square source image displayed in a landscape 1.45:1 thumbnail. ")
                 .append("Keep the entire edible serving, every important component and any glass or package rim within the central 64 percent of image height and central 88 percent of width, centered vertically and horizontally; outer margins are expendable background. ")
                 .append("Fill that safe area generously without oversized portions; no awkward cropping, cut-off glasses, clipped food or excessive empty space. ")
-                .append("Bright soft natural daylight from one side, gentle directional shadows, natural white balance, crisp food texture and realistic colour contrast. ")
-                .append("Use subtle warm ivory, clean off-white or pale neutral stone surfaces, with simple matte cafe tableware where applicable. Avoid an overall beige colour cast; preserve the food's true colours, even naturally neutral dishes. ")
-                .append("Freshly prepared appearance appropriate to the dish, sharp focus across the main serving, no fake steam, decorative ingredients or artificial gloss. ")
-                .append("Avoid dim or dark backgrounds, heavy shadows, grey colour grading, excessive saturation, plastic shine, unrealistic portions, decorative clutter, hands, watermarks and promotional text. ");
+                .append(packaged
+                        ? "Clean bright neutral studio lighting, accurate brand colours and realistic packaging reflections, distinct edges against an uncluttered light neutral background. Never boost or alter the package colours. "
+                        : "Restaurant editorial lighting: bright, warm directional daylight with soft but defined contact shadows, natural white balance, clear midtone contrast and crisp edible textures. Preserve luminous whites, deep natural browns and the true colour of ingredients; do not bleach the food with excessive fill light. ")
+                .append(packaged
+                        ? "Keep the background neutral and the label legible; no culinary styling or props. "
+                        : "Premium, naturally vibrant colour grading: subtly enrich existing food colours, never invent colourful ingredients. Use clean warm ivory or light sandstone, contrasting matte ceramic where appropriate, and clear separation between food, plate and background. If food is pale, use a slightly deeper neutral surface or dish for contrast, not a beige-on-beige wash. ")
+                .append(packaged
+                        ? "Sharp focus across the entire package. "
+                        : "Make the food the visual hero, fresh and appetising, with sensory detail, believable highlights and selective depth without blurring any important component. No fake steam, decorative ingredients or artificial gloss. ")
+                .append("Avoid dim or dark backgrounds, heavy shadows, grey colour grading, washed-out highlights, muddy beige cast, excessive saturation, plastic shine, unrealistic portions, decorative clutter, hands, watermarks and promotional text. ");
         return prompt.toString();
     }
 
@@ -143,6 +150,38 @@ public class FoodImagePromptBuilder {
             if (Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(term) + "(?![\\p{L}\\p{N}])").matcher(text).find()) return true;
         }
         return false;
+    }
+
+    /**
+     * Apply a recognisable but restrained photography treatment per food type.
+     * Named dish overrides category; none of these styles changes recipe or portion.
+     */
+    private String resolveArtDirection(String name, String category) {
+        if (matchesAny(name, "smoothie", "milkshake", "milk shake", "shake", "juice", "lemon soda", "buttermilk", "butter milk", "lassi", "coconut water"))
+            return "refreshing beverage photography, bright side or backlight through the drink when appropriate, clear glass reflections, natural flavour colour, believable condensation only if chilled; no unlisted ice, fruit or garnish";
+        if (matchesAny(name, "coffee", "latte", "cappuccino", "espresso", "tea", "chai"))
+            return "warm cafe daylight, defined cup silhouette, rich natural tea or coffee tones, believable liquid surface and highlights; no unlisted foam, ice or garnish";
+        if (matchesAny(name, "brownie", "chocolava", "choco lava", "cake", "donut", "doughnut", "cookie", "ice cream", "gelato", "waffle", "pancake"))
+            return "luxurious dessert photography, directional light to reveal actual crumb, creamy or chocolate textures, deep natural tones against a light clean surface; no invented toppings or sauces";
+        if (matchesAny(name, "combo", "thali", "chapathi", "chapati", "roti", "naan", "paratha", "biryani", "rice", "curry", "gravy", "maggi", "noodles", "pasta"))
+            return "authentic Indian cafe meal or named cuisine, appealing golden toasted surfaces where present, distinct textures and rich natural sauce colours, balanced contrast between the actual components without adding any sides";
+        if (matchesAny(name, "oat", "oats", "oatmeal", "porridge", "fruit bowl", "yogurt", "sprouts", "salad", "sweet corn"))
+            return "fresh clean food photography with soft directional daylight, distinct natural ingredient texture and tonal separation; preserve naturally pale food and do not embellish with colourful extras";
+        if (matchesAny(name, "samosa", "pakoda", "pakora", "bajji", "fries", "puff", "kebab", "tikka", "onion rings", "burger", "wrap", "roll"))
+            return "appetising snack photography, raking side light to reveal real crisp or browned texture where appropriate, richer natural golden tones, controlled highlights and no unlisted dips";
+        if (matchesAny(name, "toast", "sandwich", "dosa", "idli", "puri", "poori", "omelette", "egg"))
+            return "fresh breakfast cafe photography, warm morning-style directional light, authentic golden toasted or crisp edges where present, luminous natural whites and distinct texture";
+        if (matchesAny(category, "beverages", "drinks", "juices", "milk shakes"))
+            return "fresh beverage studio photography, accurate liquid colour, clean vessel silhouette and controlled highlights; no invented garnish";
+        if (matchesAny(category, "desserts", "sweets", "ice cream", "gelato", "bakery"))
+            return "premium dessert editorial photography, rich natural tones and realistic texture with controlled bright highlights";
+        if (matchesAny(category, "breakfast", "breakfast specials", "dosa corner"))
+            return "fresh breakfast cafe photography, warm directional morning light, appetising natural tones and visible texture";
+        if (matchesAny(name, "meal") || matchesAny(category, "lunch", "dinner", "meals", "combos"))
+            return "premium meal photography, distinct colours and textures of the stated components, clear plate separation, no invented sides";
+        if (matchesAny(category, "snacks", "evening snacks", "evening quick snack bites", "starters", "appetizers"))
+            return "appetising snack photography, directional side light, visible authentic preparation texture and natural colour contrast";
+        return "premium restaurant editorial photography, natural food colours, controlled highlights and appetising texture appropriate to the actual dish";
     }
 
     private String resolveComposition(String name, String category) {
