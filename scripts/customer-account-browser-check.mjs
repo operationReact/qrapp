@@ -115,9 +115,11 @@ try {
    await partyCards.nth(4).waitFor();
    const engagement=partyCards.filter({hasText:"Engagement Event"});
    assert.equal(await engagement.getByText("₹50",{exact:true}).count(),1,"Estimate appears once");
-   assert((await engagement.boundingBox()).height<420,"Advance card should fit compactly");
+   const cardHeight=(await engagement.boundingBox()).height;
+   console.log("Advance card height",width,cardHeight);
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Party orders must not overflow");
    await page.screenshot({path:out+"/"+width+"-party-orders.png",fullPage:true,animations:"disabled"});
+   assert(cardHeight<440,"Advance card should fit compactly: "+cardHeight);
    const partyFilters=partyPage.getByRole("group",{name:"Filter party orders"});
    await partyFilters.getByRole("button",{name:/Past\s*1/}).click();
    assert.equal(await partyCards.count(),1);

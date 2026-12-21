@@ -205,7 +205,7 @@ export default function UserPartyOrderCard({ order }) {
         <span><UsersIcon size={16}/>{order.numberOfPeople ?? "—"} guests</span>
         {order.venue && <span className="bb-party-venue"><MapPinIcon size={16}/>{order.venue}</span>}
       </div>
-      {menu.length > 0 && <div className="bb-party-menu"><ForkKnifeIcon size={16}/><div><small>Menu</small><p>{(showAllItems ? menu : menu.slice(0,3)).join(" · ")}</p>{menu.length > 3 && <button className="bb-party-link" onClick={()=>setShowAllItems(v=>!v)}>{showAllItems ? "Show less" : "+" + (menu.length-3) + " more"}</button>}</div></div>}
+      {menu.length > 0 && <div className="bb-party-menu"><ForkKnifeIcon size={16}/><div><p>{(showAllItems ? menu : menu.slice(0,3)).join(" · ")}</p>{menu.length > 3 && <button className="bb-party-link" onClick={()=>setShowAllItems(v=>!v)}>{showAllItems ? "Show less" : "+" + (menu.length-3) + " more"}</button>}</div></div>}
       {stage != null && <ol className="bb-order-progress bb-party-progress" aria-label="Booking progress">
         {["Request","Estimate","Booking","Complete"].map((label,i)=><li key={label} data-state={stage>i || status==="COMPLETED"?"done":stage===i?"current":"pending"} aria-current={stage===i?"step":undefined}><span className="bb-order-progress-track"/>{label}</li>)}
       </ol>}
@@ -216,7 +216,7 @@ export default function UserPartyOrderCard({ order }) {
         <div className="bb-party-panel-actions"><Button variant="outline" disabled={busy} onClick={()=>setConfirmAction("reject")}>Reject</Button><Button disabled={busy||expired||!validAmount(total)} onClick={()=>setConfirmAction("accept")}>Accept estimate</Button></div>
       </section>}
       {status === "ADVANCE_PENDING" && <section className="bb-party-panel bb-party-payment">
-        <div className="bb-party-panel-head"><div><strong>Advance due</strong><p>Confirm booking after payment</p></div><strong className="bb-party-due">{formatCurrency(advance)}</strong></div>
+        <div className="bb-party-panel-head"><div><strong>Advance due</strong></div><strong className="bb-party-due">{formatCurrency(advance)}</strong></div>
         <Button disabled={busy||!validAmount(advance)} onClick={()=>setConfirmAction("advance")}>{payMut.isPending ? "Processing…" : "Confirm advance · "+formatCurrency(advance)}</Button>
         <p className="bb-party-muted">Payment confirmation only · no online charge</p>
       </section>}
