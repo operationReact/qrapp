@@ -72,6 +72,7 @@ try {
     await page.getByRole("button",{name:"Close menu"}).click();
     await page.locator(".bb-ap-action-strip").getByRole("button",{name:"Settings",exact:true}).click();
     await page.getByRole("tab",{name:"Pickup windows"}).click();
+    assert(await page.getByLabel("First slot").first().evaluate(e=>e.getBoundingClientRect().width>=100),"Native pickup time must be readable");
     await page.getByLabel("First slot").first().fill("08:15");
     await Promise.all([page.waitForResponse(r=>r.url().includes("/admin/pre-orders/meal-periods")&&r.request().method()==="PUT"&&r.ok()),page.getByRole("button",{name:"Save pickup windows"}).click()]);
     await page.waitForFunction(()=>document.querySelector(".bb-ap-period-fields input")?.value==="08:15");

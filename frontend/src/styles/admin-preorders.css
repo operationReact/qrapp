@@ -91,3 +91,9 @@
 .bb-ap-date input { width:100%; min-width:0; font-size:12px; }
 .bb-ap-date button { padding:2px; font-size:19px; }
 @media(min-width:768px) { .bb-ap-page-tools { padding:14px 20px; grid-template-columns:1fr 1fr; } .bb-ap-action-strip,.bb-ap-stat-strip { align-self:center; } }
+/* Native time controls need enough width for both digits and AM/PM on tiny phones. */
+@media(max-width:360px) {
+ .bb-ap-period-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .bb-ap-period-fields label:last-child { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+ .bb-ap-period-fields label:last-child select { width:112px; margin-top:0; min-height:36px; height:36px; }
+}
