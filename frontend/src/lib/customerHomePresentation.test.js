@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { meaningfulMemoryText } from "./customerHomePresentation.js";
+import { meaningfulMemoryText, isRegularMenuItem } from "./customerHomePresentation.js";
 const read = path => readFileSync(new URL(path,import.meta.url),"utf8");
 test("memory captions suppress only editorial placeholders",()=>{
  for(const value of [null,undefined,""," Caption ","Client Nane","CLIENT NAME","description","placeholder"]) assert.equal(meaningfulMemoryText(value),"");
@@ -16,7 +16,7 @@ test("homepage places discovery, retail and community before the full menu and a
  assert.doesNotMatch(route,/customer-menu-single|customer-home-pair|customer-menu-tablet|customer-menu-desktop/);
  assert.match(route,/horizontal=\{items.length === 1\}/);
  assert.match(route,/items.length === 1 \? " bb-single-rail" : ""/);
- assert.equal((route.match(/className="customer-menu-rail"/g)||[]).length,2);
+ assert.equal((route.match(/className="customer-menu-rail"/g)||[]).length,1);
  assert.match(route,/className=\{`customer-menu-rail\$\{/);
  assert.match(route,/className="customer-menu-slide"/);
  assert.match(route,/<MenuItemCard item=\{item\} onRequestLocation=\{requestOrderingLocation\} compact \/>/);
@@ -83,4 +83,15 @@ test("guest catalogue previews do not select or mutate the ordering location",()
  assert.match(route,/data-testid="guest-catalogue-notice"/);
  assert.match(card,/if\(onRequestLocation\)\{onRequestLocation\(\);return;\}/);
  assert.match(card,/!onRequestLocation && !preOrderOnly/);
+});
+
+test("retail projections never enter the regular food catalogue, even in a shared category",()=>{
+ const category={name:"Biscuits"};
+ const products=[{name:"Packaged biscuits",category,productType:"RETAIL_PRODUCT"},{name:"Fresh cookies",category,productType:"PREPARED_FOOD"},{name:"Legacy cooked food"}];
+ assert.deepEqual(products.filter(isRegularMenuItem).map(item=>item.name),["Fresh cookies","Legacy cooked food"]);
+ const route=read("../routes/index.jsx");
+ assert.match(route,/\(menu \|\| \[\]\)\.filter\(isRegularMenuItem\)/);
+ assert.match(route,/menuItems\.map\(/);
+ assert.doesNotMatch(route,/bb-store-desktop-snacks/);
+ assert.match(read("../routes/categories.$categoryId.jsx"),/\.filter\(isRegularMenuItem\)/);
 });

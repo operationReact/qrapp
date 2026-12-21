@@ -14,6 +14,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { isRegularMenuItem } from "@/lib/customerHomePresentation";
 import CategoryDishCard from "@/components/CategoryDishCard";
 import { categoryOptions, categoryMenuOptions } from "@/query/options/category";
 import {
@@ -40,12 +41,13 @@ function CategoryPage() {
   } = useQuery(categoryOptions(categoryId, activeLocationId));
 
   const {
-    data: items,
+    data: categoryItems,
     isLoading: itemsLoading,
     isError: itemsError,
     refetch: refetchItems,
   } = useQuery(categoryMenuOptions(categoryId, activeLocationId));
 
+  const items = (categoryItems || []).filter(isRegularMenuItem);
   const isLoading = categoryLoading || itemsLoading;
   const isError = categoryError || itemsError;
 

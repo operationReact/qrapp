@@ -1,3 +1,4 @@
+import { isRegularMenuItem } from "@/lib/customerHomePresentation";
 import { isPreOrderOnly } from "@/lib/preOrderFlow";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -184,20 +185,20 @@ function MenuPage() {
     return Array.from(unique.values());
   }, [categoriesData]);
 
-  const menuItems = menu || [];
+  const menuItems = useMemo(() => (menu || []).filter(isRegularMenuItem), [menu]);
   // Category artwork uses approved category photos first, otherwise a real
   // photo from a visible product in this category and location.
 
   const categoriesWithItems = useMemo(() => {
     const populated = new Set(
-      (menu || []).map((item) => (item.category?.name || "").trim().toLowerCase()).filter(Boolean),
+      menuItems.map((item) => (item.category?.name || "").trim().toLowerCase()).filter(Boolean),
     );
     return categories.filter((category) => populated.has(category.name.trim().toLowerCase())).map(category=>{
       if(category.imageUrl)return category;
-      const photo=(menu||[]).find(item=>item.category?.name?.trim().toLowerCase()===category.name.trim().toLowerCase() && item.imageUrl && ![false,"false",0,"0"].includes(item.available) && item.stockStatus!=="OUT_OF_STOCK")?.imageUrl;
+      const photo=menuItems.find(item=>item.category?.name?.trim().toLowerCase()===category.name.trim().toLowerCase() && item.imageUrl && ![false,"false",0,"0"].includes(item.available) && item.stockStatus!=="OUT_OF_STOCK")?.imageUrl;
       return photo?{...category,imageUrl:photo.startsWith("http")?photo:`${baseURL}${photo}`} : category;
     });
-  }, [categories, menu]);
+  }, [categories, menuItems]);
 
   if (!activeLocationId) {
     if (legacyLocationLanding) {
@@ -260,7 +261,6 @@ function MenuPage() {
   const isSnack = item => /snack|sandwich|beverage|drink|juice|coffee|tea|biscuit|bakery|cake/i.test(getCategoryName(item));
   const isBestseller = item => item.tag?.name?.toLowerCase() === "bestseller";
   const discoveryPool = prioritizeForPeriod([...availableForDiscovery].sort((a,b)=>Number(isBestseller(b))-Number(isBestseller(a)) || Number(isSnack(a))-Number(isSnack(b))),period).sort((a,b)=>Number(Boolean(b.imageUrl))-Number(Boolean(a.imageUrl)));
-  const snackItems = availableForDiscovery.filter(isSnack).slice(0,3);
   const featuredItems = [];
   const featuredIds = new Set();
   const featuredCategories = new Set();
@@ -329,12 +329,6 @@ function MenuPage() {
         </section>}
 
         <div className="bb-store-snacks">
-          {!searchQuery.trim() && snackItems.length > 0 && <section className="bb-store-desktop-snacks" aria-labelledby="bb-snack-menu-heading">
-            <div className="bb-store-section-heading"><h2 id="bb-snack-menu-heading">Snacks &amp; More</h2>{activeLocationId && <Link to="/essentials" className="bb-store-view-all">View All <CaretRightIcon size={14}/></Link>}</div>
-            <div className="customer-menu-rail" role="region" aria-label="Snack menu products" tabIndex={0}>
-              {snackItems.map(item=><div key={item.id} className="customer-menu-slide"><MenuItemCard item={item} onRequestLocation={requestOrderingLocation} compact /></div>)}
-            </div>
-          </section>}
           <HomeMrpProductsSection locationId={activeLocationId} />
         </div>
         <aside className="bb-store-community"><HallOfHappinessSection /></aside>
