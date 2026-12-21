@@ -18,6 +18,8 @@ async function fixture(width,height,role="SUPER_ADMIN") {
     if(!localStorage.getItem("active-location")) localStorage.setItem("active-location",JSON.stringify(location));
   },{profile,location:locations[0]});
   let reviewStatus="PENDING";
+  const mrpCategories=[{id:61,name:"Biscuits",imageUrl:null},{id:62,name:"Drinks",imageUrl:null}];
+  const mrpPreview="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
   const modes=new Map();
   const blocks=new Map();
   const families=new Map();
@@ -27,6 +29,18 @@ async function fixture(width,height,role="SUPER_ADMIN") {
     const path=new URL(route.request().url()).pathname;
     const headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, PUT, PATCH, DELETE, OPTIONS","access-control-allow-headers":"*"};
     if(route.request().method()==="OPTIONS") return route.fulfill({status:204,headers});
+    if(path==="/api/mrp-product/admin/categories" && route.request().method()==="GET") return route.fulfill({json:mrpCategories,headers});
+    if(path==="/api/mrp-product/admin/products") return route.fulfill({json:{content:[],totalElements:1},headers});
+    if(path==="/categories/61/generate-image" && route.request().method()==="POST"){
+      assert.equal(new URL(route.request().url()).searchParams.get("locationId"),"1");
+      return route.fulfill({json:{categoryId:61,imageUrl:mrpPreview},headers});
+    }
+    if(path==="/categories/61/apply-generated-image" && route.request().method()==="POST"){
+      assert.equal(new URL(route.request().url()).searchParams.get("locationId"),"1");
+      assert.equal(route.request().postDataJSON().imageUrl,mrpPreview);
+      mrpCategories[0].imageUrl=mrpPreview;
+      return route.fulfill({json:mrpCategories[0],headers});
+    }
     if(path==="/api/admin/growth/suggestions/501/review"&&route.request().method()==="POST"){
       reviewStatus=route.request().postDataJSON().action==="ACCEPT"?"ACCEPTED":"REJECTED";
       return route.fulfill({json:{id:501,status:reviewStatus},headers});
@@ -385,6 +399,41 @@ try {
     }
   }
   if(!baseline) {
+    // Exercise the real rendered MRP studio, including visible primary actions and approval.
+    for (const width of [320,390,1440]) {
+      const context=await fixture(width,844);
+      try {
+        const page=await context.newPage();
+        await page.goto(origin+"/admin/mrp-categories");
+        const biscuits=page.getByTestId("mrp-category-61");
+        const action=biscuits.getByRole("button",{name:"Generate AI image",exact:true});
+        await action.waitFor();
+        const checkButton=async button=>{
+          await page.mouse.move(0,0);
+          const style=await button.evaluate(el=>{const css=getComputedStyle(el);return {bg:css.backgroundColor,color:css.color,height:el.getBoundingClientRect().height};});
+          assert.equal(style.bg,"rgb(197, 28, 56)","Primary action must have a visible red background");
+          assert.equal(style.color,"rgb(255, 255, 255)","Primary action must have readable white text");
+          assert(style.height>=44,"Primary action must be a touch target");
+        };
+        await checkButton(action);
+        const addInput=page.getByPlaceholder("New category name");
+        await addInput.fill("Fixture category");
+        await checkButton(page.getByRole("button",{name:"Add category",exact:true}));
+        await addInput.fill("");
+        await action.click();
+        const generate=biscuits.getByRole("button",{name:"Generate preview",exact:true});
+        await checkButton(generate);
+        await generate.click();
+        await biscuits.getByAltText("Generated retail category artwork").waitFor();
+        const publish=biscuits.getByRole("button",{name:"Use artwork",exact:true});
+        await checkButton(publish);
+        await publish.click();
+        await biscuits.getByText(/Artwork ready/).waitFor();
+        await biscuits.getByRole("button",{name:"Generate new AI image",exact:true}).waitFor();
+        assert(await biscuits.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"MRP card overflows");
+        await page.screenshot({path:out+"/"+width+"-mrp-category-artwork.png",animations:"disabled"});
+      } finally {await context.close();}
+    }
     // Non-super-admin cannot select aggregate scope. Route has existing permission checks.
     const context=await fixture(412,915,"ADMIN");
     try {

@@ -1,0 +1,25 @@
+/* Explicit, scoped colors: this app ships a precompiled utility stylesheet.
+ * Do not depend on arbitrary Tailwind tokens for critical actions. */
+.mrp-category-artwork button.mrp-artwork-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 13px;
+  border: 1px solid #c51c38 !important;
+  border-radius: 10px;
+  background: #c51c38 !important;
+  color: #fff !important;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  box-shadow: none;
+  flex-shrink: 0;
+}
+.mrp-category-artwork button.mrp-artwork-primary:not(:disabled):hover { background: #a91730 !important; }
+.mrp-category-artwork button.mrp-artwork-primary:focus-visible { outline: 2px solid #a91730; outline-offset: 3px; }
+.mrp-category-artwork button.mrp-artwork-primary:disabled { background: #f4dce0 !important; color: #803141 !important; border-color: #e5b8c0 !important; cursor: not-allowed; opacity: 1; }
+.mrp-category-artwork button.mrp-artwork-generate { width: 100%; white-space: normal; }
+.mrp-category-artwork .mrp-artwork-tip { font-size: 12px; color: #514d48; line-height: 1.4; }
