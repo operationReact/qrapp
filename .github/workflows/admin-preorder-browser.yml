@@ -6,6 +6,11 @@ on:
       - 'frontend/src/components/admin/*PreOrder*.jsx'
       - 'frontend/src/routes/admin/(orders)/pre-orders.jsx'
       - 'frontend/src/styles/admin-preorders.css'
+      - 'frontend/src/styles/admin-team.css'
+      - 'frontend/src/routes/admin/location-staff.jsx'
+      - 'frontend/src/routes/admin/staff-attendance.jsx'
+      - 'frontend/src/components/CustomerPreOrderDialog.jsx'
+      - 'scripts/team-and-checkout-browser-check.mjs'
       - 'scripts/admin-preorder-browser-check.mjs'
       - '.github/workflows/admin-preorder-browser.yml'
 permissions:
@@ -23,7 +28,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: |
           npm install --prefix "$RUNNER_TEMP/preorder-browser" --no-audit --no-fund playwright@1.56.1
-          cp scripts/admin-preorder-browser-check.mjs "$RUNNER_TEMP/preorder-browser/"
+          cp scripts/admin-preorder-browser-check.mjs scripts/team-and-checkout-browser-check.mjs "$RUNNER_TEMP/preorder-browser/"
           "$RUNNER_TEMP/preorder-browser/node_modules/.bin/playwright" install --with-deps chromium
       - working-directory: frontend
         env:
@@ -36,6 +41,7 @@ jobs:
           trap 'kill $! 2>/dev/null || true' EXIT
           for i in {1..30}; do curl -fsS http://127.0.0.1:4173/admin/pre-orders >/dev/null && break; sleep 1; done
           SCREENSHOT_DIR="$RUNNER_TEMP/preorder-evidence" node "$RUNNER_TEMP/preorder-browser/admin-preorder-browser-check.mjs"
+          SCREENSHOT_DIR="$RUNNER_TEMP/preorder-evidence" node "$RUNNER_TEMP/preorder-browser/team-and-checkout-browser-check.mjs"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

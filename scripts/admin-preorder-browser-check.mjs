@@ -15,7 +15,7 @@ try {
       localStorage.setItem("active-location",JSON.stringify(location));
     },{profile,location});
     let dishes=Array.from({length:63},(_,i)=>({id:i+1,name:i?"Dish "+(i+1):"Chapathi Combo",category:"Lunch Meals",available:true,hidden:false,orderingAvailability:"BOTH",mealPeriods:[]}));
-    let rules={enabled:true,leadDays:1,capacity:30,cutoff:"18:00",weekends:false};
+    let rules={enabled:true,leadDays:1,capacity:0,cutoff:"18:00",weekends:false};
     let periods=[{id:"breakfast",name:"Breakfast",start:"08:00",end:"10:30",intervalMinutes:30},{id:"lunch",name:"Lunch",start:"11:30",end:"14:00",intervalMinutes:30},{id:"dinner",name:"Dinner",start:"18:00",end:"20:30",intervalMinutes:30}];
     await context.route("https://api.broandbro.in/**",async route=>{
       const url=new URL(route.request().url()),path=url.pathname,method=route.request().method();
@@ -79,11 +79,13 @@ try {
     assert.equal(periods[0].start,"08:15");
     await page.screenshot({path:out+"/"+width+"-windows.png"});
     await page.getByRole("tab",{name:"Booking rules"}).click();
-    await page.getByLabel("Maximum orders per pickup slot").fill("35");
+    assert.equal(await page.getByText("No order limit per pickup time.").count(),1);
+    await page.getByLabel("Advance notice (days)").fill("2");
     await Promise.all([page.waitForResponse(r=>r.url().includes("/admin/pre-orders/rules")&&r.request().method()==="PATCH"&&r.ok()),page.getByRole("button",{name:"Save rules"}).click()]);
     await page.getByRole("button",{name:"Save rules"}).waitFor();
     await page.waitForFunction(()=>document.querySelector(".bb-ap-settings-save button[type=submit]")?.disabled);
-    assert.equal(rules.capacity,35);
+    assert.equal(rules.capacity,0);
+    assert.equal(rules.leadDays,2);
     assert.equal(rules.weekends,false);
     await page.screenshot({path:out+"/"+width+"-rules.png"});
     await context.close();
