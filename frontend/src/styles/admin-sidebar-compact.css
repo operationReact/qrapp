@@ -1,7 +1,7 @@
-/* Admin-only navigation. Existing palette, no decorative card surfaces. */
+/* Admin navigation: distinct module headers, indented pages and a stable icon rail. */
 .bb-compact-admin-sidebar {
-  --bb-nav-red: #b42338;
-  --bb-nav-active: #f9ecee;
+  --bb-nav-red: #b81838;
+  --bb-nav-active: #fce8ed;
   --bb-nav-ink: #29231e;
   --bb-nav-muted: #756e66;
   --bb-nav-line: #ece7e3;
@@ -24,11 +24,11 @@
   box-shadow: 8px 0 28px rgba(41,35,30,.10);
 }
 body:has(.bb-compact-admin-sidebar[data-mobile="true"]) [data-slot="sheet-overlay"] { z-index: 109; background: rgba(33,27,24,.42); }
-.bb-compact-admin-sidebar .bb-admin-header { position: relative; z-index: 2; flex: none; gap: 6px; padding: 8px 12px 9px; border-bottom: 1px solid var(--bb-nav-line); background: #fff; }
+.bb-compact-admin-sidebar .bb-admin-header { position: relative; z-index: 2; flex: none; gap: 9px; padding: 10px 12px 12px; border-bottom: 1px solid var(--bb-nav-line); background: #fff; }
 .bb-admin-brand, .bb-admin-profile { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .bb-admin-brand { justify-content: space-between; }
-.bb-admin-brand-link { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; font-weight: 650; color: var(--bb-nav-ink); }
-.bb-admin-brand-link img { width: 32px; height: 32px; object-fit: contain; flex: none; }
+.bb-admin-brand-link { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; font-weight: 750; color: var(--bb-nav-ink); }
+.bb-admin-brand-link img { width: 36px; height: 36px; object-fit: contain; flex: none; }
 .bb-admin-brand-link span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bb-admin-icon-button { width: 40px; height: 40px; flex: none; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #5f554d; cursor: pointer; }
 .bb-admin-icon-button:not(.hidden) { display: grid; }
@@ -38,7 +38,7 @@ body:has(.bb-compact-admin-sidebar[data-mobile="true"]) [data-slot="sheet-overla
 .bb-admin-avatar { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 50%; overflow: hidden; background: #f9ecee; color: #a62638; font-size: 13px; font-weight: 700; }
 .bb-admin-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .bb-admin-identity { min-width: 0; flex: 1; }
-.bb-admin-identity p { margin: 0; font-size: 13px; line-height: 18px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bb-admin-identity p { margin: 0; font-size: 13px; line-height: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bb-admin-identity > span { display: block; font-size: 12px; line-height: 16px; color: #756e66; }
 .bb-location-control { position: relative; min-width: 0; width: 100%; }
 .bb-location-trigger { display: flex; align-items: center; width: 100%; height: 38px; gap: 8px; padding: 0 10px; border: 1px solid #e7ded2; background: #faf8f5; border-radius: 8px; text-align: left; cursor: pointer; color: #29231e; }
@@ -52,19 +52,29 @@ body:has(.bb-compact-admin-sidebar[data-mobile="true"]) [data-slot="sheet-overla
 .bb-location-options button svg { width: 16px; height: 16px; flex: none; }
 .bb-location-options button:hover, .bb-location-options button[aria-pressed="true"] { background: #f9ecee; color: #b42338; }
 .bb-location-empty, .bb-location-loading { font-size: 12px; color: #756e66; padding: 10px; }
-.bb-admin-nav { display: flex; flex: 1 1 0; min-height: 0; min-width: 0; flex-direction: column; overflow: hidden; }
-.bb-admin-nav .bb-admin-nav-scroll { flex: 1 1 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; min-height: 0; gap: 4px; padding: 5px 9px 10px; scroll-padding-block: 8px; scrollbar-width: thin; scrollbar-color: #ded2c5 transparent; }
+.bb-admin-nav { background: #fffdfb; display: flex; flex: 1 1 0; min-height: 0; min-width: 0; flex-direction: column; overflow: hidden; }
+.bb-admin-nav .bb-admin-nav-scroll { flex: 1 1 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; min-height: 0; gap: 7px; padding: 8px 10px 12px; scroll-padding-block: 8px; scrollbar-width: thin; scrollbar-color: #ded2c5 transparent; }
 .bb-nav-group { min-width: 0; flex: none; }
-.bb-nav-section { display: flex; align-items: center; width: 100%; gap: 8px; padding: 0 9px; min-height: 36px; border-radius: 7px; text-align: left; color: #756e66; font-size: 11px; font-weight: 650; letter-spacing: .035em; text-transform: uppercase; }
-.bb-nav-section:hover { background: #f7f5f2; color: #29231e; }
-.bb-nav-section > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bb-section-icon { width: 16px; height: 16px; flex: none; }
-.bb-section-chevron { width: 14px; height: 14px; flex: none; transition: transform .15s; }
+/* A section is a disclosure, not a page link. */
+.bb-nav-group-nested:not(.bb-nav-group-rail) { border: 1px solid #eae4df; border-radius: 11px; background: #fff; overflow: hidden; }
+.bb-nav-group-active:not(.bb-nav-group-rail).bb-nav-group-nested { border-color: #e6bfc8; }
+.bb-nav-section { display: flex; align-items: center; width: 100%; gap: 8px; padding: 5px 9px; min-height: 44px; text-align: left; color: #332b28; font-size: 13px; font-weight: 720; background: #f8f5f2; }
+button.bb-nav-section:hover { background: #f1ebe7; }
+.bb-nav-group-active .bb-nav-section { background: #fff0f2; color: var(--bb-nav-red); }
+.bb-section-label { flex: 1; min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
+.bb-section-tile { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 8px; background: #fff; color: #795f55; box-shadow: 0 1px 3px #35251a0d; }
+.bb-section-tile svg { width: 18px; height: 18px; }
+.bb-nav-group-active .bb-section-tile { color: var(--bb-nav-red); background: white; }
+.bb-section-chevron { width: 15px; height: 15px; flex: none; transition: transform .2s ease; color: #85726a; }
+.bb-nav-group-active .bb-section-chevron { color: var(--bb-nav-red); }
+.bb-nav-section[aria-expanded="true"] { border-bottom: 1px solid #eae4df; }
+.bb-nav-section-search { border-bottom: 1px solid #eae4df; }
+.bb-nav-group-rail + .bb-nav-group-rail { padding-top: 5px; border-top: 1px solid var(--bb-nav-line); }
 .bb-compact-admin-sidebar .bb-nav-list { gap: 2px; padding: 0; margin: 0; }
 .bb-compact-admin-sidebar .bb-nav-list[hidden] { display: none; }
 .bb-compact-admin-sidebar .bb-nav-link { min-height: 40px; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 7px; color: #29231e; font-size: 13px; font-weight: 500; transition: background .15s, color .15s; }
 .bb-compact-admin-sidebar .bb-nav-link:hover { background: #f7f5f2; color: #29231e; }
-.bb-compact-admin-sidebar .bb-nav-link[data-bb-active="true"] { background: var(--bb-nav-active); color: var(--bb-nav-red); font-weight: 650; box-shadow: inset 2px 0 var(--bb-nav-red); }
+.bb-compact-admin-sidebar .bb-nav-link[data-bb-active="true"] { background: var(--bb-nav-active); color: var(--bb-nav-red); font-weight: 700; box-shadow: inset 3px 0 var(--bb-nav-red); }
 .bb-compact-admin-sidebar .bb-nav-link .bb-nav-icon { width: 18px; height: 18px; flex: none; }
 .bb-nav-text { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bb-nav-badge { flex: none; margin-left: auto; min-width: 20px; padding: 2px 5px; border-radius: 5px; background: #b42338; color: white; font-size: 10px; font-weight: 650; text-align: center; }
@@ -101,16 +111,18 @@ body:has(.bb-compact-admin-sidebar[data-mobile="true"]) [data-slot="sheet-overla
 
 /* Keep visual state driven only by the selected leaf, never router ancestor state. */
 .bb-compact-admin-sidebar .bb-nav-link[data-bb-active="false"]:not(:hover) { background: transparent; color: var(--bb-nav-ink); box-shadow: none; font-weight: 500; }
-.bb-compact-admin-sidebar .bb-nav-children { padding-left: 11px; }
-.bb-nav-search { display: flex; align-items: center; flex: none; gap: 7px; margin: 8px 10px 3px; padding: 0 9px; height: 36px; border: 1px solid #e8e2dd; border-radius: 8px; background: #faf9f7; color: #756e66; }
+.bb-compact-admin-sidebar .bb-nav-children { margin: 5px 6px 6px 22px; padding-left: 6px; width: auto; border-left: 1px solid #e7dbd5; gap: 1px; }
+.bb-compact-admin-sidebar .bb-nav-children .bb-nav-link { padding: 0 7px; gap: 8px; font-size: 12.5px; }
+.bb-compact-admin-sidebar .bb-nav-children .bb-nav-icon { width: 16px; height: 16px; }
+.bb-nav-search { display: flex; align-items: center; flex: none; gap: 7px; margin: 10px 10px 3px; padding: 0 9px; height: 39px; border: 1px solid #e8e2dd; border-radius: 8px; background: #faf9f7; color: #756e66; }
 .bb-nav-search > svg, .bb-nav-search button svg { width: 15px; height: 15px; flex: none; }
 .bb-nav-search input { width: 100%; min-width: 0; flex: 1; font-size: 13px; background: transparent; border: 0; outline: none; color: var(--bb-nav-ink); }
 .bb-nav-search:focus-within { border-color: var(--bb-nav-red); box-shadow: 0 0 0 2px #b4233818; }
 .bb-nav-search button { display: grid; place-items: center; width: 24px; height: 28px; flex: none; }
 .bb-nav-empty { padding: 14px 10px; color: var(--bb-nav-muted); font-size: 13px; }
 .bb-compact-admin-sidebar .bb-admin-footer .bb-nav-list { width: auto; flex: none; }
-.bb-compact-admin-sidebar .bb-admin-footer .bb-nav-link { gap: 6px; padding: 0 7px; font-size: 12px; }
+.bb-compact-admin-sidebar .bb-admin-footer .bb-nav-link { gap: 6px; padding: 0 8px; font-size: 12px; color: var(--bb-nav-red); }
 .bb-admin-sync .bb-admin-icon-button { width: 32px; height: 36px; }
 .bb-compact-admin-sidebar .bb-admin-footer .bb-sync-label { font-size: 11px; }
-[data-collapsible="icon"] .bb-compact-admin-sidebar .bb-nav-children { padding-left: 0; }
+[data-collapsible="icon"] .bb-compact-admin-sidebar .bb-nav-children { padding-left: 0; margin: 0; border: 0; }
 [data-collapsible="icon"] .bb-compact-admin-sidebar .bb-admin-footer { flex-direction: column; }

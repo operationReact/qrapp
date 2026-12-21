@@ -33,6 +33,7 @@ import {
   XIcon,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
+import { getMarginClass } from "@/lib/menuMargin";
 
 // ── Quality score ──────────────────────────────────────────────────────────
 function computeQuality(item) {
@@ -63,15 +64,6 @@ function qualityTier(score) {
     chipCls: "bg-red-50 text-red-600 border-red-200",
     dotCls: "bg-red-500",
   };
-}
-
-// ── Margin tier ────────────────────────────────────────────────────────────
-function getMarginTier(pct) {
-  if (pct == null) return null;
-  const n = Number(pct);
-  if (n >= 50) return { cls: "bg-emerald-50 text-emerald-700 border-emerald-200" };
-  if (n >= 25) return { cls: "bg-yellow-50 text-yellow-700 border-yellow-200" };
-  return       { cls: "bg-red-50 text-red-600 border-red-200" };
 }
 
 // ── Main component ─────────────────────────────────────────────────────────
@@ -119,7 +111,6 @@ export default function AdminMenuItem({
   const cost     = hasCost ? Number(item.estimatedCost) : 0;
 
   const marginPct    = hasCost && price > 0 ? (price - cost) / price * 100 : null;
-  const marginTier   = getMarginTier(marginPct);
 
   const qualityScore = computeQuality(item);
   const tier         = qualityTier(qualityScore);
@@ -204,7 +195,7 @@ export default function AdminMenuItem({
 
             <div className="bb-catalog-price-line">
               <p className="bb-catalog-price">₹{item.price}</p>
-              <span className={cn("bb-catalog-margin", hasCost ? marginTier?.cls : "text-amber-700")}>
+              <span className={cn("bb-catalog-margin", hasCost ? getMarginClass(marginPct) : "text-amber-700")}>
                 {hasCost ? marginPct != null ? marginPct.toFixed(1)+"% margin" : "Margin —" : "Cost missing"}
               </span>
             </div>
@@ -330,7 +321,7 @@ export default function AdminMenuItem({
                 {previewMargin != null && (
                   <span className={cn(
                     "shrink-0 text-[11px] font-semibold px-2 py-1 rounded-md border",
-                    getMarginTier(previewMargin)?.cls ?? "bg-zinc-100 text-zinc-500 border-zinc-200",
+                    getMarginClass(previewMargin),
                   )}>
                     {previewMargin.toFixed(1)}% margin
                   </span>

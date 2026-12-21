@@ -3,6 +3,7 @@ import "@/styles/menu-catalog-premium.css";
 import OrderingAvailabilityField from "@/components/OrderingAvailabilityField";
 import {orderingAvailability} from "@/lib/preOrderFlow";
 import { useEffect, useState, useRef } from "react";
+import { getMarginClass } from "@/lib/menuMargin";
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
 import PropTypes from "prop-types";
 import { updateMenuItem, generateAiImageOptions, applyGeneratedImage } from "../services/menu-service";
@@ -429,7 +430,7 @@ export default function MenuItemEditModal({
             <div data-edit-panel="pricing" className={editTab === "pricing" ? "" : "hidden"}>
               <FieldSet className="gap-3">
                 <FieldLegend>Pricing &amp; cost</FieldLegend>
-                {form.price !== "" && form.estimatedCost !== "" && Number(form.price)>0 && <div className="bb-editor-margin"><span>Profit ₹{(Number(form.price)-Number(form.estimatedCost)).toFixed(2)}</span><strong>{((Number(form.price)-Number(form.estimatedCost))/Number(form.price)*100).toFixed(1)}% margin</strong></div>}
+                {form.price !== "" && form.estimatedCost !== "" && Number(form.price)>0 && <div className="bb-editor-margin"><span>Profit ₹{(Number(form.price)-Number(form.estimatedCost)).toFixed(2)}</span><strong className={`rounded-md px-2 py-1 ${getMarginClass((Number(form.price)-Number(form.estimatedCost))/Number(form.price)*100)}`}>{((Number(form.price)-Number(form.estimatedCost))/Number(form.price)*100).toFixed(1)}% margin</strong></div>}
                 <FieldGroup className="grid gap-3 sm:grid-cols-2">
                 <Field>
                   <FieldLabel>Selling price (₹)</FieldLabel>
