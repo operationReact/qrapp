@@ -56,7 +56,7 @@ async function fixture(width,role){
  });
  return {context,staff:()=>staff,workdays:()=>workdays,payload:()=>payload,passwordReset:()=>passwordReset};
 }
-async function fit(page,selector){assert(await page.locator(selector).evaluate(e=>{const b=e.getBoundingClientRect();return e.scrollWidth<=e.clientWidth+1&&b.left>=-1&&b.right<=innerWidth+1;}),selector+" overflows");}
+async function fit(page,selector){const metrics=await page.locator(selector).evaluate(e=>{const b=e.getBoundingClientRect();return {scroll:e.scrollWidth,client:e.clientWidth,left:b.left,right:b.right,viewport:innerWidth};});assert(metrics.scroll<=metrics.client+1&&metrics.left>=-1&&metrics.right<=metrics.viewport+1,selector+" overflows: "+JSON.stringify(metrics));}
 async function screenshot(page,width,label){await page.screenshot({path:out+"/"+width+"-"+label+".png",animations:"disabled"});}
 try{
  for(const width of [320,390,1440]){

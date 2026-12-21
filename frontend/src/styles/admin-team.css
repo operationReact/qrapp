@@ -44,3 +44,11 @@
 .bb-team-attendance-end{display:grid;justify-items:end;gap:5px}.bb-team-attendance-end small{font-size:11px;color:var(--team-muted)}
 @media(min-width:768px){.bb-team{padding:18px;gap:12px}.bb-team-person{grid-template-columns:38px minmax(0,1fr) auto auto}.bb-team-row-actions{grid-column:auto}.bb-team-stats strong{font-size:23px}}
 @media(max-width:640px){.bb-team-dialog{height:100dvh!important}.bb-team-form{padding:14px;flex:1}.bb-team-stat strong{font-size:17px}}
+/* A horizontal status filter must scroll inside the workspace, not grow the grid track. */
+.bb-team{min-width:0;grid-template-columns:minmax(0,1fr)}
+.bb-team>*{min-width:0;max-width:100%}
+.bb-team-scroll{width:100%;min-width:0;overflow-x:auto}
+.bb-team-scroll button{flex-shrink:0}
+.bb-team-datebar input{width:100%;min-width:0}
+.bb-team-datebar>button{flex-shrink:0}
+@media(max-width:360px){.bb-team-datebar{gap:4px}.bb-team-datebar button,.bb-team-datebar label{padding-inline:5px}.bb-team-datebar label>svg{display:none}}
