@@ -217,7 +217,17 @@ public class MenuItemImageGenerationService {
                 .toList();
 
         // Wait for all to complete, then collect non-null results
-        CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+        try {
+            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+        } catch (java.util.concurrent.CompletionException ex) {
+            Throwable cause = ex;
+            while (cause instanceof java.util.concurrent.CompletionException && cause.getCause() != null) {
+                cause = cause.getCause();
+            }
+            if (cause instanceof OpenAiImageGenerationException generationFailure) throw generationFailure;
+            if (cause instanceof ImageUploadException uploadFailure) throw uploadFailure;
+            throw new OpenAiImageGenerationException("Image generation or storage could not finish", cause);
+        }
 
         List<String> generatedUrls = futures.stream()
                 .map(CompletableFuture::join)

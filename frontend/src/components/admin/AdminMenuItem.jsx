@@ -30,7 +30,6 @@ import {
   PencilSimpleLineIcon,
   StarIcon,
   TrashIcon,
-  WarningCircleIcon,
   XIcon,
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
@@ -120,7 +119,6 @@ export default function AdminMenuItem({
   const cost     = hasCost ? Number(item.estimatedCost) : 0;
 
   const marginPct    = hasCost && price > 0 ? (price - cost) / price * 100 : null;
-  const profitAmount = hasCost && price > 0 ? price - cost : null;
   const marginTier   = getMarginTier(marginPct);
 
   const qualityScore = computeQuality(item);
@@ -187,7 +185,7 @@ export default function AdminMenuItem({
                 tier.chipCls,
               )}>
                 <span className={cn("size-1.5 rounded-full", tier.dotCls)} />
-                <span>Quality <strong>{qualityScore}</strong></span>
+                <strong>{qualityScore}</strong>
               </span>
             </div>
 
@@ -204,80 +202,17 @@ export default function AdminMenuItem({
               )}
             </div>
 
-            {/* ── Selling price (prominent) ─────────────────────── */}
-            <p className="bb-catalog-price">₹{item.price}</p>
-
-            {/* ── Profit & Margin (primary business metric) ─────── */}
-            {hasCost ? (
-              <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                {/* Profit chip */}
-                <span className={cn(
-                  "inline-flex items-center gap-0.5 rounded-md border px-2 py-0.5 text-[11px] font-bold leading-none",
-                  marginTier?.cls ?? "bg-zinc-100 text-zinc-600 border-zinc-200",
-                )}>
-                  {profitAmount != null && profitAmount < 0 ? "−" : "+"}₹{profitAmount != null ? Math.abs(profitAmount).toFixed(2) : "–"} profit
-                </span>
-                {/* Margin chip */}
-                <span className={cn(
-                  "inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold leading-none",
-                  marginTier?.cls ?? "bg-zinc-100 text-zinc-600 border-zinc-200",
-                )}>
-                  {marginPct != null ? marginPct.toFixed(1) : "–"}% margin
-                </span>
-                <span className="text-[10px] text-muted-foreground leading-none">
-                  cost ₹{Number(item.estimatedCost).toFixed(0)}
-                </span>
-              </div>
-            ) : (
-              <span className="bb-catalog-cost-missing"><WarningCircleIcon weight="fill" aria-hidden="true" /> Cost missing</span>
-            )}
-
-            {/* ── Status chips row ──────────────────────────────── */}
+            <div className="bb-catalog-price-line">
+              <p className="bb-catalog-price">₹{item.price}</p>
+              <span className={cn("bb-catalog-margin", hasCost ? marginTier?.cls : "text-amber-700")}>
+                {hasCost ? marginPct != null ? marginPct.toFixed(1)+"% margin" : "Margin —" : "Cost missing"}
+              </span>
+            </div>
             <div className="bb-catalog-product-status">
-              {/* Live / Hidden */}
-              <span className={cn(
-                "inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold leading-none",
-                isActive
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                  : "bg-zinc-100 text-zinc-500 border-zinc-200",
-              )}>
-                <span className={cn("size-1.5 rounded-full", isActive ? "bg-emerald-500" : "bg-zinc-400")} />
-                {isActive ? "Live" : "Hidden"}
-              </span>
-
-              {/* Recommended (only when active) */}
-              {item.recommended && (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 text-[10px] font-semibold leading-none">
-                  <StarIcon weight="fill" className="size-2.5" />
-                  Recommended
-                </span>
-              )}
-
-              {/* Veg / Non-Veg */}
-              <span className={cn(
-                "inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold leading-none",
-                veg ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                    : "bg-red-50 text-red-600 border-red-200",
-              )}>
-                <LeafIcon weight="fill" className="size-2.5" />
-                {veg ? "Veg" : "Non-Veg"}
-              </span>
-
-              {/* Quality label */}
-              <span className={cn(
-                "inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold leading-none",
-                tier.chipCls,
-              )}>
-                {tier.label}
-              </span>
-
-              {/* Missing image — amber warning */}
-              {(!item.imageUrl || imgError) && (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 px-1.5 py-0.5 text-[10px] font-semibold leading-none">
-                  <WarningCircleIcon weight="fill" className="size-2.5" />
-                  Missing Image
-                </span>
-              )}
+              <span className={cn("bb-row-status",isActive?"text-emerald-700":"text-zinc-500")}><span className={cn("size-1.5 rounded-full",isActive?"bg-emerald-500":"bg-zinc-400")}/>{isActive?"Live":"Hidden"}</span>
+              <span className={veg?"text-emerald-700":"text-red-700"}>{veg?"Veg":"Non-veg"}</span>
+              {item.recommended&&<span title="Recommended" className="text-amber-700"><StarIcon weight="fill" size={12}/> Recommended</span>}
+              {(!item.imageUrl||imgError)&&<span className="text-amber-700"><ImageIcon size={12}/> No image</span>}
             </div>
           </div>
         </div>
@@ -296,15 +231,15 @@ export default function AdminMenuItem({
               className={cn(
                 "bb-catalog-cost-action",
                 hasCost
-                  ? cn(marginTier?.cls, "hover:opacity-80")
-                  : "bb-catalog-primary",
+                  ? "bb-catalog-secondary"
+                  : "bb-catalog-secondary bb-cost-needed",
                 isSavingCost && "opacity-50 pointer-events-none",
               )}
             >
               <CurrencyInrIcon className="size-3 shrink-0" />
               {hasCost
-                ? <span>₹{Number(item.estimatedCost).toFixed(0)} cost · {marginPct != null ? marginPct.toFixed(1) : "–"}% margin</span>
-                : <span>Set Cost Price</span>
+                ? <span>Cost ₹{Number(item.estimatedCost).toFixed(2)}</span>
+                : <span>Set cost</span>
               }
             </button>
 

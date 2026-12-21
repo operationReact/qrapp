@@ -185,7 +185,7 @@ public class MenuImageBatchService {
             }
         }catch(Exception ex){
             log.warn("Image batch item {} failed",t.itemId(),ex);
-            String detail=ex instanceof com.broandbro.qrapp.exception.OpenAiImageGenerationException && ex.getMessage()!=null && ex.getMessage().startsWith("OpenAI HTTP ")?ex.getMessage():"Generation, validation or storage failed; review before retry (may have incurred API cost)";
+            String detail=ex instanceof com.broandbro.qrapp.exception.OpenAiImageGenerationException && ex.getMessage()!=null && (ex.getMessage().startsWith("OpenAI HTTP ") || ex.getMessage().startsWith("Generated image rejected:") || ex.getMessage().startsWith("Generated category image has an unsupported format"))?ex.getMessage():"Generation, validation or storage failed; review before retry (may have incurred API cost)";
             if(t.diagnostic()) pause(t,detail); else terminal(t,"FAILED",detail,null);
         }
     }

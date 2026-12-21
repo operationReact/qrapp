@@ -10,7 +10,7 @@ test("premium catalog preserves every existing operational entry point", () => {
 });
 test("product card retains edits, cost, quick attributes and archive/delete", () => {
   for (const hook of ["onEdit(item)", "openCostEditor", "available: !isActive", "recommended: !item.recommended", "isVeg: !veg", "available: false", "setDeleteDialogOpen(true)", "onSetCost(item, val)"]) assert.ok(card.includes(hook), hook);
-  assert.ok(card.includes("Quality <strong>{qualityScore}"));
+  assert.ok(card.includes("<strong>{qualityScore}</strong>"));
 });
 test("editor retains all fields, classification and media actions", () => {
   for (const field of ["name", "price", "estimatedCost", "description", "imageUrl", "available", "recommended", "isVeg"]) assert.ok(editor.includes('handleChange("'+field+'")'), field);
