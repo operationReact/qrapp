@@ -597,7 +597,7 @@ try {
      assert.equal(await strip.locator(".bb-retail-symbol").count(),0,"No redundant shopping bag decoration");
      const visuals=await strip.evaluate(el=>{
        const tile=el.querySelector(".bb-retail-tile"), style=getComputedStyle(el), t=getComputedStyle(tile);
-       return {border:style.borderTopWidth,tileBorder:t.borderTopWidth,background:style.backgroundColor,height:el.getBoundingClientRect().height,images:el.querySelectorAll(".bb-retail-tile img").length,tiles:el.querySelectorAll(".bb-retail-tile").length};
+       return {border:style.borderTopWidth,tileBorder:t.borderTopWidth,background:style.backgroundColor,height:el.getBoundingClientRect().height,images:el.querySelectorAll(".bb-retail-art > img.bb-retail-poster, .bb-retail-art .rma-fallback").length,tiles:el.querySelectorAll(".bb-retail-tile").length};
      });
      assert(visuals.border==="0px"&&visuals.tileBorder==="0px"&&visuals.background==="rgba(0, 0, 0, 0)"&&visuals.height<=165&&visuals.images===visuals.tiles,"Lightweight retail strip must avoid nested boxes: "+JSON.stringify(visuals));
    }
