@@ -23,7 +23,9 @@ class CategoryMenuControllerIsolationTest {
         when(categories.getCategoryById(1L, 10L)).thenReturn(Optional.of(item));
         CategoryController controller = new CategoryController(
                 categories, mock(com.broandbro.qrapp.repository.MenuRepository.class),
-                mock(UserService.class));
+                mock(UserService.class),
+                mock(com.broandbro.qrapp.service.motion.RetailMotionArtworkService.class),
+                new com.fasterxml.jackson.databind.ObjectMapper());
 
         assertThat(controller.getAllCategories(1L).getBody()).containsExactly(item);
         assertThat(controller.getCategoryById(10L, 1L).getBody()).isEqualTo(item);
@@ -39,7 +41,9 @@ class CategoryMenuControllerIsolationTest {
         when(categories.getCategoryById(2L, 10L)).thenReturn(Optional.empty());
         CategoryController controller = new CategoryController(
                 categories, mock(com.broandbro.qrapp.repository.MenuRepository.class),
-                mock(UserService.class));
+                mock(UserService.class),
+                mock(com.broandbro.qrapp.service.motion.RetailMotionArtworkService.class),
+                new com.fasterxml.jackson.databind.ObjectMapper());
 
         assertThat(controller.getCategoryById(10L, 2L).getStatusCode().value()).isEqualTo(404);
     }

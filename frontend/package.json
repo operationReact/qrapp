@@ -26,6 +26,7 @@
     "test:safe-redirect": "node --test src/lib/safeRedirect.test.js",
     "test:location-discovery": "node --test src/lib/locationDiscovery.test.js",
     "test:account-deletion": "node --test src/lib/accountDeletion.test.js",
+    "test:retail-motion": "node --test src/lib/retailMotionArtwork.test.js",
     "ios:preflight": "node scripts/ios-release-preflight.mjs",
     "ios:configure": "node scripts/configure-ios.mjs",
     "ios:sync": "npm run build:prod && cap sync ios && npm run ios:configure",
