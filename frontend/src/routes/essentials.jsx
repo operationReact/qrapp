@@ -127,7 +127,7 @@ function EssentialsPage() {
         <div className="bb-retail-header-inner">
           <Link to="/" aria-label="Back to home" className="bb-retail-back"><ArrowLeftIcon size={21}/></Link>
           <div className="bb-retail-heading"><h1>Snacks &amp; More</h1><LocationSelector className="max-w-[220px] text-xs"/></div>
-          <button type="button" onClick={openDrawer} aria-label={`Open cart, ${totalItems} items`} className="bb-retail-desktop-cart"><ShoppingCartSimpleIcon size={21}/><span>{totalItems} · ₹{getTotal().toFixed(2)}</span></button>
+          <button type="button" onClick={openDrawer} aria-label={`Open cart, ${totalItems} items, ₹${getTotal().toFixed(2)}`} className="bb-retail-desktop-cart"><ShoppingCartSimpleIcon size={21}/><span>{totalItems}<span className="bb-retail-cart-total"> · ₹{getTotal().toFixed(2)}</span></span></button>
         </div>
       </header>
       <main className="bb-retail-main">

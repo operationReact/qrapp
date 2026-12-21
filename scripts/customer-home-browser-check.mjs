@@ -710,7 +710,8 @@ try {
    await shop.getByText("No products match your selection.",{exact:true}).waitFor();
    await shop.getByRole("button",{name:"View all products",exact:true}).click();
    await cards.nth(1).waitFor();
-   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Retail page must not overflow");
+   const retailFit=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,header:document.querySelector(".bb-retail-header-inner").scrollWidth,headerClient:document.querySelector(".bb-retail-header-inner").clientWidth}));
+   assert(retailFit.document<=retailFit.viewport+1&&retailFit.header<=retailFit.headerClient+1,"Retail page must not overflow: "+JSON.stringify(retailFit));
    if(width===390){
      await page.goto(origin+"/search");
      await page.waitForURL(url=>url.pathname==="/");
