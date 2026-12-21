@@ -7,7 +7,7 @@ test("customer account entry points share the account destination", () => {
   const nav = read("../components/shared/MobileMenu.jsx");
   const header = read("../components/shared/Navbar.jsx");
   const storefront = read("../components/home/CustomerStorefrontHeader.jsx");
-  assert.match(nav, /to=\{user\?\.token \|\| socialIdentity \? "\/profile" : "\/login"\}/);
+  assert.match(nav, /to=\{signedIn \? "\/profile" : "\/login"\}/);
   assert.doesNotMatch(nav, /UserAccountDrawerContent|DrawerTrigger/);
   assert.match(header, /to="\/profile"\s+search=\{\{view:"account"\}\}/);
   assert.doesNotMatch(header, /DropdownMenuTrigger/);
@@ -26,8 +26,8 @@ test("account dashboard separates editable information, security and special day
   assert.match(profile, /deleteCurrentUser\(deletePassword\)/);
   assert.match(profile, /disabled=\{!deleteConfirmed \|\| !deletePassword \|\| deleteAccountMutation\.isPending\}/);
   assert.match(profile, /<SocialAccount\/>/);
-  assert.match(profile, /<MobileMenu storefront/);
-  assert.match(read("../routes/__root.jsx"), /location\.pathname !== "\/profile" && <SiteFooter/);
+  assert.doesNotMatch(profile, /<MobileMenu/);
+  assert.match(read("../routes/__root.jsx"), /location\.pathname !== "\/profile" && location\.pathname !== "\/wallet" && <SiteFooter/);
 });
 
 test("compact account styling uses dedicated colors and aligned action rows", () => {
@@ -42,4 +42,10 @@ test("compact account styling uses dedicated colors and aligned action rows", ()
   assert.match(css, /env\(safe-area-inset-bottom, 0px\)/);
   assert.match(profile, /bb-account-date-placeholder/);
   assert.doesNotMatch(profile, /motion-safe:fade-in/);
+});
+
+test("floating dock is mounted exclusively on Home", () => {
+  assert.match(read("../components/shared/MobileMenu.jsx"), /if \(!isMobile \|\| location\.pathname !== "\/"\) return null/);
+  assert.match(read("../routes/index.jsx"), /<MobileMenu storefront/);
+  for(const route of ["profile","orders","party-orders","new-party-order","essentials","categories.$categoryId"]) assert.doesNotMatch(read("../routes/"+route+".jsx"), /<MobileMenu/);
 });

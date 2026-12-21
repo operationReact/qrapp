@@ -8,6 +8,9 @@ await mkdir(out,{recursive:true});
 const location={id:1,name:"Meenakshi Towers",active:true,selectedByUser:true};
 const company={id:2,name:"NIYE",active:true};
 const profile={id:1,role:"CUSTOMER",name:"Sample Customer",phone:"+910000004670",defaultLocation:location,customerCompany:company};
+const orderItems=[{itemId:101,name:"Healthy Oat Meal",quantity:2,price:50,isVeg:true},{itemId:102,name:"Chapathi Combo",quantity:1,price:80,isVeg:true}];
+const fixtureOrder=(id,status,extra={})=>({id,orderNumber:`MEENAKSHI_TOWERS-20261221-000${id}`,locationId:1,locationName:location.name,createdAt:`2026-12-21T0${id}:00:00+05:30`,status,total:180,paymentStatus:"PAID",items:orderItems,...extra});
+const fixtureOrders=[fixtureOrder(1,"ORDER_PLACED",{paymentStatus:"PENDING",cancellable:true}),fixtureOrder(2,"PRE_ORDERED",{preOrder:true,scheduledAt:"2026-12-23T11:30:00",cancellable:true}),fixtureOrder(3,"COMPLETED",{invoiceAvailable:true}),fixtureOrder(4,"CANCELLED",{preOrder:true,scheduledAt:"2026-12-23T12:30:00",refundStatus:"NOT_REQUIRED"}),fixtureOrder(5,"CANCELLED",{refundStatus:"PENDING",refundAmount:180,paymentMethod:"RAZORPAY"}),fixtureOrder(6,"PREPARING"),fixtureOrder(7,"READY")];
 const browser=await chromium.launch({headless:true});
 try {
  for(const width of [320,360,390,412,768,1440]) {
@@ -25,7 +28,7 @@ try {
     const headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET, PUT, POST, DELETE, OPTIONS"};
     if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
     if(route.request().method()!=="GET")return route.fulfill({status:405,headers,body:"Fixture is read only"});
-    const data=path==="/auth/me"?profile:path.includes("/customer-companies")?[company]:path.includes("/locations/public/search")?{content:[location],totalElements:1,page:0,hasNext:false}:path.includes("/locations")?[location]:path.includes("/wallet")?{balance:0}:[];
+    const data=path==="/orders/me"?fixtureOrders:path==="/auth/me"?profile:path.includes("/customer-companies")?[company]:path.includes("/locations/public/search")?{content:[location],totalElements:1,page:0,hasNext:false}:path.includes("/locations")?[location]:path.includes("/wallet")?{balance:0}:[];
     return route.fulfill({json:data,headers});
    });
    const page=await context.newPage();
@@ -51,6 +54,49 @@ try {
     await page.screenshot({path:out+"/"+width+"-"+name+".png",fullPage:true,animations:"disabled"});
    }
    await checkFit("account");
+   assert.equal(await page.locator(".bb-customer-nav").count(),0);
+   await page.getByRole("button",{name:"Open cart",exact:true}).first().waitFor();
+   await main.getByRole("link",{name:/My Orders/}).click();
+   const ordersPage=page.getByTestId("customer-orders");
+   await ordersPage.waitFor();
+   const cards=ordersPage.getByTestId("customer-order-card");
+   await cards.nth(6).waitFor();
+   assert.equal(await cards.count(),7);
+   assert.equal(await page.locator(".bb-customer-nav").count(),0);
+   const filters=ordersPage.getByRole("group",{name:"Filter orders"});
+   await filters.getByRole("button",{name:/Active\s*4/}).click();
+   assert.equal(await cards.count(),4);
+   await ordersPage.getByRole("button",{name:"Awaiting confirmation",exact:true}).click();
+   assert.equal(await cards.count(),1);
+   assert.equal(await cards.first().getByText("Waiting for kitchen confirmation").count(),1);
+   await cards.first().getByRole("button",{name:"Reschedule"}).waitFor();
+   await filters.getByRole("button",{name:/Cancelled\s*2/}).click();
+   assert.equal(await cards.count(),2);
+   await cards.filter({hasText:"Refund processing"}).locator("summary").click();
+   await cards.getByText("Refund requested",{exact:true}).waitFor();
+   await cards.filter({hasText:"No refund due"}).getByRole("button",{name:/View items for order/}).click();
+   await page.getByRole("dialog").getByText("MEENAKSHI_TOWERS-20261221-0004",{exact:true}).waitFor();
+   await page.getByRole("dialog").getByRole("button",{name:"Close",exact:true}).click();
+   await filters.getByRole("button",{name:/Completed\s*1/}).click();
+   await cards.getByRole("button",{name:/More actions/}).click();
+   await page.getByRole("menuitem",{name:/Invoice/}).waitFor();
+   await page.keyboard.press("Escape");
+   await cards.getByRole("button",{name:"Reorder",exact:true}).click();
+   await page.getByRole("alertdialog").getByRole("button",{name:"Not now"}).click();
+   await filters.getByRole("button",{name:/All\s*7/}).click();
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Orders page must not overflow");
+   const sizing=await filters.boundingBox();assert(sizing.height<=65,"Status filters must be one compact row");
+   await page.screenshot({path:out+"/"+width+"-orders.png",fullPage:true,animations:"disabled"});
+   await ordersPage.getByRole("link",{name:"Back to account"}).click();
+   await main.waitFor();
+   await main.getByRole("link",{name:/Party Orders/}).click();
+   await page.getByRole("heading",{name:"Party orders",exact:true}).waitFor();
+   assert.equal(await page.locator(".bb-customer-nav").count(),0);
+   await page.getByRole("link",{name:/New Order/}).click();
+   await page.waitForURL(url=>url.pathname==="/new-party-order");
+   assert.equal(await page.locator(".bb-customer-nav").count(),0);
+   await page.goto(origin+"/profile");
+   await main.waitFor();
    await main.getByRole("button",{name:"Edit profile",exact:true}).click();
    await main.getByRole("heading",{name:"Edit profile",exact:true}).waitFor();
    await main.getByRole("heading",{name:"Workplace",exact:true}).waitFor();
@@ -71,7 +117,14 @@ try {
    assert(await main.getByRole("button",{name:"Permanently delete account"}).isDisabled());
    await main.getByRole("button",{name:"Cancel",exact:true}).click();
    await checkFit("security");
-   console.log("Account visual and navigation checks passed:",width);
+   if(width===390){
+    await page.goto(origin+"/");
+    const dock=page.getByTestId("storefront-bottom-nav");
+    await dock.getByRole("link",{name:"Account",exact:true}).click();
+    await main.waitFor();
+    assert.equal(await page.locator(".bb-customer-nav").count(),0,"Home dock must unmount after Account click");
+   }
+   console.log("Account, order history and home-only navigation checks passed:",width);
   }finally{await context.close();}
  }
 }finally{await browser.close();}

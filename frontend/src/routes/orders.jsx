@@ -1,238 +1,66 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
-import Navbar from "@/components/shared/Navbar";
 import { useQuery } from "@tanstack/react-query";
+import Navbar from "@/components/shared/Navbar";
 import { myOrdersOptions } from "@/query/options/orders";
-import "@/styles/orders-filter-chips.css";
 import OrderCard, { OrderCardSkeleton } from "@/components/orders/OrderCard";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import MobileMenu from "@/components/shared/MobileMenu";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/AuthContext";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
-import { ArchiveIcon, ReceiptIcon } from "@phosphor-icons/react";
-import {
-  getOrderStatusMeta,
-  getStatusFilterLabel,
-  normalizeOrderStatus,
-  ORDER_STATUS_FILTER_ORDER,
-} from "@/components/orders/orderPresentation";
+import { ArrowLeftIcon, ArchiveIcon, ArrowsClockwiseIcon } from "@phosphor-icons/react";
+import { getStatusFilterLabel, normalizeOrderStatus } from "@/components/orders/orderPresentation";
+import "@/styles/orders-filter-chips.css";
 
-export const Route = createFileRoute("/orders")({
-  component: OrdersPage,
-});
+export const Route = createFileRoute("/orders")({ component: OrdersPage });
+const activeStatuses = ["PRE_ORDERED", "ORDER_PLACED", "PREPARING", "READY"];
+const groups = [["ALL", "All"], ["ACTIVE", "Active"], ["COMPLETED", "Completed"], ["CANCELLED", "Cancelled"]];
+const activeLabels = { PRE_ORDERED: "Awaiting", ORDER_PLACED: "Placed", PREPARING: "Preparing", READY: "Ready" };
 
 function OrdersPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-
   useEffect(() => {
-    if (!user?.token) {
-      navigate({ to: "/login", state: { from: "/orders" } });
-    }
+    if (!user?.token) navigate({ to: "/login", state: { from: "/orders" } });
   }, [user?.token, navigate]);
-
-  const {
-    data: ordersData,
-    isLoading: loading,
-    error: fetchError,
-    refetch,
-  } = useQuery({
-    ...myOrdersOptions,
-    enabled: !!user?.token,
-    refetchInterval: 15000,
+  const {data, isLoading, isFetching, isError, refetch} = useQuery({
+    ...myOrdersOptions, enabled: !!user?.token, refetchInterval: 15000,
   });
-
-  const [activeFilter, setActiveFilter] = useState("ALL");
-  const [navOffset, setNavOffset] = useState(0);
-
-  useEffect(() => {
-    const header = document.querySelector("header");
-    if (!header) return undefined;
-    const update = () => setNavOffset(header.getBoundingClientRect().height);
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(header);
-    window.addEventListener("resize", update);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", update);
-    };
-  }, []);
-  const orders = useMemo(
-    () => (Array.isArray(ordersData) ? ordersData.filter(Boolean) : []),
-    [ordersData],
-  );
-  const error = fetchError
-    ? "Unable to load your orders"
-    : "";
-
-  const filteredOrders = useMemo(
-    () =>
-      activeFilter === "ALL"
-        ? orders
-        : orders.filter((order) => normalizeOrderStatus(order.status) === activeFilter),
-    [activeFilter, orders],
-  );
-
-  const statusCounts = useMemo(() => {
-    const counts = { ALL: orders.length };
+  const [group, setGroup] = useState("ALL");
+  const [activeStatus, setActiveStatus] = useState("ALL");
+  const orders = useMemo(() => (Array.isArray(data) ? data.filter(Boolean) : []).sort((a,b)=>(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0)), [data]);
+  const counts = useMemo(() => {
+    const result = {ALL: orders.length, ACTIVE: 0};
     for (const order of orders) {
       const status = normalizeOrderStatus(order.status);
-      counts[status] = (counts[status] ?? 0) + 1;
+      result[status] = (result[status] || 0) + 1;
+      if (activeStatuses.includes(status)) result.ACTIVE++;
     }
-    return counts;
+    return result;
   }, [orders]);
-
-  const emptyState = {
-    ALL: {
-      title: "No orders yet",
-      description: "Place your first order to see it here automatically.",
-    },
-    ORDER_PLACED: {
-      title: "No placed orders",
-      description: "New orders will appear here after checkout.",
-    },
-    PREPARING: {
-      title: "Nothing is being prepared",
-      description: "Orders being prepared will appear here.",
-    },
-    READY: {
-      title: "No ready orders",
-      description: "Orders ready for pickup will appear here.",
-    },
-    COMPLETED: {
-      title: "No completed orders",
-      description: "Completed orders will appear here after pickup.",
-    },
-    CANCELLED: {
-      title: "No cancelled orders",
-      description: "Cancelled orders will appear here.",
-    },
-  }[activeFilter] || {
-    title: `No ${getOrderStatusMeta(activeFilter).label.toLowerCase()} orders`,
-    description: "Try another filter to view your order history.",
-  };
-
-  return (
-    <div className="page-shell min-w-0 bg-background pb-mobile-nav! md:pb-[initial]!">
-      <Navbar />
-      <MobileMenu />
-
-      <main className="container-premium min-w-0 py-6 pb-[calc(var(--app-mobile-menu-height)+1.5rem+env(safe-area-inset-bottom))] md:pb-8">
-        <div className="mx-auto w-full max-w-3xl min-w-0 space-y-6">
-          <div className="flex min-w-0 flex-col gap-2">
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">Order history</p>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">Your orders</h1>
-            <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-              Track recent orders and revisit everything you have enjoyed.
-            </p>
+  const filtered = orders.filter(order => {
+    const status = normalizeOrderStatus(order.status);
+    return group==="ALL" || (group==="ACTIVE" ? activeStatuses.includes(status) && (activeStatus==="ALL" || activeStatus===status) : status===group);
+  });
+  return <div className="page-shell bb-orders-shell">
+    <Navbar />
+    <main className="bb-orders-page" data-testid="customer-orders">
+      <div className="bb-orders-heading">
+        <Link to="/profile" search={{view:"account"}} className="bb-orders-back" aria-label="Back to account"><ArrowLeftIcon size={20}/></Link>
+        <div><h1>Your orders</h1><p>{isLoading ? "Loading orders…" : `${orders.length} ${orders.length===1?"order":"orders"}`}</p></div>
+        <button className="bb-orders-back" aria-label="Refresh orders" disabled={isFetching} onClick={()=>refetch()}><ArrowsClockwiseIcon size={19}/></button>
+      </div>
+      {isLoading ? <div className="bb-orders-grid">{[1,2,3].map(i=><OrderCardSkeleton key={i}/>)}</div> :
+        isError && !orders.length ? <div className="bb-orders-empty" role="alert"><strong>Unable to load your orders</strong><Button onClick={()=>refetch()}>Try again</Button></div> :
+        <>
+          <div className="bb-orders-filters" role="group" aria-label="Filter orders">
+            {groups.map(([key,label])=><button type="button" key={key} aria-pressed={group===key} onClick={()=>{setGroup(key);setActiveStatus("ALL")}}>{label}<span>{counts[key]||0}</span></button>)}
           </div>
-
-          {loading && (
-            <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-              {[0, 1, 2].map((index) => (
-                <OrderCardSkeleton key={index} />
-              ))}
-            </div>
-          )}
-
-          {!loading && error && (
-            <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-red-800">
-              <h2 className="font-semibold">{error}</h2>
-              <p className="mt-1 text-sm text-red-700">
-                Something went wrong while loading your order history.
-              </p>
-              <Button type="button" className="mt-4 min-h-11" onClick={() => refetch()}>
-                Try Again
-              </Button>
-            </div>
-          )}
-
-          {!loading && !error && orders.length === 0 && (
-            <Empty className="rounded-2xl border border-border bg-card px-4 py-8">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <ArchiveIcon />
-                </EmptyMedia>
-                <EmptyTitle>{emptyState.title}</EmptyTitle>
-                <EmptyDescription>
-                  {emptyState.description}
-                </EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Link
-                  to="/"
-                  className={buttonVariants({
-                    variant: "secondary",
-                    class: "w-full max-w-2xs",
-                  })}
-                >
-                  Browse Menu
-                </Link>
-              </EmptyContent>
-            </Empty>
-          )}
-
-          {!loading && !error && orders.length > 0 && (
-            <Tabs value={activeFilter} onValueChange={setActiveFilter} className="min-w-0">
-              <div
-                style={{ top: navOffset }}
-                className="sticky z-30 -mx-4 border-b border-border/70 bg-background/85 px-4 pt-2 pb-3 shadow-[0_8px_24px_-18px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:-mx-1 sm:px-1"
-              >
-                <TabsList className="grid h-auto! w-full grid-cols-2 gap-2 rounded-none bg-transparent p-0 group-data-horizontal/tabs:h-auto sm:flex sm:flex-wrap sm:justify-start">
-                  {ORDER_STATUS_FILTER_ORDER.map((status) => {
-                    const meta = status === "ALL" ? null : getOrderStatusMeta(status);
-                    const Icon = meta?.icon ?? ReceiptIcon;
-                    const count = statusCounts[status] ?? 0;
-                    return (
-                      <TabsTrigger
-                        key={status}
-                        value={status}
-                        className="group orders-filter-chip h-10 min-w-0 justify-center gap-1.5 rounded-full px-3 text-[13px] font-semibold"
-                      >
-                        <Icon size={15} weight="bold" aria-hidden="true" />
-                        {getStatusFilterLabel(status)}
-                        <span className="orders-filter-chip__count">
-                          {count}
-                        </span>
-                      </TabsTrigger>
-                    );
-                  })}
-                </TabsList>
-              </div>
-
-              <TabsContent value={activeFilter} className="mt-3 min-w-0">
-                {filteredOrders.length > 0 ? (
-                  <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-                    {filteredOrders.map((order) => (
-                      <OrderCard key={order.id} order={order} />
-                    ))}
-                  </div>
-                ) : (
-                  <Empty className="rounded-2xl border border-border bg-card px-4 py-8">
-                    <EmptyHeader>
-                      <EmptyMedia variant="icon">
-                        <ArchiveIcon />
-                      </EmptyMedia>
-                      <EmptyTitle>{emptyState.title}</EmptyTitle>
-                      <EmptyDescription>{emptyState.description}</EmptyDescription>
-                    </EmptyHeader>
-                  </Empty>
-                )}
-              </TabsContent>
-            </Tabs>
-          )}
-        </div>
-      </main>
-    </div>
-  );
+          {group==="ACTIVE"&&<div className="bb-orders-subfilters" role="group" aria-label="Active order status">
+            {["ALL",...activeStatuses].map(key=><button type="button" key={key} aria-label={key==="ALL"?"All active":getStatusFilterLabel(key)} aria-pressed={activeStatus===key} onClick={()=>setActiveStatus(key)}>{key==="ALL"?"All active":activeLabels[key]} <span>{counts[key==="ALL"?"ACTIVE":key]||0}</span></button>)}
+          </div>}
+          {isError&&<p role="alert" className="bb-orders-note">Couldn't refresh orders. Showing last loaded results.</p>}
+          {filtered.length ? <div className="bb-orders-grid">{filtered.map(order=><OrderCard key={order.id} order={order}/>)}</div> :
+            <div className="bb-orders-empty"><ArchiveIcon size={30} weight="duotone"/><strong>{group==="ALL"?"No orders yet":`No ${group.toLowerCase()} orders`}</strong><p>{group==="ALL"?"Your orders will appear here.":"Try another status filter."}</p>{group==="ALL"?<Link to="/" className="bb-orders-browse">Browse menu</Link>:<button onClick={()=>{setGroup("ALL");setActiveStatus("ALL")}}>View all orders</button>}</div>}
+        </>}
+    </main>
+  </div>;
 }

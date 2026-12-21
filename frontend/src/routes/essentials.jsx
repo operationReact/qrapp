@@ -6,7 +6,6 @@ import { retailMenuOptions } from "@/query/options/menu";
 import { useLocation } from "@/context/LocationContext";
 import { useCart } from "@/context/CartContext";
 import { LocationSelector } from "@/components/LocationSelector";
-import MobileMenu from "@/components/shared/MobileMenu";
 import RetailProductCard from "@/components/RetailProductCard";
 import "@/styles/retail-storefront.css";
 import "@/styles/customer-storefront.css";
@@ -141,7 +140,7 @@ function EssentialsPage() {
           {isLoading ? <p role="status" className="bb-retail-empty">Loading snacks &amp; more...</p> : filteredProducts.length ? <div className={`bb-retail-grid${filteredProducts.length===1?" is-single":""}`}>{filteredProducts.map(item=><RetailProductCard key={item.id} item={item}/>)}</div> : <div className="bb-retail-empty"><p>No products match your selection.</p><button type="button" onClick={()=>{setSearch("");setPickedCategory("all");}}>View all products</button></div>}
         </section>
       </main>
-      <MobileMenu storefront/>
+
     </div>
   );
 }

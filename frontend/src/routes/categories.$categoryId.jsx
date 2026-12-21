@@ -22,7 +22,6 @@ import {
   FunnelIcon,
 } from "@phosphor-icons/react";
 import Navbar from "@/components/shared/Navbar";
-import MobileMenu from "@/components/shared/MobileMenu";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 
 export const Route = createFileRoute("/categories/$categoryId")({
@@ -51,9 +50,9 @@ function CategoryPage() {
   const isError = categoryError || itemsError;
 
   return (
-    <div className="page-shell bg-background pb-mobile-nav! md:pb-[initial]!">
+    <div className="page-shell bg-background">
       <Navbar />
-      <MobileMenu />
+
       {/* HERO */}
       <div className="relative">
         <div className="h-35 w-full overflow-hidden">

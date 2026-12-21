@@ -703,7 +703,8 @@ try {
    await shop.getByText("1 item",{exact:true}).waitFor();
    const row=await cards.first().boundingBox();
    assert(row.height<=115 && row.width>row.height*2,"Single retail result must be compact and horizontal");
-   if(width<1024){const nav=shop.getByTestId("storefront-bottom-nav");await nav.getByRole("link",{name:"Login",exact:true}).waitFor();assert.equal(await nav.locator("a,button").count(),3);}
+   assert.equal(await page.getByRole("navigation",{name:"Customer navigation"}).count(),0,"Retail must not mount the home dock");
+   await shop.getByRole("button",{name:/Open cart,/}).waitFor();
    await page.screenshot({path:out+"/"+width+"-retail-drinks.png",animations:"disabled"});
    await shop.getByRole("searchbox",{name:"Search snacks and drinks"}).fill("not in catalogue");
    await shop.getByText("No products match your selection.",{exact:true}).waitFor();

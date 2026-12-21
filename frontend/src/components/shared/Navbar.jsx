@@ -27,11 +27,11 @@ export default function Navbar({
   onVegFilterChange,
 }) {
   const { cart, openDrawer, closeDrawer } = useCart();
+  const cartCount = cart.reduce((sum,item)=>sum+(Number(item.quantity)||0),0);
   const { user, isAdmin, socialIdentity } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const shouldOpenCartDrawer = location.pathname !== "/cart";
-  const hasBottomNavigation = ["/profile", "/orders", "/party-orders", "/new-party-order"].includes(location.pathname) || location.pathname.startsWith("/categories/");
 
   const initials = useMemo(() => {
     const source = (user?.info?.name || user?.info?.phone || "A").trim();
@@ -115,7 +115,7 @@ export default function Navbar({
               </div>
             </Link>
 
-            <div className={cn("flex min-w-0 items-center gap-1 md:gap-2", hasBottomNavigation && "hidden!")}>
+            <div className="flex min-w-0 items-center gap-1 md:gap-2">
               <button
                 onClick={() => {
                   if (shouldOpenCartDrawer) {
@@ -129,9 +129,9 @@ export default function Navbar({
                 className="relative inline-flex size-9 items-center justify-center rounded-full border border-border bg-card shadow-sm md:size-10"
               >
                 <ShoppingCartSimpleIcon weight="duotone" className="size-5" />
-                {cart.length > 0 && (
+                {cartCount > 0 && (
                   <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground">
-                    {cart.length}
+                    {cartCount}
                   </span>
                 )}
               </button>
@@ -246,9 +246,9 @@ export default function Navbar({
                className="relative grid size-11 place-items-center rounded-2xl border border-black/10 bg-white/95 text-foreground shadow-[0_3px_14px_rgba(0,0,0,0.2)] transition hover:bg-white"
              >
                <ShoppingCartSimpleIcon weight="duotone" className="size-6" />
-               {cart.length > 0 && (
+               {cartCount > 0 && (
                  <span className="absolute will-change-transform origin-center -right-1 -top-1 align-middle h-4 min-w-[1rem] px-px animate-in-scaled rounded-full grid place-items-center text-center text-[12px] font-semibold bg-primary text-secondary">
-                   {cart.length}
+                   {cartCount}
                  </span>
                )}
              </button>

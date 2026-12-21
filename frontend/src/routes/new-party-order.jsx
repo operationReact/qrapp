@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
 import Navbar from "@/components/shared/Navbar";
-import MobileMenu from "@/components/shared/MobileMenu";
 import { useAuth } from "@/context/AuthContext";
 import NewPartyOrder from "@/components/shared/NewPartyOrder";
 import { ArrowLeftIcon } from "@phosphor-icons/react";
@@ -30,7 +29,7 @@ function NewPartyOrderPage() {
   }, [user?.token, navigate]);
 
   return (
-    <div className="page-shell pb-mobile-nav! md:pb-[initial]!">
+    <div className="page-shell">
       <Navbar />
 
       <main className="container-premium mx-auto max-w-2xl px-4 py-4">
@@ -66,7 +65,7 @@ function NewPartyOrderPage() {
         </Card>
       </main>
 
-      <MobileMenu />
+
     </div>
   );
 }
