@@ -42,4 +42,35 @@ class CategoryImagePromptBuilderTest {
         assertTrue(prompt.contains("extra cheese"));
         assertTrue(prompt.contains("keep the bright high-key style"));
     }
+
+    @Test
+    void categoryPromptAsksForASpreadNotASingleDish() {
+        String prompt = builder.buildCategoryFoodImagePrompt("Fresh Juices");
+        String positive = prompt.substring(0, prompt.indexOf("Avoid:"));
+        assertTrue(positive.contains("Top-down flat-lay"));
+        assertTrue(positive.contains("3 to 5 clearly different items"));
+        assertTrue(positive.contains("not a photo of a single dish"));
+        assertTrue(positive.contains("light sunny orange"));
+        assertFalse(positive.contains("three-quarter"));
+        assertTrue(prompt.substring(prompt.indexOf("Avoid:")).contains("one single plated dish"));
+    }
+
+    @Test
+    void eachCategoryGetsItsOwnStableBackdrop() {
+        assertTrue(CategoryImagePromptBuilder.backdropFor("Breakfast Specials").contains("butter yellow"));
+        assertTrue(CategoryImagePromptBuilder.backdropFor("Fresh & Healthy Bowls").contains("mint green"));
+        assertFalse(CategoryImagePromptBuilder.backdropFor("Milk Shakes").equals(CategoryImagePromptBuilder.backdropFor("Fresh Juices")));
+        String unknown = CategoryImagePromptBuilder.backdropFor("Chef's Corner");
+        assertTrue(unknown.equals(CategoryImagePromptBuilder.backdropFor("Chef's Corner")));
+    }
+
+    @Test
+    void realDishNamesAreUsedAndCleaned() {
+        String prompt = builder.buildCategoryFoodImagePrompt("Dosa Corner", null, null,
+                java.util.List.of("Masala Dosa", "Masala Dosa", "Onion Uttapam", "Logo Dosa", "<b>Rava</b> Dosa", "Mysore Dosa", "Set Dosa", "Paper Dosa"));
+        assertTrue(prompt.contains("real dishes from this section: Masala Dosa, Onion Uttapam, b Rava b Dosa, Mysore Dosa, Set Dosa."));
+        assertFalse(prompt.contains("Logo Dosa"));
+        assertFalse(prompt.contains("Paper Dosa"));
+        assertFalse(builder.buildCategoryFoodImagePrompt("Dosa Corner").contains("real dishes"));
+    }
 }

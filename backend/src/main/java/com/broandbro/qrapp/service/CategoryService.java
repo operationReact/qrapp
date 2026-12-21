@@ -2,6 +2,7 @@ package com.broandbro.qrapp.service;
 
 import com.broandbro.qrapp.entity.Category;
 import com.broandbro.qrapp.entity.Location;
+import com.broandbro.qrapp.entity.MenuItem;
 import com.broandbro.qrapp.entity.LocationProduct;
 import com.broandbro.qrapp.entity.ProductImageAsset;
 import com.broandbro.qrapp.entity.User;
@@ -298,7 +299,13 @@ public class CategoryService {
                 .orElseThrow(() -> new RuntimeException("Category not found: " + id));
 
         String categoryName = category.getName();
-        String prompt = categoryPromptBuilder.buildCategoryFoodImagePrompt(categoryName, category.getDescription(), additionalPrompt);
+        // Real dishes from this section make the spread look like this menu, not a generic one.
+        List<String> dishNames = menuRepository.findByCategoryId(locationId, id).stream()
+                .filter(item -> !Boolean.TRUE.equals(item.getIsHidden()))
+                .map(MenuItem::getName)
+                .limit(8)
+                .toList();
+        String prompt = categoryPromptBuilder.buildCategoryFoodImagePrompt(categoryName, category.getDescription(), additionalPrompt, dishNames);
         byte[] imageBytes = CategoryImageQuality.requireAcceptable(com.broandbro.qrapp.cost.ImageSpendContext.with(locationId,"CATEGORY_PREVIEW",id,null,()->imageGenerationService.generateImageFromPrompt(prompt, CategoryImagePromptBuilder.CATEGORY_IMAGE_SIZE)), true);
 
         String folder = "categories/" + category.getId() + "/ai";
