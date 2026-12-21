@@ -10,9 +10,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   deleteMenuItem,
-  getDeletedMenuItems,
   patchMenuItemQuick,
-  restoreMenuItem,
   setItemCost,
   getMenuImageGenerationSummary,
 } from "@/services/menu-service";
@@ -22,20 +20,10 @@ import AdminMenuItem from "@/components/admin/AdminMenuItem";
 import MenuItemEditModal from "@/components/MenuItemEditModal";
 import { Button } from "@/components/ui/button";
 import AdminMenuFilters from "@/components/admin/AdminMenuFilters";
-import BulkMenuUploadModal from "@/components/admin/BulkMenuUploadModal";
 import BulkCostEditSheet from "@/components/admin/BulkCostEditSheet";
 import MissingImagesSheet from "@/components/admin/MissingImagesSheet";
 import MenuImageBatchPanel from "@/components/admin/MenuImageBatchPanel";
 import CategoriesScroll from "@/components/admin/CategoriesScroll";
-import CategoriesManageModal from "@/components/admin/CategoriesManageModal";
-import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer";
 import {
   InputGroup,
   InputGroupAddon,
@@ -51,17 +39,12 @@ import {
 import {
   ArrowCounterClockwiseIcon,
   ArrowLeftIcon,
-  CaretRightIcon,
   CurrencyInrIcon,
   ImageIcon,
   FunnelIcon,
-  LegoIcon,
   MagnifyingGlassIcon,
   PlusIcon,
-  SlidersIcon,
   SparkleIcon,
-  TrashIcon,
-  UploadIcon,
 } from "@phosphor-icons/react";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
@@ -97,34 +80,13 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
     });
     const queryClient = useQueryClient();
     const [editingItem, setEditingItem] = useState(null);
-    const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
     const [bulkCostOpen, setBulkCostOpen] = useState(false);
     const [missingImagesOpen, setMissingImagesOpen] = useState(false);
     const [filterSheetOpen, setFilterSheetOpen] = useState(false);
-    const [categoriesModalOpen, setCategoriesModalOpen] = useState(false);
-    const [toolsOpen, setToolsOpen] = useState(false);
-    const [toolsView, setToolsView] = useState("menu"); // "menu" | "trash"
     const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
-
-    const openToolsMenu  = () => { setToolsView("menu");  setToolsOpen(true); };
-    const handleToolsClose = (open) => {
-      setToolsOpen(open);
-      if (!open) setTimeout(() => setToolsView("menu"), 300);
-    };
 
     const { data: menu = [], isLoading: loadingMenu } =
       useQuery(menuOptions({ locationId: activeLocationId }));
-
-    const {
-      data: deletedItems = [],
-      isLoading: loadingDeleted,
-      isFetching: fetchingDeleted,
-    } = useQuery({
-      queryKey: ["menu-deleted", activeLocationId],
-      queryFn: () => getDeletedMenuItems(activeLocationId),
-      enabled: Boolean(activeLocationId),
-      staleTime: 30_000,
-    });
 
     const { data: imageSummary = {} } = useQuery({
       queryKey: ["menu-image-generation-summary", activeLocationId],
@@ -132,22 +94,6 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
       enabled: Boolean(activeLocationId),
       refetchInterval: 10000,
       staleTime: 10000,
-    });
-
-    const restoreMutation = useMutation({
-      mutationFn: (id) => restoreMenuItem(id, activeLocationId),
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ["menu", activeLocationId] });
-        queryClient.invalidateQueries({ queryKey: ["menu-deleted", activeLocationId] });
-        toast.success("Item restored successfully");
-      },
-      onError: (err) => {
-        toast.error(
-          err?.response?.data?.message ||
-            err?.message ||
-            "Failed to restore item",
-        );
-      },
     });
 
     useEffect(() => {
@@ -405,9 +351,8 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
               <div><strong>{allCategories.length}</strong><span>Categories</span></div>
               <div><strong>{avgMargin == null ? "—" : avgMargin+"%"}</strong><span>Avg. margin</span></div>
             </div>
-            <div className="bb-catalog-actions">
+            <div className="bb-catalog-actions bb-catalog-actions-single">
               <button type="button" className="bb-catalog-primary" onClick={() => navigate({ to: "/admin/manage-menu" })}><PlusIcon weight="bold" aria-hidden="true"/> Add item</button>
-              <button type="button" className="bb-catalog-secondary" onClick={openToolsMenu}><SlidersIcon aria-hidden="true"/> Tools</button>
             </div>
           </div>
         {/* ── Search ──────────────────────────────────────────────── */}
@@ -534,123 +479,6 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
 
         </section>
 
-        {/* ── Unified Tools / Trash Drawer ─────────────────────── */}
-        <Drawer open={toolsOpen} onOpenChange={handleToolsClose}>
-          <DrawerContent className="bb-catalog-tools max-h-[85dvh] flex flex-col">
-
-            {toolsView === "menu" ? (
-              /* ── Tools menu view ── */
-              <>
-                <DrawerHeader className="bb-catalog-tools-header">
-                  <div className="bb-catalog-tool-icon"><SlidersIcon aria-hidden="true" /></div>
-                  <div>
-                    <DrawerTitle className="text-lg font-bold">Menu Tools</DrawerTitle>
-                    <DrawerDescription className="sr-only">Manage catalog tools</DrawerDescription>
-                  </div>
-                </DrawerHeader>
-                <div className="bb-catalog-tool-list">
-                  {[
-                    { title: "Manage Categories", description: "Create and manage menu categories", Icon: LegoIcon, action: () => { setToolsOpen(false); setCategoriesModalOpen(true); } },
-                    { title: "Bulk Upload", description: "Add or update multiple items at once", Icon: UploadIcon, action: () => { setToolsOpen(false); setBulkUploadOpen(true); } },
-                    { title: "Image studio", description: "Generate or review images", Icon: SparkleIcon, action: ()=>{setToolsOpen(false);setMissingImagesOpen(true);} },
-                    { title: "Trash", description: "View and restore deleted menu items", Icon: TrashIcon, action: () => setToolsView("trash"), count: deletedItems.length },
-                  ].map(({title, description, Icon, action, count}) => (
-                    <button key={title} type="button" className="bb-catalog-tool" onClick={action}>
-                      <span className="bb-catalog-tool-icon"><Icon aria-hidden="true" /></span>
-                      <span className="bb-catalog-tool-copy"><strong>{title}</strong><small>{description}</small></span>
-                      {count > 0 && <span className="bb-catalog-tool-count">{count}</span>}
-                      <CaretRightIcon className="bb-catalog-tool-chevron" aria-hidden="true" />
-                    </button>
-                  ))}
-                </div>
-                <div className="bb-catalog-tools-footer">
-                  <DrawerClose asChild>
-                    <button type="button" className="bb-catalog-secondary">Close</button>
-                  </DrawerClose>
-                </div>
-              </>
-            ) : (
-              /* ── Trash view ── */
-              <>
-                <DrawerHeader className="border-b shrink-0">
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setToolsView("menu")}
-                      className="p-1 -ml-1 rounded-lg hover:bg-muted transition-colors"
-                      aria-label="Back to tools"
-                    >
-                      <ArrowLeftIcon className="size-4 text-muted-foreground" />
-                    </button>
-                    <div className="flex items-center gap-2">
-                      <DrawerTitle>Trash</DrawerTitle>
-                      {deletedItems.length > 0 && (
-                        <span className="bg-zinc-200 text-zinc-600 text-xs font-semibold rounded-full px-2 py-0.5">
-                          {deletedItems.length}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <DrawerDescription>
-                    Restore items to make them available again.
-                  </DrawerDescription>
-                </DrawerHeader>
-
-                <div className="flex-1 overflow-y-auto divide-y divide-zinc-100">
-                  {(loadingDeleted || fetchingDeleted) && deletedItems.length === 0 && (
-                    <div className="px-4 py-3 space-y-2">
-                      {Array.from({ length: 4 }).map((_, i) => (
-                        <div key={i} className="h-14 rounded-lg bg-zinc-100 animate-pulse" />
-                      ))}
-                    </div>
-                  )}
-                  {!loadingDeleted && !fetchingDeleted && deletedItems.length === 0 && (
-                    <div className="flex flex-col items-center justify-center py-16 gap-2 text-zinc-400">
-                      <TrashIcon className="size-8 opacity-30" />
-                      <p className="text-sm">Trash is empty</p>
-                    </div>
-                  )}
-                  {deletedItems.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center gap-3 px-4 py-3 hover:bg-zinc-50 active:bg-zinc-100 transition-colors"
-                    >
-                      <div className="size-11 rounded-lg bg-zinc-100 shrink-0 overflow-hidden">
-                        {item.imageUrl ? (
-                          <img src={item.imageUrl} alt={item.name} className="size-full object-cover opacity-50" />
-                        ) : (
-                          <div className="size-full flex items-center justify-center text-xl">🍽️</div>
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-zinc-400 line-through truncate">{item.name}</p>
-                        <p className="text-xs text-zinc-400 truncate mt-0.5">{item.categoryName ?? "No category"}</p>
-                      </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="shrink-0 gap-1.5 text-xs border-zinc-200 hover:border-green-400 hover:text-green-700 hover:bg-green-50"
-                        disabled={restoreMutation.isPending}
-                        onClick={() => restoreMutation.mutate(item.id)}
-                      >
-                        <ArrowCounterClockwiseIcon className="size-3.5" />
-                        Restore
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="shrink-0 px-4 py-3 border-t">
-                  <DrawerClose asChild>
-                    <Button variant="outline" className="w-full">Done</Button>
-                  </DrawerClose>
-                </div>
-              </>
-            )}
-
-          </DrawerContent>
-        </Drawer>
-
         <AdminMenuFilters
           open={filterSheetOpen}
           onOpenChange={setFilterSheetOpen}
@@ -686,15 +514,6 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
           onSuccess={handleEditSuccess}
         />
 
-        <BulkMenuUploadModal
-          open={bulkUploadOpen}
-          onClose={() => setBulkUploadOpen(false)}
-          onSuccess={() => {
-            setBulkUploadOpen(false);
-            queryClient.invalidateQueries({ queryKey: ["menu", activeLocationId] });
-          }}
-        />
-
         <BulkCostEditSheet
           open={bulkCostOpen}
           onOpenChange={setBulkCostOpen}
@@ -708,10 +527,6 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
           brokenImageIds={brokenImageIds}
         />
 
-        <CategoriesManageModal
-          open={categoriesModalOpen}
-          onOpenChange={setCategoriesModalOpen}
-        />
       </>
     );
   },

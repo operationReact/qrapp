@@ -9,13 +9,7 @@ import {
   applyGeneratedImage,
 } from "@/services/menu-service";
 import { baseURL } from "@/services";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
+import { SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -39,6 +33,7 @@ import {
   ImageOff,
 } from "lucide-react";
 import MenuImageBatchPanel from "@/components/admin/MenuImageBatchPanel";
+import { PAGE_SURFACE, SHEET_SURFACE } from "@/components/admin/toolSurface";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -483,7 +478,10 @@ ItemCard.propTypes = {
 
 // ─── Main sheet ────────────────────────────────────────────────────────────────
 
-export default function MissingImagesSheet({ open, onOpenChange, items = [], brokenImageIds }) {
+const SHEET_SURFACE_WITH_DESCRIPTION = { ...SHEET_SURFACE, Description: SheetDescription };
+
+export default function MissingImagesSheet({ open, onOpenChange, items = [], brokenImageIds, asPage = false }) {
+  const S = asPage ? PAGE_SURFACE : SHEET_SURFACE_WITH_DESCRIPTION;
   const { activeLocationId } = useActiveLocation();
   const [search, setSearch] = useState("");
   const [savedIds, setSavedIds] = useState(new Set());
@@ -510,17 +508,17 @@ export default function MissingImagesSheet({ open, onOpenChange, items = [], bro
     : 100;
 
   return (
-    <Sheet open={open} onOpenChange={handleOpenChange}>
-      <SheetContent className="bb-image-workspace data-[side=right]:w-full! max-w-full! sm:max-w-xl! p-0 gap-0">
+    <S.Root open={open} onOpenChange={handleOpenChange}>
+      <S.Content {...(asPage ? { pageClass: "bb-image-workspace bb-image-workspace-page" } : {})} className="bb-image-workspace data-[side=right]:w-full! max-w-full! sm:max-w-xl! p-0 gap-0">
 
         {/* ── header ── */}
-        <SheetHeader className="bb-image-header">
+        <S.Header className="bb-image-header">
           <div className="flex items-center gap-3">
             <div className="bb-image-header-icon">
               <ImageIcon weight="fill" className="size-5" />
             </div>
             <div className="flex-1 min-w-0">
-              <SheetTitle className="bb-image-title">
+              <S.Title className="bb-image-title">
                 Missing Images
                 {remaining.length > 0 && (
                   <Badge className="bg-amber-500 text-white text-[10px] px-1.5 py-0.5 leading-none rounded-full">
@@ -532,10 +530,10 @@ export default function MissingImagesSheet({ open, onOpenChange, items = [], bro
                     All done!
                   </Badge>
                 )}
-              </SheetTitle>
-              <SheetDescription className="text-xs mt-0.5">
+              </S.Title>
+              <S.Description className="text-xs mt-0.5">
                 Generate missing food images in one click, or manage individual items.
-              </SheetDescription>
+              </S.Description>
             </div>
           </div>
 
@@ -559,7 +557,7 @@ export default function MissingImagesSheet({ open, onOpenChange, items = [], bro
               </div>
             </div>
           )}
-        </SheetHeader>
+        </S.Header>
 
         {/* ── search ── */}
         <div className="bb-image-search">
@@ -612,8 +610,8 @@ export default function MissingImagesSheet({ open, onOpenChange, items = [], bro
             </p>
           )}
         </div>
-      </SheetContent>
-    </Sheet>
+      </S.Content>
+    </S.Root>
   );
 }
 

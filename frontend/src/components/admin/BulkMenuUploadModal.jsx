@@ -1,11 +1,5 @@
 import { useRef, useState } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { DIALOG_SURFACE, PAGE_SURFACE } from "@/components/admin/toolSurface";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -24,7 +18,8 @@ const STEP = {
   DONE: "DONE",
 };
 
-export default function BulkMenuUploadModal({ open, onClose, onSuccess }) {
+export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage = false }) {
+  const S = asPage ? PAGE_SURFACE : DIALOG_SURFACE;
   const fileInputRef = useRef(null);
   const [step, setStep] = useState(STEP.IDLE);
   const [dragOver, setDragOver] = useState(false);
@@ -151,22 +146,22 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess }) {
     preview && preview.invalidRows === 0 && preview.validRows > 0;
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && handleClose()}>
-      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col gap-0 p-0 overflow-hidden">
-        <DialogHeader className="px-6 pt-6 pb-4 border-b shrink-0">
+    <S.Root open={open} onOpenChange={(v) => !v && handleClose()}>
+      <S.Content className="max-w-3xl max-h-[90vh] flex flex-col gap-0 p-0 overflow-hidden">
+        <S.Header className="px-6 pt-6 pb-4 border-b shrink-0">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <DialogTitle className="text-lg font-semibold flex items-center gap-2">
+              <S.Title className="text-lg font-semibold flex items-center gap-2">
                 <MicrosoftExcelLogoIcon weight="fill" className="size-5 text-primary" />
                 Bulk Menu Upload
-              </DialogTitle>
-              <DialogDescription className="mt-1 text-sm text-muted-foreground">
+              </S.Title>
+              <S.Description className="mt-1 text-sm text-muted-foreground">
                 Upload an Excel file to add or update multiple menu items at
                 once.
-              </DialogDescription>
+              </S.Description>
             </div>
           </div>
-        </DialogHeader>
+        </S.Header>
 
         {/* Body – scrollable */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
@@ -511,8 +506,8 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess }) {
             )}
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </S.Content>
+    </S.Root>
   );
 }
 

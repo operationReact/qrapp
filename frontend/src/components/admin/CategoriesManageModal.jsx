@@ -47,6 +47,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { DIALOG_SURFACE, PAGE_SURFACE } from "@/components/admin/toolSurface";
 
 import {
   createCategory,
@@ -190,10 +191,14 @@ function CategoryRow({ category, count, index, total, reordering, busy, activeLo
 export default function CategoriesManageModal({
   open,
   onOpenChange,
+  asPage = false,
+  view = "all", // "all" (tabs) | "active" (categories only) | "trash" (deleted categories and items only)
 }) {
+  const S = asPage ? PAGE_SURFACE : DIALOG_SURFACE;
   const [search, setSearch] = useState("");
   const [newName, setNewName] = useState("");
-  const [tab, setTab] = useState("active"); // "active" | "trash"
+  const [tabState, setTab] = useState("active"); // "active" | "trash"
+  const tab = view === "all" ? tabState : view;
   const [reordering, setReordering] = useState(false);
   const [pendingDelete, setPendingDelete] = useState(null); // { category, count }
   const queryClient = useQueryClient();
@@ -201,19 +206,19 @@ export default function CategoriesManageModal({
 
   const { data: categories = [], isLoading: loadingCategories } = useQuery({
     ...categoriesOptions(activeLocationId),
-    enabled: open,
+    enabled: open || asPage,
   });
 
   const { data: deletedCategories = [], isLoading: loadingDeleted } = useQuery({
     queryKey: ["categories-deleted", activeLocationId],
     queryFn:  () => getDeletedCategories(activeLocationId),
-    enabled:  open && tab === "trash" && Boolean(activeLocationId),
+    enabled:  (open || asPage) && tab === "trash" && Boolean(activeLocationId),
   });
 
   const { data: deletedMenuItems = [], isLoading: loadingDeletedItems } = useQuery({
     queryKey: ["menu-deleted", activeLocationId],
     queryFn:  () => getDeletedMenuItems(activeLocationId),
-    enabled:  open && tab === "trash" && Boolean(activeLocationId),
+    enabled:  (open || asPage) && tab === "trash" && Boolean(activeLocationId),
   });
 
   const { data: menu = [] } = useQuery(menuOptions({ locationId: activeLocationId }));
@@ -355,20 +360,22 @@ export default function CategoriesManageModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-hidden flex flex-col p-0 gap-0">
-        <DialogHeader className="p-5 pb-3 border-b text-left">
-          <DialogTitle className="flex items-center gap-2">
-            <TagIcon weight="bold" />
-            Menu categories
-          </DialogTitle>
-          <DialogDescription>
-            Customers see categories in this order. Tap a photo to change it, or ⋯ for more.
-          </DialogDescription>
-        </DialogHeader>
+    <S.Root open={open} onOpenChange={onOpenChange}>
+      <S.Content className="max-h-[85vh] overflow-hidden flex flex-col p-0 gap-0">
+        <S.Header className="p-5 pb-3 border-b text-left">
+          <S.Title className="flex items-center gap-2">
+            {view === "trash" ? <TrashIcon weight="bold" /> : <TagIcon weight="bold" />}
+            {view === "trash" ? "Menu Trash" : asPage ? "Category Management" : "Menu categories"}
+          </S.Title>
+          <S.Description>
+            {view === "trash"
+              ? "Deleted categories and menu items. Restore anything you removed by mistake."
+              : "Customers see categories in this order. Tap a photo to change it, or ⋯ for more."}
+          </S.Description>
+        </S.Header>
 
         {/* ── Tabs ── */}
-        <div className="flex border-b px-5 gap-4">
+        {view === "all" && <div className="flex border-b px-5 gap-4">
           {[
             { key: "active", label: "Active" },
             {
@@ -394,7 +401,7 @@ export default function CategoriesManageModal({
               {label}
             </button>
           ))}
-        </div>
+        </div>}
 
         {tab === "active" && (
           <>
@@ -582,7 +589,7 @@ export default function CategoriesManageModal({
 
           </div>
         )}
-      </DialogContent>
-    </Dialog>
+      </S.Content>
+    </S.Root>
   );
 }

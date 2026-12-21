@@ -1,0 +1,12 @@
+/* Menu management tool pages (Category Management, Bulk Menu Upload, Image Studio, Menu Trash) */
+.bb-tool-page{width:100%;max-width:880px;margin:0 auto;display:flex;flex-direction:column;background:var(--card,#fff);border:1px solid #ece5df;border-radius:16px;overflow:hidden}
+.bb-tool-page-header{display:flex;flex-direction:column;gap:4px}
+.bb-tool-page-title{margin:0;font-size:18px;font-weight:700;display:flex;align-items:center;gap:8px}
+.bb-tool-page-description{margin:0;font-size:13px;color:#6b635e;line-height:1.45}
+.bb-tool-page-wrap{padding:12px;display:grid;gap:12px}
+@media (min-width:768px){.bb-tool-page-wrap{padding:20px}}
+/* Inside a page the tool body grows with the page instead of scrolling in a box */
+.bb-tool-page .overflow-y-auto{overflow:visible}
+.bb-tool-page.bb-image-workspace-page{overflow:visible!important}
+/* Phones: the admin top bar already shows the page name */
+@media (max-width:767px){.bb-tool-page-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
