@@ -12,8 +12,6 @@ import { ADMIN_NAVIGATION, recommendationWorkspacePath } from "@/lib/adminNaviga
 import { ALL_LOCATIONS } from "@/lib/allLocations";
 import { useEffect, useId, useRef, useState } from "react";
 
-const SECTION_LABELS = { Menu: "Menu Management", Offers: "Marketing", Analytics: "Reports" };
-
 function getActiveNavPath(pathname, navPaths) {
   const path = recommendationWorkspacePath(pathname).replace(/\/$/, "") || "/";
   return navPaths.filter(to => path === to || (to !== "/admin" && path.startsWith(to + "/")))
@@ -121,7 +119,7 @@ export function AdminSidebar() {
     setQuery("");
   }, [activeNavPath]);
 
-  const displayedGroups = searching && !collapsed ? visibleGroups.map(group => ({ ...group, items: group.items.filter(item => `${item.label} ${SECTION_LABELS[group.section] || group.section}`.toLowerCase().includes(query.trim().toLowerCase())) })).filter(group => group.items.length) : visibleGroups;
+  const displayedGroups = searching && !collapsed ? visibleGroups.map(group => ({ ...group, items: group.items.filter(item => `${item.label} ${group.section}`.toLowerCase().includes(query.trim().toLowerCase())) })).filter(group => group.items.length) : visibleGroups;
   const renderItem = item => <NavItem key={item.to} {...item} active={item.to === activeNavPath} alertCount={alertCount} onNavigate={closeMobile} />;
 
   return (
@@ -129,7 +127,7 @@ export function AdminSidebar() {
       <SidebarHeader className="bb-admin-header">
         <div className="bb-admin-brand">
           <Link to="/admin" className="bb-admin-brand-link" onClick={closeMobile} aria-label="Bro & Bro Admin Console">
-            <img src="/bro-logo.png" alt="" /><span>Admin Console</span>
+            <img src="/bro-logo.png" alt="" /><span>{roleLabel === "Super Admin" ? "Super Admin" : "Admin Console"}</span>
           </Link>
           <button type="button" className="bb-admin-icon-button bb-admin-mobile-close" onClick={closeMobile} aria-label="Close admin menu"><X aria-hidden="true" /></button>
           <button type="button" className="bb-admin-icon-button bb-admin-desktop-toggle" onClick={toggleSidebar} aria-label="Collapse or expand navigation" title="Collapse or expand navigation"><SidebarIcon aria-hidden="true" /></button>
@@ -148,18 +146,22 @@ export function AdminSidebar() {
           {displayedGroups.map(({ section, items, icon: SectionIcon }) => {
             const containsActive = items.some(item => item.to === activeNavPath);
             const isOpen = collapsed || searching || (openSections[section] ?? containsActive);
-            const label = SECTION_LABELS[section] || section;
+            const label = section;
+            const grouped = section !== "Dashboard";
+            const showHeading = grouped && !collapsed;
             const sectionId = "bb-nav-" + section.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-            return <div key={section} className={cn("bb-nav-group", items.length > 1 && "bb-nav-group-nested")}>
-              {items.length > 1 && !collapsed && !searching && <button type="button" className="bb-nav-section" aria-expanded={isOpen} aria-controls={sectionId}
+            return <div key={section} className={cn("bb-nav-group", grouped && "bb-nav-group-nested", containsActive && "bb-nav-group-active", collapsed && "bb-nav-group-rail")}>
+              {showHeading && (searching ? <div className="bb-nav-section bb-nav-section-search">
+                <span className="bb-section-tile">{SectionIcon && <SectionIcon weight="duotone" aria-hidden="true" />}</span><span className="bb-section-label">{label}</span>
+              </div> : <button type="button" className="bb-nav-section" aria-expanded={isOpen} aria-controls={sectionId}
                 onClick={() => setOpenSections(current => ({ ...current, [section]: !isOpen }))}>
-                {SectionIcon && <SectionIcon className="bb-section-icon" aria-hidden="true" />}
-                <span>{label}</span>
-                {section === "Operations" && alertCount > 0 && <span className="bb-nav-badge">{alertCount > 9 ? "9+" : alertCount}</span>}
+                <span className="bb-section-tile">{SectionIcon && <SectionIcon weight="duotone" aria-hidden="true" />}</span>
+                <span className="bb-section-label">{label}</span>
+                {section === "Orders & service" && items.some(item => item.label === "Kitchen Queue") && alertCount > 0 && <span className="bb-nav-badge" aria-label={alertCount + " pending orders"}>{alertCount > 9 ? "9+" : alertCount}</span>}
                 <ChevronDown className={cn("bb-section-chevron", isOpen && "rotate-180")} aria-hidden="true" />
-              </button>}
-              <SidebarMenu id={sectionId} hidden={items.length > 1 && !isOpen} className={cn("bb-nav-list", items.length > 1 && !searching && "bb-nav-children")}>
-                {(items.length === 1 || isOpen) && items.map(renderItem)}
+              </button>)}
+              <SidebarMenu id={sectionId} hidden={grouped && !isOpen} className={cn("bb-nav-list", showHeading && "bb-nav-children")}>
+                {(!grouped || isOpen) && items.map(renderItem)}
               </SidebarMenu>
             </div>;
           })}

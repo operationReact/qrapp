@@ -141,7 +141,7 @@ try {
       const costRequests=[];
       page.on("request",request=>{if(new URL(request.url()).pathname==="/admin/cost-center")costRequests.push(request.url());});
       const nav=await openSidebar(page,width);
-      await expand(nav,"Workspace");
+      await expand(nav,baseline ? "Workspace" : "Administration");
       await expand(nav,"Menu Management");
       await nav.getByRole("link",{name:baseline ? /^Menu Items/ : "Menu Items",exact:!baseline}).waitFor();
       const shell=page.locator(baseline?".admin-sidebar-shell:visible, .bb-compact-admin-sidebar:visible":".bb-compact-admin-sidebar:visible").first();
@@ -151,6 +151,8 @@ try {
       if(baseline) continue;
       assert.equal(await page.locator(".adp-cost-panel").count(),0,"Dashboard must not mount the cost panel");
       assert.equal(costRequests.length,0,"Dashboard must not request cost data");
+      await expand(nav,"Finance");
+      await expand(nav,"Marketing & growth");
       assert.equal(await nav.getByRole("link",{name:"Cost & Expenses",exact:true}).count(),1,"One dedicated cost sidebar link");
       assert.equal(await nav.getByRole("link",{name:"Recommendations & Upselling",exact:true}).count(),1,"One recommendation workspace link");
       for(const label of ["Recommendation Setup","Cart Rules","Auto Suggestions"]) assert.equal(await nav.getByRole("link",{name:label,exact:true}).count(),0,"Legacy links belong inside workspace");
@@ -161,7 +163,14 @@ try {
       await search.fill("Supplier Management");
       await nav.getByRole("link",{name:"Supplier Management",exact:true}).waitFor();
       assert.equal(await nav.getByRole("link",{name:"Dashboard",exact:true}).count(),0);
+      assert.equal(await nav.locator(".bb-nav-section-search").getByText("Business operations",{exact:true}).count(),1,"Search retains section context");
       await search.fill("");
+      const menuGroup = nav.getByRole("button",{name:"Menu management",exact:true});
+      assert.equal(await menuGroup.getAttribute("aria-expanded"),"true");
+      await menuGroup.click();
+      assert.equal(await nav.getByRole("link",{name:"Menu Items",exact:true}).count(),0,"Collapsing section hides its pages");
+      await menuGroup.click();
+      await nav.getByRole("link",{name:"Menu Items",exact:true}).waitFor();
       assert.equal(await nav.getByText(/^[0-9]+ pages?$/).count(),0);
       const dims=await shell.evaluate(el=>{
         const nav=el.querySelector(".bb-admin-nav-scroll"), header=el.querySelector(".bb-admin-header"), footer=el.querySelector(".bb-admin-footer");
@@ -181,7 +190,7 @@ try {
         await page.keyboard.press("Escape");
         assert.equal(await selector.getAttribute("aria-expanded"),"false");
       }
-      await expand(nav,"Operations");
+      await expand(nav,"Orders & service");
       await nav.getByRole("link",{name:"Kitchen Queue",exact:true}).scrollIntoViewIfNeeded();
       await shell.getByRole("button",{name:"Sign Out",exact:true}).waitFor();
       await page.screenshot({path:out+"/"+width+"x"+height+"-scroll.png",animations:"disabled"});
@@ -196,6 +205,7 @@ try {
         await page.screenshot({path:out+"/"+width+"x"+height+"-collapsed.png",animations:"disabled"});
       }
       if(width<1024) await page.getByRole("button",{name:"Open admin menu",exact:true}).first().click();
+      await expand(nav,"Finance");
       await nav.getByRole("link",{name:"Cost & Expenses",exact:true}).click();
       await page.waitForURL("**/admin/cost-expenses");
       const costPage=page.getByTestId("cost-expenses-page");
@@ -214,6 +224,7 @@ try {
       await page.screenshot({path:out+"/"+width+"x"+height+"-cost-expenses.png",animations:"disabled"});
       if(width===390||width===1440){
         if(width<1024) await page.getByRole("button",{name:"Toggle navigation",exact:true}).first().click();
+        await expand(nav,"Marketing & growth");
         await nav.getByRole("link",{name:"Recommendations & Upselling",exact:true}).click();
         await page.waitForURL("**/admin/recommendations");
         const workspace=page.getByTestId("recommendations-workspace");
@@ -393,6 +404,7 @@ try {
       assert(scopedRequests.length>0&&scopedRequests.every(id=>id==="1"),"Location admin dashboard requests must be scoped");
       await page.getByRole("button",{name:"Open admin menu",exact:true}).first().click();
       await shell.waitFor();
+      await expand(shell,"Finance");
       assert.equal(await shell.getByRole("link",{name:"Cost & Expenses",exact:true}).count(),0);
       let unauthorizedCalls=0;
       page.on("request",req=>{if(new URL(req.url()).pathname==="/admin/cost-center")unauthorizedCalls++;});
