@@ -1,6 +1,6 @@
 /* Account-specific styles: do not depend on generated arbitrary Tailwind utilities. */
 .bb-account-shell { background: #faf5ef !important; color: #181818; }
-.bb-account-main { box-sizing: border-box; width: 100%; max-width: 440px; margin: 0 auto; padding: 16px 16px calc(78px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.bb-account-main { box-sizing: border-box; width: 100%; max-width: 440px; margin: 0 auto; padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .bb-account-main :is(h1,h2,p) { margin: 0; }
 .bb-account-main a { text-decoration: none; }
 .bb-account-title { display:flex; align-items:center; gap:10px; }

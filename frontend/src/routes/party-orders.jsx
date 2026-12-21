@@ -3,7 +3,6 @@ import { useEffect } from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import Navbar from "@/components/shared/Navbar";
-import MobileMenu from "@/components/shared/MobileMenu";
 import { useAuth } from "@/context/AuthContext";
 import { myPartyOrdersOptions } from "@/query/options/party-orders";
 import UserPartyOrderCard from "@/components/UserPartyOrderCard";
@@ -38,7 +37,7 @@ function MyPartyOrdersPage() {
     enabled: !!user?.token,
   });
   return (
-    <div className="page-shell pb-mobile-nav! md:pb-[initial]!">
+    <div className="page-shell">
       <Navbar />
 
       <main className="mx-auto container-premium px-4 py-4 space-y-4">
@@ -97,7 +96,7 @@ function MyPartyOrdersPage() {
 
       </main>
 
-      <MobileMenu />
+
     </div>
   );
 }

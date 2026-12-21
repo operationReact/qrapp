@@ -108,6 +108,7 @@ function OrderItemImage({ item }) {
 }
 
 function VegDot({ isVeg }) {
+  if (typeof isVeg !== "boolean") return null;
   return (
     <span
       className={cn(
@@ -147,108 +148,26 @@ function PaymentStatus({ status }) {
 }
 
 function OrderProgress({ status }) {
-  const normalizedStatus = normalizeOrderStatus(status);
-  const statusMeta = getOrderStatusMeta(status);
-  const StatusIcon = statusMeta.icon;
-
-  if (normalizedStatus === "CANCELLED") {
-    return (
-      <div className="flex min-w-0 items-start gap-3 rounded-xl border border-red-200/70 bg-linear-to-br from-red-50 to-rose-50 p-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-red-100 text-red-600 ring-1 ring-red-200/70">
-          <StatusIcon weight="duotone" className="size-4" aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-red-800">Order cancelled</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-red-700/80">This order will not be prepared.</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (normalizedStatus === "COMPLETED") {
-    return (
-      <div className="flex min-w-0 items-center gap-3 rounded-xl border border-emerald-200/70 bg-linear-to-br from-emerald-50 to-teal-50 p-3">
-        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-600 ring-1 ring-emerald-200/70">
-          <CheckCircleIcon weight="fill" className="size-4" aria-hidden="true" />
-        </span>
-        <p className="text-sm font-semibold text-emerald-800">Order completed</p>
-      </div>
-    );
-  }
-
-  const currentStep = statusMeta.step ?? 0;
-
-  return (
-    <div
-      className="flex min-w-0 items-center gap-1 rounded-xl border border-border/70 bg-muted/30 p-3"
-      aria-label={`Order progress: ${statusMeta.label}`}
-    >
-      {PROGRESS_STAGES.map((stage, index) => {
-        const complete = index < currentStep;
-        const current = index === currentStep;
-
-        return (
-          <div key={stage.key} className="flex min-w-0 flex-1 items-center gap-1">
-            <div
-              className={cn(
-                "grid size-6 shrink-0 place-items-center rounded-full border text-[11px] font-bold",
-                complete && "border-emerald-600 bg-emerald-600 text-white",
-                current && "border-primary bg-primary text-primary-foreground",
-                !complete && !current && "border-border bg-muted text-muted-foreground",
-              )}
-              aria-hidden="true"
-            >
-              {complete ? "✓" : index + 1}
-            </div>
-            <span
-              className={cn(
-                "min-w-0 truncate text-[10px] font-semibold",
-                current ? "text-foreground" : "text-muted-foreground",
-              )}
-            >
-              {stage.label}
-            </span>
-            {index < PROGRESS_STAGES.length - 1 && (
-              <span
-                className={cn(
-                  "mx-0.5 h-px min-w-1 flex-1",
-                  index < currentStep ? "bg-emerald-500" : "bg-border",
-                )}
-                aria-hidden="true"
-              />
-            )}
-          </div>
-        );
-      })}
-    </div>
-  );
+  const normalized = normalizeOrderStatus(status);
+  const meta = getOrderStatusMeta(status);
+  if (normalized === "PRE_ORDERED") return <p className="bb-order-status-note"><ClockIcon size={15}/>Waiting for kitchen confirmation</p>;
+  if (meta.step == null || normalized === "COMPLETED") return null;
+  return <ol className="bb-order-progress" aria-label={`Order progress: ${meta.label}`}>
+    {PROGRESS_STAGES.map((stage,index)=><li key={stage.key} data-state={index<meta.step?"done":index===meta.step?"current":"pending"} aria-current={index===meta.step?"step":undefined}><span className="bb-order-progress-track" aria-hidden="true"/><span>{stage.label}</span></li>)}
+  </ol>;
 }
 
 function OrderItemsPreview({ order }) {
   const items = Array.isArray(order.items) ? order.items : [];
-  const visibleItems = items.slice(0, 3);
-  const remainingCount = Math.max(0, items.length - visibleItems.length);
-
-  if (!items.length) {
-    return <p className="text-sm text-muted-foreground">Item details unavailable.</p>;
-  }
-
-  return (
-    <div className="min-w-0 space-y-2">
-      {visibleItems.map((item, index) => (
-        <div key={`${order.id}-${item.itemId ?? item.name ?? "item"}-${index}`} className="flex min-w-0 items-start gap-2">
-          <OrderItemImage item={item} />
-          <VegDot isVeg={item.isVeg} />
-          <span className="min-w-0 flex-1 break-words text-sm font-medium text-foreground">
-            {item.name || "Menu item"} <span className="text-muted-foreground">× {item.quantity}</span>
-          </span>
-        </div>
-      ))}
-      {remainingCount > 0 && (
-        <p className="text-xs font-semibold text-muted-foreground">+ {remainingCount} more items</p>
-      )}
+  if (!items.length) return <p className="bb-orders-note">Item details unavailable.</p>;
+  const first=items[0];
+  const remaining=items.length-1;
+  return <div className="bb-order-preview">
+    <OrderItemImage item={first}/>
+    <div className="bb-order-preview-copy"><span><VegDot isVeg={first.isVeg}/><strong>{first.name || "Menu item"} <small>× {first.quantity}</small></strong></span>
+      {remaining>0&&<small>+ {remaining} more {remaining===1?"dish":"dishes"}</small>}
     </div>
-  );
+  </div>;
 }
 
 function OrderItemsDrawer({ order }) {
@@ -260,7 +179,7 @@ function OrderItemsDrawer({ order }) {
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 w-full min-w-0 gap-2 rounded-xl"
+          className="bb-order-details-btn min-w-0 w-full gap-1.5 rounded-lg"
           aria-label={`View items for order ${order.orderNumber}`}
         >
           <CookingPotIcon weight="duotone" aria-hidden="true" />
@@ -678,62 +597,24 @@ export default function OrderCard({ order }) {
   };
 
   return (
-    <article className="relative box-border w-full min-w-0 max-w-full overflow-hidden rounded-[28px] border border-stone-200 bg-white p-4 shadow-[0_1px_2px_rgba(28,25,23,0.04),0_8px_24px_-12px_rgba(28,25,23,0.12)] transition-shadow duration-300 hover:shadow-[0_2px_4px_rgba(28,25,23,0.05),0_16px_32px_-14px_rgba(28,25,23,0.18)] sm:p-5">
-      <header className="flex min-w-0 items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
-            <StatusBadge status={status} />
-            {status !== "CANCELLED" && <PaymentStatus status={order.paymentStatus} />}
-          </div>
-          <div className="mt-3 min-w-0">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-              Order number
-            </span>
-            <h2 className="min-w-0 break-words text-sm font-semibold leading-snug text-foreground sm:text-base">
-              {order.orderNumber}
-            </h2>
-            <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
-              <CalendarIcon className="size-3.5 shrink-0" aria-hidden="true" />
-              <time dateTime={order.createdAt}>
-                {formatOrderDate(order.createdAt)}
-                {formatOrderTime(order.createdAt) && ` • ${formatOrderTime(order.createdAt)}`}
-              </time>
-            </p>
-          </div>
-        </div>
-        <div className="shrink-0 text-right">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">Total</p>
-          <p className="mt-1 text-lg font-bold tabular-nums text-foreground sm:text-xl">
-            ₹{Number(order.total || 0).toFixed(2)}
-          </p>
-        </div>
+    <article className="bb-order-card" data-testid="customer-order-card" data-status={status}>
+      <header className="bb-order-card-head">
+        <div className="bb-order-badges"><StatusBadge status={status}/>{status!=="CANCELLED"&&<PaymentStatus status={order.paymentStatus}/>}</div>
+        <strong className="bb-order-total">₹{Number(order.total || 0).toFixed(2)}</strong>
       </header>
-
-      {order.preOrder&&order.scheduledAt&&<div className="rounded-xl border border-red-100 bg-red-50 p-3 mt-3"><span className="text-xs font-bold text-primary">SCHEDULED PICKUP</span><p className="font-semibold">{pickupLabel(order.scheduledAt)} · IST</p>{order.cancellable&&<Button size="sm" variant="outline" className="mt-2" onClick={()=>setRescheduleOpen(true)}>Reschedule</Button>}</div>}
-      {rescheduleOpen&&<PreOrderRescheduleDialog order={order} open={rescheduleOpen} onOpenChange={setRescheduleOpen}/>}
-      <div className="mt-4 min-w-0">
-        <OrderProgress status={status} />
+      <div className="bb-order-meta">
+        <h2>{order.locationName || "Order"} <span title={order.orderNumber}>{/^.+-\d{8}-\d+$/.test(order.orderNumber||"") ? "#"+order.orderNumber.split("-").at(-1) : order.orderNumber||"#"+order.id}</span></h2>
+        <time dateTime={order.createdAt}>{formatOrderDate(order.createdAt)}{formatOrderTime(order.createdAt)&&` · ${formatOrderTime(order.createdAt)}`}</time>
       </div>
-
-      {status === "CANCELLED" && <RefundTracker order={order} />}
-      <section className="mt-3 min-w-0" aria-label="Order items">
-        <OrderItemsPreview order={order} />
-      </section>
-
-      <footer className="mt-3 flex min-w-0 items-center gap-2 border-t border-border pt-3">
-        <div className="min-w-0 flex-1">
-          <OrderItemsDrawer order={order} />
-        </div>
-        {canReorder && (
-          <Button
-            type="button"
-            className="h-11 shrink-0 gap-1.5 rounded-xl px-4 text-sm font-semibold shadow-sm"
-            onClick={() => setReorderOpen(true)}
-          >
-            <ArrowCounterClockwiseIcon weight="bold" aria-hidden="true" />
-            Reorder
-          </Button>
-        )}
+      {order.preOrder&&order.scheduledAt&&<div className="bb-order-pickup"><CalendarIcon size={17}/><div><small>Scheduled pickup</small><strong>{pickupLabel(order.scheduledAt)} · IST</strong></div>{order.cancellable&&<button onClick={()=>setRescheduleOpen(true)}>Reschedule</button>}</div>}
+      {rescheduleOpen&&<PreOrderRescheduleDialog order={order} open={rescheduleOpen} onOpenChange={setRescheduleOpen}/>}
+      <OrderProgress status={status}/>
+      <section aria-label="Order items"><OrderItemsPreview order={order}/></section>
+      {status==="CANCELLED"&&order.refundStatus==="NOT_REQUIRED"&&<p className="bb-orders-note">No refund due · no payment collected</p>}
+      {status==="CANCELLED"&&order.refundStatus&&order.refundStatus!=="NOT_REQUIRED"&&<details className="bb-order-refund"><summary>{({REFUNDED:"Refunded",PENDING:"Refund processing",MANUAL_REQUIRED:"Awaiting stall refund"})[order.refundStatus]||"Refund status"} · ₹{Number(order.refundAmount??order.total??0).toFixed(2)} <span>Details</span></summary><RefundTracker order={order}/></details>}
+      <footer className="bb-order-actions">
+        <div className="min-w-0 flex-1"><OrderItemsDrawer order={order}/></div>
+        {canReorder&&<Button type="button" className="bb-order-reorder rounded-lg gap-1.5" onClick={()=>setReorderOpen(true)}><ArrowCounterClockwiseIcon weight="bold" aria-hidden="true"/>Reorder</Button>}
         <AlertDialog open={reorderOpen} onOpenChange={setReorderOpen}>
           <AlertDialogContent className="rounded-[20px]">
             <AlertDialogHeader>
@@ -758,7 +639,7 @@ export default function OrderCard({ order }) {
                 type="button"
                 variant="outline"
                 size="icon"
-                className="size-11 shrink-0 rounded-xl"
+                className="bb-order-more shrink-0 rounded-lg"
                 aria-label={`More actions for order ${order.orderNumber}`}
               >
                 <DotsThreeVerticalIcon weight="bold" aria-hidden="true" />

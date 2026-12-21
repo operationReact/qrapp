@@ -703,13 +703,15 @@ try {
    await shop.getByText("1 item",{exact:true}).waitFor();
    const row=await cards.first().boundingBox();
    assert(row.height<=115 && row.width>row.height*2,"Single retail result must be compact and horizontal");
-   if(width<1024){const nav=shop.getByTestId("storefront-bottom-nav");await nav.getByRole("link",{name:"Login",exact:true}).waitFor();assert.equal(await nav.locator("a,button").count(),3);}
+   assert.equal(await page.getByRole("navigation",{name:"Customer navigation"}).count(),0,"Retail must not mount the home dock");
+   await shop.getByRole("button",{name:/Open cart,/}).waitFor();
    await page.screenshot({path:out+"/"+width+"-retail-drinks.png",animations:"disabled"});
    await shop.getByRole("searchbox",{name:"Search snacks and drinks"}).fill("not in catalogue");
    await shop.getByText("No products match your selection.",{exact:true}).waitFor();
    await shop.getByRole("button",{name:"View all products",exact:true}).click();
    await cards.nth(1).waitFor();
-   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Retail page must not overflow");
+   const retailFit=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,header:document.querySelector(".bb-retail-header-inner").scrollWidth,headerClient:document.querySelector(".bb-retail-header-inner").clientWidth}));
+   assert(retailFit.document<=retailFit.viewport+1&&retailFit.header<=retailFit.headerClient+1,"Retail page must not overflow: "+JSON.stringify(retailFit));
    if(width===390){
      await page.goto(origin+"/search");
      await page.waitForURL(url=>url.pathname==="/");

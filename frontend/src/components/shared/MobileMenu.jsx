@@ -81,7 +81,7 @@ export default function MobileMenu({ storefront = false } = {}) {
   }, [autoHide]);
 
   const hidden = autoHide && scrollHidden;
-  if (!isMobile) return null;
+  if (!isMobile || location.pathname !== "/") return null;
   const itemClass = "relative grid min-h-11 min-w-0 flex-1 place-items-center rounded-xl py-1 touch-manipulation focus-visible:outline-2 focus-visible:outline-primary";
   const activeClass = "text-primary";
   const inactiveClass = "text-muted-foreground";
