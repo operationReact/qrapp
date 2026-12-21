@@ -4,6 +4,7 @@ import com.broandbro.qrapp.entity.Category;
 import com.broandbro.qrapp.entity.LocationProduct;
 import com.broandbro.qrapp.entity.Product;
 import com.broandbro.qrapp.entity.User;
+import com.broandbro.qrapp.exception.ImageProviderThrottleException;
 import com.broandbro.qrapp.exception.OpenAiImageGenerationException;
 import com.broandbro.qrapp.prompt.RetailMotionPromptBuilder;
 import com.broandbro.qrapp.repository.CategoryRepository;
@@ -133,6 +134,67 @@ class RetailMotionArtworkServiceTest {
         Category removed = service.remove(1L, 7L, admin);
         assertThat(removed.getMotionArtwork()).isNull();
         verify(storage).deleteImageByUrl("https://cdn.test/old/hero.png");
+    }
+
+    @Test
+    void waitsForTheSharedImagePacingSlotInsteadOfFailing() throws IOException {
+        List<Long> waits = new java.util.ArrayList<>();
+        service.sleeper = waits::add;
+        when(ai.generateImageFromPrompt(anyString(), anyString()))
+                .thenThrow(new ImageProviderThrottleException("Waiting for shared image API pacing", 12, false, true))
+                .thenReturn(cleanAtlas());
+
+        RetailMotionArtworkService.MotionPreview preview = service.generate(1L, 7L, null, admin);
+
+        assertThat(waits).containsExactly(12_000L);
+        assertThat(preview.draft().path("hero").path("url").asText()).endsWith("/hero.png");
+        verify(ai, times(2)).generateImageFromPrompt(anyString(), anyString());
+    }
+
+    @Test
+    void realProviderLimitsAndBillingProblemsAreNotWaitedOut() {
+        service.sleeper = millis -> { throw new AssertionError("must not wait"); };
+        when(ai.generateImageFromPrompt(anyString(), anyString()))
+                .thenThrow(new ImageProviderThrottleException("quota", 60, true, false));
+        assertThatThrownBy(() -> service.generate(1L, 7L, null, admin)).isInstanceOf(ImageProviderThrottleException.class);
+        verify(ai, times(1)).generateImageFromPrompt(anyString(), anyString());
+    }
+
+    @Test
+    void neverWaitsPastTheProxyTimeout() {
+        java.util.concurrent.atomic.AtomicLong now = new java.util.concurrent.atomic.AtomicLong(0);
+        service.clock = new java.time.Clock() {
+            public java.time.ZoneId getZone() { return java.time.ZoneOffset.UTC; }
+            public java.time.Clock withZone(java.time.ZoneId zone) { return this; }
+            public java.time.Instant instant() { return java.time.Instant.ofEpochMilli(now.get()); }
+        };
+        service.sleeper = now::addAndGet;
+        when(ai.generateImageFromPrompt(anyString(), anyString())).thenAnswer(inv -> {
+            now.addAndGet(50_000); // a slow provider call that then hits pacing again
+            throw new ImageProviderThrottleException("Waiting for shared image API pacing", 20, false, true);
+        });
+        assertThatThrownBy(() -> service.generate(1L, 7L, null, admin)).isInstanceOf(ImageProviderThrottleException.class);
+        assertThat(now.get()).isLessThanOrEqualTo(RetailMotionArtworkService.REQUEST_BUDGET_MS);
+    }
+
+    @Test
+    void skipsTheRetryWhenTheFirstAttemptUsedUpTheTimeBudget() throws IOException {
+        java.util.concurrent.atomic.AtomicLong now = new java.util.concurrent.atomic.AtomicLong(0);
+        service.clock = new java.time.Clock() {
+            public java.time.ZoneId getZone() { return java.time.ZoneOffset.UTC; }
+            public java.time.Clock withZone(java.time.ZoneId zone) { return this; }
+            public java.time.Instant instant() { return java.time.Instant.ofEpochMilli(now.get()); }
+        };
+        BufferedImage flat = new BufferedImage(1024, 1024, BufferedImage.TYPE_INT_RGB);
+        byte[] unusable = png(flat);
+        when(ai.generateImageFromPrompt(anyString(), anyString())).thenAnswer(inv -> {
+            now.addAndGet(70_000);
+            return unusable;
+        });
+        assertThatThrownBy(() -> service.generate(1L, 7L, null, admin))
+                .isInstanceOf(OpenAiImageGenerationException.class)
+                .hasMessageContaining("clean layers");
+        verify(ai, times(1)).generateImageFromPrompt(anyString(), anyString());
     }
 
     private static LocationProduct assignment(String categoryName, String productName) {

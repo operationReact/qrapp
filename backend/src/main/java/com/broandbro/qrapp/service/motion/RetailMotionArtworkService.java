@@ -3,6 +3,7 @@ package com.broandbro.qrapp.service.motion;
 import com.broandbro.qrapp.cost.ImageSpendContext;
 import com.broandbro.qrapp.entity.Category;
 import com.broandbro.qrapp.entity.User;
+import com.broandbro.qrapp.exception.ImageProviderThrottleException;
 import com.broandbro.qrapp.exception.OpenAiImageGenerationException;
 import com.broandbro.qrapp.prompt.RetailMotionPromptBuilder;
 import com.broandbro.qrapp.repository.CategoryRepository;
@@ -45,6 +46,14 @@ public class RetailMotionArtworkService {
     static final int MANIFEST_VERSION = 1;
     /** One automatic retry when the sprite sheet cannot be cut cleanly (bounded image spend). */
     static final int MAX_ATTEMPTS = 2;
+    /**
+     * The whole request must finish inside the reverse proxy's 120 s read timeout. One image call
+     * takes up to ~45 s; the shared provider pacing can add up to ~20 s before each call.
+     */
+    static final long REQUEST_BUDGET_MS = 105_000;
+    static final long EXPECTED_CALL_MS = 45_000;
+    /** Longest wait for the app-wide image pacing slot before giving up with a "try again" message. */
+    static final long MAX_PACING_WAIT_SECONDS = 25;
 
     private final CategoryRepository categoryRepository;
     private final LocationProductRepository locationProductRepository;
@@ -53,6 +62,21 @@ public class RetailMotionArtworkService {
     private final ImageStorageService imageStorage;
     private final RetailMotionPromptBuilder promptBuilder;
     private final ObjectMapper objectMapper;
+
+    /** Swappable in tests so pacing waits do not actually sleep. */
+    java.time.Clock clock = java.time.Clock.systemUTC();
+    Sleeper sleeper = millis -> {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new OpenAiImageGenerationException("Motion artwork generation was interrupted");
+        }
+    };
+
+    interface Sleeper {
+        void sleep(long millis);
+    }
 
     public record MotionPreview(Long categoryId, JsonNode draft, JsonNode published, int attempts) {
     }
@@ -71,13 +95,17 @@ public class RetailMotionArtworkService {
                 .toList();
         String prompt = promptBuilder.build(category.getName(), category.getDescription(), productNames, creativeDirection);
 
+        long startedAt = clock.millis();
         MotionAtlasProcessor.Result result = null;
         String lastProblem = null;
         int attempts = 0;
         while (result == null && attempts < MAX_ATTEMPTS) {
+            if (attempts > 0 && clock.millis() - startedAt + EXPECTED_CALL_MS > REQUEST_BUDGET_MS) {
+                log.info("[RetailMotion] categoryId={} skipping retry: not enough time left in this request", categoryId);
+                break;
+            }
             attempts++;
-            byte[] atlas = ImageSpendContext.with(locationId, "CATEGORY_MOTION_PREVIEW", categoryId, null,
-                    () -> imageGenerationService.generateImageFromPrompt(prompt, RetailMotionPromptBuilder.ATLAS_SIZE));
+            byte[] atlas = callProvider(locationId, categoryId, prompt, startedAt);
             try {
                 result = MotionAtlasProcessor.process(atlas);
             } catch (MotionAtlasProcessor.RejectedAtlasException rejected) {
@@ -149,6 +177,28 @@ public class RetailMotionArtworkService {
     }
 
     // ── Internals ────────────────────────────────────────────────────────────
+
+    /**
+     * Calls the image provider, waiting for the app-wide pacing slot when another image request
+     * (a still image, a menu batch, or our own first attempt) has just used it. Only this server's
+     * own pacing is waited out; real provider rate limits and billing problems are surfaced at once.
+     */
+    private byte[] callProvider(Long locationId, Long categoryId, String prompt, long startedAt) {
+        while (true) {
+            try {
+                return ImageSpendContext.with(locationId, "CATEGORY_MOTION_PREVIEW", categoryId, null,
+                        () -> imageGenerationService.generateImageFromPrompt(prompt, RetailMotionPromptBuilder.ATLAS_SIZE));
+            } catch (ImageProviderThrottleException busy) {
+                long waitMs = Math.max(1, busy.getRetrySeconds()) * 1000L;
+                boolean fits = clock.millis() - startedAt + waitMs + EXPECTED_CALL_MS <= REQUEST_BUDGET_MS;
+                if (!busy.isLocal() || busy.isOperatorAction() || busy.getRetrySeconds() > MAX_PACING_WAIT_SECONDS || !fits) {
+                    throw busy;
+                }
+                log.info("[RetailMotion] categoryId={} waiting {}s for the shared image pacing slot", categoryId, waitMs / 1000);
+                sleeper.sleep(waitMs);
+            }
+        }
+    }
 
     private Category requireMrpCategory(Long locationId, Long categoryId, User user) {
         locationAccessService.requireLocationAccess(user, locationId);

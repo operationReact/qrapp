@@ -13,9 +13,10 @@ function errorMessage(error, fallback) {
   const body = error?.response?.data;
   if (status === 401) return "Please sign in again.";
   if (status === 403) return "You do not have permission for this location.";
-  if (status === 429) return "Image generation limit reached. Try later.";
-  if (status === 503 && typeof body === "string" && body.length < 300) return body;
-  if (typeof body?.message === "string" && body.message.length < 300) return body.message;
+  // Server messages are written for admins; never show raw exception class names.
+  const text = typeof body === "string" ? body : body?.message;
+  if (typeof text === "string" && text.length < 300 && !/^[A-Z]\w+Exception\b/.test(text)) return text;
+  if (status === 429) return "The image service is busy. Please try again in a minute.";
   if (error?.code === "ECONNABORTED") return "Generation is taking longer than usual. Try again in a minute.";
   return fallback;
 }
@@ -42,6 +43,7 @@ export default function MotionArtworkStudio({ category, locationId, disabled, on
   const [error, setError] = useState("");
   const [startedAt, setStartedAt] = useState(0);
   const [now, setNow] = useState(0);
+  const [waitUntil, setWaitUntil] = useState(0);
   const [replay, setReplay] = useState(0);
   const published = category?.motionArtwork || null;
 
@@ -51,11 +53,27 @@ export default function MotionArtworkStudio({ category, locationId, disabled, on
     return () => clearInterval(timer);
   }, [busy]);
   const elapsed = startedAt ? Math.max(0, Math.round((now - startedAt) / 1000)) : 0;
+  const waitLeft = waitUntil ? Math.max(0, Math.ceil((waitUntil - now) / 1000)) : 0;
 
   if (!category?.id) return null;
 
   const showing = draft || published;
   const scene = normalizeMotionArtwork(showing, resolveUrl);
+
+  const requestWithOneBusyRetry = async () => {
+    try {
+      return await generateCategoryMotionArtwork(category.id, locationId, direction.trim());
+    } catch (err) {
+      // Another picture (e.g. a still image) just used the shared image slot: wait it out once.
+      const retryAfter = Number(err?.response?.headers?.["retry-after"]);
+      if (err?.response?.status !== 429 || !(retryAfter > 0) || retryAfter > 30) throw err;
+      const until = Date.now() + retryAfter * 1000;
+      setWaitUntil(until);
+      await new Promise((resolve) => setTimeout(resolve, retryAfter * 1000 + 500));
+      setWaitUntil(0);
+      return generateCategoryMotionArtwork(category.id, locationId, direction.trim());
+    }
+  };
 
   const generate = async () => {
     const started = Date.now();
@@ -64,13 +82,14 @@ export default function MotionArtworkStudio({ category, locationId, disabled, on
     setBusy("generate");
     setError("");
     try {
-      const result = await generateCategoryMotionArtwork(category.id, locationId, direction.trim());
+      const result = await requestWithOneBusyRetry();
       if (!result?.draft) throw new Error("No artwork returned");
       setDraft(result.draft);
       setReplay((value) => value + 1);
     } catch (err) {
       setError(errorMessage(err, "Could not generate motion artwork. Please try again."));
     } finally {
+      setWaitUntil(0);
       setBusy("");
     }
   };
@@ -132,7 +151,9 @@ export default function MotionArtworkStudio({ category, locationId, disabled, on
                   <li>Cutting every item out of the sheet onto its own transparent layer</li>
                   <li>Sampling the stage colours from the packaging</li>
                 </ol>
-                <span className="mrp-motion-elapsed">{elapsed}s · usually 30–60s</span>
+                <span className="mrp-motion-elapsed">
+                  {waitLeft > 0 ? `Image service busy with another picture, starting in ${waitLeft}s…` : `${elapsed}s · usually 30–60s`}
+                </span>
               </div>
             ) : scene ? (
               <>
