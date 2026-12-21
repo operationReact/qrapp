@@ -8,8 +8,7 @@ import "@/styles/admin-dashboard-premium.css";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useAuth } from "@/context/AuthContext";
 import { LocationSelector } from "@/components/LocationSelector";
-import { SectionLocationSelector } from "@/components/SectionLocationSelector";
-import { canUseRootLocationSelector } from "@/lib/sectionLocation";
+import { canUseRootLocationSelector, canUseSectionLocationSelector } from "@/lib/sectionLocation";
 import { canViewOperationalDashboard, canAccessAdmin, hasRole, ROLE } from "@/lib/roles";
 import OperatorSettlementPanel from "@/components/admin/dashboard/OperatorSettlementPanel";
 import { useAdminDashboard } from "@/context/AdminDashboardContext";
@@ -94,6 +93,8 @@ function DashboardHeader({ rangeKey, onRangeChange, ownerName, notifications }) 
   const { user } = useAuth();
   const { activeLocationId } = useActiveLocation();
   const showRootLocationSelector = canUseRootLocationSelector(user);
+  // Super Admin and Admins see the same food court card; kitchen-only staff see none.
+  const showLocationCard = showRootLocationSelector || canUseSectionLocationSelector(user);
   const range = getRange(rangeKey);
   const panelRef = useRef(null);
   const mobilePanelRef = useRef(null);
@@ -177,9 +178,7 @@ function DashboardHeader({ rangeKey, onRangeChange, ownerName, notifications }) 
         </div>
         <div className="flex h-12 min-w-0 items-center gap-2 px-4 pb-2 pt-1">
           <div className="min-w-0 flex-1">
-            {showRootLocationSelector
-              ? <LocationSelector className="w-full max-w-none !min-h-10 !rounded-[10px]" allowAllLocations />
-              : <SectionLocationSelector className="w-full max-w-none !h-10 !min-h-10 !rounded-[10px]" />}
+            {showLocationCard && <LocationSelector dashboard sectionScoped={!showRootLocationSelector} className="w-full max-w-none !min-h-10 !rounded-[10px]" allowAllLocations />}
           </div>
           <label className="sr-only" htmlFor="dashboard-range-mobile">Dashboard date range</label>
           <div className="relative shrink-0">
@@ -235,9 +234,7 @@ function DashboardHeader({ rangeKey, onRangeChange, ownerName, notifications }) 
           </div>
 
           <div className="flex min-w-0 shrink-0 items-center gap-2">
-            {showRootLocationSelector
-              ? <LocationSelector header className="max-w-[180px] !min-h-10 !rounded-[10px]" allowAllLocations />
-              : <SectionLocationSelector className="max-w-[200px] !h-10 !min-h-10 !rounded-[10px]" />}
+            {showLocationCard && <LocationSelector dashboard header sectionScoped={!showRootLocationSelector} className="max-w-[200px] !min-h-10 !rounded-[10px]" allowAllLocations />}
             <label className="sr-only" htmlFor="dashboard-range">Dashboard date range</label>
             <div className="relative">
               <select
