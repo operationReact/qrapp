@@ -141,7 +141,7 @@ try {
      const shared=await hero.evaluate(el=>{
        const header=el.querySelector(".bb-store-header"),slide=el.querySelector('[data-campaign-active="true"]');
        const h=header.getBoundingClientRect(),s=slide.getBoundingClientRect(),p=el.getBoundingClientRect();
-       return {transparent:getComputedStyle(header).backgroundColor==="rgba(0, 0, 0, 0)",headerTop:h.top,slideTop:s.top,heroTop:p.top,slideBottom:s.bottom,heroBottom:p.bottom,headerBottom:h.bottom,artTop:slide.querySelector(".bb-motion-background").getBoundingClientRect().top};
+       return {transparent:getComputedStyle(header).backgroundColor==="rgba(0, 0, 0, 0)",headerTop:h.top,slideTop:s.top,heroTop:p.top,slideBottom:s.bottom,heroBottom:p.bottom,headerBottom:h.bottom,artTop:(slide.querySelector(".bb-motion-background")||slide).getBoundingClientRect().top};
      });
      assert(shared.transparent&&Math.abs(shared.headerTop-shared.heroTop)<=2&&Math.abs(shared.slideTop-shared.heroTop)<=2&&Math.abs(shared.artTop-shared.heroTop)<=2&&Math.abs(shared.slideBottom-shared.heroBottom)<=2,"Single full-height artwork plane behind the transparent header: "+JSON.stringify(shared));
    }else{
@@ -151,7 +151,7 @@ try {
    assert.equal(await hero.locator("[data-motion-scene]").count(),3,"Exactly the three launch campaigns");
    assert.equal(await hero.locator(".bb-motion-calendar,.bb-motion-ticket,.bb-motion-ribbon").count(),0,"No redundant floating sticker labels");
    assert.equal(await hero.getByRole("button",{name:"Start Building",exact:true}).count(),0,"No BYOC hero");
-   assert.deepEqual(await hero.locator("[data-scene-layout]").evaluateAll(nodes=>nodes.map(n=>n.dataset.sceneLayout)),["breakfast-clock","menu-board","celebration-table"],"Distinct campaign compositions");
+   assert.deepEqual(await hero.locator("[data-scene-layout]").evaluateAll(nodes=>nodes.map(n=>n.dataset.sceneLayout)),["calendar-serve","menu-board","celebration-table"],"Distinct campaign compositions");
    assert.equal(await hero.locator(".bb-preorder-copy").count(),1);
    assert.equal(await hero.locator(".bb-combo-copy").count(),1);
    assert.equal(await hero.locator(".bb-party-marquee").count(),1);
@@ -193,7 +193,16 @@ try {
        const panel=el.getBoundingClientRect(),title=el.querySelector(".campaign-title").getBoundingClientRect(),stage=el.querySelector(".bb-motion-stage").getBoundingClientRect(),copy=el.querySelector(".campaign-content").getBoundingClientRect(),cta=el.querySelector(".campaign-cta").getBoundingClientRect();
        return {layout:el.dataset.sceneLayout,titleCenter:(title.left+title.right)/2,panelCenter:(panel.left+panel.right)/2,stageLeft:stage.left,stageRight:stage.right,stageTop:stage.top,copyLeft:copy.left,copyRight:copy.right,titleBottom:title.bottom,ctaLeft:cta.left,ctaCenter:(cta.left+cta.right)/2,stageBottom:stage.bottom,ctaBottom:cta.bottom,panelLeft:panel.left,panelRight:panel.right,panelBottom:panel.bottom,stageWidth:stage.width,panelWidth:panel.width,stageHeight:stage.height};
      });
-     if(n===1){assert(composition.stageRight<=composition.copyLeft+2,"Pre-order uses artwork left, copy right");const depth=hero.locator('[data-campaign-active="true"] .bb-preorder-depth');assert.equal(await depth.getAttribute("data-preorder-playing"),"false");assert.equal(await depth.evaluate(el=>el.getAnimations({subtree:true}).length),0);}
+     if(n===1){
+       assert(composition.copyRight<=composition.stageLeft+2,"Pre-order copy left, calendar right");
+       const active=hero.locator('[data-campaign-active="true"]');
+       assert.equal(await active.getAttribute("data-playing"),"false");
+       assert.equal(await active.locator(".bb-art").evaluate(el=>el.getAnimations({subtree:true}).length),0);
+       assert.equal(await active.locator(".bb-calendar3d .bb-datecells span").count(),5);
+       assert.equal(await active.locator(".bb-selected-date.bb-weekend").count(),0);
+       await page.screenshot({path:out+"/"+width+"-campaign-"+n+".png",animations:"disabled"});
+       continue;
+     }
      if(n===2){
        assert(composition.copyRight<=composition.stageLeft+2,"Combo headline and food remain separate");
        assert.equal(await hero.locator('[data-campaign-active="true"] .bb-combo-word').count(),2);
@@ -265,7 +274,7 @@ try {
    await first.click();
    await page.waitForFunction(()=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign 1']")?.getAttribute("aria-current")==="true");
    assert.equal(await hero.getByRole("button",{name:"Pause campaigns"}).count(),0,"Reduced motion must disable autoplay controls");
-   const cta=hero.getByRole("button",{name:"Explore pre-orders",exact:true});
+   const cta=hero.getByRole("button",{name:"Pre-order",exact:true});
    await cta.waitFor();
    if(width===412){
      const selectCampaign=async n=>{
@@ -279,11 +288,31 @@ try {
      for(const [n,name] of [[1,"preorder"],[2,"combo"],[3,"party"]]){
        if(n!==1)await selectCampaign(n);
        const activeScene=hero.locator('[data-campaign-active="true"]');
+       if(n===1){
+         assert.equal(await activeScene.getAttribute("data-playing"),"true");
+         const stage=activeScene.locator(".bb-art");
+         const states=await stage.evaluate(async el=>{
+           const animations=el.getAnimations({subtree:true});
+           const names=animations.map(a=>a.animationName);
+           animations.forEach(a=>a.pause());await Promise.all(animations.map(a=>a.ready));
+           const cloche=el.querySelector(".bb-cloche");
+           animations.forEach(a=>a.currentTime=0);
+           const closed=cloche.getBoundingClientRect().top;
+           animations.forEach(a=>a.currentTime=3200);
+           const open=cloche.getBoundingClientRect().top;
+           return {names,closed,open};
+         });
+         for(const name of ["bb-floatcalendar","bb-tokenflight","bb-cloche-open","bb-steam-rise"])assert(states.names.includes(name),"Missing calendar motion "+name);
+         assert(states.open<states.closed-12,"Cloche must visibly lift");
+         await page.screenshot({path:out+"/412-preorder-motion-frame-1.png",animations:"allow"});
+         await stage.evaluate(el=>el.getAnimations({subtree:true}).forEach(a=>a.play()));
+         continue;
+       }
        const canvas=activeScene.locator('.bb-motion-accents[data-engine="dotlottie"] canvas');
        await canvas.waitFor({state:"attached",timeout:15000});
        assert.equal(await activeScene.getAttribute("data-motion-scene"),name);
        assert.equal(await activeScene.getAttribute("data-playing"),"true");
-       if(n===1){const depth=activeScene.locator(".bb-preorder-depth");assert.equal(await depth.getAttribute("data-preorder-playing"),"true");const tracks=await depth.evaluate(el=>el.getAnimations({subtree:true}).map(a=>a.animationName));for(const name of ["bb-preorder-orbit","bb-preorder-glow","bb-preorder-vapour"])assert(tracks.includes(name),"Missing preorder motion "+name);}
+
        assert.equal(await canvas.evaluate(el=>!!el.closest(".bb-motion-stage")),true,"Motion effects are isolated from header and copy");
        await page.waitForFunction(()=>!document.querySelector('.customer-home-hero [data-campaign-active="false"] .bb-motion-accents :is(svg,canvas)'));
        const initialFrame=await activeScene.locator(".bb-motion-accents").getAttribute("data-frame");
@@ -350,7 +379,7 @@ try {
      }
      await page.emulateMedia({reducedMotion:"reduce"});
      await page.waitForFunction(()=>!document.querySelector('.customer-home-hero .bb-motion-accents :is(svg,canvas)'));
-     for(const [n,label,title] of [[1,"Explore pre-orders","Place Pre-Order"],[2,"Explore combos","Combo Deals"],[3,"Start party order","Create Party Order"]]){
+     for(const [n,label,title] of [[1,"Pre-order","Place Pre-Order"],[2,"Explore combos","Combo Deals"],[3,"Start party order","Create Party Order"]]){
        await selectCampaign(n);
        await hero.getByRole("button",{name:label,exact:true}).click();
        const dialog=n===1?page.locator(".bb-preorder-page"):page.getByRole("dialog").filter({hasText:title});
