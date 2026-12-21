@@ -74,4 +74,13 @@ class FoodImageV2Test {
         assertThatThrownBy(() -> service.generateImageOptions(11L, 1)).isSameAs(providerFailure);
         org.mockito.Mockito.verifyNoInteractions(storage);
     }
+    @Test void imageControllerReturnsRealConflictAndRetryStatus() {
+        var controller = new com.broandbro.qrapp.controller.AdminAiImageController(null,null,null,null,null,null);
+        var conflict = controller.imageRequestRejected(new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,"Batch active"));
+        assertThat(conflict.getStatusCode().value()).isEqualTo(409);
+        assertThat(conflict.getBody()).containsEntry("message","Batch active");
+        var throttle = controller.imageProviderThrottle(new com.broandbro.qrapp.exception.ImageProviderThrottleException("Rate limited",30,false,false));
+        assertThat(throttle.getStatusCode().value()).isEqualTo(429);
+        assertThat(throttle.getHeaders().getFirst("Retry-After")).isEqualTo("30");
+    }
 }

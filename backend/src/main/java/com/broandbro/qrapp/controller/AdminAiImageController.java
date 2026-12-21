@@ -47,6 +47,22 @@ public class AdminAiImageController {
     private final UserService userService;
     private final com.broandbro.qrapp.service.ai.MenuImageBatchService imageBatches;
 
+    // Controller-local handlers take precedence over broad inventory advice.
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<Map<String,String>> imageRequestRejected(org.springframework.web.server.ResponseStatusException ex) {
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("message",ex.getReason()==null?"Request rejected":ex.getReason()));
+    }
+
+    @ExceptionHandler(com.broandbro.qrapp.exception.ImageProviderThrottleException.class)
+    public ResponseEntity<Map<String,String>> imageProviderThrottle(com.broandbro.qrapp.exception.ImageProviderThrottleException ex) {
+        return ResponseEntity.status(ex.isOperatorAction()?503:429).header("Retry-After",Long.toString(ex.getRetrySeconds())).body(Map.of("message",ex.getMessage()));
+    }
+
+    @ExceptionHandler(com.broandbro.qrapp.exception.OpenAiImageGenerationException.class)
+    public ResponseEntity<Map<String,String>> imageProviderFailure(com.broandbro.qrapp.exception.OpenAiImageGenerationException ex) {
+        return ResponseEntity.status(503).body(Map.of("message",ex.getMessage()==null?"Image provider failed":ex.getMessage()));
+    }
+
     private void requireBatchAccess(Long locationId, java.security.Principal principal){
         User user=userService.findByPhone(principal.getName()).orElseThrow();
         locationAccessService.requireLocationAccess(user,locationId);
@@ -191,7 +207,7 @@ public class AdminAiImageController {
 
         MenuItem menuItem = findMenuItemOrThrow(id, locationId, principal);
 
-        requireNotQueued(locationId,id);
+        imageBatches.releasePausedItemForManualPreview(locationId,id);
         int count = 1; // always 1 for now
         String additionalPrompt = (request != null) ? request.getAdditionalPrompt() : null;
         java.util.List<String> previousUrls = (request != null) ? request.getPreviousGeneratedUrls() : null;

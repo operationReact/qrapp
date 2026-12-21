@@ -3,7 +3,7 @@ export function imageGenerationError(err) {
   const status=err?.response?.status;
   const body=err?.response?.data;
   const msg=typeof body==="string"?body:typeof body?.message==="string"?body.message:"";
-  if(status===409)return "This item belongs to an active or paused batch. Open Image studio to test one image, resume, or cancel pending work before manual generation.";
+  if(status===409)return "This item has active batch work. Open Image studio, pause the batch and wait for in-flight work to finish, then generate again.";
   if(status===429){
     const retry=Number(err?.response?.headers?.["retry-after"]);
     return "Image generation is busy. "+(Number.isFinite(retry)&&retry>0?"Try again in "+Math.ceil(retry)+" seconds.":"Wait before retrying.");

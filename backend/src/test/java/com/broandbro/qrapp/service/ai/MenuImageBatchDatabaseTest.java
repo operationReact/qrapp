@@ -80,6 +80,21 @@ class MenuImageBatchDatabaseTest {
   assertThat(db.queryForObject("SELECT state FROM menu_image_batch WHERE id=?",String.class,batch)).isEqualTo("PAUSED");
   assertThat(db.queryForObject("SELECT reason FROM menu_image_batch WHERE id=?",String.class,batch)).contains("HTTP 403");
  }
+ @Test void manualPreviewReleasesOnlySelectedPausedItemAndNeverDispatches() {
+  long batch=id(worker.start(1,100));
+  assertThatThrownBy(()->worker.releasePausedItemForManualPreview(1,1)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+  worker.control(1,batch,"pause");
+  worker.releasePausedItemForManualPreview(2,1);
+  assertThat(state(1)).isEqualTo("PENDING");
+  worker.releasePausedItemForManualPreview(1,1);
+  assertThat(state(1)).isEqualTo("SKIPPED");
+  assertThat(state(2)).isEqualTo("PENDING");
+  assertThat(db.queryForObject("SELECT state FROM menu_image_batch WHERE id=?",String.class,batch)).isEqualTo("PAUSED");
+  worker.control(1,batch,"probe");
+  assertThatThrownBy(()->worker.releasePausedItemForManualPreview(1,2)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+  assertThat(state(2)).isEqualTo("PENDING");
+  verifyNoInteractions(ai,storage);
+ }
  @Test void interruptedAttemptIsNotAutomaticallyReplayed(){
   worker.start(1,100);db.execute("UPDATE menu_image_batch_item SET state='RUNNING',started_at=now()-interval '16 minutes' WHERE menu_item_id=1");
   when(ai.generateImageFromPrompt(anyString(),anyString())).thenThrow(new RuntimeException("network timeout"));
