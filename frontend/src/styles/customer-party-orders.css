@@ -1,0 +1,43 @@
+.bb-party-page .bb-party-new{min-height:40px;flex-shrink:0;font-size:12px;border-radius:10px;padding-inline:10px;gap:4px}
+.bb-party-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+.bb-party-card{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:12px;background:#fff;border:1px solid #e9e3dd;border-radius:14px;box-shadow:0 1px 3px #30231d08;min-width:0}
+.bb-party-card-top{display:flex;align-items:center;gap:9px;min-width:0}
+.bb-party-event-icon{display:grid;place-items:center;width:39px;height:39px;border-radius:10px;background:#fff0f2;color:#d0153c;flex:none}
+.bb-party-title{min-width:0;flex:1}
+.bb-party-title small,.bb-party-total small{display:block;color:#746b65;font-size:11px;font-weight:550;line-height:1.3}
+.bb-party-title h2{font-size:16px;font-weight:750;line-height:1.25;letter-spacing:-.25px;overflow-wrap:anywhere;margin:2px 0 0}
+.bb-party-total{text-align:right;flex-shrink:0}
+.bb-party-total strong{font-size:19px;line-height:1.2;font-weight:750;font-variant-numeric:tabular-nums}
+.bb-party-status{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.bb-party-status [data-slot=badge]{font-size:11px;border-radius:6px;min-height:23px;height:auto;padding:3px 7px;white-space:normal}
+.bb-party-callback{display:flex;align-items:center;gap:3px;color:#34714c;font-size:11px}
+.bb-party-meta{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:5px 8px;padding:6px 0;border-block:1px solid #f0eae5}
+.bb-party-meta span{display:flex;align-items:flex-start;gap:5px;color:#554d48;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.bb-party-meta svg,.bb-party-menu>svg{flex:none;color:#a71a39}
+.bb-party-venue{grid-column:1/-1}
+.bb-party-menu{display:flex;align-items:flex-start;gap:7px;min-width:0}
+.bb-party-menu div{min-width:0}
+.bb-party-menu small{font-size:10px;color:#746b65}
+.bb-party-menu p{font-size:13px;font-weight:650;overflow-wrap:anywhere;margin:1px 0}
+.bb-party-link{font-size:11px;color:#bb1037;font-weight:650;min-height:34px;text-align:left}
+.bb-party-progress{padding:2px 0 3px}
+.bb-party-panel{border:1px solid #eee5dc;background:#faf7f3;border-radius:10px;padding:9px;display:grid;gap:6px}
+.bb-party-payment{background:#fff8f0;border-color:#f1e1cf}
+.bb-party-panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.bb-party-panel-head strong{font-size:13px;font-weight:700;color:#392c26}
+.bb-party-panel-head p,.bb-party-muted{font-size:11px;color:#746b65;line-height:1.35;margin:2px 0 0}
+.bb-party-panel-head .bb-party-due{font-size:23px;color:#9c4320;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bb-party-panel>button,.bb-party-panel-actions button{min-height:40px;font-size:13px;white-space:normal}
+.bb-party-panel-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:7px}
+.bb-party-confirmed{background:#eff7f1;border-color:#d9e9dd;color:#285a3b;font-size:12px}
+.bb-party-confirmed p{display:flex;align-items:center;gap:6px;margin:0}
+.bb-party-confirmed svg{flex:none}
+.bb-party-details{font-size:12px;border:1px solid #e9e3dd;border-radius:8px;background:#fff;padding:7px 9px;overflow-wrap:anywhere}
+.bb-party-details summary{cursor:pointer;font-size:12px;font-weight:650;min-height:26px;align-content:center}
+.bb-party-details p{margin:5px 0}
+.bb-party-line{display:flex;justify-content:space-between;gap:10px;padding:4px 0}
+.bb-party-line strong{flex:none}
+.bb-party-actions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;border-top:1px solid #f0eae5;padding-top:3px}
+.bb-party-actions a,.bb-party-actions button{min-height:40px;display:inline-flex;align-items:center;gap:4px;color:#ad1737;font-size:12px;font-weight:650}
+.bb-party-actions button:disabled{opacity:.5}
+@media(max-width:350px){.bb-party-card{padding:10px;gap:7px}.bb-party-page .bb-orders-heading h1{font-size:19px}.bb-party-card-top{gap:6px}.bb-party-event-icon{width:32px;height:32px}.bb-party-total strong{font-size:17px}.bb-party-title h2{font-size:14px}}

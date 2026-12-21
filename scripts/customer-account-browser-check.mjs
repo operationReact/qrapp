@@ -23,12 +23,30 @@ try {
       sessionStorage.setItem("account-fixture","1");
     }
    },{profile,location});
+   const partyOrders = [
+    {id:1,eventType:"Engagement",status:"ADVANCE_PENDING",estimatedTotalAmount:50,advanceRequiredAmount:15,numberOfPeople:50,eventDateTime:"2026-12-23T14:56:00",venue:"Hyderabad",menuItems:["Veg Biryani"]},
+    {id:2,eventType:"Birthday",status:"ESTIMATE_SENT",estimatedTotalAmount:1000,advanceRequiredAmount:300,numberOfPeople:20,venue:"Hyderabad",menuItems:["Rice","Dal","Chapathi","Dessert"],menuItemDetails:[{itemName:"Rice",quotedPrice:12.5}],estimateNote:"Sample quote"},
+    {id:3,eventType:"Team lunch",status:"DELIVERED",estimatedTotalAmount:1000,advancePaidAmount:300,balanceAmount:700,numberOfPeople:25},
+    {id:4,eventType:"Reception",status:"NEW",numberOfPeople:40},
+    {id:5,eventType:"Celebration",status:"CANCELLED",numberOfPeople:10},
+   ];
+   let partyMutations = 0;
    await context.route("https://api.broandbro.in/**",async route=>{
     const path=new URL(route.request().url()).pathname;
     const headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET, PUT, POST, DELETE, OPTIONS"};
     if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
+    const partyAction=path.match(/^\/party-order\/(\d+)\/(accept-estimate|reject|pay-advance|pay-balance|callback-request|cancel)$/);
+    if(route.request().method()==="POST"&&partyAction){
+      const order=partyOrders.find(item=>item.id===Number(partyAction[1]));
+      const states={"accept-estimate":"ADVANCE_PENDING",reject:"REJECTED","pay-advance":"CONFIRMED","pay-balance":"COMPLETED",cancel:"CANCELLED"};
+      if(!order)return route.fulfill({status:404,headers});
+      partyMutations++;
+      if(partyAction[2]==="callback-request")order.callbackRequested=true;
+      else order.status=states[partyAction[2]];
+      return route.fulfill({json:order,headers});
+    }
     if(route.request().method()!=="GET")return route.fulfill({status:405,headers,body:"Fixture is read only"});
-    const data=path==="/orders/me"?fixtureOrders:path==="/auth/me"?profile:path.includes("/customer-companies")?[company]:path.includes("/locations/public/search")?{content:[location],totalElements:1,page:0,hasNext:false}:path.includes("/locations")?[location]:path.includes("/wallet")?{balance:0}:[];
+    const data=path==="/party-order/my-orders"?partyOrders:path==="/orders/me"?fixtureOrders:path==="/auth/me"?profile:path.includes("/customer-companies")?[company]:path.includes("/locations/public/search")?{content:[location],totalElements:1,page:0,hasNext:false}:path.includes("/locations")?[location]:path.includes("/wallet")?{balance:0}:[];
     return route.fulfill({json:data,headers});
    });
    const page=await context.newPage();
@@ -92,6 +110,45 @@ try {
    await main.getByRole("link",{name:/Party Orders/}).click();
    await page.getByRole("heading",{name:"Party orders",exact:true}).waitFor();
    assert.equal(await page.locator(".bb-customer-nav").count(),0);
+   const partyPage=page.getByTestId("customer-party-orders");
+   const partyCards=partyPage.getByTestId("customer-party-order-card");
+   await partyCards.nth(4).waitFor();
+   const engagement=partyCards.filter({hasText:"Engagement Event"});
+   assert.equal(await engagement.getByText("₹50",{exact:true}).count(),1,"Estimate appears once");
+   const cardHeight=(await engagement.boundingBox()).height;
+   console.log("Advance card height",width,cardHeight);
+   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Party orders must not overflow");
+   await page.screenshot({path:out+"/"+width+"-party-orders.png",fullPage:true,animations:"disabled"});
+   assert(cardHeight<440,"Advance card should fit compactly: "+cardHeight);
+   const partyFilters=partyPage.getByRole("group",{name:"Filter party orders"});
+   await partyFilters.getByRole("button",{name:/Past\s*1/}).click();
+   assert.equal(await partyCards.count(),1);
+   await partyFilters.getByRole("button",{name:/All\s*5/}).click();
+   if(width===390){
+     await engagement.getByRole("button",{name:"Confirm advance · ₹15"}).click();
+     await page.getByRole("alertdialog").getByRole("button",{name:"Go back"}).click();
+     assert.equal(partyMutations,0);
+     await engagement.getByRole("button",{name:"Request callback"}).click();
+     await engagement.getByText("Callback requested",{exact:true}).waitFor();
+     await engagement.getByRole("button",{name:"Confirm advance · ₹15"}).click();
+     await page.getByRole("alertdialog").getByRole("button",{name:"Confirm advance",exact:true}).click();
+     await engagement.getByText("Booking Confirmed",{exact:true}).waitFor();
+     const birthday=partyCards.filter({hasText:"Birthday Event"});
+     await birthday.locator("summary").click();
+     await birthday.getByText("₹12.5",{exact:true}).waitFor();
+     await birthday.getByRole("button",{name:"Accept estimate"}).click();
+     await page.getByRole("alertdialog").getByRole("button",{name:"Accept estimate"}).click();
+     await birthday.getByRole("button",{name:"Confirm advance · ₹300"}).waitFor();
+     const reception=partyCards.filter({hasText:"Reception Event"});
+     await reception.getByRole("button",{name:"Cancel order"}).click();
+     await page.getByRole("alertdialog").getByRole("button",{name:"Cancel order"}).click();
+     await reception.getByText("Cancelled",{exact:true}).waitFor();
+     const lunch=partyCards.filter({hasText:"Team lunch Event"});
+     await lunch.getByRole("button",{name:"Confirm balance · ₹700"}).click();
+     await page.getByRole("alertdialog").getByRole("button",{name:"Confirm balance",exact:true}).click();
+     await lunch.getByText("Completed",{exact:true}).waitFor();
+     assert.equal(partyMutations,5);
+   }
    await page.getByRole("link",{name:/New Order/}).click();
    await page.waitForURL(url=>url.pathname==="/new-party-order");
    assert.equal(await page.locator(".bb-customer-nav").count(),0);
