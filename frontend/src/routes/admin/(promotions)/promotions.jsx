@@ -220,7 +220,7 @@ function AdminPromotionsPage() {
     catch (e) { return e?.response?.data?.error || (e?.response ? "The promotion wasn't saved. Please try again." : "No connection. Please try again."); }
   };
   const handleCreate = (data) => save(createMutation, data, "Promotion created");
-  const handleUpdate = (data) => save(updateMutation, { id: selected.id, data }, "Changes saved");
+  const handleUpdate = (data) => save(updateMutation, { id: selected?.id, data }, "Changes saved");
 
   const handleDelete = async () => {
     try { await deleteMutation.mutateAsync(selected.id); } catch (e) { console.error(e); }

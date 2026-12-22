@@ -54,3 +54,7 @@
 .pf-radio small{display:block;font-size:14px;font-weight:400;color:var(--kh-soft)}
 .pf details.kh-more{border:0;padding:0}
 @media(min-width:640px){.kh.pf{height:min(88dvh,860px)}}
+.kh.pf input[type=number]{appearance:textfield;-moz-appearance:textfield}
+.kh.pf input[type=number]::-webkit-inner-spin-button{appearance:none;-webkit-appearance:none}
+/* With the keyboard open the questions need the room more than the preview does. */
+@media(max-height:600px){.pf-head{padding-bottom:12px}.pf-coupon{display:none}}
