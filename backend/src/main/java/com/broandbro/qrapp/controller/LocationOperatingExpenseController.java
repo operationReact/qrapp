@@ -22,12 +22,14 @@ import org.springframework.web.server.ResponseStatusException;
 public class LocationOperatingExpenseController {
     private final JdbcTemplate jdbc;
     public LocationOperatingExpenseController(JdbcTemplate jdbc) { this.jdbc=jdbc; }
-    private static final Set<String> CATEGORIES=Set.of("INGREDIENTS","PACKAGING","SALARIES","UTILITIES","RENT","MAINTENANCE","TRANSPORT","COMMISSION","OTHER");
-    private record Scope(long userId, Long operatorId) {}
-    private Scope scope(Authentication auth, Long locationId) {
+    static final Set<String> CATEGORIES=Set.of("INGREDIENTS","PACKAGING","SALARIES","UTILITIES","RENT","MAINTENANCE","TRANSPORT","COMMISSION","OTHER");
+    public record Scope(long userId, Long operatorId) {}
+    private Scope scope(Authentication auth, Long locationId) { return scope(jdbc,auth,locationId,true); }
+    /** The caller's access to one location's ledger; also used for the bills that feed it. */
+    public static Scope scope(JdbcTemplate jdbc, Authentication auth, Long locationId, boolean lock) {
         if(auth==null || locationId==null) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"location_required");
         // Serialize writes and reads against operating-model revisions, which lock the location.
-        if(jdbc.queryForList("SELECT id FROM locations WHERE id=? AND is_active FOR UPDATE",locationId).isEmpty())
+        if(jdbc.queryForList("SELECT id FROM locations WHERE id=? AND is_active"+(lock?" FOR UPDATE":""),locationId).isEmpty())
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,"location_access_denied");
         var rows=jdbc.query("""
             SELECT u.id,r.operator_id
@@ -49,7 +51,7 @@ public class LocationOperatingExpenseController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"invalid_expense_period");
     }
     public record ExpenseRequest(LocalDate expenseDate,String category,BigDecimal amount,String description) {}
-    static void validateExpense(ExpenseRequest request) {
+    public static void validateExpense(ExpenseRequest request) {
         if(request==null || request.expenseDate()==null || request.expenseDate().isAfter(BusinessTime.today())
           || request.category()==null || !CATEGORIES.contains(request.category()) || request.amount()==null
           || request.amount().signum()<=0 || request.amount().scale()>2 || request.amount().compareTo(new BigDecimal("999999999999.99"))>0
@@ -66,7 +68,9 @@ public class LocationOperatingExpenseController {
             """,locationId,s.operatorId(),from,to);
         var rows=jdbc.queryForList("""
             SELECT id,expense_date AS "expenseDate",category,amount,description,created_at AS "createdAt",
-                   voided_at AS "voidedAt",void_reason AS "voidReason"
+                   voided_at AS "voidedAt",void_reason AS "voidReason",
+                   (SELECT b.id FROM expense_bill b WHERE b.expense_id=food_court_operating_expense.id) AS "billId",
+                   (SELECT b.page_count FROM expense_bill b WHERE b.expense_id=food_court_operating_expense.id) AS "billPages"
             FROM food_court_operating_expense WHERE location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
               AND expense_date BETWEEN ? AND ? ORDER BY expense_date DESC,id DESC LIMIT 200
             """,locationId,s.operatorId(),from,to);
@@ -238,5 +242,7 @@ public class LocationOperatingExpenseController {
             WHERE id=? AND location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT) AND voided_at IS NULL
             """,s.userId(),request.reason().trim(),id,locationId,s.operatorId())!=1)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,"expense_not_found");
+        // Keeps the bill as evidence, and lets the same bill be uploaded again if it was entered wrongly.
+        jdbc.update("UPDATE expense_bill SET status='VOIDED' WHERE expense_id=?",id);
     }
 }

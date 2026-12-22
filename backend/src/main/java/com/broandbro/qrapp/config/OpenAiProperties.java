@@ -24,6 +24,9 @@ public class OpenAiProperties {
     /** Image quality: "low" | "medium" | "high" — "low" is cheapest. */
     private String imageQuality = "low";
 
+    /** Model that reads uploaded supplier bills (needs image input and structured output). */
+    private String billModel = "gpt-6.1-terra";
+
     /** Base URL for OpenAI REST API. */
     private String baseUrl = "https://api.openai.com/v1";
 

@@ -1,0 +1,97 @@
+package com.broandbro.qrapp.expensebill;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.junit.jupiter.api.Test;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.io.ByteArrayOutputStream;
+import java.time.LocalDate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class BillReaderTest {
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 22);
+    private static final String GOOD = """
+            {"is_bill":true,"vendor_name":" Sri Balaji  Traders ","vendor_gstin":"36abcde1234f1z5","bill_number":"INV-104","bill_date":"2026-12-20",
+             "currency":"INR","line_items":[{"name":"Rice 25kg","quantity":"2","amount":2800},{"name":"Oil","quantity":"5 L","amount":750.5}],
+             "tax_amount":177.53,"total_amount":3728.03,"category":"INGREDIENTS","summary":"Rice and oil","unclear":[]}""";
+
+    private static BillReader.Draft read(String json) throws Exception { return BillReader.parse(JSON.readTree(json), TODAY); }
+
+    @Test
+    void readsACleanBillWithoutWarnings() throws Exception {
+        var d = read(GOOD);
+        assertThat(d.bill()).isTrue();
+        assertThat(d.vendor()).isEqualTo("Sri Balaji Traders");
+        assertThat(d.gstin()).isEqualTo("36ABCDE1234F1Z5");
+        assertThat(d.total()).isEqualByComparingTo("3728.03");
+        assertThat(d.date()).isEqualTo(LocalDate.of(2026, 12, 20));
+        assertThat(d.items()).hasSize(2);
+        assertThat(d.warnings()).isEmpty();
+    }
+
+    @Test
+    void neverInventsMissingOrImpossibleValues() throws Exception {
+        var d = read("""
+                {"is_bill":true,"vendor_name":null,"vendor_gstin":"12","bill_number":null,"bill_date":"2027-01-05","currency":"INR",
+                 "line_items":[],"tax_amount":null,"total_amount":-5,"category":"GOLD","summary":null,"unclear":[]}""");
+        assertThat(d.total()).isNull();
+        assertThat(d.date()).isNull();
+        assertThat(d.gstin()).isNull();
+        assertThat(d.category()).isEqualTo("OTHER");
+        assertThat(d.warnings()).hasSize(3);
+    }
+
+    @Test
+    void doubtfulTotalsAreFlagged() throws Exception {
+        assertThat(read(GOOD.replace("3728.03", "8728.03")).warnings()).singleElement().asString().contains("add up to");
+        assertThat(read(GOOD.replace("\"unclear\":[]", "\"unclear\":[\"total_amount\"]")).warnings()).singleElement().asString().contains("hard to read");
+        var foreign = read(GOOD.replace("\"INR\"", "\"USD\""));
+        assertThat(foreign.total()).isNull();
+        assertThat(foreign.warnings()).singleElement().asString().contains("USD");
+    }
+
+    @Test
+    void sendsPhotosAndPdfsInTheProvidersFormatAndDoesNotStoreThem() {
+        JsonNode photo = JSON.valueToTree(BillReader.request("m", new byte[]{1}, "image/jpeg"));
+        JsonNode first = photo.at("/input/0/content/0");
+        assertThat(first.path("type").asText()).isEqualTo("input_image");
+        assertThat(first.path("image_url").asText()).isEqualTo("data:image/jpeg;base64,AQ==");
+        assertThat(photo.path("store").asBoolean(true)).isFalse();
+        JsonNode schema = photo.at("/text/format/schema");
+        assertThat(schema.path("required").size()).isEqualTo(schema.path("properties").size());
+        assertThat(JSON.<JsonNode>valueToTree(BillReader.request("m", new byte[]{1}, "application/pdf")).at("/input/0/content/0/type").asText()).isEqualTo("input_file");
+    }
+
+    @Test
+    void onlyCompletedAnswersAreUsed() throws Exception {
+        String done = "{\"status\":\"completed\",\"output\":[{\"type\":\"reasoning\"},{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"{\\\"is_bill\\\":true}\"}]}]}";
+        assertThat(BillReader.output(JSON.readTree(done)).path("is_bill").asBoolean()).isTrue();
+        assertThatThrownBy(() -> BillReader.output(JSON.readTree(done.replace("completed", "incomplete")))).isInstanceOf(BillReader.ReadFailure.class);
+        assertThatThrownBy(() -> BillReader.output(null)).isInstanceOf(BillReader.ReadFailure.class);
+    }
+
+    @Test
+    void filesAreIdentifiedByContent() throws Exception {
+        assertThatThrownBy(() -> BillFile.of("bill.jpg", "<html>".getBytes())).isInstanceOf(ResponseStatusException.class).hasMessageContaining("bill_file_type");
+        assertThatThrownBy(() -> BillFile.of("bill.jpg", new byte[0])).hasMessageContaining("bill_file_empty");
+        byte[] pdf;
+        try (var doc = new PDDocument(); var out = new ByteArrayOutputStream()) { doc.addPage(new PDPage()); doc.addPage(new PDPage()); doc.save(out); pdf = out.toByteArray(); }
+        var file = BillFile.of("scan.jpg", pdf);
+        assertThat(file.contentType()).isEqualTo("application/pdf");
+        assertThat(file.pages()).isEqualTo(2);
+        assertThat(BillFile.preview(pdf, 1)).startsWith(0x89, 'P', 'N', 'G');
+        assertThatThrownBy(() -> BillFile.preview(pdf, 2)).isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void descriptionSkipsWhatIsMissing() {
+        assertThat(ExpenseBillService.description("Balaji", "Rice", "12")).isEqualTo("Balaji · Rice · Bill 12");
+        assertThat(ExpenseBillService.description(null, "Rice", null)).isEqualTo("Rice");
+    }
+}
