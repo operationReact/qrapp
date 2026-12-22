@@ -26,6 +26,9 @@ public interface OrderRefundRepository extends JpaRepository<OrderRefund, Long> 
     List<OrderRefund> findTop50ByStatusInAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(
             Collection<String> statuses, LocalDateTime now);
 
+    List<OrderRefund> findTop20ByMethodAndStatusAndUpdatedAtLessThanEqualOrderByUpdatedAtAsc(
+            String method, String status, LocalDateTime before);
+
     /**
      * Atomically moves a due refund to PROCESSING and takes a lease (stored in nextAttemptAt).
      * Only one caller can win the claim, so the same refund is never sent to the provider twice concurrently.
@@ -43,7 +46,7 @@ public interface OrderRefundRepository extends JpaRepository<OrderRefund, Long> 
     /** Moves a due refund whose automatic attempts are used up to MANUAL_REQUIRED. */
     @Modifying(clearAutomatically = true)
     @Query("UPDATE OrderRefund r SET r.status = 'MANUAL_REQUIRED', r.nextAttemptAt = NULL, r.updatedAt = :now, "
-            + "r.failureReason = 'Automatic retries exhausted; verify the refund on the Razorpay dashboard' "
+            + "r.failureReason = 'Automatic retries exhausted; verify the refund on the payment gateway dashboard' "
             + "WHERE r.id = :id AND r.status IN ('PENDING', 'FAILED', 'PROCESSING') "
             + "AND r.nextAttemptAt <= :now AND r.attempts >= :maxAttempts")
     int escalateIfExhausted(@Param("id") Long id,

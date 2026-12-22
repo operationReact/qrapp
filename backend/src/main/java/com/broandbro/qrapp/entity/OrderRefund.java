@@ -28,6 +28,7 @@ public class OrderRefund {
 
     public static final String METHOD_WALLET = "WALLET";
     public static final String METHOD_RAZORPAY = "RAZORPAY";
+    public static final String METHOD_PHONEPE = "PHONEPE";
     public static final String METHOD_MANUAL = "MANUAL";
 
     @Id

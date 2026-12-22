@@ -30,6 +30,8 @@ public class AdminSettingsController {
         return ResponseEntity.ok(Map.of(
                 "payAtStallEnabled", appSettingService.isPayAtStallEnabled(locationId),
                 "razorpayEnabled", appSettingService.isRazorpayEnabled(locationId, paymentService.isRazorpayEnabled()),
+                "phonepeEnabled", paymentService.isPhonePeEnabled(locationId),
+                "phonepeConfigured", paymentService.isPhonePeConfigured(),
                 "walletEnabled", appSettingService.isWalletEnabled(locationId)
         ));
     }
@@ -50,6 +52,13 @@ public class AdminSettingsController {
         switch (method) {
             case "wallet" -> appSettingService.setWalletEnabled(locationId, enabled);
             case "razorpay" -> appSettingService.setRazorpayEnabled(locationId, enabled);
+            case "phonepe" -> {
+                if (enabled && !paymentService.isPhonePeConfigured()) {
+                    throw new org.springframework.web.server.ResponseStatusException(
+                            org.springframework.http.HttpStatus.CONFLICT, "phonepe_not_configured");
+                }
+                appSettingService.setPhonePeEnabled(locationId, enabled);
+            }
             case "pay-at-stall" -> appSettingService.setPayAtStallEnabled(locationId, enabled);
             default -> throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.NOT_FOUND, "payment_method_not_found");

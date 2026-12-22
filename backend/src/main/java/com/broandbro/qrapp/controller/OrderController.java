@@ -42,12 +42,14 @@ public class OrderController {
     private final WalletService walletService;
     private final AppSettingService appSettingService;
     private final OrderSupportService orderSupportService;
+    private final com.broandbro.qrapp.service.PhonePePaymentService phonePePaymentService;
     @org.springframework.beans.factory.annotation.Autowired
     private PreOrderScheduleService preOrderScheduleService;
 
     @PostMapping
     @Transactional
     public ResponseEntity<Map<String, Object>> createOrder(@Valid @RequestBody CreateOrderRequest req,
+                                                           @org.springframework.web.bind.annotation.RequestHeader(value = "Origin", required = false) String origin,
                                                            Authentication authentication) {
         User currentUser = resolveCurrentUser(authentication);
         PaymentMethod paymentMethod = req.getPaymentMethod() != null ? req.getPaymentMethod() : PaymentMethod.RAZORPAY;
@@ -68,6 +70,10 @@ public class OrderController {
         if (paymentMethod == PaymentMethod.RAZORPAY && !paymentService.isRazorpayEnabled(req.getLocationId())) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(Map.of("error", "Online payment is not available at this location."));
+        }
+        if (paymentMethod == PaymentMethod.PHONEPE && !paymentService.isPhonePeEnabled(req.getLocationId())) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", "PhonePe is not available at this location."));
         }
 
         OrderService.CreateOrderResult result = service.createOrder(req, currentUser);
@@ -100,7 +106,9 @@ public class OrderController {
 
         int amount = service.calculateAmountForOrder(payableAmount);
 
-        Map<String, Object> payment = paymentService.createRazorpayOrder(order.getId(), amount);
+        Map<String, Object> payment = paymentMethod == PaymentMethod.PHONEPE
+                ? phonePePaymentService.startOrderPayment(order, amount, origin)
+                : paymentService.createRazorpayOrder(order.getId(), amount);
         body.put("paymentStatus", order.getPaymentStatus());
         body.put("payment", payment);
         if (!awardedCoupons.isEmpty()) body.put("awardedCoupons", awardedCoupons);
@@ -153,6 +161,7 @@ public class OrderController {
     @PostMapping("/pre-order")
     @Transactional
     public ResponseEntity<Map<String, Object>> createPreOrder(@Valid @RequestBody CreatePreOrderRequest req,
+                                                              @org.springframework.web.bind.annotation.RequestHeader(value = "Origin", required = false) String origin,
                                                               Authentication authentication) {
         User currentUser = resolveCurrentUser(authentication);
         PaymentMethod paymentMethod = req.getPaymentMethod() != null ? req.getPaymentMethod() : PaymentMethod.RAZORPAY;
@@ -172,6 +181,10 @@ public class OrderController {
             log.warn("[PRE-ORDER] Aborting — Razorpay is not configured");
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(Map.of("error", "Online payment is not available. Please contact support or try again later."));
+        }
+        if (paymentMethod == PaymentMethod.PHONEPE && !paymentService.isPhonePeEnabled(req.getLocationId())) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of("error", "PhonePe is not available at this location."));
         }
         if (paymentMethod == PaymentMethod.PAY_AT_STALL
                 && !appSettingService.isPayAtStallEnabled(req.getLocationId())) {
@@ -222,6 +235,12 @@ public class OrderController {
         // avoids the native-SQL query that cannot see unflushed inserts in this tx.
         BigDecimal grandTotal = payableAmount;
         int amount = service.calculateAmountForOrder(grandTotal);
+
+        if (paymentMethod == PaymentMethod.PHONEPE) {
+            body.put("paymentStatus", order.getPaymentStatus());
+            body.put("payment", phonePePaymentService.startOrderPayment(order, amount, origin));
+            return ResponseEntity.status(HttpStatus.CREATED).body(body);
+        }
 
         log.info("[PRE-ORDER] Initiating Razorpay order — orderId={} amountPaise={} (₹{})",
                 order.getId(), amount, grandTotal);

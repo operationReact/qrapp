@@ -34,6 +34,7 @@ public final class LocalDevelopmentGuard implements ApplicationContextInitialize
             }
         }
         for (String key : new String[]{"razorpay.key", "razorpay.secret", "razorpay.webhookSecret",
+                "phonepe.client-id", "phonepe.client-secret",
                 "openai.api-key", "whatsapp.access-token", "whatsapp.phone-number-id"}) {
             if (!env.getProperty(key, "").isBlank()) {
                 throw new IllegalStateException("External provider credentials are not allowed in local mode: " + key);

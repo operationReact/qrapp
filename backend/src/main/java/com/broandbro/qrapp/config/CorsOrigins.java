@@ -4,7 +4,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
-final class CorsOrigins {
+public final class CorsOrigins {
 
     private static final List<String> SAFE_FALLBACKS = List.of(
             "http://localhost:5173",
@@ -16,7 +16,7 @@ final class CorsOrigins {
     private CorsOrigins() {
     }
 
-    static List<String> resolve(String configuredOrigins) {
+    public static List<String> resolve(String configuredOrigins) {
         String origins = configuredOrigins == null ? "" : configuredOrigins.trim();
         List<String> originList = Arrays.stream(origins.split(","))
                 .map(String::trim)

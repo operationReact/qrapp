@@ -39,6 +39,9 @@ class RefundServiceTest {
     private OrderRefundRepository refundRepo;
     private OrderRepository orderRepo;
     private RazorpayService razorpayService;
+    private final PhonePeClient phonePeClient = mock(PhonePeClient.class);
+    private final com.broandbro.qrapp.repository.PhonePePaymentRepository phonePePayments =
+            mock(com.broandbro.qrapp.repository.PhonePePaymentRepository.class);
     private ApplicationEventPublisher eventPublisher;
     private RefundService service;
     private Order order;
@@ -51,6 +54,7 @@ class RefundServiceTest {
         razorpayService = mock(RazorpayService.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
         service = new RefundService(refundRepo, orderRepo, mock(UserRepository.class), razorpayService,
+                phonePeClient, phonePePayments,
                 mock(WalletService.class), eventPublisher, mock(PlatformTransactionManager.class),
                 mock(SchedulerRunRecorder.class), mock(SchedulerJobControl.class));
 
@@ -304,5 +308,67 @@ class RefundServiceTest {
         assertFalse(service.applyProviderRefundEvent(
                 new RefundService.ProviderRefundUpdate("refund.processed", "rfnd_x", "other-key", "pay_1", 100L)));
         verify(orderRepo, never()).findByIdForUpdate(any());
+    }
+
+    // ── PhonePe ──────────────────────────────────────────────────────────────
+
+    private void phonePeRefund(int attempts) {
+        refund.setMethod(OrderRefund.METHOD_PHONEPE);
+        refund.setPaymentId("BBO-1");
+        refund.setAttempts(attempts);
+        when(refundRepo.findByIdempotencyKey(KEY)).thenReturn(Optional.of(refund));
+    }
+
+    @Test
+    void phonePeOrderIsRefundedAgainstItsOwnCheckoutAndNeverThroughRazorpay() {
+        order.setPaymentMethod(PaymentMethod.PHONEPE);
+        order.setRazorpayPaymentId(null);
+        com.broandbro.qrapp.entity.PhonePePayment paid = new com.broandbro.qrapp.entity.PhonePePayment();
+        paid.setMerchantOrderId("BBO-1");
+        when(phonePePayments.findFirstByOrderIdAndStateOrderByIdDesc(10L, "COMPLETED")).thenReturn(Optional.of(paid));
+
+        service.initiateCancellationRefund(order, BusinessTime.now());
+
+        org.mockito.ArgumentCaptor<OrderRefund> saved = org.mockito.ArgumentCaptor.forClass(OrderRefund.class);
+        verify(refundRepo).save(saved.capture());
+        assertEquals(OrderRefund.METHOD_PHONEPE, saved.getValue().getMethod());
+        assertEquals("BBO-1", saved.getValue().getPaymentId());
+        assertEquals(OrderRefund.STATUS_PENDING, saved.getValue().getStatus());
+    }
+
+    @Test
+    void phonePeRefundIsAcceptedThenConfirmedByStatus() {
+        phonePeRefund(1);
+        when(phonePeClient.refund(KEY, "BBO-1", 15000L)).thenReturn("OMR1");
+        service.processRefund(5L);
+        assertEquals(OrderRefund.STATUS_PROVIDER_ACCEPTED, refund.getStatus());
+        assertEquals("PAID", order.getPaymentStatus());
+
+        when(phonePeClient.refundStatus(KEY))
+                .thenReturn(Optional.of(new PhonePeClient.RefundStatus("COMPLETED", "OMR1", 15000L, null)));
+        assertTrue(service.syncPhonePeRefund(KEY));
+        assertEquals("REFUNDED", order.getPaymentStatus());
+        verify(razorpayService, never()).refundPayment(any(), anyLong(), any());
+    }
+
+    @Test
+    void phonePeRetryFindsTheEarlierRefundInsteadOfSendingAnother() {
+        phonePeRefund(2);
+        when(phonePeClient.refundStatus(KEY))
+                .thenReturn(Optional.of(new PhonePeClient.RefundStatus("PENDING", "OMR1", 15000L, null)));
+        service.processRefund(5L);
+        assertEquals(OrderRefund.STATUS_PROVIDER_ACCEPTED, refund.getStatus());
+        verify(phonePeClient, never()).refund(any(), any(), anyLong());
+    }
+
+    @Test
+    void aFailedAcceptedPhonePeRefundNeedsAPerson() {
+        phonePeRefund(1);
+        refund.setStatus(OrderRefund.STATUS_PROVIDER_ACCEPTED);
+        when(phonePeClient.refundStatus(KEY))
+                .thenReturn(Optional.of(new PhonePeClient.RefundStatus("FAILED", "OMR1", 15000L, "X")));
+        service.syncPhonePeRefund(KEY);
+        assertEquals(OrderRefund.STATUS_MANUAL_REQUIRED, refund.getStatus());
+        assertTrue(refund.getFailureReason().startsWith("PhonePe"));
     }
 }

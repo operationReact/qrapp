@@ -26,6 +26,8 @@ public class WalletController {
     private final WalletService walletService;
     private final UserService userService;
     private final AppSettingService appSettingService;
+    private final com.broandbro.qrapp.service.PaymentService paymentService;
+    private final com.broandbro.qrapp.service.PhonePePaymentService phonePePaymentService;
 
     @GetMapping("/balance")
     public ResponseEntity<WalletBalanceResponse> balance(Authentication authentication) {
@@ -78,6 +80,22 @@ public class WalletController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         return ResponseEntity.ok(walletService.createRazorpayOrder(u, req));
+    }
+
+    @PostMapping("/phonepe/create-order")
+    public ResponseEntity<?> createPhonePeOrder(
+            @Valid @RequestBody com.broandbro.qrapp.dto.PhonePeTopUpRequest req,
+            @org.springframework.web.bind.annotation.RequestHeader(value = "Origin", required = false) String origin,
+            Authentication authentication) {
+        User u = resolveCurrentUser(authentication);
+        if (u == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (!paymentService.isPhonePeEnabled(req.getLocationId())) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(java.util.Map.of("message", "PhonePe is not available at this location."));
+        }
+        return ResponseEntity.ok(phonePePaymentService.startWalletTopUp(u, req.getAmount(), origin));
     }
 
     @PostMapping("/verify-payment")
