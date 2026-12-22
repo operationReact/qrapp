@@ -41,8 +41,9 @@ class AdminSettingsControllerTest {
     void setUp() {
         context = new AnnotationConfigApplicationContext();
         context.register(Security.class);
-        context.registerBean(AppSettingService.class, () -> settings);
-        context.registerBean(PaymentService.class, () -> payments);
+        // Registered as finished objects: Spring would otherwise run PaymentService's private @PostConstruct on the mock.
+        context.getBeanFactory().registerSingleton("settings", settings);
+        context.getBeanFactory().registerSingleton("payments", payments);
         context.registerBean(AdminSettingsController.class);
         context.refresh();
         controller = context.getBean(AdminSettingsController.class);
