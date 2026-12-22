@@ -40,8 +40,8 @@ class ExpenseBillDatabaseTest extends OperatingModelDatabaseTest {
   db.execute("INSERT INTO user_location_access VALUES(1,1,'ADMIN',true),(2,2,'ADMIN',true)");
   // A bill read before items had their own rows.
   db.update("INSERT INTO expense_bill(location_id,status,file_name,content_type,file_bytes,file_hash,uploaded_by,line_items) VALUES(2,'REVIEW','old.jpg','image/jpeg','x',repeat('a',64),1,?)",
-   "[{\"name\":\"Oranges\",\"quantity\":\"2 dozens\",\"amount\":22.0},{\"name\":\"Tea\",\"quantity\":null,\"amount\":null}]");
-  migrate("V194__expense_bill_items.sql");
+   "[{\"name\":\"Oranges\",\"quantity\":\"2 dozens\",\"amount\":22.0},{\"name\":\"Tea\",\"quantity\":null,\"amount\":null},{\"name\":\"Cheeses\",\"quantity\":\"500 g\",\"amount\":32.5}]");
+  migrate("V194__expense_bill_items.sql");migrate("V195__expense_item_weights_per_kg.sql");
   bills=new ExpenseBillService(db,new DataSourceTransactionManager(db.getDataSource()),reader);
   ledger=new LocationOperatingExpenseController(db);
   history=new ExpenseHistoryService(db,new DataSourceTransactionManager(db.getDataSource()));
@@ -99,7 +99,8 @@ class ExpenseBillDatabaseTest extends OperatingModelDatabaseTest {
  }
  @Test void itemsOfEarlierBillsBecomeRows(){
   var rows=db.queryForList("SELECT name,name_key,quantity,unit,rate,amount FROM expense_bill_item ORDER BY position");
-  assertEquals(2,rows.size());
+  assertEquals(3,rows.size());
+  assertEquals("kg",rows.get(2).get("unit"));assertEquals(0,new BigDecimal("65").compareTo((BigDecimal)rows.get(2).get("rate")));
   assertEquals("orange",rows.get(0).get("name_key"));assertEquals("dozen",rows.get(0).get("unit"));
   assertEquals(0,new BigDecimal("11").compareTo((BigDecimal)rows.get(0).get("rate")));
   assertNull(rows.get(1).get("quantity"));

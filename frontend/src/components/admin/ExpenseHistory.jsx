@@ -1,72 +1,84 @@
 import { useDeferredValue, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowDownIcon, ArrowUpIcon, CaretRightIcon, MagnifyingGlassIcon, ReceiptIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowDownIcon, ArrowUpIcon, BasketIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, HouseLineIcon, LightningIcon, MagnifyingGlassIcon, PackageIcon, PercentIcon, ReceiptIcon, TruckIcon, UsersIcon, WrenchIcon, XIcon } from "@phosphor-icons/react";
 import { apiClient } from "@/services";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { BillImage, BillViewer, ItemList, money, shortDate, today } from "@/components/admin/ExpenseBills";
-import { EXPENSE_CATEGORIES, PERIODS, groupByDate, periodRange, priceChange, quantityText } from "@/lib/expenseBills";
+import { BillThumb, BillViewer, ItemList, shortDate, today } from "@/components/admin/ExpenseBills";
+import { EXPENSE_CATEGORIES, PERIODS, comparisonRange, comparisonText, groupByDate, periodLabel, periodRange, priceChange, quantityText, rupees, shiftMonth } from "@/lib/expenseBills";
 
 const ledger = "/api/admin/location-expenses", bills = "/api/admin/expense-bills";
 const get = async (url, params) => (await apiClient.get(url, { params })).data;
-const chip = on => `h-9 shrink-0 rounded-full border px-3.5 text-sm font-medium ${on ? "border-primary bg-primary text-primary-foreground" : "bg-white text-stone-700"}`;
-const panel = "flex max-h-[90dvh] w-[calc(100%-1rem)] max-w-lg flex-col gap-3 overflow-y-auto p-4 sm:max-w-lg";
+const ICONS = { INGREDIENTS: BasketIcon, PACKAGING: PackageIcon, SALARIES: UsersIcon, UTILITIES: LightningIcon, RENT: HouseLineIcon, MAINTENANCE: WrenchIcon, TRANSPORT: TruckIcon, COMMISSION: PercentIcon };
+function CategoryIcon({ category }) { const Icon = ICONS[category] || ReceiptIcon; return <Icon weight="duotone" aria-hidden="true" />; }
+const count = (n, one, many) => `${n} ${Number(n) === 1 ? one : many}`;
+function Sheet({ onClose, children }) {
+  return <Dialog open onOpenChange={o => { if (!o) onClose(); }}><DialogContent className="kh kh-sheet sm:max-w-md">{children}</DialogContent></Dialog>;
+}
 
-export default function ExpenseHistory({ locationId, baseKey, period, range, onPeriod, onChanged }) {
-  const [tab, setTab] = useState("expenses"), [category, setCategory] = useState(null), [search, setSearch] = useState("");
-  const [open, setOpen] = useState(null), [item, setItem] = useState(null), [custom, setCustom] = useState(null);
-  const q = useDeferredValue(search.trim());
-  const summary = useQuery({ queryKey: [...baseKey, "summary", range], queryFn: () => get(ledger, { locationId, ...range }) });
-  const shown = summary.data?.categories || [], biggest = Math.max(1, ...shown.map(c => Number(c.amount)));
-
-  return <section className="space-y-3" data-testid="expense-history">
-    <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none]" role="group" aria-label="Period">
-      {Object.entries(PERIODS).map(([k, v]) => <button type="button" key={k} aria-pressed={period === k} className={chip(period === k)} onClick={() => { setCustom(null); onPeriod(k, periodRange(k, today())); }}>{v}</button>)}
-      <button type="button" aria-pressed={period === "custom"} className={chip(period === "custom")} onClick={() => setCustom(range)}>{period === "custom" ? `${shortDate(range.from)} – ${shortDate(range.to)}` : "Dates…"}</button>
+/** The cover: which period, how much, and how that compares. */
+export function ExpenseCover({ locationId, baseKey, range, onRange }) {
+  const [choosing, setChoosing] = useState(false);
+  const summary = useSummary(locationId, baseKey, range), comparison = comparisonRange(range, today());
+  const before = useQuery({ queryKey: [...baseKey, "summary", { from: comparison?.from, to: comparison?.to }], enabled: comparison != null, queryFn: () => get(ledger, { locationId, from: comparison.from, to: comparison.to }) });
+  const next = shiftMonth(range, 1, today());
+  return <section className="kh-cover" aria-label="Total spent">
+    <div className="kh-month">
+      <button type="button" aria-label="Month before" onClick={() => onRange(shiftMonth(range, -1, today()))}><CaretLeftIcon weight="bold" /></button>
+      <button type="button" className="kh-period" aria-haspopup="dialog" onClick={() => setChoosing(true)}>{periodLabel(range)} <CaretDownIcon weight="bold" /><span className="sr-only">Change period</span></button>
+      <button type="button" aria-label="Month after" disabled={!next} onClick={() => onRange(next)}><CaretRightIcon weight="bold" /></button>
     </div>
-    {custom && <form className="grid grid-cols-2 gap-2 rounded-xl border bg-white p-3" onSubmit={e => { e.preventDefault(); onPeriod("custom", custom); setCustom(null); }}>
-      <label className="min-w-0 text-xs font-medium text-stone-700">From<Input type="date" required max={custom.to} value={custom.from} onChange={e => setCustom({ ...custom, from: e.target.value })} /></label>
-      <label className="min-w-0 text-xs font-medium text-stone-700">To<Input type="date" required min={custom.from} value={custom.to} onChange={e => setCustom({ ...custom, to: e.target.value })} /></label>
-      <Button className="h-10" type="submit">Show</Button><Button className="h-10" type="button" variant="outline" onClick={() => setCustom(null)}>Cancel</Button>
-    </form>}
-
-    <div className="rounded-xl border bg-white p-4">
-      {summary.isPending ? <p role="status" className="text-sm text-stone-600">Loading…</p> : summary.isError ? <Failed retry={summary.refetch} what="the total" /> : <>
-        <p className="text-sm text-stone-600">Total spent</p><p className="text-3xl font-bold tabular-nums">{money(summary.data.total)}</p>
-        {shown.length > 0 && <ul className="mt-3 space-y-1">{[...shown].sort((a, b) => b.amount - a.amount).map(c => <li key={c.category}>
-          <button type="button" aria-pressed={category === c.category} className={`w-full rounded-lg px-2 py-1.5 text-left ${category === c.category ? "bg-stone-100" : ""}`} onClick={() => { setCategory(v => v === c.category ? null : c.category); setTab("expenses"); setSearch(""); }}>
-            <span className="flex justify-between gap-2 text-sm"><span>{EXPENSE_CATEGORIES[c.category] || c.category}</span><strong className="tabular-nums">{money(c.amount)}</strong></span>
-            <span className="mt-1 block h-1.5 rounded-full bg-stone-100"><span className="block h-full rounded-full bg-primary" style={{ width: `${Math.max(2, Number(c.amount) / biggest * 100)}%` }} /></span>
-          </button></li>)}</ul>}
-      </>}
-    </div>
-
-    <div role="tablist" aria-label="View" className="grid grid-cols-3 gap-1 rounded-xl bg-stone-200/70 p-1">
-      {[["expenses", "Expenses"], ["items", "Items"], ["suppliers", "Suppliers"]].map(([k, v]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`h-9 rounded-lg text-sm font-semibold ${tab === k ? "bg-white shadow-sm" : "text-stone-600"}`} onClick={() => { setTab(k); setSearch(""); }}>{v}</button>)}
-    </div>
-    <div className="relative"><MagnifyingGlassIcon className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-500" />
-      <Input className="h-11 bg-white pl-9 pr-10" type="text" enterKeyHint="search" maxLength={80} aria-label="Search" placeholder={tab === "expenses" ? "Search item, supplier or bill number" : tab === "items" ? "Search items" : "Search suppliers"} value={search} onChange={e => setSearch(e.target.value)} />
-      {search && <button type="button" aria-label="Clear search" className="absolute right-0 top-0 grid size-11 place-items-center" onClick={() => setSearch("")}><XIcon className="size-4" /></button>}
-    </div>
-    {tab === "expenses" && category && <button type="button" className={`${chip(true)} inline-flex items-center gap-1.5`} onClick={() => setCategory(null)}>{EXPENSE_CATEGORIES[category]} <XIcon className="size-3.5" /><span className="sr-only">Remove filter</span></button>}
-
-    {tab === "expenses" && <Expenses {...{ locationId, baseKey, range, q, category }} onOpen={setOpen} />}
-    {tab === "items" && <Items {...{ locationId, baseKey, range, q }} onOpen={setItem} />}
-    {tab === "suppliers" && <Suppliers {...{ locationId, baseKey, range, q }} onOpen={name => { setTab("expenses"); setCategory(null); setSearch(name); }} />}
-    {open && <ExpenseDetail expense={open} locationId={locationId} baseKey={baseKey} onItem={setItem} onClose={() => setOpen(null)} onVoided={() => { setOpen(null); onChanged(); }} />}
-    {item && <ItemDetail item={item} locationId={locationId} baseKey={baseKey} onClose={() => setItem(null)} />}
+    <p className="kh-total">{summary.data ? rupees(summary.data.total) : summary.isError ? "Not loaded" : "…"}</p>
+    <p className="kh-compare">{summary.isError ? <button type="button" className="relative z-10 underline" onClick={() => summary.refetch()}>Try again</button> : summary.data && (comparisonText(summary.data.total, before.data?.total, comparison) || "spent")}</p>
+    {choosing && <PeriodSheet range={range} onClose={() => setChoosing(false)} onRange={r => { onRange(r); setChoosing(false); }} />}
   </section>;
 }
+const useSummary = (locationId, baseKey, range) => useQuery({ queryKey: [...baseKey, "summary", range], queryFn: () => get(ledger, { locationId, ...range }) });
 
-function Failed({ retry, what }) {
-  return <div role="alert" className="text-sm text-red-700">Unable to load {what}. <Button variant="outline" size="sm" onClick={() => retry()}>Retry</Button></div>;
+function PeriodSheet({ range, onRange, onClose }) {
+  const [dates, setDates] = useState(range);
+  return <Sheet onClose={onClose}><DialogTitle className="kh-title">Show expenses from</DialogTitle>
+    <div className="kh-choices">{Object.entries(PERIODS).map(([k, v]) => { const r = periodRange(k, today()); return <button type="button" key={k} className="kh-btn" aria-pressed={r.from === range.from && r.to === range.to} onClick={() => onRange(r)}>{v}</button>; })}</div>
+    <form className="kh-fields" onSubmit={e => { e.preventDefault(); onRange(dates); }}>
+      <label className="kh-field">From<input type="date" required max={dates.to} value={dates.from} onChange={e => setDates({ ...dates, from: e.target.value })} /></label>
+      <label className="kh-field">To<input type="date" required min={dates.from} max={today()} value={dates.to} onChange={e => setDates({ ...dates, to: e.target.value })} /></label>
+      <button type="submit" className="kh-btn kh-go kh-wide">Show these dates</button>
+    </form>
+  </Sheet>;
+}
+
+export default function ExpenseHistory({ locationId, baseKey, range, onChanged }) {
+  const [tab, setTab] = useState("expenses"), [category, setCategory] = useState(null), [search, setSearch] = useState("");
+  const [open, setOpen] = useState(null), [item, setItem] = useState(null);
+  const q = useDeferredValue(search.trim());
+  const categories = [...(useSummary(locationId, baseKey, range).data?.categories || [])].sort((a, b) => b.amount - a.amount);
+  if (category && !categories.some(c => c.category === category)) categories.push({ category, amount: 0 });
+  const show = next => { setTab(next); setSearch(""); };
+
+  return <>
+    {categories.length > 0 && <div className="kh-cats" role="group" aria-label="Filter by category">{categories.map(c => <button type="button" key={c.category} className="kh-cat" aria-pressed={category === c.category} onClick={() => { setCategory(v => v === c.category ? null : c.category); show("expenses"); }}>
+      <CategoryIcon category={c.category} />{EXPENSE_CATEGORIES[c.category] || c.category} <b>{rupees(c.amount)}</b>{category === c.category && <XIcon aria-label="Remove filter" />}</button>)}</div>}
+    <section data-testid="expense-history">
+      <div role="tablist" aria-label="View" className="kh-tabs">{[["expenses", "Expenses"], ["items", "Items"], ["suppliers", "Suppliers"]].map(([k, v]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => show(k)}>{v}</button>)}</div>
+      <div className="kh-search"><MagnifyingGlassIcon aria-hidden="true" />
+        <input type="text" enterKeyHint="search" maxLength={80} aria-label="Search" placeholder={tab === "expenses" ? "Item, supplier or bill number" : tab === "items" ? "Find an item" : "Find a supplier"} value={search} onChange={e => setSearch(e.target.value)} />
+        {search && <button type="button" aria-label="Clear search" onClick={() => setSearch("")}><XIcon /></button>}
+      </div>
+      {tab === "expenses" && <Expenses {...{ locationId, baseKey, range, q, category }} onOpen={setOpen} />}
+      {tab === "items" && <Items {...{ locationId, baseKey, range, q }} onOpen={setItem} />}
+      {tab === "suppliers" && <Suppliers {...{ locationId, baseKey, range, q }} onOpen={name => { setCategory(null); setTab("expenses"); setSearch(name); }} />}
+    </section>
+    {open && <ExpenseReceipt expense={open} locationId={locationId} baseKey={baseKey} onItem={setItem} onClose={() => setOpen(null)} onVoided={() => { setOpen(null); onChanged(); }} />}
+    {item && <ItemPrices item={item} locationId={locationId} baseKey={baseKey} onClose={() => setItem(null)} />}
+  </>;
+}
+
+function Failed({ query, what }) {
+  return <p role="alert" className="kh-error kh-gap">Unable to load {what}. <button type="button" className="kh-link" onClick={() => query.refetch()}>Try again</button></p>;
 }
 function State({ query, empty, what, children }) {
-  if (query.isPending) return <p role="status" className="rounded-xl border bg-white p-4 text-sm text-stone-600">Loading…</p>;
-  if (query.isError) return <div className="rounded-xl border bg-white p-4"><Failed retry={query.refetch} what={what} /></div>;
-  if (empty) return <p className="rounded-xl border bg-white p-4 text-sm text-stone-600">{empty}</p>;
-  return children;
+  if (query.isPending) return <p role="status" className="kh-note kh-gap">Loading {what}…</p>;
+  if (query.isError) return <Failed query={query} what={what} />;
+  return empty ? <div className="kh-empty">{empty}</div> : children;
 }
 
 function Expenses({ locationId, baseKey, range, q, category, onOpen }) {
@@ -76,36 +88,35 @@ function Expenses({ locationId, baseKey, range, q, category, onOpen }) {
     getNextPageParam: (last, all) => last.more ? all.length * 50 : undefined,
   });
   const rows = query.data?.pages.flatMap(p => p.expenses) || [];
-  return <State query={query} what="expenses" empty={!rows.length && (q ? `Nothing found for “${q}”.` : "No expenses in this period.")}>
-    {q && <p className="px-1 text-xs text-stone-600">Results from all dates</p>}
-    {groupByDate(rows).map(g => <div key={g.date} className="overflow-hidden rounded-xl border bg-white">
-      <h3 className="flex justify-between border-b bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-700"><span>{shortDate(g.date)}</span></h3>
-      <ul className="divide-y">{g.rows.map(x => <li key={x.id}><button type="button" className="flex w-full items-center gap-3 px-3 py-2.5 text-left" onClick={() => onOpen(x)}>
-        <span className={`min-w-0 flex-1 ${x.voided ? "text-stone-500 line-through" : ""}`}><span className="block truncate text-sm font-semibold">{x.vendorName || x.description}</span>
-          <span className="block truncate text-xs text-stone-600">{x.matchedItems ? `Bought: ${x.matchedItems}` : [EXPENSE_CATEGORIES[x.category] || x.category, x.itemCount > 0 && `${x.itemCount} ${x.itemCount === 1 ? "item" : "items"}`, x.vendorName && x.summary].filter(Boolean).join(" · ")}</span></span>
-        {x.billId && <ReceiptIcon className="size-4 shrink-0 text-stone-500" aria-label="Has a bill" />}
-        <strong className={`shrink-0 text-sm tabular-nums ${x.voided ? "text-stone-500 line-through" : ""}`}>{money(x.amount)}</strong><CaretRightIcon className="size-3.5 shrink-0 text-stone-400" />
+  return <State query={query} what="expenses" empty={!rows.length && (q ? <><b>Nothing found for “{q}”</b>Try a shorter word or the supplier's name.</> : category ? <><b>Nothing in this category</b>Tap the category again to see everything.</> : <><b>No expenses in {periodLabel(range)}</b>Scan a bill to add the first one, or look at another month.</>)}>
+    {q && <p className="kh-note kh-gap">Showing matches from all dates</p>}
+    {groupByDate(rows).map(g => <div key={g.date}>
+      <h3 className="kh-day">{shortDate(g.date)}</h3>
+      <ul className="kh-rows">{g.rows.map(x => <li key={x.id}><button type="button" className={`kh-row ${x.voided ? "kh-void" : ""}`} onClick={() => onOpen(x)}>
+        <span className="kh-mark"><CategoryIcon category={x.category} /></span>
+        <span className="kh-main"><span className="kh-name">{x.vendorName || x.description}</span><span className="kh-sub">{x.voided ? "Voided" : x.matchedItems ? `Bought ${x.matchedItems}` : x.vendorName && x.summary || EXPENSE_CATEGORIES[x.category] || x.category}</span></span>
+        <span className="kh-end"><span className="kh-amount">{rupees(x.amount)}</span>{x.itemCount > 0 && <span className="kh-sub">{count(x.itemCount, "item", "items")}</span>}</span>
       </button></li>)}</ul>
     </div>)}
-    {query.hasNextPage && <Button className="h-11 w-full" variant="outline" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? "Loading…" : "Show more"}</Button>}
+    {query.hasNextPage && <button type="button" className="kh-btn kh-gap w-full" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>{query.isFetchingNextPage ? "Loading…" : "Show more"}</button>}
   </State>;
 }
 
-function Change({ item }) {
+function PriceChange({ item }) {
   const change = priceChange(item);
   if (change == null) return null;
-  const up = change > 0, Icon = up ? ArrowUpIcon : ArrowDownIcon;
-  return <span className={`inline-flex items-center gap-0.5 font-semibold ${up ? "text-red-700" : "text-green-800"}`}><Icon weight="bold" className="size-3" />{Math.abs(change)}%<span className="sr-only">{up ? "more" : "less"} than last time</span></span>;
+  const Icon = change > 0 ? ArrowUpIcon : ArrowDownIcon;
+  return <span className={change > 0 ? "kh-up" : "kh-down"}><Icon weight="bold" aria-hidden="true" />{Math.abs(change)}%<span className="sr-only">{change > 0 ? "dearer" : "cheaper"} than last time</span></span>;
 }
 
 function Items({ locationId, baseKey, range, q, onOpen }) {
   const query = useQuery({ queryKey: [...baseKey, "items", range], queryFn: () => get(`${bills}/items`, { locationId, ...range }) });
   const rows = (query.data || []).filter(i => i.name.toLowerCase().includes(q.toLowerCase()));
-  return <State query={query} what="items" empty={!rows.length && (q ? `No item matches “${q}” in this period.` : "Items appear here once you approve a bill.")}>
-    <ul className="divide-y overflow-hidden rounded-xl border bg-white">{rows.map(i => <li key={i.key}><button type="button" className="flex w-full items-center gap-3 px-3 py-2.5 text-left" onClick={() => onOpen(i)}>
-      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{i.name}</span>
-        <span className="block text-xs text-stone-600">{[i.quantity != null ? quantityText(i.quantity, i.unit) : `${i.times} ${i.times === 1 ? "bill" : "bills"}`, i.lastRate && `last ${money(i.lastRate)}${i.unit ? `/${i.unit}` : ""}`].filter(Boolean).join(" · ")} <Change item={i} /></span></span>
-      <strong className="shrink-0 text-sm tabular-nums">{i.total == null ? "—" : money(i.total)}</strong><CaretRightIcon className="size-3.5 shrink-0 text-stone-400" />
+  return <State query={query} what="items" empty={!rows.length && (q ? <><b>No “{q}” in {periodLabel(range)}</b>Search under Expenses to look through all dates.</> : <><b>No items in {periodLabel(range)}</b>Approve a bill and everything on it is listed here.</>)}>
+    <ul className="kh-rows kh-gap">{rows.map(i => <li key={i.key}><button type="button" className="kh-row" onClick={() => onOpen(i)}>
+      <span className="kh-mark" aria-hidden="true">{i.name.slice(0, 1).toUpperCase()}</span>
+      <span className="kh-main"><span className="kh-name">{i.name}</span><span className="kh-sub">{i.lastRate ? `${rupees(i.lastRate)}${i.unit ? `/${i.unit}` : " each"}` : `On ${count(i.times, "bill", "bills")}`}{i.quantity != null && `, bought ${quantityText(i.quantity, i.unit)}`}</span></span>
+      <span className="kh-end"><span className="kh-amount">{i.total == null ? "No price" : rupees(i.total)}</span><PriceChange item={i} /></span>
     </button></li>)}</ul>
   </State>;
 }
@@ -113,53 +124,55 @@ function Items({ locationId, baseKey, range, q, onOpen }) {
 function Suppliers({ locationId, baseKey, range, q, onOpen }) {
   const query = useQuery({ queryKey: [...baseKey, "suppliers", range], queryFn: () => get(`${bills}/suppliers`, { locationId, ...range }) });
   const rows = (query.data || []).filter(s => s.name.toLowerCase().includes(q.toLowerCase()));
-  return <State query={query} what="suppliers" empty={!rows.length && (q ? `No supplier matches “${q}” in this period.` : "Suppliers appear here once you approve a bill.")}>
-    <ul className="divide-y overflow-hidden rounded-xl border bg-white">{rows.map(s => <li key={s.name}><button type="button" className="flex w-full items-center gap-3 px-3 py-2.5 text-left" onClick={() => onOpen(s.name)}>
-      <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{s.name}</span><span className="block text-xs text-stone-600">{s.bills} {s.bills === 1 ? "bill" : "bills"} · last {shortDate(s.lastDate)}</span></span>
-      <strong className="shrink-0 text-sm tabular-nums">{money(s.total)}</strong><CaretRightIcon className="size-3.5 shrink-0 text-stone-400" />
+  return <State query={query} what="suppliers" empty={!rows.length && (q ? <><b>No “{q}” in {periodLabel(range)}</b>Search under Expenses to look through all dates.</> : <><b>No suppliers in {periodLabel(range)}</b>Approve a bill and its supplier is listed here.</>)}>
+    <ul className="kh-rows kh-gap">{rows.map(s => <li key={s.name}><button type="button" className="kh-row" onClick={() => onOpen(s.name)}>
+      <span className="kh-mark" aria-hidden="true">{s.name.slice(0, 1).toUpperCase()}</span>
+      <span className="kh-main"><span className="kh-name">{s.name}</span><span className="kh-sub">Last bill {shortDate(s.lastDate)}</span></span>
+      <span className="kh-end"><span className="kh-amount">{rupees(s.total)}</span><span className="kh-sub">{count(s.bills, "bill", "bills")}</span></span>
     </button></li>)}</ul>
   </State>;
 }
 
-function ExpenseDetail({ expense: x, locationId, baseKey, onItem, onClose, onVoided }) {
+function ExpenseReceipt({ expense: x, locationId, baseKey, onItem, onClose, onVoided }) {
   const [viewing, setViewing] = useState(false), [voiding, setVoiding] = useState(false), [reason, setReason] = useState("");
   const bill = useQuery({ queryKey: [...baseKey, "bill", x.billId], queryFn: () => get(`${bills}/${x.billId}`, { locationId }), enabled: x.billId != null });
   const cancel = useMutation({ mutationFn: () => apiClient.post(`${ledger}/${x.id}/void`, { reason: reason.trim() }, { params: { locationId } }), onSuccess: onVoided });
   const b = bill.data;
-  return <Dialog open onOpenChange={o => { if (!o) onClose(); }}><DialogContent className={panel}>
-    <DialogTitle className="break-words pr-8 text-base">{x.vendorName || x.description}</DialogTitle>
-    <div className="flex gap-3">
-      {b && <button type="button" onClick={() => setViewing(true)} aria-label="View bill" className="relative h-24 w-20 shrink-0 overflow-hidden rounded-lg border bg-stone-50"><BillImage bill={b} locationId={locationId} className="h-full w-full object-cover object-top" /><span className="absolute inset-x-0 bottom-0 bg-black/60 py-0.5 text-center text-[11px] font-medium text-white">View</span></button>}
-      <div className="min-w-0"><p className="text-2xl font-bold tabular-nums">{money(x.amount)}</p>
-        <p className="text-sm text-stone-600">{shortDate(x.expenseDate)} · {EXPENSE_CATEGORIES[x.category] || x.category}</p>
-        {b?.billNumber && <p className="text-sm text-stone-600">Bill {b.billNumber}</p>}{b?.taxAmount && <p className="text-sm text-stone-600">Tax {money(b.taxAmount)}</p>}{b?.vendorGstin && <p className="break-all text-xs text-stone-600">GSTIN {b.vendorGstin}</p>}</div>
+  return <Sheet onClose={onClose}>
+    <p className="kh-h pr-10">{EXPENSE_CATEGORIES[x.category] || x.category}</p>
+    <div className="kh-receipt">
+      <header><DialogTitle className="kh-title">{x.vendorName || x.description}</DialogTitle>
+        <p>{b?.billNumber && `Bill ${b.billNumber}, `}{shortDate(x.expenseDate)}</p>{b?.vendorGstin && <p>GSTIN {b.vendorGstin}</p>}</header>
+      {x.billId != null && (bill.isPending ? <p role="status" className="kh-note kh-gap text-center">Loading items…</p> : bill.isError ? <Failed query={bill} what="this bill" /> : b.items.length > 0 && <ItemList items={b.items} onSelect={onItem} />)}
+      {b?.taxAmount && <p className="kh-sum m-0"><span>Tax included</span><span>{rupees(b.taxAmount)}</span></p>}
+      <p className="kh-sum kh-grand m-0"><span>{x.voided ? "Voided" : "Total"}</span><b className={x.voided ? "line-through" : ""}>{rupees(x.amount)}</b></p>
     </div>
-    {x.voided && <p className="rounded-lg bg-stone-100 p-2.5 text-sm">Voided: {x.voidReason}</p>}
-    {x.billId != null && (bill.isPending ? <p role="status" className="text-sm text-stone-600">Loading bill…</p> : bill.isError ? <Failed retry={bill.refetch} what="the bill" /> :
-      b.items.length > 0 ? <div><h3 className="text-sm font-semibold">Items</h3><p className="text-xs text-stone-600">Tap an item to see its past prices.</p><ItemList items={b.items} onSelect={onItem} /></div> : <p className="text-sm text-stone-600">No items were recorded for this bill.</p>)}
-    {!x.voided && (voiding ? <form className="space-y-2 border-t pt-3" onSubmit={e => { e.preventDefault(); cancel.mutate(); }}>
-      <label className="block text-xs font-medium text-stone-700">Why is this entry wrong?<Input required maxLength={240} value={reason} onChange={e => setReason(e.target.value)} /></label>
-      {cancel.isError && <p role="alert" className="text-sm text-red-700">Unable to void this expense. Please try again.</p>}
-      <div className="flex gap-2"><Button className="h-10 flex-1" variant="destructive" type="submit" disabled={cancel.isPending || !reason.trim()}>Void expense</Button><Button className="h-10 flex-1" type="button" variant="outline" onClick={() => setVoiding(false)}>Keep</Button></div>
-    </form> : <Button className="h-10 self-start text-stone-600" variant="ghost" onClick={() => setVoiding(true)}>Void this expense</Button>)}
+    {x.voided && <p className="kh-note">Voided because: {x.voidReason}</p>}
+    {b && <div className="flex items-center gap-3"><BillThumb bill={b} locationId={locationId} onOpen={() => setViewing(true)} /><div><p className="kh-name m-0">Original bill</p>{b.items.length > 0 && <p className="kh-note">Tap any item above to see what you paid before.</p>}</div></div>}
+    {!x.voided && (voiding ? <form onSubmit={e => { e.preventDefault(); cancel.mutate(); }}>
+      <label className="kh-field">Why is this entry wrong?<input required maxLength={240} value={reason} onChange={e => setReason(e.target.value)} /></label>
+      {cancel.isError && <p role="alert" className="kh-error kh-gap">Unable to void this expense. Please try again.</p>}
+      <div className="kh-actions"><button type="submit" className="kh-btn kh-danger flex-1" disabled={cancel.isPending || !reason.trim()}>Void expense</button><button type="button" className="kh-btn flex-1" onClick={() => setVoiding(false)}>Keep it</button></div>
+    </form> : <button type="button" className="kh-btn kh-quiet self-start" onClick={() => setVoiding(true)}>Entered by mistake?</button>)}
     {viewing && <BillViewer bill={b} locationId={locationId} onClose={() => setViewing(false)} />}
-  </DialogContent></Dialog>;
+  </Sheet>;
 }
 
-function ItemDetail({ item, locationId, baseKey, onClose }) {
+function ItemPrices({ item, locationId, baseKey, onClose }) {
   const [bill, setBill] = useState(null);
   const query = useQuery({ queryKey: [...baseKey, "purchases", item.key], queryFn: () => get(`${bills}/items/purchases`, { locationId, key: item.key }) });
-  const rows = query.data || [], rates = rows.filter(r => r.rate && r.unit === rows[0]?.unit).map(r => Number(r.rate));
-  return <Dialog open onOpenChange={o => { if (!o) onClose(); }}><DialogContent className={panel}>
-    <DialogTitle className="break-words pr-8 text-base">{item.name}</DialogTitle>
-    <State query={query} what="past purchases" empty={!rows.length && "No approved purchases yet."}>
-      {rates.length > 1 && <dl className="grid grid-cols-3 gap-2 text-center">{[["Latest", rates[0]], ["Lowest", Math.min(...rates)], ["Highest", Math.max(...rates)]].map(([k, v]) => <div key={k} className="rounded-lg bg-stone-50 p-2"><dt className="text-xs text-stone-600">{k}{rows[0].unit ? ` /${rows[0].unit}` : ""}</dt><dd className="text-sm font-bold tabular-nums">{money(v)}</dd></div>)}</dl>}
-      <h3 className="text-sm font-semibold">Purchases</h3>
-      <ul className="-mt-2 divide-y">{rows.map(r => <li key={r.id}><button type="button" className="flex w-full items-center gap-3 py-2 text-left" onClick={() => setBill({ id: r.billId, pages: r.pages, fileName: r.vendorName || "Bill" })}>
-        <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{shortDate(r.date)}</span><span className="block truncate text-xs text-stone-600">{[r.vendorName, quantityText(r.quantity, r.unit)].filter(Boolean).join(" · ")}</span></span>
-        <span className="shrink-0 text-right"><span className="block text-sm font-semibold tabular-nums">{r.rate ? `${money(r.rate)}${r.unit ? `/${r.unit}` : ""}` : "—"}</span><span className="block text-xs tabular-nums text-stone-600">{r.amount ? money(r.amount) : ""}</span></span><ReceiptIcon className="size-4 shrink-0 text-stone-500" aria-label="View bill" />
+  const rows = query.data || [], rates = rows.filter(r => r.rate && r.unit === rows[0].unit).map(r => Number(r.rate)), per = rows[0]?.unit ? ` per ${rows[0].unit}` : "";
+  return <Sheet onClose={onClose}>
+    <DialogTitle className="kh-title">{item.name}{per && <span className="kh-soft font-medium">, price{per}</span>}</DialogTitle>
+    <State query={query} what="past prices" empty={!rows.length && <><b>No past prices yet</b>They appear once a bill with this item is approved.</>}>
+      {rates.length > 1 && <dl className="kh-stats"><div><dt>Latest</dt><dd>{rupees(rates[0])}</dd></div><div><dt>Lowest</dt><dd>{rupees(Math.min(...rates))}</dd></div><div><dt>Highest</dt><dd>{rupees(Math.max(...rates))}</dd></div></dl>}
+      <ul className="kh-rows">{rows.map(r => <li key={r.id}><button type="button" className="kh-row" aria-label={`View bill from ${shortDate(r.date)}`} onClick={() => setBill({ id: r.billId, pages: r.pages, vendorName: r.vendorName })}>
+        <span className="kh-mark"><ReceiptIcon weight="duotone" /></span>
+        <span className="kh-main"><span className="kh-name">{shortDate(r.date)}</span><span className="kh-sub">{r.vendorName}</span></span>
+        <span className="kh-end"><span className="kh-amount">{r.rate ? rupees(r.rate) : "No price"}</span><span className="kh-sub">{quantityText(r.quantity, r.unit)}{r.amount && ` for ${rupees(r.amount)}`}</span></span>
       </button></li>)}</ul>
+      {rows.length === 1 && <p className="kh-note">Bought once so far. Price changes show here from the second bill.</p>}
     </State>
     {bill && <BillViewer bill={bill} locationId={locationId} onClose={() => setBill(null)} />}
-  </DialogContent></Dialog>;
+  </Sheet>;
 }
