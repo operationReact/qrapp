@@ -66,7 +66,10 @@ export default function AddMoneyForm({ className, onSuccess, onError }) {
   const { data: paymentConfig } = useQuery(paymentConfigOptions(activeLocationId));
   const phonepeEnabled = Boolean(activeLocationId) && paymentConfig?.phonepeEnabled === true && canUsePhonePe();
   const [gateway, setGateway] = useState("RAZORPAY");
-  const selectedGateway = phonepeEnabled ? gateway : "RAZORPAY";
+  // Without a location (or while it loads) top-ups work as before; otherwise its switches apply.
+  const razorpayEnabled = !activeLocationId || paymentConfig?.razorpayEnabled !== false;
+  const gateways = [razorpayEnabled && ["RAZORPAY", "Razorpay"], phonepeEnabled && ["PHONEPE", "PhonePe"]].filter(Boolean);
+  const selectedGateway = (gateways.find(([value]) => value === gateway) ?? gateways[0])?.[0] ?? "";
   const minTopUpAmount = Number(topUpConfig?.minAmount ?? FALLBACK_MIN_TOP_UP_AMOUNT);
 
   const createOrder = useMutation({
@@ -103,7 +106,7 @@ export default function AddMoneyForm({ className, onSuccess, onError }) {
         openPhonePe(await walletCreatePhonePeOrder({ amount: amountRupees, locationId: activeLocationId }), { kind: "TOPUP" });
         return;
       }
-      const order = await createOrder.mutateAsync({ amount: amountRupees });
+      const order = await createOrder.mutateAsync({ amount: amountRupees, locationId: activeLocationId || undefined });
       const orderId = order.razorpayOrderId;
 
       if (!orderId) {
@@ -189,14 +192,15 @@ export default function AddMoneyForm({ className, onSuccess, onError }) {
           {QUICK_AMOUNTS.map(value=><button key={value} type="button" aria-pressed={Number(amount)===value} disabled={adding || value<minTopUpAmount}
             onClick={()=>{setAmount(String(value));setError(null);}}>₹{value}</button>)}
         </div>
-        {phonepeEnabled && <div className="bb-wallet-quick bb-wallet-gateway" role="group" aria-label="Pay with">
-          {[["RAZORPAY", "Razorpay"], ["PHONEPE", "PhonePe"]].map(([value, label]) => <button key={value} type="button" aria-pressed={selectedGateway === value} disabled={adding}
+        {gateways.length > 1 && <div className="bb-wallet-quick bb-wallet-gateway" role="group" aria-label="Pay with">
+          {gateways.map(([value, label]) => <button key={value} type="button" aria-pressed={selectedGateway === value} disabled={adding}
             onClick={() => setGateway(value)}>{label}</button>)}
         </div>}
-        <button type="button" onClick={handleAddMoney} disabled={adding} className="bb-wallet-add-button">
+        <button type="button" onClick={handleAddMoney} disabled={adding || !selectedGateway} className="bb-wallet-add-button">
           {adding ? "Processing…" : Number(amount)>0 && Number.isFinite(Number(amount)) ? "Add "+Number(amount).toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0})+" to wallet" : "Add money"}
         </button>
-        <div className="bb-wallet-payment-trust"><LockKeyhole size={13} aria-hidden="true"/><span>Payments secured by</span>{selectedGateway === "PHONEPE" ? <strong>PhonePe</strong> : <img src="/razorpay-icon.svg" alt="Razorpay"/>}</div>
+        {!selectedGateway ? <p role="status" className="bb-wallet-payment-trust">Adding money is not available at this location right now.</p>
+          : <div className="bb-wallet-payment-trust"><LockKeyhole size={13} aria-hidden="true"/><span>Payments secured by</span>{selectedGateway === "PHONEPE" ? <strong>PhonePe</strong> : <img src="/razorpay-icon.svg" alt="Razorpay"/>}</div>}
 
         {error && (
           <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">

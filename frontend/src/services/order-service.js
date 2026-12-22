@@ -194,11 +194,6 @@ export const getPaymentConfig = (locationId) =>
 export const getAdminSettings = (locationId) =>
   apiClient.get("/admin/settings", { params: { locationId } }).then((r) => r.data);
 
-/** Admin — toggle Pay at Stall on/off */
-export const adminSetPayAtStall = (enabled, locationId) =>
-  apiClient.patch("/admin/settings/pay-at-stall", { enabled }, {
-    params: locationId ? { locationId } : undefined,
-  }).then((r) => r.data);
-
+/** Super admin: switch one payment method on or off for a location. */
 export const adminSetPaymentMethod = (method, locationId, enabled) =>
   apiClient.patch(`/admin/settings/${method}`, { enabled }, { params: { locationId } }).then((r) => r.data);

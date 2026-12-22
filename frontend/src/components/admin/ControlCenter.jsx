@@ -1226,8 +1226,15 @@ function PaymentMethodRow({ icon, title, description, enabled, onToggle, readOnl
   );
 }
 
-// Payments tab — payment availability is stored independently for each location.
+// Payments tab — the same panel is used on the Settings page.
 export function ControlCenterPayments() {
+  return <Shell title="Payment Management" description="Configure customer payment methods by location." showLocationContext={false}>
+    <PaymentMethodsPanel />
+  </Shell>;
+}
+
+/** Payment methods for one location at a time. Super admin only; the server enforces this too. */
+export function PaymentMethodsPanel() {
   const queryClient = useQueryClient();
   const { activeLocation } = useActiveLocation();
   const { data: locations = [], isLoading: locationsLoading } = useQuery(adminLocationsOptions());
@@ -1252,7 +1259,7 @@ export function ControlCenterPayments() {
 
   const paymentBusy=settingsLoading||toggleMutation.isPending||!!settingsError||!settings||!locationId;
   const enabledCount=[settings?.walletEnabled,settings?.razorpayEnabled,settings?.phonepeEnabled,payAtStall].filter(value=>value===true).length;
-  return <Shell title="Payment Management" description="Configure customer payment methods by location." showLocationContext={false}>
+  return <>
     <section className="bb-settings-panel"><label className="bb-payment-location"><MapPin size={18}/><span>Location</span><select aria-label="Select payment location" value={locationId} disabled={locationsLoading||toggleMutation.isPending} onChange={e=>setSelectedLocationId(e.target.value)}>{!locations.length&&<option value="">No locations</option>}{locations.map(loc=><option key={loc.id} value={loc.id}>{loc.name}</option>)}</select></label></section>
     <section className="bb-settings-panel bb-payment-panel"><div className="bb-payment-heading"><strong>Payment methods</strong><span>{settings&&!settingsError?enabledCount+" enabled":"—"}</span></div><p className="bb-settings-note">Changes save automatically for the selected location.</p><div>
         <PaymentMethodRow
@@ -1266,7 +1273,7 @@ export function ControlCenterPayments() {
         <PaymentMethodRow
           icon={IndianRupee}
           title="Razorpay"
-          description="Card, UPI & netbanking via Razorpay"
+          description="Card, UPI & netbanking"
           enabled={settingsLoading ? null : settings?.razorpayEnabled}
           loading={paymentBusy}
           onToggle={() => toggleMutation.mutate({ method: "razorpay", enabled: !settings?.razorpayEnabled })}
@@ -1289,6 +1296,7 @@ export function ControlCenterPayments() {
         />
       </div>
     </section>
+    {settings && !settingsError && enabledCount === 0 && <p role="alert" className="bb-payment-none">All payment methods are off, so customers can't place orders at this location.</p>}
     <ErrorState error={settingsError || toggleMutation.error} />
-  </Shell>;
+  </>;
 }

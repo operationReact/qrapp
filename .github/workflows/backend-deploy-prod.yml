@@ -106,6 +106,7 @@ on:
       - 'backend/src/main/java/com/broandbro/qrapp/service/OperatorGatewayReconciliationService.java'
       - 'backend/src/main/java/com/broandbro/qrapp/service/RazorpayService.java'
       - 'backend/src/main/java/com/broandbro/qrapp/**/PhonePe*.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/controller/AdminSettingsController.java'
       - 'backend/src/main/java/com/broandbro/qrapp/service/RefundService.java'
       - 'backend/src/main/java/com/broandbro/qrapp/service/WalletService.java'
       - 'backend/src/main/java/com/broandbro/qrapp/controller/OperatingModelController.java'
