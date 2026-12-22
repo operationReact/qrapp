@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { approvalBody, billError, billForm, editItem, fileProblem, groupByDate, itemForm, itemsCheck, missingField, monthRange, periodRange, priceChange, quantityText, readError } from "./expenseBills.js";
+import { approvalBody, billError, billForm, comparisonRange, comparisonText, editItem, fileProblem, groupByDate, itemForm, itemsCheck, lineText, missingField, monthRange, periodLabel, periodRange, priceChange, quantityText, readError, shiftMonth } from "./expenseBills.js";
 
 const bill = { vendorName: "Balaji", totalAmount: 1240, billDate: "2026-12-20", category: "INGREDIENTS", summary: "Rice", billNumber: null };
 
@@ -58,4 +58,27 @@ test("prices, quantities and days read naturally", () => {
   assert.equal(priceChange({ lastRate: 40, previousRate: null }), null);
   assert.equal(quantityText("2.500", "kg"), "2.5 kg");
   assert.deepEqual(groupByDate([{ expenseDate: "a", id: 1 }, { expenseDate: "a", id: 2 }, { expenseDate: "b", id: 3 }]).map(g => g.rows.length), [2, 1]);
+});
+test("weights and prices read the way people say them", () => {
+  assert.equal(lineText({ quantity: 0.5, unit: "kg", rate: 65 }), "500 g at ₹65/kg");
+  assert.equal(lineText({ quantity: "2", unit: "dozen", rate: "11.5" }), "2 dozen at ₹11.50/dozen");
+  assert.equal(lineText({ quantity: null, unit: null, rate: null }), "");
+});
+test("the period on screen always has a name and neighbours", () => {
+  const t = "2026-12-22";
+  assert.equal(periodLabel({ from: "2022-12-01", to: "2022-12-31" }), "December 2022");
+  assert.equal(periodLabel({ from: "2026-10-01", to: t }), "1 Oct to 22 Dec 2026");
+  assert.deepEqual(shiftMonth({ from: "2026-12-01", to: t }, -1, t), { from: "2026-11-01", to: "2026-11-30" });
+  assert.equal(shiftMonth({ from: "2026-12-01", to: t }, 1, t), null);
+});
+test("a running month is compared with the same days of the month before", () => {
+  const now = comparisonRange({ from: "2026-12-01", to: "2026-12-22" }, "2026-12-22");
+  assert.equal(now.from + now.to, "2026-11-012026-11-22");
+  assert.equal(comparisonText(1500, 1000, now), "₹500 more than by this day in November");
+  const past = comparisonRange({ from: "2026-03-01", to: "2026-03-31" }, "2026-12-22");
+  assert.equal(past.to, "2026-02-28");
+  assert.equal(comparisonText(900, 1000, past), "₹100 less than in February");
+  assert.equal(comparisonRange({ from: "2026-03-30", to: "2026-03-30" }, "2026-03-30"), null);
+  assert.equal(comparisonRange({ from: "2026-03-01", to: "2026-03-30" }, "2026-03-30").to, "2026-02-28");
+  assert.equal(comparisonText(900, 0, past), "");
 });

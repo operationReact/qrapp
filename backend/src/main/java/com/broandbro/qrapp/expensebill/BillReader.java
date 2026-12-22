@@ -184,7 +184,7 @@ public class BillReader {
                 CATEGORIES.contains(category) ? category : "OTHER", total, tax, text(n.path("summary"), 160), items, warnings);
     }
     private static final Map<String, String> UNITS = Map.ofEntries(Map.entry("kgs", "kg"), Map.entry("kilo", "kg"), Map.entry("kilos", "kg"),
-            Map.entry("gm", "g"), Map.entry("gms", "g"), Map.entry("grams", "g"), Map.entry("dozens", "dozen"), Map.entry("doz", "dozen"),
+            Map.entry("gm", "g"), Map.entry("gms", "g"), Map.entry("gram", "g"), Map.entry("grams", "g"), Map.entry("dozens", "dozen"), Map.entry("doz", "dozen"),
             Map.entry("pcs", "pc"), Map.entry("piece", "pc"), Map.entry("pieces", "pc"), Map.entry("nos", "pc"), Map.entry("no", "pc"),
             Map.entry("l", "litre"), Map.entry("ltr", "litre"), Map.entry("ltrs", "litre"), Map.entry("litres", "litre"), Map.entry("liter", "litre"), Map.entry("liters", "litre"),
             Map.entry("boxes", "box"), Map.entry("packets", "packet"), Map.entry("pkt", "packet"), Map.entry("pkts", "packet"));
@@ -199,8 +199,15 @@ public class BillReader {
         }
         if (quantity != null && rate == null && amount != null) rate = positive(amount.divide(quantity, 2, RoundingMode.HALF_UP));
         else if (quantity != null && rate != null && amount == null) amount = positive(rate.multiply(quantity).setScale(2, RoundingMode.HALF_UP));
+        // Weights and volumes are priced per kg and per litre; a rate per gram rounds away to nothing.
+        if (("g".equals(unit) || "ml".equals(unit)) && quantity != null && quantity.compareTo(BigDecimal.ONE) >= 0) {
+            unit = "g".equals(unit) ? "kg" : "litre";
+            rate = amount != null ? positive(amount.multiply(THOUSAND).divide(quantity, 2, RoundingMode.HALF_UP)) : rate == null ? null : positive(rate.multiply(THOUSAND));
+            quantity = quantity.divide(THOUSAND, 3, RoundingMode.HALF_UP);
+        }
         return new Item(name, quantity, unit, rate, amount);
     }
+    private static final BigDecimal THOUSAND = new BigDecimal("1000");
     private static BigDecimal positive(BigDecimal v) { return v.signum() > 0 && v.compareTo(MAX) <= 0 ? v : null; }
 
     /** Within 2% or one rupee: round-off and small discounts are normal. */

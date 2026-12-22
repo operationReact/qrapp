@@ -38,6 +38,15 @@ class BillReaderTest {
     }
 
     @Test
+    void gramsArePricedPerKilo() {
+        var b = new Object() { java.math.BigDecimal of(String v) { return new java.math.BigDecimal(v); } };
+        assertThat(BillReader.item("Cheese", b.of("500"), "gms", null, b.of("32.50"))).isEqualTo(new BillReader.Item("Cheese", b.of("0.500"), "kg", b.of("65.00"), b.of("32.50")));
+        // The rate printed beside "500 g" is often the pack price.
+        assertThat(BillReader.item("Cheese", b.of("500"), "g", b.of("32.50"), b.of("32.50")).rate()).isEqualByComparingTo("65");
+        assertThat(BillReader.item("Milk", b.of("250"), "ml", null, null)).isEqualTo(new BillReader.Item("Milk", b.of("0.250"), "litre", null, null));
+    }
+
+    @Test
     void neverInventsMissingOrImpossibleValues() throws Exception {
         var d = read("""
                 {"is_bill":true,"vendor_name":null,"vendor_gstin":"12","bill_number":null,"bill_date":"2027-01-05","currency":"INR",

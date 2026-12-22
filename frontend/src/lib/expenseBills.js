@@ -93,7 +93,16 @@ export function itemsCheck(form, tax) {
   return { sum, matches: near(sum) || near(sum + Number(tax || 0)) };
 }
 
-export const quantityText = (quantity, unit) => quantity == null ? "" : `${Number(quantity)}${unit ? ` ${unit}` : ""}`;
+const SMALL = { kg: "g", litre: "ml" };
+/** Stored in kg and litres; under one is read more easily in grams and millilitres. */
+export function quantityText(quantity, unit) {
+  if (quantity == null || quantity === "") return "";
+  const n = Number(quantity);
+  return n < 1 && SMALL[unit] ? `${Math.round(n * 1000)} ${SMALL[unit]}` : `${n}${unit ? ` ${unit}` : ""}`;
+}
+/** Paise only when there are some. */
+export const rupees = n => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: Number(n || 0) % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(Number(n || 0));
+export const lineText = i => [quantityText(i.quantity, i.unit), i.rate && `at ${rupees(i.rate)}${i.unit ? `/${i.unit}` : ""}`].filter(Boolean).join(" ");
 
 /** Percentage change since the previous purchase, or null when there is nothing to compare or no change. */
 export function priceChange(item) {
@@ -103,7 +112,7 @@ export function priceChange(item) {
 }
 
 // Periods. Dates are YYYY-MM-DD in the business time zone.
-export const PERIODS = { month: "This month", last: "Last month", quarter: "3 months", year: "This year" };
+export const PERIODS = { month: "This month", last: "Last month", quarter: "Last 3 months", year: "This year" };
 const iso = (y, m, d) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
 export function periodRange(period, today) {
   const [y, m] = today.split("-").map(Number);
@@ -123,4 +132,30 @@ export function groupByDate(rows) {
     groups.at(-1).rows.push(row);
   }
   return groups;
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const isMonth = ({ from, to }) => from.endsWith("-01") && from.slice(0, 7) === to.slice(0, 7);
+const day = (d, year) => `${Number(d.slice(8))} ${MONTHS[Number(d.slice(5, 7)) - 1].slice(0, 3)}${year ? ` ${d.slice(0, 4)}` : ""}`;
+export function periodLabel(range) {
+  if (isMonth(range)) return `${MONTHS[Number(range.from.slice(5, 7)) - 1]} ${range.from.slice(0, 4)}`;
+  return `${day(range.from, range.from.slice(0, 4) !== range.to.slice(0, 4))} to ${day(range.to, true)}`;
+}
+/** The month before or after the one the range starts in; null when that month hasn't begun. */
+export function shiftMonth(range, step, today) {
+  const [y, m] = range.from.split("-").map(Number), from = iso(y, m - 1 + step, 1);
+  return from > today ? null : monthRange(from, today);
+}
+/** The month before, cut to the same number of days while the month shown is still running. Null when the range isn't a month. */
+export function comparisonRange(range, today) {
+  if (!isMonth(range)) return null;
+  const [y, m] = range.from.split("-").map(Number), end = iso(y, m - 1, 0), running = range.to === today && range.to !== iso(y, m, 0);
+  if (!running && range.to !== iso(y, m, 0)) return null;
+  const same = `${end.slice(0, 8)}${range.to.slice(8)}`;
+  return { from: iso(y, m - 2, 1), to: running && same < end ? same : end, running, month: MONTHS[Number(end.slice(5, 7)) - 1] };
+}
+export function comparisonText(total, before, comparison) {
+  if (!comparison || !(Number(before) > 0)) return "";
+  const difference = Math.round(Number(total) - Number(before)), than = comparison.running ? `by this day in ${comparison.month}` : `in ${comparison.month}`;
+  return difference === 0 ? `Same as ${than}` : `${rupees(Math.abs(difference))} ${difference > 0 ? "more" : "less"} than ${than}`;
 }
