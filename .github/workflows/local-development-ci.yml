@@ -57,7 +57,10 @@ jobs:
           done
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:5173/__prod_api/auth/login)" = 403
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://untrusted.example' http://localhost:5173/__prod_api/api/locations/public)" = 403
-          curl --fail --max-time 20 --silent http://localhost:5173/__prod_api/api/locations/public | python3 -c 'import json,sys; x=json.load(sys.stdin); assert isinstance(x,(list,dict)); print("Production API read succeeded")'
+          # This checks that the proxy works, not how fast it is: on a cold runner Vite is still bundling. Timings are printed to tell the two apart.
+          curl --fail --max-time 60 -sS -o /dev/null -w 'Direct API read: %{http_code} in %{time_total}s, %{size_download} bytes\n' https://migrate-prod-api.broandbro.in/api/locations/public
+          curl --fail --max-time 90 -sS -o "$RUNNER_TEMP/locations.json" -w 'Read through the proxy: %{http_code} in %{time_total}s\n' http://localhost:5173/__prod_api/api/locations/public
+          python3 -c 'import json,sys; x=json.load(sys.stdin); assert isinstance(x,(list,dict)); print("Production API read succeeded")' < "$RUNNER_TEMP/locations.json"
   local-backend:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

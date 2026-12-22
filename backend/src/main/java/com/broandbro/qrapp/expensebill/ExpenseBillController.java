@@ -9,6 +9,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -19,6 +20,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ExpenseBillController {
     private final ExpenseBillService bills;
+    private final ExpenseHistoryService history;
 
     @GetMapping
     public List<Map<String, Object>> open(Authentication auth, @RequestParam Long locationId) { return bills.open(auth, locationId); }
@@ -28,6 +30,25 @@ public class ExpenseBillController {
     public Map<String, Object> upload(Authentication auth, @RequestParam Long locationId, @RequestParam MultipartFile file) throws IOException {
         return bills.upload(auth, locationId, file.getOriginalFilename(), file.getBytes());
     }
+
+    /** Recorded expenses, newest first. A search looks through all dates. */
+    @GetMapping("/history")
+    public Map<String, Object> history(Authentication auth, @RequestParam Long locationId, @RequestParam LocalDate from, @RequestParam LocalDate to,
+                                       @RequestParam(required = false) String q, @RequestParam(required = false) String category, @RequestParam(defaultValue = "0") int offset) {
+        return history.expenses(auth, locationId, from, to, q, category, offset);
+    }
+    @GetMapping("/items")
+    public List<Map<String, Object>> items(Authentication auth, @RequestParam Long locationId, @RequestParam LocalDate from, @RequestParam LocalDate to) {
+        return history.items(auth, locationId, from, to);
+    }
+    @GetMapping("/items/purchases")
+    public List<Map<String, Object>> purchases(Authentication auth, @RequestParam Long locationId, @RequestParam String key) { return history.purchases(auth, locationId, key); }
+    @GetMapping("/suppliers")
+    public List<Map<String, Object>> suppliers(Authentication auth, @RequestParam Long locationId, @RequestParam LocalDate from, @RequestParam LocalDate to) {
+        return history.suppliers(auth, locationId, from, to);
+    }
+    @GetMapping("/{id}")
+    public Map<String, Object> bill(Authentication auth, @RequestParam Long locationId, @PathVariable Long id) { return history.bill(auth, locationId, id); }
 
     /** The original file, or with ?page= one page of a PDF as a picture. */
     @GetMapping("/{id}/file")

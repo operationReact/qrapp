@@ -27,7 +27,7 @@ public class BillReader {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final BigDecimal MAX = new BigDecimal("999999999999.99");
 
-    public record Item(String name, String quantity, BigDecimal amount) {}
+    public record Item(String name, BigDecimal quantity, String unit, BigDecimal rate, BigDecimal amount) {}
     public record Draft(boolean bill, String vendor, String gstin, String billNumber, LocalDate date, String category,
                         BigDecimal total, BigDecimal tax, String summary, List<Item> items, List<String> warnings) {}
 
@@ -53,7 +53,9 @@ public class BillReader {
               PACKAGING: containers, cups, bags, tissues. UTILITIES: electricity, water, gas cylinders, internet, phone. MAINTENANCE: repairs,
               cleaning, equipment service. TRANSPORT: delivery, fuel, courier. RENT, SALARIES, COMMISSION as named. OTHER when none fits.
             - summary: what was bought, in under 12 plain English words, such as "Rice, sunflower oil and toor dal".
-            - line_items: each printed line with its amount. English letters for names written in another script.
+            - line_items: every printed item, in order, one entry each. name: the product as printed, in English letters. quantity: the number only.
+              unit: kg, g, litre, ml, dozen, pc, box, packet or as printed. rate: price for one unit. amount: the line total.
+              Leave out subtotal, tax, discount and round-off lines.
             - unclear: which of total_amount, bill_date, vendor_name were hard to read or could be read another way.
             """;
 
@@ -104,7 +106,13 @@ public class BillReader {
         fields.put("is_bill", Map.of("type", "boolean"));
         for (String f : List.of("vendor_name", "vendor_gstin", "bill_number", "bill_date")) fields.put(f, text);
         fields.put("currency", text);
-        fields.put("line_items", Map.of("type", "array", "items", object(Map.of("name", Map.of("type", "string"), "quantity", text, "amount", number))));
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("name", Map.of("type", "string"));
+        item.put("quantity", number);
+        item.put("unit", text);
+        item.put("rate", number);
+        item.put("amount", number);
+        fields.put("line_items", Map.of("type", "array", "items", object(item)));
         fields.put("tax_amount", number);
         fields.put("total_amount", number);
         fields.put("category", Map.of("type", "string", "enum", CATEGORIES));
@@ -158,8 +166,9 @@ public class BillReader {
             if (items.size() == 100) { complete = false; break; }
             String name = text(i.path("name"), 120);
             if (name == null) continue;
-            BigDecimal value = amount(i.path("amount"));
-            items.add(new Item(name, text(i.path("quantity"), 30), value));
+            Item item = item(name, i.path("quantity").isNumber() ? i.path("quantity").decimalValue() : null, text(i.path("unit"), 20), amount(i.path("rate")), amount(i.path("amount")));
+            BigDecimal value = item.amount();
+            items.add(item);
             if (value == null) complete = false; else sum = sum.add(value);
         }
         if (complete && !items.isEmpty() && total != null) {
@@ -174,6 +183,26 @@ public class BillReader {
         return new Draft(n.path("is_bill").asBoolean(false), vendor, gstin, text(n.path("bill_number"), 60), date,
                 CATEGORIES.contains(category) ? category : "OTHER", total, tax, text(n.path("summary"), 160), items, warnings);
     }
+    private static final Map<String, String> UNITS = Map.ofEntries(Map.entry("kgs", "kg"), Map.entry("kilo", "kg"), Map.entry("kilos", "kg"),
+            Map.entry("gm", "g"), Map.entry("gms", "g"), Map.entry("grams", "g"), Map.entry("dozens", "dozen"), Map.entry("doz", "dozen"),
+            Map.entry("pcs", "pc"), Map.entry("piece", "pc"), Map.entry("pieces", "pc"), Map.entry("nos", "pc"), Map.entry("no", "pc"),
+            Map.entry("l", "litre"), Map.entry("ltr", "litre"), Map.entry("ltrs", "litre"), Map.entry("litres", "litre"), Map.entry("liter", "litre"), Map.entry("liters", "litre"),
+            Map.entry("boxes", "box"), Map.entry("packets", "packet"), Map.entry("pkt", "packet"), Map.entry("pkts", "packet"));
+
+    /** One spelling per unit, so prices of the same item can be compared; a missing rate or amount is worked out from the other two. */
+    static Item item(String name, BigDecimal quantity, String unit, BigDecimal rate, BigDecimal amount) {
+        if (quantity != null) quantity = quantity.setScale(3, RoundingMode.HALF_UP);
+        if (quantity != null && (quantity.signum() <= 0 || quantity.compareTo(new BigDecimal("999999999")) > 0)) quantity = null;
+        if (unit != null) {
+            unit = unit.trim().toLowerCase(Locale.ROOT).replaceAll("^\\.+|\\.+$", "");
+            unit = unit.isEmpty() ? null : UNITS.getOrDefault(unit, unit);
+        }
+        if (quantity != null && rate == null && amount != null) rate = positive(amount.divide(quantity, 2, RoundingMode.HALF_UP));
+        else if (quantity != null && rate != null && amount == null) amount = positive(rate.multiply(quantity).setScale(2, RoundingMode.HALF_UP));
+        return new Item(name, quantity, unit, rate, amount);
+    }
+    private static BigDecimal positive(BigDecimal v) { return v.signum() > 0 && v.compareTo(MAX) <= 0 ? v : null; }
+
     /** Within 2% or one rupee: round-off and small discounts are normal. */
     private static boolean near(BigDecimal a, BigDecimal total) {
         return a.subtract(total).abs().compareTo(total.multiply(new BigDecimal("0.02")).max(BigDecimal.ONE)) <= 0;
