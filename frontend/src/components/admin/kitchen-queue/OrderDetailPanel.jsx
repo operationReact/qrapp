@@ -741,7 +741,7 @@ export function KitchenQueueOrderDetailPanel({
                     {order.refundStatus === "MANUAL_REQUIRED" && (
                       <div className="space-y-2">
                         <p className="text-xs font-semibold text-amber-700">
-                          Automatic refund needs attention. Return ₹{Number(order.refundAmount || order.grandTotal || 0).toFixed(2)} to the customer, or verify it on the Razorpay dashboard, then enter the reference below.
+                          Automatic refund needs attention. Return ₹{Number(order.refundAmount || order.grandTotal || 0).toFixed(2)} to the customer, or verify it on the {order.paymentMethod === "PHONEPE" ? "PhonePe" : "Razorpay"} dashboard, then enter the reference below.
                         </p>
                         <div className="flex gap-2">
                           <input

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Link, useLocation } from "@tanstack/react-router";
 import { buttonVariants } from "@/components/ui/button";
-import { ArchiveIcon, ClockCountdownIcon, CreditCardIcon, WalletIcon, GiftIcon } from "@phosphor-icons/react";
+import { ArchiveIcon, DeviceMobileIcon, ClockCountdownIcon, CreditCardIcon, WalletIcon, GiftIcon } from "@phosphor-icons/react";
 import {
   Card,
   CardContent,
@@ -29,7 +29,9 @@ function SuccessPage() {
     ? "Wallet"
     : isPayAtStall
       ? "Pay at stall"
-      : "Razorpay";
+      : paymentMethod === "PHONEPE"
+        ? "PhonePe"
+        : "Razorpay";
 
   return (
     <div className="page-shell bg-background flex w-full min-h-screen justify-center py-6 sm:px-4">
@@ -113,6 +115,8 @@ function SuccessPage() {
                   <WalletIcon className="size-16" />
                 ) : isPayAtStall ? (
                   <CreditCardIcon className="size-16" />
+                ) : paymentMethod === "PHONEPE" ? (
+                  <DeviceMobileIcon className="size-16" />
                 ) : (
                   <img src="/razorpay.svg" alt="" className="size-16" />
                 )}

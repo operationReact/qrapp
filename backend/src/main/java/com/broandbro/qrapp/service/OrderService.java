@@ -921,6 +921,47 @@ public class OrderService {
        // whatsappService.sendOrderPlaced(order.getPhone(), order.getId());
     }
 
+    /** PhonePe confirmed the full amount. Only called by PhonePePaymentService, after its own amount check. */
+    @Transactional
+    public void markOrderPaidByPhonePe(Long orderId) {
+        Order order = orderRepo.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
+        if ("PAID".equalsIgnoreCase(order.getPaymentStatus()) || "REFUNDED".equalsIgnoreCase(order.getPaymentStatus())) {
+            return;
+        }
+        order.setPaymentStatus("PAID");
+        order.setPaymentMethod(PaymentMethod.PHONEPE);
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            // Cancelled while the customer was still paying: the money goes straight back.
+            refundService.initiateCancellationRefund(order, BusinessTime.now());
+        }
+        orderRepo.save(order);
+        log.info("[PaymentGateway] Order payment confirmed via PhonePe | orderId={} orderNumber={} status={}",
+                order.getId(), order.getOrderNumber(), order.getStatus());
+    }
+
+    /** Closes an order whose online payment ended without money, and puts reserved stock back. */
+    @Transactional
+    public void cancelUnpaidOrder(Long orderId, String reason) {
+        Order order = orderRepo.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
+        if (!"PENDING".equalsIgnoreCase(order.getPaymentStatus()) || !isCustomerCancellable(order)) {
+            return;
+        }
+        LocalDateTime now = BusinessTime.now();
+        OrderStatus previousStatus = order.getStatus();
+        order.setStatus(OrderStatus.CANCELLED);
+        order.setLastStatusChangedAt(now);
+        order.setCancelledAt(now);
+        order.setCancelledBy("SYSTEM");
+        order.setCancelReason(reason);
+        restoreRetailInventory(order);
+        refundService.initiateCancellationRefund(order, now);
+        orderRepo.save(order);
+        recordStatusHistory(order.getId(), previousStatus, OrderStatus.CANCELLED,
+                null, "SYSTEM", now, reason, null, "STATUS_CHANGE");
+    }
+
     @Transactional
     public void markOrderPaidByWallet(Long orderId) {
        Order order = orderRepo.findById(orderId).orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));

@@ -20,6 +20,7 @@ public class PaymentService {
     private final OrderRepository orderRepo;
     private final RazorpayService razorpayService;
     private final AppSettingService appSettingService;
+    private final PhonePeClient phonePeClient;
 
     @PostConstruct
     private void postConstruct() {
@@ -34,6 +35,15 @@ public class PaymentService {
 
     public boolean isRazorpayEnabled(Long locationId) {
         return appSettingService.isRazorpayEnabled(locationId, razorpayService.isEnabled());
+    }
+
+    /** Credentials are present and usable; says nothing about any location. */
+    public boolean isPhonePeConfigured() {
+        return phonePeClient.isEnabled();
+    }
+
+    public boolean isPhonePeEnabled(Long locationId) {
+        return phonePeClient.isEnabled() && appSettingService.isPhonePeEnabled(locationId);
     }
 
     public Map<String, Object> createRazorpayOrder(Long orderId, int amount) {

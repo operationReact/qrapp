@@ -38,6 +38,7 @@ public class PaymentConfigController {
         }
         return ResponseEntity.ok(Map.of(
                 "razorpayEnabled",   paymentService.isRazorpayEnabled(locationId),
+                "phonepeEnabled",    paymentService.isPhonePeEnabled(locationId),
                 "walletEnabled",     appSettingService.isWalletEnabled(locationId),
                 "payAtStallEnabled", payAtStall
         ));

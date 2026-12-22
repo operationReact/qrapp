@@ -19,6 +19,9 @@ export const walletGetTransactions = ({ page = 0, size = 20 } = {}) => {
 export const walletCreateOrder = (data) =>
   apiClient.post("/api/wallet/create-order", data).then((r) => r.data);
 
+export const walletCreatePhonePeOrder = (data) =>
+  apiClient.post("/api/wallet/phonepe/create-order", data).then((r) => r.data);
+
 export const walletVerifyPayment = (data) =>
   apiClient.post("/api/wallet/verify-payment", data).then((r) => r.data);
 

@@ -84,11 +84,7 @@ public class WalletService {
     @Transactional
     public CreateRazorpayOrderResponse createRazorpayOrder(User user, CreateRazorpayOrderRequest req) {
         User currentUser = validateCurrentUser(user);
-        BigDecimal amountRupees = BigDecimal.valueOf(validateAmount(req.getAmount())).setScale(2);
-        BigDecimal minTopUp = appSettingService.getWalletMinTopUp();
-        if (amountRupees.compareTo(minTopUp) < 0) {
-            throw new IllegalArgumentException("Minimum top-up amount is ₹" + minTopUp.stripTrailingZeros().toPlainString());
-        }
+        BigDecimal amountRupees = validateTopUpAmount(req.getAmount());
         String receipt = "wallet_" + currentUser.getId();
         // Razorpay API requires paise → multiply by 100 here only
         long amountPaise = amountRupees.movePointRight(2).longValueExact();
@@ -111,6 +107,58 @@ public class WalletService {
                 amountPaise,
                 "INR"
         );
+    }
+
+    public BigDecimal validateTopUpAmount(Long rupees) {
+        BigDecimal amount = BigDecimal.valueOf(validateAmount(rupees)).setScale(2);
+        BigDecimal minTopUp = appSettingService.getWalletMinTopUp();
+        if (amount.compareTo(minTopUp) < 0) {
+            throw new IllegalArgumentException("Minimum top-up amount is ₹" + minTopUp.stripTrailingZeros().toPlainString());
+        }
+        return amount;
+    }
+
+    @Transactional
+    public void recordPendingPhonePeTopUp(User user, BigDecimal amount, String reference) {
+        txRepository.save(WalletTransaction.builder()
+                .wallet(getOrCreateWallet(user))
+                .amount(amount)
+                .type(TransactionType.CREDIT)
+                .status(TransactionStatus.PENDING)
+                .providerOrderId(reference)
+                .referenceId(reference)
+                .description("Wallet top-up initiated via PhonePe")
+                .build());
+    }
+
+    /** Credits a top-up that PhonePe confirmed. Only called by PhonePePaymentService; repeats are ignored. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void completePhonePeTopUp(String reference) {
+        // Lock before reading the balance, so another top-up finishing now cannot be overwritten.
+        Wallet wallet = walletRepository.findByTopUpReferenceForUpdate(reference)
+                .orElseThrow(() -> new IllegalStateException("Wallet top-up not found: " + reference));
+        WalletTransaction topUp = txRepository.findByProviderOrderId(reference).orElseThrow();
+        if (topUp.getStatus() == TransactionStatus.SUCCESS) {
+            return;
+        }
+        wallet.setBalance(wallet.getBalance().add(topUp.getAmount()));
+        walletRepository.save(wallet);
+        topUp.setStatus(TransactionStatus.SUCCESS);
+        topUp.setDescription("Wallet top-up successful");
+        topUp.setBalanceAfter(wallet.getBalance());
+        txRepository.save(topUp);
+        evictWalletCache(wallet.getUser());
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void failPhonePeTopUp(String reference) {
+        txRepository.findByProviderOrderId(reference)
+                .filter(topUp -> topUp.getStatus() == TransactionStatus.PENDING)
+                .ifPresent(topUp -> {
+                    topUp.setStatus(TransactionStatus.FAILED);
+                    topUp.setDescription("Wallet top-up was not completed");
+                    txRepository.save(topUp);
+                });
     }
 
     @Transactional

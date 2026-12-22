@@ -110,6 +110,17 @@ public class AppSettingService {
         return setBooleanSetting("razorpay_enabled", locationId, enabled);
     }
 
+    /** Off until an admin switches it on for the location, even after credentials are configured. */
+    @Transactional(readOnly = true)
+    public boolean isPhonePeEnabled(Long locationId) {
+        return getBooleanSetting("phonepe_enabled", locationId, false);
+    }
+
+    @Transactional
+    public boolean setPhonePeEnabled(Long locationId, boolean enabled) {
+        return setBooleanSetting("phonepe_enabled", locationId, enabled);
+    }
+
     @Transactional(readOnly = true)
     public boolean isHallOfHappinessEnabled(Long locationId) {
         return getBooleanSetting("hall_of_happiness_enabled", locationId, true);

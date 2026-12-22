@@ -245,6 +245,7 @@ export function OrderCardSkeleton() {
 
 const REFUND_DESTINATION = {
   RAZORPAY: "Original payment method",
+  PHONEPE: "Original payment method",
   WALLET: "Wallet balance",
   PAY_AT_STALL: "Handled by stall team",
 };
@@ -291,7 +292,7 @@ function RefundTracker({ order }) {
   const requested = status === "PENDING" || status === "MANUAL_REQUIRED" || status === "REFUNDED";
   const completed = status === "REFUNDED";
   // For Razorpay, REFUNDED is set only after Razorpay confirms the bank credit. PENDING covers both "not yet sent" and "with the bank".
-  const bankRefund = order.paymentMethod === "RAZORPAY";
+  const bankRefund = ["RAZORPAY", "PHONEPE"].includes(order.paymentMethod);
   const headline = {
     REFUNDED: { label: "Refunded", tone: "bg-emerald-50 text-emerald-700 ring-emerald-200", Icon: CheckCircleIcon },
     PENDING: { label: "Refund processing", tone: "bg-amber-50 text-amber-700 ring-amber-200", Icon: ClockIcon },
@@ -299,7 +300,7 @@ function RefundTracker({ order }) {
   }[status] ?? { label: status, tone: "bg-slate-50 text-slate-700 ring-slate-200", Icon: ClockIcon };
   const message = {
     REFUNDED: bankRefund
-      ? "Razorpay has processed your refund to your original payment method. Your bank may take 5–7 working days to show it."
+      ? `${order.paymentMethod === "PHONEPE" ? "PhonePe" : "Razorpay"} has processed your refund to your original payment method. Your bank may take 5–7 working days to show it.`
       : "Your refund has been completed.",
     PENDING: bankRefund
       ? "Your refund is on its way to your original payment method. It can take up to 7 working days to be credited to your account."

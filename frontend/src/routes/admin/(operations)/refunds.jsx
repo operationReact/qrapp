@@ -83,7 +83,7 @@ const REFUND_META = {
   NOT_REQUIRED: { label: "Not required", tone: "none" },
 };
 
-const PAYMENT_LABELS = { RAZORPAY: "Razorpay", WALLET: "Wallet", PAY_AT_STALL: "Pay at stall" };
+const PAYMENT_LABELS = { RAZORPAY: "Razorpay", PHONEPE: "PhonePe", WALLET: "Wallet", PAY_AT_STALL: "Pay at stall" };
 
 function countKey(refundStatus) {
   return refundStatus || "ALL";
@@ -361,7 +361,7 @@ function RefundsPage() {
   const submitManualRefund = (orderId) => {
     const reference = (manualReferences[orderId] || "").trim();
     if (!reference) {
-      toast.error("Enter the Razorpay or bank refund reference first");
+      toast.error("Enter the gateway or bank refund reference first");
       return;
     }
     manualRefundMutation.mutate({ orderId, reference });
@@ -633,8 +633,8 @@ const DETAIL_TABS = [
 const REFUND_EVENT_STATUS = {
   PENDING: { title: "Refund initiated", tone: "" },
   PROCESSING: { title: "Refund sent for processing", tone: "" },
-  PROVIDER_ACCEPTED: { title: "Accepted by Razorpay, awaiting bank credit", tone: "" },
-  PROCESSED_BY_GATEWAY: { title: "Processed by Razorpay", tone: "" },
+  PROVIDER_ACCEPTED: { title: "Accepted by gateway, awaiting bank credit", tone: "" },
+  PROCESSED_BY_GATEWAY: { title: "Processed by gateway", tone: "" },
   SUCCEEDED: { title: "Credited to customer", tone: "" },
   FAILED: { title: "Refund failed", tone: "rf-timeline-card--alert" },
   MANUAL_REQUIRED: { title: "Refund needs manual action", tone: "rf-timeline-card--alert" },
@@ -793,12 +793,12 @@ function OrderDetailPanel({ order, loading, isOpen, tab, onTab, onClose, referen
               className="rf-input"
               value={reference}
               onChange={(event) => onReferenceChange(event.target.value)}
-              placeholder="Refund reference (Razorpay or bank)"
+              placeholder="Refund reference (gateway or bank)"
             />
             <button type="button" className="rf-btn rf-btn--primary" onClick={onProcess} disabled={submitting || retrying}>
               Process refund
             </button>
-            {order.paymentMethod === "RAZORPAY" && (
+            {["RAZORPAY", "PHONEPE"].includes(order.paymentMethod) && (
               <button type="button" className="rf-btn" onClick={onRetry} disabled={submitting || retrying}>
                 {retrying ? "Retrying..." : "Retry refund"}
               </button>

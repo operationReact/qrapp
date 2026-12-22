@@ -74,6 +74,13 @@ def main():
         "RAZORPAY_KEY": get("razorpay/key"),
         "RAZORPAY_SECRET": get("razorpay/secret"),
         "RAZORPAY_WEBHOOK_SECRET": get("razorpay/webhookSecret"),
+        # Optional: PhonePe stays hidden until its account is verified and these are set.
+        "PHONEPE_CLIENT_ID": get("phonepe/clientId"),
+        "PHONEPE_CLIENT_SECRET": get("phonepe/clientSecret"),
+        "PHONEPE_CLIENT_VERSION": get("phonepe/clientVersion"),
+        "PHONEPE_ENVIRONMENT": get("phonepe/environment") or "PRODUCTION",
+        "PHONEPE_WEBHOOK_USERNAME": get("phonepe/webhookUsername"),
+        "PHONEPE_WEBHOOK_PASSWORD": get("phonepe/webhookPassword"),
         "WHATSAPP_WEBHOOK_VERIFY_TOKEN": get("whatsapp/webhookVerifyToken"),
         "WHATSAPP_APP_SECRET": get("whatsapp/appSecret"),
         "WHATSAPP_PHONE_NUMBER_ID": get("whatsapp/phoneNumberId"),

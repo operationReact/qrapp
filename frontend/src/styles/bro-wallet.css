@@ -52,3 +52,4 @@
 .bb-wallet-footer summary {cursor:pointer;min-height:44px;align-content:center;}
 .bb-wallet-main button:focus-visible,.bb-wallet-main a:focus-visible,.bb-wallet-footer summary:focus-visible {outline:2px solid #b71930;outline-offset:2px;}
 @media(max-width:350px){.bb-wallet-main{width:calc(100% - 20px);gap:12px}.bb-wallet-page .bb-wallet-topup,.bb-wallet-history,.bb-wallet-balance{padding:12px}.bb-wallet-summary{gap:4px}.bb-wallet-summary>div+div{padding-left:5px}.bb-wallet-quick{gap:3px}.bb-wallet-quick button{font-size:10px;}.bb-wallet-emblem{width:52px;height:52px;}.bb-wallet-emblem svg{width:30px;}}
+.bb-wallet-quick.bb-wallet-gateway{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}

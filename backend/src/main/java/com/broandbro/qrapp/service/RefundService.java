@@ -65,6 +65,8 @@ public class RefundService {
     private final OrderRepository orderRepo;
     private final UserRepository userRepository;
     private final RazorpayService razorpayService;
+    private final PhonePeClient phonePeClient;
+    private final com.broandbro.qrapp.repository.PhonePePaymentRepository phonePePayments;
     private final WalletService walletService;
     private final ApplicationEventPublisher eventPublisher;
     private final TransactionTemplate requiresNewTx;
@@ -76,6 +78,8 @@ public class RefundService {
                          OrderRepository orderRepo,
                          UserRepository userRepository,
                          RazorpayService razorpayService,
+                         PhonePeClient phonePeClient,
+                         com.broandbro.qrapp.repository.PhonePePaymentRepository phonePePayments,
                          WalletService walletService,
                          ApplicationEventPublisher eventPublisher,
                          PlatformTransactionManager transactionManager,
@@ -85,6 +89,8 @@ public class RefundService {
         this.orderRepo = orderRepo;
         this.userRepository = userRepository;
         this.razorpayService = razorpayService;
+        this.phonePeClient = phonePeClient;
+        this.phonePePayments = phonePePayments;
         this.walletService = walletService;
         this.eventPublisher = eventPublisher;
         this.runRecorder = runRecorder;
@@ -126,6 +132,9 @@ public class RefundService {
         refund.setUpdatedAt(now);
 
         PaymentMethod method = order.getPaymentMethod();
+        com.broandbro.qrapp.entity.PhonePePayment phonePePayment = method != PaymentMethod.PHONEPE ? null
+                : phonePePayments.findFirstByOrderIdAndStateOrderByIdDesc(order.getId(),
+                        com.broandbro.qrapp.entity.PhonePePayment.STATE_COMPLETED).orElse(null);
         if (method == PaymentMethod.WALLET && order.getUserId() != null) {
             User owner = userRepository.findById(order.getUserId())
                     .orElseThrow(() -> new IllegalStateException("Wallet owner not found for order " + order.getId()));
@@ -137,6 +146,12 @@ public class RefundService {
             refund.setMethod(OrderRefund.METHOD_RAZORPAY);
             refund.setStatus(OrderRefund.STATUS_PENDING);
             refund.setPaymentId(order.getRazorpayPaymentId());
+            refund.setNextAttemptAt(now);
+        } else if (phonePePayment != null) {
+            refund.setMethod(OrderRefund.METHOD_PHONEPE);
+            refund.setStatus(OrderRefund.STATUS_PENDING);
+            // PhonePe refunds are made against our own order reference, not a payment id.
+            refund.setPaymentId(phonePePayment.getMerchantOrderId());
             refund.setNextAttemptAt(now);
         } else {
             refund.setMethod(OrderRefund.METHOD_MANUAL);
@@ -166,6 +181,7 @@ public class RefundService {
         if (schedulerJobControl.isPaused(SchedulerJobIds.REFUND_SWEEP)) {
             return;
         }
+        pollPhonePeRefunds();
         LocalDateTime now = BusinessTime.now();
         List<OrderRefund> due = refundRepo.findTop50ByStatusInAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(ACTIVE_STATUSES, now);
         if (due.isEmpty()) {
@@ -173,6 +189,53 @@ public class RefundService {
         }
         runRecorder.runScheduled(SchedulerJobIds.REFUND_SWEEP,
                 () -> due.forEach(refund -> processRefund(refund.getId())));
+    }
+
+    /** PhonePe requires polling as well as webhooks; a missed webhook must not leave a refund open forever. */
+    private void pollPhonePeRefunds() {
+        if (!phonePeClient.isEnabled()) {
+            return;
+        }
+        for (OrderRefund refund : refundRepo.findTop20ByMethodAndStatusAndUpdatedAtLessThanEqualOrderByUpdatedAtAsc(
+                OrderRefund.METHOD_PHONEPE, OrderRefund.STATUS_PROVIDER_ACCEPTED, BusinessTime.now().minusMinutes(10))) {
+            try {
+                syncPhonePeRefund(refund.getIdempotencyKey());
+            } catch (RuntimeException e) {
+                log.warn("[Refund] PhonePe status check failed; will retry | refundId={} reason={}", refund.getId(), e.getMessage());
+            }
+        }
+    }
+
+    /** Reads a refund's state from PhonePe and records it. False when the refund is not one of ours. */
+    public boolean syncPhonePeRefund(String refundKey) {
+        OrderRefund refund = refundRepo.findByIdempotencyKey(refundKey)
+                .filter(r -> OrderRefund.METHOD_PHONEPE.equals(r.getMethod())).orElse(null);
+        if (refund == null) {
+            return false;
+        }
+        PhonePeClient.RefundStatus status = phonePeClient.refundStatus(refundKey).orElse(null);
+        if (status == null) {
+            return false;
+        }
+        tx.executeWithoutResult(ignored -> {
+            switch (status.state()) {
+                case "COMPLETED" -> applyProviderRefundEvent(new ProviderRefundUpdate("refund.processed",
+                        status.refundId(), refundKey, refund.getPaymentId(), status.amountPaise()));
+                case "FAILED" -> applyProviderRefundEvent(new ProviderRefundUpdate("refund.failed",
+                        status.refundId(), refundKey, refund.getPaymentId(), status.amountPaise()));
+                default -> refundRepo.findById(refund.getId())
+                        .filter(r -> OrderRefund.STATUS_PROVIDER_ACCEPTED.equals(r.getStatus()))
+                        .ifPresent(r -> {
+                            r.setUpdatedAt(BusinessTime.now()); // moves it to the back of the polling queue
+                            refundRepo.save(r);
+                        });
+            }
+        });
+        return true;
+    }
+
+    private static String gatewayName(OrderRefund refund) {
+        return OrderRefund.METHOD_PHONEPE.equals(refund.getMethod()) ? "PhonePe" : "Razorpay";
     }
 
     /** Attempts a refund once. Never throws; every outcome is recorded on the refund row. */
@@ -224,6 +287,9 @@ public class RefundService {
     }
 
     private String obtainProviderRefundId(OrderRefund refund) {
+        if (OrderRefund.METHOD_PHONEPE.equals(refund.getMethod())) {
+            return obtainPhonePeRefundId(refund);
+        }
         if (refund.getAttempts() > 1) {
             Optional<String> prior = razorpayService.findRefundIdByKey(refund.getPaymentId(), refund.getIdempotencyKey());
             if (prior.isPresent()) {
@@ -234,6 +300,23 @@ public class RefundService {
         }
         long amountPaise = refund.getAmount().movePointRight(2).longValueExact();
         return razorpayService.refundPayment(refund.getPaymentId(), amountPaise, refund.getIdempotencyKey());
+    }
+
+    private String obtainPhonePeRefundId(OrderRefund refund) {
+        if (refund.getAttempts() > 1) {
+            Optional<PhonePeClient.RefundStatus> prior = phonePeClient.refundStatus(refund.getIdempotencyKey());
+            if (prior.isPresent()) {
+                if ("FAILED".equals(prior.get().state())) {
+                    throw new RazorpayService.RefundException(
+                            "PhonePe reported the refund as failed; complete it from the PhonePe dashboard", true, null);
+                }
+                if (prior.get().refundId() != null) {
+                    return prior.get().refundId();
+                }
+            }
+        }
+        long amountPaise = refund.getAmount().movePointRight(2).longValueExact();
+        return phonePeClient.refund(refund.getIdempotencyKey(), refund.getPaymentId(), amountPaise);
     }
 
     /**
@@ -257,7 +340,7 @@ public class RefundService {
             if (OrderRefund.STATUS_FAILED.equals(refund.getStatus())) {
                 // refund.failed arrived before this write. The provider refund exists, so a resend could duplicate it.
                 refund.setStatus(OrderRefund.STATUS_MANUAL_REQUIRED);
-                refund.setFailureReason(truncate("Razorpay reported the refund as failed; verify on the Razorpay dashboard"));
+                refund.setFailureReason(truncate(gatewayName(refund) + " reported the refund as failed; verify on its dashboard"));
                 orderRepo.findByIdForUpdate(refund.getOrderId())
                         .ifPresent(order -> applyOrderRefundStatus(order, refund));
                 return;
@@ -265,7 +348,7 @@ public class RefundService {
             refund.setStatus(OrderRefund.STATUS_PROVIDER_ACCEPTED);
             orderRepo.findByIdForUpdate(refund.getOrderId())
                     .ifPresent(order -> applyOrderRefundStatus(order, refund));
-            log.info("[Refund] Accepted by Razorpay; awaiting bank credit | refundId={} providerRefundId={}",
+            log.info("[Refund] Accepted by gateway; awaiting bank credit | refundId={} providerRefundId={}",
                     refundId, providerRefundId);
         });
     }
@@ -420,7 +503,7 @@ public class RefundService {
         refund.setNextAttemptAt(null);
         refund.setFailureReason(null);
         applyOrderRefundStatus(order, refund);
-        log.info("[Refund] Processed by Razorpay | refundId={} orderId={} providerRefundId={} bankCredited={}",
+        log.info("[Refund] Processed by gateway | refundId={} orderId={} providerRefundId={} bankCredited={}",
                 refund.getId(), refund.getOrderId(), providerRefundId, credited);
     }
 
@@ -435,14 +518,14 @@ public class RefundService {
         if (OrderRefund.STATUS_PROVIDER_ACCEPTED.equals(refund.getStatus())) {
             // Razorpay accepted this refund earlier; an automatic resend could pay the customer twice.
             refund.setStatus(OrderRefund.STATUS_MANUAL_REQUIRED);
-            refund.setFailureReason(truncate("Razorpay reported the accepted refund as failed; verify on the Razorpay dashboard"));
+            refund.setFailureReason(truncate(gatewayName(refund) + " reported the accepted refund as failed; verify on its dashboard"));
             refund.setNextAttemptAt(null);
             applyOrderRefundStatus(order, refund);
             log.warn("[Refund] Accepted refund later failed; manual verification required | refundId={}", refund.getId());
             return;
         }
         refund.setStatus(OrderRefund.STATUS_FAILED);
-        refund.setFailureReason(truncate("Razorpay reported the refund as failed"));
+        refund.setFailureReason(truncate(gatewayName(refund) + " reported the refund as failed"));
         refund.setNextAttemptAt(now.plus(backoff(refund.getAttempts())));
         applyOrderRefundStatus(order, refund);
         log.warn("[Refund] Confirmed failed by Razorpay webhook; will retry | refundId={} attempts={}",
@@ -494,8 +577,10 @@ public class RefundService {
     public OrderRefund retryEscalatedRefund(Long orderId, String actor) {
         OrderRefund refund = refundRepo.findFirstByOrderIdAndStatusOrderByIdDesc(orderId, OrderRefund.STATUS_MANUAL_REQUIRED)
                 .orElseThrow(() -> new IllegalArgumentException("No refund is awaiting manual action for this order."));
-        if (!OrderRefund.METHOD_RAZORPAY.equals(refund.getMethod()) || refund.getPaymentId() == null) {
-            throw new IllegalArgumentException("Only Razorpay refunds can be retried. Complete this refund manually instead.");
+        boolean gatewayRefund = OrderRefund.METHOD_RAZORPAY.equals(refund.getMethod())
+                || OrderRefund.METHOD_PHONEPE.equals(refund.getMethod());
+        if (!gatewayRefund || refund.getPaymentId() == null) {
+            throw new IllegalArgumentException("Only online payment refunds can be retried. Complete this refund manually instead.");
         }
         Order order = orderRepo.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));

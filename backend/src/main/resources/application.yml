@@ -127,6 +127,16 @@ razorpay:
   secret: ${RAZORPAY_SECRET:}
   webhookSecret: ${RAZORPAY_WEBHOOK_SECRET:}
 
+# PhonePe Standard Checkout v2. Unavailable until client id, secret and version are set.
+phonepe:
+  client-id: ${PHONEPE_CLIENT_ID:}
+  client-secret: ${PHONEPE_CLIENT_SECRET:}
+  client-version: ${PHONEPE_CLIENT_VERSION:}
+  environment: ${PHONEPE_ENVIRONMENT:PRODUCTION}
+  webhook-username: ${PHONEPE_WEBHOOK_USERNAME:}
+  webhook-password: ${PHONEPE_WEBHOOK_PASSWORD:}
+  return-base-url: ${PHONEPE_RETURN_BASE_URL:https://broandbro.in}
+
 
 openai:
   api-key: ${OPENAI_API_KEY:}
