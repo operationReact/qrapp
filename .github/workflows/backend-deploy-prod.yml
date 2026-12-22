@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'backend/src/main/java/com/broandbro/qrapp/recommendation/**'
+      - 'backend/src/main/java/com/broandbro/qrapp/expensebill/**'
       - 'backend/src/test/java/com/broandbro/qrapp/recommendation/**'
       - 'backend/src/main/java/com/broandbro/qrapp/repository/AppSettingRepository.java'
       - '.github/workflows/backend-deploy-prod.yml'
