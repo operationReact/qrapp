@@ -130,7 +130,8 @@ public class PromotionEligibilityService {
                 request.getDeliveryFee() != null ? request.getDeliveryFee() : BigDecimal.ZERO,
                 items
         );
-        return new EligibilityContext(userCtx, cartCtx, LocalDateTime.now());
+        // Start and end times are entered in business time, and order creation checks them the same way.
+        return new EligibilityContext(userCtx, cartCtx, com.broandbro.qrapp.time.BusinessTime.now());
     }
 
     private EligibilityContext buildContextFromValidateRequest(User user, ValidatePromotionRequest request) {

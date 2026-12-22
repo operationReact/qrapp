@@ -28,7 +28,15 @@ public class PromotionResponse {
     private BigDecimal rewardValue;
     private BigDecimal rewardMaxCap;
     private List<ScopeInfo> scopes;
+    private List<RuleInfo> rules;
     private LocalDateTime createdAt;
+
+    @Data
+    @Builder
+    public static class RuleInfo {
+        private String ruleType;
+        private String params;
+    }
 
     @Data
     @Builder
