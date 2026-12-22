@@ -10,7 +10,6 @@ import {
   getPreOrderItems,
   getAdminPreOrderItems,
   getPaymentConfig,
-  getAdminSettings,
 } from "../../services/order-service";
 
 export const myOrdersOptions = queryOptions({
@@ -88,11 +87,3 @@ export const paymentConfigOptions = (locationId = null) => queryOptions({
   retry: 2,
 });
 
-/** Admin — payment + feature flag settings. */
-export const adminSettingsOptions = queryOptions({
-  queryKey: ["admin", "settings", (() => {
-    try { return JSON.parse(localStorage.getItem("active-location") || "null")?.id || null; } catch { return null; }
-  })()],
-  queryFn: ({ queryKey }) => getAdminSettings(queryKey[2]),
-  staleTime: 1000 * 30,
-});

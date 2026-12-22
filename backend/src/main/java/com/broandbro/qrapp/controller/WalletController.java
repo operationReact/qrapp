@@ -72,12 +72,16 @@ public class WalletController {
     }
 
     @PostMapping("/create-order")
-    public ResponseEntity<CreateRazorpayOrderResponse> createOrder(@Valid @RequestBody CreateRazorpayOrderRequest req,
+    public ResponseEntity<?> createOrder(@Valid @RequestBody CreateRazorpayOrderRequest req,
                                                                    Authentication authentication) {
         User u = resolveCurrentUser(authentication);
         if (u == null) {
             log.warn("Wallet create-order request without valid authentication");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        }
+        if (req.getLocationId() != null && !paymentService.isRazorpayEnabled(req.getLocationId())) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(java.util.Map.of("message", "Razorpay is not available at this location."));
         }
         return ResponseEntity.ok(walletService.createRazorpayOrder(u, req));
     }

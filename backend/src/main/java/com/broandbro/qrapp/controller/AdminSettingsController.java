@@ -10,15 +10,15 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 /**
- * Admin Settings Controller
+ * Payment methods per location.
  *
- * PATCH /admin/settings/pay-at-stall   — enable / disable Pay at Stall
- * GET   /admin/settings                — read all relevant settings
+ * GET   /admin/settings            — read a location's payment methods
+ * PATCH /admin/settings/{method}   — switch one on or off for a location (super admin only)
  */
 @RestController
 @RequestMapping("/admin/settings")
 @RequiredArgsConstructor
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'SUPERUSER')")
 public class AdminSettingsController {
 
     private final AppSettingService appSettingService;
@@ -37,17 +37,15 @@ public class AdminSettingsController {
     }
 
     @PatchMapping("/{method}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'SUPERUSER')")
     public ResponseEntity<Map<String, Object>> togglePayment(
             @PathVariable String method, @RequestParam(required = false) Long locationId,
             @RequestBody Map<String, Boolean> body) {
         boolean enabled = Boolean.TRUE.equals(body.get("enabled"));
         if (locationId == null) {
-            if (!"pay-at-stall".equals(method)) {
-                throw new org.springframework.web.server.ResponseStatusException(
-                        org.springframework.http.HttpStatus.BAD_REQUEST, "locationId_required");
-            }
-            appSettingService.setPayAtStallEnabled(enabled);
-            return ResponseEntity.ok(Map.of("enabled", enabled, "method", method));
+            // A change without a location used to edit a hidden default that location settings override.
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "locationId_required");
         }
         switch (method) {
             case "wallet" -> appSettingService.setWalletEnabled(locationId, enabled);

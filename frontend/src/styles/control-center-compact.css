@@ -400,3 +400,4 @@
 .bb-partner-user-dialog .bb-partner-form-footer .cc-primary-action{background:#b42338!important;color:white!important}
 .bb-partner-user-dialog .bb-partner-field input:focus-visible{outline:2px solid #b42338;outline-offset:1px;box-shadow:none!important}
 @media(max-width:350px){.bb-partner-user-identity{flex-wrap:wrap}.bb-partner-user-identity>div:nth-child(2){min-width:100px}}
+.bb-payment-none{margin:0;padding:10px 12px;border-radius:10px;background:#fff1f0;color:#a3231a;font-size:13px;line-height:1.45}
