@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { approvalBody, billError, billForm, fileProblem, missingField, readError } from "./expenseBills.js";
+import { approvalBody, billError, billForm, editItem, fileProblem, groupByDate, itemForm, itemsCheck, missingField, monthRange, periodRange, priceChange, quantityText, readError } from "./expenseBills.js";
 
 const bill = { vendorName: "Balaji", totalAmount: 1240, billDate: "2026-12-20", category: "INGREDIENTS", summary: "Rice", billNumber: null };
 
 test("a fully read bill is ready to approve as it is", () => {
   assert.equal(missingField(billForm(bill), "2026-12-22"), null);
-  assert.deepEqual(approvalBody(billForm(bill)), { vendorName: "Balaji", amount: "1240", billDate: "2026-12-20", category: "INGREDIENTS", summary: "Rice", billNumber: "" });
+  assert.deepEqual(approvalBody(billForm(bill)), { vendorName: "Balaji", amount: "1240", billDate: "2026-12-20", category: "INGREDIENTS", summary: "Rice", billNumber: "", items: [] });
 });
 test("missing or impossible details stop approval", () => {
   const check = change => missingField({ ...billForm(bill), ...change }, "2026-12-22");
@@ -29,4 +29,33 @@ test("problems are explained in plain words", () => {
   assert.equal(billError({ response: { status: 500, data: {} } }, "Try again."), "Try again.");
   assert.match(billError({ isAxiosError: true }, "x"), /connection/);
   assert.match(readError("not_a_bill"), /doesn't look like a bill/);
+});
+test("items are edited, checked against the total and sent as separate records", () => {
+  const form = billForm({ ...bill, totalAmount: 90, items: [{ name: "Apples", quantity: 2, unit: "kg", rate: 35, amount: 70 }, { name: "Bananas", quantity: 2, unit: "dozen", rate: 10, amount: 20 }] });
+  assert.deepEqual(itemsCheck(form), { sum: 90, matches: true });
+  form.items[0] = editItem(form.items[0], "quantity", "3");
+  assert.equal(form.items[0].amount, "105");
+  assert.equal(itemsCheck(form).matches, false);
+  assert.equal(itemsCheck({ ...form, amount: "130" }, 5).matches, true);
+  form.items.push(itemForm());
+  const body = approvalBody(form);
+  assert.equal(body.items.length, 2);
+  assert.deepEqual(body.items[0], { name: "Apples", quantity: "3", unit: "kg", rate: "35", amount: "105" });
+  form.items[2].amount = "5";
+  assert.match(missingField(form, "2026-12-22"), /needs a name/);
+  assert.match(missingField({ ...form, items: [{ ...itemForm({ name: "Tea" }), amount: "-1" }] }, "2026-12-22"), /Tea/);
+});
+test("periods cover whole months and never pass today", () => {
+  assert.deepEqual(periodRange("month", "2026-12-22"), { from: "2026-12-01", to: "2026-12-22" });
+  assert.deepEqual(periodRange("last", "2027-01-05"), { from: "2026-12-01", to: "2026-12-31" });
+  assert.deepEqual(periodRange("quarter", "2027-01-05"), { from: "2026-11-01", to: "2027-01-05" });
+  assert.deepEqual(monthRange("2022-02-12", "2026-12-22"), { from: "2022-02-01", to: "2022-02-28" });
+  assert.equal(monthRange("2026-12-02", "2026-12-22").to, "2026-12-22");
+});
+test("prices, quantities and days read naturally", () => {
+  assert.equal(priceChange({ lastRate: 40, previousRate: 35 }), 14);
+  assert.equal(priceChange({ lastRate: 40, previousRate: 40 }), null);
+  assert.equal(priceChange({ lastRate: 40, previousRate: null }), null);
+  assert.equal(quantityText("2.500", "kg"), "2.5 kg");
+  assert.deepEqual(groupByDate([{ expenseDate: "a", id: 1 }, { expenseDate: "a", id: 2 }, { expenseDate: "b", id: 3 }]).map(g => g.rows.length), [2, 1]);
 });

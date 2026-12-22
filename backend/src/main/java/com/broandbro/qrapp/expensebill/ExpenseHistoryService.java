@@ -79,7 +79,7 @@ public class ExpenseHistoryService {
 
     public List<Map<String, Object>> purchases(Authentication auth, Long locationId, String key) {
         return scoped(auth, locationId, operator -> db.queryForList("""
-            SELECT i.id,i.name,i.quantity,i.unit,i.rate,i.amount,b.id AS "billId",b.expense_id AS "expenseId",b.bill_date::text AS "date",b.vendor_name AS "vendorName"
+            SELECT i.id,i.name,i.quantity,i.unit,i.rate,i.amount,b.id AS "billId",b.page_count AS "pages",b.bill_date::text AS "date",b.vendor_name AS "vendorName"
             FROM expense_bill_item i JOIN expense_bill b ON b.id=i.bill_id
             WHERE b.location_id=? AND b.operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT) AND b.status='APPROVED' AND i.name_key=?
             ORDER BY b.bill_date DESC,b.id DESC,i.position LIMIT 100

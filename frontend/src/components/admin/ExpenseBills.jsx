@@ -1,21 +1,21 @@
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CameraIcon, CaretLeftIcon, CaretRightIcon, CheckIcon, FilePdfIcon, PencilSimpleIcon, ReceiptIcon, SparkleIcon, SpinnerGapIcon, UploadSimpleIcon, WarningIcon } from "@phosphor-icons/react";
+import { CameraIcon, CaretLeftIcon, CaretRightIcon, CheckIcon, FilePdfIcon, PencilSimpleIcon, PlusIcon, ReceiptIcon, SparkleIcon, SpinnerGapIcon, UploadSimpleIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { apiClient } from "@/services";
 import { prepareImageForUpload } from "@/services/image-upload-utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { BILL_ACCEPT, EXPENSE_CATEGORIES, approvalBody, billError, billForm, fileProblem, isPdf, missingField, readError } from "@/lib/expenseBills";
+import { BILL_ACCEPT, EXPENSE_CATEGORIES, approvalBody, billError, billForm, editItem, fileProblem, isPdf, itemForm, itemsCheck, missingField, quantityText, readError } from "@/lib/expenseBills";
 
 const endpoint = "/api/admin/expense-bills";
-const money = n => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(n || 0));
-const shortDate = d => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+export const money = n => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(n || 0));
+export const shortDate = d => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+export const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
 /** Photograph or upload bills, let the AI fill in the details, then approve them into the expense ledger. */
-export default function ExpenseBills({ locationId, userId, onApproved }) {
+export default function ExpenseBills({ locationId, userId, onApproved, onManual }) {
   const qc = useQueryClient(), camera = useRef(null), files = useRef(null);
   const [uploading, setUploading] = useState(0);
   const key = ["expense-bills", userId, locationId];
@@ -59,6 +59,7 @@ export default function ExpenseBills({ locationId, userId, onApproved }) {
         <Button className="h-12" onClick={() => camera.current.click()}><CameraIcon weight="bold" /> Take photo</Button>
         <Button className="h-12" variant="outline" onClick={() => files.current.click()}><UploadSimpleIcon weight="bold" /> Upload files</Button>
       </div>
+      <button type="button" className="mt-1 min-h-10 w-full text-sm font-medium text-stone-700 underline underline-offset-2" onClick={onManual}>No bill? Type an expense</button>
       <input ref={camera} type="file" accept="image/jpeg,image/png,image/webp" capture="environment" className="hidden" aria-label="Take a photo of a bill" onChange={choose} />
       <input ref={files} type="file" accept={BILL_ACCEPT} multiple className="hidden" aria-label="Upload bills" onChange={choose} />
       {(uploading > 0 || reading.length > 0) && <p role="status" className="mt-3 flex items-center gap-2 rounded-lg bg-stone-50 p-2.5 text-sm text-stone-700">
@@ -78,18 +79,18 @@ function BillCard({ bill, locationId, refresh, onApproved }) {
   const failed = bill.status === "FAILED";
   const [form, setForm] = useState(() => billForm(bill));
   const [editing, setEditing] = useState(() => !failed && missingField(billForm(bill), today()) != null);
-  const [discarding, setDiscarding] = useState(false), [viewing, setViewing] = useState(false), [error, setError] = useState(null);
+  const [discarding, setDiscarding] = useState(false), [viewing, setViewing] = useState(false), [showAll, setShowAll] = useState(false), [error, setError] = useState(null);
   const params = { params: { locationId } };
   const act = useMutation({
     mutationFn: ({ path, body }) => apiClient.post(`${endpoint}/${bill.id}/${path}`, body, params),
     onSuccess: (_, { path }) => {
-      if (path === "approve") { toast.success(`${money(form.amount)} added to expenses`); onApproved(); }
+      if (path === "approve") onApproved({ amount: form.amount, date: form.billDate });
       return refresh();
     },
     onError: e => { setError(billError(e, "That didn't work. Please try again.")); if ([404, 409].includes(e.response?.status)) refresh(); },
   });
   const run = (path, body) => { setError(null); act.mutate({ path, body }); };
-  const missing = missingField(form, today());
+  const missing = missingField(form, today()), check = itemsCheck(form, bill.taxAmount);
   const set = name => e => setForm(f => ({ ...f, [name]: e.target.value }));
   const field = "flex min-w-0 flex-col gap-1 text-xs font-medium text-stone-700";
 
@@ -111,9 +112,9 @@ function BillCard({ bill, locationId, refresh, onApproved }) {
     {bill.warnings.length > 0 && <ul className="mt-3 space-y-1 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-900">
       {bill.warnings.map(w => <li key={w} className="flex gap-1.5"><WarningIcon weight="fill" className="mt-0.5 size-3.5 shrink-0" />{w}</li>)}
     </ul>}
-    {bill.items.length > 0 && <details className="mt-3 text-sm"><summary className="cursor-pointer text-xs font-medium text-stone-700">{bill.items.length} {bill.items.length === 1 ? "item" : "items"} on this bill</summary>
-      <ul className="mt-1 divide-y">{bill.items.map((i, n) => <li key={n} className="flex justify-between gap-3 py-1.5 text-xs"><span className="min-w-0 break-words">{i.name}{i.quantity ? ` × ${i.quantity}` : ""}</span><span className="shrink-0 tabular-nums">{i.amount == null ? "—" : money(i.amount)}</span></li>)}</ul>
-    </details>}
+    {!editing && form.items.length > 0 && <div className="mt-3 rounded-lg bg-stone-50 px-2.5 py-1"><ItemList items={showAll || form.items.length < 8 ? form.items : form.items.slice(0, 5)} />
+      {form.items.length > 7 && <button type="button" className="min-h-9 w-full text-xs font-semibold text-primary" onClick={() => setShowAll(v => !v)}>{showAll ? "Show less" : `Show all ${form.items.length} items`}</button>}
+    </div>}
     {editing && <div className="mt-3 grid grid-cols-2 gap-2 border-t pt-3">
       <label className={field}>Total (₹)<Input type="number" inputMode="decimal" min="0.01" step="0.01" value={form.amount} onChange={set("amount")} /></label>
       <label className={field}>Bill date<Input type="date" max={today()} value={form.billDate} onChange={set("billDate")} /></label>
@@ -122,6 +123,8 @@ function BillCard({ bill, locationId, refresh, onApproved }) {
       <label className={field}>What was bought<Input maxLength={160} value={form.summary} onChange={set("summary")} /></label>
       <label className={field}>Bill number<Input maxLength={60} value={form.billNumber} onChange={set("billNumber")} /></label>
     </div>}
+    {editing && <ItemEditor items={form.items} onChange={items => setForm(f => ({ ...f, items }))} />}
+    {check && (editing || check.matches) && <p className={`mt-2 flex items-center gap-1.5 text-xs ${check.matches ? "text-green-800" : "text-amber-900"}`}>{check.matches ? <><CheckIcon weight="bold" className="size-3.5" /> Items match the total</> : <><WarningIcon weight="fill" className="size-3.5" /> Items add up to {money(check.sum)}, not {money(form.amount)}</>}</p>}
     {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
     {editing && missing && <p className="mt-3 text-xs text-stone-600">{missing}</p>}
     {discarding ? <div className="mt-3 flex flex-wrap items-center gap-2"><p className="w-full text-sm">Discard this bill? It won't be added to expenses.</p>
@@ -141,6 +144,31 @@ function BillCard({ bill, locationId, refresh, onApproved }) {
   </article>;
 }
 
+export function ItemList({ items, onSelect }) {
+  return <ul className="divide-y divide-stone-200">{items.map((i, n) => {
+    const line = <><span className="min-w-0 flex-1"><span className="block break-words text-sm font-medium">{i.name}</span>
+      {(i.quantity || i.rate) ? <span className="block text-xs text-stone-600">{i.quantity ? quantityText(i.quantity, i.unit) : ""}{i.quantity && i.rate ? " × " : ""}{i.rate ? money(i.rate) : ""}</span> : null}</span>
+      <span className="shrink-0 text-sm font-medium tabular-nums">{i.amount ? money(i.amount) : "—"}</span></>;
+    return <li key={n}>{onSelect ? <button type="button" className="flex w-full items-center gap-3 py-2 text-left" onClick={() => onSelect(i)}>{line}<CaretRightIcon className="size-3.5 shrink-0 text-stone-400" /></button> : <span className="flex items-center gap-3 py-2">{line}</span>}</li>;
+  })}</ul>;
+}
+
+function ItemEditor({ items, onChange }) {
+  const change = (n, name) => e => onChange(items.map((i, k) => k === n ? editItem(i, name, e.target.value) : i));
+  const number = (i, n, name, label) => <label className="min-w-0 text-[11px] text-stone-600">{label}<Input type="number" inputMode="decimal" min="0" step="any" className="px-2" value={i[name]} onChange={change(n, name)} /></label>;
+  return <fieldset className="mt-3 border-t pt-3"><legend className="sr-only">Items</legend>
+    <p className="text-sm font-semibold">Items</p>
+    {items.map((i, n) => <div key={n} className="mt-2 rounded-lg bg-stone-50 p-2">
+      <div className="flex gap-1.5"><Input aria-label={`Item ${n + 1} name`} placeholder="Item name" maxLength={120} value={i.name} onChange={change(n, "name")} />
+        <Button size="icon" variant="ghost" aria-label={`Remove ${i.name || "item"}`} onClick={() => onChange(items.filter((_, k) => k !== n))}><XIcon /></Button></div>
+      <div className="mt-1.5 grid gap-1.5" style={{ gridTemplateColumns: "1fr 1fr 1.2fr 1.3fr" }}>{number(i, n, "quantity", "Qty")}
+        <label className="min-w-0 text-[11px] text-stone-600">Unit<Input className="px-2" maxLength={20} autoCapitalize="none" value={i.unit} onChange={change(n, "unit")} /></label>
+        {number(i, n, "rate", "Rate ₹")}{number(i, n, "amount", "Amount ₹")}</div>
+    </div>)}
+    {items.length < 100 && <Button className="mt-2 h-10 w-full" variant="outline" onClick={() => onChange([...items, itemForm()])}><PlusIcon weight="bold" /> Add item</Button>}
+  </fieldset>;
+}
+
 /** Bills are private, so pictures are fetched with the user's sign-in instead of a public link. */
 function useBillImage(id, locationId, page) {
   return useQuery({
@@ -157,7 +185,7 @@ function useBillImage(id, locationId, page) {
     staleTime: Infinity, gcTime: 60_000, retry: 1,
   });
 }
-function BillImage({ bill, locationId, page = 0, className }) {
+export function BillImage({ bill, locationId, page = 0, className }) {
   const { data: url, isError } = useBillImage(bill.id, locationId, page);
   if (isError) return <span className="flex h-full min-h-20 w-full flex-col items-center justify-center gap-1 p-2 text-center text-[11px] text-stone-600">{bill.contentType === "application/pdf" ? <FilePdfIcon className="size-6" /> : <ReceiptIcon className="size-6" />}No preview</span>;
   return url ? <img src={url} alt="Bill" className={className} /> : <span className="flex h-full min-h-20 w-full items-center justify-center"><SpinnerGapIcon className="size-5 animate-spin text-stone-400" /></span>;

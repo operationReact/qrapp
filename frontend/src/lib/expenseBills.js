@@ -21,6 +21,7 @@ const UPLOAD_ERRORS = {
   bill_already_handled: "Someone already approved or discarded this bill.",
   bill_not_found: "This bill was already handled.",
   invalid_expense: "Check the date, category and amount.",
+  invalid_bill_item: "Check the items: each needs a name, and amounts above zero.",
 };
 export function billError(error, fallback) {
   if (error && !error.response) return error.isAxiosError ? "No connection. Please try again." : fallback;
@@ -40,6 +41,7 @@ export function billForm(bill) {
   return {
     vendorName: bill.vendorName || "", amount: bill.totalAmount == null ? "" : String(bill.totalAmount), billDate: bill.billDate || "",
     category: bill.category || "", summary: bill.summary || "", billNumber: bill.billNumber || "",
+    items: (bill.items || []).map(itemForm),
   };
 }
 
@@ -51,10 +53,74 @@ export function missingField(form, today) {
   if (form.billDate > today) return "The bill date can't be in the future.";
   if (!form.category) return "Choose a category.";
   if (!form.vendorName.trim() && !form.summary.trim()) return "Enter the supplier or what was bought.";
-  return null;
+  return itemProblem(form.items);
 }
 
 export const approvalBody = form => ({
   vendorName: form.vendorName.trim(), amount: form.amount, billDate: form.billDate, category: form.category,
   summary: form.summary.trim(), billNumber: form.billNumber.trim(),
+  items: filledItems(form.items).map(i => ({ name: i.name.trim(), quantity: i.quantity || null, unit: i.unit.trim() || null, rate: i.rate || null, amount: i.amount || null })),
 });
+
+// Items on a bill
+const text = v => v == null ? "" : String(v);
+export const itemForm = i => ({ name: i?.name || "", quantity: text(i?.quantity), unit: i?.unit || "", rate: text(i?.rate), amount: text(i?.amount) });
+const filledItems = (items = []) => items.filter(i => i.name.trim() || i.quantity || i.rate || i.amount);
+const valid = (v, decimals) => !v || (Number(v) > 0 && new RegExp(`^\\d{1,9}(\\.\\d{1,${decimals}})?$`).test(v));
+
+function itemProblem(items) {
+  for (const i of filledItems(items)) {
+    if (!i.name.trim()) return "Every item needs a name.";
+    if (!valid(i.quantity, 3) || !valid(i.rate, 2) || !valid(i.amount, 2)) return `Check the numbers for ${i.name.trim()}.`;
+  }
+  return null;
+}
+
+/** Changing the quantity or rate updates the line amount. */
+export function editItem(item, name, value) {
+  const next = { ...item, [name]: value };
+  if ((name === "quantity" || name === "rate") && Number(next.quantity) > 0 && Number(next.rate) > 0)
+    next.amount = String(Math.round(Number(next.quantity) * Number(next.rate) * 100) / 100);
+  return next;
+}
+
+/** Whether the items explain the bill total, with or without tax. Null when some amounts are missing. */
+export function itemsCheck(form, tax) {
+  const items = filledItems(form.items), total = Number(form.amount);
+  if (!items.length || !(total > 0) || items.some(i => !(Number(i.amount) > 0))) return null;
+  const sum = Math.round(items.reduce((a, i) => a + Number(i.amount), 0) * 100) / 100;
+  const near = v => Math.abs(v - total) <= Math.max(1, total * 0.02);
+  return { sum, matches: near(sum) || near(sum + Number(tax || 0)) };
+}
+
+export const quantityText = (quantity, unit) => quantity == null ? "" : `${Number(quantity)}${unit ? ` ${unit}` : ""}`;
+
+/** Percentage change since the previous purchase, or null when there is nothing to compare or no change. */
+export function priceChange(item) {
+  const now = Number(item.lastRate), before = Number(item.previousRate);
+  if (!(now > 0) || !(before > 0)) return null;
+  return Math.round((now - before) / before * 100) || null;
+}
+
+// Periods. Dates are YYYY-MM-DD in the business time zone.
+export const PERIODS = { month: "This month", last: "Last month", quarter: "3 months", year: "This year" };
+const iso = (y, m, d) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
+export function periodRange(period, today) {
+  const [y, m] = today.split("-").map(Number);
+  if (period === "last") return { from: iso(y, m - 2, 1), to: iso(y, m - 1, 0) };
+  if (period === "quarter") return { from: iso(y, m - 3, 1), to: today };
+  if (period === "year") return { from: iso(y, 0, 1), to: today };
+  return { from: iso(y, m - 1, 1), to: today };
+}
+export function monthRange(date, today) {
+  const [y, m] = date.split("-").map(Number), to = iso(y, m, 0);
+  return { from: iso(y, m - 1, 1), to: to > today ? today : to };
+}
+export function groupByDate(rows) {
+  const groups = [];
+  for (const row of rows) {
+    if (groups.at(-1)?.date !== row.expenseDate) groups.push({ date: row.expenseDate, rows: [] });
+    groups.at(-1).rows.push(row);
+  }
+  return groups;
+}
