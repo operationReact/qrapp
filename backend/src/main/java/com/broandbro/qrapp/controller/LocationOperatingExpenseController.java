@@ -46,7 +46,7 @@ public class LocationOperatingExpenseController {
         if(rows.size()!=1) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"location_access_denied");
         return rows.get(0);
     }
-    static void validateRange(LocalDate from, LocalDate to) {
+    public static void validateRange(LocalDate from, LocalDate to) {
         if(from==null || to==null || to.isBefore(from) || ChronoUnit.DAYS.between(from,to)>366)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"invalid_expense_period");
     }

@@ -3,6 +3,7 @@ package com.broandbro.qrapp.controller;
 import com.broandbro.qrapp.expensebill.BillReader;
 import com.broandbro.qrapp.expensebill.ExpenseBillService;
 import com.broandbro.qrapp.expensebill.ExpenseBillService.Approval;
+import com.broandbro.qrapp.expensebill.ExpenseHistoryService;
 import com.broandbro.qrapp.time.BusinessTime;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -26,6 +27,7 @@ import static org.mockito.Mockito.*;
 class ExpenseBillDatabaseTest extends OperatingModelDatabaseTest {
  private final BillReader reader=mock(BillReader.class);
  private ExpenseBillService bills;
+ private ExpenseHistoryService history;
  private LocationOperatingExpenseController ledger;
  private Authentication admin,stranger;
  private final LocalDate day=BusinessTime.today();
@@ -33,19 +35,25 @@ class ExpenseBillDatabaseTest extends OperatingModelDatabaseTest {
  @BeforeEach void billSchema() throws Exception {
   db.execute("ALTER TABLE users ADD COLUMN phone TEXT, ADD COLUMN active BOOLEAN, ADD COLUMN must_change_password BOOLEAN, ADD COLUMN role TEXT, ADD COLUMN is_super_user BOOLEAN");
   db.execute("CREATE TABLE user_location_access(user_id BIGINT,location_id BIGINT,role TEXT,active BOOLEAN)");
-  for(String migration:List.of("V183__food_court_operating_expenses.sql","V193__expense_bills.sql")){
-   try(var in=new ClassPathResource("db/migration/"+migration).getInputStream()){db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));}
-  }
+  migrate("V183__food_court_operating_expenses.sql");migrate("V193__expense_bills.sql");
   db.execute("INSERT INTO users VALUES(1,'admin',true,false,'ADMIN',false),(2,'stranger',true,false,'ADMIN',false)");
   db.execute("INSERT INTO user_location_access VALUES(1,1,'ADMIN',true),(2,2,'ADMIN',true)");
+  // A bill read before items had their own rows.
+  db.update("INSERT INTO expense_bill(location_id,status,file_name,content_type,file_bytes,file_hash,uploaded_by,line_items) VALUES(2,'REVIEW','old.jpg','image/jpeg','x',repeat('a',64),1,?)",
+   "[{\"name\":\"Oranges\",\"quantity\":\"2 dozens\",\"amount\":22.0},{\"name\":\"Tea\",\"quantity\":null,\"amount\":null}]");
+  migrate("V194__expense_bill_items.sql");
   bills=new ExpenseBillService(db,new DataSourceTransactionManager(db.getDataSource()),reader);
   ledger=new LocationOperatingExpenseController(db);
+  history=new ExpenseHistoryService(db,new DataSourceTransactionManager(db.getDataSource()));
   admin=user("admin");stranger=user("stranger");
+ }
+ private void migrate(String file) throws Exception {
+  try(var in=new ClassPathResource("db/migration/"+file).getInputStream()){db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));}
  }
  private Authentication user(String phone){var a=mock(Authentication.class);when(a.getName()).thenReturn(phone);return a;}
  private byte[] photo(int n){return new byte[]{(byte)0xFF,(byte)0xD8,(byte)0xFF,(byte)n};}
  private BillReader.Draft draft(String number){
-  return new BillReader.Draft(true,"Sri Balaji Traders",null,number,day,"INGREDIENTS",new BigDecimal("1240.00"),null,"Rice and oil",List.of(new BillReader.Item("Rice","2",new BigDecimal("1240.00"))),List.of());
+  return new BillReader.Draft(true,"Sri Balaji Traders",null,number,day,"INGREDIENTS",new BigDecimal("1240.00"),null,"Rice and oil",List.of(item("Apples","2","kg","35","70"),item("Rice","1","bag","1170","1170")),List.of());
  }
  private Long upload(int n){return ((Number)bills.upload(admin,1L,"bill.jpg",photo(n)).get("id")).longValue();}
  private Map<String,Object> settled(Long id) throws Exception {
@@ -56,7 +64,9 @@ class ExpenseBillDatabaseTest extends OperatingModelDatabaseTest {
   }
   return fail("bill was never read");
  }
- private Approval approval(){return new Approval(day,"INGREDIENTS",new BigDecimal("1250.00"),"Sri Balaji Traders","104","Rice and oil");}
+ private Approval approval(){return approval(day,null);}
+ private Approval approval(LocalDate date,List<BillReader.Item> items){return new Approval(date,"INGREDIENTS",new BigDecimal("1250.00"),"Sri Balaji Traders","104","Rice and oil",items);}
+ private BillReader.Item item(String name,String quantity,String unit,String rate,String amount){return new BillReader.Item(name,new BigDecimal(quantity),unit,new BigDecimal(rate),new BigDecimal(amount));}
  private BigDecimal total(){return (BigDecimal)ledger.list(admin,1L,day,day).get("total");}
  private void status(int code,org.junit.jupiter.api.function.Executable e){assertEquals(code,assertThrows(ResponseStatusException.class,e).getStatusCode().value());}
 
@@ -87,6 +97,36 @@ class ExpenseBillDatabaseTest extends OperatingModelDatabaseTest {
   status(404,()->bills.approve(stranger,2L,id,approval()));
   status(404,()->bills.discard(stranger,2L,id));
  }
+ @Test void itemsOfEarlierBillsBecomeRows(){
+  var rows=db.queryForList("SELECT name,name_key,quantity,unit,rate,amount FROM expense_bill_item ORDER BY position");
+  assertEquals(2,rows.size());
+  assertEquals("orange",rows.get(0).get("name_key"));assertEquals("dozen",rows.get(0).get("unit"));
+  assertEquals(0,new BigDecimal("11").compareTo((BigDecimal)rows.get(0).get("rate")));
+  assertNull(rows.get(1).get("quantity"));
+ }
+ @Test void approvedItemsCanBeSearchedAndPricesCompared() throws Exception {
+  when(reader.read(any(),anyString())).thenReturn(draft("1"),draft("2"));
+  Long first=upload(1);assertEquals(2,((com.fasterxml.jackson.databind.JsonNode)settled(first).get("items")).size());
+  assertTrue(history.items(admin,1L,day,day).isEmpty());
+  bills.approve(admin,1L,first,approval(day.minusDays(3),null));
+  Long second=upload(2);settled(second);
+  status(400,()->bills.approve(admin,1L,second,approval(day,List.of(new BillReader.Item(" ",null,null,null,null)))));
+  bills.approve(admin,1L,second,approval(day,List.of(item("apple","3","Kgs","40","120"))));
+  var items=history.items(admin,1L,day.minusDays(5),day);
+  var apple=items.stream().filter(i->"apple".equals(i.get("key"))).findFirst().orElseThrow();
+  assertEquals(0,new BigDecimal("190").compareTo((BigDecimal)apple.get("total")));
+  assertEquals(0,new BigDecimal("40").compareTo((BigDecimal)apple.get("lastRate")));
+  assertEquals(0,new BigDecimal("35").compareTo((BigDecimal)apple.get("previousRate")));
+  assertEquals(2,history.purchases(admin,1L,"apple").size());
+  // Search covers all dates and looks inside bills.
+  assertEquals(2,((List<?>)history.expenses(admin,1L,day,day,"appl",null,0).get("expenses")).size());
+  assertEquals(1,((List<?>)history.expenses(admin,1L,day,day,null,"INGREDIENTS",0).get("expenses")).size());
+  assertEquals(0,((List<?>)history.expenses(admin,1L,day,day,null,"RENT",0).get("expenses")).size());
+  assertEquals(0,new BigDecimal("2500").compareTo((BigDecimal)history.suppliers(admin,1L,day.minusDays(5),day).get(0).get("total")));
+  assertEquals("Sri Balaji Traders",history.bill(admin,1L,second).get("vendorName"));
+  status(403,()->history.items(stranger,1L,day,day));status(404,()->history.bill(stranger,2L,second));
+  assertTrue(history.purchases(stranger,2L,"apple").isEmpty());
+ }
  @Test void aSecondPhotoOfTheSameBillIsFlagged() throws Exception {
   when(reader.read(any(),anyString())).thenReturn(draft("INV-104"),draft("inv 104"));
   settled(upload(1));
@@ -101,7 +141,7 @@ class ExpenseBillDatabaseTest extends OperatingModelDatabaseTest {
   bills.discard(admin,1L,id);
   status(409,()->bills.approve(admin,1L,id,approval()));
   Long typed=upload(2);assertEquals("FAILED",settled(typed).get("status"));
-  status(400,()->bills.approve(admin,1L,typed,new Approval(day,"INGREDIENTS",null,"A",null,null)));
+  status(400,()->bills.approve(admin,1L,typed,new Approval(day,"INGREDIENTS",null,"A",null,null,null)));
   bills.approve(admin,1L,typed,approval());
   assertEquals(0,new BigDecimal("1250.00").compareTo(total()));
  }

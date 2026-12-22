@@ -18,7 +18,7 @@ class BillReaderTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 22);
     private static final String GOOD = """
             {"is_bill":true,"vendor_name":" Sri Balaji  Traders ","vendor_gstin":"36abcde1234f1z5","bill_number":"INV-104","bill_date":"2026-12-20",
-             "currency":"INR","line_items":[{"name":"Rice 25kg","quantity":"2","amount":2800},{"name":"Oil","quantity":"5 L","amount":750.5}],
+             "currency":"INR","line_items":[{"name":"Rice 25kg","quantity":2,"unit":"Bags","rate":1400,"amount":2800},{"name":"Oil","quantity":5,"unit":"Ltr.","rate":null,"amount":750.5}],
              "tax_amount":177.53,"total_amount":3728.03,"category":"INGREDIENTS","summary":"Rice and oil","unclear":[]}""";
 
     private static BillReader.Draft read(String json) throws Exception { return BillReader.parse(JSON.readTree(json), TODAY); }
@@ -31,7 +31,9 @@ class BillReaderTest {
         assertThat(d.gstin()).isEqualTo("36ABCDE1234F1Z5");
         assertThat(d.total()).isEqualByComparingTo("3728.03");
         assertThat(d.date()).isEqualTo(LocalDate.of(2026, 12, 20));
-        assertThat(d.items()).hasSize(2);
+        assertThat(d.items()).containsExactly(
+                new BillReader.Item("Rice 25kg", new java.math.BigDecimal("2.000"), "bags", new java.math.BigDecimal("1400.00"), new java.math.BigDecimal("2800.00")),
+                new BillReader.Item("Oil", new java.math.BigDecimal("5.000"), "litre", new java.math.BigDecimal("150.10"), new java.math.BigDecimal("750.50")));
         assertThat(d.warnings()).isEmpty();
     }
 
@@ -64,6 +66,7 @@ class BillReaderTest {
         assertThat(first.path("image_url").asText()).isEqualTo("data:image/jpeg;base64,AQ==");
         assertThat(photo.path("store").asBoolean(true)).isFalse();
         JsonNode schema = photo.at("/text/format/schema");
+        assertThat(schema.at("/properties/line_items/items/required").size()).isEqualTo(5);
         assertThat(schema.path("required").size()).isEqualTo(schema.path("properties").size());
         assertThat(JSON.<JsonNode>valueToTree(BillReader.request("m", new byte[]{1}, "application/pdf")).at("/input/0/content/0/type").asText()).isEqualTo("input_file");
     }

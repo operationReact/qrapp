@@ -19,6 +19,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.util.*;
 import java.util.concurrent.*;
@@ -32,7 +33,12 @@ import java.util.concurrent.*;
 public class ExpenseBillService {
     private static final ObjectMapper JSON = new ObjectMapper();
     static final int MAX_ATTEMPTS = 3;
-    public record Approval(LocalDate billDate, String category, BigDecimal amount, String vendorName, String billNumber, String summary) {}
+    public record Approval(LocalDate billDate, String category, BigDecimal amount, String vendorName, String billNumber, String summary, List<BillReader.Item> items) {}
+    static final int MAX_ITEMS = 100;
+    static final String ITEMS = """
+            (SELECT coalesce(json_agg(json_build_object('name',i.name,'key',i.name_key,'quantity',i.quantity,'unit',i.unit,'rate',i.rate,'amount',i.amount) ORDER BY i.position),'[]')::text
+             FROM expense_bill_item i WHERE i.bill_id=b.id) AS "items"
+            """;
     public record StoredFile(String name, String contentType, byte[] bytes) {}
 
     private final JdbcTemplate db;
@@ -76,7 +82,8 @@ public class ExpenseBillService {
             var rows = db.queryForList("""
                 SELECT b.id,b.status,b.file_name AS "fileName",b.content_type AS "contentType",b.page_count AS "pages",b.vendor_name AS "vendorName",
                   b.vendor_gstin AS "vendorGstin",b.bill_number AS "billNumber",b.bill_date::text AS "billDate",b.category,b.total_amount AS "totalAmount",
-                  b.tax_amount AS "taxAmount",b.summary,b.line_items AS "items",b.warnings,b.read_error AS "readError",b.uploaded_at AS "uploadedAt",
+                  b.tax_amount AS "taxAmount",b.summary,b.warnings,b.read_error AS "readError",b.uploaded_at AS "uploadedAt",""" + ITEMS + """
+                  ,
                   (SELECT o.status||'|'||coalesce(o.bill_date::text,'') FROM expense_bill o
                     WHERE o.location_id=b.location_id AND o.operator_id IS NOT DISTINCT FROM b.operator_id AND o.id<>b.id
                       AND o.status IN ('REVIEW','APPROVED') AND (o.status='APPROVED' OR o.id<b.id) AND o.total_amount=b.total_amount
@@ -118,6 +125,7 @@ public class ExpenseBillService {
     public Map<String, Object> approve(Authentication auth, Long locationId, Long id, Approval a) {
         String vendor = clean(a == null ? null : a.vendorName(), 120), number = clean(a == null ? null : a.billNumber(), 60), summary = clean(a == null ? null : a.summary(), 160);
         String description = description(vendor, summary, number);
+        List<BillReader.Item> items = checked(a == null ? null : a.items());
         ExpenseRequest expense = a == null ? null : new ExpenseRequest(a.billDate(), a.category(), a.amount(), description);
         LocationOperatingExpenseController.validateExpense(expense);
         return tx.execute(t -> {
@@ -134,6 +142,7 @@ public class ExpenseBillService {
                 UPDATE expense_bill SET status='APPROVED',expense_id=?,vendor_name=?,bill_number=?,summary=?,bill_date=?,category=?,total_amount=?,
                   reviewed_by=?,reviewed_at=now() WHERE id=?
                 """, expenseId, vendor, number, summary, a.billDate(), a.category(), a.amount(), s.userId(), id);
+            if (items != null) replaceItems(id, items);
             return Map.of("expenseId", expenseId);
         });
     }
@@ -195,11 +204,33 @@ public class ExpenseBillService {
         }
     }
     private void save(Long id, BillReader.Draft d) {
-        db.update("""
+        tx.executeWithoutResult(t -> { if (db.update("""
             UPDATE expense_bill SET status='REVIEW',vendor_name=?,vendor_gstin=?,bill_number=?,bill_date=?,category=?,total_amount=?,tax_amount=?,
-              summary=?,line_items=?,warnings=?,read_error=NULL WHERE id=? AND status='READING'
-            """, d.vendor(), d.gstin(), d.billNumber(), d.date(), d.category(), d.total(), d.tax(), d.summary(), write(d.items()), write(d.warnings()), id);
+              summary=?,warnings=?,read_error=NULL WHERE id=? AND status='READING'
+            """, d.vendor(), d.gstin(), d.billNumber(), d.date(), d.category(), d.total(), d.tax(), d.summary(), write(d.warnings()), id) == 1) replaceItems(id, d.items()); });
     }
+    private void replaceItems(Long id, List<BillReader.Item> items) {
+        db.update("DELETE FROM expense_bill_item WHERE bill_id=?", id);
+        List<Object[]> rows = new ArrayList<>();
+        for (var i : items) rows.add(new Object[]{id, rows.size() + 1, i.name(), i.quantity(), i.unit(), i.rate(), i.amount()});
+        if (!rows.isEmpty()) db.batchUpdate("INSERT INTO expense_bill_item(bill_id,position,name,quantity,unit,rate,amount) VALUES(?,?,?,?,?,?,?)", rows,
+                new int[]{Types.BIGINT, Types.INTEGER, Types.VARCHAR, Types.NUMERIC, Types.VARCHAR, Types.NUMERIC, Types.NUMERIC});
+    }
+    /** Items as the reviewer left them. Null means they were not changed. */
+    static List<BillReader.Item> checked(List<BillReader.Item> items) {
+        if (items == null) return null;
+        if (items.size() > MAX_ITEMS) throw invalidItem();
+        return items.stream().map(i -> {
+            String name = i == null ? null : clean(i.name(), 120);
+            if (name == null || bad(i.quantity(), 3, "999999999") || bad(i.rate(), 2, "999999999999.99") || bad(i.amount(), 2, "999999999999.99")) throw invalidItem();
+            return BillReader.item(name, i.quantity(), clean(i.unit(), 20), i.rate(), i.amount());
+        }).toList();
+    }
+    private static boolean bad(BigDecimal v, int scale, String max) {
+        return v != null && (v.signum() <= 0 || v.stripTrailingZeros().scale() > scale || v.compareTo(new BigDecimal(max)) > 0);
+    }
+    private static ResponseStatusException invalidItem() { return new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid_bill_item"); }
+
     private void fail(Long id, String code) {
         db.update("UPDATE expense_bill SET status='FAILED',read_error=? WHERE id=? AND status='READING'", code, id);
     }
@@ -213,13 +244,13 @@ public class ExpenseBillService {
         v = v.replaceAll("[\\p{Cntrl}\\s]+", " ").trim();
         return v.isEmpty() ? null : v.length() > max ? v.substring(0, max).trim() : v;
     }
-    private static JsonNode json(String v) {
+    static JsonNode json(String v) {
         try { return JSON.readTree(v); } catch (JsonProcessingException e) { return JSON.createArrayNode(); }
     }
     private static String write(Object v) {
         try { return JSON.writeValueAsString(v); } catch (JsonProcessingException e) { return "[]"; }
     }
-    private static ResponseStatusException missing() { return new ResponseStatusException(HttpStatus.NOT_FOUND, "bill_not_found"); }
+    static ResponseStatusException missing() { return new ResponseStatusException(HttpStatus.NOT_FOUND, "bill_not_found"); }
 
     @PreDestroy
     void stop() { workers.shutdownNow(); }
