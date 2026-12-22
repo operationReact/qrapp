@@ -211,7 +211,7 @@ export function ControlCenterOverview() {
   );
   const hallPhotos = hallData?.content || [];
   const pendingHall = hallPhotos.filter((photo) => ["CUSTOMER_UPLOAD", "PENDING", "PENDING_REVIEW"].includes(photo.status)).length;
-  const enabledPayments = [paymentConfig?.walletEnabled, paymentConfig?.razorpayEnabled, paymentConfig?.payAtStallEnabled].filter(Boolean).length;
+  const enabledPayments = [paymentConfig?.walletEnabled, paymentConfig?.razorpayEnabled, paymentConfig?.phonepeEnabled, paymentConfig?.payAtStallEnabled].filter(Boolean).length;
 
   const groups = [
     {
@@ -1251,7 +1251,7 @@ export function ControlCenterPayments() {
   });
 
   const paymentBusy=settingsLoading||toggleMutation.isPending||!!settingsError||!settings||!locationId;
-  const enabledCount=[settings?.walletEnabled,settings?.razorpayEnabled,payAtStall].filter(value=>value===true).length;
+  const enabledCount=[settings?.walletEnabled,settings?.razorpayEnabled,settings?.phonepeEnabled,payAtStall].filter(value=>value===true).length;
   return <Shell title="Payment Management" description="Configure customer payment methods by location." showLocationContext={false}>
     <section className="bb-settings-panel"><label className="bb-payment-location"><MapPin size={18}/><span>Location</span><select aria-label="Select payment location" value={locationId} disabled={locationsLoading||toggleMutation.isPending} onChange={e=>setSelectedLocationId(e.target.value)}>{!locations.length&&<option value="">No locations</option>}{locations.map(loc=><option key={loc.id} value={loc.id}>{loc.name}</option>)}</select></label></section>
     <section className="bb-settings-panel bb-payment-panel"><div className="bb-payment-heading"><strong>Payment methods</strong><span>{settings&&!settingsError?enabledCount+" enabled":"—"}</span></div><p className="bb-settings-note">Changes save automatically for the selected location.</p><div>
@@ -1270,6 +1270,14 @@ export function ControlCenterPayments() {
           enabled={settingsLoading ? null : settings?.razorpayEnabled}
           loading={paymentBusy}
           onToggle={() => toggleMutation.mutate({ method: "razorpay", enabled: !settings?.razorpayEnabled })}
+        />
+        <PaymentMethodRow
+          icon={IndianRupee}
+          title="PhonePe"
+          description={settings && !settings.phonepeConfigured ? "Waiting for PhonePe account keys on the server" : "UPI & cards on PhonePe's secure page"}
+          enabled={settingsLoading ? null : settings?.phonepeEnabled}
+          loading={paymentBusy || !settings?.phonepeConfigured}
+          onToggle={() => toggleMutation.mutate({ method: "phonepe", enabled: !settings?.phonepeEnabled })}
         />
         <PaymentMethodRow
           icon={MapPin}

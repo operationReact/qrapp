@@ -28,6 +28,7 @@ export function formatCurrency(value) {
  *  • paymentMethod === "PAY_AT_STALL"   → Unpaid (customer pays at the counter)
  *  • paymentMethod === "RAZORPAY"
  *    or "WALLET"                        → Paid (pre-paid online, even before webhook)
+ *  • paymentMethod === "PHONEPE"        → Paid only once confirmed (paymentStatus)
  *  • anything else                      → Unpaid (legacy / unknown)
  */
 /** Convert raw minutes → "15m" / "2h" / "1d 3h" */

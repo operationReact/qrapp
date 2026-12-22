@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, Navigate } from "@tanstack/react-router";
+import { canUsePhonePe, openPhonePe } from "@/lib/phonePe";
 import { PREORDER_LAUNCHED,eligiblePreOrderItems,readPreOrderDraft,savePreOrderDraft,clearPreOrderDraft } from "@/lib/preOrderFlow";
 import { groupPreOrderMenu,pruneCartForPeriod,servedInPeriod } from "@/lib/preOrderMenu";
 import "@/styles/pre-order-experience.css";
@@ -23,7 +24,7 @@ import {
   PlusIcon,
   MagnifyingGlassIcon,
   WalletIcon,
-  CreditCardIcon,
+  CreditCardIcon, DeviceMobileIcon,
   InfoIcon,
 } from "@phosphor-icons/react";
 import { useAuth } from "@/context/AuthContext";
@@ -167,10 +168,13 @@ function LiveCustomerPreOrderDialog({
     walletBalance !== null && walletBalance >= grandTotal && grandTotal > 0;
   const walletEnabled = paymentConfig?.walletEnabled === true;
   const razorpayEnabled = paymentConfig?.razorpayEnabled === true;
+  const phonepeEnabled = paymentConfig?.phonepeEnabled === true && canUsePhonePe();
   const effectivePaymentMethod = paymentConfig
     ? paymentMethod === "WALLET" && walletEnabled && canPayWallet
       ? "WALLET"
-      : razorpayEnabled
+      : phonepeEnabled && (paymentMethod === "PHONEPE" || !razorpayEnabled)
+        ? "PHONEPE"
+        : razorpayEnabled
         ? "RAZORPAY"
         : walletEnabled && canPayWallet
           ? "WALLET"
@@ -213,8 +217,14 @@ function LiveCustomerPreOrderDialog({
         return;
       }
 
-      // Razorpay
       const { payment } = res;
+      if (effectivePaymentMethod === "PHONEPE") {
+        openPhonePe(payment, { kind: "PREORDER", locationId: activeLocationId, scheduledLabel });
+        paymentOpen=true;
+        return;
+      }
+
+      // Razorpay
       const rzpOrderId =
         payment?.rzpOrderId || payment?.orderId || payment?.order_id;
       if (!rzpOrderId || String(rzpOrderId).startsWith("mock_rzp_")) {
@@ -305,9 +315,10 @@ function LiveCustomerPreOrderDialog({
         {!needsLogin&&!pendingSocial&&<section className="bb-review-payment">
           <div className="bb-review-heading"><h2>Payment method</h2><span className="bb-review-secure"><ShieldCheck size={14}/> Secure</span></div>
           {paymentConfigLoading?<p>Loading payment methods…</p>:paymentConfigError?<button type="button" onClick={()=>retryPaymentConfig()}>Payment methods unavailable. Retry</button>:<div className="bb-review-options">
-            {razorpayEnabled&&<button type="button" aria-pressed={effectivePaymentMethod==="RAZORPAY"} disabled={submitting} onClick={()=>setPaymentMethod("RAZORPAY")}><CreditCardIcon size={20}/><span><strong>UPI, card or net banking</strong><small>Pay online</small></span><i aria-hidden="true"/></button>}
+            {razorpayEnabled&&<button type="button" aria-pressed={effectivePaymentMethod==="RAZORPAY"} disabled={submitting} onClick={()=>setPaymentMethod("RAZORPAY")}><CreditCardIcon size={20}/><span><strong>UPI, card or net banking</strong><small>Pay online{phonepeEnabled?" with Razorpay":""}</small></span><i aria-hidden="true"/></button>}
+            {phonepeEnabled&&<button type="button" aria-pressed={effectivePaymentMethod==="PHONEPE"} disabled={submitting} onClick={()=>setPaymentMethod("PHONEPE")}><DeviceMobileIcon size={20}/><span><strong>PhonePe</strong><small>Any UPI app or card</small></span><i aria-hidden="true"/></button>}
             {walletEnabled&&<button type="button" aria-pressed={effectivePaymentMethod==="WALLET"} disabled={!canPayWallet||submitting} onClick={()=>setPaymentMethod("WALLET")}><WalletIcon size={20}/><span><strong>Bro &amp; Bro Wallet</strong><small>{formatCurrency(walletBalance)} balance{canPayWallet?"":" · insufficient"}</small></span><i aria-hidden="true"/></button>}
-            {!razorpayEnabled&&(!walletEnabled||!canPayWallet)&&<p role="alert">No available payment method for this order.</p>}
+            {!razorpayEnabled&&!phonepeEnabled&&(!walletEnabled||!canPayWallet)&&<p role="alert">No available payment method for this order.</p>}
           </div>}
         </section>}
         <section className="bb-review-bill"><div className="bb-review-heading"><h2>Bill summary</h2></div><div className="bb-compact-line"><span>Item total</span><strong>{formatCurrency(grandTotal)}</strong></div><div className="bb-review-total"><strong>Total payable</strong><strong>{formatCurrency(grandTotal)}</strong></div></section>

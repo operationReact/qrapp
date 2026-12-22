@@ -45,7 +45,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { ShoppingCartIcon } from "@phosphor-icons/react";
+import { DeviceMobileIcon, ShoppingCartIcon } from "@phosphor-icons/react";
+import { canUsePhonePe, openPhonePe, PAYMENT_METHOD_LABELS } from "@/lib/phonePe";
 import { PromotionDrawer } from "@/components/PromotionDrawer";
 import { useCheckoutPromotions } from "@/hooks/useCheckoutPromotions";
 import { useByocDiscount } from "@/hooks/useByocDiscount";
@@ -104,6 +105,7 @@ function CartPage() {
     ? [
         paymentConfig.walletEnabled && "WALLET",
         paymentConfig.razorpayEnabled && "RAZORPAY",
+        paymentConfig.phonepeEnabled && canUsePhonePe() && "PHONEPE",
         paymentConfig.payAtStallEnabled && "PAY_AT_STALL",
       ].filter(Boolean)
     : [];
@@ -344,6 +346,11 @@ function CartPage() {
       }
 
       const { payment } = res;
+      if (responsePaymentMethod === "PHONEPE") {
+        // The cart stays until PhonePe confirms the payment on /payment-return.
+        openPhonePe(payment, { kind: "CART", awardedCoupons: res?.awardedCoupons ?? [] });
+        return;
+      }
       const orderIdForRzp =
         payment?.rzpOrderId || payment?.orderId || payment?.order_id;
 
@@ -546,9 +553,7 @@ function CartPage() {
                       <div className="font-semibold">
                         {selectedPaymentMethod === "WALLET"
                           ? "Bro Wallet"
-                          : selectedPaymentMethod === "PAY_AT_STALL"
-                            ? "Pay at Stall"
-                            : "Razorpay"}
+                          : PAYMENT_METHOD_LABELS[selectedPaymentMethod] || "Razorpay"}
                       </div>
                     </DrawerTrigger>
                     <DrawerContent className="max-w-md mx-auto">
@@ -654,6 +659,23 @@ function CartPage() {
                             </Field>
                           </FieldLabel>}
 
+                          {paymentConfig.phonepeEnabled && canUsePhonePe() && <FieldLabel htmlFor="phonepe">
+                            <Field orientation="horizontal">
+                              <FieldContent className="flex flex-row gap-2">
+                                <div className="size-11 grid place-items-center rounded-lg bg-violet-50 border border-violet-200 shrink-0">
+                                  <DeviceMobileIcon weight="duotone" className="size-6 text-violet-700" aria-hidden="true" />
+                                </div>
+                                <div>
+                                  <FieldTitle>PhonePe</FieldTitle>
+                                  <FieldDescription>
+                                    Pay on PhonePe&apos;s secure page with any UPI app or card.
+                                  </FieldDescription>
+                                </div>
+                              </FieldContent>
+                              <RadioGroupItem value="PHONEPE" id="phonepe" />
+                            </Field>
+                          </FieldLabel>}
+
                           {paymentConfig.payAtStallEnabled && (
                             <FieldLabel htmlFor="pay-at-stall">
                               <Field orientation="horizontal">
@@ -696,11 +718,7 @@ function CartPage() {
                           >
                             Pay Using{" "}
                             <span className="font-semibold">
-                              {selectedPaymentMethod === "WALLET"
-                                ? "Wallet"
-                                : selectedPaymentMethod === "PAY_AT_STALL"
-                                  ? "Pay at Stall"
-                                  : "Razorpay"}
+                              {PAYMENT_METHOD_LABELS[selectedPaymentMethod] || "Razorpay"}
                             </span>
                           </Button>
                         </DrawerClose>

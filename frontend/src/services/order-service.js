@@ -182,7 +182,11 @@ export const updatePreOrderMealPeriods = (locationId, periods) =>
 
 // ── Payment Config ────────────────────────────────────────────────────────────
 
-/** Public — returns { razorpayEnabled, walletEnabled, payAtStallEnabled } */
+/** Public: where a PhonePe payment stands, read back from PhonePe by the server. */
+export const getPhonePePayment = (reference) =>
+  apiClient.get(`/api/payment/phonepe/${encodeURIComponent(reference)}`).then((r) => r.data);
+
+/** Public — returns { razorpayEnabled, phonepeEnabled, walletEnabled, payAtStallEnabled } */
 export const getPaymentConfig = (locationId) =>
   apiClient.get("/api/payment/config", { params: locationId ? { locationId } : undefined }).then((r) => r.data);
 
