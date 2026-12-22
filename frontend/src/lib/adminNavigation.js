@@ -50,7 +50,7 @@ export const ADMIN_NAVIGATION = [
   ] },
   { section: "Finance", icon: WalletIcon, items: [
     { to: "/admin/financial-review", label: "Financial Review", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
-    { to: "/admin/location-expenses", label: "Operating expenses", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+    { to: "/admin/location-expenses", label: "Bills & Expenses", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/cost-expenses", label: "Cost & Expenses", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN] },
     { to: "/admin/manual-invoices", label: "Manual Invoices", icon: FileTextIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/gst-sales", label: "GST Filing Centre", icon: FileTextIcon, roles: [ROLE.SUPER_ADMIN] },

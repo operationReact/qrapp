@@ -69,7 +69,8 @@ public class LocationOperatingExpenseController {
         var rows=jdbc.queryForList("""
             SELECT id,expense_date AS "expenseDate",category,amount,description,created_at AS "createdAt",
                    voided_at AS "voidedAt",void_reason AS "voidReason",
-                   (SELECT b.id FROM expense_bill b WHERE b.expense_id=food_court_operating_expense.id) AS "billId"
+                   (SELECT b.id FROM expense_bill b WHERE b.expense_id=food_court_operating_expense.id) AS "billId",
+                   (SELECT b.page_count FROM expense_bill b WHERE b.expense_id=food_court_operating_expense.id) AS "billPages"
             FROM food_court_operating_expense WHERE location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
               AND expense_date BETWEEN ? AND ? ORDER BY expense_date DESC,id DESC LIMIT 200
             """,locationId,s.operatorId(),from,to);
