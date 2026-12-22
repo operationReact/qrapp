@@ -79,6 +79,7 @@ public class AdminPromotionService {
 
     @Transactional
     public PromotionResponse createPromotion(CreatePromotionRequest req, String createdBy) {
+        validate(req, null);
         Promotion promotion = Promotion.builder()
                 .code(req.getCode() != null ? req.getCode().toUpperCase() : null)
                 .title(req.getTitle())
@@ -139,6 +140,7 @@ public class AdminPromotionService {
         Promotion p = promotionRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Promotion not found: " + id));
 
+        validate(req, id);
         p.setCode(req.getCode() != null ? req.getCode().toUpperCase() : null);
         p.setTitle(req.getTitle());
         p.setDescription(req.getDescription());
@@ -240,8 +242,29 @@ public class AdminPromotionService {
                 .rewardValue(p.getReward() != null ? p.getReward().getValue() : null)
                 .rewardMaxCap(p.getReward() != null ? p.getReward().getMaxCap() : null)
                 .scopes(scopes)
+                // Without these an edit would save the promotion back with its minimum order missing.
+                .rules(p.getRules() == null ? List.of() : p.getRules().stream()
+                        .map(rule -> PromotionResponse.RuleInfo.builder().ruleType(rule.getRuleType().name()).params(rule.getParams()).build())
+                        .toList())
                 .createdAt(p.getCreatedAt())
                 .build();
+    }
+
+    /** Messages are shown to the admin as they are. */
+    private void validate(CreatePromotionRequest req, Long id) {
+        if (req.getTitle() == null || req.getTitle().isBlank()) throw new IllegalArgumentException("Enter a name for the promotion.");
+        boolean automatic = PromoType.AUTOMATIC_DISCOUNT.name().equalsIgnoreCase(req.getPromoType());
+        if (!automatic && (req.getCode() == null || req.getCode().isBlank())) throw new IllegalArgumentException("Enter a coupon code.");
+        if (req.getCode() != null && promotionRepository.findByCode(req.getCode().toUpperCase()).filter(other -> !other.getId().equals(id)).isPresent())
+            throw new IllegalArgumentException("The code " + req.getCode().toUpperCase() + " is already used by another promotion.");
+        if (req.getStartsAt() != null && req.getExpiresAt() != null && !req.getExpiresAt().isAfter(req.getStartsAt()))
+            throw new IllegalArgumentException("The end must be after the start.");
+        CreatePromotionRequest.RewardRequest reward = req.getReward();
+        if (reward == null) throw new IllegalArgumentException("Choose what customers get.");
+        if (RewardType.FREE_DELIVERY.name().equals(reward.getRewardType())) return;
+        if (reward.getValue() == null || reward.getValue().signum() <= 0) throw new IllegalArgumentException("Enter a discount above zero.");
+        if (RewardType.PERCENTAGE_DISCOUNT.name().equals(reward.getRewardType()) && reward.getValue().compareTo(java.math.BigDecimal.valueOf(100)) > 0)
+            throw new IllegalArgumentException("A percentage can't be more than 100.");
     }
 
     private <E extends Enum<E>> E parseEnum(Class<E> cls, String value, E defaultValue) {

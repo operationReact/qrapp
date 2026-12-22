@@ -1,0 +1,56 @@
+/* New/edit promotion. The coupon at the top is the promotion being made; everything below it is a plain question. */
+.kh.pf{display:flex!important;flex-direction:column;gap:0!important;padding:0!important;height:min(94dvh,860px);max-height:94dvh;overflow:hidden!important;background:#fff!important}
+.pf-head{flex:none;padding:16px 18px 18px;background:var(--kh-wash);border-bottom:1px solid var(--kh-line)}
+.pf-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 18px}
+.pf-foot{flex:none;padding:12px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--kh-line);background:#fff;display:grid;gap:8px}
+.pf-foot .kh-btn{width:100%;height:50px;font-size:16px!important}
+
+.pf-coupon{--n:9px;margin-top:14px;display:grid;grid-template-columns:minmax(0,43%) 1fr;min-height:104px;color:#fff;background:var(--kh-cloth);border-radius:12px;
+ -webkit-mask:radial-gradient(circle var(--n) at 43% 0,#0000 98%,#000) 0 0/100% 51% no-repeat,radial-gradient(circle var(--n) at 43% 100%,#0000 98%,#000) 0 100%/100% 51% no-repeat;
+ mask:radial-gradient(circle var(--n) at 43% 0,#0000 98%,#000) 0 0/100% 51% no-repeat,radial-gradient(circle var(--n) at 43% 100%,#0000 98%,#000) 0 100%/100% 51% no-repeat}
+.pf-worth{display:grid;align-content:center;padding:14px 12px 14px 18px}
+.pf-worth b{font-size:34px;line-height:1;font-weight:750;letter-spacing:-.035em;overflow-wrap:anywhere}
+.pf-worth.pf-long b{font-size:24px}
+.pf-worth span{font-size:15px;font-weight:600;margin-top:3px}
+.pf-worth.pf-blank{opacity:.6}
+.pf-terms{display:grid;align-content:center;gap:4px;padding:14px 16px;border-left:1.5px dashed #ffffff6b;min-width:0;font-size:14px;line-height:1.35;color:#ffdfe3}
+.pf-terms strong{color:#fff;font-size:17px;letter-spacing:.02em;overflow-wrap:anywhere}
+
+.pf-q{padding:22px 0;border:0;border-bottom:1px solid var(--kh-line);margin:0;min-width:0}
+.pf-q:last-child{border-bottom:0}
+.pf-q>:is(legend,h3){float:left;width:100%;margin:0 0 12px;padding:0;font-size:17px;font-weight:700;letter-spacing:-.01em}
+.pf-q>:is(legend,h3)+*{clear:both}
+.pf-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;padding:3px;border-radius:12px;background:#eee7e3}
+.pf-seg button{min-height:42px;border:0;border-radius:9px;background:none;font-size:15px;font-weight:600;color:var(--kh-soft);padding:0 6px}
+.pf-seg [aria-pressed=true]{background:#fff;color:var(--kh-ink);box-shadow:0 1px 3px #211a1b26}
+.pf-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.pf-grid>.pf-full{grid-column:1/-1}
+.pf-money{position:relative;display:block}
+.pf-money i{position:absolute;top:0;height:100%;display:grid;place-items:center;font-style:normal;font-size:16px;font-weight:600;color:var(--kh-soft)}
+.pf-money i:first-child{left:12px}.pf-money i:last-child{right:12px}
+.kh-field .pf-money.pf-pre input{padding-left:28px}
+.kh.pf .kh-field :is(input,textarea){height:48px}
+.kh.pf .kh-field textarea{height:auto;min-height:76px;width:100%;border:1px solid #d9cfca;border-radius:10px;padding:11px;font-size:16px;font-weight:500;color:var(--kh-ink);resize:vertical}
+.kh.pf input::placeholder,.kh.pf textarea::placeholder{color:#8a7f81;font-weight:400}
+.kh.pf [aria-invalid=true]{border-color:#b3261e;box-shadow:0 0 0 1px #b3261e}
+.pf-bad{color:#a30f2d;font-size:14px;font-weight:500}
+.pf-code{letter-spacing:.06em;font-weight:700!important}
+.pf-code::placeholder{letter-spacing:0}
+.pf-hint{margin:10px 0 0;font-size:14px;line-height:1.45;color:var(--kh-soft)}
+.pf-caution{display:flex;gap:8px;margin:12px 0 0;padding:11px 12px;border-radius:10px;background:#fff3da;color:var(--kh-warn);font-size:14px;line-height:1.45}
+.pf-caution svg{flex:none;width:16px;height:16px;margin-top:2px}
+.pf-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.pf-chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 13px;border:1px solid #dcd3ce;border-radius:10px;background:#fff;font-size:14px;font-weight:600}
+.pf-chip svg{width:14px;height:14px}
+.pf-chip[aria-pressed=true]{background:var(--kh-ink);border-color:var(--kh-ink);color:#fff}
+.pf-toggle{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;font-size:16px;font-weight:600;cursor:pointer}
+.pf-toggle small{display:block;font-size:14px;font-weight:400;color:var(--kh-soft)}
+.pf-find{list-style:none;margin:8px 0 0;padding:0;max-height:232px;overflow-y:auto;border:1px solid var(--kh-line);border-radius:11px}
+.pf-find li+li{border-top:1px solid var(--kh-line)}
+.pf-find button{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:46px;padding:6px 12px;border:0;background:none;text-align:left;font-size:15px}
+.pf-find span{font-size:14px;color:var(--kh-soft);flex:none}
+.pf-radio{display:flex;gap:12px;align-items:flex-start;padding:9px 0;font-size:15px;font-weight:600;cursor:pointer}
+.pf-radio input{width:20px;height:20px;margin:1px 0 0;accent-color:var(--kh-act);flex:none}
+.pf-radio small{display:block;font-size:14px;font-weight:400;color:var(--kh-soft)}
+.pf details.kh-more{border:0;padding:0}
+@media(min-width:640px){.kh.pf{height:min(88dvh,860px)}}

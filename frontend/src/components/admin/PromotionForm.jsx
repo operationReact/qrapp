@@ -1,495 +1,153 @@
-import { useState, useEffect } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import PropTypes from "prop-types";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { TrashIcon, PlusIcon, CaretUpDownIcon, CheckIcon } from "@phosphor-icons/react";
-import { categoriesOptions } from "@/query/options/menu";
-import { menuOptions } from "@/query/options/menu";
+import { CaretRightIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
+import { Switch } from "@/components/ui/switch";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { categoriesOptions, menuOptions } from "@/query/options/menu";
+import { businessNow, cleanCode, conditions, endAfter, giveawayWarning, promotionForm, promotionPayload, promotionProblem, promotionTitle, suggestedCode } from "@/lib/promotionForm";
+import { rupees } from "@/lib/expenseBills";
+import "@/styles/expense-khata.css";
+import "@/styles/promotion-form.css";
 
-const PROMO_TYPES = [
-  { value: "COUPON_CODE", label: "Coupon Code", description: "User must enter a code at checkout" },
-  { value: "AUTOMATIC_DISCOUNT", label: "Automatic Discount", description: "Applied automatically, no code needed" },
+const REWARDS = [["FLAT_DISCOUNT", "₹ off"], ["PERCENTAGE_DISCOUNT", "% off"], ["FREE_DELIVERY", "Free delivery"]];
+const COMBINE = [
+  ["NONE", "On its own", "Can't be used with any other offer"],
+  ["DELIVERY_ONLY", "With free delivery", "Only a free delivery offer can be added"],
+  ["MULTIPLE_ALLOWED", "With other offers", "Works alongside offers that also allow it"],
 ];
 
-const STACK_MODES = [
-  { value: "NONE", label: "None", description: "Cannot combine with any other offer" },
-  { value: "DELIVERY_ONLY", label: "Exclusive Offer", description: "Can stack with a complimentary offer" },
-  { value: "MULTIPLE_ALLOWED", label: "Multiple Allowed", description: "Stacks freely with other promotions" },
-];
+/** Creates a promotion, or edits the one given. onSave resolves with an error message, or nothing when it saved. */
+export default function PromotionForm({ promotion, onSave, onClose }) {
+  const [form, setForm] = useState(() => promotionForm(promotion));
+  const [saving, setSaving] = useState(false), [tried, setTried] = useState(false), [error, setError] = useState("");
+  const change = patch => { setError(""); setForm(f => ({ ...f, ...patch })); };
+  const problem = promotionProblem(form), percent = form.rewardType === "PERCENTAGE_DISCOUNT", free = form.rewardType === "FREE_DELIVERY", automatic = form.promoType === "AUTOMATIC_DISCOUNT";
+  const title = promotionTitle(form), code = suggestedCode(form), warning = giveawayWarning(form), now = businessNow(), from = form.startsAt > now ? form.startsAt : now;
+  // An older server doesn't say which rules a promotion has, and saving would then remove them.
+  const stale = promotion && !promotion.rules;
 
-const REWARD_TYPES = [
-  { value: "FLAT_DISCOUNT", label: "Flat Discount (₹ off)" },
-  { value: "PERCENTAGE_DISCOUNT", label: "Percentage Discount (% off)" },
-  { value: "FREE_DELIVERY", label: "Complimentary Offer" },
-];
+  const bad = name => tried && problem?.field === name;
+  const field = (name, extra) => ({ id: `promo-${name}`, "aria-invalid": bad(name) || undefined, "aria-describedby": bad(name) ? "promo-problem" : undefined, value: form[name], onChange: e => change({ [name]: e.target.value }), ...extra });
+  const note = name => bad(name) && <span id="promo-problem" className="pf-bad">{problem.message}</span>;
 
-const RULE_TYPES = [
-  { value: "MIN_ORDER_AMOUNT", label: "Minimum Order Amount", paramKey: "minAmount", paramLabel: "Min Amount (₹)", placeholder: "e.g. 299" },
-];
-
-const SCOPE_TYPES = [
-  { value: "CATEGORY", label: "Category" },
-  { value: "MENU_ITEM", label: "Menu Item" },
-];
-
-/** Searchable name-based picker — shows names to the user, stores the numeric id */
-function ScopePicker({ scopeType, scopeId, onChange }) {
-  const [open, setOpen] = useState(false);
-
-  const { data: categories = [] } = useQuery({
-    ...categoriesOptions(),
-    enabled: scopeType === "CATEGORY",
-  });
-
-  const { data: menuItems = [] } = useQuery({
-    ...menuOptions(),
-    enabled: scopeType === "MENU_ITEM",
-  });
-
-  const options =
-    scopeType === "CATEGORY"
-      ? categories.map(c => ({ id: String(c.id), label: c.name }))
-      : menuItems.map(m => ({ id: String(m.id), label: m.name }));
-
-  const selected = options.find(o => o.id === String(scopeId));
-
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="flex h-8 w-full items-center justify-between rounded-md border border-input bg-background px-2 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
-        >
-          <span className={selected ? "" : "text-muted-foreground"}>
-            {selected ? selected.label : `Select ${scopeType === "CATEGORY" ? "category" : "menu item"}…`}
-          </span>
-          <CaretUpDownIcon className="size-3 shrink-0 text-muted-foreground" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="w-64 p-0" align="start">
-        <Command>
-          <CommandInput placeholder="Search…" className="h-8 text-xs" />
-          <CommandList>
-            <CommandEmpty className="py-4 text-center text-xs text-muted-foreground">No results found.</CommandEmpty>
-            <CommandGroup>
-              {options.map(opt => (
-                <CommandItem
-                  key={opt.id}
-                  value={opt.label}
-                  onSelect={() => { onChange(opt.id); setOpen(false); }}
-                  className="text-xs cursor-pointer"
-                >
-                  <CheckIcon className={`mr-2 size-3 shrink-0 ${String(scopeId) === opt.id ? "opacity-100" : "opacity-0"}`} />
-                  <span className="flex-1">{opt.label}</span>
-                  <span className="ml-2 text-muted-foreground">#{opt.id}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-ScopePicker.propTypes = {
-  scopeType: PropTypes.string.isRequired,
-  scopeId:   PropTypes.string.isRequired,
-  onChange:  PropTypes.func.isRequired,
-};
-
-const DEFAULT_FORM = {
-  code: "",
-  description: "",
-  promoType: "COUPON_CODE",
-  stackMode: "NONE",
-  startsAt: "",
-  expiresAt: "",
-  totalUsageLimit: "",
-  perUserLimit: "",
-  isFirstOrderOnly: false,
-  rewardType: "FLAT_DISCOUNT",
-  rewardValue: "",
-  rewardMaxCap: "",
-  rules: [],    // [{ ruleType, paramValue }]
-  scopes: [],   // [{ scopeType, scopeId }]
-};
-
-function fmt(dt) {
-  if (!dt) return "";
-  return new Date(dt).toISOString().slice(0, 16);
-}
-
-export default function PromotionForm({ initialData, onSubmit, id }) {
-  const [form, setForm] = useState(DEFAULT_FORM);
-
-  useEffect(() => {
-    const next = !initialData
-      ? DEFAULT_FORM
-      : {
-          code:            initialData.code || "",
-          title:           initialData.title || "",
-          description:     initialData.description || "",
-          promoType:       initialData.promoType || "COUPON_CODE",
-          stackMode:       initialData.stackMode || "NONE",
-          startsAt:        fmt(initialData.startsAt),
-          expiresAt:       fmt(initialData.expiresAt),
-          totalUsageLimit: initialData.totalUsageLimit?.toString() || "",
-          perUserLimit:    initialData.perUserLimit?.toString() || "",
-          isFirstOrderOnly: initialData.isFirstOrderOnly || false,
-          rewardType:      initialData.rewardType || "FLAT_DISCOUNT",
-          rewardValue:     initialData.rewardValue?.toString() || "",
-          rewardMaxCap:    initialData.rewardMaxCap?.toString() || "",
-          rules:           [],
-          scopes:          (initialData.scopes || []).map(s => ({
-                             scopeType: s.scopeType,
-                             scopeId:   s.scopeId?.toString() || "",
-                           })),
-        };
-    setForm(next);
-  }, [initialData]);
-
-  const set = (field, value) => setForm(p => ({ ...p, [field]: value }));
-
-  // ── Rules ──
-  const addRule = () => setForm(p => ({ ...p, rules: [...p.rules, { ruleType: "MIN_ORDER_AMOUNT", paramValue: "" }] }));
-  const removeRule = (i) => setForm(p => ({ ...p, rules: p.rules.filter((_, idx) => idx !== i) }));
-  const updateRule = (i, key, val) => setForm(p => ({
-    ...p,
-    rules: p.rules.map((r, idx) => idx === i ? { ...r, [key]: val } : r),
-  }));
-
-  // ── Scopes ──
-  const addScope = () => setForm(p => ({ ...p, scopes: [...p.scopes, { scopeType: "CATEGORY", scopeId: "" }] }));
-  const removeScope = (i) => setForm(p => ({ ...p, scopes: p.scopes.filter((_, idx) => idx !== i) }));
-  const updateScope = (i, key, val) => setForm(p => ({
-    ...p,
-    scopes: p.scopes.map((s, idx) => idx === i ? { ...s, [key]: val } : s),
-  }));
-
-  // Converts "2026-06-04T10:00" → "2026-06-04T10:00:00" so Spring Boot can parse LocalDateTime
-  const toIsoDateTime = (val) => {
-    if (!val) return null;
-    // datetime-local gives "YYYY-MM-DDTHH:MM", need "YYYY-MM-DDTHH:MM:SS"
-    return val.length === 16 ? `${val}:00` : val;
-  };
-
-  const handleSubmit = (e) => {
+  async function submit(e) {
     e.preventDefault();
+    setTried(true);
+    if (problem) {
+      const input = document.getElementById(`promo-${problem.field}`);
+      input?.scrollIntoView({ block: "center" });
+      input?.focus({ preventScroll: true });
+      return;
+    }
+    setSaving(true);
+    const message = await onSave(promotionPayload(form));
+    if (message) { setError(message); setSaving(false); }
+  }
 
-    const payload = {
-      code:            form.promoType === "AUTOMATIC_DISCOUNT" ? null : (form.code.trim().toUpperCase() || null),
-      title:           form.title.trim(),
-      description:     form.description.trim() || null,
-      promoType:       form.promoType,
-      stackMode:       form.stackMode,
-      startsAt:        toIsoDateTime(form.startsAt),
-      expiresAt:       toIsoDateTime(form.expiresAt),
-      totalUsageLimit: form.totalUsageLimit ? parseInt(form.totalUsageLimit) : null,
-      perUserLimit:    form.perUserLimit    ? parseInt(form.perUserLimit)    : null,
-      isFirstOrderOnly: form.isFirstOrderOnly,
-      rules: form.rules
-        .filter(r => r.paramValue)
-        .map(r => {
-          const meta = RULE_TYPES.find(rt => rt.value === r.ruleType);
-          return { ruleType: r.ruleType, params: JSON.stringify({ [meta.paramKey]: parseFloat(r.paramValue) }) };
-        }),
-      scopes: form.scopes
-        .filter(s => s.scopeId)
-        .map(s => ({ scopeType: s.scopeType, scopeId: parseInt(s.scopeId) })),
-      reward: {
-        rewardType: form.rewardType,
-        value:      parseFloat(form.rewardValue) || 0,
-        maxCap:     form.rewardMaxCap ? parseFloat(form.rewardMaxCap) : null,
-      },
-    };
-
-    onSubmit(payload);
-  };
-
-  const isPercentage = form.rewardType === "PERCENTAGE_DISCOUNT";
-  const isFreeDelivery = form.rewardType === "FREE_DELIVERY";
-  const isAutomatic = form.promoType === "AUTOMATIC_DISCOUNT";
-
-  return (
-    <form id={id} onSubmit={handleSubmit} className="space-y-5 px-1">
-
-      {/* ── Promotion Type ── */}
-      <div className="space-y-2">
-        <Label>Promotion Type</Label>
-        <div className="grid grid-cols-2 gap-2">
-          {PROMO_TYPES.map(t => (
-            <button
-              key={t.value}
-              type="button"
-              onClick={() => set("promoType", t.value)}
-              className={`text-left rounded-lg border p-3 transition-colors ${
-                form.promoType === t.value
-                  ? "border-primary bg-primary/5"
-                  : "border-border hover:border-primary/50"
-              }`}
-            >
-              <div className="text-sm font-medium">{t.label}</div>
-              <div className="text-xs text-muted-foreground mt-0.5">{t.description}</div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* ── Stack Mode ── */}
-      <div className="space-y-2">
-        <div>
-          <Label>Stack Mode</Label>
-          <p className="text-xs text-muted-foreground mt-0.5">Can this promotion be combined with others at checkout?</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {STACK_MODES.map(t => (
-            <button
-              key={t.value}
-              type="button"
-              onClick={() => set("stackMode", t.value)}
-              className={`text-left flex-1 min-w-fit rounded-lg border p-3 transition-colors ${
-                form.stackMode === t.value
-                  ? "border-primary bg-primary/5"
-                  : "border-border hover:border-primary/50"
-              }`}
-            >
-              <div className="text-sm font-medium">{t.label}</div>
-              <div className="text-xs text-muted-foreground mt-0.5">{t.description}</div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* ── Code (only for COUPON_CODE) ── */}
-      {!isAutomatic && (
-        <div className="space-y-1.5">
-          <Label>Coupon Code <span className="text-destructive">*</span></Label>
-          <Input
-            value={form.code}
-            onChange={e => set("code", e.target.value.toUpperCase())}
-            placeholder="e.g. SAVE120"
-            required={!isAutomatic}
-            className="font-mono uppercase"
-          />
-          <p className="text-xs text-muted-foreground">Short, memorable code. Uppercase only.</p>
-        </div>
-      )}
-
-      {/* ── Title & Description ── */}
-      <div className="space-y-1.5">
-        <Label>Title <span className="text-destructive">*</span></Label>
-        <Input
-          value={form.title}
-          onChange={e => set("title", e.target.value)}
-          placeholder="e.g. Save ₹120 on orders above ₹499"
-          required
-        />
-      </div>
-      <div className="space-y-1.5">
-        <Label>Description</Label>
-        <Textarea
-          value={form.description}
-          onChange={e => set("description", e.target.value)}
-          placeholder="Shown to the user in the coupon drawer"
-          rows={2}
-          className="resize-none"
-        />
-      </div>
-
-      {/* ── Reward ── */}
-      <div className="rounded-lg border p-3 space-y-3">
-        <p className="text-sm font-medium">Reward</p>
-        <div className="space-y-1.5">
-          <Label>Reward Type</Label>
-          <Select value={form.rewardType} onValueChange={v => set("rewardType", v)}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {REWARD_TYPES.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-        {!isFreeDelivery && (
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label>{isPercentage ? "Percentage (0–100)" : "Flat Amount (₹)"} <span className="text-destructive">*</span></Label>
-              <Input
-                type="number"
-                min="0"
-                max={isPercentage ? "100" : undefined}
-                step="0.01"
-                value={form.rewardValue}
-                onChange={e => set("rewardValue", e.target.value)}
-                placeholder={isPercentage ? "e.g. 20" : "e.g. 120"}
-                required
-              />
-            </div>
-            {isPercentage && (
-              <div className="space-y-1.5">
-                <Label>Max Discount Cap (₹)</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={form.rewardMaxCap}
-                  onChange={e => set("rewardMaxCap", e.target.value)}
-                  placeholder="e.g. 100 (optional)"
-                />
-              </div>
-            )}
+  return <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
+    <DialogContent className="kh kh-sheet pf sm:max-w-lg">
+      <header className="pf-head">
+        <DialogTitle className="kh-title">{promotion ? "Edit promotion" : "New promotion"}</DialogTitle>
+        <Coupon form={form} title={title} now={now} />
+      </header>
+      <form id="promotion-form" className="pf-body" noValidate onSubmit={submit}>
+        <fieldset className="pf-q"><legend>What do customers get?</legend>
+          <div className="pf-seg">{REWARDS.map(([k, v]) => <button key={k} type="button" aria-pressed={form.rewardType === k} onClick={() => change({ rewardType: k })}>{v}</button>)}</div>
+          <div className="pf-grid">
+            {!free && <label className="kh-field">Discount<span className={`pf-money ${percent ? "" : "pf-pre"}`}>{!percent && <i>₹</i>}<input type="number" inputMode="decimal" min="0" max={percent ? 100 : undefined} step="any" placeholder={percent ? "20" : "120"} {...field("value")} />{percent && <i>%</i>}</span>{note("value")}</label>}
+            {percent && <label className="kh-field">Most you'll give<span className="pf-money pf-pre"><i>₹</i><input type="number" inputMode="decimal" min="0" step="any" placeholder="No limit" {...field("cap")} /></span>{note("cap")}</label>}
+            <label className={`kh-field ${percent || free ? "pf-full" : ""}`}>Minimum order<span className="pf-money pf-pre"><i>₹</i><input type="number" inputMode="decimal" min="0" step="any" placeholder="None" {...field("minimum")} /></span>{note("minimum")}</label>
           </div>
-        )}
-      </div>
+          {warning && <p className="pf-caution"><WarningIcon weight="fill" />{warning}</p>}
+          {free && <p className="pf-caution"><WarningIcon weight="fill" />Your app doesn't charge for delivery, so this saves customers ₹0 today.</p>}
+        </fieldset>
 
-      {/* ── Rules ── */}
-      <div className="rounded-lg border p-3 space-y-3">
-        <div className="flex items-center justify-between">
-          <p className="text-sm font-medium">Rules</p>
-          <Button type="button" variant="outline" size="sm" onClick={addRule}>
-            <PlusIcon className="size-3.5" /> Add Rule
-          </Button>
-        </div>
+        <fieldset className="pf-q"><legend>How do they get it?</legend>
+          <div className="pf-seg">{[["COUPON_CODE", "Coupon code"], ["AUTOMATIC_DISCOUNT", "No code"]].map(([k, v]) => <button key={k} type="button" aria-pressed={form.promoType === k} onClick={() => change({ promoType: k })}>{v}</button>)}</div>
+          {automatic
+            ? <p className="pf-caution"><WarningIcon weight="fill" /><span><b>Don't use this yet.</b> The cart shows a no-code discount, but the order is still charged in full. Use a coupon code: the cart already applies the best one by itself.</span></p>
+            : <div className="pf-grid"><label className="kh-field pf-full">Code<input type="text" autoCapitalize="characters" autoComplete="off" spellCheck="false" placeholder="SAVE120" {...field("code", { className: "pf-code", onChange: e => change({ code: cleanCode(e.target.value) }) })} />{note("code")}</label></div>}
+          {!automatic && code && code !== form.code && !promotion && <div className="pf-chips"><button type="button" className="pf-chip" onClick={() => change({ code })}>Use {code}</button></div>}
+          {!automatic && <p className="pf-hint">Customers see it under offers in the cart. The best offer they qualify for is applied for them.</p>}
+        </fieldset>
 
-        {/* First-order flag as a quick toggle */}
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="firstOrder"
-            checked={form.isFirstOrderOnly}
-            onCheckedChange={v => set("isFirstOrderOnly", v)}
-          />
-          <Label htmlFor="firstOrder" className="text-sm font-normal cursor-pointer">
-            First order only
-          </Label>
-        </div>
-
-        {form.rules.map((rule, i) => {
-          const meta = RULE_TYPES.find(r => r.value === rule.ruleType) || RULE_TYPES[0];
-          return (
-            <div key={i} className="flex items-end gap-2">
-              <div className="flex-1 space-y-1">
-                <Label className="text-xs text-muted-foreground">Rule Type</Label>
-                <Select value={rule.ruleType} onValueChange={v => updateRule(i, "ruleType", v)}>
-                  <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {RULE_TYPES.map(r => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex-1 space-y-1">
-                <Label className="text-xs text-muted-foreground">{meta.paramLabel}</Label>
-                <Input
-                  className="h-8 text-xs"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  placeholder={meta.placeholder}
-                  value={rule.paramValue}
-                  onChange={e => updateRule(i, "paramValue", e.target.value)}
-                />
-              </div>
-              <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => removeRule(i)}>
-                <TrashIcon className="size-3.5" />
-              </Button>
-            </div>
-          );
-        })}
-        {form.rules.length === 0 && (
-          <p className="text-xs text-muted-foreground">No rules — promotion applies to all carts. Add a rule to restrict.</p>
-        )}
-      </div>
-
-      {/* ── Scopes ── */}
-      <div className="rounded-lg border p-3 space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium">Targeting (Scopes)</p>
-            <p className="text-xs text-muted-foreground">Restrict this promotion to specific categories or items. Leave empty to apply to everything.</p>
+        <section className="pf-q"><h3>What should it say?</h3>
+          <div className="pf-grid" style={{ marginTop: 0 }}>
+            <label className="kh-field pf-full">Name<input maxLength={100} placeholder="Name of the offer" {...field("title", { value: title, onChange: e => change({ title: e.target.value, titleEdited: true }) })} />{note("title")}</label>
+            <label className="kh-field pf-full">Details (optional)<textarea rows={2} maxLength={500} placeholder="Anything else customers should know" {...field("description")} /></label>
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={addScope}>
-            <PlusIcon className="size-3.5" /> Add Scope
-          </Button>
-        </div>
-        {form.scopes.map((scope, i) => (
-          <div key={i} className="flex items-end gap-2">
-            <div className="w-36 space-y-1 shrink-0">
-              <Label className="text-xs text-muted-foreground">Type</Label>
-              <Select value={scope.scopeType} onValueChange={v => updateScope(i, "scopeType", v)}>
-                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {SCOPE_TYPES.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex-1 space-y-1">
-              <Label className="text-xs text-muted-foreground">
-                {scope.scopeType === "CATEGORY" ? "Category" : "Menu Item"}
-              </Label>
-              <ScopePicker
-                scopeType={scope.scopeType}
-                scopeId={scope.scopeId}
-                onChange={val => updateScope(i, "scopeId", val)}
-              />
-            </div>
-            <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => removeScope(i)}>
-              <TrashIcon className="size-3.5" />
-            </Button>
+        </section>
+
+        <section className="pf-q"><h3>When does it run?</h3>
+          <div className="pf-grid" style={{ marginTop: 0 }}>
+            <label className="kh-field pf-full">Starts<input type="datetime-local" {...field("startsAt")} /></label>
+            <label className="kh-field pf-full">Ends<input type="datetime-local" min={form.startsAt || undefined} {...field("expiresAt")} />{note("expiresAt")}</label>
           </div>
-        ))}
-        {form.scopes.length === 0 && (
-          <p className="text-xs text-muted-foreground">No scopes — applies to all categories and items.</p>
-        )}
-      </div>
+          <div className="pf-chips" role="group" aria-label="Set the end">
+            {[["Tonight", 0], ["7 days", 7], ["30 days", 30]].map(([label, days]) => { const end = endAfter(days, from); return <button key={label} type="button" className="pf-chip" aria-pressed={form.expiresAt === end} onClick={() => change({ expiresAt: end })}>{days === 0 && from !== now ? "Same day" : label}</button>; })}
+            <button type="button" className="pf-chip" aria-pressed={!form.expiresAt} onClick={() => change({ expiresAt: "" })}>No end</button>
+          </div>
+          <p className="pf-hint">{form.startsAt ? "" : "With no start time it begins as soon as you save. "}Times are Indian time.</p>
+        </section>
 
-      {/* ── Validity & Limits ── */}
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-1.5">
-          <Label>Starts At</Label>
-          <Input type="datetime-local" value={form.startsAt} onChange={e => set("startsAt", e.target.value)} />
-        </div>
-        <div className="space-y-1.5">
-          <Label>Expires At</Label>
-          <Input type="datetime-local" value={form.expiresAt} onChange={e => set("expiresAt", e.target.value)} />
-        </div>
-        <div className="space-y-1.5">
-          <Label>Total Usage Limit</Label>
-          <Input type="number" min="1" value={form.totalUsageLimit} onChange={e => set("totalUsageLimit", e.target.value)} placeholder="Unlimited" />
-        </div>
-        <div className="space-y-1.5">
-          <Label>Per-User Limit</Label>
-          <Input type="number" min="1" value={form.perUserLimit} onChange={e => set("perUserLimit", e.target.value)} placeholder="Unlimited" />
-        </div>
-      </div>
+        <section className="pf-q"><h3>Who can use it?</h3>
+          <label className="pf-toggle"><span>First order only<small>For customers who haven't ordered before</small></span><Switch checked={form.firstOrder} onCheckedChange={v => change({ firstOrder: Boolean(v) })} /></label>
+          <div className="pf-grid">
+            <label className="kh-field">Uses per customer<input type="number" inputMode="numeric" min="1" placeholder="No limit" {...field("perUser")} />{note("perUser")}</label>
+            <label className="kh-field">Uses in total<input type="number" inputMode="numeric" min="1" placeholder="No limit" {...field("total")} />{note("total")}</label>
+          </div>
+        </section>
 
-    </form>
-  );
+        <section className="pf-q"><h3>On which food?</h3><Targets scopes={form.scopes} onChange={scopes => change({ scopes })} /></section>
+
+        <section className="pf-q"><details className="kh-more"><summary><span>Using it with other offers<span className="kh-soft block text-sm font-normal">{COMBINE.find(c => c[0] === form.stackMode)?.[1]}</span></span><CaretRightIcon weight="bold" /></summary>
+          {COMBINE.map(([k, name, about]) => <label key={k} className="pf-radio"><input type="radio" name="combine" checked={form.stackMode === k} onChange={() => change({ stackMode: k })} /><span>{name}<small>{about}</small></span></label>)}
+          <p className="pf-hint">The cart takes one offer per order today, so this has no effect yet.</p>
+        </details></section>
+      </form>
+      <footer className="pf-foot">
+        {(error || stale) && <p role="alert" className="kh-error">{error || "The server is still updating. Close this and try again in a few minutes."}</p>}
+        <button type="submit" form="promotion-form" className="kh-btn kh-go" disabled={saving || stale}>{saving ? "Saving…" : promotion ? "Save changes" : "Create promotion"}</button>
+      </footer>
+    </DialogContent>
+  </Dialog>;
 }
+PromotionForm.propTypes = { promotion: PropTypes.object, onSave: PropTypes.func.isRequired, onClose: PropTypes.func.isRequired };
 
-PromotionForm.propTypes = {
-  initialData: PropTypes.object,
-  onSubmit:    PropTypes.func.isRequired,
-  id:          PropTypes.string,
-};
+function Coupon({ form, title, now }) {
+  const percent = form.rewardType === "PERCENTAGE_DISCOUNT", free = form.rewardType === "FREE_DELIVERY", set = Number(form.value) > 0;
+  const worth = free ? "Free" : percent ? `${set ? Number(form.value) : 0}%` : rupees(set ? form.value : 0), terms = conditions(form, now);
+  return <div className="pf-coupon" aria-label={`Preview: ${title || "nothing entered yet"}`} role="img">
+    <div className={`pf-worth ${free || set ? "" : "pf-blank"} ${worth.length > 6 ? "pf-long" : ""}`}><b>{worth}</b><span>{free ? "delivery" : percent && Number(form.cap) > 0 ? `off, up to ${rupees(form.cap)}` : "off"}</span></div>
+    <div className="pf-terms"><strong>{form.promoType === "AUTOMATIC_DISCOUNT" ? "No code needed" : form.code || "Your code"}</strong>{terms.length ? terms.map(t => <span key={t}>{t}</span>) : <span>Any order, any time</span>}</div>
+  </div>;
+}
+Coupon.propTypes = { form: PropTypes.object.isRequired, title: PropTypes.string, now: PropTypes.string.isRequired };
+
+/** Food an order must include. Names are shown; ids are saved. */
+function Targets({ scopes, onChange }) {
+  const [choosing, setChoosing] = useState(scopes.length > 0), [search, setSearch] = useState("");
+  const categories = useQuery({ ...categoriesOptions(), enabled: choosing }), items = useQuery({ ...menuOptions(), enabled: choosing });
+  const options = useMemo(() => [
+    ...(categories.data || []).map(c => ({ scopeType: "CATEGORY", scopeId: String(c.id), name: c.name })),
+    ...(items.data || []).map(m => ({ scopeType: "MENU_ITEM", scopeId: String(m.id), name: m.name })),
+  ], [categories.data, items.data]);
+  const same = (a, b) => a.scopeType === b.scopeType && a.scopeId === b.scopeId;
+  const food = scopes.filter(s => s.scopeType !== "RESTAURANT"), places = scopes.filter(s => s.scopeType === "RESTAURANT");
+  const name = s => options.find(o => same(o, s))?.name || `${s.scopeType === "CATEGORY" ? "Category" : "Item"} ${s.scopeId}`;
+  const found = options.filter(o => o.name.toLowerCase().includes(search.trim().toLowerCase()) && !scopes.some(s => same(s, o)));
+  const hasBoth = food.some(s => s.scopeType === "CATEGORY") && food.some(s => s.scopeType === "MENU_ITEM");
+  return <div>
+    <div className="pf-seg"><button type="button" aria-pressed={!choosing} onClick={() => { setChoosing(false); onChange(places); }}>Whole menu</button><button type="button" aria-pressed={choosing} onClick={() => setChoosing(true)}>Selected food</button></div>
+    {choosing && <>
+      {food.length > 0 && <div className="pf-chips">{food.map(s => <button key={s.scopeType + s.scopeId} type="button" className="pf-chip" aria-label={`Remove ${name(s)}`} onClick={() => onChange(scopes.filter(x => !same(x, s)))}>{name(s)}<XIcon weight="bold" /></button>)}</div>}
+      <label className="kh-field" style={{ marginTop: 14 }}>Add a category or dish<input type="text" enterKeyHint="search" placeholder="Search your menu" value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} /></label>
+      {found.length > 0 ? <ul className="pf-find">{found.slice(0, 40).map(o => <li key={o.scopeType + o.scopeId}><button type="button" onClick={() => { onChange([...scopes, { scopeType: o.scopeType, scopeId: o.scopeId }]); setSearch(""); }}>{o.name}<span>{o.scopeType === "CATEGORY" ? "Category" : "Dish"}</span></button></li>)}</ul>
+        : <p className="pf-hint">{categories.isFetching || items.isFetching ? "Loading your menu…" : options.length ? "Nothing matches that." : "Choose a location on the Promotions page to see its menu."}</p>}
+      <p className="pf-hint">The order must include {hasBoth ? "one of these categories and one of these dishes" : "at least one of these"}. The discount then applies to the whole order.</p>
+    </>}
+    {places.length > 0 && <p className="pf-hint">This promotion is limited to certain locations. That stays as it is.</p>}
+  </div>;
+}
+Targets.propTypes = { scopes: PropTypes.array.isRequired, onChange: PropTypes.func.isRequired };

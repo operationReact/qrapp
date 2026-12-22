@@ -32,7 +32,8 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { TrashIcon, PencilSimpleIcon, PlusIcon, TicketIcon } from "@phosphor-icons/react";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { toast } from "sonner";
+import { rewardText } from "@/lib/promotionForm";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/admin/(promotions)/promotions")({
@@ -74,16 +75,7 @@ function StatusPill({ status }) {
 
 const STATUS_FILTERS = ["All", "active", "upcoming", "expired", "inactive"];
 
-function rewardSummary(promo) {
-  if (!promo.reward) return "—";
-  const r = promo.reward;
-  if (r.rewardType === "FREE_DELIVERY") return "Free Delivery";
-  if (r.rewardType === "PERCENTAGE_DISCOUNT") {
-    const cap = r.maxCap ? ` (max ₹${r.maxCap})` : "";
-    return `${r.value}% off${cap}`;
-  }
-  return `₹${r.value} off`;
-}
+const rewardSummary = (promo) => rewardText({ rewardType: promo.rewardType, value: promo.rewardValue, cap: promo.rewardMaxCap }) || "—";
 
 function EmptyState({ onCreateClick }) {
   return (
@@ -176,7 +168,6 @@ function AdminPromotionsPage() {
   const { setUser: setAdmin } = useAuth();
   const queryClient = useQueryClient();
 
-  const [submitting, setSubmitting] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -223,15 +214,13 @@ function AdminPromotionsPage() {
     },
   });
 
-  const handleCreate = async (data) => {
-    setSubmitting(true);
-    try { await createMutation.mutateAsync(data); } catch (e) { console.error(e); } finally { setSubmitting(false); }
+  // The form stays open with the reason when saving fails, so nothing typed is lost.
+  const save = async (mutation, input, done) => {
+    try { await mutation.mutateAsync(input); toast.success(done); return undefined; }
+    catch (e) { return e?.response?.data?.error || (e?.response ? "The promotion wasn't saved. Please try again." : "No connection. Please try again."); }
   };
-
-  const handleUpdate = async (data) => {
-    setSubmitting(true);
-    try { await updateMutation.mutateAsync({ id: selected.id, data }); } catch (e) { console.error(e); } finally { setSubmitting(false); }
-  };
+  const handleCreate = (data) => save(createMutation, data, "Promotion created");
+  const handleUpdate = (data) => save(updateMutation, { id: selected.id, data }, "Changes saved");
 
   const handleDelete = async () => {
     try { await deleteMutation.mutateAsync(selected.id); } catch (e) { console.error(e); }
@@ -420,48 +409,8 @@ function AdminPromotionsPage() {
         </div>
       )}
 
-      {/* ── Create Dialog ────────────────────────────────────────────────────── */}
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="font-semibold">New Promotion</DialogTitle>
-            <DialogDescription>Create a new coupon or automatic discount.</DialogDescription>
-          </DialogHeader>
-          <ScrollArea className="max-h-[60vh] -mx-6 px-6">
-            <PromotionForm id="create-promo-form" onSubmit={handleCreate} isLoading={submitting} />
-          </ScrollArea>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
-            <Button type="submit" form="create-promo-form" disabled={submitting} className="h-11">
-              {submitting ? "Saving…" : "Create Promotion"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* ── Edit Dialog ──────────────────────────────────────────────────────── */}
-      <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle className="font-semibold">Edit Promotion</DialogTitle>
-            <DialogDescription>Update promotion details.</DialogDescription>
-          </DialogHeader>
-          <ScrollArea className="max-h-[60vh] -mx-6 px-6">
-            <PromotionForm
-              id="edit-promo-form"
-              initialData={selected}
-              onSubmit={handleUpdate}
-              isLoading={submitting}
-            />
-          </ScrollArea>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditOpen(false)}>Cancel</Button>
-            <Button type="submit" form="edit-promo-form" disabled={submitting} className="h-11">
-              {submitting ? "Saving…" : "Update Promotion"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {createOpen && <PromotionForm onSave={handleCreate} onClose={() => setCreateOpen(false)} />}
+      {editOpen && selected && <PromotionForm key={selected.id} promotion={selected} onSave={handleUpdate} onClose={() => { setEditOpen(false); setSelected(null); }} />}
 
       {/* ── Delete Dialog ────────────────────────────────────────────────────── */}
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
