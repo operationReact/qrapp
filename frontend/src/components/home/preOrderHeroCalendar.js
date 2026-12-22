@@ -6,8 +6,8 @@ export function buildHeroCalendar(now = new Date()) {
     const d = new Date(date.getTime() + (i + 1) * 86400000);
     return { date: d.getUTCDate(), label: d.toLocaleDateString("en-GB", {weekday:"short",timeZone:"UTC"}), month: d.toLocaleDateString("en-GB",{month:"long",timeZone:"UTC"}), weekend: [0,6].includes(d.getUTCDay()) };
   });
-  const available = days.map((d,i) => d.weekend ? -1 : i).filter(i => i >= 0);
-  const selected = available[1] ?? available[0];
+  // Next open day: tomorrow, or Monday when tomorrow is a weekend.
+  const selected = days.findIndex(d => !d.weekend);
   const month = days[0].month === days[4].month ? days[0].month : days[0].month.slice(0,3)+" – "+days[4].month.slice(0,3);
   return {days,selected,month};
 }
