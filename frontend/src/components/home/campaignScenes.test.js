@@ -130,7 +130,11 @@ test("calendar illustration uses Kolkata dates and does not select weekends",()=
  const calendar=buildHeroCalendar(new Date("2026-12-20T20:00:00Z"));
  assert.equal(calendar.month,"December");
  assert.deepEqual(calendar.days.map(d=>d.date),[22,23,24,25,26]);
- assert.equal(calendar.days[calendar.selected].date,23);
+ assert.equal(calendar.days[calendar.selected].date,22);
+ const tuesday=buildHeroCalendar(new Date("2026-12-22T09:20:00Z"));
+ assert.equal(tuesday.days[tuesday.selected].date,23);
+ const friday=buildHeroCalendar(new Date("2026-12-18T09:00:00Z"));
+ assert.equal(friday.days[friday.selected].date,21);
  assert.equal(calendar.days[4].weekend,true);
  const spanning=buildHeroCalendar(new Date("2026-12-30T12:00:00Z"));
  assert.equal(spanning.month,"Dec – Jan");
