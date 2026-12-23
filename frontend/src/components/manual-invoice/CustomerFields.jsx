@@ -1,48 +1,25 @@
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import PropTypes from "prop-types";
 import { INDIAN_STATES, isValidGstin, withGstin } from "@/lib/invoiceCustomer";
 
-export function Labeled({ label, className = "", children }) {
-  return (
-    <label className={`grid content-start gap-1 text-xs font-semibold text-[#5C554E] ${className}`}>
-      <span>{label}</span>
-      {children}
-    </label>
-  );
-}
-
 /** Customer inputs shared by the invoice form and the saved-customer form. `onChange` receives an updater. */
-export function CustomerFields({ form, onChange }) {
-  const set = (key) => (event) => {
-    const { value } = event.target;
-    onChange((current) => ({ ...current, [key]: value }));
-  };
-  const gstinValid = isValidGstin(form.customerGstin);
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Labeled label="Customer name"><Input maxLength={200} value={form.customerName} onChange={set("customerName")} /></Labeled>
-      <Labeled label="GSTIN">
-        <Input value={form.customerGstin} aria-invalid={!gstinValid} autoCapitalize="characters" autoComplete="off"
-          onChange={(event) => { const { value } = event.target; onChange((current) => withGstin(current, value)); }} />
-        {!gstinValid && <span className="font-normal text-rose-600">Enter a valid 15-character GSTIN.</span>}
-      </Labeled>
-      <Labeled label="Billing address" className="sm:col-span-2">
-        <Textarea rows={3} maxLength={1000} value={form.customerAddress} onChange={set("customerAddress")} />
-      </Labeled>
-      <Labeled label="Place of supply"><Input maxLength={120} value={form.placeOfSupply} onChange={set("placeOfSupply")} /></Labeled>
-      <Labeled label="State">
-        <Select value={form.placeOfSupplyState || "none"}
-          onValueChange={(value) => onChange((current) => ({ ...current, placeOfSupplyState: value === "none" ? "" : value }))}>
-          <SelectTrigger className="w-full"><SelectValue>{(value) => (value === "none" ? "Select state" : value)}</SelectValue></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">Select state</SelectItem>
-            {INDIAN_STATES.map(([, name]) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </Labeled>
-      <Labeled label="Phone (optional)"><Input type="tel" maxLength={40} value={form.customerPhone} onChange={set("customerPhone")} /></Labeled>
-      <Labeled label="Email (optional)"><Input type="email" maxLength={254} value={form.customerEmail} onChange={set("customerEmail")} /></Labeled>
-    </div>
-  );
+export function CustomerFields({ form, onChange, showNameError }) {
+  const field = (key, extra) => ({ value: form[key], onChange: e => { const { value } = e.target; onChange(current => ({ ...current, [key]: value })); }, ...extra });
+  const badGstin = !isValidGstin(form.customerGstin), badName = showNameError && !form.customerName.trim();
+  return <div className="pf-grid" style={{ marginTop: 0 }}>
+    <label className="kh-field pf-full">Customer name
+      <input id="iv-customer" type="text" maxLength={200} autoComplete="off" aria-invalid={badName || undefined} {...field("customerName")} />
+      {badName && <span className="pf-bad">Enter the customer's name.</span>}
+    </label>
+    <label className="kh-field pf-full">GSTIN
+      <input type="text" autoCapitalize="characters" autoComplete="off" spellCheck="false" placeholder="Leave empty if they don't have one" aria-invalid={badGstin || undefined}
+        {...field("customerGstin", { onChange: e => { const { value } = e.target; onChange(current => withGstin(current, value)); } })} />
+      {badGstin && <span className="pf-bad">A GSTIN has 15 characters. This one isn't complete or has a typing mistake.</span>}
+    </label>
+    <label className="kh-field pf-full">Billing address<textarea rows={3} maxLength={1000} {...field("customerAddress")} /></label>
+    <label className="kh-field">City<input type="text" maxLength={120} {...field("placeOfSupply")} /></label>
+    <label className="kh-field">State<select {...field("placeOfSupplyState")}><option value="">Select</option>{INDIAN_STATES.map(([, name]) => <option key={name}>{name}</option>)}</select></label>
+    <label className="kh-field">Phone (optional)<input type="tel" maxLength={40} {...field("customerPhone")} /></label>
+    <label className="kh-field">Email (optional)<input type="email" maxLength={254} {...field("customerEmail")} /></label>
+  </div>;
 }
+CustomerFields.propTypes = { form: PropTypes.object.isRequired, onChange: PropTypes.func.isRequired, showNameError: PropTypes.bool };

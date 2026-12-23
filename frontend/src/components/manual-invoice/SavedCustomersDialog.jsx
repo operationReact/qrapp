@@ -1,96 +1,53 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import PropTypes from "prop-types";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PlusIcon } from "@phosphor-icons/react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { customerError, customerToForm, emptyCustomer, formToCustomer, isCustomerValid } from "@/lib/invoiceCustomer";
-import {
-  createInvoiceCustomer, listInvoiceCustomers, removeInvoiceCustomer, updateInvoiceCustomer,
-} from "@/services/manual-invoice-service";
+import { createInvoiceCustomer, removeInvoiceCustomer, updateInvoiceCustomer } from "@/services/manual-invoice-service";
 import { CustomerFields } from "./CustomerFields";
 
 export const CUSTOMERS_KEY = ["manual-invoice-customers"];
 
-export function SavedCustomersDialog({ onClose }) {
+/** The saved customers: add, change or remove one. `query` is the loaded list. */
+export function SavedCustomersDialog({ query, onClose }) {
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(null); // null | { id?, form }
-  const [removing, setRemoving] = useState(null);
-  const customers = useQuery({ queryKey: CUSTOMERS_KEY, queryFn: listInvoiceCustomers });
-  const refresh = () => queryClient.invalidateQueries({ queryKey: CUSTOMERS_KEY });
-
+  const [removing, setRemoving] = useState(false), [tried, setTried] = useState(false);
+  const show = next => { setEditing(next); setRemoving(false); setTried(false); save.reset(); remove.reset(); };
+  const done = message => { toast.success(message); setEditing(null); setRemoving(false); queryClient.invalidateQueries({ queryKey: CUSTOMERS_KEY }); };
   const save = useMutation({
-    mutationFn: ({ id, form }) => (id
-      ? updateInvoiceCustomer(id, formToCustomer(form))
-      : createInvoiceCustomer(formToCustomer(form))),
-    onSuccess: () => { toast.success("Customer saved"); setEditing(null); refresh(); },
-    onError: (error) => toast.error(customerError(error, "Could not save the customer. Try again.")),
+    mutationFn: ({ id, form }) => (id ? updateInvoiceCustomer(id, formToCustomer(form)) : createInvoiceCustomer(formToCustomer(form))),
+    onSuccess: () => done("Customer saved"),
   });
-  const remove = useMutation({
-    mutationFn: removeInvoiceCustomer,
-    onSuccess: () => { toast.success("Customer removed"); setRemoving(null); refresh(); },
-    onError: (error) => toast.error(customerError(error, "Could not remove the customer. Try again.")),
-  });
-  const rows = customers.data ?? [];
+  const remove = useMutation({ mutationFn: removeInvoiceCustomer, onSuccess: () => done("Customer removed") });
+  const rows = query.data ?? [], error = save.error || remove.error;
 
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="max-h-[92vh] w-[calc(100%-1rem)] overflow-y-auto rounded-2xl p-4 sm:max-w-xl sm:p-6">
-        <DialogHeader><DialogTitle>{editing ? (editing.id ? "Edit customer" : "Add customer") : "Saved customers"}</DialogTitle></DialogHeader>
-        {editing ? (
-          <>
-            <CustomerFields form={editing.form}
-              onChange={(update) => setEditing((current) => ({ ...current, form: update(current.form) }))} />
-            {editing.id && <p className="text-xs text-[#756D64]">Invoices you already made keep the old details.</p>}
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setEditing(null)}>Back</Button>
-              <Button className="bg-[#24211F] hover:bg-[#3A3530]" disabled={!isCustomerValid(editing.form) || save.isPending}
-                onClick={() => save.mutate(editing)}>{save.isPending ? "Saving…" : "Save customer"}</Button>
-            </DialogFooter>
-          </>
-        ) : (
-          <>
-            {customers.isLoading && <p className="py-6 text-center text-sm text-[#756D64]">Loading…</p>}
-            {customers.isError && (
-              <div className="py-6 text-center text-sm text-[#756D64]">
-                <p>Could not load your customers.</p>
-                <Button variant="outline" className="mt-3" onClick={() => customers.refetch()}>Try again</Button>
-              </div>
-            )}
-            {customers.isSuccess && rows.length === 0 && (
-              <p className="py-6 text-center text-sm text-[#756D64]">Add a customer once, then pick them on every invoice.</p>
-            )}
-            {rows.length > 0 && (
-              <ul className="divide-y divide-[#E7E0D8] border-y border-[#E7E0D8]">
-                {rows.map((customer) => (
-                  <li key={customer.id} className="py-3">
-                    <p className="font-semibold text-[#24211F]">{customer.name}</p>
-                    {customer.gstin && <p className="mt-0.5 text-xs text-[#5C554E]">GSTIN {customer.gstin}</p>}
-                    {customer.address && <p className="mt-0.5 text-xs leading-5 text-[#756D64]">{customer.address}</p>}
-                    {removing === customer.id ? (
-                      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                        <span className="mr-auto">Remove this customer? Existing invoices stay.</span>
-                        <Button variant="outline" className="h-9" onClick={() => setRemoving(null)}>Keep</Button>
-                        <Button className="h-9 bg-rose-700 hover:bg-rose-800" disabled={remove.isPending} onClick={() => remove.mutate(customer.id)}>Remove</Button>
-                      </div>
-                    ) : (
-                      <div className="mt-2 flex gap-2">
-                        <Button variant="outline" className="h-9" aria-label={`Edit ${customer.name}`}
-                          onClick={() => setEditing({ id: customer.id, form: customerToForm(customer) })}>Edit</Button>
-                        <Button variant="ghost" className="h-9 text-rose-700" aria-label={`Remove ${customer.name}`}
-                          onClick={() => setRemoving(customer.id)}>Remove</Button>
-                      </div>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <Button className="h-11 rounded-xl bg-[#24211F] hover:bg-[#3A3530]" onClick={() => setEditing({ form: emptyCustomer() })}>
-              <Plus className="size-4" /> Add customer
-            </Button>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
+  return <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
+    <DialogContent className="kh kh-sheet pf sm:max-w-lg">
+      <header className="iv-head"><DialogTitle className="kh-title">{editing ? (editing.id ? "Edit customer" : "Add customer") : "Customers"}</DialogTitle></header>
+      <div className="pf-body"><section className="pf-q">
+        {editing ? <>
+          <CustomerFields form={editing.form} onChange={update => setEditing(current => ({ ...current, form: update(current.form) }))} showNameError={tried} />
+          {editing.id && <p className="pf-hint">Invoices you've already made keep the old details.</p>}
+          {editing.id && (removing
+            ? <div className="kh-actions" style={{ alignItems: "center" }}><span style={{ flex: 1 }}>Remove from your list?</span><button type="button" className="kh-btn" onClick={() => setRemoving(false)}>Keep</button><button type="button" className="kh-btn kh-danger" disabled={remove.isPending} onClick={() => remove.mutate(editing.id)}>Remove</button></div>
+            : <button type="button" className="kh-link" style={{ marginTop: 8 }} onClick={() => setRemoving(true)}>Remove customer</button>)}
+        </> : <>
+          {query.isLoading && <p className="kh-note" role="status">Loading…</p>}
+          {query.isError && <p className="kh-error" role="alert">Your customers couldn't be loaded. <button type="button" className="kh-link" onClick={() => query.refetch()}>Try again</button></p>}
+          {query.isSuccess && !rows.length && <p className="kh-empty" style={{ marginTop: 0 }}><b>No customers yet</b>Add one here, then pick them on every invoice.</p>}
+          {rows.length > 0 && <ul className="iv-list">{rows.map(customer => <li key={customer.id}><button type="button" onClick={() => show({ id: customer.id, form: customerToForm(customer) })}>
+            <span className="kh-mark" aria-hidden="true">{customer.name.charAt(0).toUpperCase()}</span>
+            <span className="kh-main"><span className="kh-name">{customer.name}</span><span className="kh-sub">{customer.gstin || customer.phone || "No GSTIN"}</span></span></button></li>)}</ul>}
+        </>}
+      </section></div>
+      {error && editing && <p role="alert" className="iv-alert">{customerError(error, "That didn't save. Check your connection and try again.")}</p>}
+      <footer className="iv-foot">{editing
+        ? <><button type="button" className="kh-btn" onClick={() => show(null)}>Back</button><button type="button" className="kh-btn kh-go" style={{ flex: 1 }} disabled={save.isPending} onClick={() => { setTried(true); if (isCustomerValid(editing.form)) save.mutate(editing); }}>{save.isPending ? "Saving…" : "Save customer"}</button></>
+        : <button type="button" className="kh-btn kh-go" style={{ flex: 1 }} onClick={() => show({ form: emptyCustomer() })}><PlusIcon weight="bold" />Add customer</button>}</footer>
+    </DialogContent>
+  </Dialog>;
 }
+SavedCustomersDialog.propTypes = { query: PropTypes.object.isRequired, onClose: PropTypes.func.isRequired };
