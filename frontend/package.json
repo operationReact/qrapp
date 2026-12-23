@@ -26,6 +26,7 @@
     "test:safe-redirect": "node --test src/lib/safeRedirect.test.js",
     "test:location-discovery": "node --test src/lib/locationDiscovery.test.js",
     "test:account-deletion": "node --test src/lib/accountDeletion.test.js",
+    "test:admin-screens": "node --test src/lib/itemCosts.test.js src/lib/mrpCatalogCompact.test.js src/lib/missingImagesPresentation.test.js src/lib/menuImageBatch.test.js",
     "test:invoice-customer": "node --test src/lib/invoiceCustomer.test.js src/lib/manualInvoice.test.js",
     "test:phonepe": "node --test src/lib/phonePe.test.js",
     "test:retail-motion": "node --test src/lib/retailMotionArtwork.test.js",

@@ -60,13 +60,13 @@ function AdminLayoutContent() {
   const isControlCenterHome = pathname === "/admin/control-center" || pathname === "/admin/control-center/";
   const hasControlCenterShell = isControlCenterHome || pathname.startsWith("/admin/control-center/");
   const isInvoiceManagement = pathname.startsWith("/admin/control-center/invoice-management");
-  const isMrpProduct = pathname.startsWith("/admin/mrp-product") || pathname.startsWith("/admin/global-products");
+  const isGlobalProducts = pathname.startsWith("/admin/global-products");
   const isMenuCatalog = pathname === "/admin/menu" || pathname === "/admin/menu/";
   const isKitchenQueue = pathname.startsWith("/admin/kitchen-queue");
   const isFoodCourt = pathname.startsWith("/admin/food-court");
   const isCostExpenses = pathname === "/admin/cost-expenses" || pathname === "/admin/cost-expenses/";
   const isHallOfHappiness = pathname === "/admin/hall-of-happiness" || pathname === "/admin/hall-of-happiness/";
-  const hideGenericHeader = isDashboard || hasControlCenterShell || isMrpProduct || isHallOfHappiness;
+  const hideGenericHeader = isDashboard || hasControlCenterShell || isGlobalProducts || isHallOfHappiness;
   const pageTitle = isKitchenQueue ? "Kitchen Queue" : isFoodCourt ? "Food Court Management" : undefined;
   const { user } = useAuth();
   const showTopBar = canAccessAdmin(user) && !isDashboard && !hasControlCenterShell && !isInvoiceManagement && !pageTitle && !isHallOfHappiness;

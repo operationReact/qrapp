@@ -1,332 +1,91 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import PropTypes from "prop-types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { bulkUpdateEstimatedCosts } from "@/services/menu-service";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
-import {
-  WarningCircleIcon,
-  CheckCircleIcon,
-  CurrencyInrIcon,
-  MagnifyingGlassIcon,
-} from "@phosphor-icons/react";
-import { cn } from "@/lib/utils";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "../ui/input-group";
-import { ButtonGroup } from "../ui/button-group";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
+import { rupees } from "@/lib/expenseBills";
+import { byCategory, costText, costUpdates, fillCosts, hasCost, profitOn } from "@/lib/itemCosts";
+import { bulkUpdateEstimatedCosts } from "@/services/menu-service";
+import "@/styles/expense-khata.css";
+import "@/styles/promotion-form.css";
+import "@/styles/manual-invoice.css";
+import "@/styles/admin-screens.css";
 
-// ── helpers ──────────────────────────────────────────────────────────────────
+const SHARES = [30, 35, 40, 50];
 
-function calcMargin(price, cost) {
-  const p = Number(price);
-  const c = Number(cost);
-  if (!p || p <= 0 || isNaN(c) || cost === "" || cost == null) return null;
-  return (((p - c) / p) * 100).toFixed(1);
-}
-
-// ── Component ─────────────────────────────────────────────────────────────────
-
+/** What each dish costs to make, for a whole menu at once. Edits are kept here until they are saved together. */
 export default function BulkCostEditSheet({ open, onOpenChange, items = [] }) {
+  return open ? <CostSheet items={items} onClose={() => onOpenChange(false)} /> : null;
+}
+BulkCostEditSheet.propTypes = { open: PropTypes.bool.isRequired, onOpenChange: PropTypes.func.isRequired, items: PropTypes.array };
+
+function CostSheet({ items, onClose }) {
   const queryClient = useQueryClient();
   const { activeLocationId } = useActiveLocation();
-
-  // localCosts: { [itemId]: string } — tracks edited values in this session
-  const [localCosts, setLocalCosts] = useState({});
-  const [filterMissing, setFilterMissing] = useState(false);
+  const [edits, setEdits] = useState({});
   const [search, setSearch] = useState("");
+  // Which dishes had no cost on opening; a row must not vanish while its cost is being typed.
+  const [missing] = useState(() => new Set(items.filter(item => !hasCost(item, {})).map(item => item.id)));
+  const [tab, setTab] = useState(missing.size ? "missing" : "all");
+  const [filling, setFilling] = useState(false), [leaving, setLeaving] = useState(false);
 
-  // Reset state when sheet opens
-  const handleOpenChange = (next) => {
-    if (next) {
-      setLocalCosts({});
-      setFilterMissing(false);
-      setSearch("");
-    }
-    onOpenChange(next);
-  };
+  const words = search.trim().toLowerCase();
+  const shown = items.filter(item => (tab === "all" || missing.has(item.id)) && item.name?.toLowerCase().includes(words));
+  const updates = costUpdates(items, edits), left = items.filter(item => !hasCost(item, edits)).length;
+  const emptyShown = shown.filter(item => !hasCost(item, edits) && Number(item.price) > 0).length;
+  const losses = updates.filter(update => update.estimatedCost > Number(items.find(item => item.id === update.id)?.price)).length;
 
-  const saveMutation = useMutation({
-    mutationFn: (updates) => bulkUpdateEstimatedCosts(updates, activeLocationId),
-    onSuccess: (data) => {
-      toast.success(`Costs updated`, {
-        description: `${data.updated} item${data.updated !== 1 ? "s" : ""} updated.`,
-      });
+  const save = useMutation({
+    mutationFn: () => bulkUpdateEstimatedCosts(updates, activeLocationId),
+    onSuccess: data => {
+      toast.success(`${data.updated} ${data.updated === 1 ? "cost" : "costs"} saved`);
       queryClient.invalidateQueries({ queryKey: ["menu", activeLocationId] });
-      handleOpenChange(false);
-    },
-    onError: () => {
-      toast.error("Failed to save costs. Please try again.");
+      onClose();
     },
   });
-
-  const handleCostChange = (id, value) => {
-    setLocalCosts((prev) => ({ ...prev, [id]: value }));
+  const close = () => { if (save.isPending) return; if (updates.length) setLeaving(true); else onClose(); };
+  const next = event => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    const boxes = [...document.querySelectorAll("[data-cost]")];
+    boxes[boxes.indexOf(event.currentTarget) + 1]?.focus();
   };
 
-  // Build the list of pending saves (only items whose cost was actually changed)
-  const pendingUpdates = useMemo(() => {
-    return Object.entries(localCosts)
-      .filter(([, v]) => v !== "" && !isNaN(Number(v)) && Number(v) >= 0)
-      .map(([id, v]) => ({ id: Number(id), estimatedCost: Number(v) }));
-  }, [localCosts]);
-
-  const handleSave = () => {
-    if (pendingUpdates.length === 0) {
-      toast.info("No changes to save.");
-      return;
-    }
-    saveMutation.mutate(pendingUpdates);
-  };
-
-  // Derived display list
-  const displayItems = useMemo(() => {
-    let list = items;
-    if (filterMissing) {
-      list = list.filter((item) => {
-        const localCost = localCosts[item.id];
-        const hasCost =
-          localCost !== undefined
-            ? localCost !== "" && !isNaN(Number(localCost))
-            : item.estimatedCost != null;
-        return !hasCost;
-      });
-    }
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      list = list.filter((item) => item.name?.toLowerCase().includes(q));
-    }
-    return list;
-  }, [items, filterMissing, search, localCosts]);
-
-  // Coverage stats
-  const activeItems = useMemo(() => items.filter((i) => i.available), [items]);
-  const coveredActive = useMemo(
-    () =>
-      activeItems.filter((i) => {
-        const lc = localCosts[i.id];
-        return lc !== undefined
-          ? lc !== "" && !isNaN(Number(lc))
-          : i.estimatedCost != null;
-      }).length,
-    [activeItems, localCosts],
-  );
-
-  const coveragePct =
-    activeItems.length > 0
-      ? Math.round((coveredActive / activeItems.length) * 100)
-      : 100;
-
-  const missingCount = activeItems.length - coveredActive;
-
-  return (
-    <Sheet open={open} onOpenChange={handleOpenChange}>
-      <SheetContent>
-        <SheetHeader className="border-b">
-          <SheetTitle className="font-semibold">Set Estimated Costs</SheetTitle>
-          <SheetDescription>
-            Set per-unit production cost for each menu item to enable
-            profitability reporting.
-          </SheetDescription>
-        </SheetHeader>
-
-        {/* Coverage strip */}
-        <div
-          className={cn(
-            "rounded-lg mx-4 border py-4 px-2 items-center gap-3 shrink-0",
-            coveragePct === 100
-              ? "bg-emerald-50 border-emerald-200"
-              : missingCount > 0
-                ? "bg-amber-50 border-amber-200"
-                : "bg-zinc-50 border-zinc-200",
-          )}
-        >
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2">
-              {missingCount > 0 ? (
-                <WarningCircleIcon
-                  weight="fill"
-                  className="size-4 text-amber-500 shrink-0"
-                />
-              ) : (
-                <CheckCircleIcon
-                  weight="fill"
-                  className="size-4 text-emerald-500 shrink-0"
-                />
-              )}
-              <span className="text-sm font-semibold">
-                {coveragePct}% cost coverage
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5 ml-6">
-              {coveredActive} of {activeItems.length} active items have a cost
-              set.
-            </p>
-            {missingCount > 0 && (
-              <Badge className="ml-6 mt-2 bg-amber-100 text-amber-700 border-amber-300 text-xs">
-                {missingCount} active item{missingCount !== 1 ? "s" : ""}{" "}
-                missing cost
-              </Badge>
-            )}
-          </div>
+  return <Dialog open onOpenChange={o => { if (!o) close(); }}>
+    <DialogContent className="kh kh-sheet pf sm:max-w-lg">
+      <header className="iv-head" style={{ borderBottom: 0 }}><DialogTitle className="kh-title">What each dish costs you</DialogTitle></header>
+      <div className="as-tools">
+        <div className="kh-tabs" role="tablist" aria-label="Dishes">
+          {[["missing", `No cost yet (${missing.size})`], ["all", `All (${items.length})`]].map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>)}
         </div>
-
-        {/* Filter bar */}
-        <div className="flex px-4 gap-2 shrink-0">
-          <ButtonGroup className="w-full">
-            <InputGroup>
-              <InputGroupAddon>
-                <MagnifyingGlassIcon />
-              </InputGroupAddon>
-              <InputGroupInput
-                placeholder="Search items…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </InputGroup>
-            <Button
-              size="xs"
-              variant={filterMissing ? "branded-secondary" : "outline"}
-              className="h-9"
-              onClick={() => setFilterMissing((v) => !v)}
-            >
-              <WarningCircleIcon weight={filterMissing ? "fill" : "regular"} />
-              Missing Only
-            </Button>
-          </ButtonGroup>
-        </div>
-
-        {/* Item list */}
-        <div className="flex-1 px-4 overflow-y-auto space-y-2 -mr-0.5 no-scrollbar">
-          {displayItems.length === 0 && (
-            <div className="py-12 text-center text-sm text-muted-foreground">
-              {filterMissing
-                ? "All active items have a cost set 🎉"
-                : "No items found."}
-            </div>
-          )}
-          {displayItems.map((item) => {
-            const currentCost =
-              localCosts[item.id] !== undefined
-                ? localCosts[item.id]
-                : item.estimatedCost != null
-                  ? String(item.estimatedCost)
-                  : "";
-
-            const hasLocalCost =
-              currentCost !== "" && !isNaN(Number(currentCost));
-            const isDirty = localCosts[item.id] !== undefined;
-            const margin = calcMargin(item.price, currentCost);
-            const isMissing = !hasLocalCost && item.available;
-
-            return (
-              <div
-                key={item.id}
-                className={cn(
-                  "flex items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors",
-                  isMissing
-                    ? "border-amber-200 bg-amber-50/50"
-                    : isDirty
-                      ? "border-emerald-200 bg-emerald-50/40"
-                      : "border-zinc-100 bg-white hover:bg-zinc-50/60",
-                )}
-              >
-                {/* Item info */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-sm font-medium truncate">
-                      {item.name}
-                    </span>
-                    {!item.available && (
-                      <Badge className="bg-zinc-100 text-zinc-500 shrink-0">
-                        Draft
-                      </Badge>
-                    )}
-                    {isDirty && (
-                      <Badge className="bg-emerald-100 text-emerald-700 shrink-0">
-                        Modified
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
-                    <span>₹{item.price}</span>
-                    {margin != null && (
-                      <span
-                        className={cn(
-                          "font-medium",
-                          Number(margin) >= 60
-                            ? "text-emerald-600"
-                            : Number(margin) >= 30
-                              ? "text-amber-600"
-                              : "text-red-600",
-                        )}
-                      >
-                        → {margin}% margin
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {/* Cost input */}
-                <div className="relative w-28 shrink-0">
-                  <CurrencyInrIcon className="absolute left-2 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
-                  <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={currentCost}
-                    onChange={(e) => handleCostChange(item.id, e.target.value)}
-                    placeholder="0.00"
-                    className="pl-6 h-8 text-sm"
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <SheetFooter className="border-t pt-3 gap-2 shrink-0">
-          <div className="text-xs text-muted-foreground flex-1 self-center">
-            {pendingUpdates.length > 0
-              ? `${pendingUpdates.length} change${pendingUpdates.length !== 1 ? "s" : ""} ready to save`
-              : "No changes yet"}
-          </div>
-          <Button
-            variant="outline"
-            onClick={() => handleOpenChange(false)}
-            disabled={saveMutation.isPending}
-          >
-            Cancel
-          </Button>
-          <Button
-            onClick={handleSave}
-            disabled={saveMutation.isPending || pendingUpdates.length === 0}
-          >
-            {saveMutation.isPending
-              ? "Saving…"
-              : `Save ${pendingUpdates.length > 0 ? `(${pendingUpdates.length})` : ""}`}
-          </Button>
-        </SheetFooter>
-      </SheetContent>
-    </Sheet>
-  );
+        <div className="kh-search"><MagnifyingGlassIcon /><input type="text" aria-label="Search dishes" placeholder="Search dishes" value={search} onChange={e => setSearch(e.target.value)} />{search && <button type="button" aria-label="Clear search" onClick={() => setSearch("")}><XIcon /></button>}</div>
+        {emptyShown > 0 && (filling
+          ? <div className="as-fill"><p><b>Fill {emptyShown} empty {emptyShown === 1 ? "cost" : "costs"}</b> with a share of the price. These are estimates; correct any you know.</p>
+            <div className="pf-chips">{SHARES.map(share => <button key={share} type="button" className="pf-chip" onClick={() => { setEdits(current => fillCosts(shown, current, share)); setFilling(false); }}>{share}%</button>)}<button type="button" className="pf-chip" onClick={() => setFilling(false)}>Not now</button></div></div>
+          : <button type="button" className="kh-link" style={{ paddingBottom: 0 }} onClick={() => setFilling(true)}>Fill empty costs with an estimate</button>)}
+      </div>
+      <div className="pf-body">
+        {shown.length === 0 && <p className="kh-empty">{words ? "No dish has that name." : <><b>Every dish has a cost</b>Open All to change one.</>}</p>}
+        {byCategory(shown).map(group => <section key={group.name}>
+          <h3 className="as-group">{group.name}</h3>
+          <ul className="as-list">{group.rows.map(item => {
+            const value = costText(item, edits), profit = profitOn(item.price, value);
+            return <li key={item.id} className="as-edit">
+              <label htmlFor={`cost-${item.id}`} className="kh-main as-wrap"><span className="kh-name">{item.name}</span>
+                <span className={`kh-sub ${profit?.amount < 0 ? "as-lossy" : ""}`}>Sells at {rupees(item.price)}{profit && (profit.amount < 0 ? `, you lose ${rupees(-profit.amount)}` : `, you keep ${rupees(profit.amount)} (${profit.percent}%)`)}</span></label>
+              <span className="pf-money pf-pre"><i>₹</i><input id={`cost-${item.id}`} data-cost type="number" inputMode="decimal" enterKeyHint="next" min="0" step="any" placeholder="Cost" className={edits[item.id] !== undefined && value !== "" ? "as-changed" : ""} value={value} onChange={e => { const { value: typed } = e.target; setEdits(current => ({ ...current, [item.id]: typed })); }} onKeyDown={next} /></span>
+            </li>;
+          })}</ul>
+        </section>)}
+      </div>
+      {save.isError && <p role="alert" className="iv-alert">The costs weren't saved. Check your connection and try again.</p>}
+      {leaving
+        ? <footer className="iv-foot" role="alertdialog" aria-label="Leave without saving?"><div><b>Leave without saving?</b></div><button type="button" className="kh-btn kh-danger" onClick={onClose}>Leave</button><button type="button" className="kh-btn" autoFocus onClick={() => setLeaving(false)}>Stay</button></footer>
+        : <footer className="iv-foot"><div aria-live="polite"><b>{updates.length ? `${updates.length} changed` : left ? `${left} still need a cost` : "All costs set"}</b>{losses > 0 && <span className="as-lossy">{losses} would sell at a loss</span>}</div>
+          <button type="button" className="kh-btn kh-go" style={{ flex: "none" }} disabled={!updates.length || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "Saving…" : "Save costs"}</button></footer>}
+    </DialogContent>
+  </Dialog>;
 }
-
-BulkCostEditSheet.propTypes = {
-  open: PropTypes.bool.isRequired,
-  onOpenChange: PropTypes.func.isRequired,
-  items: PropTypes.array,
-};
+CostSheet.propTypes = { items: PropTypes.array.isRequired, onClose: PropTypes.func.isRequired };
