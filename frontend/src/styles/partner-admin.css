@@ -1,0 +1,48 @@
+/* Corporate partners. Loaded after the shared and compact admin styles. */
+.kh.pa{gap:12px}
+.pa .kh-h{margin-top:6px;font-size:15px}
+.pa-logo{flex:none;width:58px;height:40px;border-radius:9px;object-fit:contain;padding:4px;background:#fff;border:1px solid var(--kh-line)}
+.pa-logo.kh-mark{padding:0;border:0;background:#fbeaec}
+.kh .pa-back{display:inline-flex;align-items:center;gap:6px;justify-self:start;margin:-6px 0 -8px;min-height:40px;padding:0}
+.pa-head{display:flex;align-items:center;gap:8px}
+.pa-head .pa-logo{width:66px;height:46px;margin-right:4px}
+.pa-head>div{flex:1;min-width:0}
+.pa-head h2{margin:0;font-size:20px;line-height:1.2;font-weight:750;letter-spacing:-.02em;overflow-wrap:anywhere}
+.pa-head p{margin:2px 0 0;font-size:13px;color:var(--kh-soft)}
+.pa-icon{width:40px;padding:0!important}
+.pa-ask{display:grid;gap:10px;padding:12px;border-radius:14px;background:#fff}
+.pa-ask p{margin:0;font-size:14px;line-height:1.4}
+.pa .pa-tabs button{min-height:38px}
+.pa-tabs b{margin-left:5px;font-weight:600;color:var(--kh-soft)}
+.pa .as-cards .kh-row{min-height:60px}
+.pa .as-cards .kh-btn{height:36px}
+.pa .as-cards .iv-duo .kh-btn{height:42px}
+.pa .pa-go{border-color:var(--kh-act);color:var(--kh-act)}
+.pa-free{background:#f0ebe7;color:var(--kh-soft)}
+.pa-open{display:grid;gap:10px;padding:0 12px 12px}
+.pa-open .kh-more{margin:-4px 0;border:0}
+.pa-dates,.pa-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding-bottom:10px}
+.pa .kh-field input[type=date]{height:40px;appearance:none;-webkit-appearance:none}
+.pa .pa-add{justify-self:start;border-color:var(--kh-act);color:var(--kh-act)}
+.pa-find{width:100%;height:42px;border:1px solid var(--kh-line);border-radius:10px;background:#fff;padding:0 12px;font-size:16px;color:var(--kh-ink)}
+.pa-login{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px;border-radius:10px;background:var(--kh-wash)}
+.pa-login>div{flex:1;min-width:120px;display:grid}
+.pa-login small{font-size:12.5px;color:var(--kh-soft)}
+.pa-login code{font-size:15px;font-weight:600;user-select:text;-webkit-user-select:text}
+.pa-login>p{flex-basis:100%}
+.pa-form{display:grid;gap:11px}
+.kh .pa-wide{width:100%;height:44px}
+.pa-facts{margin:0;padding:2px 14px;border-radius:14px;background:#fff}
+.pa-facts>div{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;padding:9px 0;font-size:14px;line-height:1.4}
+.pa-facts>div+div{border-top:1px solid var(--kh-line)}
+.pa-facts dt{color:var(--kh-soft)}
+.pa-facts dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.pa-facts a{color:var(--kh-act)}
+.pa .kh-note .kh-link{padding:4px 0}
+.pa-logoline{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pa-check{display:flex;align-items:center;gap:9px;min-height:36px;font-size:14px;font-weight:600}
+.pa-check input{width:18px;height:18px;accent-color:var(--kh-act)}
+.kh-dock.pa-dock{grid-template-columns:1fr!important}
+@media(min-width:768px){.kh-dock.pa-dock{grid-template-columns:auto!important}}
+.pa .kh-sub{white-space:normal;line-height:1.35}
+.pa .kh-link{font-size:14px!important;font-weight:600!important}
