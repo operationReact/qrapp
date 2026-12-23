@@ -173,7 +173,8 @@ public class AdminAiImageController {
         User user = userService.findByPhone(principal.getName()).orElseThrow();
         locationAccessService.requireLocationAccess(user, locationId);
 
-        List<MenuItem> items = menuRepository.findByLocationIdAndIsDeletedFalse(locationId);
+        List<MenuItem> items = menuRepository.findByLocationIdAndIsDeletedFalse(locationId).stream()
+                .filter(item -> item.getProductType() != com.broandbro.qrapp.enums.ProductType.RETAIL_PRODUCT).toList();
         long missing = items.stream().filter(item -> item.getImageUrl() == null || item.getImageUrl().isBlank()).count();
         long processing = items.stream().filter(item ->
                 com.broandbro.qrapp.enums.ImageGenerationStatus.PROCESSING.equals(item.getImageGenerationStatus())).count();

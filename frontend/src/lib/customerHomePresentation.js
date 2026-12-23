@@ -9,3 +9,6 @@ export function meaningfulMemoryText(value) {
 export function isRegularMenuItem(item) {
   return item?.productType !== "RETAIL_PRODUCT";
 }
+
+/** The dishes in a /menu response. Admin menu screens use it: packaged products are managed under MRP Product. */
+export const menuDishes = items => (Array.isArray(items) ? items.filter(isRegularMenuItem) : []);

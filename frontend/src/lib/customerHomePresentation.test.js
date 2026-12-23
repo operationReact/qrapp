@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { meaningfulMemoryText, isRegularMenuItem } from "./customerHomePresentation.js";
+import { menuDishes, meaningfulMemoryText, isRegularMenuItem } from "./customerHomePresentation.js";
 const read = path => readFileSync(new URL(path,import.meta.url),"utf8");
 test("memory captions suppress only editorial placeholders",()=>{
  for(const value of [null,undefined,""," Caption ","Client Nane","CLIENT NAME","description","placeholder"]) assert.equal(meaningfulMemoryText(value),"");
@@ -108,4 +108,10 @@ test("retail motion is driven by each category's AI layers, never by name preset
  for(const frames of ["rma-hero-launch","rma-hero-idle","rma-piece-burst","rma-piece-drift","rma-left-in","rma-right-in","rma-gloss"]) assert.match(css,new RegExp("@keyframes "+frames));
  assert.match(css,/prefers-reduced-motion: no-preference/);
  assert.match(css,/data-playing="false"/);
+});
+
+test("admin menu screens list dishes only; packaged products belong to MRP Product",()=>{
+ const dish={id:1,productType:"PREPARED_FOOD"},old={id:2},oreo={id:34,productType:"RETAIL_PRODUCT"};
+ assert.deepEqual(menuDishes([dish,oreo,old]),[dish,old]);
+ assert.deepEqual(menuDishes(undefined),[]);
 });

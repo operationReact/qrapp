@@ -82,6 +82,7 @@ public class AdminTrashController {
             @RequestParam Long locationId, java.security.Principal principal) {
         requireLocationAccess(locationId, principal);
         List<DeletedItemView> views = menuRepository.findByLocationIdAndIsDeletedTrue(locationId).stream()
+                .filter(item -> item.getProductType() != com.broandbro.qrapp.enums.ProductType.RETAIL_PRODUCT)
                 .map(item -> {
                     Category cat = item.getCategory();
                     return DeletedItemView.builder()

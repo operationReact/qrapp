@@ -63,6 +63,7 @@ import {
 } from "@/services/category-service";
 import { getDeletedMenuItems, restoreMenuItem } from "@/services/menu-service";
 import { categoriesOptions, menuOptions } from "@/query/options/menu";
+import { menuDishes } from "@/lib/customerHomePresentation";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 
 /**
@@ -221,7 +222,7 @@ export default function CategoriesManageModal({
     enabled:  (open || asPage) && tab === "trash" && Boolean(activeLocationId),
   });
 
-  const { data: menu = [] } = useQuery(menuOptions({ locationId: activeLocationId }));
+  const { data: menu = [] } = useQuery({ ...menuOptions({ locationId: activeLocationId }), select: menuDishes });
 
   const counts = menu.reduce((acc, item) => {
     const name = item.category?.name;
