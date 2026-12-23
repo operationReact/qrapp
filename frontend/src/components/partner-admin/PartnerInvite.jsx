@@ -30,7 +30,7 @@ export function PartnerInvite({ partner, links, start, onSeen, onEdit, onGoToLoc
     <div><h3>{state.title}</h3><p>{state.text}</p></div>
     <div className="pa-acts">{done ? <button type="button" className="kh-btn" disabled={download.isPending} onClick={() => download.mutate()}><DownloadSimpleIcon weight="bold" />Agreement</button>
       : <>{link && !invitation?.expired && <button type="button" className="kh-btn" onClick={copy}><CopyIcon />Copy link</button>}
-        {!fresh && <button type="button" className="kh-btn" onClick={() => { cancel.reset(); setCancelling(!cancelling); }}>Cancel it</button>}
+        {!fresh && <button type="button" className="kh-btn" onClick={() => { cancel.reset(); setCancelling(!cancelling); }}>Cancel</button>}
         <button type="button" className={`kh-btn ${state.key === "waiting" ? "" : "kh-go"}`} onClick={() => setOpen(true)}>{fresh ? "Invite" : "Send again"}</button></>}</div>
     {cancelling && <div className="pa-cancel"><p>Their link will stop working.</p>{cancel.isError && <p role="alert" className="kh-error">{partnerError(cancel.error, "It wasn't cancelled. Try again.")}</p>}
       <div className="iv-duo"><button type="button" className="kh-btn" onClick={() => setCancelling(false)}>Keep it</button><button type="button" className="kh-btn kh-danger" disabled={cancel.isPending} onClick={() => cancel.mutate()}>Cancel invitation</button></div></div>}
@@ -53,7 +53,7 @@ function InviteSheet({ partner, links, commission, previous, onSent, onClose, on
         <dl className="pa-check-list">
           <div><dt>To</dt><dd>{partner.primaryContactName}<small>{partner.primaryContactEmail}<br />{partner.primaryContactPhone}</small></dd><button type="button" className="kh-link" onClick={onEdit}>Edit</button></div>
           <div><dt>For</dt><dd>{places.length ? places.map(link => link.locationName).join(", ") : <span className="pf-bad">No location yet</span>}</dd>{!places.length && <button type="button" className="kh-link" onClick={onGoToLocations}>Assign</button>}</div>
-          <div><dt>Terms</dt><dd>{approved ? `Version ${terms.data.version}, approved by you` : terms.isPending ? "Loading…" : terms.isError ? <span className="pf-bad">Couldn&apos;t be loaded</span> : <span className="pf-bad">Not approved yet</span>}</dd>{terms.isError ? <button type="button" className="kh-link" onClick={() => terms.refetch()}>Try again</button> : terms.isSuccess && <button type="button" className="kh-link" onClick={() => setEditing(true)}>{approved ? "Read or edit" : "Read and approve"}</button>}</div>
+          <div><dt>Terms</dt><dd>{approved ? `Version ${terms.data.version}` : terms.isPending ? "Loading…" : terms.isError ? <span className="pf-bad">Couldn&apos;t be loaded</span> : <span className="pf-bad">Not approved yet</span>}</dd>{terms.isError ? <button type="button" className="kh-link" onClick={() => terms.refetch()}>Try again</button> : terms.isSuccess && <button type="button" className="kh-link" onClick={() => setEditing(true)}>{approved ? "Read or edit" : "Read and approve"}</button>}</div>
           {commission && <div><dt>They earn</dt><dd>{commissionWords(commission.ratePercent, commission.basis)}</dd></div>}
         </dl>
         {!commission && <><label className="pa-rate"><span>Their commission</span><span className="pa-percent"><input type="text" inputMode="decimal" maxLength={6} aria-label="Commission percent" value={rate} onChange={e => setRate(e.target.value)} />%</span></label>

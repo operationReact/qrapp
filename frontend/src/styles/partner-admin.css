@@ -64,7 +64,7 @@
 .pa-state svg{width:20px;height:20px}
 .is-done .pa-state{background:#e4f1ea;color:var(--kh-good)}
 .is-unsent .pa-state,.is-expired .pa-state{background:#fdf0d5;color:var(--kh-warn)}
-.pa-acts{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.pa-acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
 .pa-invite .kh-btn{height:38px}
 .pa-cancel{grid-column:1/-1;display:grid;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--kh-line)}
 .pa-check-list{margin:0;border-top:1px solid var(--kh-line)}
