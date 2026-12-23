@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Download, FileText, Plus, Trash2 } from "lucide-react";
+import { Download, FileText, Plus, Trash2, Users } from "lucide-react";
 import { RoleGuard } from "@/components/RoleGuard";
 import { ROLE } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
@@ -21,8 +21,15 @@ import {
 } from "@/components/ui/table";
 import {
   cancelManualInvoice, createManualInvoice, finalizeManualInvoice,
-  getManualInvoice, getManualInvoicePdfUrl, listManualInvoices, updateManualInvoice,
+  createInvoiceCustomer, getManualInvoice, getManualInvoicePdfUrl, listInvoiceCustomers,
+  listManualInvoices, updateInvoiceCustomer, updateManualInvoice,
 } from "@/services/manual-invoice-service";
+import { Labeled } from "@/components/manual-invoice/CustomerFields";
+import { InvoiceCustomerSection } from "@/components/manual-invoice/InvoiceCustomerSection";
+import { CUSTOMERS_KEY, SavedCustomersDialog } from "@/components/manual-invoice/SavedCustomersDialog";
+import {
+  cleanGstin, customerError, emptyCustomer, formToCustomer, isCustomerValid, stateCode, stateName,
+} from "@/lib/invoiceCustomer";
 
 export const Route = createFileRoute("/admin/(operations)/manual-invoices")({
   component: () => (
@@ -37,6 +44,7 @@ const SOURCE_TYPES = [
   { value: "BULK_ORDER", label: "Bulk Order" },
   { value: "REGULAR_ORDER", label: "Regular Order" },
 ];
+const sourceLabel = (value) => SOURCE_TYPES.find((entry) => entry.value === value)?.label;
 const STATUS_FILTERS = [
   { value: "", label: "All statuses" },
   { value: "DRAFT", label: "Draft" },
@@ -49,21 +57,6 @@ const STATUS_STYLE = {
   CANCELLED: "bg-rose-100 text-rose-700",
 };
 
-const INDIAN_STATES = [
-  ["01", "Jammu and Kashmir"], ["02", "Himachal Pradesh"], ["03", "Punjab"], ["04", "Chandigarh"],
-  ["05", "Uttarakhand"], ["06", "Haryana"], ["07", "Delhi"], ["08", "Rajasthan"],
-  ["09", "Uttar Pradesh"], ["10", "Bihar"], ["11", "Sikkim"], ["12", "Arunachal Pradesh"],
-  ["13", "Nagaland"], ["14", "Manipur"], ["15", "Mizoram"], ["16", "Tripura"],
-  ["17", "Meghalaya"], ["18", "Assam"], ["19", "West Bengal"], ["20", "Jharkhand"],
-  ["21", "Odisha"], ["22", "Chhattisgarh"], ["23", "Madhya Pradesh"], ["24", "Gujarat"],
-  ["25", "Daman and Diu"], ["26", "Dadra and Nagar Haveli and Daman and Diu"], ["27", "Maharashtra"],
-  ["29", "Karnataka"], ["30", "Goa"], ["31", "Lakshadweep"],
-  ["32", "Kerala"], ["33", "Tamil Nadu"], ["34", "Puducherry"], ["35", "Andaman and Nicobar Islands"],
-  ["36", "Telangana"], ["37", "Andhra Pradesh"], ["38", "Ladakh"],
-];
-const STATE_NAME_BY_CODE = new Map(INDIAN_STATES);
-STATE_NAME_BY_CODE.set("28", "Andhra Pradesh");
-
 const emptyLine = () => ({ description: "", hsnSac: "", quantity: "1", unitPrice: "0", gstRate: "18" });
 const emptyForm = () => ({
   sourceType: "PARTY_EVENT",
@@ -71,13 +64,7 @@ const emptyForm = () => ({
   linkedOrderId: "",
   linkedReference: "",
   invoiceDate: new Date().toISOString().slice(0, 10),
-  customerName: "",
-  customerPhone: "",
-  customerEmail: "",
-  customerGstin: "",
-  customerAddress: "",
-  placeOfSupply: "",
-  placeOfSupplyState: "",
+  ...emptyCustomer(),
   notes: "",
   discountAmount: "0",
   lineItems: [emptyLine()],
@@ -85,10 +72,6 @@ const emptyForm = () => ({
 
 function money(value) {
   return `INR ${Number(value ?? 0).toFixed(2)}`;
-}
-
-function isValidGstin(value) {
-  return !value || /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(value);
 }
 
 function toPayload(form) {
@@ -101,12 +84,10 @@ function toPayload(form) {
     customerName: form.customerName,
     customerPhone: form.customerPhone || null,
     customerEmail: form.customerEmail || null,
-    customerGstin: form.customerGstin || null,
+    customerGstin: cleanGstin(form.customerGstin) || null,
     customerAddress: form.customerAddress || null,
     placeOfSupply: form.placeOfSupply || null,
-    placeOfSupplyStateCode: form.placeOfSupplyState
-      ? INDIAN_STATES.find(([, name]) => name === form.placeOfSupplyState)?.[0] || null
-      : null,
+    placeOfSupplyStateCode: stateCode(form.placeOfSupplyState),
     notes: form.notes || null,
     discountAmount: Number(form.discountAmount || 0),
     lineItems: form.lineItems.map((l) => ({
@@ -126,6 +107,8 @@ function ManualInvoicesPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [editing, setEditing] = useState(null); // null | {} (new) | invoice (edit)
+
+  const [managingCustomers, setManagingCustomers] = useState(false);
 
   const params = { status, sourceType, search, page, size: 20 };
   const query = useQuery({
@@ -189,9 +172,14 @@ function ManualInvoicesPage() {
               finalized invoices are immutable and carry a global manual number.
             </p>
           </div>
-          <Button className="h-11 w-full rounded-xl bg-[#24211F] hover:bg-[#3A3530] md:w-auto" onClick={() => setEditing(emptyForm())}>
-            <Plus className="size-4" /> New invoice
-          </Button>
+          <div className="grid gap-2 sm:flex">
+            <Button variant="outline" className="h-11 rounded-xl bg-white" onClick={() => setManagingCustomers(true)}>
+              <Users className="size-4" /> Saved customers
+            </Button>
+            <Button className="h-11 rounded-xl bg-[#24211F] hover:bg-[#3A3530]" onClick={() => setEditing(emptyForm())}>
+              <Plus className="size-4" /> New invoice
+            </Button>
+          </div>
         </header>
 
         <Card className="rounded-2xl border-[#E7E0D8] bg-[#FFFEFC]">
@@ -205,13 +193,13 @@ function ManualInvoicesPage() {
                 className="h-10 w-full rounded-xl border-[#E7E0D8] bg-white sm:w-56"
               />
               <Select value={status || "all"} onValueChange={(v) => { setPage(0); setStatus(v === "all" ? "" : v); }}>
-                <SelectTrigger className="h-10 w-full rounded-xl border-[#E7E0D8] bg-white sm:w-40"><SelectValue placeholder="Status" /></SelectTrigger>
+                <SelectTrigger className="h-10 w-full rounded-xl border-[#E7E0D8] bg-white sm:w-40"><SelectValue>{(value) => STATUS_FILTERS.find((entry) => (entry.value || "all") === value)?.label}</SelectValue></SelectTrigger>
                 <SelectContent>
                   {STATUS_FILTERS.map((s) => <SelectItem key={s.value || "all"} value={s.value || "all"}>{s.label}</SelectItem>)}
                 </SelectContent>
               </Select>
               <Select value={sourceType || "all"} onValueChange={(v) => { setPage(0); setSourceType(v === "all" ? "" : v); }}>
-                <SelectTrigger className="h-10 w-full rounded-xl border-[#E7E0D8] bg-white sm:w-40"><SelectValue placeholder="Source" /></SelectTrigger>
+                <SelectTrigger className="h-10 w-full rounded-xl border-[#E7E0D8] bg-white sm:w-40"><SelectValue>{(value) => sourceLabel(value) || "All sources"}</SelectValue></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All sources</SelectItem>
                   {SOURCE_TYPES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
@@ -331,6 +319,7 @@ function ManualInvoicesPage() {
         </Card>
       </div>
 
+      {managingCustomers && <SavedCustomersDialog onClose={() => setManagingCustomers(false)} />}
       {editing && (
         <InvoiceFormDialog
           initial={editing}
@@ -361,7 +350,7 @@ function RowEdit({ id, onReady }) {
         customerGstin: data.customerGstin || "",
         customerAddress: data.customerAddress || "",
         placeOfSupply: data.placeOfSupply || "",
-        placeOfSupplyState: STATE_NAME_BY_CODE.get(String(data.placeOfSupplyStateCode || "").padStart(2, "0")) || "",
+        placeOfSupplyState: stateName(data.placeOfSupplyStateCode),
         notes: data.notes || "",
         discountAmount: String(data.discountAmount ?? 0),
         lineItems: (data.lineItems || []).map((l) => ({
@@ -405,6 +394,9 @@ function CancelButton({ onCancel }) {
 function InvoiceFormDialog({ initial, onClose, onSaved }) {
   const [form, setForm] = useState(initial);
   const isEdit = Boolean(initial.id);
+  const queryClient = useQueryClient();
+  const customers = useQuery({ queryKey: CUSTOMERS_KEY, queryFn: listInvoiceCustomers });
+  const [choice, setChoice] = useState({ picked: "", open: false, save: true });
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
   const setLine = (idx, key, value) =>
     setForm((f) => ({ ...f, lineItems: f.lineItems.map((l, i) => (i === idx ? { ...l, [key]: value } : l)) }));
@@ -424,16 +416,27 @@ function InvoiceFormDialog({ initial, onClose, onSaved }) {
   }, [form.lineItems, form.discountAmount]);
 
   const save = useMutation({
-    mutationFn: () => (isEdit
-      ? updateManualInvoice(initial.id, toPayload(form))
-      : createManualInvoice(toPayload(form))),
+    mutationFn: async () => {
+      if (isEdit) return updateManualInvoice(initial.id, toPayload(form));
+      const invoice = await createManualInvoice(toPayload(form));
+      const pickedId = choice.picked && choice.picked !== "new" ? choice.picked : null;
+      if (choice.save && (choice.open || !pickedId)) {
+        // The invoice already exists here, so a failure to save the customer must not look like a failed invoice.
+        try {
+          if (pickedId) await updateInvoiceCustomer(pickedId, formToCustomer(form));
+          else await createInvoiceCustomer(formToCustomer(form));
+          queryClient.invalidateQueries({ queryKey: CUSTOMERS_KEY });
+        } catch (error) {
+          toast.warning(customerError(error, "The invoice was created, but the customer could not be saved."));
+        }
+      }
+      return invoice;
+    },
     onSuccess: () => { toast.success(isEdit ? "Draft updated" : "Draft created"); onSaved(); },
     onError: (e) => toast.error(e.response?.data?.code || e.response?.data?.message || "Could not save invoice"),
   });
 
-  const gstinValid = isValidGstin(form.customerGstin.trim().toUpperCase());
-  const valid = form.customerName.trim()
-    && gstinValid
+  const valid = isCustomerValid(form)
     && form.lineItems.length > 0
     && form.lineItems.every((l) => l.description.trim() && l.hsnSac.trim()
       && Number(l.quantity) > 0 && Number(l.gstRate) >= 0)
@@ -441,19 +444,19 @@ function InvoiceFormDialog({ initial, onClose, onSaved }) {
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-h-[92vh] w-[calc(100%-1rem)] max-w-3xl overflow-y-auto rounded-2xl p-4 sm:p-6">
+      <DialogContent className="max-h-[92vh] w-[calc(100%-1rem)] overflow-y-auto rounded-2xl p-4 sm:max-w-3xl sm:p-6">
         <DialogHeader><DialogTitle>{isEdit ? "Edit draft invoice" : "New manual invoice"}</DialogTitle></DialogHeader>
         <div className="grid gap-4">
           <div className="grid gap-3 sm:grid-cols-3">
             <Labeled label="Source type">
               <Select value={form.sourceType} onValueChange={(v) => set("sourceType", v)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger className="w-full"><SelectValue>{sourceLabel}</SelectValue></SelectTrigger>
                 <SelectContent>{SOURCE_TYPES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
               </Select>
             </Labeled>
             <Labeled label="Link type">
               <Select value={form.linkType} onValueChange={(v) => set("linkType", v)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger className="w-full"><SelectValue>{(value) => (value === "LINKED" ? "Linked" : "Standalone")}</SelectValue></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="STANDALONE">Standalone</SelectItem>
                   <SelectItem value="LINKED">Linked</SelectItem>
@@ -475,26 +478,12 @@ function InvoiceFormDialog({ initial, onClose, onSaved }) {
             </div>
           )}
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Labeled label="Customer name"><Input value={form.customerName} onChange={(e) => set("customerName", e.target.value)} /></Labeled>
-            <Labeled label="Customer phone"><Input value={form.customerPhone} onChange={(e) => set("customerPhone", e.target.value)} /></Labeled>
-            <Labeled label="Customer email"><Input value={form.customerEmail} onChange={(e) => set("customerEmail", e.target.value)} /></Labeled>
-            <Labeled label="Customer GSTIN">
-              <Input maxLength={15} value={form.customerGstin} onChange={(e) => set("customerGstin", e.target.value.toUpperCase())} />
-              {!gstinValid && <span className="font-normal text-rose-600">Enter a valid 15-character GSTIN.</span>}
-            </Labeled>
-            <Labeled label="Place of supply"><Input value={form.placeOfSupply} onChange={(e) => set("placeOfSupply", e.target.value)} /></Labeled>
-            <Labeled label="State">
-              <Select value={form.placeOfSupplyState || "none"} onValueChange={(value) => set("placeOfSupplyState", value === "none" ? "" : value)}>
-                <SelectTrigger><SelectValue placeholder="Select state" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Select state</SelectItem>
-                  {INDIAN_STATES.map(([, name]) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </Labeled>
-            <Labeled label="Customer address" className="sm:col-span-2"><Input value={form.customerAddress} onChange={(e) => set("customerAddress", e.target.value)} /></Labeled>
-          </div>
+          {customers.isLoading ? (
+            <p className="text-sm text-[#756D64]">Loading customers…</p>
+          ) : (
+            <InvoiceCustomerSection customers={customers.data ?? []} isEdit={isEdit} form={form} onFormChange={setForm}
+              choice={choice} onChoiceChange={setChoice} />
+          )}
 
           <div className="rounded-xl border border-[#E7E0D8] p-3">
             <div className="mb-2 flex items-center justify-between">
@@ -537,14 +526,5 @@ function InvoiceFormDialog({ initial, onClose, onSaved }) {
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Labeled({ label, className = "", children }) {
-  return (
-    <label className={`grid gap-1 text-xs font-semibold text-[#5C554E] ${className}`}>
-      <span>{label}</span>
-      {children}
-    </label>
   );
 }
