@@ -99,6 +99,7 @@ async function fixture(width,height,role="SUPER_ADMIN") {
     if(path==="/api/admin/operator-onboarding"&&route.request().method()==="POST"){
       const data=route.request().postDataJSON();onboardingRows.push({id:31,...data,locationName:locations.find(l=>l.id===data.locationId)?.name,status:"INVITED",inviteExpiresAt:"2027-01-01T00:00:00Z"});return route.fulfill({json:{id:31,token:"A".repeat(43)},headers});
     }
+    if(path.startsWith("/api/admin/expense-bills")) return route.fulfill({json:path.endsWith("/history")?{expenses:[],more:false}:[],headers});
     if(path.startsWith("/api/admin/location-ingredients")||path.startsWith("/api/admin/location-expenses")||path.startsWith("/api/admin/location-staff")){
       assert.equal(new URL(route.request().url()).searchParams.get("locationId"),"1","Admin operational API must retain the selected location");
       const method=route.request().method();
@@ -405,32 +406,37 @@ try {
       try {
         const page=await context.newPage();
         await page.goto(origin+"/admin/mrp-categories");
-        const biscuits=page.getByTestId("mrp-category-61");
-        const action=biscuits.getByRole("button",{name:"Generate AI image",exact:true});
-        await action.waitFor();
+        const biscuits=page.getByTestId("mrp-category-61").getByRole("button");
+        await biscuits.getByText("No picture",{exact:true}).waitFor();
         const checkButton=async button=>{
           await page.mouse.move(0,0);
           const style=await button.evaluate(el=>{const css=getComputedStyle(el);return {bg:css.backgroundColor,color:css.color,height:el.getBoundingClientRect().height};});
-          assert.equal(style.bg,"rgb(197, 28, 56)","Primary action must have a visible red background");
+          assert.equal(style.bg,"rgb(217, 15, 53)","Primary action must have a visible red background");
           assert.equal(style.color,"rgb(255, 255, 255)","Primary action must have readable white text");
           assert(style.height>=44,"Primary action must be a touch target");
         };
+        const sheet=page.getByRole("dialog");
+        const add=page.getByRole("button",{name:"Add category",exact:true});
+        await checkButton(add);
+        await add.click();
+        await sheet.getByLabel("Name").fill("Fixture category");
+        await checkButton(sheet.getByRole("button",{name:"Add category",exact:true}));
+        await sheet.getByRole("button",{name:"Close"}).click();
+        await sheet.waitFor({state:"hidden"});
+        await biscuits.click();
+        const action=sheet.getByRole("button",{name:"Make a picture with AI",exact:true});
+        await action.waitFor();
         await checkButton(action);
-        const addInput=page.getByPlaceholder("New category name");
-        await addInput.fill("Fixture category");
-        await checkButton(page.getByRole("button",{name:"Add category",exact:true}));
-        await addInput.fill("");
         await action.click();
-        const generate=biscuits.getByRole("button",{name:"Generate preview",exact:true});
+        const generate=sheet.getByRole("button",{name:"Make the picture",exact:true});
         await checkButton(generate);
         await generate.click();
-        await biscuits.getByAltText("Generated retail category artwork").waitFor();
-        const publish=biscuits.getByRole("button",{name:"Use artwork",exact:true});
+        await sheet.getByAltText("Made with AI").waitFor();
+        const publish=sheet.getByRole("button",{name:"Use this picture",exact:true});
         await checkButton(publish);
         await publish.click();
-        await biscuits.getByText(/Artwork ready/).waitFor();
-        await biscuits.getByRole("button",{name:"Generate new AI image",exact:true}).waitFor();
-        assert(await biscuits.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"MRP card overflows");
+        await sheet.getByRole("button",{name:"Make a new one with AI",exact:true}).waitFor();
+        assert(await sheet.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"MRP category sheet overflows");
         await page.screenshot({path:out+"/"+width+"-mrp-category-artwork.png",animations:"disabled"});
       } finally {await context.close();}
     }
