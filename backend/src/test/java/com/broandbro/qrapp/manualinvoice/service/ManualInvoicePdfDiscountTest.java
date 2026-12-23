@@ -4,7 +4,7 @@ import com.broandbro.qrapp.entity.InvoiceConfiguration;
 import com.broandbro.qrapp.manualinvoice.entity.ManualInvoice;
 import com.broandbro.qrapp.manualinvoice.entity.ManualInvoiceLineItem;
 import com.broandbro.qrapp.manualinvoice.enums.ManualInvoiceStatus;
-import com.broandbro.qrapp.service.ImageStorageService;
+import .ImageStorageService;
 import com.broandbro.qrapp.service.InvoiceConfigurationService;
 import com.broandbro.qrapp.service.InvoicePdfRenderer;
 import org.apache.pdfbox.Loader;
