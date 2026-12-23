@@ -1,0 +1,102 @@
+/** Rules behind the Corporate Partners screens. */
+export const EMPTY_PARTNER = {
+  legalName: "", displayName: "", primaryContactName: "",
+  primaryContactEmail: "", primaryContactPhone: "", alternateContactPhone: "",
+  businessType: "", registeredAddress: "", city: "", state: "", pincode: "",
+  gstRegistered: false, gstin: "", pan: "", tan: "", fssai: "",
+  accountHolderName: "", bankName: "", accountNumber: "", ifsc: "", upiId: "", logoUrl: "",
+};
+
+const MESSAGES = {
+  location_primary_partner_exists: "This location already has a main partner. Add this one as an additional partner.",
+  partner_location_exists: "This partner already has this location.",
+  partner_location_inactive: "This location was already removed.",
+  location_inactive: "This location is turned off.",
+  location_not_found: "This location no longer exists.",
+  invalid_effective_dates: "The end date must be after the start date.",
+  partner_inactive: "Turn the partner on first.",
+  partner_location_required: "Give this partner a location first.",
+  phone_taken: "This phone number already has a login.",
+  invalid_phone_number: "Enter a valid Indian mobile number.",
+  partner_user_inactive: "Turn on this person's access first.",
+  user_inactive: "This person's account is turned off.",
+  partner_code_taken: "That didn't save because of a clash. Try again.",
+};
+
+export function partnerError(error, fallback) {
+  const status = error?.response?.status, data = error?.response?.data, code = typeof data === "string" ? data.trim() : data?.message;
+  if (MESSAGES[code]) return MESSAGES[code];
+  if (status === 401) return "Please sign in again.";
+  if (status === 403) return "This login can't change partners. Sign in as the super admin.";
+  if (!status) return "No connection to the server. Check your internet and try again.";
+  return fallback;
+}
+
+export const todayInIndia = (now = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+
+export function plainDate(date) {
+  if (!date) return "";
+  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+}
+
+export function assignmentText(link, today = todayInIndia()) {
+  const role = link.relationshipType === "PRIMARY" ? "Main partner" : "Additional partner";
+  if (link.status !== "ACTIVE") return [role, link.effectiveFrom && `from ${plainDate(link.effectiveFrom)}`, link.effectiveTo && `to ${plainDate(link.effectiveTo)}`].filter(Boolean).join(" ");
+  const start = link.effectiveFrom && `${link.effectiveFrom > today ? "from" : "since"} ${plainDate(link.effectiveFrom)}`;
+  return [role, start, link.effectiveTo && `until ${plainDate(link.effectiveTo)}`].filter(Boolean).join(" ");
+}
+
+/** Splits every open location into what this partner has and what it can still be given. */
+export function locationChoices(locations, links, partnerId) {
+  const mine = links.filter(link => link.status === "ACTIVE"), taken = new Set(mine.map(link => String(link.locationId)));
+  const open = locations.filter(location => location.active === true && !taken.has(String(location.id)))
+    .map(location => ({ ...location, otherMain: location.partnerId != null && String(location.partnerId) !== String(partnerId) ? location.partnerName || "another partner" : null }));
+  return { mine, open, past: links.filter(link => link.status !== "ACTIVE") };
+}
+
+export function assignmentProblem({ type, from, to, otherMain }, today = todayInIndia()) {
+  if (type === "PRIMARY" && otherMain) return `${otherMain} is already the main partner here.`;
+  if (to && to < (from || today)) return "The end date must be after the start date.";
+  return null;
+}
+
+const phone = /^\+?[0-9 ()-]{10,20}$/;
+const RULES = [
+  ["displayName", v => !v && "Enter the partner's name."],
+  ["legalName", v => !v && "Enter the registered company name."],
+  ["primaryContactName", v => !v && "Enter who to contact."],
+  ["primaryContactPhone", v => !phone.test(v) && "Enter a valid phone number."],
+  ["primaryContactEmail", v => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && "Enter a valid email address."],
+  ["alternateContactPhone", v => v && !phone.test(v) && "Enter a valid phone number."],
+  ["pincode", v => v && !/^\d{6}$/.test(v) && "Enter 6 digits."],
+  ["gstin", v => v && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(v) && "Check the GSTIN. It has 15 characters."],
+  ["pan", v => v && !/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(v) && "Check the PAN. It has 10 characters."],
+  ["ifsc", v => v && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(v) && "Check the IFSC. It has 11 characters."],
+];
+
+export function partnerProblem(form) {
+  for (const [field, check] of RULES) { const message = check(String(form[field] ?? "").trim()); if (message) return { field, message }; }
+  return null;
+}
+
+/** What to send to the server. The logo shown on screen may be a stand-in, so only the stored one goes back. */
+export function partnerBody(form, saved) {
+  const body = Object.fromEntries(Object.keys(EMPTY_PARTNER).map(key => [key, typeof form[key] === "string" ? form[key].trim() : form[key] ?? ""]));
+  body.gstRegistered = Boolean(form.gstRegistered);
+  body.logoUrl = saved?.storedLogoUrl ?? "";
+  if (saved?.country) body.country = saved.country;
+  if (saved?.otherRegistrationDetails) body.otherRegistrationDetails = saved.otherRegistrationDetails;
+  return body;
+}
+
+/** The details worth showing, and the names of the ones nobody has filled in. */
+export function partnerFacts(partner) {
+  const address = [partner.registeredAddress, partner.city, partner.state, partner.pincode].filter(Boolean).join(", ");
+  const all = [
+    ["Contact", partner.primaryContactName], ["Phone", partner.primaryContactPhone, "tel:"], ["Other phone", partner.alternateContactPhone, "tel:"], ["Email", partner.primaryContactEmail, "mailto:"],
+    ["Company", partner.legalName], ["Business", partner.businessType], ["Address", address],
+    ["GSTIN", partner.gstin], ["PAN", partner.pan], ["TAN", partner.tan], ["FSSAI", partner.fssai],
+    ["Bank", [partner.bankName, partner.maskedAccountNumber].filter(Boolean).join(", ")], ["Account name", partner.accountHolderName], ["IFSC", partner.ifsc], ["UPI", partner.upiId],
+  ];
+  return { filled: all.filter(([, value]) => value), missing: all.filter(([label, value]) => !value && ["GSTIN", "PAN", "Bank", "Address"].includes(label)).map(([label]) => label === "Bank" ? "bank account" : label === "Address" ? "address" : label) };
+}

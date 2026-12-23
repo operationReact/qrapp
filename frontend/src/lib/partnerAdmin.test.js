@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { assignmentProblem, assignmentText, EMPTY_PARTNER, locationChoices, partnerBody, partnerError, partnerFacts, partnerProblem } from "./partnerAdmin.js";
+
+const link = (id, locationId, status = "ACTIVE", extra = {}) => ({ id, locationId, status, relationshipType: "PRIMARY", effectiveFrom: "2026-12-03", ...extra });
+
+test("only open locations this partner doesn't have can be added", () => {
+  const { mine, open, past } = locationChoices([{ id: 2, active: true, partnerId: 1 }, { id: 3, active: true }, { id: 4, active: false }, { id: 5, active: true, partnerId: 9, partnerName: "Cyber Towers" }], [link(1, 2), link(2, 3, "INACTIVE")], 1);
+  assert.deepEqual([mine.map(l => l.id), open.map(l => l.id), past.map(l => l.id)], [[1], [3, 5], [2]]);
+  assert.deepEqual(open.map(l => l.otherMain), [null, "Cyber Towers"]);
+});
+
+test("a second main partner and a backwards date are caught before saving", () => {
+  assert.match(assignmentProblem({ type: "PRIMARY", otherMain: "Cyber Towers" }), /Cyber Towers/);
+  assert.equal(assignmentProblem({ type: "SECONDARY", otherMain: "Cyber Towers" }), null);
+  assert.match(assignmentProblem({ type: "PRIMARY", to: "2026-12-01" }, "2026-12-23"), /end date/);
+  assert.equal(assignmentProblem({ type: "PRIMARY", from: "2026-12-01", to: "2026-12-05" }, "2026-12-23"), null);
+});
+
+test("assignments read as a sentence", () => {
+  assert.equal(assignmentText(link(1, 2), "2026-12-23"), "Main partner since 3 Dec 2026");
+  assert.equal(assignmentText(link(1, 2, "ACTIVE", { relationshipType: "SECONDARY", effectiveFrom: "2027-01-01", effectiveTo: "2027-03-31" }), "2026-12-23"), "Additional partner from 1 Jan 2027 until 31 Mar 2027");
+});
+
+test("server codes become plain words", () => {
+  assert.match(partnerError({ response: { status: 409, data: "location_primary_partner_exists" } }, "x"), /main partner/);
+  assert.match(partnerError({ response: { status: 403, data: { message: "Access Denied" } } }, "x"), /super admin/);
+  assert.equal(partnerError({ response: { status: 500, data: { message: "SQLException" } } }, "Try again."), "Try again.");
+});
+
+test("the form stops at the first problem and never sends back a stand-in logo", () => {
+  const good = { ...EMPTY_PARTNER, displayName: "A", legalName: "A Pvt", primaryContactName: "B", primaryContactPhone: "9876543210", primaryContactEmail: "a@b.in" };
+  assert.equal(partnerProblem(EMPTY_PARTNER).field, "displayName");
+  assert.equal(partnerProblem(good), null);
+  assert.equal(partnerProblem({ ...good, gstin: "36ABC" }).field, "gstin");
+  const body = partnerBody({ ...good, logoUrl: "/stand-in.png", displayName: " A " }, { storedLogoUrl: null, country: "India" });
+  assert.deepEqual([body.logoUrl, body.displayName, body.country, body.gstRegistered], ["", "A", "India", false]);
+});
+
+test("empty details are named once instead of listed as rows", () => {
+  const { filled, missing } = partnerFacts({ legalName: "URBAN WRK", primaryContactPhone: "9123456789", city: "Hyderabad" });
+  assert.deepEqual(filled.map(([label]) => label), ["Phone", "Company", "Address"]);
+  assert.deepEqual(missing, ["GSTIN", "PAN", "bank account"]);
+});
