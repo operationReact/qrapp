@@ -64,14 +64,7 @@ label.kh-btn[aria-disabled=true]{opacity:.45;pointer-events:none}
 .as-chips{display:flex;gap:8px;overflow-x:auto;margin:0 -14px;padding:0 14px;scrollbar-width:none}
 .as-chips::-webkit-scrollbar{display:none}
 .as-chips .kh-cat{flex:none}
-.as-top{display:flex;align-items:center;gap:14px;padding-right:36px}
-.as-top .as-thumb{width:68px;height:68px;border-radius:14px}
-.as-top .kh-title{padding:0}
-.as-top p{margin:2px 0 0;font-size:14px;color:var(--kh-soft)}
 .as-card{background:#fff;border-radius:16px;padding:16px}
-.as-stock{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:14px}
-.as-stock b{margin-right:4px;color:var(--kh-ink);font-size:44px;line-height:1;font-weight:750;letter-spacing:-.04em}
-.as-stock span:first-child{font-size:16px;color:var(--kh-soft)}
 .as-links{display:grid;margin-top:8px}
 .as-links button{display:flex;align-items:center;justify-content:space-between;min-height:46px;border:0;border-top:1px solid var(--kh-line);background:none;padding:0;text-align:left;font-size:15px;font-weight:600}
 .as-links button svg{width:15px;height:15px;color:#9b8f90}
@@ -81,8 +74,6 @@ label.kh-btn[aria-disabled=true]{opacity:.45;pointer-events:none}
 .as-photo>div:last-child{flex:1;display:flex;flex-wrap:wrap;gap:8px}
 .as-photo .as-none{aspect-ratio:auto}
 .as-photo .as-none svg{width:26px;height:26px}
-.as-profit{margin:12px 0 0;padding:11px 12px;border-radius:10px;background:var(--kh-wash);font-size:15px}
-.as-profit.as-lossy{background:#fdecee}
 .as-same{display:flex;align-items:center;gap:12px;padding:10px 0}
 .as-same .kh-btn{height:42px;padding:0 12px}
 .as-same+.as-same{border-top:1px solid var(--kh-line)}

@@ -26,7 +26,7 @@ export function PackPhotoAi({ product, onChanged, onClose }) {
   });
   const made = session?.generatedUrl, making = work.isPending && ["make", "again"].includes(work.variables), failed = work.isError || (session?.error && !made);
   return <Dialog open onOpenChange={o => { if (!o && !work.isPending) onClose(); }}>
-    <DialogContent className="kh kh-sheet sm:max-w-md">
+    <DialogContent className="kh kh-sheet mx mx-sheet sm:max-w-md">
       <div><DialogTitle className="kh-title">Improve the photo</DialogTitle><p className="kh-note">{product.name}</p></div>
       <section className="as-card" style={{ display: "grid", gap: 14 }}>
         {!preview ? <p className="kh-empty" style={{ margin: 0 }}><b>Start with a photo of the real pack</b>Good light, front side, nothing covering it.</p>

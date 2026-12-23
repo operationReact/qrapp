@@ -18,6 +18,7 @@ import "@/styles/expense-khata.css";
 import "@/styles/promotion-form.css";
 import "@/styles/manual-invoice.css";
 import "@/styles/admin-screens.css";
+import "@/styles/mrp-compact.css";
 
 export const Route = createFileRoute("/admin/(menu)/mrp-product")({ component: ProductCatalogPage });
 
@@ -56,7 +57,7 @@ function Products({ locationId, locationName }) {
   const refresh = () => ["mrp-products", "mrp-stock-history", "mrp-product-summary", "mrp-product-category-options"].forEach(key => queryClient.invalidateQueries({ queryKey: [key] }));
   const close = () => setScreen(null), filtered = filter.view !== "all" || filter.category || filter.search;
 
-  return <main className="kh kh-page">
+  return <main className="kh kh-page mx mx-page">
     <div className="kh-dock iv-dock">
       <button type="button" className="kh-scan" onClick={() => open("add")}><PlusIcon weight="bold" />Add product</button>
       <button type="button" onClick={() => open("count")}><ClipboardTextIcon />Count stock</button>
@@ -76,10 +77,10 @@ function Products({ locationId, locationName }) {
       {summary.data?.averageProfitMarginPercent != null && <p className="kh-note" style={{ marginTop: 14 }}>You keep {Math.round(Number(summary.data.averageProfitMarginPercent))}% on average, counting only products where you've entered what you pay.</p>}
       <Link to="/admin/mrp-categories" className="kh-link">Edit categories and their pictures</Link>
     </section>
-    {screen?.name === "add" && <ProductForm locationId={locationId} locationName={locationName} categories={names} onSaved={() => { refresh(); close(); }} onClose={close} />}
-    {screen?.name === "count" && <StockCount locationId={locationId} locationName={locationName} onChanged={refresh} onClose={close} />}
+    {screen?.name === "add" && <ProductForm locationId={locationId} categories={names} onSaved={() => { refresh(); close(); }} onClose={close} />}
+    {screen?.name === "count" && <StockCount locationId={locationId} onChanged={refresh} onClose={close} />}
     {screen?.name === "view" && chosen && <ProductSheet product={chosen} locationId={locationId} locationName={locationName} onEdit={() => open("edit", chosen)} onAi={() => open("ai", chosen)} onChanged={saved => { if (saved?.id === chosen.id) setHeld(atLocation(saved, locationId)); refresh(); }} onClose={close} />}
-    {screen?.name === "edit" && chosen && <ProductForm product={chosen} locationId={locationId} locationName={locationName} categories={names} onSaved={() => { refresh(); close(); }} onClose={close} />}
+    {screen?.name === "edit" && chosen && <ProductForm product={chosen} locationId={locationId} categories={names} onSaved={() => { refresh(); close(); }} onClose={close} />}
     {screen?.name === "ai" && chosen && <PackPhotoAi product={chosen} onChanged={refresh} onClose={close} />}
   </main>;
 }
