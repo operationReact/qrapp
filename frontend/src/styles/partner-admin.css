@@ -46,3 +46,43 @@
 @media(min-width:768px){.kh-dock.pa-dock{grid-template-columns:auto!important}}
 .pa .kh-sub{white-space:normal;line-height:1.35}
 .pa .kh-link{font-size:14px!important;font-weight:600!important}
+
+/* Add and edit */
+.pa-sections{flex:none;padding:10px 16px 0;background:#fff}
+.pa-named{display:flex;align-items:flex-end;gap:10px}
+.pa-named .kh-field{flex:1;min-width:0}
+.pa-pick{position:relative;flex:none;display:grid;justify-items:center;gap:3px;cursor:pointer}
+.pa-pick span:last-of-type{font-size:12.5px;font-weight:600;color:var(--kh-act);order:-1}
+.pa-pick:focus-within .pa-logo{outline:2px solid var(--kh-act);outline-offset:2px}
+.pa-next{padding-top:10px;border-top:1px solid var(--kh-line)}
+
+/* Online onboarding */
+.pa-invite{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 11px;padding:12px;border-radius:14px;background:#fff}
+.pa-invite h3{margin:0;font-size:15px;font-weight:700;line-height:1.3}
+.pa-invite p{margin:2px 0 0;font-size:13px;line-height:1.4;color:var(--kh-soft);overflow-wrap:anywhere}
+.pa-state{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#fbeaec;color:var(--kh-cloth)}
+.pa-state svg{width:20px;height:20px}
+.is-done .pa-state{background:#e4f1ea;color:var(--kh-good)}
+.is-unsent .pa-state,.is-expired .pa-state{background:#fdf0d5;color:var(--kh-warn)}
+.pa-acts{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.pa-invite .kh-btn{height:38px}
+.pa-cancel{grid-column:1/-1;display:grid;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--kh-line)}
+.pa-check-list{margin:0;border-top:1px solid var(--kh-line)}
+.pa-check-list>div{display:flex;align-items:baseline;gap:10px;padding:9px 0;border-bottom:1px solid var(--kh-line);font-size:14px;line-height:1.35}
+.pa-check-list dt{flex:none;width:66px;color:var(--kh-soft)}
+.pa-check-list dd{flex:1;min-width:0;margin:0;font-weight:600;overflow-wrap:anywhere}
+.pa-check-list small{display:block;font-size:13px;font-weight:400;color:var(--kh-soft)}
+.pa-check-list .kh-link{flex:none;padding:2px 0}
+.pa-check-list .pf-bad{font-size:14px}
+.pa-rate{display:flex;align-items:center;justify-content:space-between;font-size:15px;font-weight:600}
+.pa-percent{display:flex;align-items:center;gap:8px;font-size:17px}
+.pa-percent input{width:84px;height:44px;border:1px solid #d9cfca;border-radius:10px;background:#fff;text-align:center;font-size:19px;font-weight:700;color:var(--kh-ink)}
+.pa-basis{display:grid;padding:2px 12px;border-radius:10px;background:var(--kh-wash)}
+.pa-basis label{display:flex;align-items:center;gap:10px;min-height:42px;font-size:14px}
+.pa-basis label+label{border-top:1px solid #e4dbd6}
+.pa-basis input{width:18px;height:18px;margin:0;accent-color:var(--kh-act)}
+.pa-terms{height:94dvh}
+.pa-terms textarea{flex:1;min-height:0;width:100%;resize:none;border:0;padding:14px 16px;font-size:16px;line-height:1.55;color:var(--kh-ink);background:#fff}
+.pa-terms textarea:focus{outline:0}
+.pa-draft{margin:0;padding:11px 16px;background:#fdf0d5;font-size:13.5px;line-height:1.45;color:#5b3800}
+.mx .iv-foot.pa-approve{display:grid;gap:6px}

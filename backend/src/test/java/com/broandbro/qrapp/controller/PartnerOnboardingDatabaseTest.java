@@ -1,0 +1,190 @@
+package com.broandbro.qrapp.controller;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+import com.broandbro.qrapp.controller.PartnerOnboardingController.*;
+import com.broandbro.qrapp.entity.User;
+import com.broandbro.qrapp.entity.UserRole;
+import com.broandbro.qrapp.partnerfinance.enums.CommissionBasis;
+import com.broandbro.qrapp.partnerfinance.service.PartnerAgreementService;
+import com.broandbro.qrapp.repository.UserRepository;
+import com.broandbro.qrapp.service.OperatorEmailService;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.util.Optional;
+import java.util.UUID;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.server.ResponseStatusException;
+
+@EnabledIfEnvironmentVariable(named = "MENU_IMAGE_BATCH_TEST_JDBC_URL", matches = ".+")
+class PartnerOnboardingDatabaseTest {
+    private JdbcTemplate root, db;
+    private String schema;
+    private UserRepository users;
+    private OperatorEmailService email;
+    private PartnerAgreementService commissions;
+    private Authentication admin;
+    private PartnerOnboardingController controller;
+
+    @BeforeEach
+    void setup() throws Exception {
+        String url = System.getenv("MENU_IMAGE_BATCH_TEST_JDBC_URL");
+        root = new JdbcTemplate(new DriverManagerDataSource(url, "postgres", "queue_test"));
+        schema = "partner_test_" + UUID.randomUUID().toString().replace("-", "");
+        root.execute("CREATE SCHEMA " + schema);
+        db = new JdbcTemplate(new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, "postgres", "queue_test"));
+        db.execute("CREATE TABLE locations(id BIGINT PRIMARY KEY, name TEXT)");
+        db.execute("CREATE TABLE users(id BIGINT PRIMARY KEY, phone TEXT, default_location_id BIGINT)");
+        db.execute("""
+                CREATE TABLE partner(id BIGINT PRIMARY KEY, display_name TEXT, legal_name TEXT, status TEXT, primary_contact_name TEXT, primary_contact_email TEXT,
+                  primary_contact_phone TEXT, business_type TEXT, registered_address TEXT, city TEXT, state TEXT, pincode TEXT, gstin TEXT, gst_registered BOOLEAN,
+                  pan TEXT, account_holder_name TEXT, bank_name TEXT, account_number TEXT, ifsc TEXT, updated_at TIMESTAMPTZ, updated_by TEXT, version BIGINT DEFAULT 0)
+                """);
+        db.execute("CREATE TABLE partner_location(id BIGINT PRIMARY KEY, partner_id BIGINT, location_id BIGINT, status TEXT)");
+        db.execute("CREATE TABLE partner_user(partner_id BIGINT, user_id BIGINT, active BOOLEAN, created_at TIMESTAMPTZ, updated_at TIMESTAMPTZ, created_by TEXT, updated_by TEXT)");
+        db.execute("CREATE TABLE partner_commission_agreement(partner_id BIGINT, rate_percent NUMERIC(7,4), commission_basis TEXT, status TEXT, effective_from DATE, effective_to DATE)");
+        try (var in = new ClassPathResource("db/migration/V198__partner_online_onboarding.sql").getInputStream()) {
+            db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        }
+        db.execute("INSERT INTO locations VALUES (3, 'Mindspace')");
+        db.execute("INSERT INTO partner(id, display_name, legal_name, status, primary_contact_name, primary_contact_email, primary_contact_phone) VALUES (7, 'Fixture Spaces', 'Fixture Spaces', 'ACTIVE', 'Asha', 'asha@example.invalid', '98765 43210')");
+        users = mock(UserRepository.class);
+        email = mock(OperatorEmailService.class);
+        commissions = mock(PartnerAgreementService.class);
+        admin = mock(Authentication.class);
+        when(admin.getName()).thenReturn("+919000000001");
+        when(users.findByPhone(anyString())).thenReturn(Optional.empty());
+        when(users.findByPhone("+919000000001")).thenReturn(Optional.of(User.builder().id(1L).phone("+919000000001").name("Owner").build()));
+        when(users.saveAndFlush(any(User.class))).thenAnswer(call -> {
+            User user = call.getArgument(0);
+            assertEquals(UserRole.PARTNER_ADMIN, user.getRole());
+            assertFalse(user.getIsAdmin());
+            assertFalse(user.getIsSuperUser());
+            user.setId(50L);
+            db.update("INSERT INTO users(id, phone) VALUES (50, ?)", user.getPhone());
+            return user;
+        });
+        PasswordEncoder encoder = mock(PasswordEncoder.class);
+        when(encoder.encode(anyString())).thenReturn("encoded");
+        controller = new PartnerOnboardingController(db, users, encoder, email, commissions);
+    }
+
+    @AfterEach
+    void cleanup() { if (root != null && schema != null) root.execute("DROP SCHEMA " + schema + " CASCADE"); }
+
+    private static String reason(org.junit.jupiter.api.function.Executable action) { return assertThrows(ResponseStatusException.class, action).getReason(); }
+    private void ready() {
+        db.execute("INSERT INTO partner_location VALUES (1, 7, 3, 'ACTIVE')");
+        controller.approveTerms(new Terms("1. Fixture clause", true), admin);
+    }
+    private String invite(String rate) {
+        db.update("UPDATE partner_onboarding SET created_at = now() - interval '1 hour'");
+        String link = (String) controller.invite(7, new Invite(rate == null ? null : new BigDecimal(rate), CommissionBasis.NET_SALES), admin).getBody().get("link");
+        return link.substring(link.indexOf("#token=") + 7);
+    }
+    private Acceptance form(String token, String hash, boolean accepted, String confirmAccount, String password) {
+        return new Acceptance(token, hash, accepted, "Asha Rao", "Fixture Spaces Private Limited", "Private limited", "Plot 1", "Hyderabad", "Telangana", "500081",
+                "36aabcu9603r1zx", null, "Fixture Spaces", "Fixture Bank", "000000123456", confirmAccount, "test0123456", password);
+    }
+    private String offer(String token) { return (String) controller.open(new Token(token)).getBody().get("offerHash"); }
+
+    @Test
+    void invitationNeedsLocationAndApprovedTerms() {
+        assertEquals("partner_location_required", reason(() -> invite("10")));
+        db.execute("INSERT INTO partner_location VALUES (1, 7, 3, 'ACTIVE')");
+        assertEquals("partner_terms_required", reason(() -> invite("10")));
+        assertEquals("terms_confirmation_required", reason(() -> controller.approveTerms(new Terms("x", false), admin)));
+        verifyNoInteractions(email);
+    }
+
+    @Test
+    void partnerReadsAcceptsAndGetsALogin() throws Exception {
+        ready();
+        String token = invite("10");
+        verify(email).sendPartnerInvitation(argThat(mail -> mail.recipient().equals("asha@example.invalid") && mail.link().endsWith(token)));
+        assertNotEquals(token, db.queryForObject("SELECT token_hash FROM partner_onboarding", String.class));
+        var opened = controller.open(new Token(token)).getBody();
+        assertEquals("1. Fixture clause", opened.get("terms"));
+        assertEquals(true, opened.get("bankRequired"));
+        String hash = (String) opened.get("offerHash");
+        var http = new MockHttpServletRequest();
+        http.addHeader("X-Forwarded-For", "6.6.6.6, 203.0.113.9");
+
+        assertEquals("acceptance_required", reason(() -> controller.accept(form(token, hash, false, "000000123456", "long-password"), http)));
+        assertEquals("terms_changed_reload", reason(() -> controller.accept(form(token, "other", true, "000000123456", "long-password"), http)));
+        assertEquals("account_numbers_do_not_match", reason(() -> controller.accept(form(token, hash, true, "1", "long-password"), http)));
+        assertEquals("password_10_to_72", reason(() -> controller.accept(form(token, hash, true, "000000123456", "short"), http)));
+        verify(users, never()).saveAndFlush(any());
+        verifyNoInteractions(commissions);
+
+        controller.accept(form(token, hash, true, "000000123456", "long-password"), http);
+        verify(commissions).createAccepted(eq(7L), argThat(rate -> rate.compareTo(BigDecimal.TEN) == 0), eq(CommissionBasis.NET_SALES), any(User.class), anyString());
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM partner_user WHERE partner_id = 7 AND user_id = 50 AND active", Integer.class));
+        assertEquals(3L, db.queryForObject("SELECT default_location_id FROM users WHERE id = 50", Long.class));
+        assertEquals("Fixture Spaces Private Limited", db.queryForObject("SELECT legal_name FROM partner", String.class));
+        assertEquals("36AABCU9603R1ZX", db.queryForObject("SELECT gstin FROM partner", String.class));
+        assertEquals("already_accepted", reason(() -> controller.accept(form(token, hash, true, "000000123456", "long-password"), http)));
+        assertEquals(true, controller.open(new Token(token)).getBody().get("completed"));
+        assertFalse(controller.open(new Token(token)).getBody().containsKey("details"));
+        assertEquals("partner_already_onboarded", reason(() -> invite("10")));
+
+        byte[] file = controller.agreement(7).getBody();
+        assertArrayEquals(file, controller.document(new Token(token)).getBody());
+        try (var pdf = Loader.loadPDF(file)) {
+            String text = new PDFTextStripper().getText(pdf).replaceAll("\\s+", " ");
+            assertTrue(text.contains("10% of the amount customers paid"), text);
+            assertTrue(text.contains("Asha Rao"), text);
+            assertTrue(text.contains("203.0.113.9"), text);
+            assertTrue(text.contains("ending 3456"), text);
+            assertFalse(text.contains("000000123456"), text);
+        }
+    }
+
+    @Test
+    void aNewLinkReplacesTheOldOneAndFailedEmailStillGivesALink() {
+        ready();
+        String first = invite("10");
+        when(email.sendPartnerInvitation(any())).thenThrow(new OperatorEmailService.ProviderRejected());
+        String second = invite(null);
+        assertEquals("invitation_invalid_or_expired", reason(() -> controller.open(new Token(first))));
+        assertNotNull(offer(second));
+        assertEquals("FAILED", db.queryForObject("SELECT email_state FROM partner_onboarding WHERE status = 'INVITED'", String.class));
+        assertEquals("invitation_just_sent", reason(() -> controller.invite(7, new Invite(null, null), admin)));
+        controller.cancel(7);
+        assertEquals("invitation_invalid_or_expired", reason(() -> controller.open(new Token(second))));
+        String third = invite(null);
+        db.update("UPDATE partner_onboarding SET expires_at = now() - interval '1 minute' WHERE status = 'INVITED'");
+        assertEquals("invitation_invalid_or_expired", reason(() -> controller.open(new Token(third))));
+    }
+
+    @Test
+    void anotherPersonsNumberIsRefusedAndAnExistingLoginIsKept() {
+        ready();
+        when(users.findByPhone("+919876543210")).thenReturn(Optional.of(User.builder().id(60L).phone("+919876543210").build()));
+        assertEquals("phone_taken", reason(() -> invite("10")));
+        db.execute("INSERT INTO partner_user(partner_id, user_id, active) VALUES (7, 60, true)");
+        db.execute("INSERT INTO partner_commission_agreement VALUES (7, 12.5, 'GROSS_SALES', 'ACTIVE', current_date - 30, NULL)");
+        String token = invite("99");
+        var opened = controller.open(new Token(token)).getBody();
+        assertEquals(true, opened.get("hasLogin"));
+        assertEquals(0, new BigDecimal("12.5").compareTo((BigDecimal) opened.get("ratePercent")));
+        controller.accept(form(token, (String) opened.get("offerHash"), true, "000000123456", null), new MockHttpServletRequest());
+        verify(users, never()).saveAndFlush(any());
+        verifyNoInteractions(commissions);
+    }
+}

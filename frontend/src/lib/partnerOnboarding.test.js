@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { checkStep, EMPTY_ACCEPTANCE, onboardingError } from "./partnerOnboarding.js";
+
+const form = { ...EMPTY_ACCEPTANCE, legalName: "A", address: "B", city: "C", state: "D", pincode: "500081", accountHolder: "A", accountNumber: "000000123456", confirmAccountNumber: "000000123456", bankName: "B", ifsc: "TEST0123456", acceptedName: "Asha", password: "long-password", accepted: true };
+
+test("each step stops at its first problem", () => {
+  for (const step of ["terms", "company", "bank", "accept"]) assert.equal(checkStep(step, form, {}), null);
+  assert.equal(checkStep("company", EMPTY_ACCEPTANCE, {}).field, "legalName");
+  assert.equal(checkStep("company", { ...form, gstin: "36ABC" }, {}).field, "gstin");
+  assert.equal(checkStep("bank", { ...form, confirmAccountNumber: "1" }, {}).field, "confirmAccountNumber");
+  assert.equal(checkStep("accept", { ...form, accepted: false }, {}).field, "accepted");
+});
+
+test("someone who can already sign in isn't asked for a password", () => {
+  assert.equal(checkStep("accept", { ...form, password: "" }, {}).field, "password");
+  assert.equal(checkStep("accept", { ...form, password: "" }, { hasLogin: true }), null);
+});
+
+test("server refusals are explained", () => {
+  assert.match(onboardingError({ response: { data: { message: "invitation_invalid_or_expired" } } }, "x"), /expired/);
+  assert.equal(onboardingError({}, "Try again."), "Try again.");
+});

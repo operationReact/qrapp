@@ -1,6 +1,7 @@
 package com.broandbro.qrapp.partnerfinance.service;
 
 import com.broandbro.qrapp.entity.Partner;
+import com.broandbro.qrapp.entity.User;
 import com.broandbro.qrapp.partnerfinance.dto.AgreementDtos.*;
 import com.broandbro.qrapp.partnerfinance.engine.FinanceClock;
 import com.broandbro.qrapp.partnerfinance.entity.PartnerCommissionAgreement;
@@ -64,7 +65,18 @@ public class PartnerAgreementService {
 
     @Transactional
     public AdminAgreementResponse create(Long partnerId, CreateAgreementRequest request, Authentication authentication) {
-        FinanceActor actor = FinanceActor.of(access.currentUser(authentication));
+        return create(partnerId, request, FinanceActor.of(access.currentUser(authentication)));
+    }
+
+    /** The rate a partner accepted online, starting today. Recorded in the name of the admin who offered it. */
+    @Transactional
+    public AdminAgreementResponse createAccepted(Long partnerId, java.math.BigDecimal ratePercent, CommissionBasis basis,
+                                                 User offeredBy, String notes) {
+        return create(partnerId, new CreateAgreementRequest(CommissionType.PERCENTAGE, basis, ratePercent, clock.today(),
+                null, TaxTreatment.DEFERRED, notes), FinanceActor.of(offeredBy));
+    }
+
+    private AdminAgreementResponse create(Long partnerId, CreateAgreementRequest request, FinanceActor actor) {
         Partner partner = partners.lockPartner(partnerId)
                 .orElseThrow(() -> PartnerFinanceException.notFound("partner_not_found"));
         if (request.effectiveTo() != null && request.effectiveTo().isBefore(request.effectiveFrom())) {

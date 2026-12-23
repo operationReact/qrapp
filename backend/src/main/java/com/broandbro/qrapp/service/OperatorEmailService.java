@@ -30,11 +30,15 @@ public class OperatorEmailService {
     public record InvitationMail(String recipient,String location,String contact,String link,boolean activation){}
     public static final class NotConfigured extends RuntimeException {}
     public static final class ProviderRejected extends RuntimeException {}
-    public String send(InvitationMail mail){
+    public record PartnerMail(String recipient,String contact,String partner,List<String> locations,String link,int validDays){}
+    record Message(String recipient,String subject,String text,String html){}
+    public String send(InvitationMail mail){return deliver(()->message(mail));}
+    public String sendPartnerInvitation(PartnerMail mail){return deliver(()->message(mail));}
+    private String deliver(java.util.function.Supplier<Message> mail){
         if(!enabled())throw new NotConfigured();
         return switch(provider()){
-            case "resend" -> sendResend(mail);
-            case "ses" -> sendSes(mail);
+            case "resend" -> sendResend(mail.get());
+            case "ses" -> sendSes(mail.get());
             default -> throw new NotConfigured();
         };
     }
@@ -48,7 +52,7 @@ public class OperatorEmailService {
             return key;
         }catch(ParameterNotFoundException ex){throw new NotConfigured();}
     }
-    private String sendResend(InvitationMail mail){
+    private String sendResend(Message mail){
         String key=resendKey();
         try {
             var request=HttpRequest.newBuilder(URI.create("https://api.resend.com/emails"))
@@ -65,7 +69,7 @@ public class OperatorEmailService {
         }catch(java.io.IOException ex){throw new IllegalStateException("email_provider_unknown");}
         catch(InterruptedException ex){Thread.currentThread().interrupt();throw new IllegalStateException("email_provider_unknown");}
     }
-    private String sendSes(InvitationMail mail){
+    private String sendSes(Message mail){
         try(var client=SesV2Client.builder().region(Region.AP_SOUTH_1)
                 .overrideConfiguration(c->c.apiCallTimeout(Duration.ofSeconds(10))
                     .apiCallAttemptTimeout(Duration.ofSeconds(8)).retryPolicy(RetryPolicy.none())).build()){
@@ -74,9 +78,26 @@ public class OperatorEmailService {
             return response.messageId();
         }
     }
-    static Map<String,Object> resendPayload(InvitationMail mail){
-        return Map.of("from",FROM,"to",List.of(mail.recipient()),"subject",subject(mail),"text",body(mail));
+    static Map<String,Object> resendPayload(InvitationMail mail){return resendPayload(message(mail));}
+    static Map<String,Object> resendPayload(Message mail){
+        var payload=new java.util.LinkedHashMap<String,Object>(Map.of("from",FROM,"to",List.of(mail.recipient()),"subject",mail.subject(),"text",mail.text()));
+        if(mail.html()!=null)payload.put("html",mail.html());
+        return payload;
     }
+    private static Message message(InvitationMail mail){return new Message(mail.recipient(),subject(mail),body(mail),null);}
+    static Message message(PartnerMail mail){
+        String places=String.join(", ",mail.locations());
+        String ask="Bro & Bro would like to welcome "+mail.partner()+" as a partner at "+places+". Please read our terms and conditions, add your company details and accept online. It takes about 5 minutes.";
+        String expiry="This private link works for "+mail.validDays()+" days. Please don't forward it.";
+        String ignore="Questions? Reply to this email. If you weren't expecting it, you can ignore it.";
+        String text="Hello "+mail.contact()+",\n\n"+ask+"\n\nRead the terms and get started:\n"+mail.link()+"\n\n"+expiry+"\n"+ignore+"\n\nBro & Bro";
+        String html="<div style=\"margin:0;padding:24px 12px;background:#f6f2ef;font-family:Arial,Helvetica,sans-serif;color:#211a1b\"><div style=\"max-width:520px;margin:0 auto;padding:28px 24px;background:#ffffff;border-radius:14px\">"
+            +"<p style=\"margin:0 0 20px;font-size:20px;font-weight:bold;color:#8f1230\">Bro &amp; Bro</p><p style=\"margin:0 0 14px;font-size:16px;line-height:1.5\">Hello "+escape(mail.contact())+",</p>"
+            +"<p style=\"margin:0 0 22px;font-size:16px;line-height:1.5\">"+escape(ask)+"</p><a href=\""+escape(mail.link())+"\" style=\"display:inline-block;padding:14px 22px;border-radius:10px;background:#d90f35;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none\">Read the terms</a>"
+            +"<p style=\"margin:22px 0 0;font-size:14px;line-height:1.5;color:#6a5f61\">"+escape(expiry)+" "+escape(ignore)+"</p></div></div>";
+        return new Message(mail.recipient(),"Bro & Bro | Your partner agreement for "+places.replaceAll("[\\r\\n]"," "),text,html);
+    }
+    private static String escape(String value){return org.springframework.web.util.HtmlUtils.htmlEscape(value,"UTF-8");}
     private static String subject(InvitationMail mail){
         return mail.activation()?"Bro & Bro | Activate your location admin account":"Bro & Bro | Food court operator invitation";
     }
@@ -84,10 +105,11 @@ public class OperatorEmailService {
         String action=mail.activation()?"Your operator application has been approved. Set your own password using the secure link below. After activation, use Operator Login to access the standard admin dashboard for your assigned food court.":"You have been invited to complete the operator onboarding application for the food court below. Approval and activation will grant location Admin access only for that food court.";
         return "Hello "+mail.contact()+",\n\n"+action+"\n\nFood court: "+mail.location()+"\n\n"+mail.link()+"\n\nThis private link expires and can only be used for its intended purpose. Do not forward it or share your password. If you were not expecting this email, please disregard it.\n\nBro & Bro";
     }
-    static SendEmailRequest request(InvitationMail mail){
+    static SendEmailRequest request(InvitationMail mail){return request(message(mail));}
+    static SendEmailRequest request(Message mail){
         return SendEmailRequest.builder().fromEmailAddress(FROM)
             .destination(d->d.toAddresses(mail.recipient()))
-            .content(c->c.simple(m->m.subject(x->x.charset("UTF-8").data(subject(mail)))
-                .body(b->b.text(t->t.charset("UTF-8").data(body(mail)))))).build();
+            .content(c->c.simple(m->m.subject(x->x.charset("UTF-8").data(mail.subject()))
+                .body(b->{b.text(t->t.charset("UTF-8").data(mail.text()));if(mail.html()!=null)b.html(t->t.charset("UTF-8").data(mail.html()));}))).build();
     }
 }

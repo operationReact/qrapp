@@ -20,6 +20,7 @@ import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
 import { Route as PreOrdersRouteImport } from './routes/pre-orders'
 import { Route as PaymentReturnRouteImport } from './routes/payment-return'
 import { Route as PartyOrdersRouteImport } from './routes/party-orders'
+import { Route as PartnerOnboardingRouteImport } from './routes/partner-onboarding'
 import { Route as PartnerRouteImport } from './routes/partner'
 import { Route as OrdersRouteImport } from './routes/orders'
 import { Route as OperatorOnboardingRouteImport } from './routes/operator-onboarding'
@@ -189,6 +190,11 @@ const PaymentReturnRoute = PaymentReturnRouteImport.update({
 const PartyOrdersRoute = PartyOrdersRouteImport.update({
   id: '/party-orders',
   path: '/party-orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PartnerOnboardingRoute = PartnerOnboardingRouteImport.update({
+  id: '/partner-onboarding',
+  path: '/partner-onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PartnerRoute = PartnerRouteImport.update({
@@ -810,6 +816,7 @@ export interface FileRoutesByFullPath {
   '/operator-onboarding': typeof OperatorOnboardingRoute
   '/orders': typeof OrdersRoute
   '/partner': typeof PartnerRouteWithChildren
+  '/partner-onboarding': typeof PartnerOnboardingRoute
   '/party-orders': typeof PartyOrdersRoute
   '/payment-return': typeof PaymentReturnRoute
   '/pre-orders': typeof PreOrdersRoute
@@ -935,6 +942,7 @@ export interface FileRoutesByTo {
   '/operator-agreement': typeof OperatorAgreementRoute
   '/operator-onboarding': typeof OperatorOnboardingRoute
   '/orders': typeof OrdersRoute
+  '/partner-onboarding': typeof PartnerOnboardingRoute
   '/party-orders': typeof PartyOrdersRoute
   '/payment-return': typeof PaymentReturnRoute
   '/pre-orders': typeof PreOrdersRoute
@@ -1062,6 +1070,7 @@ export interface FileRoutesById {
   '/operator-onboarding': typeof OperatorOnboardingRoute
   '/orders': typeof OrdersRoute
   '/partner': typeof PartnerRouteWithChildren
+  '/partner-onboarding': typeof PartnerOnboardingRoute
   '/party-orders': typeof PartyOrdersRoute
   '/payment-return': typeof PaymentReturnRoute
   '/pre-orders': typeof PreOrdersRoute
@@ -1191,6 +1200,7 @@ export interface FileRouteTypes {
     | '/operator-onboarding'
     | '/orders'
     | '/partner'
+    | '/partner-onboarding'
     | '/party-orders'
     | '/payment-return'
     | '/pre-orders'
@@ -1316,6 +1326,7 @@ export interface FileRouteTypes {
     | '/operator-agreement'
     | '/operator-onboarding'
     | '/orders'
+    | '/partner-onboarding'
     | '/party-orders'
     | '/payment-return'
     | '/pre-orders'
@@ -1442,6 +1453,7 @@ export interface FileRouteTypes {
     | '/operator-onboarding'
     | '/orders'
     | '/partner'
+    | '/partner-onboarding'
     | '/party-orders'
     | '/payment-return'
     | '/pre-orders'
@@ -1570,6 +1582,7 @@ export interface RootRouteChildren {
   OperatorOnboardingRoute: typeof OperatorOnboardingRoute
   OrdersRoute: typeof OrdersRoute
   PartnerRoute: typeof PartnerRouteWithChildren
+  PartnerOnboardingRoute: typeof PartnerOnboardingRoute
   PartyOrdersRoute: typeof PartyOrdersRoute
   PaymentReturnRoute: typeof PaymentReturnRoute
   PreOrdersRoute: typeof PreOrdersRoute
@@ -1664,6 +1677,13 @@ declare module '@tanstack/react-router' {
       path: '/party-orders'
       fullPath: '/party-orders'
       preLoaderRoute: typeof PartyOrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/partner-onboarding': {
+      id: '/partner-onboarding'
+      path: '/partner-onboarding'
+      fullPath: '/partner-onboarding'
+      preLoaderRoute: typeof PartnerOnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/partner': {
@@ -2714,6 +2734,7 @@ const rootRouteChildren: RootRouteChildren = {
   OperatorOnboardingRoute: OperatorOnboardingRoute,
   OrdersRoute: OrdersRoute,
   PartnerRoute: PartnerRouteWithChildren,
+  PartnerOnboardingRoute: PartnerOnboardingRoute,
   PartyOrdersRoute: PartyOrdersRoute,
   PaymentReturnRoute: PaymentReturnRoute,
   PreOrdersRoute: PreOrdersRoute,
