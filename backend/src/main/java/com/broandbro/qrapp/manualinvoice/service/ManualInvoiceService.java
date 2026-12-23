@@ -3,6 +3,7 @@ package com.broandbro.qrapp.manualinvoice.service;
 import com.broandbro.qrapp.entity.InvoiceConfiguration;
 import com.broandbro.qrapp.entity.Order;
 import com.broandbro.qrapp.entity.User;
+import com.broandbro.qrapp.manualinvoice.dto.ManualInvoiceDtos.LineItemRequest;
 import com.broandbro.qrapp.manualinvoice.dto.ManualInvoiceDtos.SaveManualInvoiceRequest;
 import com.broandbro.qrapp.manualinvoice.entity.ManualInvoice;
 import com.broandbro.qrapp.manualinvoice.enums.ManualInvoiceLinkType;
@@ -20,6 +21,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -110,6 +112,13 @@ public class ManualInvoiceService {
         // Re-snapshot the supplier identity from the live configuration.
         applySupplierSnapshot(invoice, configurationService.findGlobal());
 
+        if (invoice.getDiscountAmount() != null && invoice.getDiscountAmount().signum() > 0) {
+            // Drafts saved before GST was charged after the discount still hold the older amounts.
+            applyTotals(invoice, invoice.getLineItems().stream().map(line -> new LineItemRequest(line.getDescription(),
+                    line.getHsnSac(), line.getQuantity(), line.getUnitPrice(), line.getGstRate())).toList(),
+                    invoice.getDiscountAmount());
+        }
+
         LocalDate date = invoice.getInvoiceDate() == null ? LocalDate.now() : invoice.getInvoiceDate();
         String financialYear = financialYear(date);
         long sequence = repository.nextManualNumber();
@@ -198,8 +207,12 @@ public class ManualInvoiceService {
         boolean interState = resolveInterState(invoice.getSupplierStateCode(), placeStateCode);
         invoice.setInterState(interState);
 
+        applyTotals(invoice, request.lineItems(), request.discountAmount());
+    }
+
+    private void applyTotals(ManualInvoice invoice, List<LineItemRequest> lines, BigDecimal discount) {
         ManualInvoiceCalculator.Totals totals =
-                calculator.calculate(request.lineItems(), interState, request.discountAmount());
+                calculator.calculate(lines, Boolean.TRUE.equals(invoice.getInterState()), discount);
         invoice.replaceLineItems(totals.lineItems());
         invoice.setTaxableAmount(totals.taxableAmount());
         invoice.setCgstAmount(totals.cgstAmount());

@@ -5,7 +5,7 @@ import { DownloadSimpleIcon, FilePdfIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { rupees } from "@/lib/expenseBills";
-import { invoiceError, sourceLabel } from "@/lib/manualInvoice";
+import { discountAfterTax, invoiceError, itemAmount, sourceLabel } from "@/lib/manualInvoice";
 import { cancelManualInvoice, finalizeManualInvoice, getManualInvoice, getManualInvoicePdfUrl } from "@/services/manual-invoice-service";
 
 export const STATUS = { DRAFT: "Draft", FINALIZED: "Finalized", CANCELLED: "Cancelled" };
@@ -44,6 +44,7 @@ export function InvoiceView({ id, onEdit, onClose }) {
     },
   });
   const ask = next => { act.reset(); setAsking(next); };
+  const discountFirst = invoice && Number(invoice.discountAmount) > 0 && !discountAfterTax(invoice);
   const draft = invoice?.status === "DRAFT";
 
   return <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
@@ -59,12 +60,13 @@ export function InvoiceView({ id, onEdit, onClose }) {
             <p style={{ marginTop: 8 }}><span className={`iv-tag iv-${invoice.status}`}>{STATUS[invoice.status]}</span></p></header>
           <ul className="kh-lines">{invoice.lineItems.map(line => <li key={line.id} className="kh-line">
             <span className="kh-main"><span className="kh-name">{line.description}</span><span className="kh-sub">{Number(line.quantity)} × {rupees(line.unitPrice)}, {Number(line.gstRate)}% GST</span></span>
-            <span className="kh-amount">{rupees(line.taxableAmount)}</span></li>)}</ul>
+            <span className="kh-amount">{rupees(itemAmount(line))}</span></li>)}</ul>
+          {discountFirst && <><div className="kh-sum"><span>Items</span><span>{rupees(Number(invoice.taxableAmount) + Number(invoice.discountAmount))}</span></div><div className="kh-sum"><span>Discount</span><span>−{rupees(invoice.discountAmount)}</span></div></>}
           <div className="kh-sum"><span>Before GST</span><span>{rupees(invoice.taxableAmount)}</span></div>
           {invoice.interState
             ? <div className="kh-sum"><span>IGST</span><span>{rupees(invoice.igstAmount)}</span></div>
             : <><div className="kh-sum"><span>CGST</span><span>{rupees(invoice.cgstAmount)}</span></div><div className="kh-sum"><span>SGST</span><span>{rupees(invoice.sgstAmount)}</span></div></>}
-          {Number(invoice.discountAmount) > 0 && <div className="kh-sum"><span>Discount</span><span>−{rupees(invoice.discountAmount)}</span></div>}
+          {Number(invoice.discountAmount) > 0 && !discountFirst && <div className="kh-sum"><span>Discount</span><span>−{rupees(invoice.discountAmount)}</span></div>}
           <div className="kh-sum kh-grand"><span>Total</span><b>{rupees(invoice.grandTotal)}</b></div>
           {invoice.notes && <p className="kh-note" style={{ marginTop: 12 }}>{invoice.notes}</p>}
           {invoice.cancelReason && <p className="kh-note" style={{ marginTop: 12 }}>Cancelled: {invoice.cancelReason}</p>}

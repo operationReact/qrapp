@@ -39,7 +39,7 @@ public class ManualInvoicePdfService {
     private InvoicePdfRenderer.InvoicePdfModel.Line line(ManualInvoiceLineItem item) {
         return new InvoicePdfRenderer.InvoicePdfModel.Line(
                 item.getDescription(), item.getHsnSac(), nonZero(item.getQuantity()),
-                item.getGstRate(), nonZero(item.getTaxableAmount()), nonZero(item.getLineTotal()));
+                item.getGstRate(), item.getUnitPrice(), nonZero(item.getTaxableAmount()), nonZero(item.getLineTotal()));
     }
 
     private static BigDecimal nonZero(BigDecimal value) {

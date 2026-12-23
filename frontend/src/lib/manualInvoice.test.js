@@ -1,15 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { gstChoices, invoicePayload, invoiceProblem, invoiceToForm, invoiceTotals, isTaxCode, localDate, newInvoice, newItem } from "./manualInvoice.js";
+import { discountAfterTax, gstChoices, invoicePayload, invoiceProblem, invoiceToForm, invoiceTotals, isTaxCode, localDate, newInvoice, newItem } from "./manualInvoice.js";
 
 const lunch = { description: "Lunch", quantity: "100", unitPrice: "50", gstRate: "5", hsnSac: "996331" };
 const filled = patch => ({ ...newInvoice(), customerName: "Acme", lineItems: [lunch], ...patch });
 
-test("totals add GST per item and take the discount off last", () => {
-  assert.deepEqual(invoiceTotals(filled()), { taxable: 5000, tax: 250, discount: 0, total: 5250 });
-  assert.deepEqual(invoiceTotals(filled({ discountAmount: "100" })), { taxable: 5000, tax: 250, discount: 100, total: 5150 });
-  // CGST and SGST are each rounded, as on the server: 2.5% of 10.10 is 0.25 twice, not 0.51.
-  assert.equal(invoiceTotals(filled({ lineItems: [{ ...lunch, quantity: "1", unitPrice: "10.10" }] })).tax, 0.5);
+test("the discount comes off first and GST is added to what is left", () => {
+  assert.deepEqual(invoiceTotals(filled()), { items: 5000, discount: 0, taxable: 5000, tax: 250, total: 5250 });
+  assert.deepEqual(invoiceTotals(filled({ discountAmount: "500" })), { items: 5000, discount: 500, taxable: 4500, tax: 225, total: 4725 });
+  const mixed = [{ ...lunch, quantity: "1", unitPrice: "3000" }, { ...lunch, quantity: "1", unitPrice: "1000", gstRate: "18" }];
+  assert.equal(invoiceTotals(filled({ lineItems: mixed, discountAmount: "400" })).tax, 297);
+  // As on the server, 5% of 10.10 is 0.505 and rounds up; SGST takes the odd paisa.
+  assert.equal(invoiceTotals(filled({ lineItems: [{ ...lunch, quantity: "1", unitPrice: "10.10" }] })).tax, 0.51);
+});
+
+test("older invoices are recognised by their total", () => {
+  assert.equal(discountAfterTax({ discountAmount: 150, taxableAmount: 5000, totalTax: 250, grandTotal: 5100 }), true);
+  assert.equal(discountAfterTax({ discountAmount: 500, taxableAmount: 4500, totalTax: 225, grandTotal: 4725 }), false);
+  assert.equal(discountAfterTax({ discountAmount: 0, taxableAmount: 5000, totalTax: 250, grandTotal: 5250 }), false);
 });
 
 test("the first problem is named with its item", () => {
