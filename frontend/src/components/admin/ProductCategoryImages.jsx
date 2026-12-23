@@ -1,15 +1,19 @@
 import { useState } from "react";
-import "@/styles/mrp-category-artwork.css";
+import PropTypes from "prop-types";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import { SparkleIcon } from "@phosphor-icons/react";
+import { CaretRightIcon, ImageIcon, PlusIcon, SparkleIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { getCatalogProducts } from "@/services/mrp-product-service";
 import { createMrpProductCategory, getMrpProductCategories, removeCategoryImage, setMrpProductCategoryVideo, renameMrpProductCategory, deleteMrpProductCategory, uploadCategoryImage, getCategoryImageSources, reuseCategoryImage, generateCategoryImage, applyGeneratedCategoryImage } from "@/services/category-service";
 import { CATEGORY_VIDEOS, getCategoryVideoSrc, validateCategoryVideo } from "@/lib/categoryVideos";
 import MotionArtworkStudio from "@/components/admin/MotionArtworkStudio";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import "@/styles/expense-khata.css";
+import "@/styles/promotion-form.css";
+import "@/styles/manual-invoice.css";
+import "@/styles/mrp-category-artwork.css";
+import "@/styles/admin-screens.css";
 
-const NO_VIDEO = "__none__";
 function mrpError(error, fallback) {
   const status = error?.response?.status;
   if (status === 401) return "Please sign in again.";
@@ -18,7 +22,9 @@ function mrpError(error, fallback) {
   if (status === 429) return "Image generation limit reached. Try later.";
   return fallback;
 }
-export default function ProductCategoryImages({ locationId, categoryNames = [] }) {
+/** MRP categories: a list, and one sheet per category for its picture, motion artwork, name and removal. */
+export default function ProductCategoryImages({ locationId }) {
+  const [openId, setOpenId] = useState(null), [deleting, setDeleting] = useState(false), [adding, setAdding] = useState(false);
   const queryClient = useQueryClient();
   const categoriesQuery = useQuery({
     queryKey: ["mrp-product-category-options", locationId],
@@ -85,7 +91,6 @@ export default function ProductCategoryImages({ locationId, categoryNames = [] }
     })),
   });
   const usageByName = new Map(categories.map((category, index) => [category.name.trim().toLowerCase(), usageQueries[index]]));
-  const displayNames = Array.from(new Set([...categoryNames, ...categories.map((category) => category.name)])).sort((a, b) => a.localeCompare(b));
 
   const addCategory = async () => {
     const name = newCategoryName.trim();
@@ -99,7 +104,8 @@ export default function ProductCategoryImages({ locationId, categoryNames = [] }
       await createMrpProductCategory({ name }, locationId);
       await refreshCategories();
       setNewCategoryName("");
-      toast.success(`${name} category added`);
+      setAdding(false);
+      toast.success(`${name} added`);
     } catch (error) {
       toast.error(mrpError(error, "Unable to add category"));
     } finally {
@@ -164,10 +170,10 @@ export default function ProductCategoryImages({ locationId, categoryNames = [] }
   const deleteEmptyCategory = async (name) => {
     const category = categoryByName.get(name.trim().toLowerCase());
     if (!category) return;
-    if (!window.confirm(`Delete the "${name}" category? It has no products attached.`)) return;
     setBusyName(name);
     try {
       await deleteMrpProductCategory(category.id, locationId);
+      setOpenId(null);
       await refreshCategories();
       toast.success(`${name} deleted`);
     } catch (error) {
@@ -231,120 +237,78 @@ export default function ProductCategoryImages({ locationId, categoryNames = [] }
     }
   };
 
-  return (
-      <section aria-labelledby="product-category-images-title" className="mrp-category-artwork rounded-2xl border border-stone-200 bg-white">
-          <header className="flex items-start justify-between gap-3 border-b border-[#ece8e2] p-4">
-            <div className="min-w-0">
-              <h2 id="product-category-images-title" className="text-base font-bold text-[#242220]">MRP category artwork</h2>
-              <p className="mt-1 text-xs leading-5 text-[#77736f]">Generate a unique AI image or a layered motion stage for each category, preview it, then publish it to Snacks & More.</p>
-            </div>
+  const usage = (category) => usageByName.get(category.name.trim().toLowerCase())?.data;
+  const products = (category) => { const n = usage(category); return n == null ? "" : n === 0 ? "No products" : `${n} ${n === 1 ? "product" : "products"}`; };
+  const sorted = [...categories].sort((a, b) => a.name.localeCompare(b.name));
+  const category = categories.find((entry) => entry.id === openId);
+  const name = category?.name, busy = Boolean(busyName);
+  const show = (id) => { setOpenId(id); setDeleting(false); setRenameDraft(null); setReuse(null); setStudio(null); setPreview(null); setHint(""); setGenerationError(""); };
 
-          </header>
-          <form onSubmit={(event) => { event.preventDefault(); addCategory(); }} className="flex gap-2 border-b border-[#ece8e2] p-3 sm:p-4">
-            <input value={newCategoryName} onChange={(event) => setNewCategoryName(event.target.value)} placeholder="New category name" className="h-10 min-w-0 flex-1 rounded-lg border border-[#e5e2dd] px-3 text-sm outline-none focus:border-[#ff2438] focus:ring-2 focus:ring-[#ff2438]/10" />
-            <button type="submit" disabled={!newCategoryName.trim() || Boolean(busyName)} className="mrp-artwork-primary">Add category</button>
-          </form>
-          <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
-            {categoriesQuery.isLoading ? <p role="status" className="p-6 text-center text-sm">Loading categories…</p> : categoriesQuery.isError ? <p role="alert" className="p-4 text-sm text-red-700">Unable to load categories. <button type="button" onClick={() => categoriesQuery.refetch()} className="underline">Retry</button></p> : displayNames.length === 0 ? <p className="p-6 text-center text-sm text-[#77736f]">No product categories found.</p> :
-                <div className="grid gap-3 lg:grid-cols-2">
-                  {displayNames.map((name) => {
-                    const category = categoryByName.get(name.trim().toLowerCase());
-                    const busy = Boolean(busyName);
-                    return (
-                        <div key={name} className="grid min-w-0 gap-2 rounded-xl border border-[#e9e6e1] p-2.5" data-testid={`mrp-category-${category?.id ?? name}`}>
-                        <div className="flex min-w-0 items-start gap-3">
-                          {category?.imageUrl ? <img src={category.imageUrl} alt="" className="size-20 shrink-0 rounded-xl border border-[#eeeae5] object-cover" /> : <div className="grid size-12 shrink-0 place-items-center rounded-lg bg-[#f8f7f4] text-[10px] text-[#99938c]">No image</div>}
-                          <div className="flex min-w-0 flex-1 flex-col gap-2">
-                            {renameDraft?.from !== name && (
-                              <span className="truncate text-sm font-semibold text-[#393632]">{name}</span>
-                            )}
-                            <span className="text-xs text-stone-500">{category?.imageUrl ? "Artwork ready" : "No artwork"}{usageByName.get(name.trim().toLowerCase())?.data != null ? ` · ${usageByName.get(name.trim().toLowerCase()).data} products` : ""}</span>
-                            <button type="button" disabled={busy} onClick={() => { setStudio(studio === name ? null : name); setHint(""); setPreview(null); setGenerationError(""); }} aria-expanded={studio === name} className="mrp-artwork-primary mrp-artwork-generate"><SparkleIcon size={18} aria-hidden="true"/> {studio === name ? "Close AI image studio" : category?.imageUrl ? "Generate new AI image" : "Generate AI image"}</button>
-                            <div className="flex min-w-0 flex-wrap items-center gap-2">
-                              {renameDraft?.from !== name && (
-                                <button type="button" disabled={busy} onClick={() => setRenameDraft({ from: name, value: name })} className="shrink-0 rounded-lg border border-[#e5e2dd] px-2.5 py-2 text-xs font-semibold text-[#514d48] disabled:opacity-50">Rename</button>
-                              )}
-                              <button type="button" disabled={busy} onClick={() => openReuse(name)} className="shrink-0 rounded-lg border border-[#ffd3cd] bg-[#fff7f5] px-2.5 py-2 text-xs font-semibold text-[#d92334] disabled:opacity-50">Reuse</button>
-                              <label className={`shrink-0 cursor-pointer rounded-lg border border-[#e5e2dd] px-2.5 py-2 text-xs font-semibold text-[#514d48] hover:bg-[#f8f7f4] ${busy ? "pointer-events-none opacity-50" : ""}`}>
-                                {busy ? "Saving…" : category?.imageUrl ? "Replace" : "Upload"}
-                                <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; saveImage(name, file); }} />
-                              </label>
-                              {category?.imageUrl && <button type="button" disabled={busy} onClick={() => removeImage(name)} className="shrink-0 px-1 text-xs font-semibold text-[#d92334] disabled:opacity-50">Remove</button>}
-                              {category && usageByName.get(name.trim().toLowerCase())?.data === 0 && (
-                                <button type="button" disabled={busy} onClick={() => deleteEmptyCategory(name)} className="shrink-0 rounded-lg border border-[#ffd3cd] px-2.5 py-2 text-xs font-semibold text-[#d92334] disabled:opacity-50">Delete</button>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                        {studio === name && <div className="grid gap-3 rounded-xl border border-[#f0d9db] bg-[#fff8f5] p-3">
-                          <div className="text-xs font-semibold text-[#9b1721]">AI image studio</div>
-                          <label className="grid gap-1 text-xs font-semibold text-stone-700">Creative direction (optional)
-                            <textarea value={hint} maxLength={300} disabled={busy} onChange={event => setHint(event.target.value)} placeholder="e.g. coral backdrop, crisp studio highlights" className="min-h-16 rounded-lg border border-stone-200 bg-white p-2 text-sm font-normal" />
-                          </label>
-                          <p className="mrp-artwork-tip">No prompt needed — the AI uses the category name and our retail artwork style.</p>
-                          {preview?.name === name && <div className="grid grid-cols-2 gap-2">
-                            <div><p className="mb-1 text-xs text-stone-600">Current</p>{category?.imageUrl ? <img className="aspect-square w-full rounded-lg object-cover" src={category.imageUrl} alt="Current artwork"/> : <div className="grid aspect-square place-items-center rounded-lg bg-white text-xs text-stone-500">No artwork</div>}</div>
-                            <div><p className="mb-1 text-xs font-semibold text-[#9b1721]">AI preview</p><img className="aspect-square w-full rounded-lg object-cover" src={preview.url} alt="Generated retail category artwork"/></div>
-                          </div>}
-                          {generationError && <p role="alert" className="text-xs text-red-700">{generationError}</p>}
-                          <div className="flex flex-wrap gap-2">
-                            <button type="button" disabled={busy} onClick={() => generate(name)} className="mrp-artwork-primary">{busy ? "Please wait…" : preview ? "Regenerate" : "Generate preview"}</button>
-                            {preview?.name === name && <button type="button" disabled={busy} onClick={publish} className="mrp-artwork-primary">Use artwork</button>}
-                            <button type="button" disabled={busy} onClick={() => {setStudio(null);setPreview(null);}} className="px-2 text-xs text-stone-600">Close</button>
-                          </div>
-                        </div>}
-                        <MotionArtworkStudio category={category} locationId={locationId} disabled={Boolean(busyName)} onChanged={refreshCategories} />
-                        {renameDraft?.from === name && (
-                          <form onSubmit={(event) => { event.preventDefault(); saveRename(name); }} className="flex min-w-0 items-center gap-2 flex-wrap">
-                            <input autoFocus value={renameDraft.value} onChange={(event) => setRenameDraft({ from: name, value: event.target.value })} onKeyDown={(event) => { if (event.key === "Escape") setRenameDraft(null); }} aria-label={`New name for ${name}`} className="h-9 min-w-0 flex-1 rounded-lg border border-[#e5e2dd] px-2.5 text-sm outline-none focus:border-[#ff2438] focus:ring-2 focus:ring-[#ff2438]/10" />
-                            <button type="submit" disabled={busy || !renameDraft.value.trim()} className="mrp-artwork-primary">Save</button>
-                            <button type="button" onClick={() => setRenameDraft(null)} className="shrink-0 px-1 text-xs font-semibold text-[#514d48]">Cancel</button>
-                          </form>
-                        )}
-                        <div className="flex min-w-0 items-center gap-2 flex-wrap">
-                          <span className="shrink-0 text-xs font-semibold text-[#77736f]">Video (1:1, ≤3s)</span>
-                          {CATEGORY_VIDEOS.length === 0 ? (
-                            <span className="min-w-0 truncate text-xs text-[#99938c]">Add .mp4 files to src/assets/category-videos</span>
-                          ) : (
-                            <Select value={category?.videoKey || NO_VIDEO} onValueChange={(value) => saveVideo(name, value === NO_VIDEO ? "" : value)} disabled={busy || !category}>
-                              <SelectTrigger aria-label={`Video for ${name}`} className="mrp-cf-trigger h-9 min-w-0 flex-1 max-w-full text-xs">
-                                <SelectValue className="mrp-cf-value truncate">{category?.videoKey || "No video"}</SelectValue>
-                              </SelectTrigger>
-                              <SelectContent className="mrp-cf-popup max-w-[calc(100vw-1rem)]">
-                                <SelectItem value={NO_VIDEO} className="mrp-cf-item">No video</SelectItem>
-                                {CATEGORY_VIDEOS.map((video) => (
-                                  <SelectItem key={video.key} value={video.key} className="mrp-cf-item max-w-full">
-                                    <span className="flex min-w-0 items-center gap-2.5">
-                                      <video src={video.src} className="size-9 shrink-0 rounded-lg object-cover" muted playsInline preload="metadata" aria-hidden="true" />
-                                      <span className="truncate">{video.key}</span>
-                                    </span>
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          )}
-                        </div>
-                        {reuse?.name === name && (
-                          <div className="grid gap-2 rounded-lg bg-[#fff7f5] p-2.5">
-                            <p className="text-xs font-semibold text-[#9b1721]">Images from other locations</p>
-                            {sourcesQuery.isLoading ? <p className="text-xs text-[#77736f]">Looking for images…</p>
-                              : imageSources.length === 0 ? <p className="text-xs leading-5 text-[#77736f]">No shared images yet. A same-named category in another location must have an image before it can be reused here.</p>
-                              : imageSources.map((source) => (
-                                <div key={source.categoryId} className="flex min-w-0 items-center gap-3">
-                                  <img src={source.imageUrl} alt="" className="size-10 shrink-0 rounded-md border border-[#eeeae5] object-cover" />
-                                  <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#393632]">{source.locationName}</span>
-                                  <button type="button" disabled={Boolean(busyName)} onClick={() => reuseFrom(source.categoryId)} className="mrp-artwork-primary">Use image</button>
-                                </div>
-                              ))}
-                            <button type="button" onClick={() => setReuse(null)} className="justify-self-end text-xs font-semibold text-[#77736f]">Close</button>
-                          </div>
-                        )}
-                        </div>
-                    );
-                  })}
-                </div>}
-          </div>
-        </section>
-  );
+  return <>
+    <div className="kh-dock" style={{ gridTemplateColumns: "1fr" }}><button type="button" className="kh-scan" onClick={() => setAdding(true)}><PlusIcon weight="bold" />Add category</button></div>
+    <section>
+      {categoriesQuery.isLoading && <p className="kh-empty" role="status">Loading…</p>}
+      {categoriesQuery.isError && <p className="kh-empty" role="alert"><b>Categories couldn't be loaded</b><button type="button" className="kh-link" onClick={() => categoriesQuery.refetch()}>Try again</button></p>}
+      {categoriesQuery.isSuccess && !sorted.length && <p className="kh-empty"><b>No categories yet</b>Add one, such as Biscuits or Cold drinks.</p>}
+      {sorted.length > 0 && <ul className="as-cards">{sorted.map((entry) => <li key={entry.id} data-testid={`mrp-category-${entry.id}`}><button type="button" className="kh-row as-wrap" onClick={() => show(entry.id)}>
+        {entry.imageUrl ? <img src={entry.imageUrl} alt="" className="as-thumb" /> : <span className="kh-mark" style={{ width: 44, height: 44 }} aria-hidden="true"><ImageIcon /></span>}
+        <span className="kh-main"><span className="kh-name">{entry.name}</span><span className="kh-sub">{products(entry)}</span></span>
+        {!entry.imageUrl && <span className="as-tag as-warn">No picture</span>}<CaretRightIcon weight="bold" />
+      </button></li>)}</ul>}
+      {sorted.length > 0 && <p className="kh-note" style={{ marginTop: 12 }}>Customers see these pictures under Snacks &amp; More.</p>}
+    </section>
+
+    {adding && <Dialog open onOpenChange={(o) => { if (!o) setAdding(false); }}><DialogContent className="kh kh-sheet sm:max-w-md"><DialogTitle className="kh-title">Add category</DialogTitle>
+      <form style={{ display: "grid", gap: 14 }} onSubmit={(event) => { event.preventDefault(); addCategory(); }}>
+        <label className="kh-field">Name<input autoFocus maxLength={100} placeholder="Ice creams" value={newCategoryName} onChange={(event) => setNewCategoryName(event.target.value)} /></label>
+        <button type="submit" className="kh-btn kh-go" disabled={!newCategoryName.trim() || busy}>{busy ? "Adding…" : "Add category"}</button>
+      </form></DialogContent></Dialog>}
+
+    {category && <Dialog open onOpenChange={(o) => { if (!o && !busy) show(null); }}><DialogContent className="kh kh-sheet sm:max-w-md">
+      <div><DialogTitle className="kh-title">{name}</DialogTitle><p className="kh-note">{products(category)}</p></div>
+
+      <section className="as-card" style={{ display: "grid", gap: 14 }}>
+        {preview?.name === name ? <div className="as-pair">
+          <figure><figcaption>Now</figcaption>{category.imageUrl ? <img className="as-shot" src={category.imageUrl} alt="Current" /> : <div className="as-none">None</div>}</figure>
+          <figure><figcaption>New</figcaption><img className="as-shot" src={preview.url} alt="Made with AI" /></figure>
+        </div> : category.imageUrl ? <img className="as-shot" src={category.imageUrl} alt={`${name} picture`} /> : <p className="kh-empty" style={{ margin: 0 }}><b>No picture yet</b>Customers see a plain tile until you add one.</p>}
+
+        {studio === name && <label className="kh-field">Anything special? (optional)<textarea rows={2} value={hint} maxLength={300} disabled={busy} onChange={(event) => setHint(event.target.value)} placeholder="Coral background, bright studio light" /></label>}
+        {generationError && <p role="alert" className="kh-error">{generationError}</p>}
+        {studio === name ? <div className="iv-duo">
+          {preview?.name === name && <button type="button" className="kh-btn kh-go iv-all" disabled={busy} onClick={publish}>Use this picture</button>}
+          <button type="button" className={`kh-btn ${preview ? "" : "kh-go iv-all"}`} disabled={busy} onClick={() => generate(name)}>{busy ? "Working…" : preview ? "Try again" : "Make the picture"}</button>
+          <button type="button" className={`kh-btn ${preview ? "" : "iv-all"}`} disabled={busy} onClick={() => { setStudio(null); setPreview(null); setGenerationError(""); }}>Cancel</button>
+        </div> : <div className="iv-duo">
+          <button type="button" className="kh-btn kh-go iv-all" disabled={busy} onClick={() => { setStudio(name); setReuse(null); }}><SparkleIcon weight="fill" />{category.imageUrl ? "Make a new one with AI" : "Make a picture with AI"}</button>
+          <label className="kh-btn" aria-disabled={busy || undefined}>{busy ? "Saving…" : "Use my photo"}<input type="file" accept="image/jpeg,image/png,image/webp" className="kh-sr" disabled={busy} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; saveImage(name, file); }} /></label>
+          <button type="button" className="kh-btn" disabled={busy} aria-expanded={reuse?.name === name} onClick={() => openReuse(name)}>Another location</button>
+          {category.imageUrl && <button type="button" className="kh-btn kh-danger iv-all" disabled={busy} onClick={() => removeImage(name)}>Remove picture</button>}
+        </div>}
+        {reuse?.name === name && <div>
+          {sourcesQuery.isLoading ? <p className="kh-note" role="status">Looking for pictures…</p>
+            : imageSources.length === 0 ? <p className="kh-note">No other location has a picture for a category called {name}.</p>
+            : imageSources.map((source) => <div key={source.categoryId} className="as-same"><img src={source.imageUrl} alt="" className="as-thumb" /><span className="kh-main"><span className="kh-name">{source.locationName}</span></span><button type="button" className="kh-btn" disabled={busy} onClick={() => reuseFrom(source.categoryId)}>Use this</button></div>)}
+        </div>}
+      </section>
+
+      <section className="as-card" style={{ display: "grid", gap: 12 }}>
+        <div><h3 className="kh-h">Moving picture</h3><p className="kh-note">{category.motionArtwork ? "Customers see this animation instead of the still picture." : "An animated version of the picture, made with AI."}</p></div>
+        <div className="mrp-category-artwork"><MotionArtworkStudio category={category} locationId={locationId} disabled={busy} onChanged={refreshCategories} /></div>
+        {CATEGORY_VIDEOS.length > 0 && <label className="kh-field">Or play a short video<select value={category.videoKey || ""} disabled={busy} onChange={(event) => saveVideo(name, event.target.value)}><option value="">No video</option>{CATEGORY_VIDEOS.map((video) => <option key={video.key}>{video.key}</option>)}</select></label>}
+      </section>
+
+      <section className="as-card">
+        {renameDraft?.from === name ? <form style={{ display: "grid", gap: 12 }} onSubmit={(event) => { event.preventDefault(); saveRename(name); }}>
+          <label className="kh-field">Name<input autoFocus maxLength={100} value={renameDraft.value} onChange={(event) => setRenameDraft({ from: name, value: event.target.value })} /></label>
+          <div className="iv-duo"><button type="button" className="kh-btn" onClick={() => setRenameDraft(null)}>Cancel</button><button type="submit" className="kh-btn kh-go" disabled={busy || !renameDraft.value.trim()}>Save name</button></div>
+        </form> : deleting ? <><b>Delete {name}?</b><p className="kh-note">It has no products. This can't be undone.</p><div className="iv-duo" style={{ marginTop: 12 }}><button type="button" className="kh-btn" onClick={() => setDeleting(false)}>Keep it</button><button type="button" className="kh-btn kh-go" disabled={busy} onClick={() => deleteEmptyCategory(name)}>Delete</button></div></>
+        : <div className="as-links" style={{ margin: "-8px 0" }}>
+          <button type="button" disabled={busy} onClick={() => setRenameDraft({ from: name, value: name })}>Rename<CaretRightIcon weight="bold" /></button>
+          {usage(category) === 0 && <button type="button" className="kh-danger" disabled={busy} onClick={() => setDeleting(true)}>Delete category<CaretRightIcon weight="bold" /></button>}
+        </div>}
+      </section>
+    </DialogContent></Dialog>}
+  </>;
 }
-
+ProductCategoryImages.propTypes = { locationId: PropTypes.string.isRequired };

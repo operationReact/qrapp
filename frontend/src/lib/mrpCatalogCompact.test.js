@@ -2,44 +2,45 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { parseMrpPhotoUrl } from "./mrpPhotoImport.js";
-const route=readFileSync(new URL("../routes/admin/(menu)/mrp-product.jsx",import.meta.url),"utf8");
-const css=readFileSync(new URL("../styles/mrp-product-premium.css",import.meta.url),"utf8");
-test("compact form keeps all original attributes and actions",()=>{
- for(const token of ["variantIdentity","categoryName","isVeg","description","costPrice","initialStock","lowStockThreshold","stockQuantity","assignSimilar","reuseImage","ProductAiStudio","ProductManageDrawer","grid-cols-2","MrpPhotoPicker"]) assert.ok(route.includes(token),token);
- assert.ok(route.includes("formatMargin(product)"));
- assert.ok(route.includes("mrp-filter-options"));
- assert.ok(css.includes("height:100dvh"));
+import { atLocation, countMovement, createBody, productForm, productProblem, updateBody } from "./mrpProduct.js";
+const read=path=>readFileSync(new URL(path,import.meta.url),"utf8");
+const sheet=read("../components/mrp/ProductSheet.jsx"),ai=read("../components/mrp/PackPhotoAi.jsx"),page=read("../routes/admin/(menu)/mrp-product.jsx");
+const saved={id:9,name:"Oreo",brand:"Cadbury",variantIdentity:"DEFAULT",categoryName:"Biscuits",isVeg:true,mrp:40,costPrice:0,active:true,taxProfileId:3,hsnSac:"1905",assignments:[{locationId:2,locationProductId:5,visible:false,available:true,availableQuantity:4,lowStockThreshold:6}]};
+test("editing a product keeps what the form doesn't show and never sends stock",()=>{
+ const product=atLocation(saved,"2"),body=updateBody({...productForm(product),mrp:"50"},"2",product,product.assignment);
+ assert.deepEqual([body.mrp,body.costPrice,body.visible,body.taxProfileId,body.hsnSac,body.lowStockThreshold,body.variantIdentity],[50,0,false,3,"1905",6,""]);
+ for(const key of ["initialStock","stockQuantity","availableQuantity"])assert.ok(!(key in body),key);
+ assert.equal(product.stock.label,"Running low");
+});
+test("a new product needs a name and MRP; cost and stock may be left empty",()=>{
+ const form=productForm();
+ assert.equal(productProblem(form,true).field,"name");
+ assert.equal(productProblem({...form,name:"A"},true).field,"mrp");
+ assert.equal(productProblem({...form,name:"A",mrp:"20"},true),null);
+ assert.equal(productProblem({...form,name:"A",mrp:"20",initialStock:"1.5"},true).field,"initialStock");
+ assert.deepEqual([createBody({...form,name:" A ",mrp:"20"},"2").initialStock,createBody({...form,name:" A ",mrp:"20"},"2").name],[0,"A"]);
+});
+test("a stock count records only the difference",()=>{
+ assert.deepEqual(countMovement(0,"24",2),{locationId:2,movementType:"ADD_STOCK",quantity:24,reason:"Stock count: counted 24, was 0"});
+ assert.equal(countMovement(10,"4",2).movementType,"REDUCE_STOCK");
+ for(const same of ["10","","-1","2.5"])assert.equal(countMovement(10,same,2),null,same);
 });
 test("image import only allows public HTTPS addresses",()=>{
  assert.equal(parseMrpPhotoUrl("https://images.example.com/photo.png").hostname,"images.example.com");
  for(const v of ["http://example.com/x","https://user:pass@example.com/x","https://127.0.0.1/x","https://localhost/x","https://test.internal/x","https://example.com:8080/x"]) assert.throws(()=>parseMrpPhotoUrl(v));
 });
 
-test("inventory settings use narrow payloads and never resend pricing",()=>{
- assert.match(route,/updateCatalogLocationSettings\(id, locationId, payload\)/);
- assert.match(route,/payload: \{ visible: !assignment.visible \}/);
- assert.match(route,/payload: \{ lowStockThreshold: Number\(/);
- assert.doesNotMatch(route,/error\?\.response\?\.data\?\.message/);
- assert.match(route,/role="switch" aria-checked/);
-});
-test("inventory actions are progressive and product edits do not overwrite stock",()=>{
- for(const key of ["count","alert","history","ADD_STOCK","REDUCE_STOCK"])assert.ok(route.includes('inventoryAction==="'+key+'"'),key);
- assert.match(route,/availableQuantity: _availableQuantity/);
- assert.match(route,/visible: editingProduct.assignment.visible/);
- assert.match(route,/getCatalogHistory\(product.id,locationId\)/);
-});
-test("image studio reveals preview only after generation and retains explicit approval",()=>{
- assert.match(route,/generating\|\|regenerating\|\|session\?\.generatedUrl\|\|session\?\.error/);
- assert.match(route,/capture="environment"/);
- assert.match(route,/Approve & publish/);
- assert.match(route,/Nothing is published until approval/);
+test("location settings use narrow payloads and AI photos need approval",()=>{
+ assert.match(sheet,/settings\(\{ visible \}\)/);
+ assert.match(sheet,/settings\(\{ lowStockThreshold: n \}\)/);
+ for(const text of ["Compare them closely","approveProductAiImage","Customers don't see it until"])assert.ok(ai.includes(text),text);
 });
 
 test("dedicated retail category studio preserves category management and preview approval",()=>{
  const component=readFileSync(new URL("../components/admin/ProductCategoryImages.jsx",import.meta.url),"utf8");
- const page=readFileSync(new URL("../routes/admin/(menu)/mrp-categories.jsx",import.meta.url),"utf8");
- for(const token of ["createMrpProductCategory","renameMrpProductCategory","deleteMrpProductCategory","uploadCategoryImage","reuseCategoryImage","setMrpProductCategoryVideo","generateCategoryImage","applyGeneratedCategoryImage","home-product-category-images","Use artwork"]) assert.ok(component.includes(token),token);
- assert.match(route,/to="\/admin\/mrp-categories"/);
- assert.match(page,/RoleGuard roles=\{\[ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER\]\}/);
+ const categories=read("../routes/admin/(menu)/mrp-categories.jsx");
+ for(const token of ["createMrpProductCategory","renameMrpProductCategory","deleteMrpProductCategory","uploadCategoryImage","reuseCategoryImage","setMrpProductCategoryVideo","generateCategoryImage","applyGeneratedCategoryImage","home-product-category-images","Use this picture"]) assert.ok(component.includes(token),token);
+ assert.match(page,/to="\/admin\/mrp-categories"/);
+ assert.match(categories,/RoleGuard roles=\{\[ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER\]\}/);
  assert.match(component,/applyGeneratedCategoryImage\(preview.id, locationId, preview.url\)/);
 });

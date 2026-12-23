@@ -6,6 +6,7 @@
 .kh-soft{color:var(--kh-soft)}
 .kh-h{font-size:17px;font-weight:700;letter-spacing:-.01em;margin:0}
 .kh-link{background:none;border:0;padding:8px 0;font-size:14px;font-weight:600;color:var(--kh-act)}
+.kh .kh-link{color:var(--kh-act)}
 .kh-note{margin:0;font-size:14px;line-height:1.45;color:var(--kh-soft)}
 .kh-error{margin:0;font-size:14px;color:#a30f2d}
 
