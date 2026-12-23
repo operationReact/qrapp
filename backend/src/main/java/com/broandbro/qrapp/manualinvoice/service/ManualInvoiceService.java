@@ -189,7 +189,7 @@ public class ManualInvoiceService {
         invoice.setCustomerPhone(trimToNull(request.customerPhone()));
         invoice.setCustomerEmail(trimToNull(request.customerEmail()));
         invoice.setCustomerGstin(trimToNull(request.customerGstin()));
-        invoice.setCustomerAddress(trimToNull(request.customerAddress()));
+        invoice.setCustomerAddress(singleLine(request.customerAddress()));
         invoice.setPlaceOfSupply(trimToNull(request.placeOfSupply()));
         String placeStateCode = normalizeStateCode(request.placeOfSupplyStateCode());
         invoice.setPlaceOfSupplyStateCode(placeStateCode);
@@ -260,18 +260,25 @@ public class ManualInvoiceService {
                 .orElseThrow(() -> ManualInvoiceException.notFound("manual_invoice_not_found"));
     }
 
-    private static String actorName(User actor) {
+    static String actorName(User actor) {
         return actor == null ? null : (actor.getName() == null || actor.getName().isBlank()
                 ? "user-" + actor.getId() : actor.getName().trim());
     }
 
-    private static String trimToNull(String value) {
+    static String trimToNull(String value) {
         if (value == null) return null;
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    private static String normalizeStateCode(String value) {
+    /** Joins a pasted multi-line address with commas; the PDF font cannot draw line breaks. */
+    static String singleLine(String value) {
+        String trimmed = trimToNull(value);
+        return trimmed == null ? null : trimToNull(trimmed
+                .replaceAll("\\s*,?\\s*\\R\\s*", ", ").replaceAll("\\s+", " ").replaceAll(",\\s*$", ""));
+    }
+
+    static String normalizeStateCode(String value) {
         String trimmed = trimToNull(value);
         if (trimmed == null) return null;
         String stateNameCode = STATE_CODES.get(trimmed.toLowerCase(Locale.ROOT));

@@ -2,6 +2,7 @@ package com.broandbro.qrapp.manualinvoice.dto;
 
 import com.broandbro.qrapp.manualinvoice.entity.ManualInvoice;
 import com.broandbro.qrapp.manualinvoice.entity.ManualInvoiceAudit;
+import com.broandbro.qrapp.manualinvoice.entity.ManualInvoiceCustomer;
 import com.broandbro.qrapp.manualinvoice.entity.ManualInvoiceLineItem;
 import com.broandbro.qrapp.manualinvoice.enums.ManualInvoiceLinkType;
 import com.broandbro.qrapp.manualinvoice.enums.ManualInvoiceSourceType;
@@ -46,6 +47,27 @@ public final class ManualInvoiceDtos {
             @Size(max = 2000) String notes,
             @DecimalMin(value = "0.00") @Digits(integer = 17, fraction = 2) BigDecimal discountAmount,
             @NotEmpty @Valid List<LineItemRequest> lineItems) {
+    }
+
+    public record SaveCustomerRequest(
+            @NotBlank @Size(max = 200) String name,
+            @Size(max = 40) String phone,
+            @Size(max = 254) @Email String email,
+            @Size(max = 15)
+            @Pattern(regexp = "(?i)^[0-9]{2}[a-z]{5}[0-9]{4}[a-z][1-9a-z]z[0-9a-z]$",
+                    message = "customer_gstin_invalid")
+            String gstin,
+            @Size(max = 1000) String address,
+            @Size(max = 120) String placeOfSupply,
+            @Size(max = 120) String placeOfSupplyStateCode) {
+    }
+
+    public record CustomerResponse(Long id, String name, String phone, String email, String gstin,
+                                   String address, String placeOfSupply, String placeOfSupplyStateCode) {
+        public static CustomerResponse from(ManualInvoiceCustomer c) {
+            return new CustomerResponse(c.getId(), c.getName(), c.getPhone(), c.getEmail(), c.getGstin(),
+                    c.getAddress(), c.getPlaceOfSupply(), c.getPlaceOfSupplyStateCode());
+        }
     }
 
     public record CancelRequest(@NotBlank @Size(min = 3, max = 500) String reason) {

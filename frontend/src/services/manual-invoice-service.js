@@ -39,3 +39,16 @@ export const getManualInvoicePdfUrl = (id) =>
   apiClient
     .get(`${BASE}/${id}/pdf`, { responseType: "blob" })
     .then((response) => URL.createObjectURL(response.data));
+
+
+export const listInvoiceCustomers = () =>
+  apiClient.get(`${BASE}/customers`).then((r) => r.data);
+
+export const createInvoiceCustomer = (payload) =>
+  apiClient.post(`${BASE}/customers`, payload).then((r) => r.data);
+
+export const updateInvoiceCustomer = (id, payload) =>
+  apiClient.put(`${BASE}/customers/${id}`, payload).then((r) => r.data);
+
+export const removeInvoiceCustomer = (id) =>
+  apiClient.delete(`${BASE}/customers/${id}`).then((r) => r.data);
