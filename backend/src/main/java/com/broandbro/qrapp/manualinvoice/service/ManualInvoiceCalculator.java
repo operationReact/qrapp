@@ -29,10 +29,27 @@ public class ManualInvoiceCalculator {
                          BigDecimal grandTotal, List<ManualInvoiceLineItem> lineItems) {
     }
 
+    /**
+     * The discount comes off first and GST is charged on what is left (CGST Act, section 15(3)(a)). It is shared
+     * across the lines in proportion to their value, so each GST rate and HSN code carries its own part.
+     */
     public Totals calculate(List<LineItemRequest> requests, boolean interState, BigDecimal discount) {
         if (requests == null || requests.isEmpty()) {
             throw ManualInvoiceException.validation("line_items_required");
         }
+        requests.forEach(this::validateLine);
+        List<BigDecimal> values = requests.stream()
+                .map(request -> MoneyService.multiply(MoneyService.amount(request.unitPrice()), request.quantity())).toList();
+        BigDecimal discountAmount = MoneyService.amount(discount);
+        if (discountAmount.signum() < 0) {
+            throw ManualInvoiceException.validation("discount_negative");
+        }
+        BigDecimal gross = values.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (discountAmount.compareTo(gross) > 0) {
+            throw ManualInvoiceException.validation("discount_exceeds_taxable");
+        }
+        BigDecimal valueSoFar = BigDecimal.ZERO;
+        BigDecimal discountSoFar = BigDecimal.ZERO;
         BigDecimal taxable = BigDecimal.ZERO;
         BigDecimal cgst = BigDecimal.ZERO;
         BigDecimal sgst = BigDecimal.ZERO;
@@ -42,10 +59,15 @@ public class ManualInvoiceCalculator {
 
         int lineNumber = 1;
         for (LineItemRequest request : requests) {
-            validateLine(request);
             BigDecimal quantity = request.quantity();
             BigDecimal unitPrice = MoneyService.amount(request.unitPrice());
-            BigDecimal lineTaxable = MoneyService.multiply(unitPrice, quantity);
+            BigDecimal value = values.get(lineNumber - 1);
+            // Rounding the running share, not each part, makes the parts add up to the discount exactly.
+            valueSoFar = valueSoFar.add(value);
+            BigDecimal discountUpToHere = gross.signum() == 0 ? BigDecimal.ZERO
+                    : discountAmount.multiply(valueSoFar).divide(gross, MoneyService.SCALE, MoneyService.ROUNDING);
+            BigDecimal lineTaxable = value.subtract(discountUpToHere.subtract(discountSoFar));
+            discountSoFar = discountUpToHere;
 
             TaxProfile profile = jurisdictionProfile(request.gstRate(), interState);
             TaxCalculationService.TaxCalculationResult result =
@@ -83,14 +105,7 @@ public class ManualInvoiceCalculator {
         igst = MoneyService.amount(igst);
         totalTax = MoneyService.amount(totalTax);
 
-        BigDecimal discountAmount = MoneyService.amount(discount);
-        if (discountAmount.signum() < 0) {
-            throw ManualInvoiceException.validation("discount_negative");
-        }
-        if (discountAmount.compareTo(taxable) > 0) {
-            throw ManualInvoiceException.validation("discount_exceeds_taxable");
-        }
-        BigDecimal grandTotal = MoneyService.amount(taxable.add(totalTax).subtract(discountAmount));
+        BigDecimal grandTotal = MoneyService.amount(taxable.add(totalTax));
 
         return new Totals(taxable, cgst, sgst, igst, totalTax, discountAmount, grandTotal, lines);
     }

@@ -55,17 +55,25 @@ export function invoicePayload(form) {
 
 export const itemAmount = item => round(Number(item.quantity || 0) * Number(item.unitPrice || 0));
 
-/** Mirrors the server: each item is rounded on its own, and the discount comes off after GST. */
+const paise = value => Math.round(value * 100 + 1e-6);
+
+/** Mirrors the server, in paise: the discount is shared across the items by value, then GST is added to what is left. */
 export function invoiceTotals(form) {
-  let taxable = 0, tax = 0;
-  for (const item of form.lineItems) {
-    const amount = itemAmount(item);
-    taxable += amount;
-    tax += 2 * round((amount * Number(item.gstRate || 0)) / 200);
-  }
-  const discount = round(Number(form.discountAmount || 0));
-  return { taxable: round(taxable), tax: round(tax), discount, total: round(taxable + tax - discount) };
+  const values = form.lineItems.map(item => paise(itemAmount(item)));
+  const items = values.reduce((sum, value) => sum + value, 0), discount = paise(Number(form.discountAmount || 0));
+  let value = 0, given = 0, tax = 0;
+  form.lineItems.forEach((item, i) => {
+    value += values[i];
+    const upToHere = items ? Math.round((discount * value) / items + 1e-6) : 0;
+    tax += Math.round(((values[i] - (upToHere - given)) * Number(item.gstRate || 0)) / 100 + 1e-6);
+    given = upToHere;
+  });
+  return { items: items / 100, discount: discount / 100, taxable: (items - discount) / 100, tax: tax / 100, total: (items - discount + tax) / 100 };
 }
+
+/** Invoices finalized before GST was charged after the discount took it off the final total instead. */
+export const discountAfterTax = invoice => Number(invoice.discountAmount) > 0
+  && paise(Number(invoice.taxableAmount) + Number(invoice.totalTax)) !== paise(Number(invoice.grandTotal));
 
 const decimals = (value, max) => (String(value).split(".")[1] || "").length <= max;
 
@@ -85,7 +93,7 @@ export function invoiceProblem(form) {
   if (form.linked && !/^[1-9]\d*$/.test(form.linkedOrderId.trim())) return { field: "linkedOrderId", message: "Enter the order's ID number." };
   const discount = Number(form.discountAmount || 0);
   if (!(discount >= 0) || !decimals(form.discountAmount, 2)) return { field: "discountAmount", message: "Enter an amount in rupees." };
-  if (discount > invoiceTotals(form).taxable) return { field: "discountAmount", message: "The discount can't be more than the items." };
+  if (discount > invoiceTotals(form).items) return { field: "discountAmount", message: "The discount can't be more than the items." };
   return null;
 }
 

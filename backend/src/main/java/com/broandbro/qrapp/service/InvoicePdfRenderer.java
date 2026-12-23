@@ -121,7 +121,7 @@ public class InvoicePdfRenderer {
         drawTableBorders(content, columns, top - 22, top - 22 - Math.max(1, model.lines().size()) * 21);
         float rowY = top - 37;
         for (InvoicePdfModel.Line line : model.lines()) {
-            BigDecimal rate = line.quantity().signum() == 0 ? BigDecimal.ZERO
+            BigDecimal rate = line.unitPrice() != null ? line.unitPrice() : line.quantity().signum() == 0 ? BigDecimal.ZERO
                     : line.taxableAmount().divide(line.quantity(), 2, MoneyService.ROUNDING);
             drawText(content, truncate(line.description(), 32), columns[0] + 7, rowY, 8, false, Color.BLACK);
             drawText(content, Boolean.TRUE.equals(config.getShowHsnSac()) ? firstNonBlank(line.hsnSac(), "-") : "-",
@@ -145,31 +145,45 @@ public class InvoicePdfRenderer {
         drawText(content, "TOTAL", 42, y - 63, 8, true, Color.BLACK);
         drawText(content, "INR " + money(model.grandTotal()), 180, y - 63, 8, true, Color.BLACK);
         drawText(content, "GST BREAKUP", 320, y, 9, true, Color.BLACK);
-        drawText(content, "Taxable amount", 320, y - 20, 8, false, Color.BLACK);
-        drawText(content, "INR " + money(model.taxableAmount()), 480, y - 20, 8, false, Color.BLACK);
+        BigDecimal discount = model.discountAmount() == null ? BigDecimal.ZERO : model.discountAmount();
+        BigDecimal tax = model.interState() ? amountOrZero(model.igstAmount())
+                : amountOrZero(model.cgstAmount()).add(amountOrZero(model.sgstAmount()));
+        // Invoices finalized before GST was charged after the discount took it off the final total instead.
+        boolean afterTax = discount.signum() > 0
+                && amountOrZero(model.taxableAmount()).add(tax).compareTo(amountOrZero(model.grandTotal())) != 0;
+        float rowY = y - 20;
+        if (discount.signum() > 0 && !afterTax) {
+            rowY = breakupRow(content, "Item total", money(model.taxableAmount().add(discount)), rowY);
+            rowY = breakupRow(content, "Discount", "-" + money(discount), rowY);
+        }
+        rowY = breakupRow(content, "Taxable amount", money(model.taxableAmount()), rowY);
         if (model.interState()) {
-            drawText(content, "IGST", 320, y - 38, 8, false, Color.BLACK);
-            drawText(content, "INR " + money(model.igstAmount()), 480, y - 38, 8, false, Color.BLACK);
+            rowY = breakupRow(content, "IGST", money(model.igstAmount()), rowY);
         } else {
-            drawText(content, "CGST", 320, y - 38, 8, false, Color.BLACK);
-            drawText(content, "INR " + money(model.cgstAmount()), 480, y - 38, 8, false, Color.BLACK);
-            drawText(content, "SGST", 320, y - 56, 8, false, Color.BLACK);
-            drawText(content, "INR " + money(model.sgstAmount()), 480, y - 56, 8, false, Color.BLACK);
+            rowY = breakupRow(content, "CGST", money(model.cgstAmount()), rowY);
+            rowY = breakupRow(content, "SGST", money(model.sgstAmount()), rowY);
         }
-        boolean discounted = model.discountAmount() != null && model.discountAmount().signum() > 0;
-        if (discounted) {
-            float discountY = y - (model.interState() ? 56 : 74);
-            drawText(content, "Discount", 320, discountY, 8, false, Color.BLACK);
-            drawText(content, "- INR " + money(model.discountAmount()), 480 - textWidth("- ", 8, false), discountY, 8, false, Color.BLACK);
+        if (afterTax) {
+            rowY = breakupRow(content, "Discount", "-" + money(discount), rowY);
         }
-        float shift = discounted ? 18 : 0;
-        float totalY = y - (model.interState() ? 66 : 84) - shift;
+        float shift = discount.signum() == 0 ? 0 : afterTax ? 18 : 36;
+        float totalY = rowY - 10;
         drawText(content, "TOTAL", 320, totalY, 10, true, Color.BLACK);
         drawText(content, "INR " + money(model.grandTotal()), 465, totalY, 10, true, Color.BLACK);
         if (Boolean.TRUE.equals(config.getShowPaymentQr())) {
             drawAsset(document, content, config.getPaymentQrAssetKey(), 465, y - 185 - shift, 78, 78);
         }
         return y - 112 - shift;
+    }
+
+    private static BigDecimal amountOrZero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private static float breakupRow(PDPageContentStream content, String label, String amount, float y) throws IOException {
+        drawText(content, label, 320, y, 8, false, Color.BLACK);
+        drawText(content, "INR " + amount, 480, y, 8, false, Color.BLACK);
+        return y - 18;
     }
 
     private void drawFooterAndSignature(PDDocument document, PDPageContentStream content,
@@ -311,6 +325,6 @@ public class InvoicePdfRenderer {
             BigDecimal sgstAmount, BigDecimal igstAmount, BigDecimal discountAmount, BigDecimal grandTotal,
             List<Line> lines) {
         public record Line(String description, String hsnSac, BigDecimal quantity,
-                           BigDecimal gstRate, BigDecimal taxableAmount, BigDecimal lineTotal) {}
+                           BigDecimal gstRate, BigDecimal unitPrice, BigDecimal taxableAmount, BigDecimal lineTotal) {}
     }
 }

@@ -87,7 +87,7 @@ export function InvoiceForm({ initial, customers, onSaved, onClose }) {
           <details className="kh-more" open={more} onToggle={e => setMore(e.currentTarget.open)} style={{ marginTop: 10 }}><summary>Discount, notes or linked order<CaretRightIcon weight="bold" /></summary>
             <div className="pf-grid" style={{ marginTop: 4 }}>
               <label className="kh-field pf-full">Discount<span className="pf-money pf-pre"><i>₹</i><input id="iv-discountAmount" type="number" inputMode="decimal" min="0" step="any" placeholder="None" value={form.discountAmount} onChange={e => change({ discountAmount: e.target.value })} /></span>{note("discountAmount")}
-                {totals.discount > 0 && <span style={{ fontWeight: 400 }}>Comes off after GST, and is shown on the PDF.</span>}</label>
+                {totals.discount > 0 && <span style={{ fontWeight: 400 }}>Comes off first. GST is then added to what is left.</span>}</label>
               <label className="kh-field pf-full">Notes<textarea rows={2} maxLength={2000} placeholder="For your records. Not printed on the PDF." value={form.notes} onChange={e => change({ notes: e.target.value })} /></label>
             </div>
             <label className="pf-toggle" style={{ margin: "12px 0" }}><span>Link to an order in the app<small>Stops the same order being billed twice</small></span><Switch checked={form.linked} onCheckedChange={linked => change({ linked })} /></label>
@@ -101,7 +101,7 @@ export function InvoiceForm({ initial, customers, onSaved, onClose }) {
       {save.isError && <p role="alert" className="iv-alert">{invoiceError(save.error, "The invoice wasn't saved. Check your connection and try again.")}</p>}
       {leaving
         ? <footer className="iv-foot" role="alertdialog" aria-label="Leave without saving?"><div><b>Leave without saving?</b></div><button type="button" className="kh-btn kh-danger" onClick={onClose}>Leave</button><button type="button" className="kh-btn" autoFocus onClick={() => setLeaving(false)}>Stay</button></footer>
-        : <footer className="iv-foot"><div aria-live="polite"><strong>{rupees(totals.total)}</strong><span>{totals.taxable ? `${rupees(totals.taxable)} + ${rupees(totals.tax)} GST${totals.discount ? ` − ${rupees(totals.discount)}` : ""}` : "Total with GST"}</span></div>
+        : <footer className="iv-foot"><div aria-live="polite"><strong>{rupees(totals.total)}</strong><span>{totals.items ? `${rupees(totals.items)}${totals.discount ? ` − ${rupees(totals.discount)}` : ""} + ${rupees(totals.tax)} GST` : "Total with GST"}</span></div>
           <button type="submit" form="invoice-form" className="kh-btn kh-go" style={{ flex: "none" }} disabled={save.isPending}>{save.isPending ? "Saving…" : "Save draft"}</button></footer>}
     </DialogContent>
   </Dialog>;

@@ -363,7 +363,7 @@ public class InvoiceService {
                         itemNames.getOrDefault(item.getItemId(), "Item " + item.getItemId()),
                         item.getHsnSac(),
                         BigDecimal.valueOf(item.getQuantity()),
-                        item.getGstRate(),
+                        item.getGstRate(), null,
                         nonZero(item.getTaxableAmount(), items.size() == 1 ? fallbackTaxable : BigDecimal.ZERO),
                         nonZero(item.getTotalCustomerPrice(),
                                 items.size() == 1 ? invoice.getGrandTotal() : BigDecimal.ZERO)))
