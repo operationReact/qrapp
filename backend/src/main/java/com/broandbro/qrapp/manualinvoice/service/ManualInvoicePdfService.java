@@ -31,7 +31,7 @@ public class ManualInvoicePdfService {
                 "Manual invoice",
                 Boolean.TRUE.equals(invoice.getInterState()),
                 invoice.getTaxableAmount(), invoice.getCgstAmount(), invoice.getSgstAmount(),
-                invoice.getIgstAmount(), invoice.getGrandTotal(),
+                invoice.getIgstAmount(), invoice.getDiscountAmount(), invoice.getGrandTotal(),
                 invoice.getLineItems().stream().map(this::line).toList());
         return pdfRenderer.render(model, config);
     }

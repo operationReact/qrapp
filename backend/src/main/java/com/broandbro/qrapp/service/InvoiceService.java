@@ -376,6 +376,7 @@ public class InvoiceService {
                 invoice.getPlaceOfSupply(), null, invoice.getPaymentMethod(),
                 invoice.getIgstAmount() != null && invoice.getIgstAmount().compareTo(BigDecimal.ZERO) > 0,
                 fallbackTaxable, invoice.getCgstAmount(), invoice.getSgstAmount(), invoice.getIgstAmount(),
+                null, // An order's taxable amount is already net of its coupon.
                 invoice.getGrandTotal(), lines), config);
     }
 

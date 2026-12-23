@@ -156,12 +156,20 @@ public class InvoicePdfRenderer {
             drawText(content, "SGST", 320, y - 56, 8, false, Color.BLACK);
             drawText(content, "INR " + money(model.sgstAmount()), 480, y - 56, 8, false, Color.BLACK);
         }
-        drawText(content, "TOTAL", 320, y - (model.interState() ? 66 : 84), 10, true, Color.BLACK);
-        drawText(content, "INR " + money(model.grandTotal()), 465, y - (model.interState() ? 66 : 84), 10, true, Color.BLACK);
-        if (Boolean.TRUE.equals(config.getShowPaymentQr())) {
-            drawAsset(document, content, config.getPaymentQrAssetKey(), 465, y - 185, 78, 78);
+        boolean discounted = model.discountAmount() != null && model.discountAmount().signum() > 0;
+        if (discounted) {
+            float discountY = y - (model.interState() ? 56 : 74);
+            drawText(content, "Discount", 320, discountY, 8, false, Color.BLACK);
+            drawText(content, "- INR " + money(model.discountAmount()), 480 - textWidth("- ", 8, false), discountY, 8, false, Color.BLACK);
         }
-        return y - 112;
+        float shift = discounted ? 18 : 0;
+        float totalY = y - (model.interState() ? 66 : 84) - shift;
+        drawText(content, "TOTAL", 320, totalY, 10, true, Color.BLACK);
+        drawText(content, "INR " + money(model.grandTotal()), 465, totalY, 10, true, Color.BLACK);
+        if (Boolean.TRUE.equals(config.getShowPaymentQr())) {
+            drawAsset(document, content, config.getPaymentQrAssetKey(), 465, y - 185 - shift, 78, 78);
+        }
+        return y - 112 - shift;
     }
 
     private void drawFooterAndSignature(PDDocument document, PDPageContentStream content,
@@ -300,7 +308,7 @@ public class InvoicePdfRenderer {
             String customerName, String customerPhone, String customerEmail, String customerGstin, String customerAddress,
             String placeOfSupply, String placeOfSupplyStateCode, String paymentMethod,
             boolean interState, BigDecimal taxableAmount, BigDecimal cgstAmount,
-            BigDecimal sgstAmount, BigDecimal igstAmount, BigDecimal grandTotal,
+            BigDecimal sgstAmount, BigDecimal igstAmount, BigDecimal discountAmount, BigDecimal grandTotal,
             List<Line> lines) {
         public record Line(String description, String hsnSac, BigDecimal quantity,
                            BigDecimal gstRate, BigDecimal taxableAmount, BigDecimal lineTotal) {}
