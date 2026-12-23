@@ -8,6 +8,8 @@ on:
       - 'backend/src/main/java/com/broandbro/qrapp/recommendation/**'
       - 'backend/src/main/java/com/broandbro/qrapp/expensebill/**'
       - 'backend/src/main/java/com/broandbro/qrapp/manualinvoice/**'
+      - 'backend/src/main/java/com/broandbro/qrapp/controller/AdminTrashController.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/service/bulkupload/**'
       - 'backend/src/main/java/com/broandbro/qrapp/promotion/**'
       - 'backend/src/test/java/com/broandbro/qrapp/recommendation/**'
       - 'backend/src/main/java/com/broandbro/qrapp/repository/AppSettingRepository.java'

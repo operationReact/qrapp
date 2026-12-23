@@ -15,6 +15,7 @@ import {
   getMenuImageGenerationSummary,
 } from "@/services/menu-service";
 import { menuOptions } from "@/query/options/menu";
+import { menuDishes } from "@/lib/customerHomePresentation";
 import { useAuth } from "@/context/AuthContext";
 import AdminMenuItem from "@/components/admin/AdminMenuItem";
 import MenuItemEditModal from "@/components/MenuItemEditModal";
@@ -86,7 +87,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
     const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
 
     const { data: menu = [], isLoading: loadingMenu } =
-      useQuery(menuOptions({ locationId: activeLocationId }));
+      useQuery({ ...menuOptions({ locationId: activeLocationId }), select: menuDishes });
 
     const { data: imageSummary = {} } = useQuery({
       queryKey: ["menu-image-generation-summary", activeLocationId],

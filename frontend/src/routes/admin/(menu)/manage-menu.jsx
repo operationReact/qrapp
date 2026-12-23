@@ -1,5 +1,5 @@
 import OrderingAvailabilityField from "@/components/OrderingAvailabilityField";
-import { createFileRoute, Navigate, useLocation, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
@@ -50,11 +50,6 @@ const EMPTY_FORM = {
   recommended: false,
   isVeg: false,
   estimatedCost: "",
-  productType: "PREPARED_FOOD",
-  mrp: "",
-  purchaseCost: "",
-  initialStock: "0",
-  taxProfileId: "",
 };
 
 function AdminCreateMenuPage() {
@@ -155,14 +150,6 @@ function AdminCreateMenuPage() {
     if (!form.name.trim()) return "Name is required.";
     if (!form.price || Number.isNaN(Number(form.price))) return "Valid price is required.";
     if (Number(form.price) <= 0) return "Price must be greater than 0.";
-    if (form.productType === "RETAIL_PRODUCT") {
-      if (!form.categoryId) return "Category is required for retail products.";
-      if (!form.mrp || Number(form.mrp) <= 0) return "Valid MRP is required.";
-      if (Number(form.price) > Number(form.mrp)) return "Selling price cannot exceed MRP.";
-      if (form.purchaseCost === "" || Number(form.purchaseCost) < 0) return "Valid purchase cost is required.";
-      if (Number(form.initialStock) < 0) return "Initial stock cannot be negative.";
-      if (!form.taxProfileId) return "GST profile is required for retail products.";
-    }
     return null;
   };
 
@@ -183,19 +170,13 @@ function AdminCreateMenuPage() {
     fd.append("available",   String(form.available));
     fd.append("recommended", String(form.recommended));
     fd.append("isVeg",       String(Boolean(form.isVeg)));
-    fd.append("productType", form.productType);
-    fd.append("orderingAvailability", form.productType==="RETAIL_PRODUCT"?"REGULAR_ONLY":form.orderingAvailability);
+    fd.append("productType", "PREPARED_FOOD");
+    fd.append("orderingAvailability", form.orderingAvailability);
 
     if (form.categoryId != null) fd.append("categoryId", String(form.categoryId));
     if (form.tagId      != null) fd.append("tagId",      String(form.tagId));
     if (form.description.trim()) fd.append("description", form.description.trim());
     if (costNum         != null) fd.append("estimatedCost", String(costNum));
-    if (form.productType === "RETAIL_PRODUCT") {
-      fd.append("mrp", String(Number(form.mrp)));
-      fd.append("purchaseCost", String(Number(form.purchaseCost)));
-      fd.append("initialStock", String(Number(form.initialStock)));
-      fd.append("taxProfileId", String(form.taxProfileId));
-    }
 
     if (includeImage) {
       if (imageFile) {
@@ -605,23 +586,14 @@ function AdminCreateMenuPage() {
               <FieldSet>
                 <FieldLegend>Essential Details</FieldLegend>
                 <FieldDescription className="mt-1 text-sm text-muted-foreground">
-                  The essential information customers will see.
+                  The essential information customers will see. Selling a packaged product, such as biscuits or a cold drink?{" "}
+                  <Link to="/admin/mrp-product" className="font-semibold text-[#a61e38] underline underline-offset-4">Add it in MRP Product</Link>.
                 </FieldDescription>
                 <FieldGroup className="grid gap-4 md:grid-cols-2">
                   <Field>
                     <FieldLabel>Name</FieldLabel>
                     <FieldContent>
                       <Input value={form.name} onChange={handleChange("name")} placeholder="Item name" />
-                    </FieldContent>
-                  </Field>
-
-                  <Field>
-                    <FieldLabel>Product Type</FieldLabel>
-                    <FieldContent>
-                      <select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.productType} onChange={handleChange("productType")}>
-                        <option value="PREPARED_FOOD">Prepared Food</option>
-                        <option value="RETAIL_PRODUCT">Retail Product</option>
-                      </select>
                     </FieldContent>
                   </Field>
 
@@ -638,27 +610,6 @@ function AdminCreateMenuPage() {
                       />
                     </FieldContent>
                   </Field>
-
-                  {form.productType === "RETAIL_PRODUCT" && (
-                    <>
-                      <Field>
-                        <FieldLabel>MRP (₹)</FieldLabel>
-                        <FieldContent><Input type="number" min="0.01" step="0.01" value={form.mrp} onChange={handleChange("mrp")} /></FieldContent>
-                      </Field>
-                      <Field>
-                        <FieldLabel>Purchase Cost (₹)</FieldLabel>
-                        <FieldContent><Input type="number" min="0" step="0.01" value={form.purchaseCost} onChange={handleChange("purchaseCost")} /></FieldContent>
-                      </Field>
-                      <Field>
-                        <FieldLabel>Initial Stock</FieldLabel>
-                        <FieldContent><Input type="number" min="0" step="1" value={form.initialStock} onChange={handleChange("initialStock")} /></FieldContent>
-                      </Field>
-                      <Field>
-                        <FieldLabel>GST Profile ID</FieldLabel>
-                        <FieldContent><Input type="number" min="1" value={form.taxProfileId} onChange={handleChange("taxProfileId")} placeholder="e.g. 2" /></FieldContent>
-                      </Field>
-                    </>
-                  )}
 
                   <Field>
                     <FieldLabel>
@@ -726,7 +677,7 @@ function AdminCreateMenuPage() {
               </FieldSet>
             </div>
 
-            <OrderingAvailabilityField value={form.orderingAvailability} onChange={value=>setForm(f=>({...f,orderingAvailability:value}))} retail={form.productType==="RETAIL_PRODUCT"}/>
+            <OrderingAvailabilityField value={form.orderingAvailability} onChange={value=>setForm(f=>({...f,orderingAvailability:value}))}/>
             {/* ── Attributes ────────────────────────────────────────── */}
             <div className="border p-4 rounded-lg">
               <FieldSet>
