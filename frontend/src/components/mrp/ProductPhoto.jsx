@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
-import { ImageIcon, PackageIcon } from "@phosphor-icons/react";
+import { CameraIcon, ImageIcon, PackageIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { importMrpPhoto } from "@/lib/mrpPhotoImport";
 import { baseURL } from "@/services";
@@ -46,12 +46,12 @@ export function ProductPhoto({ current, file, onChange, onBusy }) {
     <div className="as-photo">
       {src ? <img src={src} alt="Pack" className="as-thumb as-pack" /> : <div className="as-none"><ImageIcon /></div>}
       <div>
-        <PhotoButton camera disabled={busy} onPick={choose}>Take photo</PhotoButton>
-        <PhotoButton disabled={busy} onPick={choose}>Choose</PhotoButton>
+        <PhotoButton camera disabled={busy} onPick={choose}><CameraIcon />Camera</PhotoButton>
+        <PhotoButton disabled={busy} onPick={choose}><ImageIcon />Gallery</PhotoButton>
         {file ? <button type="button" className="kh-btn" onClick={() => choose(null)}>Undo</button> : <button type="button" className="kh-btn" disabled={busy} aria-expanded={link !== null} onClick={() => setLink(link === null ? "" : null)}>Link</button>}
       </div>
     </div>
-    {link !== null && <div className="pf-grid" style={{ gridTemplateColumns: "1fr auto", alignItems: "end" }}><label className="kh-field">Link to the photo<input type="url" inputMode="url" placeholder="https://" value={link} onChange={e => setLink(e.target.value)} /></label><button type="button" className="kh-btn" style={{ height: 48 }} disabled={busy || !link.trim()} onClick={fromLink}>{busy ? "Getting…" : "Get it"}</button></div>}
+    {link !== null && <div className="pf-grid" style={{ gridTemplateColumns: "1fr auto", alignItems: "end", marginTop: 8 }}><label className="kh-field">Link to the photo<input type="url" inputMode="url" placeholder="https://" value={link} onChange={e => setLink(e.target.value)} /></label><button type="button" className="kh-btn" disabled={busy || !link.trim()} onClick={fromLink}>{busy ? "Getting…" : "Get it"}</button></div>}
   </>;
 }
 ProductPhoto.propTypes = { current: PropTypes.string, file: PropTypes.object, onChange: PropTypes.func.isRequired, onBusy: PropTypes.func.isRequired };

@@ -18,7 +18,7 @@ async function everyProduct(locationId) {
 }
 
 /** Type what is on the shelf for every product, then save once. Only counts that differ are recorded. */
-export function StockCount({ locationId, locationName, onChanged, onClose }) {
+export function StockCount({ locationId, onChanged, onClose }) {
   const [counts, setCounts] = useState({}), [search, setSearch] = useState(""), [leaving, setLeaving] = useState(false), [done, setDone] = useState(0);
   const query = useQuery({ queryKey: ["mrp-products", "count", locationId], queryFn: () => everyProduct(locationId), staleTime: 0, refetchOnWindowFocus: false });
   const products = query.data ?? [], words = search.trim().toLowerCase();
@@ -48,9 +48,9 @@ export function StockCount({ locationId, locationName, onChanged, onClose }) {
   const next = e => { if (e.key !== "Enter") return; e.preventDefault(); const boxes = [...document.querySelectorAll("[data-count]")]; boxes[boxes.indexOf(e.currentTarget) + 1]?.focus(); };
 
   return <Dialog open onOpenChange={o => { if (!o) close(); }}>
-    <DialogContent className="kh kh-sheet pf sm:max-w-lg">
+    <DialogContent className="kh kh-sheet pf mx mx-list sm:max-w-lg">
       <header className="iv-head" style={{ borderBottom: 0 }}><DialogTitle className="kh-title">Count stock</DialogTitle></header>
-      <div className="as-tools"><p className="kh-note">Type how many you have at {locationName}. Leave a box empty to keep its stock as it is.</p>
+      <div className="as-tools"><p className="kh-note">Type how many you have. Skip the rest.</p>
         <div className="kh-search"><MagnifyingGlassIcon /><input type="text" aria-label="Search products" placeholder="Search products" value={search} onChange={e => setSearch(e.target.value)} />{search && <button type="button" aria-label="Clear search" onClick={() => setSearch("")}><XIcon /></button>}</div></div>
       <div className="pf-body">
         {query.isPending && <p className="kh-empty" role="status">Loading…</p>}
@@ -68,4 +68,4 @@ export function StockCount({ locationId, locationName, onChanged, onClose }) {
     </DialogContent>
   </Dialog>;
 }
-StockCount.propTypes = { locationId: PropTypes.string.isRequired, locationName: PropTypes.string, onChanged: PropTypes.func.isRequired, onClose: PropTypes.func.isRequired };
+StockCount.propTypes = { locationId: PropTypes.string.isRequired, onChanged: PropTypes.func.isRequired, onClose: PropTypes.func.isRequired };
