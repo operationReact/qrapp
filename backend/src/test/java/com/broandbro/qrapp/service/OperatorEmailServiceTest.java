@@ -36,4 +36,14 @@ class OperatorEmailServiceTest {
         assertFalse(service.enabled());
         assertThrows(OperatorEmailService.NotConfigured.class,()->service.send(null));
     }
+    @Test void partnerInvitationHasALinkInBothFormatsAndEscapesNames(){
+        var link="https://broandbro.in/partner-onboarding#token=fixture";
+        var mail=OperatorEmailService.message(new OperatorEmailService.PartnerMail("fixture@example.invalid","Asha","A <b>& Co",java.util.List.of("Mindspace"),link,7));
+        var payload=OperatorEmailService.resendPayload(mail);
+        assertTrue(payload.get("text").toString().contains(link));
+        assertTrue(payload.get("html").toString().contains("href=\""+link+"\""));
+        assertFalse(payload.get("html").toString().contains("<b>"));
+        assertTrue(payload.get("subject").toString().contains("Mindspace"));
+        assertNotNull(OperatorEmailService.request(mail).content().simple().body().html());
+    }
 }

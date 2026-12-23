@@ -9,7 +9,8 @@ import { PartnerForm } from "@/components/partner-admin/PartnerForm";
 import { PartnerLogo } from "@/components/partner-admin/PartnerLogo";
 import { ROLE } from "@/lib/roles";
 import { forgetPartnerCredential, getPartnerDisplayName, getPartnerReference, rememberPartnerCredential } from "@/lib/partnerBranding";
-import { createPartner, getPartner, getPartners, updatePartner } from "@/services/partner-service";
+import { adminLocationsOptions } from "@/query/options/management";
+import { assignPartnerLocation, createPartner, getPartner, getPartners, updatePartner } from "@/services/partner-service";
 import "@/styles/expense-khata.css";
 import "@/styles/promotion-form.css";
 import "@/styles/manual-invoice.css";
@@ -29,12 +30,22 @@ function PartnersPage() {
   const [search, setSearch] = useState("");
   const partners = useQuery({ queryKey: ["partners"], queryFn: getPartners });
   const selected = useQuery({ queryKey: ["partner", selectedId], queryFn: () => getPartner(selectedId), enabled: Boolean(selectedId) });
+  const places = useQuery({ ...adminLocationsOptions({ status: "ACTIVE", size: 100 }), enabled: Boolean(form && !form.partner) });
+  const [invitingId, setInvitingId] = useState(null);
   const save = useMutation({
-    mutationFn: ({ id, body, logo }) => id ? updatePartner(id, body, logo) : createPartner(body, logo),
-    onSuccess: (partner, { id }) => {
+    mutationFn: async ({ id, body, logo, place }) => {
+      if (id) return updatePartner(id, body, logo);
+      const partner = await createPartner(body, logo);
+      // The partner exists from here on, so a failed location must not send the admin back to add it twice.
+      const placed = place && await assignPartnerLocation(partner.id, { locationId: Number(place.id), relationshipType: place.partnerId == null ? "PRIMARY" : "SECONDARY", effectiveFrom: null, effectiveTo: null }).then(() => true, () => false);
+      return { ...partner, placed };
+    },
+    onSuccess: (partner, { id, place }) => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "locations"] });
+      if (!id && partner.placed) setInvitingId(partner.id);
       ["partners", "partner"].forEach(key => queryClient.invalidateQueries({ queryKey: [key] }));
       setSelectedId(partner.id); setForm(null);
-      toast.success(id ? "Partner saved" : "Partner added. Now assign a location.");
+      if (place && !partner.placed) toast.error(`Partner added, but ${place.name} wasn't assigned. Assign it below.`); else toast.success(id ? "Partner saved" : "Partner added");
     },
   });
   const openForm = partner => { save.reset(); setForm({ partner }); };
@@ -42,7 +53,7 @@ function PartnersPage() {
 
   return <main className="kh kh-page mx mx-page pa">
     {selectedId ? selected.data
-      ? <PartnerDetail key={selectedId} partner={selected.data} credentials={credentials[selectedId] || {}} onCredential={data => setCredentials(old => rememberPartnerCredential(old, selectedId, data))} onForget={phone => setCredentials(old => forgetPartnerCredential(old, selectedId, phone))} onEdit={() => openForm(selected.data)} onBack={() => setSelectedId(null)} />
+      ? <PartnerDetail key={selectedId} startInvite={invitingId === selectedId} onInviteSeen={() => setInvitingId(null)} partner={selected.data} credentials={credentials[selectedId] || {}} onCredential={data => setCredentials(old => rememberPartnerCredential(old, selectedId, data))} onForget={phone => setCredentials(old => forgetPartnerCredential(old, selectedId, phone))} onEdit={() => openForm(selected.data)} onBack={() => setSelectedId(null)} />
       : <p className="kh-empty" role={selected.isError ? "alert" : "status"}>{selected.isError ? <><b>This partner couldn&apos;t be loaded</b><button type="button" className="kh-link" onClick={() => selected.refetch()}>Try again</button><br /><button type="button" className="kh-link" onClick={() => setSelectedId(null)}>All partners</button></> : "Loading…"}</p>
       : <>
         <div className="kh-dock pa-dock"><button type="button" className="kh-scan" onClick={() => openForm()}><PlusIcon weight="bold" />Add partner</button></div>
@@ -52,6 +63,6 @@ function PartnersPage() {
         {partners.isSuccess && !rows.length && <p className="kh-empty">{search ? "No partner matches that." : <><b>No partners yet</b>Add the companies that run the buildings you serve.</>}</p>}
         {rows.length > 0 && <ul className="as-cards">{rows.map(partner => <li key={partner.id}><button type="button" className="kh-row as-wrap" onClick={() => setSelectedId(partner.id)}><PartnerLogo partner={partner} /><span className="kh-main"><span className="kh-name">{getPartnerDisplayName(partner)}</span><span className="kh-sub">{getPartnerReference(partner)}{partner.locationCount > 0 && `, ${partner.locationCount} ${partner.locationCount === 1 ? "location" : "locations"}`}</span></span>{partner.status !== "ACTIVE" ? <span className="as-tag">Off</span> : !partner.locationCount && <span className="as-tag as-warn">Needs a location</span>}<CaretRightIcon weight="bold" /></button></li>)}</ul>}
       </>}
-    {form && <PartnerForm partner={form.partner} saving={save.isPending} error={save.error} onSave={(body, logo) => save.mutate({ id: form.partner?.id, body, logo })} onClose={() => setForm(null)} />}
+    {form && <PartnerForm partner={form.partner} locations={places.data} saving={save.isPending} error={save.error} onSave={(body, logo, place) => save.mutate({ id: form.partner?.id, body, logo, place })} onClose={() => setForm(null)} />}
   </main>;
 }

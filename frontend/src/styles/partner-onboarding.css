@@ -1,0 +1,46 @@
+/* The page a partner opens from the invitation email. The offer sits on the khata cloth; the terms read like a document. */
+.po{--ink:#211a1b;--soft:#6a5f61;--line:#e8e1dd;--cloth:#8f1230;--act:#d90f35;min-height:100dvh;padding:14px 14px calc(28px + env(safe-area-inset-bottom));background:#f6f2ef;color:var(--ink);font-size:16px;line-height:1.5;font-variant-numeric:tabular-nums}
+.po :focus-visible{outline:2px solid var(--act);outline-offset:2px}
+.po-top{display:flex;align-items:center;justify-content:space-between;max-width:640px;margin:0 auto 12px;font-size:14px;color:var(--soft)}
+.po-top img{height:38px;width:auto}
+.po-card{display:grid;gap:14px;max-width:640px;margin:0 auto;padding:18px 18px 20px;border-radius:18px;background:#fff}
+.po-card>*{margin:0;min-width:0}
+.po h1{font-size:24px;line-height:1.2;font-weight:750;letter-spacing:-.025em;outline:0;overflow-wrap:anywhere}
+.po-card>p{color:var(--soft)}
+.po-bar{display:flex;gap:5px}
+.po-bar i{flex:1;height:4px;border-radius:2px;background:#eee7e3}
+.po-bar .on{background:var(--act)}
+.po-offer{position:relative;padding:6px 16px 6px 28px;border-radius:6px 14px 14px 6px;background:var(--cloth);color:#fff;overflow:hidden}
+.po-offer::before{content:"";position:absolute;inset:0 auto 0 0;width:12px;background:#730c25}
+.po-offer>div{padding:10px 0}
+.po-offer>div+div{border-top:1px dashed #ffffff52}
+.po-offer dt{font-size:14px;color:#ffdfe3}
+.po-offer dd{margin:0;font-size:16px;line-height:1.4}
+.po-offer dd span{display:flex;align-items:center;gap:6px;font-weight:600}
+.po-offer strong{font-size:26px;letter-spacing:-.03em}
+.po-terms-head{display:flex;align-items:center;justify-content:space-between}
+.po h2{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}
+.po-terms{display:grid;gap:14px;overflow-wrap:anywhere}
+.po-terms h3{margin:0 0 2px;font-size:16px;font-weight:700}
+.po-terms p{margin:0;white-space:pre-line;color:#443a3c}
+.po-link{display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:0;border:0;background:none;font:inherit;font-weight:600;color:var(--act);cursor:pointer}
+.po-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 10px}
+.po-full{grid-column:1/-1}
+.po-field{display:grid;align-content:start;gap:4px;font-size:14px;font-weight:600}
+.po-field input{width:100%;min-width:0;height:46px;border:1px solid #d9cfca;border-radius:10px;padding:0 12px;background:#fff;font-size:16px;font-weight:400;color:var(--ink)}
+.po-field [aria-invalid]{border-color:var(--act)}
+.po-field span{font-size:13px;font-weight:400;color:var(--soft)}
+.po .po-bad{font-size:14px;color:#a30f2d}
+.po-agree{display:flex;gap:11px;padding:13px;border-radius:12px;background:#f6f2ef;cursor:pointer}
+.po-agree input{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:var(--act)}
+.po .po-small{font-size:13px;color:var(--soft)}
+.po-small .po-link{min-height:0;font-size:13px}
+.po footer{position:sticky;bottom:0;display:flex;gap:8px;margin:0 -18px -20px;padding:12px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);border-radius:0 0 18px 18px;background:#fff}
+.po-main,.po-second{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:48px;padding:0 18px;border-radius:11px;font:inherit;font-weight:650;cursor:pointer;text-decoration:none}
+.po-main{flex:1;border:0;background:var(--act);color:#fff}
+.po-second{border:1px solid #d9cfca;background:#fff;color:var(--ink)}
+.po :disabled{opacity:.6;cursor:default}
+.po-center{justify-items:center;padding:36px 22px;text-align:center}
+.po-center a:not(.po-main){color:var(--act)}
+.po-center .po-main,.po-center .po-second{width:100%;max-width:320px}
+.po-done{width:52px;height:52px;color:#1a6a44}

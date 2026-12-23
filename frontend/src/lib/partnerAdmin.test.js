@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assignmentProblem, assignmentText, EMPTY_PARTNER, locationChoices, partnerBody, partnerError, partnerFacts, partnerProblem } from "./partnerAdmin.js";
+import { assignmentProblem, assignmentText, commissionProblem, commissionWords, EMPTY_PARTNER, locationChoices, onboardingState, partnerBody, partnerError, partnerFacts, partnerProblem } from "./partnerAdmin.js";
 
 const link = (id, locationId, status = "ACTIVE", extra = {}) => ({ id, locationId, status, relationshipType: "PRIMARY", effectiveFrom: "2026-12-03", ...extra });
 
@@ -41,4 +41,30 @@ test("empty details are named once instead of listed as rows", () => {
   const { filled, missing } = partnerFacts({ legalName: "URBAN WRK", primaryContactPhone: "9123456789", city: "Hyderabad" });
   assert.deepEqual(filled.map(([label]) => label), ["Phone", "Company", "Address"]);
   assert.deepEqual(missing, ["GSTIN", "PAN", "bank account"]);
+});
+
+test("a new partner can be added before the registered name is known", () => {
+  const form = { ...EMPTY_PARTNER, displayName: "Fixture", primaryContactName: "B", primaryContactPhone: "9876543210", primaryContactEmail: "a@b.in" };
+  assert.equal(partnerProblem(form), null);
+  assert.equal(partnerBody(form).legalName, "Fixture");
+});
+
+test("commission must be typed, and zero means none", () => {
+  assert.ok(commissionProblem(""));
+  assert.ok(commissionProblem("101"));
+  assert.ok(commissionProblem("5.123"));
+  assert.equal(commissionProblem("0"), null);
+  assert.equal(commissionProblem("12.5"), null);
+  assert.equal(commissionWords(null), "No commission");
+  assert.match(commissionWords("10.0000", "NET_SALES"), /^10% of the amount paid/);
+});
+
+test("onboarding state follows the invitation", () => {
+  const base = { status: "INVITED", email: "a@b.in", emailState: "SENT", expiresAt: "2026-12-31T06:00:00Z" };
+  assert.equal(onboardingState(null).key, "new");
+  assert.equal(onboardingState(base).key, "waiting");
+  assert.match(onboardingState({ ...base, openedAt: "2026-12-24T06:00:00Z" }).title, /Opened/);
+  assert.equal(onboardingState({ ...base, emailState: "FAILED" }).key, "unsent");
+  assert.equal(onboardingState({ ...base, emailState: "FAILED", expired: true }).key, "expired");
+  assert.equal(onboardingState({ status: "COMPLETED", acceptedName: "Asha", acceptedAt: "2026-12-24T06:00:00Z" }).key, "done");
 });

@@ -20,6 +20,13 @@ const MESSAGES = {
   invalid_phone_number: "Enter a valid Indian mobile number.",
   partner_user_inactive: "Turn on this person's access first.",
   user_inactive: "This person's account is turned off.",
+  partner_terms_required: "Approve your terms and conditions first.",
+  partner_already_onboarded: "This partner has already accepted online.",
+  invitation_just_sent: "An invitation was sent a moment ago. Wait 30 seconds and try again.",
+  invalid_commission: "Enter a commission from 0 to 100, with up to 2 decimals.",
+  no_open_invitation: "There's no open invitation to cancel.",
+  unsupported_pdf_character_use_latin_script: "Use English letters only. Write amounts as Rs or INR instead of the rupee sign.",
+  field_too_long: "That's too long.",
   partner_code_taken: "That didn't save because of a clash. Try again.",
 };
 
@@ -63,7 +70,6 @@ export function assignmentProblem({ type, from, to, otherMain }, today = todayIn
 const phone = /^\+?[0-9 ()-]{10,20}$/;
 const RULES = [
   ["displayName", v => !v && "Enter the partner's name."],
-  ["legalName", v => !v && "Enter the registered company name."],
   ["primaryContactName", v => !v && "Enter who to contact."],
   ["primaryContactPhone", v => !phone.test(v) && "Enter a valid phone number."],
   ["primaryContactEmail", v => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) && "Enter a valid email address."],
@@ -82,11 +88,33 @@ export function partnerProblem(form) {
 /** What to send to the server. The logo shown on screen may be a stand-in, so only the stored one goes back. */
 export function partnerBody(form, saved) {
   const body = Object.fromEntries(Object.keys(EMPTY_PARTNER).map(key => [key, typeof form[key] === "string" ? form[key].trim() : form[key] ?? ""]));
-  body.gstRegistered = Boolean(form.gstRegistered);
+  body.legalName ||= body.displayName; // The partner gives the registered name when accepting online.
+  body.gstRegistered = Boolean(form.gstRegistered) || Boolean(body.gstin);
   body.logoUrl = saved?.storedLogoUrl ?? "";
   if (saved?.country) body.country = saved.country;
   if (saved?.otherRegistrationDetails) body.otherRegistrationDetails = saved.otherRegistrationDetails;
   return body;
+}
+
+export const BASES = { NET_SALES: "Amount paid, after tax and refunds", GROSS_SALES: "Menu value, before discounts" };
+const BASIS_WORDS = { NET_SALES: "of the amount paid, after tax and refunds", GROSS_SALES: "of the menu value, before discounts", ELIGIBLE_SALES: "of the amount paid, after tax and refunds, without pre-orders" };
+export const commissionWords = (rate, basis) => rate == null ? "No commission" : `${Number(rate)}% ${BASIS_WORDS[basis] || "of sales"}`;
+
+export function commissionProblem(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return "Enter the commission, or 0 if there isn't one.";
+  return /^\d{1,3}(\.\d{1,2})?$/.test(text) && Number(text) <= 100 ? null : "Enter a number from 0 to 100.";
+}
+
+const moment = value => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(value));
+
+/** Where online onboarding stands, in one title and one line. */
+export function onboardingState(invitation) {
+  if (!invitation) return { key: "new", title: "Invite them by email", text: "They read your terms, add their company and bank details, and accept online." };
+  if (invitation.status === "COMPLETED") return { key: "done", title: "Agreement accepted", text: `${invitation.acceptedName}, ${moment(invitation.acceptedAt)}` };
+  if (invitation.expired) return { key: "expired", title: "The link has expired", text: "Send a new one to continue." };
+  if (invitation.emailState !== "SENT") return { key: "unsent", title: invitation.emailState === "FAILED" ? "The email didn't go out" : "The email may not have gone out", text: "Send it again, or copy the link and share it on WhatsApp." };
+  return { key: "waiting", title: invitation.openedAt ? "Opened, not accepted yet" : "Invitation sent", text: invitation.openedAt ? `Opened ${moment(invitation.openedAt)}. Link works until ${moment(invitation.expiresAt)}.` : `To ${invitation.email}. Link works until ${moment(invitation.expiresAt)}.` };
 }
 
 /** The details worth showing, and the names of the ones nobody has filled in. */
