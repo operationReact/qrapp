@@ -32,7 +32,10 @@ public class CustomerCompanyService {
 
     public List<CustomerCompany> listActiveForLocation(Long locationId) {
         requireActiveLocation(locationId);
-        return linkRepository.findActiveCompaniesByLocationId(locationId);
+        // "Other" is the fallback, so it goes after every named company.
+        return linkRepository.findActiveCompaniesByLocationId(locationId).stream()
+                .sorted(java.util.Comparator.comparing(company -> "Other".equalsIgnoreCase(company.getName())))
+                .toList();
     }
 
     public List<CustomerCompany> listForLocation(Long locationId) {
