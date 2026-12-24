@@ -54,7 +54,7 @@ class HallSafetyDatabaseTest {
         db = new JdbcTemplate(ds);
         db.execute("CREATE TABLE users(id BIGINT PRIMARY KEY, phone TEXT)");
         db.execute("CREATE TABLE hall_of_happiness_photos(id BIGINT PRIMARY KEY, customer_id BIGINT)");
-        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V203__photo_blocks_and_apple_tokens.sql")).execute(ds);
+        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V204__photo_blocks_and_apple_tokens.sql")).execute(ds);
         db.update("INSERT INTO users VALUES (1, ?), (2, '+919000000002'), (3, '+919000000003')", ASHA);
         db.execute("INSERT INTO hall_of_happiness_photos VALUES (10, 2), (11, 2), (12, 3), (13, NULL)");
         when(users.findByPhone(ASHA)).thenReturn(Optional.of(User.builder().id(1L).phone(ASHA).build()));

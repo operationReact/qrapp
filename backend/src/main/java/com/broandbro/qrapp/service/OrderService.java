@@ -889,28 +889,26 @@ public class OrderService {
 
     @Transactional
     public void markOrderPaidByRazorpayOrderId(String razorpayOrderId, String razorpayPaymentId) {
-        Order order = orderRepo.findByRazorpayOrderId(razorpayOrderId)
+        Order order = orderRepo.findByRazorpayOrderIdForUpdate(razorpayOrderId)
                .orElseThrow(() -> new IllegalArgumentException("Order not found for razorpayOrderId: " + razorpayOrderId));
 
        log.info("[PaymentGateway] Marking order PAID via Razorpay | orderId={} orderNumber={} razorpayOrderId={}",
                order.getId(), order.getOrderNumber(), razorpayOrderId);
 
-       if ("PAID".equalsIgnoreCase(order.getPaymentStatus())) {
-           log.info("[PaymentGateway] Order already PAID; duplicate Razorpay success event is idempotent | orderId={}",
+       // REFUNDED too: a repeated success event must not turn a refunded order back into a paid one.
+       if ("PAID".equalsIgnoreCase(order.getPaymentStatus()) || "REFUNDED".equalsIgnoreCase(order.getPaymentStatus())) {
+           log.info("[PaymentGateway] Order already settled; duplicate Razorpay success event is idempotent | orderId={}",
                    order.getId());
            return;
        }
 
-       if (order.isPreOrder()) {
-           order = orderRepo.findByIdForUpdate(order.getId()).orElseThrow();
-           if ("PAID".equalsIgnoreCase(order.getPaymentStatus())) return;
-       }
        order.setPaymentStatus("PAID");
        order.setPaymentMethod(PaymentMethod.RAZORPAY);
         if (razorpayPaymentId != null && !razorpayPaymentId.isBlank()) {
             order.setRazorpayPaymentId(razorpayPaymentId.trim());
         }
-       if (order.isPreOrder() && order.getStatus() == OrderStatus.CANCELLED) {
+       if (order.getStatus() == OrderStatus.CANCELLED) {
+           // Cancelled while the customer was still paying: the money goes straight back.
            refundService.initiateCancellationRefund(order, BusinessTime.now());
        }
        orderRepo.save(order);

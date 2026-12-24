@@ -91,7 +91,8 @@ public class RazorpayService {
             byte[] hmac = hmacSha256(payload.getBytes(StandardCharsets.UTF_8), keySecret.getBytes(StandardCharsets.UTF_8));
             String computed = bytesToHex(hmac);
             // Razorpay signature is hex string (lowercase), compare case-insensitive just in case
-            return computed.equalsIgnoreCase(signature.trim());
+            return java.security.MessageDigest.isEqual(computed.getBytes(StandardCharsets.US_ASCII),
+                    signature.trim().toLowerCase(java.util.Locale.ROOT).getBytes(StandardCharsets.US_ASCII));
         } catch (Exception e) {
             log.warn("Failed to verify Razorpay signature for orderId={} paymentId={}", orderId, paymentId, e);
             return false;
@@ -185,6 +186,32 @@ public class RazorpayService {
             throw e;
         } catch (Exception e) {
             throw new IllegalStateException("Razorpay refund lookup failed: " + e.getMessage(), e);
+        }
+    }
+
+    /** One payment attempt on a Razorpay order. */
+    public record OrderPayment(String id, String status, long amountPaise, long refundedPaise) {}
+
+    /** Every payment attempt on an order. Empty when nobody tried to pay, or Razorpay does not know the order. */
+    public List<OrderPayment> orderPayments(String providerOrderId) {
+        if (!enabled || providerOrderId == null || !providerOrderId.matches("order_[A-Za-z0-9]+")) {
+            throw new IllegalStateException("Razorpay payments cannot be read for this order");
+        }
+        try {
+            var response = restTemplate.exchange(RAZORPAY_API_BASE + "/orders/" + providerOrderId + "/payments", HttpMethod.GET,
+                    new HttpEntity<>(jsonAuthHeaders()), String.class);
+            var items = objectMapper.readTree(response.getBody()).path("items");
+            if (!items.isArray()) throw new IllegalStateException("unexpected_response");
+            List<OrderPayment> payments = new java.util.ArrayList<>();
+            items.forEach(item -> payments.add(new OrderPayment(item.path("id").asText(), item.path("status").asText(),
+                    item.path("amount").asLong(), item.path("amount_refunded").asLong())));
+            return payments;
+        } catch (RestClientResponseException ex) {
+            int status = ex.getStatusCode().value();
+            if (status == 400 || status == 404) return List.of();
+            throw new IllegalStateException("Razorpay payment lookup failed: status=" + status, ex);
+        } catch (Exception ex) {
+            throw new IllegalStateException("Razorpay payment lookup failed: " + ex.getMessage(), ex);
         }
     }
 

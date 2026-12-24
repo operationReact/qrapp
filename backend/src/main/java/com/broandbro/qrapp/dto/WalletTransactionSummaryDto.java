@@ -16,6 +16,8 @@ public record WalletTransactionSummaryDto(
         Long orderId,
         String description,
         BigDecimal balanceAfter,
-        Instant createdAt
+        Instant createdAt,
+        String orderNumber,
+        String locationName
 ) {
 }

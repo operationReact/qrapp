@@ -34,7 +34,8 @@ public class WebhookController {
     @PostMapping("/razorpay")
     public ResponseEntity<Void> handleWebhook(
             @RequestBody byte[] rawRequestBody,
-            @RequestHeader(value = "X-Razorpay-Signature", required = false) String signature) {
+            @RequestHeader(value = "X-Razorpay-Signature", required = false) String signature,
+            @RequestHeader(value = "X-Razorpay-Event-Id", required = false) String eventIdHeader) {
         boolean signaturePresent = StringUtils.hasText(signature);
         log.info("[Webhook] signaturePresent={} bodyLength={}", signaturePresent, rawRequestBody.length);
 
@@ -71,7 +72,8 @@ public class WebhookController {
         }
 
         String event = root.path("event").asText();
-        String razorpayEventId = textAt(root, "id");
+        // Razorpay sends the event id as a header; the body normally has none.
+        String razorpayEventId = StringUtils.hasText(eventIdHeader) ? eventIdHeader.trim() : textAt(root, "id");
         String razorpayPaymentId = textAt(root, "payload", "payment", "entity", "id");
         String razorpayOrderId = extractOrderId(event, root);
         log.info("[Webhook] event={} razorpayPaymentId={} razorpayOrderId={}",

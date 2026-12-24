@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, Navigate } from "@tanstack/react-router";
 import { canUsePhonePe, openPhonePe } from "@/lib/phonePe";
 import { PREORDER_LAUNCHED,eligiblePreOrderItems,readPreOrderDraft,savePreOrderDraft,clearPreOrderDraft } from "@/lib/preOrderFlow";
@@ -96,6 +96,7 @@ function LiveCustomerPreOrderDialog({
 
   const [paymentMethod, setPaymentMethod] = useState("RAZORPAY");
   const [walletBalance, setWalletBalance] = useState(null);
+  const queryClient = useQueryClient();
   const [submitting, setSubmitting] = useState(false);
   const [draftLocation,setDraftLocation]=useState(activeLocationId);
   if(draftLocation!==activeLocationId){setDraftLocation(activeLocationId);setQuantities(readPreOrderDraft(activeLocationId));}
@@ -204,6 +205,7 @@ function LiveCustomerPreOrderDialog({
       });
 
       if (effectivePaymentMethod === "WALLET") {
+        queryClient.invalidateQueries({ queryKey: ["wallet"] });
         clearPreOrderDraft(activeLocationId);
         if(!asPage)onOpenChange(false);
         navigate({

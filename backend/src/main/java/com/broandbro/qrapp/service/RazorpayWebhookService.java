@@ -1,5 +1,6 @@
 package com.broandbro.qrapp.service;
 
+import com.broandbro.qrapp.repository.OrderRepository;
 import com.broandbro.qrapp.repository.RazorpayWebhookEventRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -15,6 +16,8 @@ public class RazorpayWebhookService {
     private final RazorpayWebhookEventRepository eventRepository;
     private final OrderService orderService;
     private final RefundService refundService;
+    private final WalletService walletService;
+    private final OrderRepository orders;
 
     /** Handles refund.* events. Shares the event-id dedupe table with payment events. */
     @Transactional
@@ -43,6 +46,17 @@ public class RazorpayWebhookService {
 
         return switch (event) {
             case "payment.authorized", "payment.captured", "order.paid" -> {
+                if (StringUtils.hasText(orderId) && walletService.isTopUp(orderId)) {
+                    // Authorized money can still be returned, so the wallet waits for the capture.
+                    if ("payment.authorized".equals(event)) yield ProcessingResult.IGNORED;
+                    walletService.completeRazorpayTopUp(orderId, paymentId, null);
+                    yield ProcessingResult.WALLET_CREDITED;
+                }
+                if (StringUtils.hasText(orderId) && orders.findByRazorpayOrderIdForUpdate(orderId).isEmpty()) {
+                    // Refusing it would make Razorpay retry for a day and then switch the webhook off for every order.
+                    log.error("[Webhook] payment for an unknown order acknowledged; check the Razorpay dashboard | orderId={} paymentId={}", orderId, paymentId);
+                    yield ProcessingResult.IGNORED;
+                }
                 if (StringUtils.hasText(orderId)) {
                     orderService.markOrderPaidByRazorpayOrderId(orderId, paymentId);
                     yield ProcessingResult.PAID;
@@ -62,6 +76,6 @@ public class RazorpayWebhookService {
     }
 
     public enum ProcessingResult {
-        PAID, REFUND_UPDATED, IGNORED, DUPLICATE
+        PAID, WALLET_CREDITED, REFUND_UPDATED, IGNORED, DUPLICATE
     }
 }
