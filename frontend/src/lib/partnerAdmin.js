@@ -20,8 +20,11 @@ const MESSAGES = {
   invalid_phone_number: "Enter a valid Indian mobile number.",
   partner_user_inactive: "Turn on this person's access first.",
   user_inactive: "This person's account is turned off.",
-  partner_terms_required: "Approve your terms and conditions first.",
-  partner_already_onboarded: "This partner has already accepted online.",
+  partner_terms_required: "Read and sign your agreement first.",
+  partner_terms_signature_required: "Add your signature to the agreement first.",
+  signature_required: "Add your signature.",
+  invalid_signature: "That signature couldn't be read. Clear it and sign again.",
+  partner_already_onboarded: "This partner has already signed online.",
   invitation_just_sent: "An invitation was sent a moment ago. Wait 30 seconds and try again.",
   invalid_commission: "Enter a commission from 0 to 100, with up to 2 decimals.",
   no_open_invitation: "There's no open invitation to cancel.",
@@ -110,11 +113,11 @@ const moment = value => new Intl.DateTimeFormat("en-IN", { day: "numeric", month
 
 /** Where online onboarding stands, in one title and one line. */
 export function onboardingState(invitation) {
-  if (!invitation) return { key: "new", title: "Invite them by email", text: "They read your terms, add their company and bank details, and accept online." };
-  if (invitation.status === "COMPLETED") return { key: "done", title: "Agreement accepted", text: `${invitation.acceptedName}, ${moment(invitation.acceptedAt)}` };
+  if (!invitation) return { key: "new", title: "Invite them by email", text: "They read your agreement, add their company and bank details, and sign online." };
+  if (invitation.status === "COMPLETED") return { key: "done", title: "Signed by both sides", text: `${invitation.acceptedName}, ${moment(invitation.acceptedAt)}` };
   if (invitation.expired) return { key: "expired", title: "The link has expired", text: "Send a new one to continue." };
   if (invitation.emailState !== "SENT") return { key: "unsent", title: invitation.emailState === "FAILED" ? "The email didn't go out" : "The email may not have gone out", text: "Send it again, or copy the link and share it on WhatsApp." };
-  return { key: "waiting", title: invitation.openedAt ? "Opened, not accepted yet" : "Invitation sent", text: invitation.openedAt ? `Opened ${moment(invitation.openedAt)}. Link works until ${moment(invitation.expiresAt)}.` : `To ${invitation.email}. Link works until ${moment(invitation.expiresAt)}.` };
+  return { key: "waiting", title: invitation.openedAt ? "Opened, not signed yet" : "Invitation sent", text: invitation.openedAt ? `Opened ${moment(invitation.openedAt)}. Link works until ${moment(invitation.expiresAt)}.` : `To ${invitation.email}. Link works until ${moment(invitation.expiresAt)}.` };
 }
 
 /** The details worth showing, and the names of the ones nobody has filled in. */

@@ -40,6 +40,7 @@ on:
       - 'backend/src/main/java/com/broandbro/qrapp/dto/PartnerUserResponse.java'
       - 'backend/src/main/java/com/broandbro/qrapp/controller/PartnerController.java'
       - 'backend/src/main/java/com/broandbro/qrapp/controller/PartnerOnboardingController.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/controller/PartnerAgreementSignatures.java'
       - 'backend/src/main/java/com/broandbro/qrapp/service/CustomerCompanyService.java'
       - 'backend/src/main/java/com/broandbro/qrapp/dto/PartnerSummaryResponse.java'
       - 'backend/src/test/java/com/broandbro/qrapp/dto/PartnerReferenceTest.java'

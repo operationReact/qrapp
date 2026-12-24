@@ -25,4 +25,4 @@ export const invitePartner = (id, payload) => apiClient.post(`${path}/${id}/onbo
 export const cancelPartnerInvitation = (id) => apiClient.post(`${path}/${id}/onboarding/cancel`).then((response) => response.data);
 export const getPartnerAgreementPdf = (id) => apiClient.get(`${path}/${id}/onboarding/agreement`, { responseType: "blob" }).then((response) => response.data);
 export const getPartnerTerms = () => apiClient.get("/api/admin/partner-terms").then((response) => response.data);
-export const approvePartnerTerms = (body) => apiClient.post("/api/admin/partner-terms", { body, confirmed: true }).then((response) => response.data);
+export const approvePartnerTerms = (terms) => apiClient.post("/api/admin/partner-terms", { ...terms, confirmed: true }).then((response) => response.data);

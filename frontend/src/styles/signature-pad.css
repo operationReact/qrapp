@@ -1,0 +1,8 @@
+.sig-box{position:relative;border:1px solid #d9cfca;border-radius:10px;background:#fff;overflow:hidden}
+.sig-box::after{content:"";position:absolute;left:16px;right:16px;bottom:24%;border-bottom:1px dashed #cbbfba;pointer-events:none}
+.sig-box.is-bad{border-color:#d90f35}
+.sig-box canvas{display:block;width:100%;aspect-ratio:3/1;touch-action:none;cursor:crosshair}
+.sig-box span{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;color:#857a7c;pointer-events:none}
+.sig-acts{display:flex;justify-content:space-between}
+.sig .sig-acts button{min-height:38px;padding:0;border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:#d90f35;cursor:pointer}
+.sig .sig-acts button:disabled{color:#a79c9e;cursor:default}

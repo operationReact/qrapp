@@ -15,6 +15,7 @@ import com.broandbro.qrapp.repository.UserRepository;
 import com.broandbro.qrapp.service.OperatorEmailService;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.apache.pdfbox.Loader;
@@ -58,8 +59,10 @@ class PartnerOnboardingDatabaseTest {
         db.execute("CREATE TABLE partner_location(id BIGINT PRIMARY KEY, partner_id BIGINT, location_id BIGINT, status TEXT)");
         db.execute("CREATE TABLE partner_user(partner_id BIGINT, user_id BIGINT, active BOOLEAN, created_at TIMESTAMPTZ, updated_at TIMESTAMPTZ, created_by TEXT, updated_by TEXT)");
         db.execute("CREATE TABLE partner_commission_agreement(partner_id BIGINT, rate_percent NUMERIC(7,4), commission_basis TEXT, status TEXT, effective_from DATE, effective_to DATE)");
-        try (var in = new ClassPathResource("db/migration/V198__partner_online_onboarding.sql").getInputStream()) {
-            db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        for (String migration : List.of("V198__partner_online_onboarding.sql", "V200__partner_agreement_signatures.sql")) {
+            try (var in = new ClassPathResource("db/migration/" + migration).getInputStream()) {
+                db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            }
         }
         db.execute("INSERT INTO locations VALUES (3, 'Mindspace')");
         db.execute("INSERT INTO partner(id, display_name, legal_name, status, primary_contact_name, primary_contact_email, primary_contact_phone) VALUES (7, 'Fixture Spaces', 'Fixture Spaces', 'ACTIVE', 'Asha', 'asha@example.invalid', '98765 43210')");
@@ -90,7 +93,7 @@ class PartnerOnboardingDatabaseTest {
     private static String reason(org.junit.jupiter.api.function.Executable action) { return assertThrows(ResponseStatusException.class, action).getReason(); }
     private void ready() {
         db.execute("INSERT INTO partner_location VALUES (1, 7, 3, 'ACTIVE')");
-        controller.approveTerms(new Terms("1. Fixture clause", true), admin);
+        controller.approveTerms(new Terms("1. Fixture clause", true, "Fixture Owner", "Designated Partner", picture(true)), admin);
     }
     private String invite(String rate) {
         db.update("UPDATE partner_onboarding SET created_at = now() - interval '1 hour'");
@@ -98,8 +101,21 @@ class PartnerOnboardingDatabaseTest {
         return link.substring(link.indexOf("#token=") + 7);
     }
     private Acceptance form(String token, String hash, boolean accepted, String confirmAccount, String password) {
-        return new Acceptance(token, hash, accepted, "Asha Rao", "Fixture Spaces Private Limited", "Private limited", "Plot 1", "Hyderabad", "Telangana", "500081",
+        return new Acceptance(token, hash, accepted, "Asha Rao", "Director", picture(true), "Fixture Spaces Private Limited", "Private limited", "Plot 1", "Hyderabad", "Telangana", "500081",
                 "36aabcu9603r1zx", null, "Fixture Spaces", "Fixture Bank", "000000123456", confirmAccount, "test0123456", password);
+    }
+    /** A small drawn line, or an empty picture. */
+    private static String picture(boolean drawn) {
+        try {
+            var image = new java.awt.image.BufferedImage(300, 100, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            var canvas = image.createGraphics();
+            canvas.setColor(java.awt.Color.BLACK);
+            if (drawn) canvas.fillRect(20, 40, 200, 4);
+            canvas.dispose();
+            var out = new java.io.ByteArrayOutputStream();
+            javax.imageio.ImageIO.write(image, "png", out);
+            return "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(out.toByteArray());
+        } catch (java.io.IOException ex) { throw new IllegalStateException(ex); }
     }
     private String offer(String token) { return (String) controller.open(new Token(token)).getBody().get("offerHash"); }
 
@@ -108,7 +124,11 @@ class PartnerOnboardingDatabaseTest {
         assertEquals("partner_location_required", reason(() -> invite("10")));
         db.execute("INSERT INTO partner_location VALUES (1, 7, 3, 'ACTIVE')");
         assertEquals("partner_terms_required", reason(() -> invite("10")));
-        assertEquals("terms_confirmation_required", reason(() -> controller.approveTerms(new Terms("x", false), admin)));
+        assertEquals("signature_required", reason(() -> controller.approveTerms(new Terms("x", true, "Owner", "Partner", picture(false)), admin)));
+        assertEquals("invalid_signature", reason(() -> controller.approveTerms(new Terms("x", true, "Owner", "Partner", "data:image/png;base64,AAAA"), admin)));
+        db.execute("INSERT INTO partner_terms(body, approved_by) VALUES ('Approved before signatures', 'owner')");
+        assertEquals("partner_terms_signature_required", reason(() -> invite("10")));
+        assertEquals("terms_confirmation_required", reason(() -> controller.approveTerms(new Terms("x", false, null, null, null), admin)));
         verifyNoInteractions(email);
     }
 
@@ -121,6 +141,12 @@ class PartnerOnboardingDatabaseTest {
         var opened = controller.open(new Token(token)).getBody();
         assertEquals("1. Fixture clause", opened.get("terms"));
         assertEquals(true, opened.get("bankRequired"));
+        assertTrue(opened.get("companySigner").toString().contains("Fixture Owner"));
+        try (var pdf = Loader.loadPDF(controller.document(new Token(token)).getBody())) {
+            String text = new PDFTextStripper().getText(pdf);
+            assertTrue(text.contains("Fixture Owner"), text);
+            assertTrue(text.contains("Not signed yet"), text);
+        }
         String hash = (String) opened.get("offerHash");
         var http = new MockHttpServletRequest();
         http.addHeader("X-Forwarded-For", "6.6.6.6, 203.0.113.9");
@@ -144,11 +170,18 @@ class PartnerOnboardingDatabaseTest {
         assertEquals("partner_already_onboarded", reason(() -> invite("10")));
 
         byte[] file = controller.agreement(7).getBody();
+        verify(email).sendSignedAgreement(argThat(mail -> mail.recipient().equals("asha@example.invalid") && java.util.Arrays.equals(file, mail.pdf())));
         assertArrayEquals(file, controller.document(new Token(token)).getBody());
         try (var pdf = Loader.loadPDF(file)) {
             String text = new PDFTextStripper().getText(pdf).replaceAll("\\s+", " ");
             assertTrue(text.contains("10% of the amount customers paid"), text);
             assertTrue(text.contains("Asha Rao"), text);
+            assertTrue(text.contains("Fixture Owner"), text);
+            assertTrue(text.contains("Director"), text);
+            int pictures = 0;
+            var resources = pdf.getPage(pdf.getNumberOfPages() - 1).getResources();
+            for (var name : resources.getXObjectNames()) if (resources.isImageXObject(name)) pictures++;
+            assertEquals(2, pictures);
             assertTrue(text.contains("203.0.113.9"), text);
             assertTrue(text.contains("ending 3456"), text);
             assertFalse(text.contains("000000123456"), text);

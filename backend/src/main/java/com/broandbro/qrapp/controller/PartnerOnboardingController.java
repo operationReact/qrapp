@@ -18,6 +18,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -28,6 +31,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -39,7 +44,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Online onboarding for corporate partners. The super admin emails one private link; the partner reads the
- * terms, fills in company and bank details, accepts, and gets a login. Only the hash of a link is stored.
+ * terms, fills in company and bank details, signs, and gets a login. Bro & Bro's saved signature is already on
+ * the agreement. Only the hash of a link is stored.
  */
 @RestController
 @RequestMapping("/api")
@@ -48,6 +54,8 @@ public class PartnerOnboardingController {
     static final String COMPANY_ADDRESS = "G-1 Satish Residency, Vasanth Nagar Colony, Pragatinagar, Hyderabad - 500090, Telangana, India";
     private static final int LINK_DAYS = 7;
     private static final String SUPER_ADMIN = "hasRole('SUPER_ADMIN')";
+
+    private static final Logger log = LoggerFactory.getLogger(PartnerOnboardingController.class);
 
     private final JdbcTemplate db;
     private final UserRepository users;
@@ -64,10 +72,11 @@ public class PartnerOnboardingController {
         this.commissions = commissions;
     }
 
-    public record Terms(String body, boolean confirmed) {}
+    public record Terms(String body, boolean confirmed, String signerName, String signerTitle, String signature) {}
     public record Invite(BigDecimal ratePercent, CommissionBasis basis) {}
     public record Token(String token) {}
-    public record Acceptance(String token, String offerHash, boolean accepted, String acceptedName, String legalName,
+    public record Acceptance(String token, String offerHash, boolean accepted, String acceptedName, String acceptedTitle,
+                             String signature, String legalName,
                              String businessType, String address, String city, String state, String pincode,
                              String gstin, String pan, String accountHolder, String bankName, String accountNumber,
                              String confirmAccountNumber, String ifsc, String password) {}
@@ -77,8 +86,10 @@ public class PartnerOnboardingController {
     @GetMapping("/admin/partner-terms")
     @PreAuthorize(SUPER_ADMIN)
     public Map<String, Object> terms() {
-        var rows = db.queryForList("SELECT id AS version, body, approved_at AS \"approvedAt\" FROM partner_terms ORDER BY id DESC LIMIT 1");
-        return rows.isEmpty() ? Map.of() : rows.get(0);
+        var rows = db.queryForList("SELECT id AS version, body, approved_at AS \"approvedAt\", signer_name AS \"signerName\", signer_title AS \"signerTitle\", signature FROM partner_terms ORDER BY id DESC LIMIT 1");
+        if (rows.isEmpty()) return Map.of();
+        rows.get(0).computeIfPresent("signature", (key, picture) -> PartnerAgreementSignatures.dataUrl((byte[]) picture));
+        return rows.get(0);
     }
 
     /** Each save is a new version. Links already sent keep the wording they were sent with. */
@@ -89,7 +100,10 @@ public class PartnerOnboardingController {
         if (!request.confirmed()) throw bad("terms_confirmation_required");
         String body = required(request.body(), 30000).replace("\r\n", "\n");
         printable(body);
-        db.update("INSERT INTO partner_terms(body, approved_by) VALUES (?, ?)", body, auth.getName());
+        String name = required(request.signerName(), 160), title = required(request.signerTitle(), 120);
+        printable(name + title);
+        db.update("INSERT INTO partner_terms(body, approved_by, signer_name, signer_title, signature) VALUES (?, ?, ?, ?, ?)",
+                body, auth.getName(), name, title, PartnerAgreementSignatures.read(request.signature()));
         return terms();
     }
 
@@ -127,6 +141,7 @@ public class PartnerOnboardingController {
         if (locations.isEmpty()) throw conflict("partner_location_required");
         var terms = terms();
         if (terms.isEmpty()) throw conflict("partner_terms_required");
+        if (terms.get("signerName") == null) throw conflict("partner_terms_signature_required");
         String phone = phone((String) partner.get("primary_contact_phone"));
         login(partnerId, phone); // Fails early when the number already belongs to somebody else.
 
@@ -212,6 +227,8 @@ public class PartnerOnboardingController {
             result.put("basis", row.get("commission_basis"));
             result.put("terms", row.get("body"));
             result.put("offerHash", row.get("offer_hash"));
+            if (row.get("signer_name") != null) result.put("companySigner", Map.of("name", row.get("signer_name"), "title", row.get("signer_title"),
+                    "signature", PartnerAgreementSignatures.dataUrl((byte[]) row.get("company_signature")), "signedAt", row.get("created_at")));
             result.put("hasLogin", login(number(row, "partner_id"), (String) row.get("phone")));
             result.put("bankRequired", bankRequired(row));
             var details = new LinkedHashMap<String, Object>();
@@ -229,8 +246,10 @@ public class PartnerOnboardingController {
     public ResponseEntity<byte[]> document(@RequestBody Token request) {
         var row = byToken(request.token());
         if ("COMPLETED".equals(row.get("status"))) return pdf(reference(row), (byte[]) row.get("agreement_pdf"));
-        return pdf(reference(row) + "-for-review", OperatorAgreementController.pdf("PARTNER AGREEMENT - FOR REVIEW, NOT YET ACCEPTED\nReference: "
-                + reference(row) + "\n\nCompany: " + COMPANY + "\nPartner: " + row.get("display_name") + "\n\n" + row.get("offer_text")));
+        byte[] offer = OperatorAgreementController.pdf("PARTNER AGREEMENT - FOR REVIEW, NOT YET SIGNED BY THE PARTNER\nReference: "
+                + reference(row) + "\n\nCompany: " + COMPANY + "\nPartner: " + row.get("display_name") + "\n\n" + row.get("offer_text"));
+        return pdf(reference(row) + "-for-review", PartnerAgreementSignatures.addPage(offer, reference(row), company(row),
+                new PartnerAgreementSignatures.Party((String) row.get("display_name"), null, null, null, null), List.of()));
     }
 
     @PostMapping("/public/partner-onboarding/accept")
@@ -247,7 +266,9 @@ public class PartnerOnboardingController {
         if (!request.accepted()) throw bad("acceptance_required");
         if (!Objects.equals(request.offerHash(), row.get("offer_hash"))) throw conflict("terms_changed_reload");
 
-        String signer = required(request.acceptedName(), 160), legalName = required(request.legalName(), 200);
+        String signer = required(request.acceptedName(), 160), title = required(request.acceptedTitle(), 120);
+        byte[] signature = PartnerAgreementSignatures.read(request.signature());
+        String legalName = required(request.legalName(), 200);
         String type = optional(request.businessType(), 100), address = required(request.address(), 1000);
         String city = required(request.city(), 120), state = required(request.state(), 120);
         String pincode = matching(required(request.pincode(), 6), "[0-9]{6}", "invalid_pincode");
@@ -268,21 +289,20 @@ public class PartnerOnboardingController {
         if (!hasLogin && (request.password() == null || request.password().length() < 10
                 || request.password().getBytes(StandardCharsets.UTF_8).length > 72)) throw bad("password_10_to_72");
 
-        ZonedDateTime now = ZonedDateTime.now(BusinessTime.ZONE);
-        String when = now.format(DateTimeFormatter.ofPattern("d MMMM yyyy, h:mm a", Locale.ENGLISH)) + " IST";
+        String when = moment(ZonedDateTime.now(BusinessTime.ZONE));
         String ip = address(http);
-        String document = "PARTNER AGREEMENT\nReference: " + reference(row) + "\nAccepted: " + when
+        String document = "PARTNER AGREEMENT\nReference: " + reference(row) + "\nSigned: " + when
                 + "\n\nCompany: " + COMPANY + "\nRegistered address: " + COMPANY_ADDRESS
                 + "\n\nPartner: " + legalName + (legalName.equalsIgnoreCase((String) row.get("display_name")) ? "" : " (" + row.get("display_name") + ")")
                 + "\nRegistered address: " + address + ", " + city + ", " + state + " - " + pincode
                 + (gstin == null ? "" : "\nGSTIN: " + gstin) + (pan == null ? "" : "\nPAN: " + pan)
                 + "\nContact: " + row.get("contact_name") + ", " + phone + ", " + row.get("email")
                 + (account == null ? "" : "\nPayout account: " + bank + ", ending " + account.substring(account.length() - 4) + ", " + ifsc)
-                + "\n\n" + row.get("offer_text")
-                + "\n\nACCEPTANCE\nAccepted electronically by " + signer + " for " + legalName + " on " + when
-                + ", through the private link emailed to " + row.get("email") + "." + (ip == null ? "" : "\nInternet address: " + ip)
-                + "\nFingerprint of the terms shown (SHA-256): " + row.get("offer_hash") + "\n";
-        byte[] file = printable(document);
+                + "\n\n" + row.get("offer_text") + "\n";
+        byte[] file = PartnerAgreementSignatures.addPage(printable(document), reference(row), company(row),
+                new PartnerAgreementSignatures.Party(legalName, signer, title, signature, when),
+                List.of("The partner signed through the private link sent for " + row.get("email") + (ip == null ? "." : ", from internet address " + ip + "."),
+                        "Fingerprint of the terms shown (SHA-256): " + row.get("offer_hash")));
 
         db.update("""
                 UPDATE partner SET legal_name = ?, business_type = coalesce(?, business_type), registered_address = ?, city = ?, state = ?, pincode = ?,
@@ -308,10 +328,27 @@ public class PartnerOnboardingController {
                     users.findByPhone(actor).orElseThrow(() -> conflict("ask_for_new_link")), "Accepted online: " + reference(row));
         }
         db.update("""
-                UPDATE partner_onboarding SET status = 'COMPLETED', accepted_at = now(), accepted_name = ?, accepted_ip = ?, agreement_pdf = ?,
+                UPDATE partner_onboarding SET status = 'COMPLETED', accepted_at = now(), accepted_name = ?, accepted_title = ?, signature = ?, accepted_ip = ?, agreement_pdf = ?,
                   agreement_hash = ?, expires_at = now() + interval '7 days' WHERE id = ?
-                """, signer, ip, file, OperatorAgreementController.hash(file), row.get("id"));
+                """, signer, title, signature, ip, file, OperatorAgreementController.hash(file), row.get("id"));
+        sendCopy(new OperatorEmailService.SignedAgreementMail((String) row.get("email"), (String) row.get("contact_name"),
+                (String) row.get("display_name"), reference(row) + ".pdf", file));
         return Map.of("completed", true);
+    }
+
+    /** Sent only once everything is saved. A failed email never undoes a signed agreement; the PDF stays downloadable. */
+    private void sendCopy(OperatorEmailService.SignedAgreementMail mail) {
+        Runnable send = () -> {
+            try {
+                email.sendSignedAgreement(mail);
+            } catch (RuntimeException ex) {
+                log.warn("Signed partner agreement {} was not emailed: {}", mail.fileName(), ex.getClass().getSimpleName());
+            }
+        };
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) { send.run(); return; }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() { CompletableFuture.runAsync(send); }
+        });
     }
 
     // ---- Helpers -----------------------------------------------------------------------------------------
@@ -324,7 +361,7 @@ public class PartnerOnboardingController {
 
     private Map<String, Object> byToken(String token) {
         var rows = db.queryForList("""
-                SELECT o.*, t.body, p.display_name, p.legal_name, p.business_type, p.registered_address, p.city, p.state, p.pincode,
+                SELECT o.*, t.body, t.signer_name, t.signer_title, t.signature AS company_signature, p.display_name, p.legal_name, p.business_type, p.registered_address, p.city, p.state, p.pincode,
                   p.gstin, p.pan, p.account_number
                 FROM partner_onboarding o JOIN partner_terms t ON t.id = o.terms_id JOIN partner p ON p.id = o.partner_id
                 WHERE o.token_hash = ? AND o.expires_at > now() AND o.status IN ('INVITED', 'COMPLETED')
@@ -375,6 +412,13 @@ public class PartnerOnboardingController {
     }
 
     private static String reference(Map<String, Object> row) { return "BB-PRT-" + row.get("partner_id") + "-" + row.get("id"); }
+    private static String moment(ZonedDateTime at) { return at.format(DateTimeFormatter.ofPattern("d MMMM yyyy, h:mm a", Locale.ENGLISH)) + " IST"; }
+    /** Bro & Bro signs when the invitation goes out. Links sent before signatures existed have none to show. */
+    private static PartnerAgreementSignatures.Party company(Map<String, Object> row) {
+        return new PartnerAgreementSignatures.Party(COMPANY, row.get("signer_name") == null ? "Issued electronically by Bro & Bro" : (String) row.get("signer_name"),
+                (String) row.get("signer_title"), (byte[]) row.get("company_signature"),
+                moment(((java.sql.Timestamp) row.get("created_at")).toInstant().atZone(BusinessTime.ZONE)));
+    }
     private static String hash(String text) { return OperatorAgreementController.hash(text.getBytes(StandardCharsets.UTF_8)); }
     /** Makes sure the wording can be printed before anyone relies on it. */
     private static byte[] printable(String text) { return OperatorAgreementController.pdf(text); }

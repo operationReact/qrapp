@@ -45,5 +45,10 @@ class OperatorEmailServiceTest {
         assertFalse(payload.get("html").toString().contains("<b>"));
         assertTrue(payload.get("subject").toString().contains("Mindspace"));
         assertNotNull(OperatorEmailService.request(mail).content().simple().body().html());
+        assertFalse(payload.containsKey("attachments"));
+    }
+    @Test void signedAgreementIsAttached(){
+        var payload=OperatorEmailService.resendPayload(OperatorEmailService.message(new OperatorEmailService.SignedAgreementMail("fixture@example.invalid","Asha","A","BB-PRT-1-1.pdf",new byte[]{1,2,3})));
+        assertEquals(java.util.List.of(java.util.Map.of("filename","BB-PRT-1-1.pdf","content","AQID")),payload.get("attachments"));
     }
 }
