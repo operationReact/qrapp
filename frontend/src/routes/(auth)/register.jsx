@@ -14,15 +14,7 @@ import { CaretLeftIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
 import OTPVerifyDialog from "@/components/OTPVerifyDialog";
 import { PasswordInput } from "@/components/ui/password-input";
 import { PhoneInput } from "@/components/ui/phone-input";
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxList,
-  useComboboxAnchor,
-} from "@/components/ui/combobox";
+import { ChoiceField } from "@/components/ChoiceField";
 import { useAuth } from "@/context/AuthContext";
 import { useLocation as useFoodCourt } from "@/context/LocationContext";
 import { extractApiError } from "@/lib/apiError";
@@ -45,7 +37,7 @@ export const Route = createFileRoute("/(auth)/register")({
 
     const [registrationStep, setRegistrationStep] = useState("location");
     const headingRef = useRef(null);
-    const [locationSearch, setLocationSearch] = useState("");
+    const [missing, setMissing] = useState(null);
     const [showCelebrations, setShowCelebrations] = useState(false);
     const incomingPhone = location.state?.socialRegistrationPhone || getSocialRegistrationPhone();
     const [phone, setPhone] = useState(() => normalizeIndianMobileInput(incomingPhone || ""));
@@ -69,10 +61,6 @@ export const Route = createFileRoute("/(auth)/register")({
       }
     }, [googleLink, from, activeLocationId, defaultLocationId]);
     const [termsAccepted, setTermsAccepted] = useState(false);
-    const [customerCompanySearch, setCustomerCompanySearch] = useState("");
-    const companyComboboxAnchor = useComboboxAnchor();
-    const locationComboboxAnchor = useComboboxAnchor();
-    const occasionComboboxAnchor = useComboboxAnchor();
     const [error, setError] = useState(null);
     const [phoneTaken, setPhoneTaken] = useState(false);
     const locationsQuery = useQuery({
@@ -163,9 +151,15 @@ export const Route = createFileRoute("/(auth)/register")({
         companies: companiesQuery.data,
       });
       if (validationError) {
-        setError(validationError);
+        // Say what's missing next to it, and go there.
+        const field = selectedLocation ? "company" : "location";
+        const target = document.getElementById(`registration-${field}`);
+        if (!target) { setError(validationError); return; }
+        setMissing({ field, message: field === "location" ? "Choose your food court." : "Choose your company." });
+        target.focus();
         return;
       }
+      setMissing(null);
       setRegistrationStep("details");
       requestAnimationFrame(() => headingRef.current?.focus());
     };
@@ -262,10 +256,9 @@ export const Route = createFileRoute("/(auth)/register")({
           </div>
           <div className="auth-register-panel">
             <div className="auth-register-heading">
-              <span className="auth-register-eyebrow">{googleLink && registrationStep === "location" ? "BRO & BRO FOOD COURT" : "JOIN BRO & BRO"}</span>
               <h1 ref={headingRef} tabIndex={-1}>{registrationStep === "location" ? (googleLink ? "Choose your workplace" : "Find your food court") : "Create your account"}</h1>
               <p>{registrationStep === "location"
-                ? (googleLink ? "Choose your food court and company. Then verify your WhatsApp number once." : "Select your location and company for the right menu and offers.")
+                ? (googleLink ? "Choose your food court and company. Then verify your WhatsApp number once." : "This sets your menu and offers. You can change it later in your profile.")
                 : googleLink ? "Add your WhatsApp number and verify it once to finish creating your account." : "Almost there! Verify your mobile number to get started."}</p>
               <ol className="auth-register-steps" aria-label="Sign-up steps">
                 {[["location", "Food court & company"], ["details", "Your details"]].map(([key, label], index) => (
@@ -291,110 +284,38 @@ export const Route = createFileRoute("/(auth)/register")({
             {googleLink && !linkWarning && <p role="status" className="auth-google-link-notice">Google account confirmed.</p>}
             {registrationStep === "location" && (
               <div className="auth-register-location-step">
-                <Field>
-              <FieldLabel>Location <span className="text-red-600">*</span></FieldLabel>
-              <FieldContent>
-                {locationsQuery.isLoading && (
-                  <div className="min-h-12 animate-pulse rounded-xl border bg-muted" aria-label="Loading locations" />
-                )}
+                {locationsQuery.isLoading && <div className="choice-wait" role="status" aria-label="Loading food courts"><i /><i /></div>}
                 {locationsQuery.isError && (
-                  <p className="auth-form-error" role="alert" aria-live="polite">
-                    {extractApiError(locationsQuery.error, "Locations are temporarily unavailable.")}{" "}
+                  <p className="auth-form-error" role="alert">
+                    {extractApiError(locationsQuery.error, "Food courts couldn't be loaded.")}{" "}
                     <button type="button" className="auth-inline-retry" onClick={() => locationsQuery.refetch()}>Try again</button>
                   </p>
                 )}
-                {locationsQuery.isSuccess && !locationsQuery.data.length && (
-                  <p className="rounded-xl border border-muted px-3 py-3 text-sm text-muted-foreground">
-                    No locations are currently available.
-                  </p>
-                )}
+                {locationsQuery.isSuccess && !locationsQuery.data.length && <p className="choice-hint">No food courts are open for sign-up right now.</p>}
                 {locationsQuery.isSuccess && locationsQuery.data.length > 0 && (
-                  <Combobox
-                    items={locationsQuery.data.map((location) => location.name || location.title || `Location ${location.id}`)}
-                    value={selectedLocationName || locationSearch}
-                    onValueChange={(value) => {
-                      setLocationSearch(value || "");
-                      const selectedLocation = locationsQuery.data.find(
-                        (location) => (location.name || location.title || `Location ${location.id}`) === value,
-                      );
-                      setDefaultLocationId(selectedLocation ? String(selectedLocation.id) : "");
-                      setCustomerCompanyId("");
-                      setCustomerCompanySearch("");
-                      setError(null);
-                    }}
-                  >
-                    <div ref={locationComboboxAnchor}>
-                      <RegistrationPurposeControl type="location" label="Preferred Location">
-                        <ComboboxInput
-                          required
-                          placeholder="Choose a location"
-                          aria-label="Preferred Location"
-                          className="min-h-12 w-full rounded-xl text-base"
-                        />
-                      </RegistrationPurposeControl>
-                    </div>
-                    <ComboboxContent className="auth-register-dropdown" anchor={locationComboboxAnchor} className="google-workplace-options">
-                      <ComboboxEmpty>No matching locations.</ComboboxEmpty>
-                      <ComboboxList>
-                        {locationsQuery.data.map((location) => {
-                          const label = location.name || location.title || `Location ${location.id}`;
-                          return <ComboboxItem key={location.id} value={label} className="google-workplace-option">{label}</ComboboxItem>;
-                        })}
-                      </ComboboxList>
-                    </ComboboxContent>
-                  </Combobox>
+                  <ChoiceField id="registration-location" label="Your food court" placeholder="Choose your food court" searchLabel="Search food courts"
+                    options={locationsQuery.data.map((item) => ({ id: String(item.id), name: item.name || item.title || `Location ${item.id}` }))}
+                    value={defaultLocationId} error={missing?.field === "location" ? missing.message : undefined}
+                    onChange={(id) => { if (id === defaultLocationId) return; setDefaultLocationId(id); setCustomerCompanyId(""); setMissing(null); setError(null); }} />
                 )}
-              </FieldContent>
-            </Field>
-            <Field>
-              <FieldLabel>Company <span className="text-red-600">*</span></FieldLabel>
-              <FieldContent>
-                {!defaultLocationId && <><div className="google-workplace-disabled" aria-disabled="true">Choose your company <span aria-hidden="true">⌄</span></div><p className="google-workplace-hint">Choose a location first.</p></>}
-                {defaultLocationId && companiesQuery.isLoading && <div className="min-h-12 animate-pulse rounded-xl border bg-muted" aria-label="Loading customer companies" />}
-                {defaultLocationId && companiesQuery.isError && (
-                  <p className="auth-form-error" role="alert" aria-live="polite">
-                    {extractApiError(companiesQuery.error, "Companies are temporarily unavailable.")}{" "}
+                {selectedLocation && companiesQuery.isLoading && <div className="choice-wait" role="status" aria-label="Loading companies"><i /><i /></div>}
+                {selectedLocation && companiesQuery.isError && (
+                  <p className="auth-form-error" role="alert">
+                    {extractApiError(companiesQuery.error, "Companies couldn't be loaded.")}{" "}
                     <button type="button" className="auth-inline-retry" onClick={() => companiesQuery.refetch()}>Try again</button>
                   </p>
                 )}
-                {defaultLocationId && companiesQuery.isSuccess && !companiesQuery.data.length && <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-800">No companies are set up for this food court yet.</p>}
-                {defaultLocationId && companiesQuery.isSuccess && companiesQuery.data.length > 0 && (
-                  <Combobox
-                    items={companiesQuery.data.map((company) => company.name)}
-                    // "Other" stays in the list whatever is typed, so nobody gets stuck.
-                    filter={(name, query) => name === "Other" || !query || query === customerCompanySearch || name.toLowerCase().includes(query.trim().toLowerCase())}
-                    value={customerCompanySearch}
-                    onValueChange={(value) => {
-                      const selectedCompany = companiesQuery.data.find((company) => company.name === value);
-                      setCustomerCompanySearch(value);
-                      setCustomerCompanyId(selectedCompany ? String(selectedCompany.id) : "");
-                      setError(null);
-                    }}
-                  >
-                    <div ref={companyComboboxAnchor}>
-                      <RegistrationPurposeControl type="company" label="Company">
-                        <ComboboxInput
-                          required
-                          placeholder="Choose your company"
-                          aria-label="Company"
-                          className="h-10"
-                        />
-                      </RegistrationPurposeControl>
-                    </div>
-                    <ComboboxContent className="auth-register-dropdown" anchor={companyComboboxAnchor} className="google-workplace-options">
-                      <ComboboxEmpty>No matching company.</ComboboxEmpty>
-                      <ComboboxList>
-                        {(name) => <ComboboxItem key={name} value={name} className="google-workplace-option">{name}</ComboboxItem>}
-                      </ComboboxList>
-                    </ComboboxContent>
-                  </Combobox>
+                {selectedLocation && companiesQuery.isSuccess && !companiesQuery.data.length && <p className="choice-hint">No companies are set up for this food court yet.</p>}
+                {selectedLocation && companiesQuery.isSuccess && companiesQuery.data.length > 0 && (
+                  <ChoiceField key={defaultLocationId} id="registration-company" label="Your company" placeholder="Choose your company" searchLabel="Search companies" keep="Other"
+                    options={companiesQuery.data.map((company) => ({ id: String(company.id), name: company.name }))}
+                    value={customerCompanyId} error={missing?.field === "company" ? missing.message : undefined}
+                    hint={companiesQuery.data.some((company) => company.name === "Other") ? "Company not listed? Choose Other." : undefined}
+                    onChange={(id) => { setCustomerCompanyId(id); setMissing(null); setError(null); }} />
                 )}
-                {companiesQuery.data?.some((company) => company.name === "Other") && <p className="auth-field-hint">Not in the list? Choose Other.</p>}
-              </FieldContent>
-            </Field>
                 <Button type="button" className="auth-primary-action auth-register-continue google-workplace-continue"
                   onClick={handleContinue}
-                  disabled={locationsQuery.isLoading || companiesQuery.isLoading || !defaultLocationId || !customerCompanyId}>
+                  disabled={locationsQuery.isLoading || companiesQuery.isLoading}>
                   <span>Continue</span><span className="google-workplace-continue-arrow" aria-hidden="true">→</span>
                 </Button>
                 <p className="auth-register-footnote">Already have an account?{" "}
@@ -497,7 +418,7 @@ export const Route = createFileRoute("/(auth)/register")({
                   Add an anniversary or any day that matters to you to receive exclusive offers on that day.
                 </p>
                 <FieldContent>
-                  <div className="grid gap-2 sm:grid-cols-2">
+                  <div className="grid gap-3">
                     <RegistrationPurposeControl type="date" label="Special Day">
                       <Input
                         type="date"
@@ -507,32 +428,9 @@ export const Route = createFileRoute("/(auth)/register")({
                         className="h-10"
                       />
                     </RegistrationPurposeControl>
-                    <Combobox
-                      items={SPECIAL_DAY_TYPES}
-                      value={specialDayType}
-                      onValueChange={(value) => {
-                        setSpecialDayType(value);
-                        if (value !== "Other") setSpecialDayCustomLabel("");
-                      }}
-                    >
-                      <div ref={occasionComboboxAnchor}>
-                        <RegistrationPurposeControl type="select" label="Special Day occasion">
-                          <ComboboxInput
-                            placeholder="Choose an occasion"
-                            aria-label="Special Day occasion"
-                            className="h-10"
-                          />
-                        </RegistrationPurposeControl>
-                      </div>
-                      <ComboboxContent className="auth-register-dropdown" anchor={occasionComboboxAnchor}>
-                        <ComboboxEmpty>No matching occasions.</ComboboxEmpty>
-                        <ComboboxList>
-                          {SPECIAL_DAY_TYPES.map((type) => (
-                            <ComboboxItem key={type} value={type}>{type}</ComboboxItem>
-                          ))}
-                        </ComboboxList>
-                      </ComboboxContent>
-                    </Combobox>
+                    <ChoiceField id="registration-occasion" label="Occasion" placeholder="Choose an occasion" searchLabel="Search occasions" keep="Other"
+                      options={SPECIAL_DAY_TYPES.map((type) => ({ id: type, name: type }))} value={specialDayType}
+                      onChange={(type) => { setSpecialDayType(type); if (type !== "Other") setSpecialDayCustomLabel(""); }} />
                   </div>
                   {specialDayType === "Other" && (
                     <RegistrationPurposeControl type="text" label="Custom special day occasion">

@@ -129,16 +129,19 @@ try {
       await capture("login");
       await page.goto(origin + "/register");
       await page.getByRole("heading",{name:"Find your food court"}).waitFor();
-      const location = page.getByPlaceholder("Choose a location");
+      // Short lists are radio rows. Earlier versions, and long lists, open a box first.
+      const choose = async (row, opener) => { await row.or(opener).first().waitFor(); if (await row.count()) return row; await opener.click(); return null; };
+      const location = page.getByRole("radio",{name:"Meenakshi Towers",exact:true}).or(page.getByPlaceholder("Choose a location")).first();
       await location.waitFor();
       await capture("registration-location");
-      await location.click();
-      await page.getByRole("option",{name:"Meenakshi Towers",exact:true}).click();
+      const locationRow = await choose(page.getByRole("radio",{name:"Meenakshi Towers",exact:true}), page.getByPlaceholder("Choose a location"));
+      if (locationRow) await locationRow.check(); else await page.getByRole("option",{name:"Meenakshi Towers",exact:true}).click();
       const company = page.getByPlaceholder(/^(Search Customer Company|Choose your company)$/);
-      await company.click();
-      await page.getByRole("option",{name:"Example Company",exact:true}).waitFor();
+      const companyRow = await choose(page.getByRole("radio",{name:"Example Company",exact:true}), company);
+      const companyChoice = companyRow || page.getByRole("option",{name:"Example Company",exact:true});
+      await companyChoice.waitFor();
       await capture("registration-company-dropdown");
-      await page.getByRole("option",{name:"Example Company",exact:true}).click();
+      if (companyRow) await companyRow.check(); else await companyChoice.click();
       await page.getByRole("button",{name:"Continue",exact:true}).click();
       await page.getByRole("heading",{name:"Create your account",exact:true}).waitFor();
       await page.getByPlaceholder("Your Name").waitFor();
