@@ -147,6 +147,31 @@ class SuperAdminLocationControllerTest {
 
     @Test
     @WithMockUser(roles = "SUPER_ADMIN")
+    void createLocationSavesOperatorNameAndRejectsBadValues() throws Exception {
+        when(userService.findByPhone("user")).thenReturn(Optional.of(
+                User.builder().phone("user").role(UserRole.SUPER_ADMIN).build()));
+        when(locationCodeService.create(any(Location.class), any())).thenAnswer(invocation -> {
+            Location saved = invocation.getArgument(0);
+            saved.setId(8L);
+            return saved;
+        });
+        String base = "{\"name\":\"Hub\",\"addressLine1\":\"Road 1\",\"city\":\"Hyderabad\",\"district\":\"Hyderabad\","
+                + "\"stateUt\":\"Telangana\",\"pinCode\":\"500090\",\"operatorName\":\"%s\"}";
+        var auth = new org.springframework.security.authentication.UsernamePasswordAuthenticationToken("user", null, java.util.List.of());
+
+        mockMvc.perform(post("/api/admin/locations").principal(auth).contentType(MediaType.APPLICATION_JSON).content(String.format(base, "  Spicy Treatz ")))
+                .andExpect(status().isCreated())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.operatorName").value("Spicy Treatz"));
+
+        mockMvc.perform(post("/api/admin/locations").principal(auth).contentType(MediaType.APPLICATION_JSON).content(String.format(base, "x".repeat(61))))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/admin/locations").principal(auth).contentType(MediaType.APPLICATION_JSON).content(String.format(base, "<b>Spicy</b>")))
+                .andExpect(status().isBadRequest());
+        verify(locationCodeService, times(1)).create(any(Location.class), any());
+    }
+
+    @Test
+    @WithMockUser(roles = "SUPER_ADMIN")
     void createUserRejectsInvalidPhoneBeforeService() throws Exception {
         when(userService.findByPhone("user")).thenReturn(Optional.of(
                 User.builder().phone("user").role(UserRole.SUPER_ADMIN).build()));

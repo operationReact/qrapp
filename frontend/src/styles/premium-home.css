@@ -343,3 +343,5 @@
   .bb-premium-home .bb-retail-tile:active .bb-retail-art {transform:none}
 }
 
+/* "Operated by <vendor>" credit: keep the food court name styling on the name line */
+.bb-premium-home .bb-store-location button > span > span.bb-location-operator {font-size:11px;font-weight:500;opacity:.85}

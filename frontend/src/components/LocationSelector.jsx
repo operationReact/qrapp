@@ -13,6 +13,8 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 
+const operatorNameOf = (location) => (typeof location?.operatorName === "string" ? location.operatorName.trim() : "");
+
 /**
  * dashboard: admin dashboard look ("Food court" instead of "Ordering from", no "Browse all").
  * sectionScoped: regular admins pick among their assigned food courts as a page-level override
@@ -77,6 +79,10 @@ export function LocationSelector({ className = "", home = false, header = false,
   }
 
   const locationName = activeLocation?.name || activeLocation?.title || "Location";
+  // The vendor credited for this food court ("Operated by ..."). Read from the fresh location list,
+  // since the remembered active location may predate the field. Customer views only.
+  const operatorName = dashboard || isAllLocationsSelection(activeLocation) ? "" : operatorNameOf(
+    availableLocations.find((l) => String(l.id) === String(activeLocation?.id)) || activeLocation);
 
   const triggerClass = overlay
     ? `touch-manipulation relative flex min-w-0 items-center gap-2 rounded-xl border border-white/25 bg-black/30 px-3 py-1.5 text-left backdrop-blur-sm ${className}`
@@ -87,12 +93,15 @@ export function LocationSelector({ className = "", home = false, header = false,
       ? <Globe className={`size-[17px] shrink-0 ${overlay ? "text-white" : "text-primary"}`} aria-hidden="true" />
       : <MapPin className={`size-[17px] shrink-0 ${overlay ? "text-white" : "text-primary"}`} aria-hidden="true" />}
     <span className="min-w-0 flex-1 leading-tight">
-      <span className={`block font-semibold uppercase tracking-[0.06em] ${overlay ? "text-white/70" : "text-muted-foreground"} ${header || overlay ? "text-[9px]" : "text-[10px]"}`}>
+      <span className={`bb-location-label block font-semibold uppercase tracking-[0.06em] ${overlay ? "text-white/70" : "text-muted-foreground"} ${header || overlay ? "text-[9px]" : "text-[10px]"}`}>
         {label}
       </span>
-      <span className={`block truncate font-bold text-[13px] ${overlay ? "text-white drop-shadow-sm" : "text-foreground"}`}>
+      <span className={`bb-location-name block truncate font-bold text-[13px] ${overlay ? "text-white drop-shadow-sm" : "text-foreground"}`}>
         {locationName}
       </span>
+      {operatorName && <span className={`bb-location-operator block truncate text-[10px] font-medium ${overlay ? "text-white/80" : "text-muted-foreground"}`}>
+        Operated by <span className="font-semibold" style={{ color: "inherit" }}>{operatorName}</span>
+      </span>}
     </span>
     {chevron && <ChevronDown className={`size-3.5 shrink-0 ${overlay ? "text-white/80" : "text-primary"}`} aria-hidden="true" />}
   </>;
@@ -164,7 +173,10 @@ export function LocationSelector({ className = "", home = false, header = false,
                     setOpen(false);
                   }}
                 >
-                  <span className="truncate pr-2 font-medium">{name}</span>
+                  <span className="min-w-0 pr-2">
+                    <span className="block truncate font-medium">{name}</span>
+                    {!dashboard && operatorNameOf(location) && <span className="block truncate text-xs text-muted-foreground">Operated by {operatorNameOf(location)}</span>}
+                  </span>
                   {isActive && <Check className="size-4 shrink-0" aria-hidden="true" />}
                 </button>
               );

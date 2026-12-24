@@ -85,6 +85,7 @@ public class SuperAdminLocationController {
                 .district(request.getDistrict().trim())
                 .stateUt(request.getStateUt().trim())
                 .pinCode(request.getPinCode().trim())
+                .operatorName(trim(request.getOperatorName()))
                 .active(request.getActive()).build();
         l.setLatitude(request.getLatitude());
         l.setLongitude(request.getLongitude());
@@ -137,6 +138,7 @@ public class SuperAdminLocationController {
         l.setLongitude(request.getLongitude());
         l.setAddress(formatAddress(l));
         l.setActive(request.getActive());
+        if (request.getOperatorName() != null) l.setOperatorName(trim(request.getOperatorName()));
         Location saved = locationCodeService.update(l, null);
         syncPartner(saved, request.getPartnerId(), authentication);
         return locationResponse(saved);

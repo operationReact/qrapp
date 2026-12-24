@@ -521,7 +521,7 @@ function parseCoordinate(value, limit) {
 }
 
 function LocationDialog({ open, onOpenChange, initial, partners = [], partnersReady, onSave, pending, error }) {
-  const [form,setForm]=useState(()=>({name:initial?.name||"",country:"India",addressLine1:initial?.addressLine1||initial?.address||"",addressLine2:initial?.addressLine2||"",landmark:initial?.landmark||"",city:initial?.city||"",district:initial?.district||"",stateUt:initial?.stateUt||"",pinCode:initial?.pinCode||"",latitude:initial?.latitude??"",longitude:initial?.longitude??"",partnerId:initial?.partnerId?String(initial.partnerId):"",active:initial?.active??true}));
+  const [form,setForm]=useState(()=>({name:initial?.name||"",country:"India",addressLine1:initial?.addressLine1||initial?.address||"",addressLine2:initial?.addressLine2||"",landmark:initial?.landmark||"",city:initial?.city||"",district:initial?.district||"",stateUt:initial?.stateUt||"",pinCode:initial?.pinCode||"",latitude:initial?.latitude??"",longitude:initial?.longitude??"",partnerId:initial?.partnerId?String(initial.partnerId):"",operatorName:initial?.operatorName||"",active:initial?.active??true}));
   const [tab,setTab]=useState("Basic");
   const [message,setMessage]=useState("");
   const [photo,setPhoto]=useState(null);
@@ -552,6 +552,7 @@ function LocationDialog({ open, onOpenChange, initial, partners = [], partnersRe
     const fail=(section,msg)=>{setTab(section);setMessage(msg);};
     if(!form.name.trim())return fail("Basic","Enter the location name.");
     if(photoError)return fail("Basic",photoError);
+    if(/[<>]/.test(form.operatorName))return fail("Basic","The operator name can't contain < or >.");
     if(!form.addressLine1.trim()||!form.city.trim()||!form.district.trim()||!INDIA_STATES_AND_UTS.includes(form.stateUt)||!/^\d{6}$/.test(form.pinCode))return fail("Address","Complete the address, city, district, state and six-digit PIN code.");
     const latitude=parseCoordinate(form.latitude,90),longitude=parseCoordinate(form.longitude,180);
     if(latitude===undefined||longitude===undefined||(latitude===null)!==(longitude===null))return fail("Map","Enter both valid coordinates or clear both.");
@@ -572,6 +573,10 @@ function LocationDialog({ open, onOpenChange, initial, partners = [], partnersRe
               {field("name","Location name *",true,{maxLength:255})}
               <label className="bb-invoice-field bb-invoice-wide"><span>Corporate partner (optional)</span><select disabled={pending||!partnersReady} value={form.partnerId} onChange={e=>change("partnerId",e.target.value)}><option value="">No partner assigned</option>{form.partnerId&&!activePartners.some(p=>String(p.id)===form.partnerId)&&<option value={form.partnerId}>{initial?.partnerName||"Existing partner"} (current)</option>}{activePartners.map(p=><option key={p.id} value={p.id}>{p.displayName}</option>)}</select></label>
             </div>
+            <div className="bb-invoice-grid">
+              {field("operatorName","Operated by (optional)",true,{maxLength:60,placeholder:"e.g. Spicy Treatz"})}
+            </div>
+            <p className="bb-settings-note">Shown to customers on the home screen as “Operated by …” for this location only. It's a display credit for the vendor running this food court: it gives no login or access, and is separate from the corporate partner.</p>
             {!partnersReady&&<p className="bb-settings-note">Partner directory is loading or unavailable. Saving is disabled until it loads to protect existing assignments.</p>}
             <div className="bb-location-active"><div><strong>Active location</strong><p>Available for operations when enabled.</p></div><Switch aria-label="Active location" checked={form.active} disabled={pending} onCheckedChange={value=>change("active",value)}/></div>
             <div className="bb-partner-logo-upload"><div className="bb-location-photo-preview">{photoVisible?<img src={photoPreview||locationImageProxyUrl(initial?.id)} alt="Location photo preview"/>:<MapPin size={22}/>}</div><div className="bb-partner-logo-info"><strong>Location photo (optional)</strong><p>JPG, PNG or WEBP · up to 5 MB · 16:9</p><label className="bb-partner-logo-picker">{photoVisible?"Replace photo":"Upload photo"}<input type="file" aria-label="Upload location photo" accept="image/jpeg,image/png,image/webp" disabled={pending} onChange={selectPhoto}/></label>{photoVisible&&<button type="button" disabled={pending} onClick={()=>{setPhoto(null);setRemovePhoto(Boolean(initial?.locationPhotoUrl));setPhotoError("");}}>Remove</button>}{removePhoto&&<button type="button" disabled={pending} onClick={()=>setRemovePhoto(false)}>Undo removal</button>}{photoError&&<p role="alert" className="bb-partner-field-error">{photoError} <button type="button" onClick={()=>setPhotoError("")}>Dismiss</button></p>}</div></div>
@@ -757,7 +762,7 @@ export function ControlCenterLocations() {
     Boolean(filters.search),
   ].filter(Boolean).length;
   const mutation = useMutation({
-    mutationFn: ({ payload, photo, previewCode }) => createAdminLocation({ ...payload, country: "India", name: payload.name.trim(), addressLine1: payload.addressLine1.trim(), addressLine2: (payload.addressLine2 || "").trim(), landmark: (payload.landmark || "").trim(), city: payload.city.trim(), district: payload.district.trim(), stateUt: payload.stateUt.trim(), pinCode: payload.pinCode.trim(), active: payload.active }, photo).then((created) => ({ created, previewCode })),
+    mutationFn: ({ payload, photo, previewCode }) => createAdminLocation({ ...payload, country: "India", name: payload.name.trim(), addressLine1: payload.addressLine1.trim(), addressLine2: (payload.addressLine2 || "").trim(), landmark: (payload.landmark || "").trim(), operatorName: (payload.operatorName || "").trim(), city: payload.city.trim(), district: payload.district.trim(), stateUt: payload.stateUt.trim(), pinCode: payload.pinCode.trim(), active: payload.active }, photo).then((created) => ({ created, previewCode })),
     onSuccess: ({ created, previewCode }) => {
       const code = created?.code || created?.locationCode || created?.data?.code || previewCode || "";
       setLocationDialogOpen(false);

@@ -73,6 +73,10 @@ public class Location {
     @Column(name = "location_photo_key", columnDefinition = "TEXT")
     private String locationPhotoKey;
 
+    /** Vendor credited to customers as running this food court ("Operated by ..."); null = none. */
+    @Column(name = "operator_name", length = 60)
+    private String operatorName;
+
     @Column(name = "is_active", nullable = false)
     @Builder.Default
     private Boolean active = true;
