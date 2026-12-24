@@ -267,11 +267,11 @@ export const Route = createFileRoute("/(auth)/register")({
               <p>{registrationStep === "location"
                 ? (googleLink ? "Choose your food court and company. Then verify your WhatsApp number once." : "Select your location and company for the right menu and offers.")
                 : googleLink ? "Add your WhatsApp number and verify it once to finish creating your account." : "Almost there! Verify your mobile number to get started."}</p>
-              <div className="auth-step-label" aria-live="polite"><span>Step {registrationStep === "location" ? 1 : 2} of 2</span><span>{registrationStep === "location" ? "Food court & company" : "Your details"}</span></div>
-              <div className="auth-register-progress" aria-hidden="true">
-                <span className="is-active" />
-                <span className={registrationStep === "details" ? "is-active" : ""} />
-              </div>
+              <ol className="auth-register-steps" aria-label="Sign-up steps">
+                {[["location", "Food court & company"], ["details", "Your details"]].map(([key, label], index) => (
+                  <li key={key} className={registrationStep === "details" || key === "location" ? "is-reached" : ""} aria-current={registrationStep === key ? "step" : undefined}>{index + 1}. {label}</li>
+                ))}
+              </ol>
             </div>
             {error && (
               <div role="alert" className="mb-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
@@ -347,20 +347,22 @@ export const Route = createFileRoute("/(auth)/register")({
               </FieldContent>
             </Field>
             <Field>
-              <FieldLabel>  Company <span className="text-red-600">*</span></FieldLabel>
+              <FieldLabel>Company <span className="text-red-600">*</span></FieldLabel>
               <FieldContent>
                 {!defaultLocationId && <><div className="google-workplace-disabled" aria-disabled="true">Choose your company <span aria-hidden="true">⌄</span></div><p className="google-workplace-hint">Choose a location first.</p></>}
                 {defaultLocationId && companiesQuery.isLoading && <div className="min-h-12 animate-pulse rounded-xl border bg-muted" aria-label="Loading customer companies" />}
                 {defaultLocationId && companiesQuery.isError && (
                   <p className="auth-form-error" role="alert" aria-live="polite">
-                    {extractApiError(companiesQuery.error, "Customer Companies are temporarily unavailable.")}{" "}
+                    {extractApiError(companiesQuery.error, "Companies are temporarily unavailable.")}{" "}
                     <button type="button" className="auth-inline-retry" onClick={() => companiesQuery.refetch()}>Try again</button>
                   </p>
                 )}
-                {defaultLocationId && companiesQuery.isSuccess && !companiesQuery.data.length && <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-800">No active Customer Companies are available at this Location.</p>}
+                {defaultLocationId && companiesQuery.isSuccess && !companiesQuery.data.length && <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-800">No companies are set up for this food court yet.</p>}
                 {defaultLocationId && companiesQuery.isSuccess && companiesQuery.data.length > 0 && (
                   <Combobox
                     items={companiesQuery.data.map((company) => company.name)}
+                    // "Other" stays in the list whatever is typed, so nobody gets stuck.
+                    filter={(name, query) => name === "Other" || !query || query === customerCompanySearch || name.toLowerCase().includes(query.trim().toLowerCase())}
                     value={customerCompanySearch}
                     onValueChange={(value) => {
                       const selectedCompany = companiesQuery.data.find((company) => company.name === value);
@@ -370,26 +372,24 @@ export const Route = createFileRoute("/(auth)/register")({
                     }}
                   >
                     <div ref={companyComboboxAnchor}>
-                      <RegistrationPurposeControl type="company" placeholder="Search Customer Company">
+                      <RegistrationPurposeControl type="company" label="Company">
                         <ComboboxInput
                           required
-                          placeholder="Search Customer Company"
+                          placeholder="Choose your company"
+                          aria-label="Company"
                           className="h-10"
                         />
                       </RegistrationPurposeControl>
                     </div>
                     <ComboboxContent className="auth-register-dropdown" anchor={companyComboboxAnchor} className="google-workplace-options">
-                      <ComboboxEmpty>No matching Customer Companies.</ComboboxEmpty>
+                      <ComboboxEmpty>No matching company.</ComboboxEmpty>
                       <ComboboxList>
-                        {companiesQuery.data.map((company) => (
-                          <ComboboxItem key={company.id} value={company.name} className="google-workplace-option">
-                            {company.name}
-                          </ComboboxItem>
-                        ))}
+                        {(name) => <ComboboxItem key={name} value={name} className="google-workplace-option">{name}</ComboboxItem>}
                       </ComboboxList>
                     </ComboboxContent>
                   </Combobox>
                 )}
+                {companiesQuery.data?.some((company) => company.name === "Other") && <p className="auth-field-hint">Not in the list? Choose Other.</p>}
               </FieldContent>
             </Field>
                 <Button type="button" className="auth-primary-action auth-register-continue google-workplace-continue"
@@ -458,7 +458,7 @@ export const Route = createFileRoute("/(auth)/register")({
                     <PasswordInput
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="h-10 [&>input]:!pl-10"
+                      className="h-10"
                       id="registration-password"
                       placeholder="Create your password"
                       autoComplete="new-password"

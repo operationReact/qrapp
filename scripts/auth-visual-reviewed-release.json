@@ -1,11 +1,11 @@
 {
-  "reviewedCommit": "1abcadc6f35a97d5d157a0dd976e25dfce37e84e",
-  "reviewedRun": 48338695971,
-  "artifact": 16301558041,
-  "base": "3e4c3204fc7c32889539431a902f3b05b8f10177",
-  "frontendTree": "533d2ecc2b1e6902e38fb8009567736d3d41a8e2",
-  "scriptBlob": "f34b4a46d0e5356da5d648156f448188f94c24d9",
-  "reason": "Reviewed the actual six before/after food-court selection screenshots in artifact 16301558041. Measured all 48 pairs: only the six login-google-location states change dimensions, intentionally removing the archived public location landing behind the dialog. All other 42 pairs match dimensions and remain within the strict pixel threshold. The dialog remains readable and its primary action stays inside each viewport; the 320px screenshot retains a short footer below the overlay. Social onboarding and location landing browser verification passed. No authentication controls or other screen artwork changed.",
+  "reviewedCommit": "cf08b9cd12f52329bb416bc5615b1610b3e3709b",
+  "reviewedRun": 51486448654,
+  "artifact": 17726898909,
+  "base": "f0490cacdd46b86d353c705d4dbac317e465511b",
+  "frontendTree": "96a37c0041ee3c84a56cfd6cad26e08497b4f997",
+  "scriptBlob": "11c03b1e4361670acd7e87118d9000baef96b818",
+  "reason": "The owner asked for this change and approved a before/after picture of both sign-up steps at 360px on 24 Dec 2026. The author (Claude) also looked at 320px and 1440px renders of both steps, made locally with a fallback font. The other sizes and the artifact's own screenshots were not looked at; their sizes come from the run's log. In the run, only the registration screens differ from the base: step names now sit under their own bars, Other is offered as a company, the company box and hint are reworded, and the gap beside the field icons is closed. All login and required-workplace screens are unchanged.",
   "dimensions": {
     "1440x900": [
       900,
@@ -14,7 +14,7 @@
       900,
       909,
       900,
-      1171,
+      1170,
       900
     ],
     "320x568": [
@@ -23,7 +23,7 @@
       638,
       568,
       982,
-      580,
+      596,
       1319,
       790
     ],
@@ -52,9 +52,9 @@
       915,
       915,
       915,
-      930,
+      929,
       915,
-      1267,
+      1266,
       915
     ],
     "768x1024": [
@@ -64,7 +64,7 @@
       1024,
       1024,
       1024,
-      1171,
+      1170,
       1024
     ]
   },

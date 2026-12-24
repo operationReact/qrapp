@@ -47,7 +47,9 @@ try {
           if (el.scrollWidth > window.innerWidth + 1 || document.documentElement.scrollWidth > window.innerWidth + 1)
             throw new Error("Horizontal layout overflow");
         });
-        await page.screenshot({path: out + "/" + prefix + "-" + name + ".png", fullPage:true, animations:"disabled", caret:"hide"});
+        const shot = await page.screenshot({path: out + "/" + prefix + "-" + name + ".png", fullPage:true, animations:"disabled", caret:"hide"});
+        // PNG header: width and height. A review record needs these.
+        console.log("Captured " + prefix + "-" + name + " " + shot.readUInt32BE(16) + "x" + shot.readUInt32BE(20));
       }
       await page.goto(origin + "/login");
       // Current login starts with an account-type chooser; historical bases
@@ -132,7 +134,7 @@ try {
       await capture("registration-location");
       await location.click();
       await page.getByRole("option",{name:"Meenakshi Towers",exact:true}).click();
-      const company = page.getByPlaceholder("Search Customer Company");
+      const company = page.getByPlaceholder(/^(Search Customer Company|Choose your company)$/);
       await company.click();
       await page.getByRole("option",{name:"Example Company",exact:true}).waitFor();
       await capture("registration-company-dropdown");

@@ -711,6 +711,11 @@
 }
 .auth-step-label span:first-child { color: #b33b3d; }
 .auth-step-label + .auth-register-progress { margin-top: 0.5rem; }
+/* Each step's name sits under its own bar, so the current step can't be read as the next one. */
+.auth-register-steps { display: grid; grid-template-columns: 1.4fr 1fr; gap: 0.5rem; margin: 14px 0 0; padding: 0; list-style: none; }
+.auth-register-steps li { padding-top: 7px; border-top: 4px solid #f1e6df; color: #756660; font-size: 0.78rem; font-weight: 500; line-height: 1.3; }
+.auth-register-steps .is-reached { border-top-color: #ff2438; }
+.auth-register-steps [aria-current] { color: #b42338; font-weight: 700; }
 .auth-register-heading h1:focus { outline: none; }
 .auth-summary-label { color: #ad4b3f; font-size: 0.65rem; font-weight: 750; letter-spacing: 0.08em; }
 .auth-field-hint { color: #756660; font-size: 0.78rem; line-height: 1.45; margin-top: 0.2rem; }
@@ -1474,7 +1479,7 @@
 .auth-register-page .auth-primary-action { min-height: 48px; border-radius: 12px; background: var(--bb-auth-red); }
 .auth-register-page .auth-primary-action:hover:not(:disabled) { background: #e51d31; }
 .auth-register-page .auth-register-purpose-icon { color: var(--bb-auth-red); }
-.auth-register-page .auth-register-purpose-control > [data-slot="input-group"] > input { padding-left: 2.5rem; }
+.auth-register-page .auth-register-purpose-control > [data-slot="input-group"] > input { padding-left: 0.25rem; } /* The group already leaves room for the icon. */
 .auth-register-dropdown[data-slot="combobox-content"] { min-width: 0; border-radius: 12px; background: #fff; color: #302824; }
 .auth-register-dropdown [data-slot="combobox-item"] { min-height: 44px; padding-left: 12px; }
 .auth-register-dropdown [data-slot="combobox-item"][data-highlighted] { background: #fff0f2; color: #302824; }
