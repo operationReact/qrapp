@@ -132,7 +132,7 @@ try {
       await capture("registration-location");
       await location.click();
       await page.getByRole("option",{name:"Meenakshi Towers",exact:true}).click();
-      const company = page.getByPlaceholder("Search Customer Company");
+      const company = page.getByPlaceholder(/^(Search Customer Company|Choose your company)$/);
       await company.click();
       await page.getByRole("option",{name:"Example Company",exact:true}).waitFor();
       await capture("registration-company-dropdown");
