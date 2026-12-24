@@ -1,0 +1,15 @@
+# Read-only: how much a phone downloads to show the live home screen, and how fast it arrives.
+name: Check live site speed
+on:
+  workflow_dispatch:
+  push:
+    branches: ["perf/**"]
+    paths: [".github/workflows/prod-speed-check.yml", "scripts/prod-speed-check.py"]
+permissions:
+  contents: read
+jobs:
+  speed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/prod-speed-check.py | tee -a "$GITHUB_STEP_SUMMARY"
