@@ -23,6 +23,7 @@ public class LocationResponse {
     private BigDecimal latitude;
     private BigDecimal longitude;
     private String locationPhotoUrl;
+    private String operatorName;
     private Boolean active;
     private Long partnerId;
     private String partnerName;
@@ -50,6 +51,7 @@ public class LocationResponse {
         response.setLatitude(l.getLatitude());
         response.setLongitude(l.getLongitude());
         response.setLocationPhotoUrl(l.getLocationPhotoUrl());
+        response.setOperatorName(l.getOperatorName());
         response.setActive(l.getActive());
         return response;
     }
