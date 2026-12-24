@@ -334,9 +334,9 @@
 }
 /* With only a few categories the row has room, so show them big enough to enjoy. */
 .bb-premium-home .bb-store-snacks .bb-retail-section:is([data-category-count="1"],[data-category-count="2"],[data-category-count="3"]) .bb-retail-rail {padding-top:18px;gap:8px}
-.bb-premium-home .bb-store-snacks .bb-retail-section:is([data-category-count="1"],[data-category-count="2"],[data-category-count="3"]) .bb-retail-tile {flex-basis:108px;grid-template-rows:80px minmax(16px,auto);gap:5px}
+.bb-premium-home .bb-store-snacks .bb-retail-section:is([data-category-count="1"],[data-category-count="2"],[data-category-count="3"]) .bb-retail-tile {flex-basis:112px;grid-template-rows:80px minmax(16px,auto);gap:5px}
 .bb-premium-home .bb-store-snacks .bb-retail-section:is([data-category-count="1"],[data-category-count="2"],[data-category-count="3"]) .bb-retail-art {width:80px;height:80px}
-.bb-premium-home .bb-store-snacks .bb-retail-section:is([data-category-count="1"],[data-category-count="2"],[data-category-count="3"]) .bb-retail-tile > span {font-size:13px;line-height:16px}
+.bb-premium-home .bb-store-snacks .bb-retail-section:is([data-category-count="1"],[data-category-count="2"],[data-category-count="3"]) .bb-retail-tile > span {font-size:12px;line-height:16px}
 .bb-premium-home .bb-store-snacks .bb-retail-tile--motion .bb-retail-art {background:transparent}
 .bb-premium-home .bb-store-snacks .bb-retail-art .bb-retail-poster {
   position:absolute;inset:0;border-radius:inherit;transform-origin:center bottom;
