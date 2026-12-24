@@ -15,13 +15,17 @@ export default defineConfig(({ command, mode }) => {
   plugins: [
     campaignMotionPackages(),
     ...(prodApi ? [productionProxy({ allowWrites: mode === "prod-api-write" })] : []),
-    TanStackRouterVite(),
+    // Each page loads when it is opened. Home stays in the first file so it shows without a second wait.
+    TanStackRouterVite({ autoCodeSplitting: true, codeSplittingOptions: { splitBehavior: ({ routeId }) => (routeId === "/" ? [] : undefined) } }),
     react(),
     tailwindcss(),
     babel({ presets: [reactCompilerPreset()] }),
   ],
   ...(prodApi || localApi ? { define: { "import.meta.env.VITE_API_URL": JSON.stringify(prodApi ? PROXY_PREFIX : "http://localhost:8080") } } : {}),
   ...(prodApi || localApi ? { server: { host: "localhost", port: 5173, strictPort: true } } : {}),
+  // One stylesheet, so page styles keep the same order as before.
+  // Code used by many pages goes into one file, so opening the app is a few downloads and not dozens.
+  build: { cssCodeSplit: false, rolldownOptions: { output: { codeSplitting: { groups: [{ name: "shared", minShareCount: 6, test: (id) => !/recharts|d3-|\/partner|\/admin|lottie/i.test(id) }] } } } },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

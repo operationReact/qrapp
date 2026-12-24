@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import { useEffect, useMemo, useRef, useState } from "react";
 import RetailMotionArt from "@/components/motion/RetailMotionArt";
 import { CaretRightIcon } from "@phosphor-icons/react";
@@ -29,7 +30,7 @@ function RetailCategoryTile({ category, playing }) {
     <div className="bb-retail-art">
       {animated
         ? <RetailMotionArt artwork={category.motionArtwork} playing={playing} fallback={category.image || fallback} seed={category.key} variant="tile" resolveUrl={resolveImageUrl} />
-        : <img className="bb-retail-poster" src={category.image || fallback} alt="" loading="lazy" decoding="async" onError={event=>{if(event.currentTarget.getAttribute("src")!==fallback)event.currentTarget.src=fallback;}} />}
+        : <FastImage className="bb-retail-poster" src={category.image || fallback} alt="" loading="lazy" decoding="async" onError={event=>{if(event.currentTarget.getAttribute("src")!==fallback)event.currentTarget.src=fallback;}} />}
     </div>
     <span>{category.label}</span>
   </Link>;

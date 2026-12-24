@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import { useEffect, useRef, useState } from "react";
 import { foodIllustration } from "@/lib/storefrontExperience";
 import { useLocation } from "@tanstack/react-router";
@@ -127,7 +128,7 @@ export default function MenuItemCard({
           )}
         >
           {imageSrc && !imgError ? (
-            <img
+            <FastImage
               src={imageSrc}
               alt={item.name}
               onError={() => setImgError(true)}

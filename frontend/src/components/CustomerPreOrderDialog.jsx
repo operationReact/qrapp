@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import { useState, useMemo, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, Navigate } from "@tanstack/react-router";
@@ -293,7 +294,7 @@ function LiveCustomerPreOrderDialog({
         <div className="bb-compact-menu-head"><h2>{schedule.period?.name||"Pre-order"} menu</h2><small>{shownCount} {shownCount===1?"dish":"dishes"}</small></div>
         {isLoading?<div className="bb-compact-grid">{[1,2,3,4].map(i=><Skeleton key={i} className="h-40 rounded-xl"/>)}</div>:isError?<div role="alert">Could not load menu. <Button variant="link" onClick={()=>refetch()}>Retry</Button></div>:!shownCount?<div className="bb-compact-empty">{search||diet!=="ALL"?"No dishes match your filters.":"No dishes available for this meal."}</div>:<div className="bb-compact-grid">
           {sections.flatMap(sec=>sec.items).map(item=>{const qty=quantities[item.id]||0;return <article key={item.id} className="bb-compact-dish">
-            <div className="bb-compact-photo"><UtensilsCrossed size={28}/>{item.imageUrl&&<img src={item.imageUrl} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>}
+            <div className="bb-compact-photo"><UtensilsCrossed size={28}/>{item.imageUrl&&<FastImage src={item.imageUrl} alt="" loading="lazy" onError={e=>{e.currentTarget.hidden=true}}/>}
             {item.isVeg!=null&&<span className="bb-compact-diet"><span className={cn("bb-diet-mark",item.isVeg?"is-veg":"is-nonveg")} role="img" aria-label={item.isVeg?"Veg":"Non-veg"}/></span>}</div>
             <div className="bb-compact-dish-copy"><h3>{item.name}</h3><div><strong>{formatCurrency(item.price)}</strong>{qty>0?<div className="bb-compact-step"><button type="button" aria-label={"Remove one "+item.name} onClick={()=>setQty(item.id,-1)}><MinusIcon/></button><span>{qty}</span><button type="button" disabled={qty>=100} aria-label={"Add one more "+item.name} onClick={()=>setQty(item.id,1)}><PlusIcon/></button></div>:<button type="button" className="bb-compact-add" aria-label={"Add one "+item.name} onClick={()=>setQty(item.id,1)}>ADD +</button>}</div></div>
           </article>})}
@@ -308,7 +309,7 @@ function LiveCustomerPreOrderDialog({
         <section className="bb-review-items">
           <div className="bb-review-heading"><h2><ShoppingBag size={17}/> Your order <small>{count}</small></h2><button className="bb-review-edit" type="button" onClick={()=>setReview(false)} disabled={submitting}>Add items</button></div>
           {selectedItems.map(({item,qty})=><article className="bb-review-item" key={item.id}>
-            <div className="bb-review-thumb"><UtensilsCrossed size={19}/>{item.imageUrl&&<img src={item.imageUrl} alt="" onError={e=>{e.currentTarget.hidden=true}}/>}</div>
+            <div className="bb-review-thumb"><UtensilsCrossed size={19}/>{item.imageUrl&&<FastImage src={item.imageUrl} alt="" onError={e=>{e.currentTarget.hidden=true}}/>}</div>
             <div className="bb-review-item-name"><strong>{item.name}</strong><small>{formatCurrency(item.price)} each</small></div>
             <div className="bb-review-item-end"><strong>{formatCurrency(item.price*qty)}</strong><div className="bb-compact-step"><button type="button" aria-label={"Remove one "+item.name} disabled={submitting} onClick={()=>setQty(item.id,-1)}><MinusIcon/></button><span>{qty}</span><button type="button" aria-label={"Add one more "+item.name} disabled={submitting||qty>=100} onClick={()=>setQty(item.id,1)}><PlusIcon/></button></div></div>
           </article>)}

@@ -19,10 +19,17 @@ function readStoredUser() {
   }
 }
 
+// Returning customers see the app at once while their session is checked in the background.
+// Staff and partners still wait, because their role decides which screens they may open.
+function isReadyCustomer(user) {
+  return user?.role === "CUSTOMER" && !canAccessAdmin(user) && !user.mustChangePassword
+    && Boolean(user.defaultLocation?.id && user.customerCompany?.id);
+}
+
 export const AuthProvider = ({ children }) => {
   const [user, setUserState] = useState(readStoredUser);
   const [authInitialized, setAuthInitialized] = useState(
-    () => !user?.token,
+    () => !user?.token || isReadyCustomer(user),
   );
 
   const pendingSocial = useSyncExternalStore(subscribePendingGoogleLink, getPendingGoogleLink, () => null);

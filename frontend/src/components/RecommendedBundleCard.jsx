@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import PropTypes from "prop-types";
 import {
   SparkleIcon,
@@ -32,7 +33,7 @@ function ItemTile({ item }) {
     <div className="flex flex-col items-center gap-2 w-20 shrink-0">
       <div className="size-20 rounded-lg overflow-hidden border bg-zinc-50 relative">
         {src ? (
-          <img
+          <FastImage
             src={src}
             alt={item.itemName}
             loading="lazy"

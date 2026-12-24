@@ -71,7 +71,7 @@ jobs:
 
       - name: Test location map helpers
         working-directory: frontend
-        run: node --test src/lib/passwordRecovery.test.js src/lib/roles.test.js src/lib/locationMap.test.js src/lib/partnerBranding.test.js src/lib/partnerReports.test.js src/lib/partnerExecutive.test.js src/lib/partnerMobileNavigation.test.js src/lib/partnerFinance.test.js src/lib/partnerNotifications.test.js src/lib/partnerShellLogoStructure.test.js src/lib/portalLoginErrors.test.js src/lib/loginOptions.test.js src/lib/accountDeletion.test.js src/lib/authRegistrationFlow.test.js src/lib/progressiveOnboarding.test.js src/lib/accessSelection.test.js src/lib/broBites.test.js src/lib/menuEditPayload.test.js src/lib/menuCatalogPresentation.test.js src/lib/missingImagesPresentation.test.js src/lib/adminDashboardPresentation.test.js src/lib/menuImageBatch.test.js src/lib/adminCostCenter.test.js src/lib/mrpCatalogCompact.test.js src/lib/hallOfHappinessAdmin.test.js src/lib/customerHomePresentation.test.js src/lib/retailMotionArtwork.test.js src/lib/phonePe.test.js src/lib/walletPresentation.test.js src/lib/wallet.test.js
+        run: node --test src/lib/passwordRecovery.test.js src/lib/roles.test.js src/lib/locationMap.test.js src/lib/partnerBranding.test.js src/lib/partnerReports.test.js src/lib/partnerExecutive.test.js src/lib/partnerMobileNavigation.test.js src/lib/partnerFinance.test.js src/lib/partnerNotifications.test.js src/lib/partnerShellLogoStructure.test.js src/lib/portalLoginErrors.test.js src/lib/loginOptions.test.js src/lib/fastLoading.test.js src/lib/accountDeletion.test.js src/lib/authRegistrationFlow.test.js src/lib/progressiveOnboarding.test.js src/lib/accessSelection.test.js src/lib/broBites.test.js src/lib/menuEditPayload.test.js src/lib/menuCatalogPresentation.test.js src/lib/missingImagesPresentation.test.js src/lib/adminDashboardPresentation.test.js src/lib/menuImageBatch.test.js src/lib/adminCostCenter.test.js src/lib/mrpCatalogCompact.test.js src/lib/hallOfHappinessAdmin.test.js src/lib/customerHomePresentation.test.js src/lib/retailMotionArtwork.test.js src/lib/phonePe.test.js src/lib/walletPresentation.test.js src/lib/wallet.test.js
 
       - name: Build Vite app
         working-directory: frontend
@@ -188,6 +188,25 @@ jobs:
           mv -f "$tmp" "$root/index.html"
           chmod -R a+rX "$root"
           sha256sum "$root/index.html"
+          # Compress the app and the menu on the way to phones. Undone at once if Nginx rejects it.
+          gz=/etc/nginx/conf.d/00-broandbro-gzip.conf
+          {
+            echo 'gzip on;'
+            echo 'gzip_comp_level 5;'
+            echo 'gzip_min_length 1024;'
+            echo 'gzip_vary on;'
+            echo 'gzip_proxied any;'
+            echo 'gzip_types text/css text/javascript application/javascript application/json application/manifest+json application/wasm image/svg+xml;'
+          } > "$gz.new"
+          if nginx -V 2>&1 | grep -q http_gzip_static_module; then
+            echo 'gzip_static on;' >> "$gz.new"
+            find "$root/assets" -type f \( -name '*.js' -o -name '*.css' -o -name '*.wasm' \) | while read -r f; do
+              [ -s "$f.gz" ] && [ ! "$f" -nt "$f.gz" ] || { gzip -9c "$f" > "$f.gz.tmp" && mv -f "$f.gz.tmp" "$f.gz"; }
+            done
+          fi
+          mv -f "$gz.new" "$gz"
+          nginx -t || { rm -f "$gz"; echo "Compression not enabled: Nginx rejected it"; }
+          chmod -R a+rX "$root"
           nginx -t
           systemctl reload nginx
           REMOTE

@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import { useState } from "react";
 import {
   Drawer,
@@ -37,7 +38,7 @@ function ItemPickerCard({ item, inCart, onAdd, onRemove }) {
       {/* Image */}
       <div className="relative h-28 bg-muted overflow-hidden">
         {imgSrc ? (
-          <img
+          <FastImage
             src={imgSrc}
             alt={item.name}
             className="h-full w-full object-cover"

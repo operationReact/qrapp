@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { SparkleIcon, PlusIcon } from "@phosphor-icons/react";
@@ -16,7 +17,7 @@ function Thumbnail({ item }) {
   const art = !url ? artworkDataUri(productArtwork({name:item.itemName})) : null;
   if (!url && !art) return null;
   return <div className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-stone-100">
-    <img src={url || art} alt={url ? item.itemName : "Representative artwork"} className="size-full object-cover" onError={()=>setFailed(true)}/>
+    <FastImage width={240} src={url || art} alt={url ? item.itemName : "Representative artwork"} className="size-full object-cover" onError={()=>setFailed(true)}/>
     {!url && <span className="absolute bottom-0 right-0 bg-white/90 px-1 text-[8px]">ART</span>}
   </div>;
 }

@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import PropTypes from "prop-types";
 import { categoryShortLabel } from "@/lib/storefrontExperience";
 import { useEffect, useRef, useState } from "react";
@@ -19,7 +20,7 @@ const STEP_RATIO = 0.6;
 function CategoryTile({ resolved, failed, onError }) {
   const usePhoto = resolved.isPhoto && !failed;
   return (
-    <img
+    <FastImage width={240}
       src={usePhoto ? resolved.src : failed ? resolved.fallbackSrc || FALLBACK_ICON_SRC : resolved.src}
       alt=""
       loading="lazy"

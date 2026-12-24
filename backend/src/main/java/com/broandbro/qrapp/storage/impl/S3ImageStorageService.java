@@ -2,6 +2,7 @@ package com.broandbro.qrapp.storage.impl;
 
 import com.broandbro.qrapp.config.AwsS3Properties;
 import com.broandbro.qrapp.exception.ImageUploadException;
+import com.broandbro.qrapp.storage.ImageCopies;
 import com.broandbro.qrapp.storage.ImageStorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -10,6 +11,7 @@ import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
+import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
@@ -18,6 +20,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -35,6 +39,8 @@ import java.util.UUID;
 public class S3ImageStorageService implements ImageStorageService {
     private static final Path LOCAL_IMAGE_ROOT = Paths.get(
             System.getProperty("user.dir"), ".local-image-storage").toAbsolutePath().normalize();
+
+    private static final String KEEP_FOREVER = "public, max-age=31536000, immutable";
 
     private final S3Client s3Client;
     private final AwsS3Properties props;
@@ -59,7 +65,16 @@ public class S3ImageStorageService implements ImageStorageService {
             return storeLocally(imageBytes, folder, contentType);
         }
         String key = buildS3Key(folder, contentType);
-        return putObject(imageBytes, props.getBucketName(), key, contentType);
+        // The name is unique, so phones may keep the photo for good.
+        StoredImage stored = putObject(imageBytes, props.getBucketName(), key, contentType, KEEP_FOREVER);
+        if (ImageCopies.needsCopies(key)) {
+            try {
+                putCopies(key, imageBytes);
+            } catch (IOException | RuntimeException ex) {
+                log.warn("[S3] No small copies for {} yet: {}", key, ex.getMessage());
+            }
+        }
+        return stored;
     }
 
     @Override
@@ -110,12 +125,54 @@ public class S3ImageStorageService implements ImageStorageService {
         try {
             s3Client.deleteObject(DeleteObjectRequest.builder()
                     .bucket(props.getBucketName()).key(key).build());
+            deleteCopies(key);
         } catch (S3Exception e) {
             throw new ImageUploadException("Could not delete image key=" + key, e);
         }
     }
 
+    private void putCopies(String key, byte[] original) throws IOException {
+        for (ImageCopies.Copy copy : ImageCopies.make(key, original))
+            putObject(copy.bytes(), props.getBucketName(), copy.key(), copy.contentType(), KEEP_FOREVER);
+    }
+
+    /** Photos stored before small copies existed. Originals are never changed. */
+    public void makeMissingCopies() {
+        if (!props.isEnabled()) return;
+        Set<String> keys = new HashSet<>();
+        for (String folder : ImageCopies.FOLDERS)
+            s3Client.listObjectsV2Paginator(ListObjectsV2Request.builder().bucket(props.getBucketName()).prefix(folder).build())
+                    .contents().forEach(object -> keys.add(object.key()));
+        int made = 0, failed = 0;
+        for (String key : keys) {
+            if (!ImageCopies.needsCopies(key) || keys.containsAll(ImageCopies.keysFor(key))) continue;
+            try {
+                putCopies(key, readImage(key).bytes());
+                made++;
+            } catch (IOException | RuntimeException ex) {
+                failed++;
+                log.warn("[S3] No small copies for {}: {}", key, ex.getMessage());
+            }
+        }
+        log.info("[S3] Small photo copies ready: {} photos done, {} failed", made, failed);
+    }
+
+    private void deleteCopies(String key) {
+        if (!ImageCopies.needsCopies(key)) return;
+        for (String copy : ImageCopies.keysFor(key)) {
+            try {
+                s3Client.deleteObject(DeleteObjectRequest.builder().bucket(props.getBucketName()).key(copy).build());
+            } catch (RuntimeException ex) {
+                log.warn("[S3] Could not delete small copy {}: {}", copy, ex.getMessage());
+            }
+        }
+    }
+
     private StoredImage putObject(byte[] imageBytes, String bucket, String key, String contentType) {
+        return putObject(imageBytes, bucket, key, contentType, null);
+    }
+
+    private StoredImage putObject(byte[] imageBytes, String bucket, String key, String contentType, String cacheControl) {
         log.info("[S3] Uploading {} bytes to s3://{}/{}", imageBytes.length, bucket, key);
 
         try {
@@ -123,6 +180,7 @@ public class S3ImageStorageService implements ImageStorageService {
                     .bucket(bucket)
                     .key(key)
                     .contentType(contentType)
+                    .cacheControl(cacheControl)
                     .contentLength((long) imageBytes.length)
                     // Remove ACL if your bucket enforces BPA (Block Public Access)
                     // and uses a bucket policy for public reads instead.
@@ -262,6 +320,7 @@ public class S3ImageStorageService implements ImageStorageService {
         String bucket = props.getBucketName();
         try {
             s3Client.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(key).build());
+            deleteCopies(key);
             log.info("[S3] Deleted s3://{}/{}", bucket, key);
         } catch (S3Exception e) {
             log.warn("[S3] Failed to delete s3://{}/{}: {}", bucket, key, e.awsErrorDetails().errorMessage());

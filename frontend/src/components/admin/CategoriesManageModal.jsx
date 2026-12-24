@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -122,7 +123,7 @@ function CategoryRow({ category, count, index, total, reordering, busy, activeLo
           className="relative size-14 shrink-0 overflow-hidden rounded-lg bg-muted outline-none focus-visible:ring-2 focus-visible:ring-primary"
           aria-label={category.imageUrl ? `Change photo for ${name}` : `Add photo for ${name}`}>
           {category.imageUrl
-            ? <img src={category.imageUrl} alt="" className="size-full object-cover" />
+            ? <FastImage src={category.imageUrl} alt="" className="size-full object-cover" />
             : <span className="flex size-full flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-muted-foreground"><CameraIcon size={18} />Add</span>}
           {imageBusy && <span className="absolute inset-0 flex items-center justify-center bg-background/70 text-[10px] font-semibold">{generateMut.isPending ? "AI…" : "…"}</span>}
         </DropdownMenuTrigger>
@@ -563,7 +564,7 @@ export default function CategoriesManageModal({
                     <li key={item.id} className="flex items-center gap-3 p-2.5 rounded-md border border-border bg-card opacity-70">
                       <div className="size-8 rounded-md overflow-hidden bg-muted shrink-0">
                         {item.imageUrl ? (
-                          <img src={item.imageUrl} alt={item.name} className="size-full object-cover opacity-60" />
+                          <FastImage width={240} src={item.imageUrl} alt={item.name} className="size-full object-cover opacity-60" />
                         ) : (
                           <div className="size-full flex items-center justify-center text-zinc-300 text-base">🍽️</div>
                         )}

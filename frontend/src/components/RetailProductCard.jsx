@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import PropTypes from "prop-types";
 import { useState } from "react";
 import { MinusIcon, PlusIcon, ShoppingBagIcon } from "@phosphor-icons/react";
@@ -18,7 +19,7 @@ function imageUrl(item) {
 function RetailProductMedia({ item, sources, failed, onFail }) {
   const current = sources.find(source=>!failed.includes(source.url));
   return <div className="bb-retail-media">
-    {current ? <img key={current.url} src={current.url} alt={current.artwork ? "Representative product artwork" : item.name} loading="lazy" decoding="async" onError={()=>onFail(current.url)}/> : <div className="bb-retail-no-image"><ShoppingBagIcon size={30} weight="thin"/><span>Photo unavailable</span></div>}
+    {current ? <FastImage key={current.url} src={current.url} alt={current.artwork ? "Representative product artwork" : item.name} loading="lazy" decoding="async" onError={()=>onFail(current.url)}/> : <div className="bb-retail-no-image"><ShoppingBagIcon size={30} weight="thin"/><span>Photo unavailable</span></div>}
     {current?.artwork && <span className="bb-retail-art-label">ART</span>}
     {typeof item.isVeg==="boolean" && <span role="img" aria-label={item.isVeg?"Veg":"Non veg"} className={"bb-retail-diet "+(item.isVeg?"is-veg":"is-nonveg")}><i/></span>}
   </div>;

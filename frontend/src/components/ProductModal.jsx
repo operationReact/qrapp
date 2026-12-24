@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import { useState } from "react";
 import { useCart } from "../context/CartContext";
 import PropTypes from 'prop-types';
@@ -22,7 +23,7 @@ export default function ProductModal({ item, onClose }) {
 
             <div className="z-10 max-h-[90vh] w-full overflow-y-auto rounded-[1.75rem] bg-white p-4 shadow-xl md:max-w-md md:p-6">
                 {imageSrc && (
-                    <img loading="lazy" src={imageSrc} alt={item.name} className="mb-4 h-44 w-full rounded-2xl object-cover opacity-0 transition-opacity duration-500 md:h-56" onLoad={(e)=> e.currentTarget.classList.remove('opacity-0')} />
+                    <FastImage width={1024} loading="lazy" src={imageSrc} alt={item.name} className="mb-4 h-44 w-full rounded-2xl object-cover opacity-0 transition-opacity duration-500 md:h-56" onLoad={(e)=> e.currentTarget.classList.remove('opacity-0')} />
                 )}
                 <h3 className="text-xl font-semibold">{item.name}</h3>
                 <p className="text-sm text-gray-600">{item.description}</p>

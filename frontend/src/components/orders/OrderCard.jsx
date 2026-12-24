@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import { Fragment, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -97,7 +98,7 @@ function OrderItemImage({ item }) {
   }
 
   return (
-    <img
+    <FastImage width={240}
       src={imageUrl}
       alt={item.name || "Menu item"}
       loading="lazy"
