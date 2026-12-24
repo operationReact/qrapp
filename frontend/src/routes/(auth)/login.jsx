@@ -356,7 +356,8 @@ export const Route = createFileRoute("/(auth)/login")({
               </div>
               </section>
             </form>
-            {selectedPortal === "customer" && !googleLink && <>
+            {/* Google and Apple sign-in here need a pop-up window, which the iPhone app does not allow. */}
+            {selectedPortal === "customer" && !googleLink && !customerOnly && <>
               {(googleAvailable || appleAvailable) && (
                 <p className="auth-login-separator auth-social-divider"><span>or continue with</span></p>
               )}

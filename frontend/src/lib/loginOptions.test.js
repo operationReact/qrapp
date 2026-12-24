@@ -14,4 +14,5 @@ test("only the iPhone app hides the business logins", () => {
 test("the login screen starts on the customer form in the iPhone app", () => {
   const route = readFileSync(new URL("../routes/(auth)/login.jsx", import.meta.url), "utf8");
   assert.match(route, /customerOnly \|\| getPendingGoogleLink\(\)/);
+  assert.match(route, /!googleLink && !customerOnly && <>\s*\{\(googleAvailable/);
 });
