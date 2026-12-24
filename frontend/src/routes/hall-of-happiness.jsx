@@ -1,10 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQuery, useQueries } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftIcon, ArrowRightIcon, CameraIcon, ConfettiIcon, SparkleIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { hallOfHappinessOptions } from "@/query/options/hall-of-happiness";
 import { myPartyOrdersOptions } from "@/query/options/party-orders";
-import { getHallOfHappinessEligibility } from "@/services/hall-of-happiness-service";
+import { getHallBlocks, getHallOfHappinessEligibility, unblockAllHallOwners } from "@/services/hall-of-happiness-service";
 import CelebrationAmbientLayer from "@/components/home/CelebrationAmbientLayer";
 import CustomerHallPhotoUpload from "@/components/CustomerHallPhotoUpload";
 import { useAuth } from "@/context/AuthContext";
@@ -76,6 +76,18 @@ function HallOfHappinessPage() {
     enabled: Boolean(user?.token),
   }));
   const photos = query.data?.content || [];
+
+  const queryClient = useQueryClient();
+  const blocks = useQuery({
+    queryKey: ["hall-of-happiness", "blocks"],
+    queryFn: getHallBlocks,
+    enabled: Boolean(user?.token),
+  });
+  const unblock = useMutation({
+    mutationFn: unblockAllHallOwners,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["hall-of-happiness"] }),
+  });
+  const blockedCount = blocks.data?.count || 0;
 
   const handleMemoryClick = (photo) => {
     setSelectedMemory(photo);
@@ -166,6 +178,14 @@ function HallOfHappinessPage() {
             <p className="font-medium">Hall of Happiness</p>
             <p className="mt-1 text-sm text-muted-foreground">Memories from our Bro &amp; Bro celebrations will appear here.</p>
           </div>
+        )}
+        {blockedCount > 0 && (
+          <p className="mt-6 text-sm text-muted-foreground">
+            You&apos;ve blocked {blockedCount} {blockedCount === 1 ? "person" : "people"}.{" "}
+            <button type="button" disabled={unblock.isPending} onClick={() => unblock.mutate()} className="min-h-11 font-semibold text-foreground underline">
+              {blockedCount === 1 ? "Unblock" : "Unblock all"}
+            </button>
+          </p>
         )}
       </main>
 

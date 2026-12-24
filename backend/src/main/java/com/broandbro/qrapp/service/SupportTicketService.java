@@ -50,7 +50,11 @@ public class SupportTicketService {
                     "ACCOUNT_LOGIN", "APP_PROBLEM", "FEEDBACK", "OTHER"));
     private static final Set<String> HIGH_PRIORITY = Set.of("FOOD_SAFETY", "HYGIENE");
 
+    /** Raised by the Report and Block buttons on shared photos, not from the Help Centre form. */
+    public static final String PHOTO_REPORT = "PHOTO_REPORT";
+
     static final int MAX_ACTIVE_TICKETS_PER_CUSTOMER = 5;
+    static final int MAX_ACTIVE_PHOTO_REPORTS = 20;
     static final String STAFF_DISPLAY_NAME = "Support team";
 
     private final SupportTicketRepository tickets;
@@ -113,13 +117,30 @@ public class SupportTicketService {
                     .orElseThrow(() -> new IllegalArgumentException("Select a valid food court."));
         }
 
+        return open(user, t, c, s, body, HIGH_PRIORITY.contains(c), orderId, resolvedLocation);
+    }
+
+    /** Puts a reported photo in the Help Desk queue. Reporting the same photo again is ignored.
+     *  False means this customer already has too many reports waiting. */
+    @Transactional
+    public boolean createPhotoReport(User user, Long photoId, Long locationId, String detail) {
+        requireCustomer(user);
+        String subject = "Reported photo #" + photoId;
+        if (tickets.existsByUserIdAndCategoryAndSubjectAndStatusIn(user.getId(), PHOTO_REPORT, subject, ACTIVE_STATUSES)) return true;
+        if (tickets.countByUserIdAndCategoryAndStatusIn(user.getId(), PHOTO_REPORT, ACTIVE_STATUSES) >= MAX_ACTIVE_PHOTO_REPORTS) return false;
+        open(user, TYPE_COMPLAINT, PHOTO_REPORT, subject,
+                "Hall of Happiness photo #" + photoId + " was reported. " + detail, true, null, locationId);
+        return true;
+    }
+
+    private TicketView open(User user, String t, String c, String s, String body, boolean high, Long orderId, Long resolvedLocation) {
         LocalDateTime now = BusinessTime.now();
         SupportTicket ticket = new SupportTicket();
         ticket.setTicketType(t);
         ticket.setCategory(c);
         ticket.setSubject(s);
         ticket.setStatus(OPEN);
-        ticket.setPriority(HIGH_PRIORITY.contains(c) ? "HIGH" : "NORMAL");
+        ticket.setPriority(high ? "HIGH" : "NORMAL");
         ticket.setUserId(user.getId());
         ticket.setCustomerName(user.getName());
         ticket.setCustomerPhone(user.getPhone());

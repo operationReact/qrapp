@@ -29,7 +29,8 @@ import java.util.*;
  * Enabled only when {@code app.apple.client-ids} is configured (comma-separated
  * — the Services ID used by the web/JS flow and/or the iOS bundle id used by the
  * native flow). The identity token is verified directly (no client-secret JWT),
- * which is sufficient to authenticate the user.
+ * which is sufficient to authenticate the user. The one-time code is only used to
+ * keep a token that can be revoked on account deletion; see {@link AppleTokenService}.
  */
 @Service
 public class AppleCustomerAuthService {
@@ -41,22 +42,28 @@ public class AppleCustomerAuthService {
     private final String redirectUri;
     private final UserRepository users;
     private final UserService userService;
+    private final AppleTokenService appleTokens;
     private final JwtDecoder decoder;
     private final SecureRandom random = new SecureRandom();
     private final Cache<String, Boolean> nonces = Caffeine.newBuilder().maximumSize(10000)
             .expireAfterWrite(Duration.ofMinutes(5)).build();
     private final Cache<String, String> tickets = Caffeine.newBuilder().maximumSize(10000)
             .expireAfterWrite(Duration.ofMinutes(60)).build();
+    // Apple refresh tokens waiting for the WhatsApp step that links the account, by ticket.
+    private final Cache<String, AppleTokenService.AppleToken> pendingTokens = Caffeine.newBuilder().maximumSize(10000)
+            .expireAfterWrite(Duration.ofMinutes(60)).build();
 
     public AppleCustomerAuthService(@Value("${app.apple.client-ids:}") String clientIdsCsv,
                                     @Value("${app.apple.redirect-uri:}") String redirectUri,
-                                    UserRepository users, UserService userService) {
+                                    UserRepository users, UserService userService,
+                                    AppleTokenService appleTokens) {
         this.clientIds = Arrays.stream(clientIdsCsv.split(","))
                 .map(String::trim).filter(AppleCustomerAuthService::looksLikeAppleClientId).distinct().toList();
         this.primaryClientId = clientIds.isEmpty() ? "" : clientIds.get(0);
         this.redirectUri = redirectUri.trim();
         this.users = users;
         this.userService = userService;
+        this.appleTokens = appleTokens;
         if (!enabled()) { decoder = null; return; }
         NimbusJwtDecoder jwtDecoder = NimbusJwtDecoder.withJwkSetUri(JWKS_URI).build();
         jwtDecoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefault(), jwt -> {
@@ -100,7 +107,7 @@ public class AppleCustomerAuthService {
         return out;
     }
 
-    public Map<String, Object> exchange(String idToken, String nonce) {
+    public Map<String, Object> exchange(String idToken, String nonce, String code) {
         if (!enabled() || idToken == null || idToken.length() > 12000 || nonce == null
                 || nonces.asMap().remove(nonce) == null) throw new OtpException("apple_sign_in_unavailable");
         Jwt jwt;
@@ -109,11 +116,16 @@ public class AppleCustomerAuthService {
         if (!nonceMatches(nonce, jwt.getClaimAsString("nonce")))
             throw new OtpException("invalid_apple_credential");
         String subject = jwt.getSubject();
+        String clientId = jwt.getAudience().stream().filter(clientIds::contains).findFirst().orElse(primaryClientId);
+        var appleToken = appleTokens.exchangeCode(code, clientId);
         if (users.findByAppleSubject(subject).isPresent()) {
-            return Map.of("status", "signed_in", "session", userService.loginVerifiedAppleCustomer(subject));
+            LoginResponse session = userService.loginVerifiedAppleCustomer(subject);
+            appleToken.ifPresent(token -> appleTokens.save(session.getUser().getId(), token));
+            return Map.of("status", "signed_in", "session", session);
         }
         String ticket = randomToken();
         tickets.put(ticket, subject);
+        appleToken.ifPresent(token -> pendingTokens.put(ticket, token));
         return Map.of("status", "mobile_verification_required", "ticket", ticket, "name", "");
     }
 
@@ -138,6 +150,8 @@ public class AppleCustomerAuthService {
             throw new OtpException("apple_account_already_linked");
         user.setAppleSubject(subject);
         users.saveAndFlush(user);
+        AppleTokenService.AppleToken token = pendingTokens.asMap().remove(ticket);
+        if (token != null) appleTokens.save(user.getId(), token);
     }
 
     /**

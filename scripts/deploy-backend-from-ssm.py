@@ -88,6 +88,11 @@ def main():
         "APP_GOOGLE_CLIENT_ID": get("google/clientId") or ("636702789664-a54ekq0bsq8peq3f42fdd7m18clrgn88.apps.googleusercontent.com" if env == "prod" else ""),
         "APP_APPLE_CLIENT_IDS": get("apple/clientIds"),
         "APP_APPLE_REDIRECT_URI": get("apple/redirectUri"),
+        # Optional: lets account deletion cancel Sign in with Apple. The .p8 body goes on one line.
+        "APP_APPLE_TEAM_ID": get("apple/teamId"),
+        "APP_APPLE_KEY_ID": get("apple/keyId"),
+        "APP_APPLE_PRIVATE_KEY": "".join(line.strip() for line in (get("apple/privateKey") or "").splitlines()
+                                         if not line.startswith("-----")),
     }
     # Both dev and prod are customer-facing in the new account: refuse to
     # launch payment/OTP paths with Terraform placeholder credentials.

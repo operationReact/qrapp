@@ -1,0 +1,17 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { isCustomerOnlyApp } from "./loginOptions.js";
+
+const app = (platform) => ({ Capacitor: { getPlatform: () => platform } });
+test("only the iPhone app hides the business logins", () => {
+  assert.equal(isCustomerOnlyApp(app("ios")), true);
+  assert.equal(isCustomerOnlyApp(app("android")), false);
+  assert.equal(isCustomerOnlyApp(app("web")), false);
+  assert.equal(isCustomerOnlyApp({}), false);
+  assert.equal(isCustomerOnlyApp(undefined), false);
+});
+test("the login screen starts on the customer form in the iPhone app", () => {
+  const route = readFileSync(new URL("../routes/(auth)/login.jsx", import.meta.url), "utf8");
+  assert.match(route, /customerOnly \|\| getPendingGoogleLink\(\)/);
+});

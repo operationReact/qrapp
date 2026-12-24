@@ -45,6 +45,8 @@ class AccountDeletionServiceTest {
     @Mock PasswordResetAuthorizationRepository passwordResetAuthorizationRepository;
     @Mock PasswordEncoder passwordEncoder;
     @Mock UserService userService;
+    @Mock HallSafetyService hallSafetyService;
+    @Mock AppleTokenService appleTokenService;
 
     @InjectMocks AccountDeletionService service;
 
@@ -59,6 +61,8 @@ class AccountDeletionServiceTest {
                 .specialDayType("Birthday")
                 .specialDayCustomLabel("label")
                 .token("bearer-token")
+                .googleSubject("google-1")
+                .appleSubject("apple-1")
                 .role(UserRole.CUSTOMER)
                 .isAdmin(false)
                 .isSuperUser(false)
@@ -99,8 +103,41 @@ class AccountDeletionServiceTest {
         assertNull(user.getSpecialDayType());
         assertNull(user.getSpecialDayCustomLabel());
         assertNull(user.getToken());
+        assertNull(user.getGoogleSubject());
+        assertNull(user.getAppleSubject());
+        verify(hallSafetyService).removeEverythingFrom(42L);
+        verify(appleTokenService).take(42L);
         assertFalse(user.getActive());
         verify(userRepository).save(user);
+    }
+
+    @Test
+    void codeVerifiedDeletionNeedsNoPasswordAndReturnsTheAppleToken() {
+        User user = customer();
+        var token = new AppleTokenService.AppleToken("in.broandbro.signin", "refresh");
+        when(userRepository.findById(42L)).thenReturn(Optional.of(user));
+        when(orderRepository.findAllByUserIdOrderByCreatedAtDescIdDesc(42L)).thenReturn(List.of());
+        when(walletRepository.findByUserId(42L)).thenReturn(Optional.empty());
+        when(passwordEncoder.encode(any())).thenReturn("$2a$random");
+        when(appleTokenService.take(42L)).thenReturn(Optional.of(token));
+
+        assertEquals(Optional.of(token), service.deleteVerifiedAccount(42L));
+
+        verify(passwordEncoder, never()).matches(any(), any());
+        assertFalse(user.getActive());
+    }
+
+    @Test
+    void codeVerifiedDeletionStillRespectsOpenOrders() {
+        User user = customer();
+        when(userRepository.findById(42L)).thenReturn(Optional.of(user));
+        when(orderRepository.findAllByUserIdOrderByCreatedAtDescIdDesc(42L))
+                .thenReturn(List.of(order(OrderStatus.PREPARING)));
+
+        assertThrows(AccountDeletionException.class, () -> service.requireDeletable(42L));
+        assertThrows(AccountDeletionException.class, () -> service.deleteVerifiedAccount(42L));
+        assertTrue(user.getActive());
+        verify(hallSafetyService, never()).removeEverythingFrom(any());
     }
 
     @Test

@@ -12,6 +12,7 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
+import PhotoSafetyActions from "./PhotoSafetyActions";
 import { Button } from "@/components/ui/button";
 
 const SOURCE_BADGES = {
@@ -33,7 +34,6 @@ export function CustomerMemoryDetailView({ open, onOpenChange, memory }) {
 
   if (!memory) return null;
 
-  const ContentComponent = isMobile ? DrawerContent : DialogContent;
   const HeaderComponent = isMobile ? DrawerHeader : DialogHeader;
   const TitleComponent = isMobile ? DrawerTitle : DialogTitle;
   const badge = SOURCE_BADGES[memory.sourceType];
@@ -56,7 +56,7 @@ export function CustomerMemoryDetailView({ open, onOpenChange, memory }) {
         </TitleComponent>
       </HeaderComponent>
 
-      <div className={`px-4 md:px-6 py-4 space-y-6 ${isMobile ? "pb-20" : ""}`}>
+      <div className={`px-4 md:px-6 py-4 space-y-6 ${isMobile ? "pb-8" : ""}`}>
         {/* IMAGE */}
         <div className="relative aspect-video bg-neutral-900 rounded-lg overflow-hidden">
           {imageFailed ? (
@@ -155,6 +155,8 @@ export function CustomerMemoryDetailView({ open, onOpenChange, memory }) {
             </div>
           )}
         </div>
+
+        <PhotoSafetyActions key={memory.id} photo={memory} onDone={() => onOpenChange(false)} />
       </div>
     </>
   );
@@ -162,7 +164,9 @@ export function CustomerMemoryDetailView({ open, onOpenChange, memory }) {
   if (isMobile) {
     return (
       <Drawer open={open} onOpenChange={onOpenChange}>
-        {content}
+        <DrawerContent>
+          <div className="overflow-y-auto">{content}</div>
+        </DrawerContent>
       </Drawer>
     );
   }

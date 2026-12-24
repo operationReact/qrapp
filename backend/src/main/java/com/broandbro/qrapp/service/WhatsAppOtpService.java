@@ -264,6 +264,17 @@ public class WhatsAppOtpService {
         return userService.loginVerifiedCustomer(phone);
     }
 
+    /** For a signed-in customer who wants to delete their account without a password. */
+    public void requestAccountDeletionOtp(String accountPhone) {
+        requestOtp(PhoneNumberNormalizer.normalize(accountPhone), OtpPurpose.ACCOUNT_DELETION, null, null, null);
+    }
+
+    // Wrong attempts must be counted even though the caller sees an error.
+    @Transactional(noRollbackFor = OtpException.class)
+    public void verifyAccountDeletionOtp(String accountPhone, String submittedOtp) {
+        consume(PhoneNumberNormalizer.normalize(accountPhone), submittedOtp, OtpPurpose.ACCOUNT_DELETION);
+    }
+
     private java.util.Optional<com.broandbro.qrapp.entity.User> findPasswordRecoveryAccount(String phone) {
         // Legacy seeded accounts store the national number; OTPs remain canonical E.164.
         var canonical = userRepository.findByPhone(phone);

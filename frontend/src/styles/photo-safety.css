@@ -1,0 +1,13 @@
+/* Report and block controls on shared photos. Inherits text colour, so it works on light and dark dialogs. */
+.bb-photo-safety{font-size:14px;line-height:1.4}
+.bb-photo-safety fieldset{border:0;margin:0;padding:0}
+.bb-photo-safety legend{font-weight:650;padding:0;margin-bottom:4px}
+.bb-photo-safety label{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.bb-photo-safety input{width:18px;height:18px;flex:none;accent-color:#e51d31}
+.bb-photo-safety p{margin:0}
+.bb-photo-safety-actions{display:flex;flex-wrap:wrap;gap:8px}
+.bb-photo-safety > .bb-photo-safety-actions{margin-top:10px}
+.bb-photo-safety-actions button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 14px;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:10px;background:transparent;color:inherit;font-size:13px;font-weight:600}
+.bb-photo-safety-actions button.is-primary{background:#c8182b;border-color:#c8182b;color:#fff}
+.bb-photo-safety-actions button:disabled{opacity:.5}
+.bb-photo-safety-actions button:focus-visible,.bb-photo-safety input:focus-visible{outline:2px solid #d99b51;outline-offset:2px}

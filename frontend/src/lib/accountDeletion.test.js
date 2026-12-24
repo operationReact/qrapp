@@ -22,3 +22,8 @@ test("falls back to the generic message for unknown or network errors", () => {
     DEFAULT_ACCOUNT_DELETION_ERROR,
   );
 });
+
+test("explains problems with the WhatsApp code", () => {
+  for (const [code, text] of [["invalid_otp", /didn't match/], ["invalid_or_expired_otp", /expired/], ["resend_cooldown", /Wait a minute/], ["code_delivery_failed", /WhatsApp/]])
+    assert.match(getAccountDeletionErrorMessage({ response: { data: { error: code } } }), text);
+});

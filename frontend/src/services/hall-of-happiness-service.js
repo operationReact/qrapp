@@ -12,6 +12,18 @@ export const setHallOfHappinessEnabled = (locationId, enabled) =>
 export const getMyHallOfHappinessPhotos = ({ page = 0, size = 50 } = {}) =>
   apiClient.get("/api/hall-of-happiness/my", { params: { page, size } }).then((r) => r.data);
 
+export const reportHallPhoto = (id, reason) =>
+  apiClient.post(`/api/hall-of-happiness/photos/${id}/report`, { reason }).then((r) => r.data);
+
+export const blockHallPhotoOwner = (id) =>
+  apiClient.post(`/api/hall-of-happiness/photos/${id}/block`).then((r) => r.data);
+
+export const getHallBlocks = () =>
+  apiClient.get("/api/hall-of-happiness/my/blocks").then((r) => r.data);
+
+export const unblockAllHallOwners = () =>
+  apiClient.delete("/api/hall-of-happiness/my/blocks").then((r) => r.data);
+
 export const withdrawHallPhoto = (id) =>
   apiClient.delete(`/api/hall-of-happiness/my/${id}`).then((r) => r.data);
 

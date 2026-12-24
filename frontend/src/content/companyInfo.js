@@ -453,7 +453,7 @@ export const companyInfoPages = {
       {
         title: "Deleting your account",
         bullets: [
-          "You can permanently delete your account from the Profile page while signed in. You will be asked to confirm your password.",
+          "You can permanently delete your account from the Profile page while signed in. You will be asked to confirm with your password or a code sent to your WhatsApp number.",
           "Deletion removes your name, phone-number sign-in, password, date of birth and special dates, and your sign-in tokens. Your phone number is also removed from your past order records.",
           "Accounts with an order still in progress or a remaining wallet balance cannot be deleted until these are settled. Staff accounts must be handled by support.",
           "Order, payment, wallet and tax (invoice) records are kept for the period required by law and are not erased on deletion. Invoices already issued keep the customer name and phone number printed on them for tax compliance.",
@@ -478,8 +478,8 @@ export const companyInfoPages = {
         title: "How to delete your account",
         bullets: [
           "Open the BroBro Food Delivery app or the website and sign in.",
-          "Go to Profile, then choose Delete account.",
-          "Enter your password to confirm. Deletion is permanent and cannot be undone.",
+          "Go to Profile, open Account & security, then choose Delete my account.",
+          "Confirm with your password, or with a code sent to your WhatsApp number. Deletion is permanent and cannot be undone.",
           "If you cannot sign in, contact us using the details below and we will help you.",
         ],
       },
@@ -488,6 +488,7 @@ export const companyInfoPages = {
         bullets: [
           "Your name, phone-number sign-in, password, date of birth and special dates, and your sign-in tokens.",
           "Your phone number is removed from your past order records.",
+          "Photos you shared in Hall of Happiness, and any link to your Google or Apple sign-in.",
         ],
       },
       {

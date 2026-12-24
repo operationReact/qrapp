@@ -75,6 +75,18 @@ class SupportTicketServiceTest {
     }
 
     @Test
+    void photoReportsReachTheQueueOnceAsHighPriority() {
+        assertTrue(service.createPhotoReport(customer, 9L, 3L, "Reason: It is spam or misleading."));
+        assertTrue(saved.get(0).getBody().contains("photo #9"));
+        when(tickets.existsByUserIdAndCategoryAndSubjectAndStatusIn(eq(7L), eq("PHOTO_REPORT"), eq("Reported photo #9"), any())).thenReturn(true);
+        assertTrue(service.createPhotoReport(customer, 9L, 3L, "again"));
+        verify(tickets, times(1)).saveAndFlush(argThat(t -> "HIGH".equals(t.getPriority()) && t.getLocationId() == 3L));
+        when(tickets.countByUserIdAndCategoryAndStatusIn(eq(7L), eq("PHOTO_REPORT"), any())).thenReturn(20L);
+        assertFalse(service.createPhotoReport(customer, 10L, 3L, "more"));
+        assertThrows(IllegalArgumentException.class, () -> service.create(customer, "COMPLAINT", "PHOTO_REPORT", "x", "y", null, null));
+    }
+
+    @Test
     void rejectsWrongTopicSomeoneElsesOrderAndADuplicateOpenComplaint() {
         assertThrows(IllegalArgumentException.class, () -> service.create(customer, "SUPPORT", "FOOD_SAFETY", "x", "y", null, null));
         when(orders.findById(100L)).thenReturn(Optional.of(order(99L, 3L)));
