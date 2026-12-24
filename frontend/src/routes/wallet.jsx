@@ -293,7 +293,7 @@ export default function WalletPage() {
             )}
           </section>
           <footer className="bb-wallet-footer" aria-label="Wallet help and legal information">
-            <div className="bb-wallet-help"><Headphones size={18} aria-hidden="true"/><span>Need wallet assistance?</span><Link to="/help-support">Get help</Link></div>
+            <div className="bb-wallet-help"><Headphones size={18} aria-hidden="true"/><span>Need wallet assistance?</span><Link to="/support/new" search={{ type: "SUPPORT", category: "WALLET" }}>Get help</Link></div>
             <nav aria-label="Wallet policies"><Link to="/privacy-policy">Privacy</Link><Link to="/terms-and-conditions">Terms</Link><Link to="/refund-cancellation-policy">Refund policy</Link><Link to="/grievance-redressal">Grievance</Link></nav>
             <details><summary>Company and food safety information</summary><nav><Link to="/about-us">About us</Link><Link to="/contact-us">Contact us</Link><Link to="/business-information">Business information</Link><Link to="/faqs">FAQs</Link><Link to="/food-safety">Food safety</Link><Link to="/fssai-information">FSSAI information</Link></nav></details>
           </footer>

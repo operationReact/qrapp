@@ -19,7 +19,7 @@ export default function SocialAccount({ onNavigate = () => {} }) {
     </div>
     <div className="flex items-center gap-2 rounded-xl border p-3"><MapPin size={19} className="shrink-0 text-[#c51e30]"/><div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">Food court</p><p className="font-medium">{activeLocation?.name || activeLocation?.title || "Not selected"}</p></div></div>
     <button type="button" onClick={()=>go("/")} className="flex min-h-11 w-full items-center justify-between rounded-lg border px-3 text-sm">Explore menu <ChevronRight size={16}/></button>
-    <button type="button" onClick={()=>go("/help-support")} className="flex min-h-11 w-full items-center justify-between rounded-lg border px-3 text-sm">Help &amp; support <ChevronRight size={16}/></button>
+    <button type="button" onClick={()=>go("/support")} className="flex min-h-11 w-full items-center justify-between rounded-lg border px-3 text-sm">Help &amp; support <ChevronRight size={16}/></button>
     <button type="button" onClick={()=>{clearPendingGoogleLink();go("/login");}} className="flex min-h-11 w-full items-center gap-2 rounded-lg border px-3 text-sm font-medium text-[#c51e30]"><LogOut size={17}/> Sign out</button>
   </div>;
 }

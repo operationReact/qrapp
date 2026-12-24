@@ -148,6 +148,20 @@ export default function CompanyInfoPage({ page }) {
                 {page.description}
               </CardDescription>
             </div>
+            {page.actions?.length > 0 && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {page.actions.map((action) => (
+                  <Link
+                    key={action.label}
+                    to={action.to}
+                    search={action.search}
+                    className={cn(buttonVariants({ variant: action.primary ? "default" : "outline" }), "min-h-11 rounded-xl px-4")}
+                  >
+                    {action.label}
+                  </Link>
+                ))}
+              </div>
+            )}
           </CardHeader>
 
           <CardContent className="space-y-6 py-6">

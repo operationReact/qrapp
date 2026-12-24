@@ -60,7 +60,7 @@ import {
 } from "@/components/ui/dialog";
 import PreOrderRescheduleDialog from "@/components/PreOrderRescheduleDialog";
 import {pickupLabel} from "@/components/PreOrderSchedulePicker";
-import { cancelMyOrder, downloadInvoice, raiseOrderSupportRequest } from "@/services/order-service";
+import { cancelMyOrder, downloadInvoice } from "@/services/order-service";
 import {
   formatOrderDate,
   formatOrderTime,
@@ -450,69 +450,6 @@ function CancelOrderDialog({ order, open, onOpenChange }) {
   );
 }
 
-function SupportRequestDialog({ order, open, onOpenChange }) {
-  const queryClient = useQueryClient();
-  const [message, setMessage] = useState("");
-
-  const supportMutation = useMutation({
-    mutationFn: () => raiseOrderSupportRequest(order.id, message.trim()),
-    onSuccess: () => {
-      toast.success("Support request raised. Our team will get back to you.");
-      setMessage("");
-      onOpenChange(false);
-      queryClient.invalidateQueries({ queryKey: ["orders", "my"] });
-    },
-    onError: (error) => {
-      toast.error(parseApiError(error).message || "Unable to raise a support request.");
-    },
-  });
-
-  const trimmedLength = message.trim().length;
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="text-left">Support request for {order.orderNumber}</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-2 py-2">
-          <label htmlFor={`support-message-${order.id}`} className="text-sm font-medium text-gray-900">
-            What went wrong?
-          </label>
-          <textarea
-            id={`support-message-${order.id}`}
-            value={message}
-            onChange={(event) => setMessage(event.target.value)}
-            maxLength={1000}
-            rows={4}
-            placeholder="Describe the issue (at least 10 characters)"
-            className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
-          />
-          <p className="text-xs text-gray-500">{trimmedLength}/1000</p>
-        </div>
-        <DialogFooter className="gap-2">
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            disabled={supportMutation.isPending}
-            className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-          >
-            Close
-          </button>
-          <button
-            type="button"
-            onClick={() => supportMutation.mutate()}
-            disabled={supportMutation.isPending || trimmedLength < 10}
-            className="rounded-md bg-gray-900 px-4 py-2 text-sm font-semibold text-white hover:bg-gray-800 disabled:opacity-50"
-          >
-            {supportMutation.isPending ? "Sending..." : "Send request"}
-          </button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 const MENU_TILE_TONES = {
   default: "bg-muted text-foreground",
   brand: "bg-primary/10 text-primary",
@@ -541,14 +478,14 @@ export default function OrderCard({ order }) {
   const [downloadingInvoice, setDownloadingInvoice] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [rescheduleOpen,setRescheduleOpen]=useState(false);
-  const [supportOpen, setSupportOpen] = useState(false);
   const [reorderOpen, setReorderOpen] = useState(false);
   const { addItemsToLocationCart } = useCart();
   const { activeLocationId, setActiveLocation, availableLocations } = useActiveLocation();
   const navigate = useNavigate();
   const status = normalizeOrderStatus(order.status);
   const canDownloadInvoice = order.invoiceAvailable && status === "COMPLETED";
-  const canRaiseSupport = status === "COMPLETED" || status === "CANCELLED";
+  // Any order can be reported: a long wait matters while it is still being made.
+  const canRaiseSupport = true;
   const canReorder = !order.preOrder && Array.isArray(order.items) && order.items.some((item) => item.itemId != null);
   const hasMenuActions = canDownloadInvoice || order.cancellable || canRaiseSupport;
 
@@ -667,9 +604,9 @@ export default function OrderCard({ order }) {
               {canRaiseSupport && (
                 <OrderMenuRow
                   iconNode={<ChatCircleTextIcon weight="duotone" aria-hidden="true" />}
-                  title="Raise support request"
-                  hint="Get help with this order"
-                  onSelect={() => setSupportOpen(true)}
+                  title="Report an issue"
+                  hint="Complaint or help with this order"
+                  onSelect={() => navigate({ to: "/support/new", search: { type: "COMPLAINT", orderId: String(order.id) } })}
                 />
               )}
               {order.cancellable && (
@@ -692,9 +629,6 @@ export default function OrderCard({ order }) {
 
       {order.cancellable && (
         <CancelOrderDialog order={order} open={cancelOpen} onOpenChange={setCancelOpen} />
-      )}
-      {canRaiseSupport && (
-        <SupportRequestDialog order={order} open={supportOpen} onOpenChange={setSupportOpen} />
       )}
     </article>
   );
