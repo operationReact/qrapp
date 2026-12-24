@@ -8,7 +8,7 @@ import com.broandbro.qrapp.dto.CreateRazorpayOrderRequest;
 import com.broandbro.qrapp.dto.VerifyPaymentRequest;
 import com.broandbro.qrapp.entity.User;
 import com.broandbro.qrapp.enums.TransactionStatus;
-import com.broandbro.qrapp.enums.UserRole;
+import com.broandbro.qrapp.entity.UserRole;
 import com.broandbro.qrapp.exception.InsufficientBalanceException;
 import com.broandbro.qrapp.repository.OrderRepository;
 import com.broandbro.qrapp.repository.RazorpayPaymentChecks;

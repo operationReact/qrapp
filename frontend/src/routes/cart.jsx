@@ -563,7 +563,7 @@ function CartPage() {
                       <div className="font-semibold">
                         {selectedPaymentMethod === "WALLET"
                           ? "Bro Wallet"
-                          : PAYMENT_METHOD_LABELS[selectedPaymentMethod] || "Razorpay"}
+                          : PAYMENT_METHOD_LABELS[selectedPaymentMethod] || "Choose"}
                       </div>
                     </DrawerTrigger>
                     <DrawerContent className="max-w-md mx-auto">
