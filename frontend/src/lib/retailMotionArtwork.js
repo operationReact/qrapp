@@ -75,7 +75,7 @@ export function pieceTrajectories(allPieces, seedKey = "", { limit = MAX_PIECES,
       spin: Math.round((random() > 0.5 ? 1 : -1) * (200 + random() * 320)),
       rest: Math.round((random() - 0.5) * 50),
       delay: Math.round((0.52 + index * 0.06 + random() * 0.05) * 100) / 100,
-      drift: Math.round((3.8 + random() * 2.6) * 10) / 10,
+      drift: Math.round((1.7 + random() * 1.1) * 10) / 10,
       depth: Math.round((0.6 + random() * 0.8) * 100) / 100,
     };
   });
