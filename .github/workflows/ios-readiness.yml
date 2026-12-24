@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "frontend/capacitor.config.json"
       - "frontend/src/routes/admin/partners.jsx"
       - "frontend/src/routes/(auth)/login.jsx"
       - "frontend/src/routes/cart.jsx"
@@ -155,6 +156,33 @@ jobs:
               CODE_SIGNING_ALLOWED=NO \
               build
           fi
+
+      - name: Open the app on a simulated iPhone and photograph the home screen
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          APP="$(find ~/Library/Developer/Xcode/DerivedData -path '*Debug-iphonesimulator/App.app' -type d | head -1)"
+          test -n "$APP"
+          DEVICE="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          phones = [d for r, ds in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in ds if "iPhone" in d["name"]]
+          print(phones[-1]["udid"])')"
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcrun simctl install "$DEVICE" "$APP"
+          xcrun simctl launch "$DEVICE" in.broandbro.app
+          sleep 45
+          xcrun simctl io "$DEVICE" screenshot home.png
+          # Small copy in the log, so the layout can be checked without downloading the artifact.
+          sips -Z 700 -s format jpeg -s formatOptions 45 home.png --out home-small.jpg >/dev/null
+          echo "HOME_SCREEN_BEGIN"; base64 -b 180 -i home-small.jpg; echo "HOME_SCREEN_END"
+
+      - name: Upload home screen photo
+        uses: actions/upload-artifact@v4
+        with:
+          name: brobro-ios-home-screen
+          path: frontend/home.png
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload generated iOS project
         uses: actions/upload-artifact@v4
