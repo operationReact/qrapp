@@ -17,5 +17,5 @@ test("top-up keeps live payment verification and displays selected amount",()=>{
 });
 test("wallet has compact support and policies instead of a corporate footer",()=>{
  assert.match(root,/location.pathname !== "\/wallet" && <SiteFooter/);
- for(const link of ["/help-support","/privacy-policy","/terms-and-conditions","/refund-cancellation-policy","/grievance-redressal","/fssai-information"])assert.ok(page.includes(link));
+ for(const link of ["/support/new","/privacy-policy","/terms-and-conditions","/refund-cancellation-policy","/grievance-redressal","/fssai-information"])assert.ok(page.includes(link));
 });

@@ -14,6 +14,7 @@ import {
   TagIcon,
   MicrosoftExcelLogoIcon,
   TrashIcon,
+  ChatsCircleIcon,
 } from "@phosphor-icons/react";
 import { ROLE } from "./roles.js";
 
@@ -23,6 +24,7 @@ export const ADMIN_NAVIGATION = [
   ] },
   { section: "Orders & service", icon: QueueIcon, items: [
     { to: "/admin/kitchen-queue", label: "Kitchen Queue", icon: QueueIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER, ROLE.KITCHEN_STAFF] },
+    { to: "/admin/help-desk", label: "Help Desk", icon: ChatsCircleIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/pre-orders", label: "Pre-Orders", icon: CalendarCheckIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/party-orders", label: "Party Orders", icon: UsersThreeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/refunds", label: "Refunds & Cancellations", icon: ArrowsCounterClockwiseIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },

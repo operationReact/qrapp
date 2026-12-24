@@ -209,6 +209,11 @@ export const companyInfoPages = {
     title: "Help & Support",
     description:
       "Guidance for orders, payments, accounts, and general support on the BRO & BRO Food Court platform.",
+    actions: [
+      { label: "Raise a complaint", to: "/support/new", search: { type: "COMPLAINT" }, primary: true },
+      { label: "Get help", to: "/support/new", search: { type: "SUPPORT" } },
+      { label: "My requests", to: "/support" },
+    ],
     sections: [
       {
         title: "Support categories",

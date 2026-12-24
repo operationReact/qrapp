@@ -1,0 +1,45 @@
+/* Customer Help Centre (/support) */
+.bb-help{max-width:720px;margin:0 auto;padding:16px 16px 96px;display:grid;gap:16px;color:#1f1a1c}
+.bb-help-back{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:14px;font-weight:600;color:#5b5257}
+.bb-help h1{margin:0;font-size:24px;font-weight:800;letter-spacing:-.01em}
+.bb-help-sub{margin:4px 0 0;color:#6b6266;font-size:14px;line-height:1.5}
+.bb-help-actions{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.bb-help-action{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid #efe4e6;border-radius:16px;background:#fff;text-align:left;min-height:88px}
+.bb-help-action:hover{border-color:#e7b9c0}
+.bb-help-action[aria-pressed=true]{border-color:#c51e30;background:#fff5f6;box-shadow:0 0 0 1px #c51e30 inset}
+.bb-help-action-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;flex:none;background:#fff0f1;color:#c51e30}
+.bb-help-action strong{display:block;font-size:15px}
+.bb-help-action span span{display:block;margin-top:2px;font-size:13px;color:#6b6266;line-height:1.45}
+.bb-help-card{background:#fff;border:1px solid #efe4e6;border-radius:16px;padding:14px}
+.bb-help-section-title{display:flex;align-items:center;justify-content:space-between;margin:4px 0 0;font-size:16px;font-weight:700}
+.bb-help-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.bb-help-row{display:flex;gap:10px;align-items:center;padding:12px 14px;border:1px solid #efe4e6;border-radius:14px;background:#fff;min-height:64px}
+.bb-help-row-main{flex:1;min-width:0}
+.bb-help-row-main strong{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bb-help-row-main small{display:block;margin-top:2px;font-size:12px;color:#6b6266}
+.bb-help-dot{width:9px;height:9px;border-radius:50%;background:#c51e30;flex:none}
+.bb-help-status{flex:none;font-size:11px;font-weight:700;padding:4px 8px;border-radius:999px;white-space:nowrap}
+.bb-help-status[data-tone=open]{background:#fff4e0;color:#8a5300}
+.bb-help-status[data-tone=progress]{background:#e8f0ff;color:#1f4fb3}
+.bb-help-status[data-tone=waiting]{background:#fdebf0;color:#a3122a}
+.bb-help-status[data-tone=done]{background:#e7f6ec;color:#11672f}
+.bb-help-status[data-tone=closed]{background:#f1eeef;color:#5b5257}
+.bb-help-empty{padding:24px 12px;text-align:center;color:#6b6266;font-size:14px}
+.bb-help-links{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px}
+.bb-help-links a{color:#c51e30;font-weight:600;min-height:32px;display:inline-flex;align-items:center}
+.bb-help-form{display:grid;gap:14px}
+.bb-help-field{display:grid;gap:6px;font-size:14px;font-weight:600}
+.bb-help-field small{font-weight:400;color:#6b6266}
+.bb-help-topics{display:flex;flex-wrap:wrap;gap:8px}
+.bb-help-topics button{min-height:40px;padding:0 12px;border:1px solid #e6dadd;border-radius:999px;background:#fff;font-size:13px;font-weight:600;color:#3d3438}
+.bb-help-topics button[aria-pressed=true]{border-color:#c51e30;background:#fff0f1;color:#a3122a}
+.bb-help-note{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:#fff7e8;color:#6e4a12;font-size:13px;line-height:1.45}
+.bb-help-thread{display:grid;gap:10px}
+.bb-help-msg{max-width:85%;padding:10px 12px;border-radius:14px;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.bb-help-msg small{display:block;margin-top:4px;font-size:11px;opacity:.75}
+.bb-help-msg[data-author=CUSTOMER]{justify-self:end;background:#c51e30;color:#fff;border-bottom-right-radius:4px}
+.bb-help-msg[data-author=STAFF]{justify-self:start;background:#fff;border:1px solid #efe4e6;border-bottom-left-radius:4px}
+.bb-help-msg[data-author=STAFF] b{display:block;font-size:12px;color:#a3122a;margin-bottom:2px}
+.bb-help-msg[data-author=SYSTEM]{justify-self:center;max-width:100%;background:transparent;color:#6b6266;font-size:12px;padding:2px 8px;text-align:center}
+.bb-help-composer{display:grid;gap:8px}
+.bb-help-meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:12px;color:#6b6266}

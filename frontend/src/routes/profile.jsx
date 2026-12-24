@@ -250,7 +250,7 @@ function VerifiedProfilePage() {
             <h2>Preferences &amp; Support</h2>
             <Link to="/wallet" className="bb-account-row"><Wallet size={19}/><span>Wallet</span><ChevronRight size={16} className="bb-account-chevron"/></Link>
             {[{label:"Birthdays & special days",Icon:CalendarDays,next:"celebrations"},{label:"Account & security",Icon:ShieldCheck,next:"security"}].map(({label,Icon,next}) => <button key={next} type="button" onClick={() => openView(next)} className="bb-account-row"><Icon size={19}/><span>{label}</span><ChevronRight size={16} className="bb-account-chevron"/></button>)}
-            <a href="mailto:admin@broandbro.in" className="bb-account-row"><Headphones size={19}/><span>Help &amp; support</span><ChevronRight size={16} className="bb-account-chevron"/></a>
+            <Link to="/support" className="bb-account-row"><Headphones size={19}/><span>Help &amp; support</span><ChevronRight size={16} className="bb-account-chevron"/></Link>
           </section>
           <button type="button" onClick={() => {setUser(null); queryClient.clear(); navigate({to:"/login"});}} className="bb-account-logout"><LogOut size={18}/>Log out</button>
         </> : <>
