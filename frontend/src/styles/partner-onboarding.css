@@ -44,3 +44,9 @@
 .po-center a:not(.po-main){color:var(--act)}
 .po-center .po-main,.po-center .po-second{width:100%;max-width:320px}
 .po-done{width:52px;height:52px;color:#1a6a44}
+.po-field .po-label{font-size:14px;font-weight:600;color:var(--ink)}
+.po .sig-box span{color:var(--soft);font-weight:400}
+.po-signed{display:grid;justify-items:start;margin:0;padding-top:14px;border-top:1px solid var(--line)}
+.po-signed figcaption{font-size:14px;color:var(--soft)}
+.po-signed img{width:180px;height:auto;max-width:100%;mix-blend-mode:multiply}
+.po-signed span{font-size:14px;color:var(--soft)}

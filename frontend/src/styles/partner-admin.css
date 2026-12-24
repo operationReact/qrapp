@@ -86,3 +86,7 @@
 .pa-terms textarea:focus{outline:0}
 .pa-draft{margin:0;padding:11px 16px;background:#fdf0d5;font-size:13.5px;line-height:1.45;color:#5b3800}
 .mx .iv-foot.pa-approve{display:grid;gap:6px}
+.pa-signing{height:auto;max-height:94dvh}
+.pa-signing .pf-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:11px 10px;align-content:start;padding:12px 16px}
+.pa-draft .kh-link{padding:0;text-decoration:underline}
+.pa-check-list dt{width:76px}

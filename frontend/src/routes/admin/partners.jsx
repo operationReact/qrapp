@@ -17,6 +17,7 @@ import "@/styles/manual-invoice.css";
 import "@/styles/admin-screens.css";
 import "@/styles/mrp-compact.css";
 import "@/styles/partner-admin.css";
+import "@/styles/signature-pad.css";
 
 export const Route = createFileRoute("/admin/partners")({
   component: () => <RoleGuard roles={[ROLE.SUPER_ADMIN]}><PartnersPage /></RoleGuard>,

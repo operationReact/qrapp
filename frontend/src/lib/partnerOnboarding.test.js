@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { checkStep, EMPTY_ACCEPTANCE, onboardingError } from "./partnerOnboarding.js";
 
-const form = { ...EMPTY_ACCEPTANCE, legalName: "A", address: "B", city: "C", state: "D", pincode: "500081", accountHolder: "A", accountNumber: "000000123456", confirmAccountNumber: "000000123456", bankName: "B", ifsc: "TEST0123456", acceptedName: "Asha", password: "long-password", accepted: true };
+const form = { ...EMPTY_ACCEPTANCE, legalName: "A", address: "B", city: "C", state: "D", pincode: "500081", accountHolder: "A", accountNumber: "000000123456", confirmAccountNumber: "000000123456", bankName: "B", ifsc: "TEST0123456", acceptedName: "Asha", acceptedTitle: "Director", signature: "data:image/png;base64,AA", password: "long-password", accepted: true };
 
 test("each step stops at its first problem", () => {
   for (const step of ["terms", "company", "bank", "accept"]) assert.equal(checkStep(step, form, {}), null);
@@ -10,6 +10,7 @@ test("each step stops at its first problem", () => {
   assert.equal(checkStep("company", { ...form, gstin: "36ABC" }, {}).field, "gstin");
   assert.equal(checkStep("bank", { ...form, confirmAccountNumber: "1" }, {}).field, "confirmAccountNumber");
   assert.equal(checkStep("accept", { ...form, accepted: false }, {}).field, "accepted");
+  assert.equal(checkStep("accept", { ...form, signature: "" }, {}).field, "signature");
 });
 
 test("someone who can already sign in isn't asked for a password", () => {
