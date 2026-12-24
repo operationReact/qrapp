@@ -88,7 +88,7 @@ class WalletMoneyDatabaseTest {
         customer = customer();
         if (!migrated) {
             // A top-up left open before this migration must be picked up by it.
-            wallets.recordPendingPhonePeTopUp(customer, new BigDecimal("300.00"), "order_old");
+            wallets.recordPendingPhonePeTopUp(customer(), new BigDecimal("300.00"), "order_old");
             db.execute(new String(new ClassPathResource("db/migration/V203__wallet_safety.sql").getInputStream().readAllBytes(), StandardCharsets.UTF_8));
             migrated = true;
             assertEquals(List.of("order_old"), checks.due(5).stream().map(RazorpayPaymentChecks.Check::providerOrderId).toList());
