@@ -353,6 +353,15 @@ jobs:
           printf '%s  %s\n' "$INDEX_SHA" frontend/ios/App/App/public/index.html | shasum -a 256 -c -
           curl -fsSL --max-time 30 -H 'Cache-Control: no-cache' https://broandbro.in/ -o "$RUNNER_TEMP/live.html"
           printf '%s  %s\n' "$INDEX_SHA" "$RUNNER_TEMP/live.html" | shasum -a 256 -c -
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install the native plugin sources the Xcode project points to
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund --ignore-scripts
+          xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App
       - name: Sign and upload to App Store Connect (not public release)
         env:
           RELEASE_VERSION: ${{ needs.source.outputs.version }}
