@@ -1,30 +1,30 @@
 {
-  "reviewedCommit": "cf08b9cd12f52329bb416bc5615b1610b3e3709b",
-  "reviewedRun": 51486448654,
-  "artifact": 17726898909,
-  "base": "f0490cacdd46b86d353c705d4dbac317e465511b",
-  "frontendTree": "96a37c0041ee3c84a56cfd6cad26e08497b4f997",
-  "scriptBlob": "11c03b1e4361670acd7e87118d9000baef96b818",
-  "reason": "The owner asked for this change and approved a before/after picture of both sign-up steps at 360px on 24 Dec 2026. The author (Claude) also looked at 320px and 1440px renders of both steps, made locally with a fallback font. The other sizes and the artifact's own screenshots were not looked at; their sizes come from the run's log. In the run, only the registration screens differ from the base: step names now sit under their own bars, Other is offered as a company, the company box and hint are reworded, and the gap beside the field icons is closed. All login and required-workplace screens are unchanged.",
+  "reviewedCommit": "0f02a1212fd8cc8e18b2221cb3d678a370aa8474",
+  "reviewedRun": 51550511463,
+  "artifact": 17753821019,
+  "base": "c886a3b659fa6456d24bdb645d95c7376e25f0f9",
+  "frontendTree": "d54a543b7b7a3eab326e85910b4812bb62d907c8",
+  "scriptBlob": "e40bdc4d237ae40e3fe37883d0a715ebabb3b3cb",
+  "reason": "The owner asked for this change and approved a before/after picture of the food court and company step, with a long-list example, at 360px on 24 Dec 2026. The picture did not show step 2, but the message described the new special-day occasion list there. The author (Claude) also looked at 320px, 768px and 1440px renders of both steps, made locally with a fallback font before #558 was merged in. The other sizes and the artifact's own screenshots were not looked at; their sizes come from the run's log. In the run, only the registration screens differ from the base: food court and company are radio rows instead of text boxes, the company appears after a food court is chosen, the line above the heading is gone, and the occasion opens from a button. All login and required-workplace screens are unchanged.",
   "dimensions": {
     "1440x900": [
       900,
       900,
       900,
       900,
-      909,
       900,
-      1170,
+      900,
+      1243,
       900
     ],
     "320x568": [
       665,
       665,
       638,
+      624,
+      960,
       568,
-      982,
-      596,
-      1319,
+      1336,
       790
     ],
     "360x800": [
@@ -32,9 +32,9 @@
       800,
       800,
       800,
-      946,
+      924,
       800,
-      1283,
+      1300,
       800
     ],
     "390x844": [
@@ -42,9 +42,9 @@
       844,
       844,
       844,
-      946,
+      924,
       844,
-      1283,
+      1300,
       844
     ],
     "412x915": [
@@ -52,9 +52,9 @@
       915,
       915,
       915,
-      929,
       915,
-      1266,
+      915,
+      1283,
       915
     ],
     "768x1024": [
@@ -64,7 +64,7 @@
       1024,
       1024,
       1024,
-      1170,
+      1243,
       1024
     ]
   },
