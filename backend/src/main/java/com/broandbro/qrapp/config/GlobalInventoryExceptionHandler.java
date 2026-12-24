@@ -118,6 +118,12 @@ public class GlobalInventoryExceptionHandler {
         return new ResponseEntity<>(body, HttpStatus.BAD_REQUEST);
     }
 
+    /** Without this, the catch-all below answers 500 for an ordinary low balance. */
+    @ExceptionHandler(com.broandbro.qrapp.exception.InsufficientBalanceException.class)
+    public ResponseEntity<?> handleLowBalance(com.broandbro.qrapp.exception.InsufficientBalanceException ex) {
+        return ResponseEntity.badRequest().body(Map.of("code", "insufficient_balance", "message", ex.getMessage()));
+    }
+
     /**
      * Handle IllegalStateException (503 Service Unavailable).
      * Covers: Razorpay not configured, payment gateway unavailable, etc.

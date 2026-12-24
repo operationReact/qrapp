@@ -21,6 +21,7 @@ public class PaymentService {
     private final RazorpayService razorpayService;
     private final AppSettingService appSettingService;
     private final PhonePeClient phonePeClient;
+    private final com.broandbro.qrapp.repository.RazorpayPaymentChecks paymentChecks;
 
     @PostConstruct
     private void postConstruct() {
@@ -56,6 +57,7 @@ public class PaymentService {
         Order order = orderRepo.findById(orderId).orElseThrow();
         order.setRazorpayOrderId(razorpayOrderId);
         orderRepo.save(order);
+        paymentChecks.track(razorpayOrderId, com.broandbro.qrapp.repository.RazorpayPaymentChecks.ORDER);
 
         Map<String, Object> result = new HashMap<>();
         result.put("rzpOrderId", razorpayOrderId);

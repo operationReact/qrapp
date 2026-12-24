@@ -95,7 +95,6 @@ public class OrderController {
         }
 
         if (paymentMethod == PaymentMethod.WALLET) {
-            walletService.ensureSufficientBalance(currentUser, payableAmount);
             walletService.payForOrder(currentUser, order.getId(), payableAmount);
             service.markOrderPaidByWallet(order.getId());
             body.put("paymentStatus", "PAID");
@@ -216,7 +215,6 @@ public class OrderController {
         body.put("paymentMethod", paymentMethod);
 
         if (paymentMethod == PaymentMethod.WALLET) {
-            walletService.ensureSufficientBalance(currentUser, payableAmount);
             walletService.payForOrder(currentUser, order.getId(), payableAmount);
             service.markOrderPaidByWallet(order.getId());
             body.put("paymentStatus", "PAID");

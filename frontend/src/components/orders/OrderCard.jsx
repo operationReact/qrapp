@@ -417,6 +417,7 @@ function CancelOrderDialog({ order, open, onOpenChange }) {
       toast.success("Your order has been cancelled.");
       onOpenChange(false);
       queryClient.invalidateQueries({ queryKey: ["orders", "my"] });
+      queryClient.invalidateQueries({ queryKey: ["wallet"] }); // A wallet order is refunded at once.
     },
     onError: (error) => {
       toast.error(parseApiError(error).message || "Unable to cancel this order.");
@@ -432,7 +433,7 @@ function CancelOrderDialog({ order, open, onOpenChange }) {
           <AlertDialogTitle>Cancel this order?</AlertDialogTitle>
           <AlertDialogDescription>
             {order.orderNumber} will be cancelled.
-            {order.paymentStatus === "PAID" && " Your payment will be refunded."}
+            {order.paymentStatus === "PAID" && (order.paymentMethod === "WALLET" ? " The money goes back to your wallet at once." : " Your payment will be refunded.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

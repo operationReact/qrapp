@@ -1,219 +1,112 @@
-import { useCallback, useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { walletCreateOrder, walletCreatePhonePeOrder, walletVerifyPayment } from "@/services/wallet-service";
+import { useEffect, useRef, useState } from "react";
+import PropTypes from "prop-types";
+import { useQuery } from "@tanstack/react-query";
+import { LockKeyhole } from "lucide-react";
+import { walletCreateOrder, walletCreatePhonePeOrder, walletGetTopUp, walletVerifyPayment } from "@/services/wallet-service";
 import { walletTopUpConfigOptions } from "@/query/options/wallet";
 import { paymentConfigOptions } from "@/query/options/orders";
 import { useLocation } from "@/context/LocationContext";
 import { canUsePhonePe, openPhonePe } from "@/lib/phonePe";
-import { cn } from "@/lib/utils";
-import CoinShower from "@/components/wallet/CoinShower";
-import { LockKeyhole } from "lucide-react";
+import { QUICK_AMOUNTS, rupees, suggestedAmount, topUpProblem, walletError } from "@/lib/wallet";
 
-const QUICK_AMOUNTS = [100, 250, 500, 1000, 2000];
-const FALLBACK_MIN_TOP_UP_AMOUNT = 100;
+const DEFAULT_MINIMUM = 100, CHECKS = 15;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function getApiErrorMessage(error, fallback) {
-  const responseData = error?.response?.data;
-  if (typeof responseData === "string" && responseData.trim()) return responseData;
-  if (responseData?.message) return responseData.message;
-  if (responseData?.errors?.length) {
-    return responseData.errors
-      .map((item) => item.defaultMessage || item.message)
-      .filter(Boolean)
-      .join(", ");
-  }
-  return error?.message || fallback;
-}
-
-function useToast() {
-  const [message, setMessage] = useState(null);
-  useEffect(() => {
-    if (!message) return;
-    const t = setTimeout(() => setMessage(null), 3200);
-    return () => clearTimeout(t);
-  }, [message]);
-  return {
-    message,
-    show: useCallback((value) => setMessage(value), []),
-  };
-}
-
-function loadRazorpayScript(
-  src = "https://checkout.razorpay.com/v1/checkout.js",
-) {
+function loadRazorpay() {
   return new Promise((resolve, reject) => {
-    if (window.Razorpay) {
-      resolve(true);
-      return;
-    }
+    if (window.Razorpay) { resolve(); return; }
     const script = document.createElement("script");
-    script.src = src;
-    script.onload = () => resolve(true);
-    script.onerror = () => reject(new Error("Razorpay SDK failed to load"));
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.onload = resolve;
+    script.onerror = () => { script.remove(); reject(new Error("The payment page couldn't open. Check your connection and try again.")); };
     document.body.appendChild(script);
   });
 }
 
-export default function AddMoneyForm({ className, onSuccess, onError }) {
-  const [amount, setAmount] = useState("500");
-  const [error, setError] = useState(null);
-  const [adding, setAdding] = useState(false);
-  const [coinBurst, setCoinBurst] = useState(null);
-  const toast = useToast();
-  const queryClient = useQueryClient();
+/**
+ * Adds money through Razorpay or PhonePe. The wallet only changes when the server has seen the money:
+ * `onResult` gets "added", "waiting" (still being confirmed) or "closed" (nothing was paid).
+ */
+export default function AddMoneyForm({ needed, onResult }) {
+  const { activeLocation, activeLocationId } = useLocation();
   const { data: topUpConfig } = useQuery(walletTopUpConfigOptions);
-  const { activeLocationId } = useLocation();
   const { data: paymentConfig } = useQuery(paymentConfigOptions(activeLocationId));
-  const phonepeEnabled = Boolean(activeLocationId) && paymentConfig?.phonepeEnabled === true && canUsePhonePe();
-  const [gateway, setGateway] = useState("RAZORPAY");
-  // Without a location (or while it loads) top-ups work as before; otherwise its switches apply.
-  const razorpayEnabled = !activeLocationId || paymentConfig?.razorpayEnabled !== false;
-  const gateways = [razorpayEnabled && ["RAZORPAY", "Razorpay"], phonepeEnabled && ["PHONEPE", "PhonePe"]].filter(Boolean);
-  const selectedGateway = (gateways.find(([value]) => value === gateway) ?? gateways[0])?.[0] ?? "";
-  const minTopUpAmount = Number(topUpConfig?.minAmount ?? FALLBACK_MIN_TOP_UP_AMOUNT);
+  const minimum = Number(topUpConfig?.minAmount ?? DEFAULT_MINIMUM);
+  const [typed, setTyped] = useState(null), [gateway, setGateway] = useState("RAZORPAY"), [stage, setStage] = useState("idle"), [error, setError] = useState(null);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
-  const createOrder = useMutation({
-    mutationFn: walletCreateOrder,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['wallet'] });
-    },
-  });
+  const amount = typed ?? String(suggestedAmount(needed, minimum)), busy = stage !== "idle";
+  // Without a food court top-ups work as usual; otherwise its own switches apply.
+  const gateways = [(!activeLocationId || paymentConfig?.razorpayEnabled !== false) && ["RAZORPAY", "Razorpay"],
+    Boolean(activeLocationId) && paymentConfig?.phonepeEnabled === true && canUsePhonePe() && ["PHONEPE", "PhonePe"]].filter(Boolean);
+  const chosen = (gateways.find(([value]) => value === gateway) ?? gateways[0])?.[0];
+  const choose = (value) => { setTyped(value); setError(null); };
 
-  const verifyPayment = useMutation({
-    mutationFn: walletVerifyPayment,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['wallet'] });
-    },
-  });
-
-  async function handleAddMoney() {
-    const amountRupees = Number(amount);
-    if (
-      !Number.isFinite(amountRupees) ||
-      !Number.isInteger(amountRupees) ||
-      amountRupees < minTopUpAmount
-    ) {
-      const message = `Enter a whole amount of at least ₹${minTopUpAmount}`;
-      setError(message);
-      toast.show(message);
-      return;
+  async function confirm(orderId, response) {
+    setStage("confirming");
+    let status = null;
+    for (let attempt = 0; attempt < CHECKS && alive.current; attempt++) {
+      try {
+        const answer = attempt === 0
+          ? await walletVerifyPayment({ razorpayOrderId: response.razorpay_order_id, razorpayPaymentId: response.razorpay_payment_id, razorpaySignature: response.razorpay_signature })
+          : await walletGetTopUp(orderId);
+        status = answer?.status;
+      } catch (problem) {
+        if (problem?.response?.status === 400) { setError(walletError(problem, "This payment couldn't be verified.")); setStage("idle"); onResult("closed"); return; }
+        // A lost connection says nothing about the payment; keep asking.
+      }
+      if (status === "SUCCESS") break;
+      await wait(3000);
     }
+    if (!alive.current) return;
+    setStage("idle");
+    onResult(status === "SUCCESS" ? "added" : "waiting", Number(amount));
+  }
 
-    setAdding(true);
-    setError("");
+  async function add(event) {
+    event.preventDefault();
+    const problem = topUpProblem(amount, minimum);
+    if (problem) { setError(problem); return; }
+    setStage("opening"); setError(null);
     try {
-      if (selectedGateway === "PHONEPE") {
-        openPhonePe(await walletCreatePhonePeOrder({ amount: amountRupees, locationId: activeLocationId }), { kind: "TOPUP" });
-        return;
-      }
-      const order = await createOrder.mutateAsync({ amount: amountRupees, locationId: activeLocationId || undefined });
-      const orderId = order.razorpayOrderId;
-
-      if (!orderId) {
-        throw new Error("Missing wallet order id from server");
-      }
-
-      if (!order.keyId) {
-        throw new Error("Missing Razorpay key from server");
-      }
-
-      await loadRazorpayScript();
-
-      const rzp = new window.Razorpay({
-        key: order.keyId,
-        order_id: orderId,
-        amount: order.amount,
-        currency: order.currency || "INR",
-        name: "Bro & Bro",
-        description: "Add money to wallet",
-        handler: async (paymentResponse) => {
-          try {
-            await verifyPayment.mutateAsync({
-              razorpayOrderId: paymentResponse.razorpay_order_id,
-              razorpayPaymentId: paymentResponse.razorpay_payment_id,
-              razorpaySignature: paymentResponse.razorpay_signature,
-            });
-            await onSuccess?.();
-            setCoinBurst(Date.now());
-            toast.show("Wallet credited successfully");
-          } catch (verifyError) {
-            console.error("wallet verify failed", verifyError);
-            const message =
-              typeof verifyError?.response?.data === "string"
-                ? verifyError.response.data
-                : verifyError?.message || "Payment verification failed";
-            setError(message);
-            onError(message);
-            toast.show(message);
-          }
-        },
+      if (chosen === "PHONEPE") { openPhonePe(await walletCreatePhonePeOrder({ amount: Number(amount), locationId: activeLocationId }), { kind: "TOPUP" }); return; }
+      const [order] = await Promise.all([walletCreateOrder({ amount: Number(amount), locationId: activeLocationId || undefined }), loadRazorpay()]);
+      let paid = false, lastFailure = null;
+      const checkout = new window.Razorpay({
+        key: order.keyId, order_id: order.razorpayOrderId, amount: order.amount, currency: order.currency || "INR",
+        name: "Bro & Bro", description: "Add money to wallet", theme: { color: "#c1122f" },
+        handler: (response) => { paid = true; confirm(order.razorpayOrderId, response); },
+        modal: { ondismiss: () => { if (paid) return; setStage("idle"); if (lastFailure) setError(lastFailure); onResult("closed"); } },
       });
-
-      rzp.on("payment.failed", (paymentError) => {
-        console.error("wallet payment failed", paymentError);
-        const message =
-          paymentError?.error?.description ||
-          "Payment failed. Please try again.";
-        setError(message);
-        toast.show(message);
-      });
-
-      rzp.open();
-    } catch (err) {
-      console.error("wallet top-up failed", err);
-      const message = getApiErrorMessage(err, "Unable to add money right now.");
-      setError(message);
-      toast.show(message);
-    } finally {
-      setAdding(false);
+      // Razorpay lets the customer try again in its own window, so this is shown only if they give up.
+      checkout.on("payment.failed", (failure) => { lastFailure = `${failure?.error?.description || "The payment didn't go through."} If money left your account, your bank will return it.`; });
+      checkout.open();
+    } catch (problem) {
+      setError(walletError(problem, "We couldn't start the payment. Please try again."));
+      setStage("idle");
     }
   }
 
-  return (
-    <>
-      <div
-        className={cn("relative overflow-hidden rounded-lg border bg-white p-5", className)}
-      >
-        {coinBurst && (
-          <CoinShower key={coinBurst} onDone={() => setCoinBurst(null)} />
-        )}
+  if (paymentConfig?.walletEnabled === false) return <section className="bw-card"><h2>Add money</h2><p className="bw-note">The wallet isn&apos;t in use at {activeLocation?.name || "this food court"}. Your balance is safe and works at your other food courts.</p></section>;
+  if (!gateways.length) return <section className="bw-card"><h2>Add money</h2><p className="bw-note">Adding money isn&apos;t available at {activeLocation?.name || "this food court"} right now.</p></section>;
 
-        <div className="bb-wallet-topup-heading">
-          <h2>Add money</h2>
-          <p>Top up securely and pay at checkout.</p>
-        </div>
-        <label htmlFor="bb-wallet-topup-amount" className="sr-only">Amount in rupees</label>
-        <div className="bb-wallet-input-wrap">
-          <span aria-hidden="true">₹</span>
-          <input id="bb-wallet-topup-amount" type="number" min={minTopUpAmount} step="1" inputMode="numeric" value={amount}
-            onChange={event=>{setAmount(event.target.value);setError(null);}} placeholder="Enter amount"/>
-        </div>
-        <div className="bb-wallet-quick" role="group" aria-label="Quick top-up amounts">
-          {QUICK_AMOUNTS.map(value=><button key={value} type="button" aria-pressed={Number(amount)===value} disabled={adding || value<minTopUpAmount}
-            onClick={()=>{setAmount(String(value));setError(null);}}>₹{value}</button>)}
-        </div>
-        {gateways.length > 1 && <div className="bb-wallet-quick bb-wallet-gateway" role="group" aria-label="Pay with">
-          {gateways.map(([value, label]) => <button key={value} type="button" aria-pressed={selectedGateway === value} disabled={adding}
-            onClick={() => setGateway(value)}>{label}</button>)}
-        </div>}
-        <button type="button" onClick={handleAddMoney} disabled={adding || !selectedGateway} className="bb-wallet-add-button">
-          {adding ? "Processing…" : Number(amount)>0 && Number.isFinite(Number(amount)) ? "Add "+Number(amount).toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0})+" to wallet" : "Add money"}
-        </button>
-        {!selectedGateway ? <p role="status" className="bb-wallet-payment-trust">Adding money is not available at this location right now.</p>
-          : <div className="bb-wallet-payment-trust"><LockKeyhole size={13} aria-hidden="true"/><span>Payments secured by</span>{selectedGateway === "PHONEPE" ? <strong>PhonePe</strong> : <img src="/razorpay-icon.svg" alt="Razorpay"/>}</div>}
-
-        {error && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error}
-          </div>
-        )}
-      </div>
-
-      {toast.message && (
-        <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-gray-900 px-4 py-3 text-sm font-medium text-white shadow-xl">
-          {toast.message}
-        </div>
-      )}
-    </>
-  );
+  return <form className="bw-card bw-add" onSubmit={add} noValidate>
+    <h2><label htmlFor="bw-amount">Add money</label></h2>
+    <div className={`bw-amount ${error ? "is-bad" : ""}`}>
+      <span aria-hidden="true">₹</span>
+      <input id="bw-amount" type="text" inputMode="numeric" autoComplete="off" enterKeyHint="done" maxLength={6} value={amount} disabled={busy}
+        aria-invalid={error ? true : undefined} aria-describedby={error ? "bw-problem" : undefined} onChange={(event) => choose(event.target.value.replace(/\D/g, ""))} />
+    </div>
+    <div className="bw-quick" role="group" aria-label="Quick amounts">
+      {QUICK_AMOUNTS.map((value) => <button key={value} type="button" aria-pressed={Number(amount) === value} disabled={busy || value < minimum} onClick={() => choose(String(value))}>{rupees(value)}</button>)}
+    </div>
+    {gateways.length > 1 && <div className="bw-quick bw-gateways" role="group" aria-label="Pay with">
+      {gateways.map(([value, label]) => <button key={value} type="button" aria-pressed={chosen === value} disabled={busy} onClick={() => setGateway(value)}>{label}</button>)}
+    </div>}
+    {error && <p id="bw-problem" className="bw-problem" role="alert">{error}</p>}
+    <button type="submit" className="bw-go" disabled={busy}>{stage === "confirming" ? "Confirming your payment…" : stage === "opening" ? "Opening payment…" : Number(amount) > 0 ? `Add ${rupees(amount)}` : "Add money"}</button>
+    <p className="bw-trust"><LockKeyhole size={13} aria-hidden="true" />Secured by {chosen === "PHONEPE" ? <b>PhonePe</b> : <img src="/razorpay-icon.svg" alt="Razorpay" />}</p>
+  </form>;
 }
+AddMoneyForm.propTypes = { needed: PropTypes.number, onResult: PropTypes.func.isRequired };

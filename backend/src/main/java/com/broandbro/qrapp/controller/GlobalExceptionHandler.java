@@ -4,7 +4,6 @@ import com.broandbro.qrapp.combo.exception.ComboNotFoundException;
 import com.broandbro.qrapp.combo.exception.ComboValidationException;
 import com.broandbro.qrapp.signature.exception.InsufficientStockException;
 import com.broandbro.qrapp.signature.exception.SignatureProductNotFoundException;
-import com.broandbro.qrapp.exception.DuplicateTransactionException;
 import com.broandbro.qrapp.exception.FileTooLargeException;
 import com.broandbro.qrapp.exception.ImageNotFoundException;
 import com.broandbro.qrapp.exception.ImageUploadException;
@@ -60,11 +59,6 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(InsufficientBalanceException.class)
     public ResponseEntity<String> handleInsufficient(InsufficientBalanceException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getMessage());
-    }
-
-    @ExceptionHandler(DuplicateTransactionException.class)
-    public ResponseEntity<String> handleDuplicate(DuplicateTransactionException ex) {
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(ex.getMessage());
     }
 
     @ExceptionHandler(ComboNotFoundException.class)

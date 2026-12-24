@@ -110,6 +110,10 @@ public class RefundService {
             order.setRefundStatus(ORDER_REFUND_NOT_REQUIRED);
             return;
         }
+        if (order.getGrandTotal() != null && order.getGrandTotal().signum() == 0) {
+            order.setRefundStatus(ORDER_REFUND_NOT_REQUIRED); // Fully discounted: no money was taken.
+            return;
+        }
 
         String key = "order-" + order.getId() + "-cancel";
         Optional<OrderRefund> existing = refundRepo.findByIdempotencyKey(key);
