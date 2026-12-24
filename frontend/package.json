@@ -24,7 +24,7 @@
     "test:partner-reports": "node --test src/lib/partnerReports.test.js src/lib/partnerNotifications.test.js src/lib/partnerExecutive.test.js src/lib/partnerMobileNavigation.test.js",
     "test:campaign-presentation": "node --test src/components/home/campaignPresentation.test.js src/components/home/campaignScenes.test.js scripts/dotlottie-pack.test.mjs",
     "test:safe-redirect": "node --test src/lib/safeRedirect.test.js",
-    "test:location-discovery": "node --test src/lib/locationDiscovery.test.js",
+    "test:location-discovery": "node --test src/lib/locationDiscovery.test.js src/lib/foodCourtIdentity.test.js",
     "test:account-deletion": "node --test src/lib/accountDeletion.test.js",
     "test:admin-screens": "node --test src/lib/itemCosts.test.js src/lib/mrpCatalogCompact.test.js src/lib/missingImagesPresentation.test.js src/lib/menuImageBatch.test.js",
     "test:invoice-customer": "node --test src/lib/invoiceCustomer.test.js src/lib/manualInvoice.test.js",

@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Link, useLocation } from "@tanstack/react-router";
+import { FoodCourtCard } from "@/components/FoodCourtCard";
 import { buttonVariants } from "@/components/ui/button";
 import { ArchiveIcon, DeviceMobileIcon, ClockCountdownIcon, CreditCardIcon, WalletIcon, GiftIcon } from "@phosphor-icons/react";
 import {
@@ -47,6 +48,7 @@ function SuccessPage() {
           </CardHeader>
 
           <CardContent className="grid gap-3 mt-2">
+            <FoodCourtCard title="Collect your order from" />
             <div
               role="status"
               className="relative overflow-hidden rounded-xl border border-amber-200/80 bg-linear-to-br from-amber-50 via-white to-amber-100/60 p-4 shadow-sm"

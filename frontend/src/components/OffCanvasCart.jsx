@@ -1,6 +1,7 @@
 import { useCart } from "../context/CartContext";
 import { useLocation as useRouterLocation } from "@tanstack/react-router";
 import { Button } from "./ui/button";
+import { FoodCourtCard } from "@/components/FoodCourtCard";
 import CartItem from "./shared/CartItem";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "./ui/sheet";
 import {
@@ -47,6 +48,7 @@ function CartContent({ onClose, isOpen }) {
     <>
       <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-width:thin]">
         <div className="px-4">
+          {cart.length > 0 && <FoodCourtCard />}
           {cart.length === 0 && (
             <Empty className="p-4 border mb-4">
               <EmptyHeader>

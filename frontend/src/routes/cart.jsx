@@ -37,6 +37,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/context/AuthContext";
 import { useLocation } from "@/context/LocationContext";
+import { LocationSelector } from "@/components/LocationSelector";
+import { CollectFromLine } from "@/components/FoodCourtCard";
 import {
   Empty,
   EmptyContent,
@@ -424,6 +426,8 @@ function CartPage() {
             </div>
           </div>
 
+          <LocationSelector card />
+
           {cart.length === 0 && (
             // update with the Empty component
             <Empty className="border bg-white">
@@ -499,6 +503,7 @@ function CartPage() {
           {cart.length > 0 ? (
             <div className="fixed z-5 min-h-35 border-t border-border bg-card/95 backdrop-blur-sm inset-x-0 bottom-0">
               <div className="container-premium">
+                <CollectFromLine />
                 {/* Savings banner — prominent when a discount is applied */}
                 {discount > 0 && (
                   <div className="flex items-center justify-between pt-2 pb-0.5">
