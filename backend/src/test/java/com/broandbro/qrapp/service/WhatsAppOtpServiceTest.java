@@ -120,6 +120,22 @@ class WhatsAppOtpServiceTest {
     }
 
     @Test
+    void accountDeletionCodeGoesToTheAccountsOwnNumberAndOnlyWorksForDeletion() {
+        service.requestAccountDeletionOtp("9876543210");
+        verify(whatsAppClient).sendAuthenticationCode(eq("+919876543210"), anyString());
+
+        WhatsAppOtp record = activeOtp(OtpPurpose.ACCOUNT_DELETION, "123456");
+        when(otpRepository.findFirstByPhoneNumberAndPurposeAndStatusOrderByCreatedAtDesc(
+                eq("+919876543210"), eq(OtpPurpose.ACCOUNT_DELETION), eq(OtpStatus.ACTIVE))).thenReturn(Optional.of(record));
+        assertThatThrownBy(() -> service.verifyAccountDeletionOtp("9876543210", "000000")).hasMessage("invalid_otp");
+        assertThat(record.getAttemptCount()).isEqualTo(1);
+        service.verifyAccountDeletionOtp("9876543210", "123456");
+        assertThat(record.getStatus()).isEqualTo(OtpStatus.VERIFIED);
+        assertThatThrownBy(() -> service.verifyPasswordResetOtp("9876543210", "123456"))
+                .hasMessage("invalid_or_expired_otp");
+    }
+
+    @Test
     void legacyNationalNumberReceivesCanonicalRecoveryOtp() {
         User user = User.builder().phone("9876543210").active(true).build();
         when(userRepository.findByPhone("9876543210")).thenReturn(Optional.of(user));

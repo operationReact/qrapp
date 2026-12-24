@@ -53,15 +53,38 @@ public class AccountDeletionService {
     private final PasswordResetAuthorizationRepository passwordResetAuthorizationRepository;
     private final PasswordEncoder passwordEncoder;
     private final UserService userService;
+    private final HallSafetyService hallSafetyService;
+    private final AppleTokenService appleTokenService;
 
+    /** Returns the customer's Apple token, if any, for the caller to revoke once this has committed. */
     @Transactional
-    public void deleteAccount(Long userId, String password) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new AccountDeletionException("user_not_found", HttpStatus.UNAUTHORIZED));
+    public Optional<AppleTokenService.AppleToken> deleteAccount(Long userId, String password) {
+        User user = requireUser(userId);
 
         if (!passwordEncoder.matches(password, user.getPassword())) {
             throw new AccountDeletionException("invalid_password", HttpStatus.FORBIDDEN);
         }
+        return erase(user);
+    }
+
+    /** Only call after the customer has entered the WhatsApp code sent to their own number. */
+    @Transactional
+    public Optional<AppleTokenService.AppleToken> deleteVerifiedAccount(Long userId) {
+        return erase(requireUser(userId));
+    }
+
+    /** Checked before a code is sent, so nobody receives one for an account that can't be deleted yet. */
+    @Transactional(readOnly = true)
+    public void requireDeletable(Long userId) {
+        requireDeletable(requireUser(userId));
+    }
+
+    private User requireUser(Long userId) {
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new AccountDeletionException("user_not_found", HttpStatus.UNAUTHORIZED));
+    }
+
+    private List<Order> requireDeletable(User user) {
         if (isStaffAccount(user)) {
             throw new AccountDeletionException("staff_account_requires_support", HttpStatus.FORBIDDEN);
         }
@@ -74,6 +97,11 @@ public class AccountDeletionService {
         if (wallet.isPresent() && wallet.get().getBalance() != null && wallet.get().getBalance().signum() > 0) {
             throw new AccountDeletionException("wallet_balance_remaining", HttpStatus.CONFLICT);
         }
+        return orders;
+    }
+
+    private Optional<AppleTokenService.AppleToken> erase(User user) {
+        List<Order> orders = requireDeletable(user);
 
         String originalPhone = user.getPhone();
         userService.invalidateToken(user);
@@ -92,9 +120,13 @@ public class AccountDeletionService {
         user.setCustomerCompany(null);
         user.setDefaultLocation(null);
         user.setToken(null);
+        user.setGoogleSubject(null);
+        user.setAppleSubject(null);
         user.setMustChangePassword(false);
         user.setActive(false);
         userRepository.save(user);
+        hallSafetyService.removeEverythingFrom(user.getId());
+        return appleTokenService.take(user.getId());
     }
 
     private boolean isStaffAccount(User user) {

@@ -93,6 +93,8 @@ public interface HallOfHappinessPhotoRepository extends JpaRepository<HallOfHapp
 
     Optional<HallOfHappinessPhoto> findByIdAndCustomerId(Long id, Long customerId);
 
+    java.util.List<HallOfHappinessPhoto> findAllByCustomerId(Long customerId);
+
     long countByPartyOrderIdAndCustomerId(Long partyOrderId, Long customerId);
 
     @Query("""

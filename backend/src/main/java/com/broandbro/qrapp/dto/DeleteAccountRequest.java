@@ -1,10 +1,10 @@
 package com.broandbro.qrapp.dto;
 
-import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
 
+/** The customer confirms with either their password or a code sent to their WhatsApp number. */
 @Data
 public class DeleteAccountRequest {
-    @NotBlank
     private String password;
+    private String otp;
 }

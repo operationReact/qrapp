@@ -8,6 +8,7 @@ import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/carousel";
 import { Skeleton } from "@/components/ui/skeleton";
 import "@/styles/hall-of-happiness.css";
+import PhotoSafetyActions from "@/components/hall-of-happiness/PhotoSafetyActions";
 import { meaningfulMemoryText } from "@/lib/customerHomePresentation";
 
 function formatEventDate(value) {
@@ -19,7 +20,7 @@ function formatEventDate(value) {
   }).format(new Date(value));
 }
 
-function HappinessCard({ photo, onView }) {
+function HappinessCard({ photo, onView, onReport }) {
   const [failed, setFailed] = useState(false);
   const title = [photo.caption, photo.description, photo.eventLabel, photo.eventType].map(meaningfulMemoryText).find(Boolean) || "A Bro & Bro celebration";
   const eventDate = formatEventDate(photo.eventDateTime);
@@ -49,7 +50,7 @@ function HappinessCard({ photo, onView }) {
           <CaretRightIcon size={16} weight="bold" aria-hidden="true" />
         </div>
       </button>
-      {photo.sourceType === "CUSTOMER" && <Link to="/contact-us" className="bb-memory-report inline-flex items-center gap-1 text-[10px] text-primary underline" aria-label={`Report Hall of Happiness content: ${title}`}><FlagIcon size={12}/>Report</Link>}
+      {photo.sourceType === "CUSTOMER" && <button type="button" onClick={onReport} className="bb-memory-report inline-flex items-center gap-1 text-[10px] text-primary underline" aria-label={`Report Hall of Happiness content: ${title}`}><FlagIcon size={12}/>Report</button>}
     </article>
   );
 }
@@ -64,10 +65,12 @@ export default function HallOfHappinessSection() {
   }));
   const photos = query.data?.content || [];
   const [storyId,setStoryId]=useState(null);
+  const [reporting,setReporting]=useState(false);
+  const openStory=(id,report=false)=>{setReporting(report);setStoryId(id);};
   const storyIndex=photos.findIndex(photo=>photo.id===storyId);
   const story=photos[storyIndex];
   const storyTitle=story ? [story.caption,story.description,story.eventLabel,story.eventType].map(meaningfulMemoryText).find(Boolean)||"A Bro & Bro celebration" : "";
-  const moveStory=delta=>{const next=photos[storyIndex+delta];if(next)setStoryId(next.id);};
+  const moveStory=delta=>{const next=photos[storyIndex+delta];if(next)openStory(next.id);};
 
   if (configQuery.isLoading || configQuery.data?.enabled === false) return null;
   if (!query.isLoading && !query.isError && photos.length === 0) return null;
@@ -98,7 +101,7 @@ export default function HallOfHappinessSection() {
           <Skeleton className="bb-memory-skeleton w-full shrink-0 rounded-xl" />
         </div>
       )}
-      {!query.isLoading && photos.length === 1 && <HappinessCard photo={photos[0]} onView={()=>setStoryId(photos[0].id)} />}
+      {!query.isLoading && photos.length === 1 && <HappinessCard photo={photos[0]} onView={()=>openStory(photos[0].id)} onReport={()=>openStory(photos[0].id,true)} />}
       {!query.isLoading && photos.length > 1 && (
         <Carousel className="bb-community-carousel"
           opts={{ align: "start", loop: false }}
@@ -109,7 +112,7 @@ export default function HallOfHappinessSection() {
                 key={photo.id}
                 className="basis-[82%] pl-3 sm:basis-[48%] md:basis-[38%] lg:basis-[30%]"
               >
-                <HappinessCard photo={photo} onView={()=>setStoryId(photo.id)} />
+                <HappinessCard photo={photo} onView={()=>openStory(photo.id)} onReport={()=>openStory(photo.id,true)} />
               </CarouselItem>
             ))}
           </CarouselContent>
@@ -123,7 +126,7 @@ export default function HallOfHappinessSection() {
           <div className="bb-story-photo" key={story.id}>{story.imageUrl||story.thumbnailUrl ? <img src={story.imageUrl||story.thumbnailUrl} alt={storyTitle} onError={event=>{event.currentTarget.style.display="none";}}/> : null}</div>
           <div className="bb-story-copy"><strong>{storyTitle}</strong><span>{formatEventDate(story.eventDateTime)}</span></div>
           <div className="bb-story-nav"><button type="button" disabled={storyIndex===0} onClick={()=>moveStory(-1)}>Previous</button><span>{storyIndex+1} / {photos.length}</span><button type="button" disabled={storyIndex===photos.length-1} onClick={()=>moveStory(1)}>Next</button></div>
-          {story.sourceType==="CUSTOMER" && <Link to="/contact-us" onClick={()=>setStoryId(null)}>Report this memory</Link>}</>}
+          <PhotoSafetyActions key={`${story.id}-${reporting}`} photo={story} initialStep={reporting ? "report" : "menu"} onDone={()=>setStoryId(null)}/></>}
         </DialogContent>
       </Dialog>
     </section>

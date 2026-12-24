@@ -41,6 +41,8 @@ export const TICKET_STATUS = {
 export const STAFF_STATUS_CHOICES = ["OPEN", "IN_PROGRESS", "WAITING_ON_CUSTOMER", "RESOLVED"];
 
 export function categoryLabel(type, category) {
+  // Raised by the Report and Block buttons on shared photos, so it isn't a choice in the form.
+  if (category === "PHOTO_REPORT") return "Reported photo";
   const found = (TICKET_CATEGORIES[type] || []).find(([id]) => id === category);
   return found ? found[1] : "Something else";
 }

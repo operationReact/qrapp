@@ -4,7 +4,7 @@ import { useNavigate, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Navbar from "@/components/shared/Navbar";
 import SocialAccount from "@/components/SocialAccount";
-import { updateCurrentUser, deleteCurrentUser } from "@/services/auth-service";
+import { updateCurrentUser, deleteCurrentUser, requestAccountDeletionCode } from "@/services/auth-service";
 import { getAccountDeletionErrorMessage } from "@/lib/accountDeletion";
 import { currentUserOptions } from "@/query/options/auth";
 import { Button } from "@/components/ui/button";
@@ -71,16 +71,26 @@ function VerifiedProfilePage() {
 
   const [showDeleteAccount, setShowDeleteAccount] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
+  const [deleteCode, setDeleteCode] = useState("");
+  const [deleteWithCode, setDeleteWithCode] = useState(false);
   const [deleteConfirmed, setDeleteConfirmed] = useState(false);
   const [deleteError, setDeleteError] = useState("");
 
   const deleteAccountMutation = useMutation({
-    mutationFn: () => deleteCurrentUser(deletePassword),
+    mutationFn: () => deleteCurrentUser(deleteWithCode ? { otp: deleteCode } : { password: deletePassword }),
     onSuccess: () => {
       setUser(null);
       queryClient.clear();
       navigate({ to: "/" });
     },
+    onError: (err) => setDeleteError(getAccountDeletionErrorMessage(err)),
+  });
+
+  // People who joined with Google or Apple may never have created a password.
+  const deletionCodeMutation = useMutation({
+    mutationFn: requestAccountDeletionCode,
+    onMutate: () => setDeleteError(""),
+    onSuccess: () => { setDeleteWithCode(true); setDeleteCode(""); },
     onError: (err) => setDeleteError(getAccountDeletionErrorMessage(err)),
   });
 
@@ -517,7 +527,20 @@ function VerifiedProfilePage() {
               </Button>
             ) : (
               <form onSubmit={handleDeleteAccount} className="mt-3 space-y-3">
-                <div className="space-y-1.5">
+                {deleteWithCode ? <div className="space-y-1.5">
+                  <label htmlFor="delete-account-code" className="text-sm font-medium">Enter the 6-digit code we sent to your WhatsApp</label>
+                  <Input
+                    id="delete-account-code"
+                    value={deleteCode}
+                    onChange={(e) => setDeleteCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="6-digit code"
+                  />
+                  <button type="button" className="min-h-11 text-sm font-medium underline" disabled={deletionCodeMutation.isPending} onClick={() => deletionCodeMutation.mutate()}>
+                    {deletionCodeMutation.isPending ? "Sending…" : "Send a new code"}
+                  </button>
+                </div> : <div className="space-y-1.5">
                   <label htmlFor="delete-account-password" className="text-sm font-medium">Confirm your password</label>
                   <PasswordInput
                     id="delete-account-password"
@@ -526,7 +549,10 @@ function VerifiedProfilePage() {
                     placeholder="Password"
                     autoComplete="current-password"
                   />
-                </div>
+                  <button type="button" className="min-h-11 text-left text-sm font-medium underline" disabled={deletionCodeMutation.isPending} onClick={() => deletionCodeMutation.mutate()}>
+                    {deletionCodeMutation.isPending ? "Sending a code…" : "No password? Get a WhatsApp code instead"}
+                  </button>
+                </div>}
                 <label className="flex items-start gap-2 text-xs text-muted-foreground">
                   <input
                     type="checkbox"
@@ -540,7 +566,7 @@ function VerifiedProfilePage() {
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="submit"
-                    disabled={!deleteConfirmed || !deletePassword || deleteAccountMutation.isPending}
+                    disabled={!deleteConfirmed || (deleteWithCode ? deleteCode.length !== 6 : !deletePassword) || deleteAccountMutation.isPending}
                     className="bg-red-600 hover:bg-red-700 text-white"
                   >
                     {deleteAccountMutation.isPending ? "Deleting…" : "Permanently delete account"}
@@ -551,6 +577,8 @@ function VerifiedProfilePage() {
                     onClick={() => {
                       setShowDeleteAccount(false);
                       setDeletePassword("");
+                      setDeleteCode("");
+                      setDeleteWithCode(false);
                       setDeleteConfirmed(false);
                       setDeleteError("");
                     }}

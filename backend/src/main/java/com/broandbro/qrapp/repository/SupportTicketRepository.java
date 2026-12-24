@@ -19,6 +19,10 @@ public interface SupportTicketRepository extends JpaRepository<SupportTicket, Lo
 
     boolean existsByOrderIdAndTicketTypeAndStatusIn(Long orderId, String ticketType, Collection<String> statuses);
 
+    boolean existsByUserIdAndCategoryAndSubjectAndStatusIn(Long userId, String category, String subject, Collection<String> statuses);
+
+    long countByUserIdAndCategoryAndStatusIn(Long userId, String category, Collection<String> statuses);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT t FROM SupportTicket t WHERE t.id = :id")
     Optional<SupportTicket> findByIdForUpdate(@Param("id") Long id);

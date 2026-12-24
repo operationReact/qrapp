@@ -82,6 +82,10 @@ app:
   apple:
     client-ids: "${APP_APPLE_CLIENT_IDS:${app.parameter-store.apple.clientIds:}}"
     redirect-uri: "${APP_APPLE_REDIRECT_URI:${app.parameter-store.apple.redirectUri:}}"
+    # Optional: a "Sign in with Apple" key, used to cancel the Apple login when an account is deleted.
+    team-id: "${APP_APPLE_TEAM_ID:${app.parameter-store.apple.teamId:}}"
+    key-id: "${APP_APPLE_KEY_ID:${app.parameter-store.apple.keyId:}}"
+    private-key: "${APP_APPLE_PRIVATE_KEY:${app.parameter-store.apple.privateKey:}}"
 
 legal:
   terms-version: ${LEGAL_TERMS_VERSION:2026-09}

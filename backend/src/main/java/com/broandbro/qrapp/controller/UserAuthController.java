@@ -45,6 +45,7 @@ public class UserAuthController {
     private final AccountDeletionService accountDeletionService;
     private final com.broandbro.qrapp.service.GoogleCustomerAuthService googleAuth;
     private final com.broandbro.qrapp.service.AppleCustomerAuthService appleAuth;
+    private final com.broandbro.qrapp.service.AppleTokenService appleTokens;
 
     private static final String GENERIC_RESET_MESSAGE =
             "If the account is eligible, a verification code has been sent to your WhatsApp.";
@@ -156,7 +157,7 @@ public class UserAuthController {
     public ResponseEntity<?> appleExchange(@RequestBody AppleExchangeRequest req) {
         try {
             return ResponseEntity.ok().header("Cache-Control", "no-store")
-                    .body(appleAuth.exchange(req.idToken(), req.nonce()));
+                    .body(appleAuth.exchange(req.idToken(), req.nonce(), req.code()));
         } catch (OtpException ex) {
             return ResponseEntity.status(401).body(Map.of("error", ex.getMessage()));
         }
@@ -296,17 +297,48 @@ public class UserAuthController {
         }
     }
 
+    /** Sends a WhatsApp code so customers without a password can still delete their account. */
+    @PostMapping("/me/deletion-code")
+    public ResponseEntity<?> requestDeletionCode(Authentication authentication) {
+        User currentUser = resolveCurrentUser(authentication);
+        if (currentUser == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        try {
+            accountDeletionService.requireDeletable(currentUser.getId());
+            whatsAppOtpService.requestAccountDeletionOtp(currentUser.getPhone());
+            return ResponseEntity.noContent().build();
+        } catch (AccountDeletionException ex) {
+            return ResponseEntity.status(ex.getStatus()).body(Map.of("error", ex.getCode()));
+        } catch (OtpException ex) {
+            return ResponseEntity.status("invalid_phone_number".equals(ex.getMessage()) ? 400 : 429)
+                    .body(Map.of("error", ex.getMessage()));
+        } catch (WhatsAppDeliveryException ex) {
+            return ResponseEntity.status(503).body(Map.of("error", "code_delivery_failed"));
+        }
+    }
+
     @DeleteMapping("/me")
-    public ResponseEntity<?> deleteAccount(@Valid @RequestBody DeleteAccountRequest req, Authentication authentication) {
+    public ResponseEntity<?> deleteAccount(@RequestBody DeleteAccountRequest req, Authentication authentication) {
         User currentUser = resolveCurrentUser(authentication);
         if (currentUser == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         try {
-            accountDeletionService.deleteAccount(currentUser.getId(), req.getPassword());
+            java.util.Optional<com.broandbro.qrapp.service.AppleTokenService.AppleToken> appleToken;
+            if (req.getOtp() != null && !req.getOtp().isBlank()) {
+                accountDeletionService.requireDeletable(currentUser.getId());
+                whatsAppOtpService.verifyAccountDeletionOtp(currentUser.getPhone(), req.getOtp().trim());
+                appleToken = accountDeletionService.deleteVerifiedAccount(currentUser.getId());
+            } else if (req.getPassword() != null && !req.getPassword().isBlank()) {
+                appleToken = accountDeletionService.deleteAccount(currentUser.getId(), req.getPassword());
+            } else {
+                return ResponseEntity.badRequest().body(Map.of("error", "confirmation_required"));
+            }
+            appleToken.ifPresent(appleTokens::revoke);
             return ResponseEntity.noContent().build();
         } catch (AccountDeletionException ex) {
             return ResponseEntity.status(ex.getStatus()).body(Map.of("error", ex.getCode()));
+        } catch (OtpException ex) {
+            return ResponseEntity.badRequest().body(Map.of("error", ex.getMessage()));
         }
     }
 

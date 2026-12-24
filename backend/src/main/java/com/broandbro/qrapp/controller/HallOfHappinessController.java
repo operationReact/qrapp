@@ -32,15 +32,18 @@ public class HallOfHappinessController {
     private final LocationAccessService locationAccessService;
     private final UserService userService;
     private final com.broandbro.qrapp.service.AppSettingService appSettingService;
+    private final com.broandbro.qrapp.service.HallSafetyService safety;
 
     public HallOfHappinessController(HallOfHappinessService service,
                                      LocationAccessService locationAccessService,
                                      UserService userService,
-                                     com.broandbro.qrapp.service.AppSettingService appSettingService) {
+                                     com.broandbro.qrapp.service.AppSettingService appSettingService,
+                                     com.broandbro.qrapp.service.HallSafetyService safety) {
         this.service = service;
         this.locationAccessService = locationAccessService;
         this.userService = userService;
         this.appSettingService = appSettingService;
+        this.safety = safety;
     }
 
     @GetMapping("/api/hall-of-happiness/config")
@@ -60,8 +63,35 @@ public class HallOfHappinessController {
     public Page<HallOfHappinessPhotoResponse> feed(
             @RequestParam(required = false) Long locationId,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "8") int size) {
-        return service.publishedFeed(locationId, page, size);
+            @RequestParam(defaultValue = "8") int size,
+            Principal principal) {
+        return safety.withoutBlocked(service.publishedFeed(locationId, page, size),
+                principal == null ? null : principal.getName());
+    }
+
+    public record PhotoReportRequest(String reason) {}
+
+    @PostMapping("/api/hall-of-happiness/photos/{id}/report")
+    public ResponseEntity<Void> report(@PathVariable Long id, @RequestBody PhotoReportRequest body, Principal principal) {
+        safety.report(id, principal.getName(), body.reason());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/api/hall-of-happiness/photos/{id}/block")
+    public ResponseEntity<Void> block(@PathVariable Long id, Principal principal) {
+        safety.block(id, principal.getName());
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/api/hall-of-happiness/my/blocks")
+    public Map<String, Object> blocks(Principal principal) {
+        return Map.of("count", safety.blockedCount(principal.getName()));
+    }
+
+    @DeleteMapping("/api/hall-of-happiness/my/blocks")
+    public ResponseEntity<Void> unblockAll(Principal principal) {
+        safety.unblockAll(principal.getName());
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/api/hall-of-happiness/my")

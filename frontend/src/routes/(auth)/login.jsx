@@ -28,6 +28,7 @@ import {
 import { RegistrationPurposeControl } from "@/components/registration-purpose-control";
 import { useAuth } from "@/context/AuthContext";
 import { describeLoginError, allowsPortal } from "@/lib/portalLoginErrors";
+import { BUSINESS_ACCOUNT_MESSAGE, isCustomerOnlyApp } from "@/lib/loginOptions";
 import { canAccessAdmin, workspaceHome } from "@/lib/roles";
 import { getSafeRedirect } from "@/lib/safeRedirect";
 import { isCustomerCheckout } from "@/lib/preOrderFlow";
@@ -40,11 +41,12 @@ export const Route = createFileRoute("/(auth)/login")({
     const from = getSafeRedirect(location.state?.from);
     const verifyAtSignIn = (from === "/cart" || from === "/pre-orders") && (location.state?.verifySocial === true || !!location.state?.socialLinkPhone);
 
+    const customerOnly = isCustomerOnlyApp();
     const [identifier, setIdentifier] = useState(() => location.state?.socialLinkPhone || "");
     const [password, setPassword] = useState("");
     const [foodMotionPaused, setFoodMotionPaused] = useState(false);
     const [selectedPortal, setSelectedPortal] = useState(() =>
-      getPendingGoogleLink() || isCustomerCheckout(from) ? "customer" : null,
+      customerOnly || getPendingGoogleLink() || isCustomerCheckout(from) ? "customer" : null,
     );
     
     const [otpOpen, setOtpOpen] = useState(false);
@@ -90,7 +92,7 @@ export const Route = createFileRoute("/(auth)/login")({
         // Defence in depth for older API deployments; do not persist a mismatched session.
         if (!allowsPortal(data.user, selectedPortal)) {
           setPortalMismatch(true);
-          setLoginError(describeLoginError({response:{status:403,data:{code:"portal_access_denied"}}},selectedPortal).message);
+          setLoginError(customerOnly ? BUSINESS_ACCOUNT_MESSAGE : describeLoginError({response:{status:403,data:{code:"portal_access_denied"}}},selectedPortal).message);
           return;
         }
         setUserAuth(data.token);
@@ -118,7 +120,7 @@ export const Route = createFileRoute("/(auth)/login")({
       onError: (error) => {
         const detail = describeLoginError(error, selectedPortal);
         setPortalMismatch(detail.code === "portal_access_denied");
-        setLoginError(detail.message);
+        setLoginError(customerOnly && detail.code === "portal_access_denied" ? BUSINESS_ACCOUNT_MESSAGE : detail.message);
       },
       onSuccess: completeLogin,
     });
@@ -140,6 +142,7 @@ export const Route = createFileRoute("/(auth)/login")({
       cancelGoogleLink();
       setPortalMismatch(false);
       setPassword("");
+      if (customerOnly) { navigate({ to: "/" }); return; }
       setSelectedPortal(null);
       if (existingAccountLinkPhone) navigate({ to: "/login", replace: true });
     };
@@ -245,7 +248,7 @@ export const Route = createFileRoute("/(auth)/login")({
           <div className="auth-login-card">
             <header className="auth-login-mobile-header">
               <img src="/bro-logo.png" alt="Bro & Bro" className="auth-login-logo" />
-              <button type="button" onClick={backToAccess} className="auth-login-mobile-back" aria-label="Change account type" title="Change account type">
+              <button type="button" onClick={backToAccess} className="auth-login-mobile-back" aria-label={customerOnly ? "Back to home" : "Change account type"} title={customerOnly ? "Back to home" : "Change account type"}>
                 <ArrowLeft size={23} strokeWidth={1.8} aria-hidden="true" />
               </button>
             </header>
@@ -265,7 +268,7 @@ export const Route = createFileRoute("/(auth)/login")({
                 {noToken
                   ? "Sign in could not be completed because the server did not return a session."
                   : loginError || "Unable to sign in. Check your details and try again."}
-                {portalMismatch && <div><button type="button" className="auth-inline-retry" onClick={backToAccess}>Choose another sign-in option</button></div>}
+                {portalMismatch && !customerOnly && <div><button type="button" className="auth-inline-retry" onClick={backToAccess}>Choose another sign-in option</button></div>}
               </div>
             )}
             {linkWarning && <div role="alert" className="auth-login-error">Your account could not be linked. Try signing in again or use your password. <button type="button" onClick={() => {setLinkWarning(null); cancelGoogleLink();}} className="auth-inline-retry">Return to sign-in</button></div>}

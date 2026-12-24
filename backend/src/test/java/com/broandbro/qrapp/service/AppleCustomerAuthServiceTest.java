@@ -11,14 +11,14 @@ class AppleCustomerAuthServiceTest {
     private final UserService userService = mock(UserService.class);
 
     private AppleCustomerAuthService service(String clientIds) {
-        return new AppleCustomerAuthService(clientIds, "", users, userService);
+        return new AppleCustomerAuthService(clientIds, "", users, userService, mock(AppleTokenService.class));
     }
 
     @Test void missingClientIdsDisablesAppleWithoutExternalRequests() {
         var service = service("");
         assertThat(service.enabled()).isFalse();
         assertThat(service.challenge()).containsEntry("enabled", false);
-        assertThatThrownBy(() -> service.exchange("anything", "anything")).isInstanceOf(OtpException.class);
+        assertThatThrownBy(() -> service.exchange("anything", "anything", null)).isInstanceOf(OtpException.class);
         verifyNoInteractions(users, userService);
     }
 
@@ -29,7 +29,7 @@ class AppleCustomerAuthServiceTest {
         assertThat(challenge).containsEntry("enabled", true)
                 .containsEntry("clientId", "in.broandbro.signin");
         assertThat(challenge.get("nonce")).isNotEqualTo(service.challenge().get("nonce"));
-        assertThatThrownBy(() -> service.exchange("anything", "unknown")).isInstanceOf(OtpException.class);
+        assertThatThrownBy(() -> service.exchange("anything", "unknown", null)).isInstanceOf(OtpException.class);
         verifyNoInteractions(users, userService);
     }
 
