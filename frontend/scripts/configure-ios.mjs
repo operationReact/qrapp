@@ -35,4 +35,22 @@ for (const [key, value] of entries) {
 fs.writeFileSync(plistPath, plist);
 console.log("[ios] Applied App Store privacy purpose strings to Info.plist");
 
+// iPhones have no Back button, so people expect to swipe from the left edge. Capacitor leaves that off.
+const scenePath = path.resolve("ios/App/App/SceneDelegate.swift");
+const scene = fs.readFileSync(scenePath, "utf8");
+if (!scene.includes("BroViewController")) {
+  const stock = "rootViewController = CAPBridgeViewController()";
+  if (!scene.includes(stock)) throw new Error("Capacitor's SceneDelegate changed; swipe back could not be enabled");
+  fs.writeFileSync(scenePath, scene.replace(stock, "rootViewController = BroViewController()") + `
+class BroViewController: CAPBridgeViewController {
+    override func capacitorDidLoad() {
+        super.capacitorDidLoad()
+        webView?.allowsBackForwardNavigationGestures = true
+        NSLog("BroBro swipe back enabled")
+    }
+}
+`);
+}
+console.log("[ios] Enabled swipe back");
+
 configureAppIcon();

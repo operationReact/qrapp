@@ -1,3 +1,4 @@
+import BackLink from "@/components/shared/BackLink";
 import { Link } from "@tanstack/react-router";
 import { CaretLeftIcon } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/badge";
@@ -123,7 +124,7 @@ export default function CompanyInfoPage({ page }) {
   return (
     <div className="page-shell bg-background">
       <div className="container-premium py-4 sm:py-6">
-        <Link
+        <BackLink
           className={buttonVariants({
             size: "sm",
             variant: "ghost",
@@ -132,8 +133,8 @@ export default function CompanyInfoPage({ page }) {
           to="/"
         >
           <CaretLeftIcon weight="bold" />
-          Back to Home
-        </Link>
+          Back
+        </BackLink>
 
         <Card className="mt-3 overflow-hidden border-border/70 shadow-sm">
           <CardHeader className="gap-3 border-b border-border/60 bg-card/50">

@@ -1,3 +1,4 @@
+import BackLink from "@/components/shared/BackLink";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -16,7 +17,7 @@ const closed = new Set(["COMPLETED","CANCELLED","REJECTED","ESTIMATE_EXPIRED"]);
 function MyPartyOrdersPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  useEffect(()=>{if(!user?.token) navigate({to:"/login",state:{from:"/party-orders"}})},[user?.token,navigate]);
+  useEffect(()=>{if(!user?.token) navigate({to:"/login",state:{from:"/party-orders"},replace:true})},[user?.token,navigate]);
   const {data,isLoading,isError,refetch} = useQuery({...myPartyOrdersOptions,enabled:!!user?.token,refetchInterval:15000});
   const [filter,setFilter] = useState("All");
   const orders = (Array.isArray(data)?data.filter(Boolean):[]).sort((a,b)=>(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0));
@@ -27,7 +28,7 @@ function MyPartyOrdersPage() {
     <Navbar/>
     <main className="bb-orders-page bb-party-page" data-testid="customer-party-orders">
       <div className="bb-orders-heading">
-        <Link to="/profile" search={{view:"account"}} className="bb-orders-back" aria-label="Back to account"><ArrowLeftIcon size={20}/></Link>
+        <BackLink to="/profile" search={{view:"account"}} className="bb-orders-back" aria-label="Back to account"><ArrowLeftIcon size={20}/></BackLink>
         <div><h1>Party orders</h1><p>{isLoading?"Loading…":orders.length+" "+(orders.length===1?"booking":"bookings")}</p></div>
         <Link to="/new-party-order" className={buttonVariants({size:"sm",class:"bb-party-new"})}><PlusIcon size={16}/> New Order</Link>
       </div>

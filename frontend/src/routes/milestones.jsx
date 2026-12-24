@@ -1,3 +1,4 @@
+import BackLink from "@/components/shared/BackLink";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -24,7 +25,7 @@ function MilestonesPage() {
 
   useEffect(() => {
     if (!user?.token) {
-      navigate({ to: "/login", state: { from: "/milestones" } });
+      navigate({ to: "/login", state: { from: "/milestones" }, replace: true });
     }
   }, [user?.token, navigate]);
 
@@ -48,12 +49,14 @@ function MilestonesPage() {
         <div className="mx-auto space-y-5 sm:space-y-6">
           {/* Header */}
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => navigate({ to: "/profile" })}
-              className="size-8 rounded-full flex items-center justify-center bg-white border border-gray-200 shadow-sm hover:bg-gray-50 transition-colors shrink-0"
+            <BackLink
+              to="/profile"
+              search={{ view: "account" }}
+              aria-label="Back"
+              className="size-11 rounded-full flex items-center justify-center bg-white border border-gray-200 shadow-sm hover:bg-gray-50 transition-colors shrink-0"
             >
               <ChevronLeft size={16} className="text-gray-600" />
-            </button>
+            </BackLink>
             <div>
               <h1 className="text-lg font-semibold sm:text-2xl">
                 Milestones &amp; Rewards

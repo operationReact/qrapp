@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, Link } from "@tanstack/react-router";
+import { useNavigate, useRouter, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import BackLink from "@/components/shared/BackLink";
 import Navbar from "@/components/shared/Navbar";
 import SocialAccount from "@/components/SocialAccount";
 import { updateCurrentUser, deleteCurrentUser, requestAccountDeletionCode } from "@/services/auth-service";
@@ -39,13 +40,14 @@ function ProfilePage() {
 }
 function VerifiedProfilePage() {
   const navigate = useNavigate();
+  const router = useRouter();
   const { view } = Route.useSearch();
   const queryClient = useQueryClient();
   const { user, setUser } = useAuth();
 
   useEffect(() => {
     if (!user?.token) {
-      navigate({ to: "/login", state: { from: "/profile" } });
+      navigate({ to: "/login", state: { from: "/profile" }, replace: true });
     }
   }, [user?.token, navigate]);
 
@@ -219,7 +221,8 @@ function VerifiedProfilePage() {
       <Navbar />
       <main className="bb-account-main" data-testid="customer-account" data-view={view}>
         <header className="bb-account-title">
-          {view !== "account" && <button type="button" aria-label="Back to account" disabled={saving || deleteAccountMutation.isPending} onClick={() => openView("account")} className="bb-account-back"><ArrowLeft size={22}/></button>}
+          {view === "account" && <BackLink to="/" aria-label="Back" className="bb-account-back"><ArrowLeft size={22}/></BackLink>}
+          {view !== "account" && <button type="button" aria-label="Back to account" disabled={saving || deleteAccountMutation.isPending} onClick={() => router.history.canGoBack() ? router.history.back() : openView("account")} className="bb-account-back"><ArrowLeft size={22}/></button>}
           <div><h1>{title}</h1><p>{{account:"Your food, your workplace, your rewards.",edit:"Update your personal and workplace details.",celebrations:"Add optional dates to personalize your celebrations.",security:"Manage password, privacy, and account actions."}[view]}</p></div>
         </header>
         {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
@@ -262,7 +265,7 @@ function VerifiedProfilePage() {
             {[{label:"Birthdays & special days",Icon:CalendarDays,next:"celebrations"},{label:"Account & security",Icon:ShieldCheck,next:"security"}].map(({label,Icon,next}) => <button key={next} type="button" onClick={() => openView(next)} className="bb-account-row"><Icon size={19}/><span>{label}</span><ChevronRight size={16} className="bb-account-chevron"/></button>)}
             <Link to="/support" className="bb-account-row"><Headphones size={19}/><span>Help &amp; support</span><ChevronRight size={16} className="bb-account-chevron"/></Link>
           </section>
-          <button type="button" onClick={() => {setUser(null); queryClient.clear(); navigate({to:"/login"});}} className="bb-account-logout"><LogOut size={18}/>Log out</button>
+          <button type="button" onClick={() => {setUser(null); queryClient.clear(); navigate({to:"/login", replace:true});}} className="bb-account-logout"><LogOut size={18}/>Log out</button>
         </> : <>
           {view === "celebrations" && <section className="bb-account-celebration"><CalendarDays size={26}/><span>Every special day deserves great food.</span></section>}
           {isLoading || !profile ? <p className="rounded-2xl bg-white p-5 text-sm text-muted-foreground">{isLoading ? "Loading your details…" : "Profile details are unavailable."}</p> : <section className={panel+" bb-account-form"}>

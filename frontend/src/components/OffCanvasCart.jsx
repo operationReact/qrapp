@@ -195,7 +195,8 @@ export default function OffCanvasCart() {
 
   function closeDrawerAndNavigate() {
     closeDrawer();
-    navigate({ to: ".", resetScroll: false });
+    // Replace, so going back does not open the cart again.
+    navigate({ to: ".", resetScroll: false, replace: true });
   }
 
   useEffect(() => {
@@ -204,7 +205,7 @@ export default function OffCanvasCart() {
     } else {
       closeDrawer();
     }
-  }, [location.hash, closeDrawer, openDrawer]);
+  }, [location.hash, location.pathname, closeDrawer, openDrawer]);
 
   if (isAdmin) return null;
 

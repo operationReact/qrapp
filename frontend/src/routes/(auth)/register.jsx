@@ -1,6 +1,6 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
+import { useLocation, useNavigate, useRouter, useSearch } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { requestRegistrationOTP, verifyRegistrationOTP } from "@/services/auth-service";
@@ -29,6 +29,7 @@ import { normalizeIndianMobileInput, validateLocationCompanySelection, validateC
 export const Route = createFileRoute("/(auth)/register")({
   component: function Register() {
     const navigate = useNavigate();
+    const router = useRouter();
     const { setUser } = useAuth();
     const { activeLocationId, setActiveLocation } = useFoodCourt();
     const search = useSearch({ strict: false });
@@ -121,7 +122,7 @@ export const Route = createFileRoute("/(auth)/register")({
       if (data?.googleLinkFailed) {
         clearPendingGoogleLink();
         setLinkWarning({ ...data, googleLinkFailed: false });
-        navigate({ to: "/register", search: {} });
+        navigate({ to: "/register", search: {}, replace: true });
         return;
       }
       clearPendingGoogleLink();
@@ -138,8 +139,8 @@ export const Route = createFileRoute("/(auth)/register")({
         localStorage.setItem("active-location", JSON.stringify({ ...selected, selectedByUser: true }));
         setActiveLocation(selected);
       }
-      if (from) window.location.assign(from);
-      else navigate({ to: "/" });
+      if (from) window.location.replace(from);
+      else navigate({ to: "/", replace: true });
     };
 
     const handleContinue = () => {
@@ -248,7 +249,10 @@ export const Route = createFileRoute("/(auth)/register")({
           <div className="auth-register-topbar">
             <img src="/bro-logo.png" alt="Bro & Bro" className="auth-register-logo" />
             {!googleLink && (
-              <Link className={buttonVariants({ size: "sm", variant: "ghost" })} to="/" title="Back to locations">
+              <Link className={buttonVariants({ size: "sm", variant: "ghost" })} to="/login" title="Back" onClick={(event) => {
+                if (registrationStep !== "location") { event.preventDefault(); setRegistrationStep("location"); }
+                else if (router.history.canGoBack()) { event.preventDefault(); router.history.back(); }
+              }}>
                 <CaretLeftIcon weight="bold" />
                 <span>Back</span>
               </Link>
@@ -491,7 +495,7 @@ export const Route = createFileRoute("/(auth)/register")({
         <OTPVerifyDialog
           open={"verify" in search && !!phone}
           onOpenChange={(next) => {
-            if (!next) navigate({ to: "/register", search: {} });
+            if (!next) navigate({ to: "/register", search: {}, replace: true });
           }}
           phone={phone}
           contactLabel="WhatsApp Number"

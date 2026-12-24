@@ -1,3 +1,4 @@
+import BackLink from "@/components/shared/BackLink";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, LifeBuoy, MessageSquareWarning } from "lucide-react";
@@ -29,7 +30,7 @@ function HelpCentre() {
 
   return (
     <main className="bb-help">
-      <Link to="/" className="bb-help-back"><ChevronLeft size={18} aria-hidden="true" /> Home</Link>
+      <BackLink to="/" className="bb-help-back"><ChevronLeft size={18} aria-hidden="true" /> Back</BackLink>
       <header>
         <h1>Help &amp; Support</h1>
         <p className="bb-help-sub">Tell us what went wrong or what you need. Our team replies here, and you can follow every request until it's sorted.</p>

@@ -1,3 +1,4 @@
+import BackLink from "@/components/shared/BackLink";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -105,9 +106,9 @@ function HallOfHappinessPage() {
             className="celebration-layer-page"
           />
           <div className="relative z-10 pb-4 pt-0.5 sm:pb-6">
-            <Link to="/" className="mb-2 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-              <ArrowLeftIcon size={18} /> Back to home
-            </Link>
+            <BackLink to="/" className="mb-2 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <ArrowLeftIcon size={18} /> Back
+            </BackLink>
             <h1 className="whitespace-nowrap text-[clamp(1.0625rem,5.4vw,1.25rem)] font-bold leading-tight tracking-tight sm:text-3xl">
               <span className="text-foreground">Bro &amp; Bro</span>
               <span aria-hidden="true" className="mx-1.5 font-normal text-muted-foreground/60">·</span>
