@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import {
   adminGetWalletMinTopUp,
   walletGetBalance,
@@ -19,10 +19,12 @@ export const walletOverviewOptions = queryOptions({
   staleTime: 1000 * 60,
 });
 
-export const walletTransactionsOptions = ({ page = 0, size = 20 } = {}) =>
-  queryOptions({
-    queryKey: ["wallet", "transactions", { page, size }],
-    queryFn: () => walletGetTransactions({ page, size }),
+export const walletHistoryOptions = (kind) =>
+  infiniteQueryOptions({
+    queryKey: ["wallet", "transactions", { kind }],
+    queryFn: ({ pageParam }) => walletGetTransactions({ page: pageParam, kind }),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => (last?.last === false ? pages.length : undefined),
     staleTime: 1000 * 30,
   });
 

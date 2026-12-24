@@ -111,11 +111,6 @@ function CartPage() {
         paymentConfig.payAtStallEnabled && "PAY_AT_STALL",
       ].filter(Boolean)
     : [];
-  const selectedPaymentMethod = paymentConfig
-    ? enabledPaymentMethods.includes(paymentMethod)
-      ? paymentMethod
-      : enabledPaymentMethods[0] || ""
-    : paymentMethod;
 
   // Compute directly from cart so it updates on every cart state change
   const total = cart.reduce((sum, i) => sum + Number(i.price) * i.quantity, 0);
@@ -173,6 +168,15 @@ function CartPage() {
   const hasWalletBalance = typeof walletBalance === "number";
   const walletCanCoverOrder =
     hasWalletBalance && walletBalance >= totalAfterDiscount;
+  // The wallet is only a choice while it covers the whole order.
+  const usablePaymentMethods = enabledPaymentMethods.filter((method) => method !== "WALLET" || walletCanCoverOrder);
+  const selectedPaymentMethod = paymentConfig
+    ? usablePaymentMethods.includes(paymentMethod)
+      ? paymentMethod
+      : usablePaymentMethods[0] || ""
+    : paymentMethod;
+  const needsTopUp = Boolean(user?.token && paymentConfig?.walletEnabled && !selectedPaymentMethod && hasWalletBalance);
+  const walletShortBy = Math.max(0, Math.ceil(totalAfterDiscount - (walletBalance ?? 0)));
 
   // Auto-apply the recommended promotion on first load
   useEffect(() => {
@@ -408,7 +412,8 @@ function CartPage() {
         typeof err?.response?.data === "string"
           ? err.response.data
           : err?.response?.data?.message || err?.message || "Payment Failed";
-      alert("Oops! Something went wrong.\n" + message);
+      if (selectedPaymentMethod === "WALLET") walletGetBalance().then((r) => setWalletBalance(Number(r?.balance ?? 0))).catch(() => {});
+      alert("Your order wasn't placed.\n" + message);
     } finally {
       setSubmitting(false);
     }
@@ -611,8 +616,7 @@ function CartPage() {
                                         : "Login to use your wallet balance"}
                                     {!walletCanCoverOrder && user?.token && (
                                       <span className="mt-1 block mb-1.5 text-xs text-red-700">
-                                        Your wallet doesn't have enough balance
-                                        for this order yet.
+                                        ₹{walletShortBy} short for this order.
                                       </span>
                                     )}
                                     <span className={`w-fit block`}>
@@ -623,9 +627,9 @@ function CartPage() {
                                           variant="secondary"
                                           className="ml-auto"
                                           render={
-                                            <Link to="/wallet">
+                                            <Link to="/wallet" search={{ need: walletShortBy, from: "cart" }}>
                                               <Plus data-icon="inline-start" />{" "}
-                                              Top up instantly
+                                              Add money
                                             </Link>
                                           }
                                         ></Badge>
@@ -732,11 +736,11 @@ function CartPage() {
                   </Drawer>}
                   <Button
                     size="lg"
-                    onClick={handleCheckout}
-                    disabled={submitting || (!!user?.token && (paymentConfigLoading || !selectedPaymentMethod))}
+                    onClick={needsTopUp ? () => navigate({ to: "/wallet", search: { need: walletShortBy, from: "cart" } }) : handleCheckout}
+                    disabled={submitting || (!!user?.token && (paymentConfigLoading || (!selectedPaymentMethod && !needsTopUp)))}
                     className="sm:w-1/2 h-full max-w-2xs font-medium!"
                   >
-                    {!user?.token ? (pendingSocial ? "Complete profile & continue" : "Sign in to continue") : <>Place Order{" "}{formatCurrency(discount > 0 ? totalAfterDiscount : total)}</>}
+                    {!user?.token ? (pendingSocial ? "Complete profile & continue" : "Sign in to continue") : needsTopUp ? "Add money to wallet" : <>Place Order{" "}{formatCurrency(discount > 0 ? totalAfterDiscount : total)}</>}
                     <ChevronRight className="size-5" />
                   </Button>
                 </div>

@@ -28,6 +28,7 @@ public class WalletController {
     private final AppSettingService appSettingService;
     private final com.broandbro.qrapp.service.PaymentService paymentService;
     private final com.broandbro.qrapp.service.PhonePePaymentService phonePePaymentService;
+    private final com.broandbro.qrapp.service.RazorpayReconciliationService razorpayReconciliation;
 
     @GetMapping("/balance")
     public ResponseEntity<WalletBalanceResponse> balance(Authentication authentication) {
@@ -59,6 +60,7 @@ public class WalletController {
     public ResponseEntity<Page<WalletTransactionSummaryDto>> transactions(
             @RequestParam(value = "page", defaultValue = "0") Integer page,
             @RequestParam(value = "size", defaultValue = "20") Integer size,
+            @RequestParam(value = "kind", defaultValue = "ALL") String kind,
             Authentication authentication
     ) {
         User u = resolveCurrentUser(authentication);
@@ -68,7 +70,7 @@ public class WalletController {
         }
         int safePage = page == null ? 0 : Math.max(0, page);
         int safeSize = size == null ? 20 : Math.max(1, Math.min(size, 50));
-        return ResponseEntity.ok(walletService.getTransactions(u, PageRequest.of(safePage, safeSize)));
+        return ResponseEntity.ok(walletService.getTransactions(u, kind, PageRequest.of(safePage, safeSize)));
     }
 
     @PostMapping("/create-order")
@@ -79,6 +81,7 @@ public class WalletController {
             log.warn("Wallet create-order request without valid authentication");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
+        if (!appSettingService.isWalletEnabled(req.getLocationId())) return walletOff();
         if (req.getLocationId() != null && !paymentService.isRazorpayEnabled(req.getLocationId())) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(java.util.Map.of("message", "Razorpay is not available at this location."));
@@ -95,6 +98,7 @@ public class WalletController {
         if (u == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
+        if (!appSettingService.isWalletEnabled(req.getLocationId())) return walletOff();
         if (!paymentService.isPhonePeEnabled(req.getLocationId())) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body(java.util.Map.of("message", "PhonePe is not available at this location."));
@@ -110,20 +114,19 @@ public class WalletController {
             log.warn("Wallet verify-payment request without valid authentication");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        walletService.verifyPaymentAndCredit(u, req);
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok(java.util.Map.of("status", razorpayReconciliation.confirmTopUp(u, req)));
     }
 
-    @PostMapping("/pay")
-    public ResponseEntity<?> pay(@Valid @RequestBody WalletPayRequest req,
-                                 Authentication authentication) {
+    /** Where a top-up stands, for the app to show while Razorpay finishes. */
+    @GetMapping("/top-ups/{providerOrderId}")
+    public ResponseEntity<?> topUp(@PathVariable String providerOrderId, Authentication authentication) {
         User u = resolveCurrentUser(authentication);
-        if (u == null) {
-            log.warn("Wallet pay request without valid authentication");
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        walletService.payFromWallet(u, req);
-        return ResponseEntity.ok().build();
+        if (u == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        return ResponseEntity.ok(java.util.Map.of("status", razorpayReconciliation.refreshTopUp(u, providerOrderId)));
+    }
+
+    private static ResponseEntity<?> walletOff() {
+        return ResponseEntity.badRequest().body(java.util.Map.of("message", "The wallet isn't in use at this food court."));
     }
 
     private User resolveCurrentUser(Authentication authentication) {

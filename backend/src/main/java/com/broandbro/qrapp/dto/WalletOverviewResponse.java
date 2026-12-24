@@ -10,6 +10,7 @@ public record WalletOverviewResponse(
         BigDecimal pendingAmount,
         long successfulCreditsCount,
         long successfulDebitsCount,
-        Instant lastTransactionAt
+        Instant lastTransactionAt,
+        BigDecimal totalRefunded
 ) {
 }

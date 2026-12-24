@@ -6,15 +6,13 @@ export const walletGetBalance = () =>
 export const walletGetOverview = () =>
   apiClient.get("/api/wallet/overview").then((r) => r.data);
 
-export const walletGetTransactions = ({ page = 0, size = 20 } = {}) => {
-  const safePage = Number.isFinite(page) ? Math.max(0, Number(page)) : 0;
-  const safeSize = Number.isFinite(size)
-    ? Math.max(1, Math.min(50, Number(size)))
-    : 20;
-  return apiClient
-    .get("/api/wallet/transactions", { params: { page: safePage, size: safeSize } })
-    .then((r) => r.data);
-};
+/** kind: ALL, ADDED, SPENT or REFUND. */
+export const walletGetTransactions = ({ page = 0, size = 15, kind = "ALL" } = {}) =>
+  apiClient.get("/api/wallet/transactions", { params: { page, size, kind } }).then((r) => r.data);
+
+/** Where a Razorpay top-up stands: PENDING, SUCCESS or FAILED. */
+export const walletGetTopUp = (orderId) =>
+  apiClient.get(`/api/wallet/top-ups/${encodeURIComponent(orderId)}`).then((r) => r.data);
 
 export const walletCreateOrder = (data) =>
   apiClient.post("/api/wallet/create-order", data).then((r) => r.data);
@@ -24,9 +22,6 @@ export const walletCreatePhonePeOrder = (data) =>
 
 export const walletVerifyPayment = (data) =>
   apiClient.post("/api/wallet/verify-payment", data).then((r) => r.data);
-
-export const walletPay = (data) =>
-  apiClient.post("/api/wallet/pay", data).then((r) => r.data);
 
 export const walletGetTopUpConfig = () =>
   apiClient.get("/api/wallet/top-up-config").then((r) => r.data);
