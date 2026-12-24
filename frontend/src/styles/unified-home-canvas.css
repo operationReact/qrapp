@@ -114,3 +114,7 @@
 }
 .bb-storefront .hero-campaign-navigation .bb-hero-focus-control:not(:focus-visible){position:absolute;width:1px;height:1px;min-width:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .bb-storefront .hero-campaign-navigation .bb-hero-focus-control:focus-visible{outline:2px solid white;outline-offset:2px}
+ /* "Operated by <vendor>" credit under the food court name (only when the location has one) */
+ .bb-unified-home .bb-unified-canvas .bb-store-location button > span > span.bb-location-name {font-size:15px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .bb-unified-home .bb-unified-canvas .bb-store-location button > span > span.bb-location-operator {font-size:11px;font-weight:500;line-height:1.25;opacity:.88;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .bb-unified-home .bb-unified-canvas .bb-store-location button > span > span.bb-location-operator > span {color:inherit;font-weight:700}
