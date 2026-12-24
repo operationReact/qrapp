@@ -44,9 +44,12 @@ import { Route as AccountDeletionRouteImport } from './routes/account-deletion'
 import { Route as AboutUsRouteImport } from './routes/about-us'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as VendorIndexRouteImport } from './routes/vendor/index'
+import { Route as SupportIndexRouteImport } from './routes/support.index'
 import { Route as PartnerIndexRouteImport } from './routes/partner/index'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as VendorProfileRouteImport } from './routes/vendor/profile'
+import { Route as SupportNewRouteImport } from './routes/support.new'
+import { Route as SupportTicketIdRouteImport } from './routes/support.$ticketId'
 import { Route as PartnerUsersRouteImport } from './routes/partner/users'
 import { Route as PartnerReportsRouteImport } from './routes/partner/reports'
 import { Route as PartnerProfileRouteImport } from './routes/partner/profile'
@@ -108,6 +111,7 @@ import { Route as AdminordersPreOrdersRouteImport } from './routes/admin/(orders
 import { Route as AdminordersPartyOrdersRouteImport } from './routes/admin/(orders)/party-orders'
 import { Route as AdminordersOperationalQueueRouteImport } from './routes/admin/(orders)/operational-queue'
 import { Route as AdminordersKitchenQueueRouteImport } from './routes/admin/(orders)/kitchen-queue'
+import { Route as AdminordersHelpDeskRouteImport } from './routes/admin/(orders)/help-desk'
 import { Route as AdminordersHallOfHappinessRouteImport } from './routes/admin/(orders)/hall-of-happiness'
 import { Route as AdminoperationsRefundsRouteImport } from './routes/admin/(operations)/refunds'
 import { Route as AdminoperationsManualInvoicesRouteImport } from './routes/admin/(operations)/manual-invoices'
@@ -312,6 +316,11 @@ const VendorIndexRoute = VendorIndexRouteImport.update({
   path: '/',
   getParentRoute: () => VendorRoute,
 } as any)
+const SupportIndexRoute = SupportIndexRouteImport.update({
+  id: '/support/',
+  path: '/support/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PartnerIndexRoute = PartnerIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -326,6 +335,16 @@ const VendorProfileRoute = VendorProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
   getParentRoute: () => VendorRoute,
+} as any)
+const SupportNewRoute = SupportNewRouteImport.update({
+  id: '/support/new',
+  path: '/support/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SupportTicketIdRoute = SupportTicketIdRouteImport.update({
+  id: '/support/$ticketId',
+  path: '/support/$ticketId',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const PartnerUsersRoute = PartnerUsersRouteImport.update({
   id: '/users',
@@ -645,6 +664,11 @@ const AdminordersKitchenQueueRoute = AdminordersKitchenQueueRouteImport.update({
   path: '/kitchen-queue',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminordersHelpDeskRoute = AdminordersHelpDeskRouteImport.update({
+  id: '/(orders)/help-desk',
+  path: '/help-desk',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminordersHallOfHappinessRoute =
   AdminordersHallOfHappinessRouteImport.update({
     id: '/(orders)/hall-of-happiness',
@@ -860,9 +884,12 @@ export interface FileRoutesByFullPath {
   '/partner/profile': typeof PartnerProfileRoute
   '/partner/reports': typeof PartnerReportsRoute
   '/partner/users': typeof PartnerUsersRoute
+  '/support/$ticketId': typeof SupportTicketIdRoute
+  '/support/new': typeof SupportNewRoute
   '/vendor/profile': typeof VendorProfileRoute
   '/admin/': typeof AdminIndexRoute
   '/partner/': typeof PartnerIndexRoute
+  '/support/': typeof SupportIndexRoute
   '/vendor/': typeof VendorIndexRoute
   '/admin/coupons': typeof AdmincouponsCouponsRoute
   '/admin/food-court': typeof AdminfoodcourtFoodCourtRoute
@@ -887,6 +914,7 @@ export interface FileRoutesByFullPath {
   '/admin/manual-invoices': typeof AdminoperationsManualInvoicesRoute
   '/admin/refunds': typeof AdminoperationsRefundsRoute
   '/admin/hall-of-happiness': typeof AdminordersHallOfHappinessRoute
+  '/admin/help-desk': typeof AdminordersHelpDeskRoute
   '/admin/kitchen-queue': typeof AdminordersKitchenQueueRoute
   '/admin/operational-queue': typeof AdminordersOperationalQueueRoute
   '/admin/party-orders': typeof AdminordersPartyOrdersRoute
@@ -985,9 +1013,12 @@ export interface FileRoutesByTo {
   '/partner/profile': typeof PartnerProfileRoute
   '/partner/reports': typeof PartnerReportsRoute
   '/partner/users': typeof PartnerUsersRoute
+  '/support/$ticketId': typeof SupportTicketIdRoute
+  '/support/new': typeof SupportNewRoute
   '/vendor/profile': typeof VendorProfileRoute
   '/admin': typeof AdminIndexRoute
   '/partner': typeof PartnerIndexRoute
+  '/support': typeof SupportIndexRoute
   '/vendor': typeof VendorIndexRoute
   '/admin/coupons': typeof AdmincouponsCouponsRoute
   '/admin/food-court': typeof AdminfoodcourtFoodCourtRoute
@@ -1012,6 +1043,7 @@ export interface FileRoutesByTo {
   '/admin/manual-invoices': typeof AdminoperationsManualInvoicesRoute
   '/admin/refunds': typeof AdminoperationsRefundsRoute
   '/admin/hall-of-happiness': typeof AdminordersHallOfHappinessRoute
+  '/admin/help-desk': typeof AdminordersHelpDeskRoute
   '/admin/kitchen-queue': typeof AdminordersKitchenQueueRoute
   '/admin/operational-queue': typeof AdminordersOperationalQueueRoute
   '/admin/party-orders': typeof AdminordersPartyOrdersRoute
@@ -1114,9 +1146,12 @@ export interface FileRoutesById {
   '/partner/profile': typeof PartnerProfileRoute
   '/partner/reports': typeof PartnerReportsRoute
   '/partner/users': typeof PartnerUsersRoute
+  '/support/$ticketId': typeof SupportTicketIdRoute
+  '/support/new': typeof SupportNewRoute
   '/vendor/profile': typeof VendorProfileRoute
   '/admin/': typeof AdminIndexRoute
   '/partner/': typeof PartnerIndexRoute
+  '/support/': typeof SupportIndexRoute
   '/vendor/': typeof VendorIndexRoute
   '/admin/(coupons)/coupons': typeof AdmincouponsCouponsRoute
   '/admin/(foodcourt)/food-court': typeof AdminfoodcourtFoodCourtRoute
@@ -1141,6 +1176,7 @@ export interface FileRoutesById {
   '/admin/(operations)/manual-invoices': typeof AdminoperationsManualInvoicesRoute
   '/admin/(operations)/refunds': typeof AdminoperationsRefundsRoute
   '/admin/(orders)/hall-of-happiness': typeof AdminordersHallOfHappinessRoute
+  '/admin/(orders)/help-desk': typeof AdminordersHelpDeskRoute
   '/admin/(orders)/kitchen-queue': typeof AdminordersKitchenQueueRoute
   '/admin/(orders)/operational-queue': typeof AdminordersOperationalQueueRoute
   '/admin/(orders)/party-orders': typeof AdminordersPartyOrdersRoute
@@ -1244,9 +1280,12 @@ export interface FileRouteTypes {
     | '/partner/profile'
     | '/partner/reports'
     | '/partner/users'
+    | '/support/$ticketId'
+    | '/support/new'
     | '/vendor/profile'
     | '/admin/'
     | '/partner/'
+    | '/support/'
     | '/vendor/'
     | '/admin/coupons'
     | '/admin/food-court'
@@ -1271,6 +1310,7 @@ export interface FileRouteTypes {
     | '/admin/manual-invoices'
     | '/admin/refunds'
     | '/admin/hall-of-happiness'
+    | '/admin/help-desk'
     | '/admin/kitchen-queue'
     | '/admin/operational-queue'
     | '/admin/party-orders'
@@ -1369,9 +1409,12 @@ export interface FileRouteTypes {
     | '/partner/profile'
     | '/partner/reports'
     | '/partner/users'
+    | '/support/$ticketId'
+    | '/support/new'
     | '/vendor/profile'
     | '/admin'
     | '/partner'
+    | '/support'
     | '/vendor'
     | '/admin/coupons'
     | '/admin/food-court'
@@ -1396,6 +1439,7 @@ export interface FileRouteTypes {
     | '/admin/manual-invoices'
     | '/admin/refunds'
     | '/admin/hall-of-happiness'
+    | '/admin/help-desk'
     | '/admin/kitchen-queue'
     | '/admin/operational-queue'
     | '/admin/party-orders'
@@ -1497,9 +1541,12 @@ export interface FileRouteTypes {
     | '/partner/profile'
     | '/partner/reports'
     | '/partner/users'
+    | '/support/$ticketId'
+    | '/support/new'
     | '/vendor/profile'
     | '/admin/'
     | '/partner/'
+    | '/support/'
     | '/vendor/'
     | '/admin/(coupons)/coupons'
     | '/admin/(foodcourt)/food-court'
@@ -1524,6 +1571,7 @@ export interface FileRouteTypes {
     | '/admin/(operations)/manual-invoices'
     | '/admin/(operations)/refunds'
     | '/admin/(orders)/hall-of-happiness'
+    | '/admin/(orders)/help-desk'
     | '/admin/(orders)/kitchen-queue'
     | '/admin/(orders)/operational-queue'
     | '/admin/(orders)/party-orders'
@@ -1598,6 +1646,9 @@ export interface RootRouteChildren {
   authLoginRoute: typeof authLoginRoute
   authRegisterRoute: typeof authRegisterRoute
   CategoriesCategoryIdRoute: typeof CategoriesCategoryIdRoute
+  SupportTicketIdRoute: typeof SupportTicketIdRoute
+  SupportNewRoute: typeof SupportNewRoute
+  SupportIndexRoute: typeof SupportIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1847,6 +1898,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VendorIndexRouteImport
       parentRoute: typeof VendorRoute
     }
+    '/support/': {
+      id: '/support/'
+      path: '/support'
+      fullPath: '/support/'
+      preLoaderRoute: typeof SupportIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/partner/': {
       id: '/partner/'
       path: '/'
@@ -1867,6 +1925,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/vendor/profile'
       preLoaderRoute: typeof VendorProfileRouteImport
       parentRoute: typeof VendorRoute
+    }
+    '/support/new': {
+      id: '/support/new'
+      path: '/support/new'
+      fullPath: '/support/new'
+      preLoaderRoute: typeof SupportNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/support/$ticketId': {
+      id: '/support/$ticketId'
+      path: '/support/$ticketId'
+      fullPath: '/support/$ticketId'
+      preLoaderRoute: typeof SupportTicketIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/partner/users': {
       id: '/partner/users'
@@ -2295,6 +2367,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminordersKitchenQueueRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/(orders)/help-desk': {
+      id: '/admin/(orders)/help-desk'
+      path: '/help-desk'
+      fullPath: '/admin/help-desk'
+      preLoaderRoute: typeof AdminordersHelpDeskRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/(orders)/hall-of-happiness': {
       id: '/admin/(orders)/hall-of-happiness'
       path: '/hall-of-happiness'
@@ -2530,6 +2609,7 @@ interface AdminRouteChildren {
   AdminoperationsManualInvoicesRoute: typeof AdminoperationsManualInvoicesRoute
   AdminoperationsRefundsRoute: typeof AdminoperationsRefundsRoute
   AdminordersHallOfHappinessRoute: typeof AdminordersHallOfHappinessRoute
+  AdminordersHelpDeskRoute: typeof AdminordersHelpDeskRoute
   AdminordersKitchenQueueRoute: typeof AdminordersKitchenQueueRoute
   AdminordersOperationalQueueRoute: typeof AdminordersOperationalQueueRoute
   AdminordersPartyOrdersRoute: typeof AdminordersPartyOrdersRoute
@@ -2602,6 +2682,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminoperationsManualInvoicesRoute: AdminoperationsManualInvoicesRoute,
   AdminoperationsRefundsRoute: AdminoperationsRefundsRoute,
   AdminordersHallOfHappinessRoute: AdminordersHallOfHappinessRoute,
+  AdminordersHelpDeskRoute: AdminordersHelpDeskRoute,
   AdminordersKitchenQueueRoute: AdminordersKitchenQueueRoute,
   AdminordersOperationalQueueRoute: AdminordersOperationalQueueRoute,
   AdminordersPartyOrdersRoute: AdminordersPartyOrdersRoute,
@@ -2750,6 +2831,9 @@ const rootRouteChildren: RootRouteChildren = {
   authLoginRoute: authLoginRoute,
   authRegisterRoute: authRegisterRoute,
   CategoriesCategoryIdRoute: CategoriesCategoryIdRoute,
+  SupportTicketIdRoute: SupportTicketIdRoute,
+  SupportNewRoute: SupportNewRoute,
+  SupportIndexRoute: SupportIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

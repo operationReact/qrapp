@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { layerBox, normalizeMotionArtwork, pieceTrajectories } from "@/lib/retailMotionArtwork";
+import { hashString, layerBox, normalizeMotionArtwork, pieceTrajectories } from "@/lib/retailMotionArtwork";
 import "@/styles/retail-motion-art.css";
 
 function preload(urls) {
@@ -16,7 +16,7 @@ function preload(urls) {
  * A miniature 3D product stage built entirely from AI-generated layers: a palette-matched
  * backdrop with turning light rays, the hero pack launching out of the tile with squash and
  * stretch, two companions swinging in on separate depth planes, individual pieces bursting
- * out and drifting on their own orbits, a gloss sweep clipped to the hero's silhouette, and a
+ * out, bobbing and being tossed again every loop, a gloss sweep clipped to the hero's silhouette, and a
  * contact shadow that breathes with the hero. Pointer movement tilts every plane by its depth.
  *
  * Works for any category: nothing here knows what "chips" or "drinks" are.
@@ -29,9 +29,9 @@ function preload(urls) {
  */
 export default function RetailMotionArt({ artwork, playing = true, fallback, seed = "", variant = "tile", resolveUrl, replayKey = 0 }) {
   const scene = useMemo(() => normalizeMotionArtwork(artwork, resolveUrl), [artwork, resolveUrl]);
-  // The small home tile carries fewer, finer pieces so the hero stays readable at 66px.
+  // The small home tile carries fewer pieces so the hero stays readable.
   const pieces = useMemo(() => (scene
-    ? pieceTrajectories(scene.pieces, seed, variant === "tile" ? { limit: 4, scale: 0.9 } : undefined)
+    ? pieceTrajectories(scene.pieces, seed, variant === "tile" ? { limit: 5, scale: 1.05 } : undefined)
     : []), [scene, seed, variant]);
   const rootRef = useRef(null);
   const layerKey = scene ? [scene.hero, ...scene.companions, ...scene.pieces].map((layer) => layer.url).join("|") : "";
@@ -82,7 +82,7 @@ export default function RetailMotionArt({ artwork, playing = true, fallback, see
   // In the small home tile the hero is drawn taller than the frame so it pops out over the top edge.
   const tile = variant === "tile";
   const heroBox = layerBox(hero, tile ? 70 : 60, tile ? 84 : 62);
-  const companionBoxes = companions.map((layer) => layerBox(layer, tile ? 36 : 30, tile ? 46 : 40));
+  const companionBoxes = companions.map((layer) => layerBox(layer, tile ? 40 : 30, tile ? 52 : 40));
 
   return (
     <div
@@ -96,6 +96,8 @@ export default function RetailMotionArt({ artwork, playing = true, fallback, see
       onPointerMove={onPointerMove}
       onPointerLeave={onPointerLeave}
       style={{
+        // Each category keeps its own beat, so neighbouring tiles never move in lockstep.
+        "--rma-loop": `${(6.4 + (hashString(seed) % 15) / 10).toFixed(1)}s`,
         "--rma-light": palette.light,
         "--rma-base": palette.base,
         "--rma-deep": palette.deep,

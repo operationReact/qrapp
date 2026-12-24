@@ -105,7 +105,7 @@ test("retail motion is driven by each category's AI layers, never by name preset
  assert.match(component,/IntersectionObserver/);
  assert.doesNotMatch(component,/motionPreset|retail-motion-atlas|data-motion-preset/);
  for(const layer of ["rma-hero","rma-companion--\\$\\{","rma-piece","rma-gloss","rma-shadow"]) assert.match(art,new RegExp(layer));
- for(const frames of ["rma-hero-launch","rma-hero-idle","rma-piece-burst","rma-piece-drift","rma-left-in","rma-right-in","rma-gloss"]) assert.match(css,new RegExp("@keyframes "+frames));
+ for(const frames of ["rma-hero-launch","rma-hero-turn","rma-left-turn","rma-right-turn","rma-sway","rma-piece-burst","rma-piece-toss","rma-piece-bob","rma-left-in","rma-right-in","rma-gloss"]) assert.match(css,new RegExp("@keyframes "+frames));
  assert.match(css,/prefers-reduced-motion: no-preference/);
  assert.match(css,/data-playing="false"/);
 });

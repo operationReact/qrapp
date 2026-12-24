@@ -576,6 +576,16 @@ try {
          getComputedStyle(hero).transform!==getComputedStyle(left).transform &&
          new Set([...pieces].map(p=>p.getBoundingClientRect().left.toFixed(0))).size===pieces.length;
      },{},{timeout:12000});
+     // Every layer must visibly move on the small tile, not only the centre pack.
+     const travel=await stage.evaluate(async root=>{
+       const nodes=[...root.querySelectorAll(".rma-plane img")],seen=nodes.map(()=>[]);
+       for(const until=performance.now()+8500;performance.now()<until;){
+         nodes.forEach((node,i)=>{const r=node.getBoundingClientRect(),o=root.getBoundingClientRect();seen[i].push([r.x+r.width/2-o.x,r.y+r.height/2-o.y]);});
+         await new Promise(resolve=>setTimeout(resolve,60));
+       }
+       return seen.map(path=>Math.hypot(...[0,1].map(axis=>Math.max(...path.map(p=>p[axis]))-Math.min(...path.map(p=>p[axis])))));
+     });
+     assert(travel.length===7&&travel.every(distance=>distance>=5),"A layer looks frozen on the home tile: "+JSON.stringify(travel));
      await page.waitForTimeout(1900);
      await page.screenshot({path:out+"/320-retail-motion.png"});
      await page.emulateMedia({reducedMotion:"reduce"});
@@ -589,7 +599,8 @@ try {
    if(sparse){
      assert.equal(await hall.locator(".bb-community-carousel").count(),0,"Single memory must use compact story row");
      const retailHeight=await home.locator(".bb-retail-rail").evaluate(el=>el.getBoundingClientRect().height);
-     assert(retailHeight<=116,"Sparse retail categories must remain compact with room for pop-out motion");
+     // Few categories get larger tiles, so the motion can be seen.
+     assert(retailHeight<=126,"Sparse retail categories must remain compact with room for pop-out motion");
    }
    if(width<1024){
      const strip=home.locator(".bb-retail-section");
@@ -599,7 +610,7 @@ try {
        const tile=el.querySelector(".bb-retail-tile"), style=getComputedStyle(el), t=getComputedStyle(tile);
        return {border:style.borderTopWidth,tileBorder:t.borderTopWidth,background:style.backgroundColor,height:el.getBoundingClientRect().height,images:el.querySelectorAll(".bb-retail-art > img.bb-retail-poster, .bb-retail-art .rma-fallback").length,tiles:el.querySelectorAll(".bb-retail-tile").length};
      });
-     assert(visuals.border==="0px"&&visuals.tileBorder==="0px"&&visuals.background==="rgba(0, 0, 0, 0)"&&visuals.height<=165&&visuals.images===visuals.tiles,"Lightweight retail strip must avoid nested boxes: "+JSON.stringify(visuals));
+     assert(visuals.border==="0px"&&visuals.tileBorder==="0px"&&visuals.background==="rgba(0, 0, 0, 0)"&&visuals.height<=(sparse?178:165)&&visuals.images===visuals.tiles,"Lightweight retail strip must avoid nested boxes: "+JSON.stringify(visuals));
    }
    const fidelity=await home.evaluate(el=>{
      const rect=s=>{const r=el.querySelector(s)?.getBoundingClientRect();return r?{x:r.x,y:r.y,w:r.width,h:r.height,bottom:r.bottom,right:r.right}:null;};

@@ -36,7 +36,7 @@ function RetailCategoryTile({ category, playing }) {
 }
 
 export default function HomeMrpProductsSection({ locationId }) {
-  const sectionRef = useRef(null);
+  const railRef = useRef(null);
   const [visible, setVisible] = useState(false);
   const { data: products = [] } = useQuery({
     queryKey: ["home-mrp-products", locationId],
@@ -92,25 +92,26 @@ export default function HomeMrpProductsSection({ locationId }) {
 
   const hasCategories = categories.length > 0;
   useEffect(() => {
-    const section = sectionRef.current;
-    if (!section) return;
+    const rail = railRef.current;
+    if (!rail) return;
     if (typeof IntersectionObserver === "undefined") {
       setVisible(true);
       return;
     }
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {threshold: 0.25});
-    observer.observe(section);
+    // The tiles themselves, above the floating bottom bar: otherwise the entrance plays where nobody can see it.
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {threshold: 0.4, rootMargin: "0px 0px -84px 0px"});
+    observer.observe(rail);
     return () => observer.disconnect();
   }, [hasCategories]);
 
   if (!hasCategories) return null;
   return (
-    <section ref={sectionRef} data-motion-visible={visible} className="bb-retail-section" data-category-count={categories.length} aria-labelledby="home-mrp-products-heading">
+    <section data-motion-visible={visible} className="bb-retail-section" data-category-count={categories.length} aria-labelledby="home-mrp-products-heading">
       <div className="bb-retail-header">
         <div className="bb-retail-title"><div><h2 id="home-mrp-products-heading">Snacks &amp; More</h2><p>Grab-and-go essentials</p></div></div>
         <Link to="/essentials" className="bb-retail-shop">View All <CaretRightIcon size={14}/></Link>
       </div>
-      {categories.length > 0 && <div className="bb-retail-rail" role="region" aria-label="Snacks & More categories" tabIndex={0}>
+      {categories.length > 0 && <div ref={railRef} className="bb-retail-rail" role="region" aria-label="Snacks & More categories" tabIndex={0}>
         {categories.map(category=><RetailCategoryTile key={category.key} category={category} playing={visible}/>)}
       </div>}
     </section>
