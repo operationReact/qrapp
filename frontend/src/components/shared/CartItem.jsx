@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import { useState } from "react";
 import QuantityUpdater from "./QuantityUpdater";
 import { baseURL } from "@/services";
@@ -46,7 +47,7 @@ export default function CartItem({ item, removeItem, addItem, decreaseItem }) {
     >
       <div className="relative aspect-square w-full rounded-lg overflow-hidden bg-gray-100">
         {imageSrc && !imgError ? (
-          <img
+          <FastImage width={240}
             src={imageSrc}
             alt={item.name}
             onError={() => setImgError(true)}

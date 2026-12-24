@@ -20,14 +20,13 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import "@/styles/partner-portal-revamp.css";
 import { isPartnerDemoMode, switchPartnerDemoMode } from "@/lib/partnerDemoMode";
 import { getPartnerDemoAvailability } from "@/services/partner-portal-service";
 import { PartnerRouteGuard } from "@/components/PartnerRouteGuard";
 import { NotificationBell } from "@/components/partner/PartnerNotificationBell";
-import { ExecutiveIntelligence } from "@/components/partner/PartnerExecutiveDashboard";
 import { PartnerProvider, usePartner } from "@/context/PartnerContext";
 import { useAuth } from "@/context/AuthContext";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -37,6 +36,9 @@ import {
   getPartnerLogoUrl,
   getTimeUntilNextGreetingBoundary,
 } from "@/lib/partnerBranding";
+
+// Charts are heavy, and customers never need them, so they stay out of the first download.
+const ExecutiveIntelligence = lazy(() => import("@/components/partner/PartnerExecutiveDashboard").then((m) => ({ default: m.ExecutiveIntelligence })));
 
 export const Route = createFileRoute("/partner")({ component: PartnerLayout });
 
@@ -269,7 +271,7 @@ function PartnerLocationSelector({analytics}) {
 }
 
 export function PartnerDashboard() {
-  return <div className="partner-dashboard"><section className="partner-dashboard-grid"><ExecutiveIntelligence /></section></div>;
+  return <div className="partner-dashboard"><section className="partner-dashboard-grid"><Suspense fallback={<PortalLoading />}><ExecutiveIntelligence /></Suspense></section></div>;
 }
 
 function usePartnerGreeting() {

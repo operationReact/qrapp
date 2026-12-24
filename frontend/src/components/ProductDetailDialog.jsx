@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import { useState } from "react";
 import PropTypes from "prop-types";
 import { MinusIcon, PlusIcon } from "@phosphor-icons/react";
@@ -44,7 +45,7 @@ function ProductDetailBody({ item, imageSrc, outOfStock, representativeImage }) 
     <>
       <div className="relative aspect-square bg-[#fff1ed]">
         {imageSrc ? (
-          <img src={imageSrc} alt={representativeImage ? "Representative artwork" : item.name} className="absolute inset-0 size-full object-contain p-6" />
+          <FastImage width={1024} src={imageSrc} alt={representativeImage ? "Representative artwork" : item.name} className="absolute inset-0 size-full object-contain p-6" />
         ) : (
           <div className="size-full bg-[#faf7f3]" aria-hidden="true" />
         )}

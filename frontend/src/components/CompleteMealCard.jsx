@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import PropTypes from "prop-types";
 import {
   ForkKnifeIcon,
@@ -39,7 +40,7 @@ function MealItemTile({ item }) {
     <div className="flex flex-col items-center gap-2 w-20 shrink-0">
       <div className="relative size-20 rounded-lg overflow-hidden border border-zinc-100 shadow-sm bg-zinc-50">
         {src ? (
-          <img
+          <FastImage
             src={src}
             alt={item.itemName}
             loading="lazy"

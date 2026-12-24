@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import { useState, useRef, useEffect } from "react";
 import PropTypes from "prop-types";
 import { baseURL } from "../../services";
@@ -140,7 +141,7 @@ export default function AdminMenuItem({
           {/* Thumbnail */}
           <div className="bb-catalog-thumbnail">
             {imageSrc && !imgError ? (
-              <img
+              <FastImage
                 src={imageSrc}
                 alt={item.name}
                 onError={() => {

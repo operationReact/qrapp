@@ -11,6 +11,7 @@ import "./styles/partner-header-branding.css";
 import "./styles/partner-dashboard.css";
 import "./styles/ios-hardening.css";
 import ErrorBoundary from './components/ErrorBoundary';
+import { keepMenuSaved, restoreSavedMenu } from './lib/savedMenu';
 import { installMobileKeyboardHandling } from './lib/mobileKeyboard';
 
 const queryClient = new QueryClient({
@@ -23,6 +24,19 @@ const queryClient = new QueryClient({
     },
   },
 })
+
+restoreSavedMenu(queryClient);
+keepMenuSaved(queryClient);
+
+// Pages load in separate files. After a new release an open tab may ask for a file that has gone: reload once.
+window.addEventListener("vite:preloadError", (event) => {
+  try {
+    if (Date.now() - Number(sessionStorage.getItem("bb-reloaded-at") || 0) < 60_000) return;
+    sessionStorage.setItem("bb-reloaded-at", String(Date.now()));
+  } catch { return; }
+  event.preventDefault();
+  window.location.reload();
+});
 
 const rootEl = document.getElementById("root");
 

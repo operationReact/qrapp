@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import { useState, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -179,7 +180,7 @@ export default function CreatePreOrderDialog({ open, onOpenChange, locationId })
                       )}
                     >
                       {item.imageUrl ? (
-                        <img
+                        <FastImage width={240}
                           src={item.imageUrl}
                           alt={item.name}
                           className="size-10 rounded-lg object-cover shrink-0"

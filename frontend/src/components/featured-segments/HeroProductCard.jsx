@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import { isPreOrderOnly } from "@/lib/preOrderFlow";
 import { useState } from "react";
 import { useCart } from "@/context/CartContext";
@@ -70,7 +71,7 @@ export default function HeroProductCard({ item, badge }) {
         {/* Image — 16:9 aspect, full width */}
         <div className="relative w-full aspect-video">
           {imageSrc && !imgError ? (
-            <img
+            <FastImage
               src={imageSrc}
               alt={item.name}
               onError={() => setImgError(true)}

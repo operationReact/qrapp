@@ -1,3 +1,4 @@
+import FastImage from "@/components/shared/FastImage";
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { CameraIcon, ImageIcon, PackageIcon } from "@phosphor-icons/react";
@@ -10,7 +11,7 @@ export const productImage = product => (!product?.imageUrl ? null : product.imag
 
 export function ProductThumb({ product }) {
   const src = productImage(product);
-  return src ? <img src={src} alt="" loading="lazy" className="as-thumb as-pack" /> : <span className="as-thumb kh-mark" aria-hidden="true"><PackageIcon /></span>;
+  return src ? <FastImage width={240} src={src} alt="" loading="lazy" className="as-thumb as-pack" /> : <span className="as-thumb kh-mark" aria-hidden="true"><PackageIcon /></span>;
 }
 ProductThumb.propTypes = { product: PropTypes.object.isRequired };
 
@@ -44,7 +45,7 @@ export function ProductPhoto({ current, file, onChange, onBusy }) {
   const src = preview || current;
   return <>
     <div className="as-photo">
-      {src ? <img src={src} alt="Pack" className="as-thumb as-pack" /> : <div className="as-none"><ImageIcon /></div>}
+      {src ? <FastImage width={240} src={src} alt="Pack" className="as-thumb as-pack" /> : <div className="as-none"><ImageIcon /></div>}
       <div>
         <PhotoButton camera disabled={busy} onPick={choose}><CameraIcon />Camera</PhotoButton>
         <PhotoButton disabled={busy} onPick={choose}><ImageIcon />Gallery</PhotoButton>
