@@ -1,3 +1,4 @@
+import BackLink from "@/components/shared/BackLink";
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -38,7 +39,7 @@ function WalletPage() {
     <Navbar />
     <main className="bw-main">
       <header className="bw-head">
-        <Link to={from === "cart" ? "/cart" : "/profile"} search={from === "cart" ? undefined : { view: "account" }} aria-label={from === "cart" ? "Back to cart" : "Back to account"}><ArrowLeft size={20} aria-hidden="true" /></Link>
+        <BackLink to={from === "cart" ? "/cart" : "/profile"} search={from === "cart" ? undefined : { view: "account" }} aria-label={from === "cart" ? "Back to cart" : "Back to account"}><ArrowLeft size={20} aria-hidden="true" /></BackLink>
         <h1>Bro Wallet</h1>
         <button type="button" aria-label="Refresh wallet" disabled={refreshing} onClick={refresh}><RefreshCw size={18} className={refreshing ? "bw-turn" : ""} aria-hidden="true" /></button>
       </header>

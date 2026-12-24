@@ -1,3 +1,4 @@
+import BackLink from "@/components/shared/BackLink";
 import { useEffect, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,7 +35,7 @@ function SupportTicketPage() {
   const endRef = useRef(null);
 
   useEffect(() => {
-    if (!user?.token) navigate({ to: "/login", state: { from: `/support/${ticketId}` } });
+    if (!user?.token) navigate({ to: "/login", state: { from: `/support/${ticketId}` }, replace: true });
   }, [user?.token, navigate, ticketId]);
 
   const key = ["support", "ticket", ticketId];
@@ -69,7 +70,7 @@ function SupportTicketPage() {
     const notFound = error?.response?.status === 404 || error?.response?.status === 400;
     return (
       <main className="bb-help">
-        <Link to="/support" className="bb-help-back"><ChevronLeft size={18} aria-hidden="true" /> Help &amp; Support</Link>
+        <BackLink to="/support" className="bb-help-back"><ChevronLeft size={18} aria-hidden="true" /> Back</BackLink>
         <div role="alert" className="bb-help-card bb-help-empty">
           {notFound ? "We couldn't find this request." : "Couldn't load this request."}
           {!notFound && <Button variant="link" onClick={() => refetch()}>Retry</Button>}
@@ -84,7 +85,7 @@ function SupportTicketPage() {
 
   return (
     <main className="bb-help">
-      <Link to="/support" className="bb-help-back"><ChevronLeft size={18} aria-hidden="true" /> Help &amp; Support</Link>
+      <BackLink to="/support" className="bb-help-back"><ChevronLeft size={18} aria-hidden="true" /> Back</BackLink>
       <header className="grid gap-2">
         <div className="bb-help-meta">
           <span className="bb-help-status" data-tone={TICKET_STATUS[ticket.status]?.tone}>{statusLabel(ticket.status)}</span>

@@ -18,6 +18,8 @@ import { ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import Navbar from "@/components/shared/Navbar";
+import BackLink from "@/components/shared/BackLink";
+import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { useCart } from "@/context/CartContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
@@ -327,6 +329,7 @@ function CartPage() {
         window.dispatchEvent(new Event("wallet:updated"));
         navigate({
           to: "/success",
+          replace: true,
           state: {
             paymentMethod: "WALLET",
             orderNumber: res?.orderNumber,
@@ -341,6 +344,7 @@ function CartPage() {
         clearCart?.();
         navigate({
           to: "/success",
+          replace: true,
           state: {
             paymentMethod: "PAY_AT_STALL",
             orderNumber: res?.orderNumber,
@@ -385,6 +389,7 @@ function CartPage() {
           clearCart?.();
           navigate({
             to: "/success",
+          replace: true,
             state: {
               paymentMethod: "RAZORPAY",
               orderNumber: res?.orderNumber,
@@ -427,7 +432,10 @@ function CartPage() {
         <div className="space-y-4 sm:space-y-6">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <h1 className="text-lg font-semibold sm:text-2xl">Checkout</h1>
+              <div className="flex items-center gap-1">
+                <BackLink to="/" aria-label="Back" className="-ml-3 grid size-11 shrink-0 place-items-center"><ArrowLeftIcon size={21} aria-hidden="true" /></BackLink>
+                <h1 className="text-lg font-semibold sm:text-2xl">Checkout</h1>
+              </div>
             </div>
           </div>
 

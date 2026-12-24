@@ -1,3 +1,4 @@
+import BackLink from "@/components/shared/BackLink";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -19,7 +20,7 @@ function OrdersPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   useEffect(() => {
-    if (!user?.token) navigate({ to: "/login", state: { from: "/orders" } });
+    if (!user?.token) navigate({ to: "/login", state: { from: "/orders" }, replace: true });
   }, [user?.token, navigate]);
   const {data, isLoading, isFetching, isError, refetch} = useQuery({
     ...myOrdersOptions, enabled: !!user?.token, refetchInterval: 15000,
@@ -44,7 +45,7 @@ function OrdersPage() {
     <Navbar />
     <main className="bb-orders-page" data-testid="customer-orders">
       <div className="bb-orders-heading">
-        <Link to="/profile" search={{view:"account"}} className="bb-orders-back" aria-label="Back to account"><ArrowLeftIcon size={20}/></Link>
+        <BackLink to="/profile" search={{view:"account"}} className="bb-orders-back" aria-label="Back to account"><ArrowLeftIcon size={20}/></BackLink>
         <div><h1>Your orders</h1><p>{isLoading ? "Loading orders…" : `${orders.length} ${orders.length===1?"order":"orders"}`}</p></div>
         <button className="bb-orders-back" aria-label="Refresh orders" disabled={isFetching} onClick={()=>refetch()}><ArrowsClockwiseIcon size={19}/></button>
       </div>

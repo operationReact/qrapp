@@ -35,7 +35,8 @@ import { isCustomerCheckout } from "@/lib/preOrderFlow";
 
 export const Route = createFileRoute("/(auth)/login")({
   component: function UserLogin() {
-    const { setUser } = useAuth();
+    const { user, setUser } = useAuth();
+    const [alreadySignedIn] = useState(() => Boolean(user?.token));
     const navigate = useNavigate();
     const location = useLocation();
     const from = getSafeRedirect(location.state?.from);
@@ -57,6 +58,10 @@ export const Route = createFileRoute("/(auth)/login")({
       navigate({ to: isCustomerCheckout(from) ? "/register" : "/", replace: true,
         state: isCustomerCheckout(from) ? {from} : undefined });
     }, [googleLink, verifyAtSignIn, navigate, from]);
+    // Swiping back after signing in must not show the sign-in form again.
+    useEffect(() => {
+      if (alreadySignedIn && !getPendingGoogleLink()) navigate({ to: from || "/", replace: true });
+    }, [alreadySignedIn, from, navigate]);
     const [linkWarning, setLinkWarning] = useState(null);
     const [googleAvailable, setGoogleAvailable] = useState(false);
     const [appleAvailable, setAppleAvailable] = useState(false);
@@ -106,13 +111,13 @@ export const Route = createFileRoute("/(auth)/login")({
         }
         const home = workspaceHome(data.user);
         if (data.mustChangePassword || data.user?.mustChangePassword) {
-          window.location.assign("/change-password");
+          window.location.replace("/change-password");
         } else if (home !== "/") {
-          window.location.assign(home);
+          window.location.replace(home);
         } else if (from) {
-          window.location.assign(from);
+          window.location.replace(from);
         } else {
-          window.location.assign("/");
+          window.location.replace("/");
         }
     };
     const loginMutation = useMutation({

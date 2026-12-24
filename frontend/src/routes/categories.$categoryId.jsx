@@ -1,6 +1,6 @@
 import {
   createFileRoute,
-  useNavigate,
+  useNavigate, useRouter,
   useParams,
 } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -32,6 +32,7 @@ export const Route = createFileRoute("/categories/$categoryId")({
 function CategoryPage() {
   const { categoryId } = useParams({ strict: false });
   const navigate = useNavigate();
+  const router = useRouter();
   const { activeLocationId } = useActiveLocation();
 
   const {
@@ -79,7 +80,7 @@ function CategoryPage() {
           type="button"
           variant="secondary"
           size="icon-sm"
-          onClick={() => navigate({ to: "/" })}
+          onClick={() => router.history.canGoBack() ? router.history.back() : navigate({ to: "/" })}
           aria-label="Go back"
           className="absolute top-3 left-2"
         >

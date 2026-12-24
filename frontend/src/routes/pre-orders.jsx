@@ -1,3 +1,4 @@
+import BackLink from "@/components/shared/BackLink";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CalendarCheck, Rocket, UtensilsCrossed } from "lucide-react";
 import CustomerPreOrderDialog from "@/components/CustomerPreOrderDialog";
@@ -12,7 +13,7 @@ function PreOrders(){
 function ComingSoon(){
  return <main className="bb-preorder-page bb-preorder-coming" data-testid="preorder-coming-soon">
    <header className="bb-preorder-heading bb-preorder-launch-heading">
-     <Link to="/" className="bb-preorder-back">‹ Back to menu</Link>
+     <BackLink to="/" className="bb-preorder-back">‹ Back</BackLink>
      <span className="bb-preorder-kicker">THE AHEAD-OF-TIME MENU</span>
      <div className="bb-preorder-launch-title"><span className="bb-preorder-calendar"><CalendarCheck size={21}/></span><h1>Place Pre-Order</h1><span className="bb-preorder-launch-status"><Rocket size={15} aria-hidden="true"/>Coming soon</span></div>
      <p>Special dishes made for advance orders. Get ready to plan your next working day.</p>

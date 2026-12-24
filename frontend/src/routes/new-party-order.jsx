@@ -1,3 +1,4 @@
+import BackLink from "@/components/shared/BackLink";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useNavigate, Link } from "@tanstack/react-router";
@@ -24,7 +25,7 @@ function NewPartyOrderPage() {
 
   useEffect(() => {
     if (!user?.token) {
-      navigate({ to: "/login" });
+      navigate({ to: "/login", state: { from: "/new-party-order" }, replace: true });
     }
   }, [user?.token, navigate]);
 
@@ -35,7 +36,7 @@ function NewPartyOrderPage() {
       <main className="container-premium mx-auto max-w-2xl px-4 py-4">
         {/* ── Page header ──────────────────────────────────────────────── */}
         <div className="mb-2">
-          <Link
+          <BackLink
             to="/party-orders"
             className={buttonVariants({
               variant: "ghost",
@@ -43,8 +44,8 @@ function NewPartyOrderPage() {
             })}
           >
             <ArrowLeftIcon weight="bold" className="size-4" />
-            My Party Orders
-          </Link>
+            Back
+          </BackLink>
         </div>
 
         {/* ── Form card ────────────────────────────────────────────────── */}
@@ -59,7 +60,7 @@ function NewPartyOrderPage() {
           </CardHeader>
           <CardContent className="px-4">
             <NewPartyOrder
-              onSuccess={() => navigate({ to: "/party-orders" })}
+              onSuccess={() => navigate({ to: "/party-orders", replace: true })}
             />
           </CardContent>
         </Card>

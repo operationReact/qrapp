@@ -171,6 +171,7 @@ jobs:
           xcrun simctl install "$DEVICE" "$APP"
           xcrun simctl launch "$DEVICE" in.broandbro.app
           sleep 45
+          xcrun simctl spawn "$DEVICE" log show --last 3m --predicate 'eventMessage CONTAINS "BroBro swipe back enabled"' | grep "swipe back enabled"
           xcrun simctl io "$DEVICE" screenshot home.png
           # Small copy in the log, so the layout can be checked without downloading the artifact.
           sips -Z 700 -s format jpeg -s formatOptions 45 home.png --out home-small.jpg >/dev/null

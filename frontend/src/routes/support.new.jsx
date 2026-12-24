@@ -1,3 +1,4 @@
+import BackLink from "@/components/shared/BackLink";
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -54,7 +55,7 @@ function NewSupportRequest() {
   useEffect(() => {
     if (!user?.token) {
       const qs = new URLSearchParams(Object.entries(search).filter(([, v]) => v)).toString();
-      navigate({ to: "/login", state: { from: `/support/new${qs ? `?${qs}` : ""}` } });
+      navigate({ to: "/login", state: { from: `/support/new${qs ? `?${qs}` : ""}` }, replace: true });
     }
   }, [user?.token, navigate, search]);
 
@@ -101,7 +102,7 @@ function NewSupportRequest() {
 
   return (
     <main className="bb-help">
-      <Link to="/support" className="bb-help-back"><ChevronLeft size={18} aria-hidden="true" /> Help &amp; Support</Link>
+      <BackLink to="/support" className="bb-help-back"><ChevronLeft size={18} aria-hidden="true" /> Back</BackLink>
       <header>
         <h1>{type === "COMPLAINT" ? "Raise a complaint" : type === "SUPPORT" ? "Get help" : "New request"}</h1>
         <p className="bb-help-sub">Our team usually replies within a few hours during food-court opening times.</p>
