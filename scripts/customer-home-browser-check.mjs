@@ -744,6 +744,19 @@ try {
      await page.waitForURL(url=>url.pathname==="/");
      await page.getByRole("searchbox",{name:"Search menu"}).waitFor();
      assert.equal(await page.getByTestId("storefront-bottom-nav").locator("a,button").count(),3);
+     // In the iPhone app, tapping the search bar draws no box around the text and cannot zoom the page.
+     const cdp=await context.newCDPSession(page);
+     await cdp.send("Emulation.setUserAgentOverride",{userAgent:"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15"});
+     await page.reload();
+     await page.evaluate(()=>document.documentElement.classList.add("capacitor-native","capacitor-ios"));
+     const iosSearch=page.getByRole("searchbox",{name:"Search menu"});
+     await iosSearch.tap();
+     await page.screenshot({path:out+"/390-ios-search.png",animations:"disabled"});
+     const ios=await iosSearch.evaluate(el=>({focused:el===document.activeElement,box:getComputedStyle(el).outlineStyle,viewport:document.querySelector('meta[name="viewport"]').content}));
+     assert.equal(ios.focused,true);assert.equal(ios.box,"none","A box is drawn around the search text");assert.match(ios.viewport,/maximum-scale=1/);
+     // Buttons keep their focus ring for keyboard and switch users.
+     await page.keyboard.press("Tab");
+     assert.notEqual(await page.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle),"none");
    }
    console.log("Verified retail image recovery, card geometry, cart control and category filtering at "+width+"px");
    console.log("Verified uniform menu card dimensions across every category at "+width+"px");

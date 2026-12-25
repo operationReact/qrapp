@@ -12,6 +12,7 @@ import "./styles/partner-dashboard.css";
 import "./styles/ios-hardening.css";
 import ErrorBoundary from './components/ErrorBoundary';
 import { keepMenuSaved, restoreSavedMenu } from './lib/savedMenu';
+import { stopFocusZoom } from './lib/focusZoom';
 import { installMobileKeyboardHandling } from './lib/mobileKeyboard';
 
 const queryClient = new QueryClient({
@@ -39,6 +40,7 @@ window.addEventListener("vite:preloadError", (event) => {
 });
 
 const rootEl = document.getElementById("root");
+stopFocusZoom();
 
 function markNativePlatform() {
   if (!Capacitor.isNativePlatform()) return;
