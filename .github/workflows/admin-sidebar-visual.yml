@@ -28,6 +28,9 @@ on:
       - "frontend/src/components/admin/ItemPricing.jsx"
       - "frontend/src/lib/itemPricing.js"
       - "frontend/src/routes/admin/earnings.jsx"
+      - "frontend/src/components/admin/dashboard/MoneyPanel.jsx"
+      - "frontend/src/lib/moneySummary.js"
+      - "frontend/src/styles/money-panel.css"
       - ".github/workflows/admin-sidebar-visual.yml"
   push:
     branches: [main]
@@ -56,6 +59,9 @@ on:
       - "frontend/src/components/admin/ItemPricing.jsx"
       - "frontend/src/lib/itemPricing.js"
       - "frontend/src/routes/admin/earnings.jsx"
+      - "frontend/src/components/admin/dashboard/MoneyPanel.jsx"
+      - "frontend/src/lib/moneySummary.js"
+      - "frontend/src/styles/money-panel.css"
       - ".github/workflows/admin-sidebar-visual.yml"
   workflow_dispatch:
 permissions:
@@ -98,7 +104,7 @@ jobs:
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/onboarding" node "$RUNNER_TEMP/sidebar-browser/operator-onboarding-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/item-pricing" node "$RUNNER_TEMP/sidebar-browser/item-pricing-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/kitchen-queue" node "$RUNNER_TEMP/sidebar-browser/kitchen-queue-check.mjs"
-          node --test src/lib/itemPricing.test.js src/lib/menuEditPayload.test.js src/lib/adminNavigation.test.js
+          node --test src/lib/itemPricing.test.js src/lib/moneySummary.test.js src/lib/dashboardRange.test.js src/lib/menuEditPayload.test.js src/lib/adminNavigation.test.js
       - name: Capture base screenshots
         if: github.event_name == 'pull_request'
         env:

@@ -14,6 +14,7 @@ export default function ValueDial({ name, unit, value, max, placeholder, hint, o
 
   const stop = () => { cancelAnimationFrame(glide.current); drag.current = null; };
   const to = next => {
+    if (next <= 0 && parseFloat(live.current.value) < 0) return; // a loss is only shown; sliding up starts from 0
     const { value: now, max: top, onChange: change } = live.current, text = String(Math.max(0, Math.min(top, Math.round(next))));
     if (text === now) return;
     live.current.value = text; // several moves can arrive before React draws the first

@@ -32,8 +32,8 @@ class ItemPricingDatabaseTest {
         db.execute("CREATE TABLE orders(id BIGINT PRIMARY KEY, order_number TEXT, location_id BIGINT, created_at TIMESTAMP, status TEXT, payment_status TEXT, payment_method TEXT, pre_order BOOLEAN, grand_total NUMERIC(10,2), tax NUMERIC(10,2), refund_amount NUMERIC(10,2))");
         db.execute("CREATE TABLE order_refunds(id BIGINT PRIMARY KEY, order_id BIGINT)");
         db.execute("CREATE TABLE tax_profile(id BIGINT PRIMARY KEY, code TEXT, active BOOLEAN, gst_rate NUMERIC(7,4))");
-        db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY, location_id BIGINT, name TEXT, estimated_cost NUMERIC(10,2), tax_profile_id BIGINT, is_deleted BOOLEAN DEFAULT false)");
-        db.execute("CREATE TABLE order_item(id BIGSERIAL PRIMARY KEY, order_id BIGINT, item_id BIGINT, quantity INT, cost_price_snapshot NUMERIC(19,2), line_total NUMERIC(19,2), total_customer_price NUMERIC(19,2))");
+        db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY, location_id BIGINT, name TEXT, estimated_cost NUMERIC(10,2), tax_profile_id BIGINT, is_deleted BOOLEAN DEFAULT false, product_type TEXT DEFAULT 'PREPARED_FOOD')");
+        db.execute("CREATE TABLE order_item(id BIGSERIAL PRIMARY KEY, order_id BIGINT, item_id BIGINT, quantity INT, cost_price_snapshot NUMERIC(19,2), line_total NUMERIC(19,2), total_customer_price NUMERIC(19,2), total_tax NUMERIC(19,2))");
         db.execute("CREATE TABLE operator_gateway_reconciliation(order_id BIGINT PRIMARY KEY, fee_including_tax NUMERIC(19,2))");
         db.execute("CREATE TABLE app_settings(key VARCHAR(128) PRIMARY KEY, value VARCHAR(1024) NOT NULL, description VARCHAR(512), updated_at TIMESTAMPTZ DEFAULT now())");
         for (String file : List.of("V178__food_court_operating_models.sql", "V207__item_pricing.sql"))
@@ -102,6 +102,22 @@ class ItemPricingDatabaseTest {
         assertEquals(3L, items.get(1).get("quantityWithoutCost"));
         assertEquals(1L, rows("locations").get(0).get("orders"));
         is("90", rows("locations").get(0), "sales");
+    }
+
+    @Test void packedProductsAndDaysAreSplitOut() {
+        db.execute("INSERT INTO menu_item(id,location_id,name,product_type) VALUES (13,1,'Cola','RETAIL_PRODUCT')");
+        order(1, 1, "RAZORPAY", "145", "14.76"); line(1, 11, 1, "105"); line(1, 13, 1, "40");
+        db.execute("UPDATE order_item SET total_tax = CASE item_id WHEN 13 THEN 9.76 ELSE 5 END");
+        var row = rows("locations").get(0);
+        is("40", row, "packedSales"); is("9.76", row, "packedGst"); is("14.76", row, "gst");
+        // Without a tax of its own on record, a line takes its share of the order's.
+        db.execute("UPDATE order_item SET total_tax = NULL");
+        is("4.07", rows("locations").get(0), "packedGst");
+        db.execute("UPDATE orders SET created_at = created_at - INTERVAL '1 day'");
+        order(2, 2, "PAY_AT_STALL", "69", "3.29"); line(2, 21, 1, "69");
+        @SuppressWarnings("unchecked") var days = (List<Map<String, Object>>) ItemPricingController.earnings(db, day.minusDays(1), day, null).get("days");
+        assertEquals(List.of("2026-12-19", "2026-12-20"), days.stream().map(d -> d.get("day")).toList());
+        is("0", days.get(1), "packedSales"); is("30.71", days.get(1), "broEarns");
     }
 
     @Test void unfinishedRefundedAndUnclassifiedOrdersAreNotGuessed() {

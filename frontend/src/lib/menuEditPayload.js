@@ -1,3 +1,5 @@
+import { profitToSave } from "./itemPricing.js";
+
 // One edit contract for both JSON and multipart requests.
 export function buildMenuEditPayload(form, selectedAiImage = null) {
   const payload = {
@@ -12,7 +14,7 @@ export function buildMenuEditPayload(form, selectedAiImage = null) {
     isVeg: !!form.isVeg,
     estimatedCost: form.estimatedCost.trim() === "" ? null : Number(form.estimatedCost),
     // Left out when it was never loaded, so that saving cannot clear it by accident.
-    ...(typeof form.targetProfit === "string" ? { targetProfitPercent: form.targetProfit.trim() === "" ? null : Number(form.targetProfit) } : {}),
+    ...(typeof form.targetProfit === "string" ? { targetProfitPercent: profitToSave(form.targetProfit) } : {}),
   };
   if (!form.imageFile) {
     return { ...payload, imageUrl: (selectedAiImage || form.imageUrl || "").trim() };

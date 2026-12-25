@@ -46,7 +46,12 @@ const statusMeta = {
   CANCELLED: { label: "Cancelled", color: "text-[#DC2626]", bg: "bg-[#FEF2F2]", icon: TriangleAlert },
 };
 
-export function KpiStrip({ summary, comparison, retailGst, periodLabel = "Today", loading, error, retailError, onRetry }) {
+const itemCount = (order) => {
+  const count = order.totalItems ?? order.items?.reduce((sum, item) => sum + (item.quantity || 0), 0) ?? 0;
+  return `${formatNumber(count)} ${Number(count) === 1 ? "item" : "items"}`;
+};
+
+export function KpiStrip({ summary, comparison, retailGst, periodLabel = "Today", loading, error, retailError, onRetry, moneyShown = false }) {
   const current = summary ?? {};
   const previous = comparison ?? {};
   const retail = retailGst ?? {};
@@ -118,7 +123,8 @@ export function KpiStrip({ summary, comparison, retailGst, periodLabel = "Today"
       iconBg: "bg-[#ECFDF3]",
     },
   ];
-  const displayCards = cards.map((card) => {
+  // The super admin sees profit and GST worked out in full in the money panel, so the rough versions are left out here.
+  const displayCards = cards.filter((card) => !moneyShown || !["Est. profit", "Total GST"].includes(card.label)).map((card) => {
     const unavailable = error || (retailError && ["MRP sales", "MRP units", "Total GST"].includes(card.label));
     return unavailable ? { ...card, value: "—", trend: null, note: "Data unavailable" } : card;
   });
@@ -132,7 +138,7 @@ export function KpiStrip({ summary, comparison, retailGst, periodLabel = "Today"
         </div>
         <TrendingUp className="size-4 text-[#8A8580]" strokeWidth={1.9} aria-hidden="true" />
       </div>
-      <div className="adp-kpi-grid">
+      <div className={cn("adp-kpi-grid", moneyShown && "adp-kpi-grid--four")}>
       {displayCards.map((card) => (
       <KpiCard key={card.label} card={card} loading={loading} />
       ))}
@@ -259,7 +265,7 @@ export function LiveOperations({ dashboard, loading, error, onRetry }) {
               <span className={cn("grid size-8 shrink-0 place-items-center rounded-[10px]", meta.bg, meta.color)}><StatusIcon className="size-[17px]" strokeWidth={2} aria-hidden="true" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs font-bold text-[#171717]">#{order.orderNumber ?? order.id}</span>
-                <span className="block truncate text-[11px] text-[#6B6B6B]">{order.userName || "Guest"} · {formatNumber(order.totalItems ?? order.items?.reduce((sum, item) => sum + (item.quantity || 0), 0) ?? 0)} items</span>
+                <span className="block truncate text-[11px] text-[#6B6B6B]">{order.userName || "Guest"} · {itemCount(order)}</span>
               </span>
               <span className="hidden shrink-0 text-[10px] text-[#8A8580] sm:block">{order.createdAt ? new Date(order.createdAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : ""}</span>
               <span className={cn("rounded-md px-2 py-1 text-[10px] font-bold", meta.bg, meta.color)}>{meta.label}</span>

@@ -230,7 +230,7 @@ export default function MenuItemEditModal({
     // Profitability gate: cannot activate without an estimated cost
     const costMissing = form.estimatedCost.trim() === "";
     if (!costMissing && (!Number.isFinite(Number(form.estimatedCost)) || Number(form.estimatedCost) < 0)) return "Valid estimated cost is required";
-    if (form.targetProfit !== "" && !(Number(form.targetProfit) >= 0 && Number(form.targetProfit) <= 1000)) return "Valid profit percentage is required";
+    if (form.autoPrice && form.targetProfit !== "" && !(Number(form.targetProfit) >= 0 && Number(form.targetProfit) <= 1000)) return "Valid profit percentage is required";
     if (form.available && costMissing) {
       return "MISSING_COST";
     }
@@ -455,8 +455,7 @@ export default function MenuItemEditModal({
             <div data-edit-panel="pricing" className={editTab === "pricing" ? "" : "hidden"}>
               <FieldSet className="gap-3">
                 <ItemPricing form={form} terms={pricing.terms} gstRate={pricing.gstRate(item.id)} failed={pricing.isError}
-                  onPrice={handleChange("price")} onCost={handleChange("estimatedCost")} onProfit={handleChange("targetProfit")}
-                  onAuto={() => setForm((f) => pricingChange(f, "targetProfit", f.targetProfit, pricing.gstRate(item.id), pricing.terms))} />
+                  onPrice={handleChange("price")} onCost={handleChange("estimatedCost")} onProfit={handleChange("targetProfit")} />
               </FieldSet>
             </div>
             <div data-edit-panel="media" className={editTab === "media" ? "" : "hidden"}>

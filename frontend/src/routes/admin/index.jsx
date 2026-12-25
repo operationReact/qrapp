@@ -26,6 +26,10 @@ import {
   RevenueOrdersPanel,
 } from "@/components/admin/dashboard/DashboardPanels";
 
+import MoneyPanel from "@/components/admin/dashboard/MoneyPanel";
+import { dashboardRange } from "@/lib/dashboardRange";
+import { apiClient } from "@/services";
+
 export const Route = createFileRoute("/admin/")({ component: AdminDashboardPage });
 
 const RANGE_OPTIONS = [
@@ -33,6 +37,8 @@ const RANGE_OPTIONS = [
   { value: "yesterday", label: "Yesterday", days: 0 },
   { value: "7d", label: "Last 7 days", days: 6 },
   { value: "30d", label: "Last 30 days", days: 29 },
+  { value: "month", label: "This month" },
+  { value: "lastMonth", label: "Last month" },
 ];
 
 const BUSINESS_TIME_ZONE = "Asia/Kolkata";
@@ -48,26 +54,10 @@ function businessDate(date = new Date()) {
   return `${values.year}-${values.month}-${values.day}`;
 }
 
-function shiftDate(dateValue, days) {
-  const shifted = new Date(`${dateValue}T00:00:00Z`);
-  shifted.setUTCDate(shifted.getUTCDate() - days);
-  return shifted.toISOString().slice(0, 10);
-}
-
 function getRange(value) {
   const today = businessDate();
   const selected = RANGE_OPTIONS.find((item) => item.value === value) ?? RANGE_OPTIONS[0];
-  const toDate = shiftDate(today, selected.value === "yesterday" ? 1 : 0);
-  const fromDate = shiftDate(toDate, selected.days);
-  const previousToDate = shiftDate(fromDate, 1);
-  const previousFromDate = shiftDate(previousToDate, selected.days);
-  return {
-    ...selected,
-    from: fromDate,
-    to: toDate,
-    previousFrom: previousFromDate,
-    previousTo: previousToDate,
-  };
+  return { ...selected, ...dashboardRange(selected.value, today, selected.days) };
 }
 
 function dateLabel(value) {
@@ -356,6 +346,16 @@ function AdminDashboardPage() {
   const summaryQuery = useQuery({ ...salesSummaryOptions(params, activeLocationId), enabled: dashboardQueriesEnabled });
   const comparisonQuery = useQuery({ ...salesSummaryOptions(previousParams, activeLocationId), enabled: dashboardQueriesEnabled });
   const retailGstQuery = useQuery({ ...retailGstOptions(params, activeLocationId), enabled: dashboardQueriesEnabled });
+  const seesMoney = hasRole(user, ROLE.SUPER_ADMIN);
+  const earningsOptions = (period) => ({
+    queryKey: ["item-pricing-earnings", "dashboard", activeLocationId ?? null, period],
+    queryFn: () => apiClient.get("/api/admin/item-pricing/earnings", { params: { ...period, ...(activeLocationId != null ? { locationId: activeLocationId } : {}) } }).then((r) => r.data),
+    enabled: dashboardQueriesEnabled && seesMoney,
+    staleTime: 1000 * 60,
+  });
+  const moneyQuery = useQuery(earningsOptions(params));
+  const previousMoneyQuery = useQuery(earningsOptions(previousParams));
+  const refetchMoney = moneyQuery.refetch;
   const dailyQuery = useQuery({ ...dailySalesRangeOptions(params, activeLocationId), enabled: dashboardQueriesEnabled });
   const inventoryQuery = useQuery({ ...inventoryAlertsOptions(6, activeLocationId), enabled: dashboardQueriesEnabled });
   const { data: summaryData, isLoading: summaryLoading, error: summaryError, refetch: refetchSummary } = summaryQuery;
@@ -365,7 +365,8 @@ function AdminDashboardPage() {
     await refetchSummary();
     await refetchDaily();
     await refetchRetailGst();
-  }, [refetchSummary, refetchDaily, refetchRetailGst]);
+    if (seesMoney) await refetchMoney();
+  }, [refetchSummary, refetchDaily, refetchRetailGst, refetchMoney, seesMoney]);
 
   const lastDashboardUpdateRef = useRef(0);
   useEffect(() => {
@@ -462,7 +463,9 @@ function AdminDashboardPage() {
     <div className="adp-workspace min-h-screen bg-[#F8F6F3]">
       <DashboardHeader key={activeLocationId ?? "all"} rangeKey={rangeKey} onRangeChange={setRangeKey} ownerName={ownerName} notifications={notifications} />
       <main className="adp-main mx-auto w-full max-w-[1200px]">
-        <div className="adp-finance"><KpiStrip summary={summaryWithLive} comparison={comparisonQuery.data} retailGst={retailGstQuery.data} periodLabel={selectedLabel} loading={summaryLoading || dashboardLoading || retailGstQuery.isLoading} error={summaryError && !summaryData ? summaryError : null} retailError={retailGstQuery.error && !retailGstQuery.data ? retailGstQuery.error : null} onRetry={refreshAnalytics} /></div>
+        <div className="adp-finance"><KpiStrip moneyShown={seesMoney} summary={summaryWithLive} comparison={comparisonQuery.data} retailGst={retailGstQuery.data} periodLabel={selectedLabel} loading={summaryLoading || dashboardLoading || retailGstQuery.isLoading} error={summaryError && !summaryData ? summaryError : null} retailError={retailGstQuery.error && !retailGstQuery.data ? retailGstQuery.error : null} onRetry={refreshAnalytics} /></div>
+
+        {seesMoney && <div className="adp-money-row"><MoneyPanel query={moneyQuery} previous={previousMoneyQuery.data} periodLabel={selectedLabel} /></div>}
 
         <div className="adp-operations">
           <LiveOperations dashboard={live} loading={dashboardLoading} error={dashboardError} onRetry={refetchDashboard} />

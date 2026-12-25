@@ -46,7 +46,14 @@ export function autoPrice(cost, profitPercent, gstRate, terms) {
   return price;
 }
 
-/** One edit to the price form. Setting a profit % turns auto pricing on; typing a price turns it off. */
+/** The profit % that a price really gives, ready for the form. Blank until there is a price to work it out from. */
+function actualProfit(form, gstRate, terms) {
+  if (!terms || !(amount(form.estimatedCost) > 0)) return form.targetProfit;
+  const percent = profitAfterCharges(form.price, form.estimatedCost, gstRate, terms)?.percent;
+  return percent == null ? "" : String(percent);
+}
+
+/** One edit to the price form. Setting a profit % moves the price. Setting a price moves the profit %, and from then on a new cost does too. */
 export function pricingChange(form, key, value, gstRate, terms) {
   const next = { ...form, [key]: value };
   if (key === "price") next.autoPrice = false;
@@ -54,15 +61,22 @@ export function pricingChange(form, key, value, gstRate, terms) {
   if (next.autoPrice) {
     const price = autoPrice(next.estimatedCost, next.targetProfit, gstRate, terms);
     if (price !== null) next.price = String(price);
-  }
+  } else if (key !== "targetProfit") next.targetProfit = actualProfit(next, gstRate, terms);
   return next;
 }
 
-/** A saved dish is on auto pricing if its price is still what its cost and profit work out to. */
+/** A saved dish is on auto pricing if its price is still what its cost and profit work out to. If not, the profit shown is what its price gives. */
 export function savedPricing(item, saved, terms) {
   const targetProfit = saved?.targetProfitPercent == null ? "" : String(Number(saved.targetProfitPercent));
   const price = autoPrice(item?.estimatedCost, targetProfit, saved?.gstRate, terms);
-  return { targetProfit, autoPrice: price !== null && price === Number(item?.price) };
+  if (price !== null && price === Number(item?.price)) return { targetProfit, autoPrice: true };
+  return { targetProfit: actualProfit({ price: item?.price, estimatedCost: item?.estimatedCost, targetProfit }, saved?.gstRate, terms), autoPrice: false };
+}
+
+/** The profit % to save. A loss, or a profit past what can be stored, is not a target, so nothing is kept for it. */
+export function profitToSave(targetProfit) {
+  const percent = amount(targetProfit);
+  return usable(percent) && percent <= 1000 ? percent : null;
 }
 
 /** Profit compared with what the dish costs to make, the same way the owner types it. Null when there is no cost to compare with. */
@@ -81,7 +95,7 @@ export function profitWords(profit) {
   return profit.amount < 0 ? `${rupees} loss` : `${rupees} profit${profit.percent === null ? "" : `, ${profit.percent}%`}`;
 }
 
-const SUMMED = ["sales", "gst", "gateway", "platformFee", "revenueShare", "commissionTax", "foodCost", "vendorReceives", "vendorProfit", "broEarns", "orders", "quantity", "quantityWithoutCost"];
+const SUMMED = ["sales", "gst", "gateway", "platformFee", "revenueShare", "commissionTax", "packedSales", "packedGst", "foodCost", "vendorReceives", "vendorProfit", "broEarns", "orders", "quantity", "quantityWithoutCost"];
 /** Totals of earnings rows, for one kind of location or for all of them. */
 export function addUp(rows) {
   const total = Object.fromEntries(SUMMED.map(key => [key, paise(rows.reduce((sum, row) => sum + Number(row[key] || 0), 0))]));
