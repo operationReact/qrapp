@@ -15,7 +15,7 @@ export default function PaymentConfirm({ order, locationId, open, onOpenChange }
       </DialogHeader>
       <div className="kq-ask-actions">
         <button type="button" className="kq-quiet" onClick={() => onOpenChange(false)} disabled={paid.isPending}>Not yet</button>
-        <button type="button" className="kq-go" onClick={() => paid.mutate(order.id)} disabled={paid.isPending} aria-busy={paid.isPending}>
+        <button type="button" className="kq-go" data-tone="READY" onClick={() => paid.mutate(order.id)} disabled={paid.isPending} aria-busy={paid.isPending}>
           {paid.isPending && <CircleNotchIcon className="animate-spin" size={19} />}Yes, received
         </button>
       </div>

@@ -9,20 +9,19 @@ import { completeManualRefund, downloadAdminInvoice, getAdminOrder, getOrderSupp
 import { isOrderPaid } from "@/lib/utils";
 import { parseApiError } from "@/lib/api-error-parser";
 import { orderCall } from "@/lib/liveOrder";
-import { amountOf, billOf, isLate, stageOf, timeWords } from "@/lib/kitchenQueue";
+import { amountOf, billOf, isLate, phoneOf, stageOf, timeWords } from "@/lib/kitchenQueue";
 import { useMoveOrder } from "@/hooks/useKitchenActions";
 import KitchenItems from "./KitchenItems";
 import KitchenAction from "./KitchenAction";
-import { phoneOf } from "./KitchenCard";
 import "@/styles/kitchen-queue.css";
 
 const STATUS_META = {
-  PRE_ORDERED: { label: "Pre-order", color: "#1c1917" },
-  ORDER_PLACED: { label: "New", color: "#1c1917" },
-  PREPARING: { label: "Cooking", color: "#1c1917" },
-  READY: { label: "Ready", color: "#067a45" },
-  COMPLETED: { label: "Handed over", color: "#067a45" },
-  CANCELLED: { label: "Cancelled", color: "#c0182a" },
+  PRE_ORDERED: { label: "Pre-order", color: "#5a2be2" },
+  ORDER_PLACED: { label: "New", color: "#5a2be2" },
+  PREPARING: { label: "Cooking", color: "#cf5000" },
+  READY: { label: "Ready", color: "#08814a" },
+  COMPLETED: { label: "Handed over", color: "#08814a" },
+  CANCELLED: { label: "Cancelled", color: "#b10f26" },
 };
 const when = (value) => (value ? new Date(value).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "");
 const money = (value) => `${value < 0 ? "−" : ""}₹${Math.abs(value).toFixed(2)}`;
@@ -322,9 +321,9 @@ export function KitchenQueueOrderDetailPanel({ orderId, isOpen, onOpenChange, lo
   return <>
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="kq-root kd" showCloseButton={false}>
-        <header className="kd-head">
+        <header className="kd-head" style={{ "--tone": order ? (isLate(order) ? "#d0102a" : meta.color) : "#1c1917" }}>
           <DialogTitle className="kd-title">{order ? orderCall(order) : "Order"}</DialogTitle>
-          {order && <p style={{ "--tone": isLate(order) ? "var(--kq-delayed)" : meta.color }}><b>{meta.label}</b>{live && <span>{timeWords(order)}</span>}</p>}
+          {order && <p><b>{meta.label}</b>{live && <span>{timeWords(order)}</span>}</p>}
           <DialogClose className="kd-close" aria-label="Close"><XIcon size={20} weight="bold" /></DialogClose>
         </header>
         {isLoading ? <div className="kd-wait"><LoaderCircle size={26} className="animate-spin" /></div>

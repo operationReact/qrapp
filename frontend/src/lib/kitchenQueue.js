@@ -30,9 +30,33 @@ export function timeWords(order) {
   return stageOf(order) === "READY" ? `Waiting ${age}` : age;
 }
 
-/** The active orders in the order a kitchen works: start, cook, hand over. Only stages that have orders. */
-export function byStage(orders) {
-  return Object.keys(STAGES).map((stage) => ({ stage, label: STAGES[stage].label, orders: orders.filter((order) => stageOf(order) === stage) })).filter((group) => group.orders.length);
+/** The three shelves, always all of them, with the order that has waited longest first. */
+export const shelvesOf = (orders) => Object.keys(STAGES).map((stage) => ({
+  stage, label: STAGES[stage].label,
+  orders: orders.filter((order) => stageOf(order) === stage).sort((a, b) => (Number(b.stageAgeMinutes) || 0) - (Number(a.stageAgeMinutes) || 0)),
+}));
+
+/** The colour of an order: its stage, unless it is late or waiting for money. */
+export const toneOf = (order) => (isLate(order) ? "LATE" : stageOf(order) === "READY" && !isOrderPaid(order) ? "PAY" : stageOf(order));
+
+/**
+ * Everything still to be made, dish by dish, so the same dish for several orders is cooked in one go.
+ * `last` marks the item that finishes its order.
+ */
+export function dishesOf(orders) {
+  const dishes = new Map();
+  for (const order of shelvesOf(orders).slice(0, 2).reverse().flatMap((shelf) => shelf.orders)) {
+    const open = (order.items || []).filter((item) => !item.ready || stageOf(order) === "NEW");
+    // All items ticked, but nobody said the order is ready: it stays in sight until someone does.
+    for (const item of open.length ? open : order.items || []) {
+      const name = item.name || "Item";
+      const dish = dishes.get(name) || { name, item, count: 0, lines: [] };
+      dish.count += Number(item.quantity) || 1;
+      dish.lines.push({ order, item, last: open.length < 2 });
+      dishes.set(name, dish);
+    }
+  }
+  return [...dishes.values()].sort((a, b) => b.count - a.count);
 }
 
 /** What the customer pays: after coupons, not the sum of the menu prices. */
@@ -45,21 +69,6 @@ export function amountOf(order) {
 /** Ticking single items helps only while an order of several items is being made. */
 export const canTick = (order) => stageOf(order) === "COOKING" && (order?.items?.length ?? 0) > 1 && order.items.every((item) => item.lineId != null);
 export const doneCount = (order) => (order?.items || []).filter((item) => item.ready).length;
-
-export const FILTERS = [
-  { key: "ALL", label: "All", test: () => true },
-  { key: "NEW", label: "New", test: (order) => stageOf(order) === "NEW" },
-  { key: "COOKING", label: "Cooking", test: (order) => stageOf(order) === "COOKING" },
-  { key: "READY", label: "Ready", test: (order) => stageOf(order) === "READY" },
-  { key: "LATE", label: "Late", test: isLate },
-  { key: "UNPAID", label: "Unpaid", test: (order) => !isOrderPaid(order) },
-];
-
-/** Filters worth showing: the ones with orders, and the one in use. With only a few orders none are needed. */
-export function filtersFor(orders, active) {
-  if (orders.length < 4 && active === "ALL") return [];
-  return FILTERS.map((filter) => ({ ...filter, count: orders.filter(filter.test).length })).filter((filter) => filter.count || filter.key === active || filter.key === "ALL");
-}
 
 /** The same answer with one item ticked, for showing a tap at once. Works on a list, a page or a single order. */
 export function withTick(data, orderId, lineId, ready) {
@@ -82,4 +91,10 @@ export function billOf(order) {
     n(order.sgstAmount) > 0 && ["SGST", n(order.sgstAmount)],
     n(order.igstAmount) > 0 && ["IGST", n(order.igstAmount)],
   ].filter(Boolean);
+}
+
+export function phoneOf(value) {
+  const digits = String(value ?? "").replace(/\D/g, ""), local = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+  if (local.length === 10) return { label: `+91 ${local.slice(0, 5)} ${local.slice(5)}`, href: `tel:+91${local}` };
+  return digits.length > 5 ? { label: String(value).trim(), href: `tel:+${digits}` } : null;
 }

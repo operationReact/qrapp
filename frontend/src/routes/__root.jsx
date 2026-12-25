@@ -64,7 +64,7 @@ function AuthenticatedRoot() {
         {!isAdminRoute && !isPartnerRoute && !isVendorRoute && !isOrdersRoute && !isPreOrderRoute && !isAuthRoute && location.pathname !== "/profile" && location.pathname !== "/wallet" && <SiteFooter storefront={(location.pathname === "/" || location.pathname === "/essentials") && Boolean(activeLocationId)} />}
       </SafeAreaWrapper>
       <Toast />
-      <Toaster position={location.pathname === "/" && activeLocationId ? "top-center" : "bottom-right"} />
+      <Toaster position={(location.pathname === "/" && activeLocationId) || location.pathname === "/admin/kitchen-queue" ? "top-center" : "bottom-right"} />
       {!isPartnerRoute && !isVendorRoute && !isPreOrderRoute && location.pathname !== "/operator-onboarding" && location.pathname !== "/operator-agreement" && location.pathname !== "/partner-onboarding" && location.pathname !== "/" && <StickyCartBar />}
     </PreferencesProvider>
   );
