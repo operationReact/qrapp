@@ -513,7 +513,8 @@ public class HallOfHappinessService {
         requireStatus(photo, HallOfHappinessPhotoStatus.CUSTOMER_UPLOAD,
                 HallOfHappinessPhotoStatus.PENDING_REVIEW,
                 HallOfHappinessPhotoStatus.PENDING,
-                HallOfHappinessPhotoStatus.UNPUBLISHED);
+                HallOfHappinessPhotoStatus.UNPUBLISHED,
+                HallOfHappinessPhotoStatus.REJECTED); // a decline can be taken back
         photo.setStatus(HallOfHappinessPhotoStatus.APPROVED);
         photo.setModeratedBy(adminUsername);
         return HallOfHappinessPhotoResponse.forAdmin(photoRepository.save(photo));

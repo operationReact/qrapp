@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 import assert from "node:assert/strict";
-// Looks at the wall, books a party from a post, shares a party, and sets menus as the super admin. No real API is called.
+// Looks at the wall, books a party from a post, shares a party, looks after the wall, and sets menus as the super admin. No real API is called.
 const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:4173", out = process.env.SCREENSHOT_DIR;
 await mkdir(out, { recursive: true });
 const location = { id: 1, name: "Meenakshi Towers", active: true }, art = name => `${origin}/wall/${name}.svg`;
@@ -13,7 +13,7 @@ const posts = [
 const menus = [["MENU", "Snack box", "Samosa, Sandwich, Cold drink", 129], ["MENU", "Party meal", "Biryani, Starter, Sweet", 249], ["MENU", "Grand feast", "Two biryanis, Three starters, Two sweets", 399], ["EXTRA", "Birthday cake", "", 1200], ["EXTRA", "Live dosa counter", "", 3500], ["EXTRA", "Decoration", "", 4500]].map(([kind, name, dishes, price], i) => ({ id: i + 1, kind, name, dishes, price, active: true, sortOrder: i }));
 const results = { saw: 214, tapped: 31, asked: 6, done: 3, sales: 48600, profit: 12400, withoutProfit: 1, rewardsPaid: 500, waiting: 2, reward: 500, top: [{ id: 10, title: "Rohan turns 30", thumbnailUrl: art("birthday"), asked: 4, done: 2, sales: 31400 }], rewardsDue: [{ partyOrderId: 61, amount: 500, hostName: "Rohan V", hostPhone: "+911", title: "Rohan turns 30", partyValue: 17200 }] };
 const browser = await chromium.launch({ headless: true });
-async function open(path, width, { role = "CUSTOMER", signedIn = true, menuList = menus, reward = 500, eligible = false } = {}) {
+async function open(path, width, { role = "CUSTOMER", signedIn = true, menuList = menus, reward = 500, eligible = false, extra = () => undefined } = {}) {
   const touch = width < 800, context = await browser.newContext({ viewport: { width, height: 780 }, hasTouch: touch, isMobile: touch, locale: "en-IN", timezoneId: "Asia/Kolkata", reducedMotion: "reduce", serviceWorkers: "block" });
   const profile = { id: 9, name: "Sample", role, isAdmin: false, isSuperUser: role === "SUPER_ADMIN", locations: [location], defaultLocation: location, phone: "+910000004670", customerCompany: { id: 1, name: "Sample Company", active: true } }, sent = [];
   await context.addInitScript(({ profile, location, signedIn }) => { if (signedIn) localStorage.setItem("user", JSON.stringify({ ...profile, info: profile, token: "fixture-not-a-real-token" })); localStorage.setItem("active-location", JSON.stringify(location)); }, { profile, location, signedIn });
@@ -22,12 +22,12 @@ async function open(path, width, { role = "CUSTOMER", signedIn = true, menuList 
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
     if (method !== "GET") sent.push({ method, p, body: request.headers()["content-type"]?.includes("json") ? request.postDataJSON() : request.postData() });
     const type = url.searchParams.get("type");
-    const json = p === "/auth/me" ? profile : p.startsWith("/api/locations") ? [location] : p === "/api/hall-of-happiness/config" ? { enabled: true }
+    const json = extra(method, p, url, request) ?? (p === "/auth/me" ? profile : p.startsWith("/api/locations") ? [location] : p === "/api/hall-of-happiness/config" ? { enabled: true }
       : p === "/api/wall/posts" ? { posts: type ? posts.filter(x => x.eventType === type) : posts, types: ["Birthday", "Housewarming"], more: false } : p === "/api/wall/posts/10" ? posts[0]
         : /\/love$/.test(p) ? { liked: method === "PUT", likes: method === "PUT" ? 129 : 128 } : p === "/api/wall/party-menus" ? { menus: menuList, reward }
           : p === "/api/admin/wall/menus" ? (method === "GET" ? { menus: menus.map(m => ({ ...m, active: m.id < 3 })), reward } : menus) : p === "/api/admin/wall/results" ? results
             : p === "/api/hall-of-happiness/my/blocks" ? { count: 0 } : p.endsWith("/eligibility") ? { eligible } : p === "/party-order/create" ? { id: 77 }
-              : p === "/party-order/my-orders" ? (eligible ? [{ id: 50, status: "COMPLETED", eventType: "Birthday", eventDateTime: "2026-12-20T19:00:00", createdAt: "2026-12-01T00:00:00Z" }] : []) : p === "/wallet/balance" ? { balance: 0 } : [];
+              : p === "/party-order/my-orders" ? (eligible ? [{ id: 50, status: "COMPLETED", eventType: "Birthday", eventDateTime: "2026-12-20T19:00:00", createdAt: "2026-12-01T00:00:00Z" }] : []) : p === "/wallet/balance" ? { balance: 0 } : []);
     return route.fulfill({ status: method === "POST" && p === "/api/wall/seen" ? 204 : 200, ...(p === "/api/wall/seen" ? {} : { json }), headers });
   });
   const page = await context.newPage(), problems = []; page.on("pageerror", error => problems.push(error.message));
@@ -52,18 +52,16 @@ try {
     await feed.getByRole("button", { name: "All", exact: true }).click(); await first.getByRole("button", { name: /More about/ }).click(); await wall.page.getByRole("button", { name: "Report photo" }).waitFor(); await wall.page.keyboard.press("Escape");
     // Book the same party.
     await first.getByRole("link", { name: "Book this party" }).click(); let plan = wall.page.getByTestId("party-planner");
-    await plan.getByText("Like Rohan turns 30").waitFor(); assert(wall.sent.some(s => s.p === "/api/wall/seen" && s.body.booking), "The tap on Book is counted");
-    assert.equal(await plan.getByRole("button", { name: "Live Dosa Counter", exact: true }).getAttribute("aria-pressed"), "true"); await plan.getByText("We'll send the price").waitFor(); await shot(wall.page, `${width}-book-same`); assert.deepEqual(wall.problems, []); await wall.context.close();
+    await plan.getByText("Like Rohan turns 30").waitFor(); assert(wall.sent.some(s => s.p === "/api/wall/seen" && s.body.booking), "The tap on Book is counted"); assert.equal(await plan.getAttribute("data-event"), "birthday"); await shot(wall.page, `${width}-book-same`);
+    await plan.getByRole("button", { name: "Start planning" }).click(); assert.equal(await plan.getByLabel("Number of guests").inputValue(), "40"); await plan.getByRole("button", { name: "They’re all invited" }).click(); assert.equal(await plan.getByRole("button", { name: "Live Dosa Counter", exact: true }).getAttribute("aria-pressed"), "true"); assert.equal(await plan.locator(".pl-bar strong").count(), 0, "No price for own dishes"); assert.deepEqual(wall.problems, []); await wall.context.close();
 
     // A fresh party: the total follows guests, menu and extras, by sliding, tapping and typing.
-    const party = await open("/new-party-order", width); plan = party.page.getByTestId("party-planner"); const bar = plan.locator(".pp-bar");
-    await bar.getByText("₹9,960").waitFor(); await plan.getByRole("button", { name: /Birthday cake/ }).click(); await bar.getByText("₹11,160").waitFor(); await bar.getByText("₹279 a guest, all in").waitFor();
-    await plan.getByRole("button", { name: "5 more guests" }).click(); await bar.getByText("₹12,405").waitFor(); await plan.getByRole("slider").fill("60"); await bar.getByText("₹16,140").waitFor();
-    const guests = plan.getByRole("textbox", { name: "How many guests?" }); await guests.fill("8"); await bar.getByRole("button").click(); await plan.getByText("Parties start at 10 guests.").waitFor(); await plan.getByText("Pick a day and a time.").waitFor();
-    await guests.fill("40"); await plan.getByRole("button", { name: /Grand feast/ }).click(); await bar.getByText("₹17,160").waitFor(); await plan.locator(".pp-days button").nth(1).click(); await plan.getByRole("button", { name: "Dinner, 7 PM" }).click(); await plan.getByRole("textbox", { name: /Where/ }).fill("Block 2, Flat 301");
-    await fits(party.page, "Party"); await tappable(plan, "Party"); await shot(party.page, `${width}-party`); await bar.getByRole("button", { name: "Book a party" }).click(); await party.page.getByText("Your request is in").waitFor();
-    const body = party.sent.find(s => s.p === "/party-order/create").body; assert.match(body.eventDateTime, /^\d{4}-\d\d-\d\dT19:00:00$/); assert.deepEqual([body.menuId, body.extraIds, body.numberOfPeople, body.venue], [3, [4], 40, "Block 2, Flat 301"]);
-    await shot(party.page, `${width}-party-done`); assert.deepEqual(party.problems, []); await party.context.close();
+    const party = await open("/new-party-order", width); plan = party.page.getByTestId("party-planner"); const bar = plan.locator(".pl-bar"), next = name => plan.getByRole("button", { name, exact: true }).click(), total = text => bar.getByText(text).waitFor();
+    await next("Start planning"); await total("₹9,960"); await plan.getByRole("button", { name: "5 more guests" }).click(); await total("₹11,205"); await plan.getByRole("slider").fill("60"); await total("₹14,940"); await plan.getByLabel("Number of guests").fill("40"); await next("They’re all invited");
+    await plan.getByRole("button", { name: /Birthday cake/ }).click(); await total("₹11,160"); await total("₹279 a guest, all in"); await plan.getByRole("button", { name: /Grand feast/ }).click(); await total("₹17,160"); await fits(party.page, "Party"); await tappable(plan, "Party"); await shot(party.page, `${width}-party`); await next("That looks delicious");
+    await plan.getByRole("button", { name: "Later month" }).click(); await plan.locator(".pl-days button").nth(9).click(); await next("Lock the date"); await plan.getByRole("textbox", { name: /Where/ }).fill("Block 2, Flat 301"); await plan.getByText("We check your date first. You pay nothing today.").waitFor(); await next("Send my party"); await party.page.getByText("Your price is ₹17,160.", { exact: false }).waitFor();
+    const body = party.sent.find(s => s.p === "/party-order/create").body; assert.match(body.eventDateTime, /^\d{4}-\d\d-10T19:00:00$/); assert.deepEqual([body.menuId, body.extraIds, body.numberOfPeople, body.venue], [3, [4], 40, "Block 2, Flat 301"]);
+    assert.deepEqual(party.problems, []); await party.context.close();
 
     // Share a finished party, with a photo bigger than the server takes.
     const share = await open("/wall-of-happiness", width, { eligible: true }); await share.page.getByRole("button", { name: "Get on the wall" }).click(); const form = share.page.getByTestId("share-party"), send = form.getByRole("button", { name: "Send for approval" });
@@ -81,7 +79,36 @@ try {
     console.log("Wall of Happiness passed: " + width);
   }
   // With no menu switched on there is no price to show, and a visitor's plan is kept while they sign in.
-  const guest = await open("/new-party-order", 390, { signedIn: false, menuList: [], reward: 0 }), plan = guest.page.getByTestId("party-planner"); await plan.getByText("What would you like to eat?").waitFor(); assert.equal(await plan.getByText("₹", { exact: false }).filter({ hasNotText: "Budget" }).count(), 0, "No invented price");
-  await plan.getByRole("button", { name: "Veg Biryani" }).click(); await plan.locator(".pp-days button").first().click(); await plan.getByRole("button", { name: "Lunch, 1 PM" }).click(); await shot(guest.page, "390-party-no-menus"); await plan.getByRole("button", { name: "Book a party" }).click(); await guest.page.waitForURL(/\/login/);
-  assert.equal(guest.sent.length, 0); await guest.page.goBack(); await plan.waitFor(); assert.equal(await plan.getByRole("button", { name: "Veg Biryani" }).getAttribute("aria-pressed"), "true", "The plan is still there"); await guest.context.close();
+  const guest = await open("/new-party-order", 390, { signedIn: false, menuList: [], reward: 0 }), plan = guest.page.getByTestId("party-planner"), next = name => plan.getByRole("button", { name, exact: true }).click(); await next("Start planning"); await next("They’re all invited"); assert.equal(await plan.getByText("₹", { exact: false }).count(), 0, "No invented price");
+  await plan.getByRole("button", { name: "Veg Biryani" }).click(); await next("That looks delicious"); await plan.getByRole("button", { name: "Later month" }).click(); await plan.locator(".pl-days button").first().click(); await next("Lock the date"); await next("Send my party"); await guest.page.waitForURL(/\/login/);
+  assert.equal(guest.sent.length, 0); await guest.page.goto(origin + "/new-party-order"); await plan.getByRole("heading", { name: "Here’s your party" }).waitFor(); await plan.getByText("40 guests").waitFor(); await plan.locator(".pl-card").getByText("Veg Biryani").waitFor(); await guest.context.close();
+
+  // The team's side: check what customers send, add a party of their own, change one, and take one down.
+  const shared = (id, status, extra = {}) => ({ id, submissionId: 7, orderId: 50, status, consentStatus: "GRANTED", sourceType: "CUSTOMER", imageUrl: art("birthday"), thumbnailUrl: art("birthday"), title: "Ten years of us", caption: "Biryani till midnight", eventType: "Anniversary", customerName: "Priya", locationId: 1, locationName: "Meenakshi Towers", displayOrder: 0, createdAt: "2026-12-20T10:00:00Z", ...extra });
+  const ours = (id, extra = {}) => ({ ...shared(id, "PUBLISHED"), submissionId: null, orderId: null, sourceType: "ADMIN_CURATED", title: null, customerName: null, eventType: null, eventLabel: "Corporate", caption: "Friday team feast", description: "Ninety plates", imageUrl: art("office"), thumbnailUrl: art("office"), ...extra });
+  for (const width of [320, 390, 1280]) {
+    const photos = [shared(10, "PENDING_REVIEW"), shared(11, "PENDING_REVIEW", { thumbnailUrl: art("feast"), imageUrl: art("feast") }), ours(20), ours(21, { joinsPhotoId: 20 }), ours(30, { caption: "Keys to 604", eventLabel: "Housewarming", imageUrl: art("feast"), thumbnailUrl: art("feast") }), ours(40, { status: "UNPUBLISHED", caption: "Old lunch" })];
+    const states = { approve: "APPROVED", publish: "PUBLISHED", unpublish: "UNPUBLISHED", reject: "REJECTED" };
+    const team = await open("/admin/hall-of-happiness", width, { role: "SUPER_ADMIN", extra: (method, p, url, request) => {
+      const photo = photos.find(one => one.id === Number(p.match(/photos\/(\d+)/)?.[1])), step = p.split("/").pop();
+      if (p === "/api/admin/hall-of-happiness") return { content: photos.filter(one => one.status === url.searchParams.get("status")), totalPages: 1 };
+      if (p.endsWith("/stats")) return url.searchParams.get("ids").split(",").map(id => ({ id: Number(id), loved: 41, saw: 90, booked: 2 }));
+      if (p.endsWith("/curated")) { const form = request.postData() || "", id = 100 + photos.length; photos.push(ours(id, { caption: "Team Diwali", status: form.includes('name="publish"\r\n\r\ntrue') ? "PUBLISHED" : "APPROVED", joinsPhotoId: Number(form.match(/name="joins"\r\n\r\n(\d+)/)?.[1]) || null })); return photos.at(-1); }
+      if (photo && states[step]) { photo.status = states[step]; return photo; }
+      if (photo && method === "PATCH") return Object.assign(photo, request.postDataJSON());
+      if (photo && method === "DELETE") { photos.splice(photos.indexOf(photo), 1); return {}; }
+      return undefined;
+    } });
+    const main = team.page.getByTestId("wall-admin"); await main.getByText("“Biryani till midnight”").waitFor(); assert.equal(await main.locator(".wa-print").count(), 2, "Photos added together are one print"); await main.getByText("2 booked").first().waitFor(); await fits(team.page, "Wall admin"); await tappable(main, "Wall admin"); await shot(team.page, `${width}-team-wall`);
+    // One photo is left out and the rest goes up.
+    await main.getByRole("button", { name: "Photo 2" }).click(); await main.getByRole("button", { name: "Leave this one out" }).click(); await main.getByRole("button", { name: "Put it on the wall" }).click(); await main.getByText("All caught up").waitFor(); assert.deepEqual([photos[0].status, photos[1].status], ["PUBLISHED", "REJECTED"]); await main.getByRole("button", { name: "Edit Ten years of us" }).waitFor();
+    // Add a party with two photos; the second joins the first.
+    await main.getByRole("button", { name: "Add a party" }).click(); const studio = team.page.getByTestId("wall-studio"), picture = Buffer.from(await team.page.evaluate(() => { const c = document.createElement("canvas"); c.width = 600; c.height = 700; const x = c.getContext("2d"); x.fillStyle = "#f47b3c"; x.fillRect(0, 0, 600, 700); return c.toDataURL("image/png").split(",")[1]; }), "base64");
+    await fits(team.page, "Studio"); await shot(team.page, `${width}-team-add-empty`); assert.equal(await studio.getByRole("button", { name: "Add a photo first" }).isDisabled(), true); await studio.locator("input[type=file]").first().setInputFiles([1, 2].map(n => ({ name: `${n}.png`, mimeType: "image/png", buffer: picture }))); await studio.getByText("1 of 2").waitFor(); await studio.getByLabel("Name this party").fill("Team Diwali"); await studio.getByLabel("Say something about it").fill("Ninety plates in an hour"); await studio.getByRole("button", { name: "Office", exact: true }).click(); await studio.getByRole("button", { name: "Every location" }).click(); await studio.getByRole("button", { name: "Tick that everyone said yes" }).waitFor(); await studio.getByRole("checkbox", { name: /Everyone in the photos said yes/ }).check();
+    await fits(team.page, "Studio filled"); await tappable(studio, "Studio"); await shot(team.page, `${width}-team-add`); await studio.getByRole("button", { name: "Hang it on the wall" }).click(); await studio.getByText("It’s on the wall!").waitFor(); const made = team.sent.filter(s => s.p.endsWith("/curated")).map(s => String(s.body)); assert.equal(made.length, 2); assert.doesNotMatch(made[0], /name="joins"/); assert.match(made[1], /name="joins"\r\n\r\n106/); assert.match(made[0], /name="global"\r\n\r\ntrue/); assert.match(made[0], /name="eventLabel"\r\n\r\nCorporate/); await shot(team.page, `${width}-team-hung`);
+    // Change its words, keep it at the front, then take it down.
+    await studio.getByRole("button", { name: "Back to the wall" }).click(); await main.getByRole("button", { name: "Edit Friday team feast" }).click(); const editor = team.page.getByTestId("wall-editor"); await editor.getByText("41").waitFor(); assert.equal(await editor.getByRole("button", { name: "Nothing changed yet" }).isDisabled(), true); await editor.getByLabel("Party name").fill("Friday feast"); await editor.getByRole("switch", { name: "Keep it at the front" }).check(); await fits(team.page, "Editor"); await tappable(editor, "Editor"); await shot(team.page, `${width}-team-edit`); await editor.getByRole("button", { name: "Save changes" }).click(); await main.getByRole("button", { name: "Edit Friday feast" }).click();
+    assert.deepEqual(photos.filter(one => [20, 21].includes(one.id)).map(one => [one.caption, one.displayOrder]), [["Friday feast", -1], ["Friday feast", -1]]); await editor.getByRole("switch", { name: "Show it on the wall" }).uncheck(); await editor.getByRole("button", { name: "Save changes" }).click(); await main.getByRole("button", { name: "Not on the wall, 2" }).click(); await main.getByRole("button", { name: "Edit Friday feast" }).click(); assert.equal(photos.find(one => one.id === 21).status, "UNPUBLISHED");
+    await editor.getByRole("button", { name: "Delete for good" }).click(); await team.page.getByRole("alertdialog").getByRole("button", { name: "Delete for good" }).click(); await main.getByRole("button", { name: "Not on the wall, 1" }).waitFor(); assert.equal(photos.some(one => one.id === 20), false); assert.deepEqual(team.problems, []); await team.context.close(); console.log("Wall admin passed: " + width);
+  }
 } finally { await browser.close(); }

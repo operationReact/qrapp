@@ -1,12 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  CheckCircleIcon,
-  ClockIcon,
-  CloudArrowUpIcon,
   HeartIcon,
   ImageIcon,
-  XCircleIcon,
 } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,25 +22,10 @@ import {
 import ShareParty from "@/components/wall/ShareParty";
 import { toast } from "sonner";
 
-const MAX_PHOTOS = 5;
-const STATUS_LABELS = {
-  CUSTOMER_UPLOAD: "Uploaded",
-  PENDING_REVIEW: "Pending Review",
-  PENDING: "Pending Review",
-  APPROVED: "Pending Review",
-  PUBLISHED: "Published",
-  REJECTED: "Rejected",
-  UNPUBLISHED: "Pending Review",
-  WITHDRAWN: "Withdrawn",
-  REMOVED: "Removed",
+const CHECKING = "We’re checking it", STATUS_LABELS = {
+  CUSTOMER_UPLOAD: CHECKING, PENDING_REVIEW: CHECKING, PENDING: CHECKING, APPROVED: CHECKING,
+  PUBLISHED: "On the wall", REJECTED: "Not used", UNPUBLISHED: "Not on the wall now", WITHDRAWN: "Taken back", REMOVED: "Taken down",
 };
-
-function statusIcon(status) {
-  if (status === "PUBLISHED") return <CheckCircleIcon className="text-emerald-600" />;
-  if (status === "REJECTED" || status === "REMOVED" || status === "WITHDRAWN") return <XCircleIcon className="text-red-500" />;
-  if (status === "APPROVED" || status === "UNPUBLISHED") return <CheckCircleIcon className="text-blue-600" />;
-  return <ClockIcon className="text-amber-600" />;
-}
 
 function SubmittedPhotoThumbnail({ photo }) {
   const [failed, setFailed] = useState(false);
@@ -78,7 +59,6 @@ export default function CustomerHallPhotoUpload({ order, hidden = false, open: c
   });
   const photosQuery = useQuery(myHallOrderPhotosOptions(order.id, order.status === "COMPLETED"));
   const submittedPhotos = photosQuery.data || [];
-  const photoCount = submittedPhotos.length;
 
   const invitation = useMutation({
     mutationFn: (action) => markHallInvitation(order.id, action),
@@ -111,7 +91,7 @@ export default function CustomerHallPhotoUpload({ order, hidden = false, open: c
     !eligibilityQuery.data?.invitationSeen;
 
   return (
-    <div className={hidden ? "hidden" : "col-span-2 w-full min-w-0 rounded-lg border border-rose-200 bg-rose-50/50 p-3"}>
+    <div className={hidden ? "hidden" : "cl-memories"}>
       <Dialog
         open={showInvitation}
         onOpenChange={(nextOpen) => {
@@ -153,60 +133,10 @@ export default function CustomerHallPhotoUpload({ order, hidden = false, open: c
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <HeartIcon size={20} weight="duotone" className="text-rose-500" />
-          <div>
-            <p className="text-sm font-semibold">Wall of Happiness</p>
-            <p className="text-xs text-muted-foreground">Share memories from this event.</p>
-          </div>
-        </div>
-        {eligibilityQuery.data?.eligible && (
-          <Button size="sm" onClick={() => setOpen(true)}>
-            <CloudArrowUpIcon /> Get on the wall
-          </Button>
-        )}
-      </div>
-
-      <p className="mt-2 text-xs text-muted-foreground">{photoCount} of {MAX_PHOTOS} photos submitted</p>
-
-      {submittedPhotos.length > 0 && (
-        <div className="mt-3 space-y-2 border-t border-rose-200 pt-3">
-          <p className="text-xs font-semibold text-secondary-foreground">Your submitted photos</p>
-          {submittedPhotos.map((photo) => (
-            <div key={photo.id} className="flex items-center gap-2 rounded-lg bg-white/70 p-2 text-xs">
-              <SubmittedPhotoThumbnail photo={photo} />
-              {statusIcon(photo.status)}
-              <span className="font-medium">{STATUS_LABELS[photo.status] || photo.status}</span>
-              {photo.caption && <span className="truncate text-muted-foreground">· {photo.caption}</span>}
-              {photo.status !== "PUBLISHED" && photo.status !== "REMOVED" && photo.status !== "WITHDRAWN" && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="ml-auto h-7 px-2 text-xs text-destructive"
-                  disabled={withdraw.isPending}
-                  onClick={() => {
-                    if (window.confirm("Remove this photo from review?\n\nThis photo will no longer be considered for the Wall of Happiness.")) {
-                      withdraw.mutate(photo.id);
-                    }
-                  }}
-                >
-                  Withdraw
-                </Button>
-              )}
-            </div>
-          ))}
-          {submittedPhotos.some((photo) => photo.status === "PENDING_REVIEW" || photo.status === "CUSTOMER_UPLOAD") && (
-            <p className="text-xs text-muted-foreground">
-              Your photos are submitted for review. You can withdraw them at any time before they are published.
-            </p>
-          )}
-        </div>
-      )}
-      {submittedPhotos.length === 0 && (
-        <p className="mt-3 text-xs text-muted-foreground">You can share up to 5 photos from your event.</p>
-      )}
+      {submittedPhotos.length > 0 && <><h3>On the Wall of Happiness</h3><ul>{submittedPhotos.map((photo) => (
+        <li key={photo.id}><SubmittedPhotoThumbnail photo={photo} /><span>{STATUS_LABELS[photo.status] || photo.status}</span>
+          {!["PUBLISHED", "REMOVED", "WITHDRAWN"].includes(photo.status) && <button type="button" disabled={withdraw.isPending} onClick={() => { if (window.confirm("Take this photo back?\n\nIt won’t be considered for the Wall of Happiness.")) withdraw.mutate(photo.id); }}>Take back</button>}</li>))}</ul></>}
+      {eligibilityQuery.data?.eligible && <button type="button" className="cl-gold" onClick={() => setOpen(true)}><HeartIcon size={20} weight="fill" aria-hidden="true" />{submittedPhotos.length ? "Add more photos" : "Get on the wall"}</button>}
 
       <ShareParty order={order} open={open} onOpenChange={setOpen} />
     </div>

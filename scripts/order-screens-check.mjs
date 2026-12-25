@@ -10,7 +10,7 @@ const day = (offset) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolka
 const party = (id, status, extra = {}) => ({ id, status, userName: "Sample Customer", userPhone: "9000000000", eventType: "Birthday", numberOfPeople: 50, eventDateTime: `${day(id)}T19:00:00`, venue: "Block B, clubhouse", menuItems: ["Veg Biryani", "Paneer Tikka", "Gulab Jamun"], ...extra });
 const parties = [
   party(1, "NEW", { quotedTotal: 12450, callbackRequested: true, specialNotes: "Less spicy for children" }), party(2, "UNDER_REVIEW", { eventType: "Engagement", budgetAmount: 20000 }), party(3, "PENDING_ESTIMATE", { eventType: "Office lunch", userName: "A customer with quite a long name" }),
-  party(4, "ESTIMATE_SENT", { estimatedTotalAmount: 18000, estimatedTotalExpense: 13000, estimatedTotalProfit: 5000, estimateExpiresAt: new Date(Date.now() + 9e7).toISOString() }), party(5, "ADVANCE_PENDING", { estimatedTotalAmount: 9000 }),
+  party(4, "ESTIMATE_SENT", { estimatedTotalAmount: 18000, estimatedTotalExpense: 13000, estimatedTotalProfit: 5000, estimateExpiresAt: new Date(Date.now() + 9e7).toISOString() }), party(5, "ADVANCE_PENDING", { estimatedTotalAmount: 9000, eventType: "Wedding", locationId: 2 }),
   party(6, "CONFIRMED", { estimatedTotalAmount: 40000, advancePaidAmount: 12000, estimatedTotalExpense: 29000, estimatedTotalProfit: 11000 }), party(7, "DELIVERED", { estimatedTotalAmount: 10000, advancePaidAmount: 3000, balanceAmount: 7000 }),
   party(8, "COMPLETED", { estimatedTotalAmount: 7000, advancePaidAmount: 2100, balancePaid: true, balancePaidAmount: 4900 }), party(9, "CANCELLED"), party(10, "REJECTED"), party(11, "ESTIMATE_EXPIRED"),
 ];
@@ -46,12 +46,12 @@ try {
     const colours = (list) => list.evaluateAll(all => new Set(all.map(el => getComputedStyle(el).backgroundColor)).size);
 
     await page.goto(origin + "/admin/party-orders"); const boss = page.getByTestId("admin-party-orders"), cards = boss.getByTestId("admin-party-order-card");
-    await cards.first().waitFor(); assert.equal(await cards.count(), 3); await boss.getByText("₹50,000", { exact: true }).waitFor(); await boss.getByText("₹35,000", { exact: true }).waitFor();
-    await fine(boss, "admin-party");
-    await cards.first().getByRole("button", { name: "Confirm ₹12,450" }).click(); await page.waitForFunction(() => true); await assert.doesNotReject(async () => { for (let i = 0; i < 40 && !sent.length; i++) await page.waitForTimeout(50); assert.deepEqual(sent.at(-1), ["/admin/party-orders/1/estimate", { estimatedAmount: 12450, currency: "INR" }]); });
-    await cards.nth(1).getByRole("button", { name: "Set the price" }).click(); await page.getByRole("dialog").getByText("Set the price").waitFor(); await page.screenshot({ path: `${out}/${width}-admin-price.png`, animations: "disabled" }); await page.keyboard.press("Escape");
-    await boss.getByRole("button", { name: /Confirmed/ }).click(); await cards.getByText("Money and notes").click(); await cards.getByText("₹11,000").waitFor(); await fine(boss, "admin-party-confirmed");
-    await boss.getByLabel("Search party orders").fill("birthday"); assert.equal(await cards.count(), 9); assert.equal(await colours(cards.locator(".po-status")), 9, "Every party status has its own colour");
+    await cards.nth(3).waitFor(); await boss.getByText("₹50,000").waitFor(); await boss.getByText("₹35,000").waitFor(); assert.equal(await cards.count(), 4, "A price that ran out is back in To price");
+    await cards.locator(".cl-scene img").evaluateAll(list => Promise.all(list.map(img => img.decode()))); await fine(boss, "admin-party");
+    await cards.first().getByRole("button", { name: "Confirm ₹12,450" }).click(); for (let i = 0; i < 40 && !sent.length; i++) await page.waitForTimeout(50); assert.deepEqual(sent.at(-1), ["/admin/party-orders/1/estimate", { estimatedAmount: 12450, currency: "INR" }]);
+    await boss.getByRole("button", { name: /Booked/ }).click(); await cards.getByText("Money and notes").click(); await cards.getByText("₹11,000").waitFor(); await fine(boss, "admin-party-confirmed");
+    await boss.getByText("1 more at other locations.").waitFor(); await boss.getByRole("button", { name: "Show all" }).click(); await boss.getByLabel("Search party orders").fill("wedding"); assert.equal(await cards.count(), 1);
+    await boss.getByLabel("Search party orders").fill("sample"); assert.equal(await cards.count(), 10); assert.equal(await colours(cards.locator("header")), 3, "Colours follow the event, not the status");
     await boss.getByLabel("Search party orders").fill("nobody"); await boss.getByText("No booking matches").waitFor();
 
     await page.goto(origin + "/admin/kitchen-queue"); await page.getByRole("button", { name: "Pre-orders" }).click(); const kitchen = page.getByTestId("kitchen-pre-orders");

@@ -57,6 +57,18 @@ export const uploadHallPhotosForOrder = ({ orderId, photos, consent, termsVersio
 export const getAdminHallOfHappiness = (params = {}) =>
   apiClient.get("/api/admin/hall-of-happiness", { params }).then((r) => r.data);
 
+/** Every photo in these states. The server gives 50 at a time. */
+export async function getAdminWallPhotos(statuses, locationId) {
+  const all = [];
+  for (const status of statuses) for (let page = 0; page < 12; page++) {
+    const found = await getAdminHallOfHappiness({ status, page, size: 50, ...(locationId != null ? { locationId } : {}) });
+    all.push(...(found?.content || []));
+    if (page + 1 >= (found?.totalPages || 1)) break;
+  }
+  return all;
+}
+export const getWallStats = (ids) => apiClient.get("/api/admin/hall-of-happiness/stats", { params: { ids: ids.join(",") } }).then((r) => r.data);
+
 export const updateAdminHallPhoto = (id, payload) => {
   if (!payload?.file) {
     return apiClient.patch(`/api/admin/hall-of-happiness/photos/${id}`, payload).then((r) => r.data);
@@ -77,7 +89,7 @@ export const runHallPhotoAction = (id, action) =>
     ? apiClient.delete(`/api/admin/hall-of-happiness/photos/${id}`)
     : apiClient.post(`/api/admin/hall-of-happiness/photos/${id}/${action}`)).then((r) => r.data);
 
-export const createCuratedHallPhoto = ({ file, caption, eventLabel, description, locationId, global, publish = false, permissionConfirmed = false }) => {
+export const createCuratedHallPhoto = ({ file, caption, eventLabel, description, locationId, global, publish = false, permissionConfirmed = false, joins, onUploadProgress }) => {
   const form = new FormData();
   form.append("file", file);
   if (caption) form.append("caption", caption);
@@ -87,5 +99,6 @@ export const createCuratedHallPhoto = ({ file, caption, eventLabel, description,
   form.append("global", String(Boolean(global)));
   form.append("publish", String(Boolean(publish)));
   form.append("permissionConfirmed", String(Boolean(permissionConfirmed)));
-  return apiClient.post("/api/admin/hall-of-happiness/curated", form).then((r) => r.data);
+  if (joins) form.append("joins", joins);
+  return apiClient.post("/api/admin/hall-of-happiness/curated", form, { onUploadProgress }).then((r) => r.data);
 };

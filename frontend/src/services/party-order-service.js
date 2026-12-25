@@ -43,3 +43,9 @@ export const updatePartyOrderStatus = (orderId, status) =>
 export const markPartyOrderDelivered = (orderId) =>
   apiClient.post(`/admin/party-orders/${orderId}/deliver`).then((r) => r.data);
 
+/** The team saw the advance or balance arrive, or did not. */
+export const checkPartyPayment = (orderId, received) =>
+  apiClient.post(`/admin/party-orders/${orderId}/payment`, { received }).then((r) => r.data);
+
+export const markPartyCustomerCalled = (orderId) =>
+  apiClient.post(`/admin/party-orders/${orderId}/called`).then((r) => r.data);

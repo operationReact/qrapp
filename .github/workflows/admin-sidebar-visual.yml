@@ -27,6 +27,19 @@ on:
       - "frontend/src/routes/admin/wall-results.jsx"
       - "scripts/kitchen-queue-check.mjs"
       - "scripts/order-screens-check.mjs"
+      - "scripts/party-flow-check.mjs"
+      - "frontend/src/components/party/**"
+      - "frontend/src/components/UserPartyOrderCard.jsx"
+      - "frontend/src/components/admin/wall/**"
+      - "frontend/src/components/admin/PartyOrder*.jsx"
+      - "frontend/src/routes/admin/(orders)/**"
+      - "frontend/src/routes/party-orders.jsx"
+      - "frontend/src/routes/new-party-order.jsx"
+      - "frontend/src/lib/partyOrders.js"
+      - "frontend/src/lib/celebrations.js"
+      - "frontend/src/styles/celebrations.css"
+      - "frontend/src/styles/party-*.css"
+      - "frontend/src/styles/wall-admin.css"
       - "frontend/src/components/admin/kitchen-queue/**"
       - "frontend/src/routes/admin/(orders)/kitchen-queue.jsx"
       - "frontend/src/styles/kitchen-queue.css"
@@ -65,6 +78,19 @@ on:
       - "frontend/src/routes/admin/wall-results.jsx"
       - "scripts/kitchen-queue-check.mjs"
       - "scripts/order-screens-check.mjs"
+      - "scripts/party-flow-check.mjs"
+      - "frontend/src/components/party/**"
+      - "frontend/src/components/UserPartyOrderCard.jsx"
+      - "frontend/src/components/admin/wall/**"
+      - "frontend/src/components/admin/PartyOrder*.jsx"
+      - "frontend/src/routes/admin/(orders)/**"
+      - "frontend/src/routes/party-orders.jsx"
+      - "frontend/src/routes/new-party-order.jsx"
+      - "frontend/src/lib/partyOrders.js"
+      - "frontend/src/lib/celebrations.js"
+      - "frontend/src/styles/celebrations.css"
+      - "frontend/src/styles/party-*.css"
+      - "frontend/src/styles/wall-admin.css"
       - "frontend/src/components/admin/kitchen-queue/**"
       - "frontend/src/routes/admin/(orders)/kitchen-queue.jsx"
       - "frontend/src/styles/kitchen-queue.css"
@@ -97,7 +123,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/sidebar-browser"
           npm install --prefix "$RUNNER_TEMP/sidebar-browser" --no-audit --no-fund --save-exact playwright@1.56.1
-          cp scripts/admin-sidebar-check.mjs scripts/operator-onboarding-check.mjs scripts/item-pricing-check.mjs scripts/wall-check.mjs scripts/kitchen-queue-check.mjs scripts/order-screens-check.mjs "$RUNNER_TEMP/sidebar-browser/"
+          cp scripts/admin-sidebar-check.mjs scripts/operator-onboarding-check.mjs scripts/item-pricing-check.mjs scripts/wall-check.mjs scripts/kitchen-queue-check.mjs scripts/order-screens-check.mjs scripts/party-flow-check.mjs "$RUNNER_TEMP/sidebar-browser/"
           "$RUNNER_TEMP/sidebar-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Build and test candidate
         working-directory: frontend
@@ -120,7 +146,8 @@ jobs:
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/wall" node "$RUNNER_TEMP/sidebar-browser/wall-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/kitchen-queue" node "$RUNNER_TEMP/sidebar-browser/kitchen-queue-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/order-screens" node "$RUNNER_TEMP/sidebar-browser/order-screens-check.mjs"
-          node --test src/lib/itemPricing.test.js src/lib/moneySummary.test.js src/lib/wall.test.js src/lib/dashboardRange.test.js src/lib/menuEditPayload.test.js src/lib/adminNavigation.test.js
+          SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/party-flow" node "$RUNNER_TEMP/sidebar-browser/party-flow-check.mjs"
+          node --test src/lib/itemPricing.test.js src/lib/moneySummary.test.js src/lib/wall.test.js src/lib/wallAdmin.test.js src/lib/partyOrders.test.js src/lib/celebrations.test.js src/lib/dashboardRange.test.js src/lib/menuEditPayload.test.js src/lib/adminNavigation.test.js
       - name: Capture base screenshots
         if: github.event_name == 'pull_request'
         env:
