@@ -131,7 +131,7 @@ public class ItemPricingController {
     // when the order was placed. An order with no lines still counts, as one unnamed line.
     private static final String LINES = """
         WITH eligible AS (
-          SELECT o.id, o.location_id, r.operator_id, coalesce(r.operating_model, 'NOT_SET') AS model,
+          SELECT o.id, o.location_id, o.created_at::date AS day, r.operator_id, coalesce(r.operating_model, 'NOT_SET') AS model,
                  o.grand_total AS sales, o.tax AS gst,
                  round((o.grand_total - o.tax) * coalesce(r.platform_commission, 0) / 100, 2) AS platform_fee,
                  round((o.grand_total - o.tax) * coalesce(r.space_commission, 0) / 100, 2) AS revenue_share,
@@ -150,7 +150,8 @@ public class ItemPricingController {
           SELECT c.*, oi.item_id, coalesce(oi.quantity, 0) AS quantity,
                  coalesce(coalesce(oi.total_customer_price, oi.line_total) / nullif(sum(coalesce(oi.total_customer_price, oi.line_total)) OVER (PARTITION BY c.id), 0),
                           1.0 / count(*) OVER (PARTITION BY c.id)) AS part,
-                 nullif(coalesce(oi.cost_price_snapshot, mi.estimated_cost), 0) AS unit_cost, mi.name AS item_name
+                 nullif(coalesce(oi.cost_price_snapshot, mi.estimated_cost), 0) AS unit_cost, mi.name AS item_name,
+                 coalesce(mi.product_type = 'RETAIL_PRODUCT', false) AS packed, oi.total_tax AS line_tax
           FROM charged c LEFT JOIN order_item oi ON oi.order_id = c.id LEFT JOIN menu_item mi ON mi.id = oi.item_id
         )
         """;
@@ -162,6 +163,8 @@ public class ItemPricingController {
         round(sum(x.sales * x.part), 2) AS "sales", round(sum(x.gst * x.part), 2) AS "gst",
         round(sum(x.platform_fee * x.part), 2) AS "platformFee", round(sum(x.revenue_share * x.part), 2) AS "revenueShare",
         round(sum(x.commission_tax * x.part), 2) AS "commissionTax", round(sum(x.gateway * x.part), 2) AS "gateway",
+        round(coalesce(sum(x.sales * x.part) FILTER (WHERE x.packed), 0), 2) AS "packedSales",
+        round(coalesce(sum(coalesce(x.line_tax, x.gst * x.part)) FILTER (WHERE x.packed), 0), 2) AS "packedGst",
         round(sum(x.quantity * coalesce(x.unit_cost, 0)), 2) AS "foodCost",
         sum(x.quantity) AS "quantity", count(DISTINCT x.id) AS "orders",
         coalesce(sum(x.quantity) FILTER (WHERE x.unit_cost IS NULL), 0) AS "quantityWithoutCost",
@@ -184,6 +187,10 @@ public class ItemPricingController {
             FROM lines x JOIN locations l ON l.id = x.location_id
             GROUP BY x.item_id, l.id, l.name, x.model ORDER BY sum(x.sales * x.part) DESC, x.item_id LIMIT 200
             """.formatted(SUMS), args);
+        var days = db.queryForList(lines + """
+            SELECT to_char(x.day, 'YYYY-MM-DD') AS "day", x.model AS "operatingModel", %s
+            FROM lines x GROUP BY x.day, x.model ORDER BY x.day, x.model
+            """.formatted(SUMS), args);
         Integer leftOut = db.queryForObject("""
             SELECT count(*) FROM orders o WHERE o.created_at >= ? AND o.created_at < ?
               AND (CAST(? AS BIGINT) IS NULL OR o.location_id = ?) AND upper(o.payment_status) = 'PAID' AND %s IS NOT TRUE
@@ -191,6 +198,7 @@ public class ItemPricingController {
         var result = new LinkedHashMap<String, Object>();
         result.put("locations", split(locations));
         result.put("items", split(items));
+        result.put("days", split(days));
         result.put("ordersLeftOut", leftOut);
         return result;
     }

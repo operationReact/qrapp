@@ -25,7 +25,7 @@ const Cell = ({ value, percent }) => <td>{rupee(value)}<small>{percentText(perce
 Cell.propTypes = { value: PropTypes.number.isRequired, percent: PropTypes.number.isRequired };
 
 /** The price of one dish. Pick a number and slide it; the price, the profit and every charge follow. */
-export default function ItemPricing({ form, onPrice, onCost, onProfit, onAuto, terms, gstRate, failed }) {
+export default function ItemPricing({ form, onPrice, onCost, onProfit, terms, gstRate, failed }) {
   const [picked, setPicked] = useState("cost");
   const operator = isVendor(terms), split = splitPrice(form.price, form.estimatedCost, gstRate, terms);
   const suggested = autoPrice(form.estimatedCost, form.targetProfit, gstRate, terms), lowest = autoPrice(form.estimatedCost, 0, gstRate, terms);
@@ -47,8 +47,8 @@ export default function ItemPricing({ form, onPrice, onCost, onProfit, onAuto, t
       <ValueDial key={now.key} name={now.name} unit={now.unit} value={now.value} max={now.max} placeholder={now.placeholder}
         hint={now.key === "profit" ? "Slide or type, % of cost" : "Slide, or tap to type"} onChange={value => now.change({ target: { value } })} />
       {terms && <p className="ip-auto">{form.autoPrice && suggested !== null ? "Selling price is worked out for you"
-        : suggested === null ? "Set the cost and profit, and the price is worked out for you"
-          : String(suggested) === String(form.price) ? "You set this price" : <><span>You set this price. Worked out: ₹{suggested}</span><button type="button" onClick={onAuto}>Use it</button></>}</p>}
+        : percent === null ? "Set the cost and profit, and the price is worked out for you"
+          : "You set the price, so the profit follows it"}</p>}
       {split && <div className="ip-earn" aria-live="polite">
         <p data-loss={loss || undefined}>{operator ? (loss ? "Operator loses" : "Operator profit") : (loss ? "You lose" : "Your profit")}<strong>{split.profit === null ? "Set the cost" : rupee(split.profit)}</strong>{percent !== null && <span>{Math.abs(percent)}% of cost</span>}</p>
         {operator && <p>Bro &amp; Bro earns<strong>{rupee(split.fees)}</strong><span>{split.feesTax > 0 ? "after paying GST" : "from fees"}</span></p>}
@@ -70,6 +70,6 @@ export default function ItemPricing({ form, onPrice, onCost, onProfit, onAuto, t
 }
 ItemPricing.propTypes = {
   form: PropTypes.shape({ price: PropTypes.string, estimatedCost: PropTypes.string, targetProfit: PropTypes.string, autoPrice: PropTypes.bool }).isRequired,
-  onPrice: PropTypes.func.isRequired, onCost: PropTypes.func.isRequired, onProfit: PropTypes.func.isRequired, onAuto: PropTypes.func.isRequired,
+  onPrice: PropTypes.func.isRequired, onCost: PropTypes.func.isRequired, onProfit: PropTypes.func.isRequired,
   terms: PropTypes.object, gstRate: PropTypes.number, failed: PropTypes.bool,
 };

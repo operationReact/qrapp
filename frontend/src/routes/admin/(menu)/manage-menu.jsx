@@ -1,7 +1,7 @@
 import OrderingAvailabilityField from "@/components/OrderingAvailabilityField";
 import ItemPricing from "@/components/admin/ItemPricing";
 import { useItemPricing } from "@/hooks/useItemPricing";
-import { pricingChange } from "@/lib/itemPricing";
+import { pricingChange, profitToSave } from "@/lib/itemPricing";
 import { createFileRoute, Link, Navigate, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -189,7 +189,7 @@ function AdminCreateMenuPage() {
     if (form.tagId      != null) fd.append("tagId",      String(form.tagId));
     if (form.description.trim()) fd.append("description", form.description.trim());
     if (costNum         != null) fd.append("estimatedCost", String(costNum));
-    if (form.targetProfit !== "") fd.append("targetProfitPercent", String(Number(form.targetProfit)));
+    if (profitToSave(form.targetProfit) !== null) fd.append("targetProfitPercent", String(profitToSave(form.targetProfit)));
 
     if (includeImage) {
       if (imageFile) {
@@ -612,8 +612,7 @@ function AdminCreateMenuPage() {
 
                   <div className="md:col-span-2 md:order-last">
                     <ItemPricing form={form} terms={pricing.terms} gstRate={pricing.gstRate()} failed={pricing.isError}
-                      onPrice={handlePricing("price")} onCost={handlePricing("estimatedCost")} onProfit={handlePricing("targetProfit")}
-                      onAuto={() => handlePricing("targetProfit")(form.targetProfit)} />
+                      onPrice={handlePricing("price")} onCost={handlePricing("estimatedCost")} onProfit={handlePricing("targetProfit")} />
                   </div>
 
                   <Field>

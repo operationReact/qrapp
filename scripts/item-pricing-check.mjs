@@ -11,10 +11,11 @@ const terms = {
   2: { ...rates, operatingModel: "SELF_OPERATED", operatorName: null, platformFee: 0, revenueShare: 0, defaultGstRate: 5 },
 };
 const dish = { id: 101, name: "Veg Cheese Sandwich", price: 69, estimatedCost: 35, available: true, isVeg: true, category: { id: 1, name: "Sandwiches" }, orderingAvailability: "REGULAR_ONLY", productType: "PREPARED_FOOD" };
-const row = { gst: 329, gateway: 162, commissionTax: 0, foodCost: 3500, sales: 6900, quantity: 100, orders: 80, quantityWithoutCost: 0, gatewayEstimated: true, itemId: 101, itemName: dish.name };
-const vendorRow = { ...row, locationId: 1, locationName: "Meenakshi Towers", operatorName: "Spicy Kitchen", operatingModel: "OPERATOR_MANAGED", platformFee: 460, revenueShare: 657, vendorReceives: 5292, vendorProfit: 1792, broEarns: 1117 };
+const row = { gst: 329, gateway: 162, commissionTax: 0, packedSales: 600, packedGst: 29, foodCost: 3500, sales: 6900, quantity: 100, orders: 80, quantityWithoutCost: 0, gatewayEstimated: true, itemId: 101, itemName: dish.name };
+const vendorRow = { ...row, commissionTax: 201, locationId: 1, locationName: "Meenakshi Towers", operatorName: "Spicy Kitchen", operatingModel: "OPERATOR_MANAGED", platformFee: 460, revenueShare: 657, vendorReceives: 5292, vendorProfit: 1792, broEarns: 1117 };
 const ownRow = { ...row, locationId: 2, locationName: "Pragati Nagar", operatorName: null, operatingModel: "SELF_OPERATED", platformFee: 0, revenueShare: 0, vendorReceives: 0, vendorProfit: 0, broEarns: 2909, quantityWithoutCost: 4 };
 const unset = { ...row, locationId: 3, locationName: "New court", operatingModel: "NOT_SET", platformFee: 0, revenueShare: 0, orders: 3, sales: 210 };
+const businessToday = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
 const browser = await chromium.launch({ headless: true });
 async function open(locationId, width, path, failPricing = false, height = 727) {
   const profile = { id: 901, name: "Sample Admin", role: "SUPER_ADMIN", isAdmin: false, isSuperUser: true, locations, defaultLocation: locations[locationId - 1] };
@@ -34,9 +35,9 @@ async function open(locationId, width, path, failPricing = false, height = 727) 
     const json = p === "/auth/me" ? profile : p.startsWith("/api/locations") ? locations : p === "/menu" ? [dish]
       : p === "/menu/item-pricing" ? { terms: terms[url.searchParams.get("locationId")], items: [{ id: 101, gstRate: 5, targetProfitPercent: 50 }] }
         : p === "/api/admin/item-pricing/rates" ? rates
-          : p === "/api/admin/item-pricing/earnings" ? { locations: [ownRow, vendorRow, unset], items: [ownRow, vendorRow], ordersLeftOut: 2 }
+          : p === "/api/admin/item-pricing/earnings" ? { locations: url.searchParams.get("to") < businessToday() ? [vendorRow] : [ownRow, vendorRow, unset], items: [ownRow, vendorRow], days: ["2026-12-23", "2026-12-24", "2026-12-25"].flatMap((day, i) => [{ ...ownRow, day, broEarns: 700 + i * 300 }, { ...vendorRow, day }]), ordersLeftOut: 2 }
             : p === "/api/admin/operating-models/locations" ? locations.map(l => ({ ...l, ...terms[l.id], platformCommission: 7, spaceCommission: 10 }))
-              : p.includes("inventory") ? { content: [], totalElements: 0 } : [];
+              : p.startsWith("/api/analytics") || p.includes("dashboard") ? (p.includes("daily") ? [] : {}) : p.includes("inventory") ? { content: [], totalElements: 0 } : [];
     return route.fulfill({ json, headers });
   });
   const page = await context.newPage();
@@ -72,9 +73,10 @@ try {
   for (const width of [320, 360, 390, 1280]) {
     const { page, context, saved } = await open(1, width, "/admin/menu");
     const panel = await editor(page), fees = panel.getByRole("region", { name: "Bro & Bro fees" });
-    // Cost 35 and 50% profit need Rs 72 once GST is charged on the fees; the saved price is Rs 69.
-    await panel.getByText("You set this price. Worked out: ₹72").waitFor(); await panel.getByText("Operated by").waitFor();
-    await panel.getByRole("button", { name: "Use it" }).click(); assert.equal(await tile(panel, "Selling price"), "₹72");
+    // 50% was saved, but at Rs 69 the operator really makes 45%, so that is what shows. Asking for 50% needs Rs 72.
+    await panel.getByText("You set the price, so the profit follows it").waitFor(); await panel.getByText("Operated by").waitFor();
+    assert.equal(await tile(panel, "Operator profit"), "45%");
+    await pick(panel, "Operator profit"); await box(panel, "Operator profit").fill("50"); assert.equal(await tile(panel, "Selling price"), "₹72"); await pick(panel, "Cost to make");
     assert.equal(await box(panel, "Cost to make").evaluate(el => getComputedStyle(el).fontSize), "32px", "The number is shrunk by the form's own input styles");
     await inView(page, panel, width); await fits(panel, "Pricing"); await page.screenshot({ path: `${out}/${width}-operator.png`, animations: "disabled" });
     // Sliding changes the cost, and the price and earnings follow at once.
@@ -88,7 +90,11 @@ try {
     await fees.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${out}/${width}-operator-fees.png`, animations: "disabled" });
     await pick(panel, "Operator profit"); await slide(page, panel, -100); assert.equal(await tile(panel, "Operator profit"), "40%");
     await panel.getByRole("button", { name: "Increase Operator profit" }).click(); assert.equal(await tile(panel, "Operator profit"), "41%");
-    await pick(panel, "Selling price"); await box(panel, "Selling price").fill("60"); await panel.getByText(/^Operator loses/).waitFor();
+    // The owner's own example: at Rs 92 the profit tile moves with the price, by typing and by sliding.
+    await pick(panel, "Selling price"); await box(panel, "Selling price").fill("92"); assert.equal(await tile(panel, "Operator profit"), "36%"); await panel.getByText("36% of cost").waitFor();
+    await box(panel, "Selling price").blur(); await page.screenshot({ path: `${out}/${width}-operator-price-set.png`, animations: "disabled" });
+    await slide(page, panel, 50); assert.equal(await tile(panel, "Selling price"), "₹97"); assert.equal(await tile(panel, "Operator profit"), "43%");
+    await box(panel, "Selling price").fill("60"); await panel.getByText(/^Operator loses/).waitFor(); assert.match(await tile(panel, "Operator profit"), /^-\d+%$/);
     await page.screenshot({ path: `${out}/${width}-operator-typing-loss.png`, animations: "disabled" });
     await pick(panel, "Operator profit"); await box(panel, "Operator profit").fill("50"); assert.equal(await tile(panel, "Selling price"), "₹102");
     // A number past the usual range slides from where it is, and a tap leaves paise alone.
@@ -114,6 +120,13 @@ try {
     await box(form, "Cost to make").fill("50"); await pick(form, "Operator profit"); await box(form, "Operator profit").fill("50");
     assert.equal(await tile(form, "Selling price"), "₹102");
     await form.scrollIntoViewIfNeeded(); await add.page.screenshot({ path: `${out}/${width}-add.png`, animations: "disabled" }); await add.context.close();
+    const home = await open(1, width, "/admin"), money = home.page.getByTestId("money-panel");
+    await money.getByRole("button", { name: /We earn/ }).getByText("₹4,026").waitFor();
+    await fits(money, "Money panel"); assert.equal(await home.page.locator("[data-metric='Est. profit'], [data-metric='Total GST']").count(), 0, "Two different profit or GST figures are shown");
+    await money.scrollIntoViewIfNeeded(); await home.page.screenshot({ path: `${out}/${width}-dashboard.png`, fullPage: true, animations: "disabled" });
+    await money.getByRole("button", { name: /GST to pay/ }).click(); await money.getByText("GST on our fees").waitFor(); await money.getByText("GST on MRP products").waitFor();
+    await money.getByRole("button", { name: /^24 Dec/ }).click(); await money.screenshot({ path: `${out}/${width}-dashboard-gst.png`, animations: "disabled" });
+    await money.getByRole("button", { name: /Operators get/ }).click(); await money.getByText("Spicy Kitchen").waitFor(); await home.context.close();
     const ops = await open(1, width, "/admin/operators");
     await ops.page.getByRole("navigation", { name: "Operator management sections" }).getByRole("button", { name: "Locations" }).click();
     await ops.page.getByLabel(/^Payment gateway fee/).waitFor(); await ops.page.screenshot({ path: `${out}/${width}-charges.png`, fullPage: true, animations: "disabled" }); await ops.context.close();

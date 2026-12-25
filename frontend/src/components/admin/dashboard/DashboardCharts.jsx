@@ -46,7 +46,7 @@ export function RevenueChart({ data, metric }) {
               width={48}
               tickFormatter={metric === "orders" ? formatNumber : compactCurrency}
             />
-            <Tooltip content={<ChartTooltip metric={metric} />} />
+            <Tooltip cursor={{ fill: "#F3EEEA" }} content={<ChartTooltip metric={metric} />} />
             <Bar dataKey={valueKey} fill="#FF2438" radius={[5, 5, 0, 0]} maxBarSize={72} />
           </BarChart>
         </ResponsiveContainer>
