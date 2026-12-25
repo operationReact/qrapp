@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { UserCircleIcon, ShoppingCartSimpleIcon, WalletIcon, MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
@@ -5,9 +6,12 @@ import { LocationSelector } from "@/components/LocationSelector";
 import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { walletBalanceOptions } from "@/query/options/wallet";
+import SearchHint from "./SearchHint";
 
-export default function CustomerStorefrontHeader({ search, onSearch, vegFilter, onVegFilterChange, categories, activeCategory }) {
+export default function CustomerStorefrontHeader({ search, onSearch, vegFilter, onVegFilterChange, categories, activeCategory, searchHints = [] }) {
   const dietChoices = [["all","All food"],["veg","Veg"],["nonveg","Non-Veg"]];
+  const [searchFocused, setSearchFocused] = useState(false);
+  const showHint = !search && searchHints.length > 0;
   const { user, socialIdentity } = useAuth();
   const { cart, openDrawer } = useCart();
   const { data: wallet } = useQuery({ ...walletBalanceOptions, enabled: Boolean(user?.token) });
@@ -23,7 +27,10 @@ export default function CustomerStorefrontHeader({ search, onSearch, vegFilter, 
         <div className="bb-store-tools">
           <label className="bb-store-search">
             <MagnifyingGlassIcon size={19} aria-hidden="true"/>
-            <input aria-label="Search menu" placeholder="What are you craving?" value={search} onChange={e=>onSearch(e.target.value)} type="search" />
+            <span className="bb-search-field">
+              <input aria-label="Search menu" placeholder={showHint ? undefined : "What are you craving?"} value={search} onChange={e=>onSearch(e.target.value)} onFocus={()=>setSearchFocused(true)} onBlur={()=>setSearchFocused(false)} type="search" />
+              {showHint && <SearchHint key={searchHints.join("|")} hints={searchHints} paused={searchFocused}/>}
+            </span>
             {search && <button type="button" aria-label="Clear search" onClick={()=>onSearch("")}><XIcon size={16}/></button>}
           </label>
           <div className="bb-store-diet-compact" role="group" aria-label="Dietary preference">

@@ -4,6 +4,7 @@ import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-r
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { menuOptions, categoriesOptions } from "@/query/options/menu";
+import { searchHints } from "@/lib/searchHints";
 import CustomerStorefrontHeader from "@/components/home/CustomerStorefrontHeader";
 import { useIsMobile } from "@/hooks/use-mobile";
 import CategoryTabs from "../components/CategoryTabs";
@@ -281,7 +282,7 @@ function MenuPage() {
     }
   }
 
-  const storefrontHeader = <CustomerStorefrontHeader search={searchQuery} onSearch={setSearchQuery} vegFilter={vegFilter} onVegFilterChange={handleSegmentedFilterChange} categories={categoriesWithItems} activeCategory={category}/>;
+  const storefrontHeader = <CustomerStorefrontHeader search={searchQuery} onSearch={setSearchQuery} vegFilter={vegFilter} onVegFilterChange={handleSegmentedFilterChange} categories={categoriesWithItems} activeCategory={category} searchHints={searchHints(featuredItems,categoriesWithItems)}/>;
   return (
     <div ref={homeRef} className="page-shell customer-home-compact bb-storefront bb-premium-home bb-unified-home" data-meal-period={period.key}>
       {!isMobile && storefrontHeader}

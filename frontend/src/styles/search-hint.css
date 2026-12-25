@@ -1,0 +1,9 @@
+/* Changing suggestion inside the home search bar (SearchHint.jsx). */
+.bb-search-field{position:relative;display:flex;align-items:center;flex:1;min-width:0;height:100%}
+.bb-search-hint{position:absolute;inset:0;display:flex;align-items:center;overflow:hidden;pointer-events:none;color:#6d6a72;font-size:14px;line-height:20px;white-space:nowrap}
+.bb-search-hint-window{position:relative;flex:1;min-width:0;height:20px;overflow:hidden}
+.bb-search-hint-window>span{position:absolute;inset:0;overflow:hidden;text-overflow:ellipsis}
+.bb-search-hint-in{animation:bb-search-hint-in .42s cubic-bezier(.2,.8,.25,1) both}
+.bb-search-hint-out{animation:bb-search-hint-out .42s cubic-bezier(.2,.8,.25,1) both}
+@keyframes bb-search-hint-in{from{transform:translateY(100%);opacity:0}}
+@keyframes bb-search-hint-out{to{transform:translateY(-100%);opacity:0}}
