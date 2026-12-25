@@ -23,6 +23,7 @@ export function useMarkOrderAsPaid(locationId, onSuccess) {
     },
     onSuccess: () => {
       toast.success("Payment marked successfully");
+      queryClient.invalidateQueries({ queryKey: ["pre-orders"] });
       // Invalidate all relevant order queries
       queryClient.invalidateQueries({ queryKey: ["orders", "admin", "live"] });
       queryClient.invalidateQueries({ queryKey: ["orders", "admin"] });

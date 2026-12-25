@@ -14,6 +14,6 @@ public record LiveOrderResponse(
         long secondsInStatus,
         List<Item> items) {
 
-    /** {@code packed}: a sealed product from the shelf, nothing to cook. */
-    public record Item(String name, int quantity, String imageUrl, String category, boolean packed) {}
+    /** {@code packed}: a sealed product from the shelf, nothing to cook. {@code ready}: the kitchen finished this one. */
+    public record Item(String name, int quantity, String imageUrl, String category, boolean packed, boolean ready) {}
 }

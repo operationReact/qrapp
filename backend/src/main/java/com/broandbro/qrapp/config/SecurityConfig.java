@@ -206,7 +206,7 @@ public class SecurityConfig {
                         // These specific matchers must precede the generic /admin/** rule.
                         .requestMatchers(HttpMethod.GET, "/admin/orders/live", "/admin/pre-orders/kitchen")
                         .hasAnyRole("ADMIN", "SUPERUSER", "SUPER_ADMIN", "MANAGER", "KITCHEN_STAFF")
-                        .requestMatchers(HttpMethod.PATCH, "/admin/orders/*/status")
+                        .requestMatchers(HttpMethod.PATCH, "/admin/orders/*/status", "/admin/orders/*/items/*/ready")
                         .hasAnyRole("ADMIN", "SUPERUSER", "SUPER_ADMIN", "MANAGER", "KITCHEN_STAFF")
                         .requestMatchers(HttpMethod.GET, "/admin/orders", "/admin/orders/*")
                         .hasAnyRole("ADMIN", "SUPERUSER", "SUPER_ADMIN", "MANAGER", "KITCHEN_STAFF")

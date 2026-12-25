@@ -42,18 +42,18 @@ const label = (item) => `${item.name || "Item"}${item.quantity > 1 ? ` × ${item
 export function scenesOf(order) {
   const scenes = [];
   const add = (item, together) => {
-    const kind = kindOf(item), photo = kind === "pan" ? null : item.imageUrl || null;
-    const same = scenes.find((scene) => scene.kind === kind && (together || (!scene.photo && !photo)));
-    if (same) { same.names.push(label(item)); same.photo ||= photo; } else scenes.push({ kind, photo, names: [label(item)] });
+    const kind = kindOf(item), photo = kind === "pan" ? null : item.imageUrl || null, done = stepOf(order) === 1 && Boolean(item.ready);
+    const same = scenes.find((scene) => scene.kind === kind && scene.done === done && (together || (!scene.photo && !photo)));
+    if (same) { same.names.push(label(item)); same.photo ||= photo; } else scenes.push({ kind, photo, done, names: [label(item)] });
   };
   const items = order?.items || [];
   items.forEach((item) => add(item, false));
   if (scenes.length > 5) { scenes.length = 0; items.forEach((item) => add(item, true)); } // a big office order must not take a minute to go round
-  if (!scenes.length) scenes.push({ kind: "fresh", photo: null, names: [] });
+  if (!scenes.length) scenes.push({ kind: "fresh", photo: null, done: false, names: [] });
   // Food first, packets last, otherwise as ordered.
   const rank = ({ kind }) => (COOKED.has(kind) ? 0 : kind === "pack" ? 2 : 1);
   return scenes.map((scene, i) => ({ ...scene, i })).sort((a, b) => rank(a) - rank(b) || a.i - b.i)
-    .map(({ i, ...scene }) => ({ ...scene, key: `${scene.kind}${i}`, name: scene.names.join(", ") }));
+    .map(({ i, ...scene }) => ({ ...scene, key: `${scene.kind}${i}${scene.done ? "+" : ""}`, name: scene.names.join(", ") }));
 }
 
 export const hasFood = (order) => (order?.items || []).some((item) => COOKED.has(kindOf(item)));
@@ -78,6 +78,7 @@ export function wordsFor(order, scene = scenesOf(order)[0], { spot = "", clock =
   const step = stepOf(order), food = hasFood(order);
   if (order?.status === "CANCELLED") return { bar: "Order cancelled", sub: order.paid ? "Tap to see your refund" : "Tap to see your orders", stage: "" };
   if (step === 2) return { bar: food ? "Food is ready!" : "It’s ready!", sub: spot || order?.locationName || "At the counter", stage: food ? "Your food is ready" : "Your order is ready" };
+  if (step === 1 && scene.done) return { bar: "This one’s ready", sub: scene.name, stage: `${scene.name} ${scene.names.length > 1 ? "are" : "is"} ready` };
   if (step === 1) { const [bar, stage] = COPY[scene.kind]; return { bar, sub: scene.name, stage }; }
   const pickup = clock(order?.pickupAt);
   return { bar: "Order placed", sub: pickup ? `Pickup at ${pickup}` : "Waiting for the kitchen", stage: "The kitchen has your order" };

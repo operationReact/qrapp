@@ -62,7 +62,7 @@ function useArts(orders, spotFor) {
 }
 
 /** What the drawing needs to know about one slide. */
-const sceneArt = (art, order, scene) => ({ ...art, step: stepOf(order), kind: scene.kind, plate: art.plates[scene.photo] || plateOf(null), plates: art.served });
+const sceneArt = (art, order, scene) => ({ ...art, step: stepOf(order), kind: scene.kind, done: scene.done, plate: art.plates[scene.photo] || plateOf(null), plates: art.served });
 
 /** True when a pop-up is open or the customer is typing: not the time to take over the screen. */
 const isBusy = () => Boolean(document.querySelector('[role="dialog"],[role="alertdialog"],dialog[open]')) || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "");
@@ -188,10 +188,10 @@ function Bar({ ref, slide, round, orders, art, spot, updatedAt, many, onOpen }) 
   const canvas = useRef(null), line = useRef(null), before = useRef(null);
   const at = useBurn(line, order, updatedAt);
   const step = stepOf(order), words = wordsFor(order, scene, { spot, clock: formatOrderTime });
-  const { kind, photo } = scene;
+  const { kind, photo, done } = scene;
   useEffect(() => {
     if (!art) return undefined;
-    const calm = isCalm(), now = sceneArt(art, order, { kind, photo }), last = before.current;
+    const calm = isCalm(), now = sceneArt(art, order, { kind, photo, done }), last = before.current;
     let seen = 0;
     const stop = play(canvas.current, (g, t, { width, height, lite }) => {
       seen = t;
@@ -259,7 +259,7 @@ function Stage({ order, art, spot, updatedAt, others, reveal, from, onClose, onC
   const at = useBurn(line, order, updatedAt);
   const { index, handlers, pick, setAt } = useRound(scenes.map((item) => item.key).join("\n"), 4.6, step === 2);
   const scene = scenes[Math.min(index, scenes.length - 1)];
-  const { kind, photo } = scene;
+  const { kind, photo, done } = scene;
   const words = wordsFor(order, scene, { spot, clock: formatOrderTime });
 
   useEffect(() => {
@@ -296,21 +296,21 @@ function Stage({ order, art, spot, updatedAt, others, reveal, from, onClose, onC
       if (!dish?.width) return;
       if (turned.current == null || turned.current > t) turned.current = t;
       const since = calm || (step === 2 && !show) ? t + SETTLED : t, box = { x: dish.left + dish.width / 2, y: dish.top + dish.height / 2, w: dish.width };
-      const s = { ...sceneArt(art, order, { kind, photo }), lite, since, turned: calm ? SETTLED : t - turned.current, width, height, reach: Math.min(1, height / 760) };
+      const s = { ...sceneArt(art, order, { kind, photo, done }), lite, since, turned: calm ? SETTLED : t - turned.current, width, height, reach: Math.min(1, height / 760) };
       drawStage(g, art.art, t, s, box, front);
       if (!front) return;
       const track = line.current?.getBoundingClientRect();
       if (track) spark(g, t, track.left + track.width * at.current, track.top + track.height / 2, 1.15);
       const pan = root.querySelector(".blo-pan");
       if (pan) {
-        const { lift, turn, puff } = panPose(t, dish.width, step === 1 ? Math.min(1, s.turned * 1.5) : 0);
+        const { lift, turn, puff } = panPose(t, dish.width, step === 1 && !done ? Math.min(1, s.turned * 1.5) : 0);
         pan.style.transform = `translateY(${lift}px) rotate(${turn}rad)`; pan.lastElementChild.style.transform = `scaleY(${puff})`;
       }
     };
     const still = calm ? 1.4 : null, stops = [play(back.current, draw(false), { still }), play(canvas.current, draw(true), { still })];
     return () => stops.forEach((stop) => stop());
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `order` is a new object with every answer; its id, step and scene say when to start again
-  }, [art, step, show, at, order.id, kind, photo, stillKey]);
+  }, [art, step, show, at, order.id, kind, photo, done, stillKey]);
 
   useEffect(() => {
     const row = pills.current, on = row?.querySelector('[aria-pressed="true"]');
@@ -334,8 +334,8 @@ function Stage({ order, art, spot, updatedAt, others, reveal, from, onClose, onC
         <div className="blo-lid"><img src={PICTURES.lid} alt="" width="1120" height="788" /></div>
         <i className="blo-flash" />
       </div>
-        : kind === "pan" ? <div key={scene.key} className="blo-dish blo-kadhai" aria-hidden="true"><div className="blo-pan"><img src={PICTURES.pan} alt="" /><img src={PICTURES.food} alt="" /></div></div>
-          : <div key={`${order.id}${scene.key}`} className="blo-dish" data-kind={kind} data-busy={step === 1 || undefined}><Dish src={photo} iron={isOverFire(kind)} /></div>}
+        : kind === "pan" ? <div key={scene.key} className="blo-dish blo-kadhai" aria-hidden="true"><div className="blo-pan"><img src={PICTURES.pan} alt="" /><img src={PICTURES.food} alt="" /></div>{done && <Done />}</div>
+          : <div key={`${order.id}${scene.key}`} className="blo-dish" data-kind={kind} data-busy={(step === 1 && !done) || undefined}><Dish src={photo} iron={isOverFire(kind)} />{done && <Done />}</div>}
     </div>
     <canvas ref={canvas} className="blo-stage-art blo-front" aria-hidden="true" />
     <section className="blo-panel" key={`${order.id}${step === 2 ? "ready" : "making"}`}>
@@ -356,8 +356,9 @@ function Stage({ order, art, spot, updatedAt, others, reveal, from, onClose, onC
       </> : <>
         <h2 key={words.stage} className="blo-turn">{words.stage}</h2>
         {scenes.length > 1
-          ? <div ref={pills} className="blo-items" role="group" aria-label="Items in this order">{scenes.map((item) => <button key={item.key} type="button" aria-pressed={item.key === scene.key} onClick={() => pick(item.key)}>{item.name}</button>)}</div>
+          ? <div ref={pills} className="blo-items" role="group" aria-label="Items in this order">{scenes.map((item) => <button key={item.key} type="button" aria-pressed={item.key === scene.key} onClick={() => pick(item.key)}>{item.done && <CheckIcon size={16} weight="bold" aria-label="Ready:" />}{item.name}</button>)}</div>
           : <p className="blo-where">{scene.name || order.locationName}</p>}
+        {scenes.some((item) => item.done) && <p className="blo-note">Collect once everything is ready</p>}
         <span ref={line} className="blo-line" data-step={step} style={{ "--burned": burned(order) }} aria-hidden="true"><i /><b /><b /><b /></span>
         <ol className="blo-steps">{["Placed", hasFood(order) ? "Cooking" : "Preparing", "Ready"].map((label, i) => <li key={label} aria-current={i === step ? "step" : undefined}><span>{label}</span><time>{i <= step ? times[i] : i === 2 && order.pickupAt ? formatOrderTime(order.pickupAt) : ""}</time></li>)}</ol>
         <Link to="/orders" className="blo-more">Order details, {itemCount(order)} {itemCount(order) === 1 ? "item" : "items"}</Link>
@@ -376,6 +377,8 @@ function Dish({ src, iron }) {
     {src && !broken ? <FastImage src={absolute(src)} sizes="260px" alt="" onError={() => setBroken(true)} /> : <HandbagIcon weight="duotone" aria-hidden="true" />}
   </span>;
 }
+
+const Done = () => <span className="blo-done"><CheckIcon weight="bold" aria-hidden="true" /></span>;
 
 function Ticket({ order, spot }) {
   const items = order.items || [], shown = items.length > 3 ? items.slice(0, 2) : items;

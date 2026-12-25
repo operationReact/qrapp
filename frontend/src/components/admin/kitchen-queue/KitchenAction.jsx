@@ -1,0 +1,38 @@
+import { useState } from "react";
+import { CheckCircleIcon, CircleNotchIcon, CookingPotIcon, CurrencyInrIcon, HandWavingIcon } from "@phosphor-icons/react";
+import { useAuth } from "@/context/AuthContext";
+import { isKitchenStaffOnly } from "@/lib/roles";
+import { isOrderPaid } from "@/lib/utils";
+import { orderCall } from "@/lib/liveOrder";
+import { amountOf, canTick, doneCount, stageOf, STAGES } from "@/lib/kitchenQueue";
+import { useMoveOrder } from "@/hooks/useKitchenActions";
+import PaymentConfirm from "./PaymentConfirm";
+
+const ICONS = { NEW: CookingPotIcon, COOKING: CheckCircleIcon, READY: HandWavingIcon };
+
+/** The one thing to do next with an order. Ready but unpaid, that is taking the money. */
+export default function KitchenAction({ order, locationId }) {
+  const { user } = useAuth();
+  const [asking, setAsking] = useState(false);
+  const move = useMoveOrder(locationId);
+  const stage = stageOf(order);
+  if (!stage) return null;
+  const { next, action } = STAGES[stage], Icon = ICONS[stage];
+  if (stage === "READY" && !isOrderPaid(order)) {
+    // Kitchen staff cannot record payments, so tell them who can instead of offering a button that fails.
+    if (isKitchenStaffOnly(user, locationId)) return <p className="kq-due">Collect ₹{amountOf(order)} first. Ask your manager to record it.</p>;
+    return <>
+      <button type="button" className="kq-go" data-stage="PAY" onClick={() => setAsking(true)} aria-label={`Collect ₹${amountOf(order)} for order ${orderCall(order)}`}>
+        <CurrencyInrIcon size={20} weight="bold" aria-hidden="true" />Collect ₹{amountOf(order)}
+      </button>
+      <PaymentConfirm order={order} locationId={locationId} open={asking} onOpenChange={setAsking} />
+    </>;
+  }
+  const done = doneCount(order), of = order.items?.length ?? 0, partly = canTick(order) && done > 0;
+  return <button type="button" className="kq-go" data-stage={stage} data-soft={(canTick(order) && done < of) || undefined} disabled={move.isPending} aria-busy={move.isPending}
+    onClick={() => move.mutate({ orderId: order.id, status: next })} aria-label={`${action}, order ${orderCall(order)}`}>
+    {move.isPending ? <CircleNotchIcon size={20} className="animate-spin" aria-hidden="true" /> : <Icon size={20} weight="bold" aria-hidden="true" />}
+    {move.isPending ? "Updating…" : action}
+    {partly && !move.isPending && <small>{done} of {of} done</small>}
+  </button>;
+}

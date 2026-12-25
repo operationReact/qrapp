@@ -18,10 +18,11 @@ import {
 /**
  * dashboard: admin dashboard look ("Food court" instead of "Ordering from", no "Browse all").
  * card: the "You're ordering from" card on checkout, with a Change button.
+ * slim: one line with the name and spot, for screens where the rows below matter more.
  * sectionScoped: regular admins pick among their assigned food courts as a page-level override
  * (never the global ordering location); with a single food court it shows as a plain label.
  */
-export function LocationSelector({ className = "", home = false, header = false, overlay = false, allowAllLocations = false, dashboard = false, sectionScoped = false, card = false }) {
+export function LocationSelector({ className = "", home = false, header = false, overlay = false, allowAllLocations = false, dashboard = false, sectionScoped = false, card = false, slim = false }) {
   const {
     activeLocation,
     availableLocations,
@@ -94,7 +95,7 @@ export function LocationSelector({ className = "", home = false, header = false,
     {isAllLocations
       ? <Globe className={`size-[17px] shrink-0 ${overlay ? "text-white" : "text-primary"}`} aria-hidden="true" />
       : <MapPin className={`size-[17px] shrink-0 ${overlay ? "text-white" : "text-primary"}`} aria-hidden="true" />}
-    <span className="min-w-0 flex-1 leading-tight">
+    {slim ? <span className="min-w-0 flex-1 truncate text-[14px]"><b className="font-[650] text-foreground">{locationName}</b>{spot && <span className="text-muted-foreground">, {spot}</span>}</span> : <span className="min-w-0 flex-1 leading-tight">
       {!spot && <span className={`bb-location-label block font-semibold uppercase tracking-[0.06em] ${overlay ? "text-white/70" : "text-muted-foreground"} ${header || overlay ? "text-[9px]" : "text-[10px]"}`}>
         {label}
       </span>}
@@ -103,8 +104,8 @@ export function LocationSelector({ className = "", home = false, header = false,
       </span>
       {spot && <span className={`bb-location-spot text-[12px] font-medium ${overlay ? "text-white/90" : "text-muted-foreground"}`}>{spot}</span>}
       {operatorName && <span className="bb-location-badge block"><OperatorBadge name={operatorName} /></span>}
-    </span>
-    {chevron && !spot && <ChevronDown className={`bb-location-chevron size-3.5 shrink-0 ${overlay ? "text-white/80" : "text-primary"}`} aria-hidden="true" />}
+    </span>}
+    {chevron && (slim || !spot) && <ChevronDown className={`bb-location-chevron size-3.5 shrink-0 ${overlay ? "text-white/80" : "text-primary"}`} aria-hidden="true" />}
   </>;
 
   // One assigned food court: nothing to choose, so show it as a label in the same card.
@@ -118,7 +119,7 @@ export function LocationSelector({ className = "", home = false, header = false,
         : <DrawerTrigger asChild>
           <button
             type="button"
-            className={`${triggerClass} ${spot ? "has-spot" : ""}`}
+            className={`${triggerClass} ${spot && !slim ? "has-spot" : ""}`}
             aria-label={`${label} ${[locationName, spot, operatorName && `operated by ${operatorName}`].filter(Boolean).join(", ")}. Open location selector`}
             aria-expanded={open}
           >

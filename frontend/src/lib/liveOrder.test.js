@@ -32,6 +32,15 @@ test("a chapathi and a soda in one order each get their own words", () => {
     ["On the tawa now: Chapathi Combo × 2", "Mixing now: Lemon Soda", "Packing now: Bingo, Maaza"]);
 });
 
+test("an item the kitchen ticked is ready while the rest is still being made", () => {
+  const mixed = order("PREPARING", ["Chapathi Combo", { name: "Lemon Soda", ready: true }]);
+  assert.deepEqual(bars(mixed), ["On the tawa now: Chapathi Combo", "This one’s ready: Lemon Soda"]);
+  assert.equal(wordsFor(mixed, scenesOf(mixed)[1]).stage, "Lemon Soda is ready");
+  const packets = order("PREPARING", [{ name: "Bingo", packed: true, imageUrl: null, ready: true }, { name: "Maaza", packed: true, imageUrl: null }]);
+  assert.deepEqual(bars(packets), ["This one’s ready: Bingo", "Packing now: Maaza"], "a ticked packet does not share a scene with an open one");
+  assert.equal(bars(order("ORDER_PLACED", [{ name: "Lemon Soda", ready: true }]))[0], "Order placed: Lemon Soda");
+});
+
 test("a big order shares scenes instead of taking a minute", () => {
   const big = order("PREPARING", ["Plain Dosa", "Masala Dosa", "Onion Dosa", "Idly", "Puri", "Lemon Soda", "Jeera Rice"]);
   assert.equal(scenesOf(big).length, 5);
