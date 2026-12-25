@@ -45,6 +45,8 @@ public class OrderController {
     private final com.broandbro.qrapp.service.PhonePePaymentService phonePePaymentService;
     @org.springframework.beans.factory.annotation.Autowired
     private PreOrderScheduleService preOrderScheduleService;
+    @org.springframework.beans.factory.annotation.Autowired
+    private LiveOrderService liveOrderService;
 
     @PostMapping
     @Transactional
@@ -122,6 +124,14 @@ public class OrderController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         return ResponseEntity.ok(service.getOrdersForUser(currentUser));
+    }
+
+    /** What the customer is waiting for now; the home screen asks every few seconds while an order is open. */
+    @GetMapping("/me/live")
+    public ResponseEntity<List<com.broandbro.qrapp.dto.LiveOrderResponse>> myLiveOrders(Authentication authentication) {
+        User currentUser = resolveCurrentUser(authentication);
+        if (currentUser == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        return ResponseEntity.ok(liveOrderService.forCustomer(currentUser));
     }
 
     @PostMapping("/{orderId}/cancel")
