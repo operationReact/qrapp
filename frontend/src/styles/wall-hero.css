@@ -1,19 +1,19 @@
-/* Wall of Happiness hero card, on the same 360 by 183 board as the other cards. */
-.hero-show.hero-show-wall[data-has-copy=true]{background:radial-gradient(circle at 76% 60%,#a4572a 0,#6b1c37 38%,#35091c 84%)}
+/* Wall of Happiness hero card, on the same 360 by 183 board as the other cards. Blue sky and sunshine, so nobody takes it for the wine-red party card. */
+.hero-show.hero-show-wall[data-has-copy=true]{background:radial-gradient(circle at 76% 48%,#3f86f5 0,#1a4fb8 40%,#0a2568 88%)}
 .hero-show.hero-show-wall.campaign-placement-hero[data-has-copy=true] .hs-title.campaign-title{font-size:32px;line-height:.92}
-.hero-show-wall .hs-title span{display:block}
-.hero-show.hero-show-wall.campaign-placement-hero[data-has-copy=true] .hs-subtitle.campaign-subtitle{margin:3px 0 12px;font-size:14px}
+.hero-show-wall .hs-title span{display:block}.hero-show.hero-show-wall.campaign-placement-hero[data-has-copy=true] .hs-title.campaign-title span:last-child{color:#ffd84d}
+.hero-show.hero-show-wall.campaign-placement-hero[data-has-copy=true] .hs-subtitle.campaign-subtitle{margin:3px 0 29px;font-size:14px}
 .wh-buttons{display:flex;gap:8px}
-.hero-show.hero-show-wall.campaign-placement-hero[data-has-copy=true] .hs-cta.campaign-cta{background:#f2a93b;color:#2b0a18}
-.hero-show.hero-show-wall.campaign-placement-hero[data-has-copy=true] .hs-cta.wh-second{display:inline-flex;align-items:center;height:36px;padding:0 13px;border:1.5px solid #ffffffb3;border-radius:18px;background:#35091cb3;color:#fff;font-size:13px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer}
-.wh-prints{position:absolute;left:173px;top:-2px;width:178px;height:140px;pointer-events:none}
-.wh-print{position:absolute;display:block;border:4px solid #fffaf3;border-bottom-width:10px;border-radius:5px;overflow:hidden;background:#fffaf3;box-shadow:0 6px 14px #1c020a73}
+.hero-show.hero-show-wall.campaign-placement-hero[data-has-copy=true] .hs-cta.campaign-cta{background:#ffd23f;color:#0a2050}
+.hero-show.hero-show-wall.campaign-placement-hero[data-has-copy=true] .hs-cta.wh-second{display:inline-flex;align-items:center;height:36px;padding:0 13px;border:1.5px solid #ffffffb3;border-radius:18px;background:#0a2568b3;color:#fff;font-size:13px;font-weight:700;line-height:1;white-space:nowrap;cursor:pointer}
+.wh-prints{position:absolute;left:173px;top:-4px;width:178px;height:140px;pointer-events:none}
+.wh-print{position:absolute;display:block;border:4px solid #fffaf3;border-bottom-width:10px;border-radius:5px;overflow:hidden;background:#fffaf3;box-shadow:0 6px 14px #04123d80}
 .wh-print img{display:block;width:100%;height:100%;object-fit:cover}
 .wh-print:nth-child(2){left:0;top:22px;width:72px;height:88px;rotate:-10deg}
 .wh-print:nth-child(3){right:2px;top:18px;width:72px;height:88px;rotate:10deg}
-.wh-print:nth-child(1){left:43px;top:4px;width:92px;height:114px;z-index:2;rotate:-1deg}
-.wh-loved{position:absolute;z-index:3;left:112px;top:96px;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border-radius:12px;background:#f2a93b;color:#2b0a18;font-size:12px;font-weight:700}
-.wh-loved svg{color:#a8132f}
+.wh-print:nth-child(1){left:43px;top:5px;width:92px;height:109px;z-index:2;rotate:-1deg}
+.wh-loved{position:absolute;z-index:3;left:112px;top:91px;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border-radius:12px;background:#fff;color:#0a2050;font-size:12px;font-weight:700}
+.wh-loved svg{color:#e8254b}
 .hero-show-wall[data-playing=true] .wh-print{animation:wh-pin .7s cubic-bezier(.2,.9,.3,1.25) backwards}
 .hero-show-wall[data-playing=true] .wh-print:nth-child(2){animation-delay:.18s}.hero-show-wall[data-playing=true] .wh-print:nth-child(3){animation-delay:.34s}
 .hero-show-wall[data-playing=true] .wh-loved{animation:wh-pop .45s cubic-bezier(.2,.9,.3,1.5) .85s backwards}

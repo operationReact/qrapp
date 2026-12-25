@@ -28,18 +28,18 @@ SafeAreaWrapper.propTypes = {
   children: PropTypes.node,
 };
 
+// Company and legal details belong on the home page and on the pages about the company. Everywhere else they only get in the way.
+const FOOTER_PAGES = new Set(["/", "/about-us", "/contact-us", "/business-information", "/faqs", "/terms-and-conditions", "/privacy-policy", "/refund-cancellation-policy", "/grievance-redressal", "/food-safety", "/fssai-information", "/account-deletion"]);
+
 function AuthenticatedRoot() {
   const { authInitialized, user } = useAuth();
   const { activeLocationId } = useActiveLocation();
   const navigate = useNavigate();
   const location = useLocation();
   const targetPath = restoredWorkspaceRedirect(user, authInitialized, location.pathname);
-  const isAdminRoute = location.pathname === "/admin" || location.pathname.startsWith("/admin/");
   const isPartnerRoute = location.pathname === "/partner" || location.pathname.startsWith("/partner/");
   const isVendorRoute = location.pathname === "/vendor" || location.pathname.startsWith("/vendor/") || location.pathname === "/operator" || location.pathname.startsWith("/operator/");
-  const isOrdersRoute = location.pathname === "/orders";
   const isPreOrderRoute = location.pathname === "/pre-orders";
-  const isAuthRoute = ["/login", "/register", "/forget-password", "/operator-onboarding", "/operator-agreement", "/partner-onboarding"].includes(location.pathname);
 
   useEffect(() => {
     if (targetPath) navigate({ to: targetPath, replace: true });
@@ -61,7 +61,7 @@ function AuthenticatedRoot() {
       <SafeAreaWrapper>
         <HeadContent />
         <Outlet />
-        {!isAdminRoute && !isPartnerRoute && !isVendorRoute && !isOrdersRoute && !isPreOrderRoute && !isAuthRoute && location.pathname !== "/profile" && location.pathname !== "/wallet" && <SiteFooter storefront={(location.pathname === "/" || location.pathname === "/essentials") && Boolean(activeLocationId)} />}
+        {FOOTER_PAGES.has(location.pathname) && <SiteFooter storefront={location.pathname === "/" && Boolean(activeLocationId)} />}
       </SafeAreaWrapper>
       <Toast />
       <Toaster position={(location.pathname === "/" && activeLocationId) || location.pathname === "/admin/kitchen-queue" ? "top-center" : "bottom-right"} />

@@ -27,7 +27,9 @@ test("account dashboard separates editable information, security and special day
   assert.match(profile, /disabled=\{!deleteConfirmed \|\| !deletePassword \|\| deleteAccountMutation\.isPending\}/);
   assert.match(profile, /<SocialAccount\/>/);
   assert.doesNotMatch(profile, /<MobileMenu/);
-  assert.match(read("../routes/__root.jsx"), /location\.pathname !== "\/profile" && location\.pathname !== "\/wallet" && <SiteFooter/);
+  const pages = /const FOOTER_PAGES = new Set\(\[(.+)\]\)/.exec(read("../routes/__root.jsx"))[1];
+  for (const path of ["/", "/about-us", "/privacy-policy", "/fssai-information"]) assert.ok(pages.includes(`"${path}"`), path);
+  for (const path of ["profile", "wallet", "party-orders", "new-party-order", "wall-of-happiness", "cart", "essentials", "support"]) assert.ok(!pages.includes(`"/${path}"`), path);
 });
 
 test("compact account styling uses dedicated colors and aligned action rows", () => {

@@ -63,21 +63,21 @@ function getTimeGroup(order) {
 const TIME_GROUPS = [
   {
     key: "overdue",
-    label: "Overdue",
+    label: "Late",
     accent: "text-red-600",
     bg: "bg-red-50 border-red-200",
     dot: "bg-red-500",
   },
   {
     key: "next2h",
-    label: "Next 2 Hours",
+    label: "Next 2 hours",
     accent: "text-amber-700",
     bg: "bg-amber-50 border-amber-200",
     dot: "bg-amber-400",
   },
   {
     key: "todayLater",
-    label: "Today Later",
+    label: "Later today",
     accent: "text-sky-700",
     bg: "bg-sky-50 border-sky-200",
     dot: "bg-sky-400",
@@ -101,12 +101,12 @@ const TIME_GROUPS = [
 
 const FILTER_LIST = [
   { key: "ALL", label: "All" },
-  { key: "OVERDUE", label: "Overdue" },
-  { key: "PRE_ORDERED", label: "Pending" },
+  { key: "OVERDUE", label: "Late" },
+  { key: "PRE_ORDERED", label: "To accept" },
   { key: "ORDER_PLACED", label: "Accepted" },
-  { key: "PREPARING", label: "Preparing" },
+  { key: "PREPARING", label: "Cooking" },
   { key: "READY", label: "Ready" },
-  { key: "COMPLETED", label: "Completed" },
+  { key: "COMPLETED", label: "Done" },
   { key: "CANCELLED", label: "Cancelled" },
 ];
 
@@ -191,10 +191,10 @@ function PreOrdersPage() {
   }
 
   const STATS = [
-    {key:"PRE_ORDERED",label:"Pending",count:dash.pendingPreOrders},
+    {key:"PRE_ORDERED",label:"To accept",count:dash.pendingPreOrders},
     {key:"TODAY",label:"Today",count:dash.todayPreOrders},
     {key:"TOMORROW",label:"Tomorrow",count:dash.tomorrowPreOrders},
-    {key:"OVERDUE",label:"Overdue",count:dash.overduePreOrders},
+    {key:"OVERDUE",label:"Late",count:dash.overduePreOrders},
   ];
 
   return (
@@ -210,7 +210,7 @@ function PreOrdersPage() {
           {STATS.map(s=>{
             const date=s.key==="TODAY"?indiaDate():s.key==="TOMORROW"?indiaDate(1):"";
             const active=date?pickupDate===date&&activeFilter==="ALL":activeFilter===s.key;
-            return <button key={s.key} aria-pressed={active} onClick={()=>{setPage(0);setPickupDate(active?"":date);setActiveFilter(active||date?"ALL":s.key)}}><strong>{dashLoad||dashError?"—":s.count}</strong><span>{s.label}</span></button>
+            return <button key={s.key} data-stat={s.key} aria-pressed={active} onClick={()=>{setPage(0);setPickupDate(active?"":date);setActiveFilter(active||date?"ALL":s.key)}}><strong>{dashLoad||dashError?"—":s.count}</strong><span>{s.label}</span></button>
           })}
         </div>
         <div className="bb-ap-order-search">
@@ -218,13 +218,13 @@ function PreOrdersPage() {
           <div className="bb-ap-date"><input aria-label="Pickup date" type="date" value={pickupDate} onChange={e=>{setPickupDate(e.target.value);setPage(0)}}/>{pickupDate&&<button aria-label="Clear pickup date" onClick={()=>{setPickupDate("");setPage(0)}}>×</button>}</div>
         </div>
         <div className="bb-ap-scroll-chips" aria-label="Order status">
-          {FILTER_LIST.map(f=><button key={f.key} aria-pressed={activeFilter===f.key} onClick={()=>{setActiveFilter(f.key);setPage(0)}}>{f.label}</button>)}
+          {FILTER_LIST.map(f=><button key={f.key} data-status={f.key} aria-pressed={activeFilter===f.key} onClick={()=>{setActiveFilter(f.key);setPage(0)}}>{f.label}</button>)}
         </div>
       </div>
       {/* ════════════════════════════════════════════════════
           Scrollable content
           ════════════════════════════════════════════════════ */}
-      <div className="flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-4">
+      <div className="kq-root flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-4">
         {isError ? <div role="alert" className="p-4 border rounded-xl">Unable to load pre-orders. <Button onClick={refresh}>Retry</Button></div> : isLoading ? (
           <div className="space-y-2">
             {Array.from({ length: 4 }).map((_, i) => (
@@ -251,7 +251,7 @@ function PreOrdersPage() {
           </Empty>
         ) : activeFilter !== "ALL" ? (
           // Flat list for filtered views
-          <div className="space-y-2">
+          <div className="kp-list">
             {filteredOrders.map((order) => (
               <PreOrderCard key={order.id} order={order} onUpdated={refresh} />
             ))}
@@ -268,7 +268,7 @@ function PreOrdersPage() {
                   <div className="flex items-center gap-2 mb-3">
                     <Badge
                       className={cn(
-                        "rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-widest border",
+                        "rounded-full px-3 py-1 text-sm font-bold border",
                         grp.bg,
                         grp.accent,
                       )}
@@ -286,7 +286,7 @@ function PreOrdersPage() {
                       {orders.length}
                     </span>
                   </div>
-                  <div className="space-y-2">
+                  <div className="kp-list">
                     {orders.map((order) => (
                       <PreOrderCard
                         key={order.id}
