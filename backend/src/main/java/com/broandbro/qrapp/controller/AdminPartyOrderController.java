@@ -113,6 +113,24 @@ public class AdminPartyOrderController {
         return ResponseEntity.ok(partyOrderService.markDelivered(id, adminName, scope));
     }
 
+    // ── Payments and calls ────────────────────────────────────────────────────
+
+    public record PaymentCheck(boolean received) {}
+
+    /** The team confirms the advance (→ CONFIRMED) or the balance (→ COMPLETED), or says it has not arrived. */
+    @PostMapping("/{id}/payment")
+    public ResponseEntity<PartyOrderResponse> payment(@PathVariable Long id, @RequestBody PaymentCheck check,
+                                                      @RequestParam(required = false) Long locationId, Authentication authentication) {
+        Optional<List<Long>> scope = resolveScope(authentication, locationId);
+        return ResponseEntity.ok(partyOrderService.confirmPayment(id, check.received(), authentication.getName(), scope));
+    }
+
+    @PostMapping("/{id}/called")
+    public ResponseEntity<PartyOrderResponse> called(@PathVariable Long id, @RequestParam(required = false) Long locationId,
+                                                     Authentication authentication) {
+        return ResponseEntity.ok(partyOrderService.markCalled(id, resolveScope(authentication, locationId)));
+    }
+
     // ── Update status ─────────────────────────────────────────────────────────
 
     /**

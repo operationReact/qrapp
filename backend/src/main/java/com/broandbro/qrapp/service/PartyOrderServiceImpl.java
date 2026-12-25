@@ -6,6 +6,7 @@ import com.broandbro.qrapp.entity.PartyOrder;
 import com.broandbro.qrapp.entity.PartyOrderMenuItem;
 import com.broandbro.qrapp.entity.User;
 import com.broandbro.qrapp.enums.PartyOrderStatus;
+import com.broandbro.qrapp.repository.LocationRepository;
 import com.broandbro.qrapp.repository.PartyOrderMenuItemRepository;
 import com.broandbro.qrapp.repository.PartyOrderRepository;
 import com.broandbro.qrapp.repository.UserRepository;
@@ -21,9 +22,11 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -38,6 +41,11 @@ public class PartyOrderServiceImpl implements PartyOrderService {
     private final PartyOrderRepository         partyOrderRepo;
     private final UserRepository               userRepo;
     private final PartyOrderMenuItemRepository menuItemRepo;
+    private final LocationRepository           locationRepo;
+
+    /** Bookings whose price can still be set or changed. */
+    private static final Set<PartyOrderStatus> PRICEABLE = EnumSet.of(PartyOrderStatus.NEW, PartyOrderStatus.UNDER_REVIEW,
+            PartyOrderStatus.PENDING_ESTIMATE, PartyOrderStatus.ESTIMATE_SENT, PartyOrderStatus.ESTIMATE_EXPIRED);
 
     // =========================================================================
     // USER OPERATIONS
@@ -52,7 +60,7 @@ public class PartyOrderServiceImpl implements PartyOrderService {
                 .userId(user.getId())
                 .userPhone(user.getPhone())
                 .userName(user.getName())
-                .location(user.getDefaultLocation())
+                .location(bookingLocation(req.locationId(), user))
                 .eventDateTime(req.eventDateTime())
                 .numberOfPeople(req.numberOfPeople())
                 .venue(req.venue())
@@ -158,19 +166,10 @@ public class PartyOrderServiceImpl implements PartyOrderService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Order is not in ADVANCE_PENDING state; current: " + po.getStatus());
         }
-        if (Boolean.TRUE.equals(po.getAdvancePaid())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Advance already paid");
-        }
-
-        Instant now = Instant.now();
-        po.setAdvancePaid(true);
-        po.setAdvancePaidAmount(po.getAdvanceRequiredAmount());
-        po.setAdvancePaidAt(now);
-        po.setConfirmationStartedAt(now);
-        po.setEventCountdownStarted(true);
-        po.setStatus(PartyOrderStatus.CONFIRMED);
+        // Only the customer's word. The booking is confirmed once the team has seen the money.
+        if (po.getAdvanceClaimedAt() == null) po.setAdvanceClaimedAt(Instant.now());
         po = partyOrderRepo.save(po);
-        log.info("[PartyOrder] Advance paid by userId={}, partyOrderId={}", user.getId(), po.getId());
+        log.info("[PartyOrder] Advance reported as paid by userId={}, partyOrderId={}", user.getId(), po.getId());
         return PartyOrderResponse.forUser(po);
     }
 
@@ -184,17 +183,9 @@ public class PartyOrderServiceImpl implements PartyOrderService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Order is not in DELIVERED state; current: " + po.getStatus());
         }
-        if (Boolean.TRUE.equals(po.getBalancePaid())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Balance already paid");
-        }
-
-        Instant now = Instant.now();
-        po.setBalancePaid(true);
-        po.setBalancePaidAmount(po.getBalanceAmount());
-        po.setBalancePaidAt(now);
-        po.setStatus(PartyOrderStatus.COMPLETED);
+        if (po.getBalanceClaimedAt() == null) po.setBalanceClaimedAt(Instant.now());
         po = partyOrderRepo.save(po);
-        log.info("[PartyOrder] Balance paid by userId={}, partyOrderId={}, amount={}", user.getId(), po.getId(), po.getBalancePaidAmount());
+        log.info("[PartyOrder] Balance reported as paid by userId={}, partyOrderId={}", user.getId(), po.getId());
         return PartyOrderResponse.forUser(po);
     }
 
@@ -215,10 +206,9 @@ public class PartyOrderServiceImpl implements PartyOrderService {
         User user = requireUser(phone);
         PartyOrder po = requireOwnedOrder(orderId, user.getId());
 
-        if (po.getStatus() != PartyOrderStatus.NEW
-                && po.getStatus() != PartyOrderStatus.UNDER_REVIEW
-                && po.getStatus() != PartyOrderStatus.PENDING_ESTIMATE
-                && po.getStatus() != PartyOrderStatus.ESTIMATE_SENT) {
+        // Free to cancel until money has changed hands.
+        boolean unpaid = po.getStatus() == PartyOrderStatus.ADVANCE_PENDING && po.getAdvanceClaimedAt() == null;
+        if (!PRICEABLE.contains(po.getStatus()) && !unpaid) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Order cannot be cancelled in current status: " + po.getStatus());
         }
@@ -274,11 +264,12 @@ public class PartyOrderServiceImpl implements PartyOrderService {
         PartyOrder po = requireOrder(orderId);
         assertWithinScope(po, locationScope);
 
-        if (po.getStatus() != PartyOrderStatus.PENDING_ESTIMATE
-                && po.getStatus() != PartyOrderStatus.NEW
-                && po.getStatus() != PartyOrderStatus.UNDER_REVIEW) {
+        if (!PRICEABLE.contains(po.getStatus())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "Estimate can only be submitted when status is NEW, UNDER_REVIEW or PENDING_ESTIMATE; current: " + po.getStatus());
+                    "The price can no longer be changed; current: " + po.getStatus());
+        }
+        if ((req.menuItems() == null || req.menuItems().isEmpty()) && req.estimatedAmount() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a price first");
         }
 
         // Handle per-item estimate
@@ -355,6 +346,14 @@ public class PartyOrderServiceImpl implements PartyOrderService {
         PartyOrder po = requireOrder(orderId);
         assertWithinScope(po, locationScope);
         PartyOrderStatus prev = po.getStatus();
+        // Prices, payments and delivery have their own steps, so that no amount is ever skipped.
+        boolean review = req.status() == PartyOrderStatus.UNDER_REVIEW
+                && (prev == PartyOrderStatus.NEW || prev == PartyOrderStatus.PENDING_ESTIMATE);
+        boolean cancel = req.status() == PartyOrderStatus.CANCELLED
+                && (PRICEABLE.contains(prev) || prev == PartyOrderStatus.ADVANCE_PENDING || prev == PartyOrderStatus.CONFIRMED);
+        if (!review && !cancel) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This booking cannot go from " + prev + " to " + req.status());
+        }
         po.setStatus(req.status());
         po = partyOrderRepo.save(po);
         log.info("[PartyOrder] Admin='{}' changed partyOrderId={} status: {} → {}",
@@ -392,6 +391,45 @@ public class PartyOrderServiceImpl implements PartyOrderService {
         return PartyOrderResponse.forAdmin(po);
     }
 
+    @Override
+    @Transactional
+    public PartyOrderResponse confirmPayment(Long orderId, boolean received, String adminName, Optional<List<Long>> locationScope) {
+        PartyOrder po = requireOrder(orderId);
+        assertWithinScope(po, locationScope);
+        Instant now = Instant.now();
+        if (po.getStatus() == PartyOrderStatus.ADVANCE_PENDING) {
+            if (received) {
+                po.setAdvancePaid(true);
+                po.setAdvancePaidAmount(po.getAdvanceRequiredAmount());
+                po.setAdvancePaidAt(now);
+                po.setConfirmationStartedAt(now);
+                po.setEventCountdownStarted(true);
+                po.setStatus(PartyOrderStatus.CONFIRMED);
+            } else po.setAdvanceClaimedAt(null);
+        } else if (po.getStatus() == PartyOrderStatus.DELIVERED) {
+            if (received) {
+                po.setBalancePaid(true);
+                po.setBalancePaidAmount(po.getBalanceAmount());
+                po.setBalancePaidAt(now);
+                po.setStatus(PartyOrderStatus.COMPLETED);
+            } else po.setBalanceClaimedAt(null);
+        } else {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No payment is due now; current: " + po.getStatus());
+        }
+        po = partyOrderRepo.save(po);
+        log.info("[PartyOrder] Admin='{}' payment received={} for partyOrderId={}, now {}", adminName, received, orderId, po.getStatus());
+        return PartyOrderResponse.forAdmin(po);
+    }
+
+    @Override
+    @Transactional
+    public PartyOrderResponse markCalled(Long orderId, Optional<List<Long>> locationScope) {
+        PartyOrder po = requireOrder(orderId);
+        assertWithinScope(po, locationScope);
+        po.setCallbackRequested(false);
+        return PartyOrderResponse.forAdmin(partyOrderRepo.save(po));
+    }
+
     // =========================================================================
     // PRIVATE HELPERS
     // =========================================================================
@@ -409,6 +447,12 @@ public class PartyOrderServiceImpl implements PartyOrderService {
             partyOrderRepo.save(po);
             log.info("[PartyOrder] Auto-expired estimate for partyOrderId={}", po.getId());
         }
+    }
+
+    /** The food court the customer had open, so that its team gets the request. */
+    private Location bookingLocation(Long locationId, User user) {
+        if (locationId == null) return user.getDefaultLocation();
+        return locationRepo.findById(locationId).filter(l -> Boolean.TRUE.equals(l.getActive())).orElse(user.getDefaultLocation());
     }
 
     private User requireUser(String phone) {

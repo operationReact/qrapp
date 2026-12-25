@@ -32,6 +32,7 @@ public interface HallOfHappinessPhotoRepository extends JpaRepository<HallOfHapp
     @Query("""
             SELECT photo FROM HallOfHappinessPhoto photo
             LEFT JOIN FETCH photo.partyOrder order
+            LEFT JOIN FETCH photo.submission
             LEFT JOIN photo.location loc
             WHERE photo.status = :status
               AND photo.consentStatus = :consent
@@ -58,6 +59,7 @@ public interface HallOfHappinessPhotoRepository extends JpaRepository<HallOfHapp
     @Query("""
             SELECT photo FROM HallOfHappinessPhoto photo
             LEFT JOIN FETCH photo.partyOrder order
+            LEFT JOIN FETCH photo.submission
             LEFT JOIN photo.location loc
             WHERE (:status IS NULL OR photo.status = :status
                    OR (:status = com.broandbro.qrapp.enums.HallOfHappinessPhotoStatus.PENDING_REVIEW
@@ -107,4 +109,6 @@ public interface HallOfHappinessPhotoRepository extends JpaRepository<HallOfHapp
     java.util.List<HallOfHappinessPhoto> findForCustomerOrder(
             @Param("orderId") Long orderId,
             @Param("customerId") Long customerId);
+
+    long countByJoinsPhotoId(Long joinsPhotoId);
 }

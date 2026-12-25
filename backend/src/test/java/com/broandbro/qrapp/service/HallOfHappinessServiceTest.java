@@ -260,7 +260,7 @@ class HallOfHappinessServiceTest {
                 .when(locationAccessService).requireLocationAccess(manager, 2L);
 
         HallOfHappinessPhotoUpdateRequest request = new HallOfHappinessPhotoUpdateRequest(
-                null, null, null, null, null, 2L, null, null);
+                null, null, null, null, null, 2L, null, null, null);
 
         assertThrows(org.springframework.security.access.AccessDeniedException.class,
                 () -> service.updatePhoto(5L, request, "manager"));
@@ -283,7 +283,7 @@ class HallOfHappinessServiceTest {
                 .when(locationAccessService).requireSuperAdmin(manager);
 
         HallOfHappinessPhotoUpdateRequest request = new HallOfHappinessPhotoUpdateRequest(
-                null, null, null, null, true, null, null, null);
+                null, null, null, null, true, null, null, null, null);
 
         assertThrows(org.springframework.security.access.AccessDeniedException.class,
                 () -> service.updatePhoto(5L, request, "manager"));

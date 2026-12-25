@@ -12,6 +12,8 @@ import { cn } from "@/lib/utils";
 import { canAccessAdmin, hasRole } from "@/lib/roles";
 import { ADMIN_NAVIGATION, EMPTY_NAVIGATION_VISIBILITY, applyNavigationVisibility, recommendationWorkspacePath } from "@/lib/adminNavigation";
 import { ALL_LOCATIONS } from "@/lib/allLocations";
+import { partyOrdersOptions } from "@/query/options/party-orders";
+import { atLocation, needsTeam } from "@/lib/partyOrders";
 import { useEffect, useId, useRef, useState } from "react";
 
 function getActiveNavPath(pathname, navPaths) {
@@ -29,7 +31,7 @@ function NavItem({ to, label, icon: Icon = TerminalWindowIcon, active, alertCoun
           <Icon weight={active ? "fill" : "regular"} className="bb-nav-icon" aria-hidden="true" />
           <span className="bb-nav-text">{label}</span>
           {hiddenForOthers && <EyeOff className="bb-nav-hidden-mark" aria-label="Hidden from other admins" />}
-          {label === "Kitchen Queue" && alertCount > 0 && <span className="bb-nav-badge" aria-label={alertCount + " pending orders"}>{alertCount > 9 ? "9+" : alertCount}</span>}
+          {alertCount > 0 && <span className="bb-nav-badge" aria-label={alertCount + (label === "Party Orders" ? " parties need you" : " pending orders")}>{alertCount > 9 ? "9+" : alertCount}</span>}
         </Link>} />
     </SidebarMenuItem>
   );
@@ -94,7 +96,7 @@ export function AdminLocationSelector({ variant = "card" }) {
 
 export function AdminSidebar() {
   const { setUser: setAdmin, user } = useAuth();
-  const { activeLocationId } = useActiveLocation();
+  const { activeLocationId, isAllLocations } = useActiveLocation();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { setOpenMobile, toggleSidebar, state, isMobile } = useSidebar();
@@ -116,6 +118,12 @@ export function AdminSidebar() {
   const hiddenSections = new Set(visibility.hiddenSections || []);
   const hiddenPages = new Set(visibility.hiddenPages || []);
   const visibleGroups = isSuperAdmin ? roleGroups : applyNavigationVisibility(roleGroups, visibility);
+  // Party bookings waiting for a price, a payment check or a call.
+  const partiesOpen = visibleGroups.some(group => group.items.some(item => item.to === "/admin/party-orders"));
+  const partiesQuery = useQuery({ ...partyOrdersOptions, enabled: partiesOpen, refetchInterval: 120_000 });
+  const partyCount = partiesOpen ? atLocation(partiesQuery.data, isAllLocations ? null : activeLocationId).filter(needsTeam).length : 0;
+  const countOf = item => item.label === "Kitchen Queue" ? alertCount : item.label === "Party Orders" ? partyCount : 0;
+  const sectionCount = items => items.reduce((sum, item) => sum + countOf(item), 0);
   const activeNavPath = getActiveNavPath(pathname, visibleGroups.flatMap(group => group.items.map(item => item.to)));
   const collapsed = !isMobile && state === "collapsed";
   const updating = refreshing || dashboardLoading || dashboardRefreshing;
@@ -129,7 +137,7 @@ export function AdminSidebar() {
   }, [activeNavPath]);
 
   const displayedGroups = searching && !collapsed ? visibleGroups.map(group => ({ ...group, items: group.items.filter(item => `${item.label} ${group.section}`.toLowerCase().includes(query.trim().toLowerCase())) })).filter(group => group.items.length) : visibleGroups;
-  const renderItem = (item, section) => <NavItem key={item.to} {...item} active={item.to === activeNavPath} alertCount={alertCount} onNavigate={closeMobile}
+  const renderItem = (item, section) => <NavItem key={item.to} {...item} active={item.to === activeNavPath} alertCount={countOf(item)} onNavigate={closeMobile}
     hiddenForOthers={isSuperAdmin && (hiddenPages.has(item.to) || hiddenSections.has(section))} />;
 
   return (
@@ -168,7 +176,7 @@ export function AdminSidebar() {
                 <span className="bb-section-tile">{SectionIcon && <SectionIcon weight="duotone" aria-hidden="true" />}</span>
                 <span className="bb-section-label">{label}</span>
                 {isSuperAdmin && hiddenSections.has(section) && <EyeOff className="bb-nav-hidden-mark" aria-label="Section hidden from other admins" />}
-                {section === "Orders & service" && items.some(item => item.label === "Kitchen Queue") && alertCount > 0 && <span className="bb-nav-badge" aria-label={alertCount + " pending orders"}>{alertCount > 9 ? "9+" : alertCount}</span>}
+                {sectionCount(items) > 0 && <span className="bb-nav-badge" aria-label={sectionCount(items) + " waiting"}>{sectionCount(items) > 9 ? "9+" : sectionCount(items)}</span>}
                 <ChevronDown className={cn("bb-section-chevron", isOpen && "rotate-180")} aria-hidden="true" />
               </button>)}
               <SidebarMenu id={sectionId} hidden={grouped && !isOpen} className={cn("bb-nav-list", showHeading && "bb-nav-children")}>

@@ -102,7 +102,9 @@ public class HallOfHappinessService {
         }
         if (photo.getPartyOrder().getLocation() == null
                 || photo.getPartyOrder().getLocation().getId() == null) {
-            throw new AccessDeniedException("location_access_denied");
+            // A booking whose food court is gone can still be looked after by the super admin.
+            locationAccessService.requireSuperAdmin(user);
+            return;
         }
         locationAccessService.requireLocationAccess(user, photo.getPartyOrder().getLocation().getId());
     }
@@ -289,6 +291,14 @@ public class HallOfHappinessService {
     @Transactional
     public HallOfHappinessPhotoResponse createCuratedPhoto(MultipartFile file, String caption, String eventLabel, String description,
             Long locationId, boolean global, String adminUsername, boolean publish, boolean permissionConfirmed) {
+        return createCuratedPhoto(file, caption, eventLabel, description, locationId, global, adminUsername, publish, permissionConfirmed, null);
+    }
+
+    /** With {@code joins}, the photo is added to the post that starts with that photo. */
+    @CacheEvict(cacheNames = "hallOfHappiness", allEntries = true)
+    @Transactional
+    public HallOfHappinessPhotoResponse createCuratedPhoto(MultipartFile file, String caption, String eventLabel, String description,
+            Long locationId, boolean global, String adminUsername, boolean publish, boolean permissionConfirmed, Long joins) {
         if (!permissionConfirmed) throw new IllegalArgumentException("photo_sharing_permission_required");
         if (!global && locationId == null) {
             throw new IllegalArgumentException("location_required_unless_global");
@@ -304,6 +314,16 @@ public class HallOfHappinessService {
         } else {
             locationAccessService.requireLocationAccess(admin, location.getId());
         }
+        if (joins != null) {
+            HallOfHappinessPhoto first = requirePhoto(joins);
+            if (first.getSourceType() != HallOfHappinessSourceType.ADMIN_CURATED || first.getJoinsPhotoId() != null) {
+                throw new IllegalArgumentException("post_not_found");
+            }
+            requireAdminPhotoAccess(joins, admin);
+            if (photoRepository.countByJoinsPhotoId(joins) >= MAX_PHOTOS_PER_ORDER - 1) {
+                throw new IllegalArgumentException("photo_limit_reached");
+            }
+        }
         byte[] image = optimize(file, 1600, 0.86);
         byte[] thumbnail = optimize(image, 720, 0.80);
         String folder = "hall-of-happiness/curated/" + (global ? "global" : locationFolder(location));
@@ -311,6 +331,7 @@ public class HallOfHappinessService {
         String thumbnailUrl = imageStorageService.uploadImage(thumbnail, folder + "/thumbnail", "image/jpeg");
         HallOfHappinessPhoto photo = HallOfHappinessPhoto.builder()
                 .sourceType(HallOfHappinessSourceType.ADMIN_CURATED)
+                .joinsPhotoId(joins)
                 .location(location)
                 .global(global)
                 .eventLabel(trimToNull(eventLabel, 160))
@@ -384,8 +405,11 @@ public class HallOfHappinessService {
         if (request.caption() != null) {
             photo.setCaption(trimCaption(request.caption()));
         }
+        if (request.title() != null && photo.getSubmission() != null) {
+            photo.getSubmission().setTitle(trimToNull(request.title(), 80));
+        }
         if (request.displayOrder() != null) {
-            photo.setDisplayOrder(Math.max(0, request.displayOrder()));
+            photo.setDisplayOrder(Math.max(-1, request.displayOrder())); // -1 keeps a post at the front
         }
         if (photo.getSourceType() == HallOfHappinessSourceType.ADMIN_CURATED) {
             if (request.eventLabel() != null) {
@@ -489,7 +513,8 @@ public class HallOfHappinessService {
         requireStatus(photo, HallOfHappinessPhotoStatus.CUSTOMER_UPLOAD,
                 HallOfHappinessPhotoStatus.PENDING_REVIEW,
                 HallOfHappinessPhotoStatus.PENDING,
-                HallOfHappinessPhotoStatus.UNPUBLISHED);
+                HallOfHappinessPhotoStatus.UNPUBLISHED,
+                HallOfHappinessPhotoStatus.REJECTED); // a decline can be taken back
         photo.setStatus(HallOfHappinessPhotoStatus.APPROVED);
         photo.setModeratedBy(adminUsername);
         return HallOfHappinessPhotoResponse.forAdmin(photoRepository.save(photo));

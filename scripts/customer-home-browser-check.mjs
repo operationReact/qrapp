@@ -343,7 +343,7 @@ try {
      }
      await page.emulateMedia({reducedMotion:"reduce"});
      await page.waitForFunction(()=>![...document.querySelectorAll(".customer-home-hero .hero-show")].some(el=>el.getAnimations({subtree:true}).some(a=>a.playState==="running")));
-     for(const [n,label,title] of [[1,"Pre-order","Place Pre-Order"],[2,"Explore combos","Combo Deals"],[3,"Start party order","Your party, our kitchen"],[4,"Get on the wall","Wall of Happiness"]]){
+     for(const [n,label,title] of [[1,"Pre-order","Place Pre-Order"],[2,"Explore combos","Combo Deals"],[3,"Start party order","What are we celebrating?"],[4,"Get on the wall","Wall of Happiness"]]){
        await selectCampaign(n);
        await hero.getByRole("button",{name:label,exact:true}).click();
        const dialog=n===1?page.locator(".bb-preorder-page"):n===3?page.getByTestId("party-planner").filter({hasText:title}):n===4?page.getByTestId("wall-page").filter({hasText:title}):page.getByRole("dialog").filter({hasText:title});

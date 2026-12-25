@@ -7,7 +7,9 @@ export const PARTY_KINDS = [
 ].map(([value, label, art]) => ({ value, label, art: `/wall/${art}.svg` }));
 export const kindOf = value => PARTY_KINDS.find(kind => kind.value.toLowerCase() === String(value || "").toLowerCase()) || { value, label: value, art: "/wall/feast.svg" };
 
-export const postTitle = post => [post.title, post.eventType && kindOf(post.eventType).label, post.caption, post.description].map(meaningfulMemoryText).find(Boolean) || "A Bro & Bro celebration";
+const isKind = value => PARTY_KINDS.some(kind => kind.value === value);
+/** A host's title first. A party our team added is named by its caption; older ones had the name where the kind now is. */
+export const postTitle = post => [post.title, ...(post.sourceType === "ADMIN_CURATED" && isKind(post.eventType) ? [post.caption] : []), post.eventType && kindOf(post.eventType).label, post.caption, post.description].map(meaningfulMemoryText).find(Boolean) || "A Bro & Bro celebration";
 /** The host's words, unless the title already says them. */
 export const postWords = post => [post.caption, post.description].map(meaningfulMemoryText).find(text => text && text !== postTitle(post)) || "";
 
@@ -33,18 +35,6 @@ export function partyTotal(menu, extras, guests) {
   return { total, each: total / guests };
 }
 
-const iso = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-export const tomorrow = (now = new Date()) => iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
-/** The next four weekend days, leaving at least two days to cook for it. */
-export function weekendDays(now = new Date()) {
-  const days = [];
-  for (let i = 2; days.length < 4; i++) {
-    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-    if ([0, 6].includes(day.getDay())) days.push({ value: iso(day), top: day.toLocaleDateString("en-IN", { weekday: "short" }), name: day.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) });
-  }
-  return days;
-}
-
 export function partyErrors(form, now = new Date()) {
   const errors = {}, guests = guestCount(form.guests);
   if (guests < MIN_GUESTS) errors.guests = `Parties start at ${MIN_GUESTS} guests.`;
@@ -55,8 +45,12 @@ export function partyErrors(form, now = new Date()) {
   return errors;
 }
 
+/** The steps of the party page, and the first one that still needs something. */
+export const PARTY_STEPS = ["kind", "guests", "dishes", "when", "review"];
+export const stepWithError = errors => PARTY_STEPS.findIndex(step => errors[step]);
+
 /** What is sent. The time goes as picked, with no time zone, because the server keeps it as written. */
-export function partyRequest(form, extras) {
+export function partyRequest(form, extras, locationId) {
   const chosen = extras.filter(extra => form.extras.includes(extra.id));
   return {
     eventDateTime: `${form.date}T${form.time}:00`, numberOfPeople: guestCount(form.guests), eventType: form.kind || undefined,
@@ -65,6 +59,6 @@ export function partyRequest(form, extras) {
     ...(form.menuId ? { menuId: form.menuId, extraIds: chosen.map(extra => extra.id) } : {}),
     venue: form.venue.trim() || undefined, specialNotes: form.notes.trim() || undefined,
     budgetAmount: !form.menuId && Number(form.budget) > 0 ? Number(form.budget) : undefined,
-    inspiredByPostId: form.from || undefined,
+    inspiredByPostId: form.from || undefined, locationId: Number.isInteger(Number(locationId)) && Number(locationId) > 0 ? Number(locationId) : undefined,
   };
 }

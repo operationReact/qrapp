@@ -43,7 +43,9 @@ public record PartyOrderCreateRequest(
         Long menuId,
         @Size(max = 20) List<Long> extraIds,
         /** The Wall of Happiness post the customer booked from. */
-        Long inspiredByPostId
+        Long inspiredByPostId,
+        /** The food court the customer is ordering from; without it, their own one. */
+        Long locationId
 ) {
     public PartyOrderCreateRequest(
             LocalDateTime eventDateTime,
@@ -53,11 +55,11 @@ public record PartyOrderCreateRequest(
             String eventType,
             String specialNotes,
             BigDecimal budgetAmount) {
-        this(eventDateTime, numberOfPeople, menuItems, venue, eventType, "PARTY", specialNotes, budgetAmount, null, null, null);
+        this(eventDateTime, numberOfPeople, menuItems, venue, eventType, "PARTY", specialNotes, budgetAmount, null, null, null, null);
     }
 
     public PartyOrderCreateRequest withDishes(List<String> dishes) {
         return new PartyOrderCreateRequest(eventDateTime, numberOfPeople, dishes, venue, eventType, orderType, specialNotes,
-                budgetAmount, menuId, extraIds, inspiredByPostId);
+                budgetAmount, menuId, extraIds, inspiredByPostId, locationId);
     }
 }

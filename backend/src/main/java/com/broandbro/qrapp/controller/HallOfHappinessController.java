@@ -179,10 +179,11 @@ public class HallOfHappinessController {
             @RequestParam(defaultValue = "false") boolean global,
             @RequestParam(defaultValue = "false") boolean publish,
             @RequestParam(defaultValue = "false") boolean permissionConfirmed,
+            @RequestParam(required = false) Long joins,
             Principal principal) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 service.createCuratedPhoto(file, caption, eventLabel, description, locationId, global,
-                        principal.getName(), publish, permissionConfirmed));
+                        principal.getName(), publish, permissionConfirmed, joins));
     }
 
     @PatchMapping("/api/admin/hall-of-happiness/photos/{id}")
@@ -210,7 +211,7 @@ public class HallOfHappinessController {
             Principal principal) throws IOException {
         HallOfHappinessPhotoUpdateRequest request = new HallOfHappinessPhotoUpdateRequest(
                 caption, displayOrder, eventLabel, description, global, locationId,
-                Base64.getEncoder().encodeToString(file.getBytes()), file.getOriginalFilename());
+                Base64.getEncoder().encodeToString(file.getBytes()), file.getOriginalFilename(), null);
         service.requireAdminPhotoAccess(id, adminUser(principal));
         return service.updatePhoto(id, request, principal.getName());
     }

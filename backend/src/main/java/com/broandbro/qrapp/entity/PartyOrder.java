@@ -145,6 +145,12 @@ public class PartyOrder {
     @Column(name = "advance_paid_at")
     private Instant advancePaidAt;
 
+    /** When the customer said the advance, and later the balance, was paid. Only the team marks money as received. */
+    @Column(name = "advance_claimed_at")
+    private Instant advanceClaimedAt;
+    @Column(name = "balance_claimed_at")
+    private Instant balanceClaimedAt;
+
     @Column(name = "confirmation_started_at")
     private Instant confirmationStartedAt;
 

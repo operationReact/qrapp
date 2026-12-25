@@ -70,6 +70,12 @@ public interface PartyOrderService {
     PartyOrderResponse markDelivered(Long orderId, String adminName, Optional<List<Long>> locationScope);
 
     /** Admin can force any valid status transition. */
+    /** The team saw the advance or balance arrive, or did not. */
+    PartyOrderResponse confirmPayment(Long orderId, boolean received, String adminName, Optional<List<Long>> locationScope);
+
+    /** The customer who asked for a call back was called. */
+    PartyOrderResponse markCalled(Long orderId, Optional<List<Long>> locationScope);
+
     PartyOrderResponse updateStatus(Long orderId, PartyOrderStatusUpdateRequest req, String adminName,
                                     Optional<List<Long>> locationScope);
 }

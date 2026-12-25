@@ -27,7 +27,7 @@ try {
     {id:1,eventType:"Engagement",status:"ADVANCE_PENDING",estimatedTotalAmount:50,advanceRequiredAmount:15,numberOfPeople:50,eventDateTime:"2026-12-23T14:56:00",venue:"Hyderabad",menuItems:["Veg Biryani"]},
     {id:2,eventType:"Birthday",status:"ESTIMATE_SENT",estimatedTotalAmount:1000,advanceRequiredAmount:300,numberOfPeople:20,venue:"Hyderabad",menuItems:["Rice","Dal","Chapathi","Dessert"],menuItemDetails:[{itemName:"Rice",quotedPrice:12.5}],estimateNote:"Sample quote"},
     {id:3,eventType:"Team lunch",status:"DELIVERED",estimatedTotalAmount:1000,advancePaidAmount:300,balanceAmount:700,numberOfPeople:25},
-    {id:4,eventType:"Reception",status:"NEW",numberOfPeople:40},
+    {id:4,eventType:"Reception",status:"NEW",numberOfPeople:40,eventDateTime:"2099-01-23T19:00:00",menuItems:["Samosa"]},
     {id:5,eventType:"Celebration",status:"CANCELLED",numberOfPeople:10},
    ];
    let partyMutations = 0;
@@ -38,10 +38,13 @@ try {
     const partyAction=path.match(/^\/party-order\/(\d+)\/(accept-estimate|reject|pay-advance|pay-balance|callback-request|cancel)$/);
     if(route.request().method()==="POST"&&partyAction){
       const order=partyOrders.find(item=>item.id===Number(partyAction[1]));
-      const states={"accept-estimate":"ADVANCE_PENDING",reject:"REJECTED","pay-advance":"CONFIRMED","pay-balance":"COMPLETED",cancel:"CANCELLED"};
+      const states={"accept-estimate":"ADVANCE_PENDING",reject:"REJECTED",cancel:"CANCELLED"};
       if(!order)return route.fulfill({status:404,headers});
       partyMutations++;
       if(partyAction[2]==="callback-request")order.callbackRequested=true;
+      // Saying "I paid" only tells the team; they confirm it.
+      else if(partyAction[2]==="pay-advance")order.advanceClaimedAt=new Date().toISOString();
+      else if(partyAction[2]==="pay-balance")order.balanceClaimedAt=new Date().toISOString();
       else order.status=states[partyAction[2]];
       return route.fulfill({json:order,headers});
     }
@@ -108,47 +111,46 @@ try {
    await ordersPage.getByRole("link",{name:"Back to account"}).click();
    await main.waitFor();
    await main.getByRole("link",{name:/Party Orders/}).click();
-   await page.getByRole("heading",{name:"Party orders",exact:true}).waitFor();
+   await page.getByRole("heading",{name:/Your\s*celebrations/}).waitFor();
    assert.equal(await page.locator(".bb-customer-nav").count(),0);
    const partyPage=page.getByTestId("customer-party-orders");
    const partyCards=partyPage.getByTestId("customer-party-order-card");
    await partyCards.nth(4).waitFor();
    const engagement=partyCards.filter({hasText:"Engagement"});
-   assert.equal(await engagement.getByText("₹50",{exact:true}).count(),1,"Estimate appears once");
-   const cardHeight=(await engagement.boundingBox()).height;
-   console.log("Advance card height",width,cardHeight);
+   await engagement.getByText("₹50 in all",{exact:true}).waitFor();
    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"Party orders must not overflow");
    assert.equal(await page.locator("footer").count(),0,"No company footer on party orders");
-   const partyColours=await partyCards.locator(".po-status").evaluateAll(list=>list.map(el=>getComputedStyle(el).color));assert.equal(new Set(partyColours).size,5,"Every party status has its own colour: "+partyColours);
+   const events=await partyCards.evaluateAll(list=>list.filter(el=>!el.dataset.off).map(el=>[el.dataset.event,getComputedStyle(el.querySelector(".cl-cover")).backgroundColor]));
+   assert.deepEqual(events.map(([event])=>event).sort(),["birthday","engagement","office","wedding"],"Each party is dressed for its event");
+   assert.equal(new Set(events.map(([,colour])=>colour)).size,4,"Colours follow the event: "+events);
+   await partyPage.locator(".cl-scene img").evaluateAll(list=>Promise.all(list.map(img=>img.decode())));
    await page.screenshot({path:out+"/"+width+"-party-orders.png",fullPage:true,animations:"disabled"});
-   assert(cardHeight<480,"Advance card should fit compactly: "+cardHeight);
-   const partyFilters=partyPage.getByRole("group",{name:"Filter party orders"});
-   await partyFilters.getByRole("button",{name:/Past\s*1/}).click();
-   assert.equal(await partyCards.count(),1);
-   await partyFilters.getByRole("button",{name:/All\s*5/}).click();
+   assert.equal(await partyCards.last().getAttribute("data-off"),"true","Cancelled parties come last");
    if(width===390){
-     await engagement.getByRole("button",{name:"I paid the advance"}).click();
+     await engagement.getByRole("button",{name:"I paid the ₹15 advance"}).click();
      await page.getByRole("alertdialog").getByRole("button",{name:"Go back"}).click();
      assert.equal(partyMutations,0);
      await engagement.getByRole("button",{name:"Call me back"}).click();
-     await engagement.getByText("Callback requested",{exact:true}).waitFor();
-     await engagement.getByRole("button",{name:"I paid the advance"}).click();
+     await engagement.getByText("We’ll call you",{exact:true}).waitFor();
+     await engagement.getByRole("button",{name:"I paid the ₹15 advance"}).click();
      await page.getByRole("alertdialog").getByRole("button",{name:"Yes, I paid",exact:true}).click();
-     await engagement.getByText("Confirmed",{exact:true}).waitFor();
+     await engagement.getByText("We’re checking your payment",{exact:true}).waitFor();
+     assert.equal(await engagement.getByRole("button",{name:/Cancel|I paid/}).count(),0,"Nothing more to do while the team checks");
      const birthday=partyCards.filter({hasText:"Birthday"});
      await birthday.locator("summary").click();
-     await birthday.getByText("₹12.5",{exact:true}).waitFor();
-     await birthday.getByRole("button",{name:"Accept price"}).click();
-     await page.getByRole("alertdialog").getByRole("button",{name:"Accept price"}).click();
-     await birthday.getByRole("button",{name:"I paid the advance"}).waitFor();
+     await birthday.getByText("₹12.5 a guest",{exact:true}).waitFor();
+     await birthday.getByRole("button",{name:"Yes, book it"}).click();
+     await page.getByRole("alertdialog").getByRole("button",{name:"Yes, book it"}).click();
+     await birthday.getByRole("button",{name:"I paid the ₹300 advance"}).waitFor();
      const reception=partyCards.filter({hasText:"Reception"});
+     await reception.getByText("days to go").waitFor();
      await reception.getByRole("button",{name:"Cancel",exact:true}).click();
-     await page.getByRole("alertdialog").getByRole("button",{name:"Cancel booking"}).click();
-     await reception.getByText("Cancelled",{exact:true}).waitFor();
+     await page.getByRole("alertdialog").getByRole("button",{name:"Cancel party"}).click();
+     await reception.getByText(/This party was cancelled/).waitFor();
      const lunch=partyCards.filter({hasText:"Team lunch"});
-     await lunch.getByRole("button",{name:"I paid the balance"}).click();
+     await lunch.getByRole("button",{name:"I paid the ₹700 balance"}).click();
      await page.getByRole("alertdialog").getByRole("button",{name:"Yes, I paid",exact:true}).click();
-     await lunch.getByText("Completed",{exact:true}).waitFor();
+     await lunch.getByText("We’re checking your payment",{exact:true}).waitFor();
      assert.equal(partyMutations,5);
    }
    await page.getByRole("link",{name:/New party/}).click();

@@ -66,7 +66,10 @@ public record PartyOrderResponse(
         /** The price the customer was shown when booking a fixed menu. */
         BigDecimal quotedTotal,
         /** The Wall of Happiness post this booking came from. */
-        Long inspiredByPostId
+        Long inspiredByPostId,
+        /** When the customer said they paid; the team still has to confirm it. */
+        Instant advanceClaimedAt,
+        Instant balanceClaimedAt
 ) {
 
     /** Per-item detail record embedded in response. */
@@ -136,7 +139,8 @@ public record PartyOrderResponse(
                 po.getCallbackRequested(), po.getUserRespondedAt(),
                 po.getBalanceAmount(), po.getBalancePaid(), po.getBalancePaidAmount(),
                 po.getBalancePaidAt(), po.getDeliveredAt(),
-                po.getCreatedAt(), po.getUpdatedAt(), po.getQuotedTotal(), po.getInspiredByPostId()
+                po.getCreatedAt(), po.getUpdatedAt(), po.getQuotedTotal(), po.getInspiredByPostId(),
+                po.getAdvanceClaimedAt(), po.getBalanceClaimedAt()
         );
     }
 
@@ -158,7 +162,8 @@ public record PartyOrderResponse(
                 po.getCallbackRequested(), po.getUserRespondedAt(),
                 po.getBalanceAmount(), po.getBalancePaid(), po.getBalancePaidAmount(),
                 po.getBalancePaidAt(), po.getDeliveredAt(),
-                po.getCreatedAt(), po.getUpdatedAt(), po.getQuotedTotal(), po.getInspiredByPostId()
+                po.getCreatedAt(), po.getUpdatedAt(), po.getQuotedTotal(), po.getInspiredByPostId(),
+                po.getAdvanceClaimedAt(), po.getBalanceClaimedAt()
         );
     }
 }
