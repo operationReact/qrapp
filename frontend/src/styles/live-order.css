@@ -2,9 +2,9 @@
 .blo-bar {
   --serif:Georgia,"Times New Roman",serif;
   position:fixed;z-index:39;left:16px;right:16px;bottom:calc(70px + var(--app-safe-bottom,0px));margin-inline:auto;width:auto;max-width:344px;height:84px;
-  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:start;align-items:center;column-gap:8px;padding:11px 16px 0 130px;border:0;border-radius:24px;text-align:left;color:#fff;
+  display:flex;align-items:flex-start;padding:11px 16px 0 130px;border:0;border-radius:24px;text-align:left;color:#fff;
   background:radial-gradient(150px 120px at 62px 62px,#d2491f,#d2491f00),linear-gradient(100deg,#8d1626,#2d050e);
-  box-shadow:0 14px 30px #35060f59,0 2px 6px #35060f33;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  box-shadow:0 14px 30px #35060f59,0 2px 6px #35060f33;touch-action:pan-y;user-select:none;-webkit-tap-highlight-color:transparent;
   transition:transform 240ms cubic-bezier(.2,.75,.25,1);animation:blo-in 520ms cubic-bezier(.2,1.3,.4,1) backwards;
 }
 .blo-bar::before {
@@ -17,16 +17,24 @@
 .blo-bar:focus-visible,.blo-stage :is(button,a):focus-visible,.blo-cancelled button:focus-visible {outline:3px solid #ffe6a8;outline-offset:2px}
 /* Follows the menu down when it hides on scroll. */
 :root:has(.bb-customer-nav[data-scroll-hidden="true"]) .blo-bar {transform:translate3d(0,58px,0)}
-.blo-bar-art {position:absolute;left:0;bottom:0;width:100%;height:190px;pointer-events:none}
-.blo-bar-title {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16.5px;line-height:1.25;font-weight:700;letter-spacing:-.01em}
-.blo-bar-sub {grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;min-width:0;font-size:13.5px;line-height:1.35;color:#f3d6c6;white-space:nowrap}
-.blo-bar-sub em {font-style:normal;font-weight:650;color:#ffe0a0}
+.blo-bar-art {position:absolute;left:-16px;bottom:0;width:calc(100% + 32px);max-width:none;height:190px;pointer-events:none}
+.blo-bar-words {flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;animation:blo-next .42s cubic-bezier(.2,.8,.3,1)}
+.blo-bar-words > strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16.5px;line-height:1.25;font-weight:700;letter-spacing:-.01em}
+.blo-bar-sub {grid-column:1/-1;padding-right:2px;font-size:13.5px;line-height:1.35;color:#f3d6c6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* One dot per order. */
+.blo-dots {position:absolute;right:17px;top:44px;display:flex;gap:4px;pointer-events:none}
+.blo-dots i {width:6px;height:6px;border-radius:9px;background:#ffffff59;transition:width .3s,background-color .3s}
+.blo-dots i[data-on] {width:15px;background:#ffdf95}
+.blo-bar:has(.blo-dots) .blo-bar-sub {padding-right:calc(var(--dots,2)*10px + 14px)}
+.blo-bar[data-step="2"] .blo-dots {top:53px}
+.blo-bar[data-step="2"] .blo-dots i {background:#7d0d2540}
+.blo-bar[data-step="2"] .blo-dots i[data-on] {background:#7d0d25}
 .blo-bar-number {font:700 23px/1.1 var(--serif);color:#ffe0a0;font-variant-numeric:lining-nums}
 .blo-bar[data-step="2"] {
   color:#4a0914;background:linear-gradient(100deg,#fff0c4,#eebd5b);box-shadow:0 14px 32px #b0781f70,0 2px 6px #b0781f40;padding-top:19px;
 }
-.blo-bar[data-step="2"] :is(.blo-bar-sub,.blo-bar-sub em) {color:#6d3020}
-.blo-bar[data-step="2"] .blo-bar-number {color:#7d0d25;font-size:27px}
+.blo-bar[data-step="2"] .blo-bar-sub {color:#6d3020}
+.blo-bar[data-step="2"] .blo-bar-number {color:#7d0d25;font-size:25px}
 
 /* The gold line that burns towards the next step. */
 .blo-line {--burned:.1;position:absolute;left:132px;right:18px;bottom:15px;height:4px;border-radius:4px;background:#ffffff2e}
@@ -45,23 +53,29 @@
 
 .blo-open {overflow:hidden}
 .blo-stage {
-  --serif:Georgia,"Times New Roman",serif;
-  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;color:#fff6e2;
-  background:radial-gradient(120% 75% at 50% 60%,#7c1220,#3a0710 55%,#160205);
+  --serif:Georgia,"Times New Roman",serif;--gold:conic-gradient(from 210deg,#fff3cf,#d79a35 14%,#ffe9b0 27%,#a96b1a 42%,#f7d892 55%,#c98a2c 68%,#fff3cf 82%,#b9791f 92%,#fff3cf);
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;outline:0;overflow:hidden;color:#fff6e2;
+  background:radial-gradient(70% 38% at 50% 47%,#8f1a2a,#8f1a2a00),linear-gradient(#250309,#4d0a17 45%,#1d0207);
 }
 .blo-stage[open] {display:flex;flex-direction:column}
-.blo-stage::before {content:"";position:absolute;inset:0;opacity:0;background:radial-gradient(120% 75% at 50% 34%,#c43a35,#8a1027 42%,#2c040c);transition:opacity .8s}
+.blo-stage::before {content:"";position:absolute;inset:0;opacity:0;background:radial-gradient(75% 42% at 50% 27%,#c8432f,#c8432f00),linear-gradient(#5d0b1b,#7d0f26 40%,#2a030b);transition:opacity .8s}
 .blo-stage[data-step="2"]::before {opacity:1}
 .blo-stage[data-show]::before {transition-delay:1.35s}
 .blo-stage::backdrop {background:none}
 .blo-stage-art {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.blo-head {position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(6px + env(safe-area-inset-top,0px)) 10px 0 14px}
+.blo-front {z-index:2}
+.blo-head {position:relative;z-index:4;flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(6px + env(safe-area-inset-top,0px)) 10px 0 14px}
 .blo-head .blo-icon {background:#1c030999;color:#fff}
 .blo-orders {display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
 .blo-orders button {flex:none;min-height:44px;padding:0 14px;border-radius:99px;background:#1c030999;color:#f3d6c6;font-weight:650;font-size:14.5px}
 .blo-orders button[aria-pressed="true"] {background:#ffe6a8;color:#5c1220}
-.blo-panel {position:relative;z-index:1;width:100%;max-width:440px;margin:auto auto 0;padding:0 22px calc(18px + var(--app-safe-bottom,env(safe-area-inset-bottom,0px)));text-align:center}
-.blo-panel h2 {font:700 26px/1.2 var(--serif);letter-spacing:-.02em;text-wrap:balance}
+.blo-panel {position:relative;z-index:3;flex:none;width:100%;max-width:440px;margin:0 auto;padding:0 22px calc(18px + var(--app-safe-bottom,env(safe-area-inset-bottom,0px)));text-align:center}
+.blo-panel h2 {font:700 clamp(21px,6.6vw,26px)/1.2 var(--serif);letter-spacing:-.025em;text-wrap:balance}
+.blo-turn {animation:blo-turn .5s cubic-bezier(.2,.8,.3,1)}
+.blo-items {display:flex;gap:8px;margin:6px -22px 0;padding:0 22px;overflow-x:auto;scrollbar-width:none;justify-content:safe center}
+.blo-items button {flex:none;max-width:78vw;min-height:44px;padding:0 15px;border-radius:99px;border:1px solid #ffe6a840;background:#1c030966;color:#eccfb8;font-size:14.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;transition:background-color .3s,color .3s}
+.blo-items button[aria-pressed="true"] {background:#ffe6a8;border-color:#ffe6a8;color:#5c1220}
+.blo-items + .blo-line {margin-top:18px}
 .blo-where {margin-top:4px;font-size:14.5px;color:#eccfb8}
 .blo-stage .blo-line {display:block;position:relative;left:auto;right:auto;bottom:auto;margin:22px 6px 12px;height:5px}
 .blo-stage .blo-line > b {width:14px;height:14px}
@@ -71,27 +85,88 @@
 .blo-steps time {font-size:13.5px;min-height:1.4em}
 .blo-more {display:inline-flex;align-items:center;min-height:44px;margin-top:6px;font-size:14.5px;font-weight:600;color:#ffe6a8;text-decoration:underline;text-underline-offset:3px}
 
-.blo-number {
-  font:700 clamp(58px,19vw,84px)/1.05 var(--serif);letter-spacing:-.03em;font-variant-numeric:lining-nums;padding-bottom:4px;
-  background:linear-gradient(100deg,#f8dc9a,#eab954 40%,#fffdf2 50%,#eab954 60%,#f8dc9a) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
-  filter:drop-shadow(0 5px 10px #2c040c99);animation:blo-shine 3.6s linear infinite;
+/* ---- the ticket on the rail */
+.blo-rail {position:relative;z-index:1;flex:none;display:flex;justify-content:center;margin-top:8px;height:clamp(96px,25.5vh,206px)}
+.blo-rail::before {content:"";position:absolute;inset:0 0 auto;height:8px;background:linear-gradient(#8a5a1c,#ffe6a8 38%,#c98a2c 62%,#6d4110);box-shadow:0 3px 8px #0007}
+.blo-ticket {position:relative;width:168px;padding-top:16px;transform-origin:50% 4px;animation:blo-swing 3.2s ease-in-out infinite alternate;color:#3a1218;filter:drop-shadow(0 10px 12px #0006)}
+.blo-ticket > i {position:absolute;z-index:1;left:50%;top:-5px;width:18px;height:26px;margin-left:-9px;border-radius:5px;background:linear-gradient(90deg,#b77a22,#ffe3a0 45%,#c08427);box-shadow:0 2px 4px #0005}
+.blo-ticket > i::after {content:"";position:absolute;left:6px;top:9px;width:6px;height:6px;border-radius:50%;background:#7a4a14}
+.blo-ticket > div {
+  padding:14px 14px 15px;background:linear-gradient(150deg,#fffaf0,#f6e4c4);border-top:6px solid #8a1029;font-size:12.5px;line-height:1.35;
+  -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/12px 100%;mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/12px 100%;
 }
-.blo-court {position:relative;margin:2px auto 0;width:min(100%,46vh)}
-.blo-court img {display:block;width:100%;height:auto}
-.blo-court p {position:absolute;left:50%;bottom:21%;translate:-50% 0;display:flex;align-items:center;gap:5px;width:max-content;max-width:min(300px,86vw);padding:8px 14px 8px 11px;border-radius:99px;background:#fff;color:#7d0d25;font-size:15px;font-weight:700;line-height:1.2;box-shadow:0 6px 16px #0008}
-.blo-court p::after {content:"";position:absolute;left:50%;top:calc(100% - 1px);translate:-50% 0;border:8px solid transparent;border-top-color:#fff;border-bottom:0}
-.blo-say {margin:8px 0 12px;font-size:15.5px;line-height:1.4}
+.blo-ticket b {display:block;font-size:13px;font-weight:700}.blo-ticket span:not(.blo-stamp) {display:block;color:#6d4a48;font-size:12px}
+.blo-ticket p {display:flex;align-items:center;justify-content:space-between;margin:2px 0 5px;padding-bottom:6px;border-bottom:1.5px dashed #c4a785}
+.blo-ticket p > strong {font:700 31px/1.1 var(--serif);color:#7d0d25;letter-spacing:-.03em;font-variant-numeric:lining-nums}
+.blo-ticket li {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.blo-ticket em {font-style:normal;margin-right:6px}
+.blo-ticket footer {display:flex;justify-content:space-between;margin-top:5px}
+.blo-stamp {flex:none;padding:3px 7px;border:2px solid #b4530a;border-radius:6px;color:#b4530a;font-size:11.5px;font-weight:700;line-height:1.2;rotate:-9deg}
+.blo-stamp[data-paid] {border-color:#17713d;color:#17713d;font-size:14px}
+
+/* ---- the dish */
+.blo-hero {position:relative;z-index:1;flex:1;min-height:0;container-type:size;display:grid;place-items:center;touch-action:pan-y}
+.blo-dish {--d:min(62cqw,86cqh,270px);width:var(--d);aspect-ratio:1;animation:blo-come .55s cubic-bezier(.2,.9,.3,1)}
+.blo-disc {
+  position:relative;display:grid;place-items:center;width:100%;aspect-ratio:1;padding:3.4%;border-radius:50%;background:var(--gold);
+  box-shadow:0 18px 34px #0008,0 3px 8px #0006;color:#f3cd7c;
+}
+.blo-disc::after {content:"";position:absolute;inset:3.4%;border-radius:50%;box-shadow:inset 0 0 0 1.5px #5c30088f,inset 0 7px 16px #0005;pointer-events:none}
+.blo-disc img {display:block;width:100%;height:100%;max-width:none;border-radius:50%;object-fit:cover;background:#fff8ee}
+.blo-disc[data-iron] {padding:6.5%;background:conic-gradient(from 200deg,#6b5b55,#191210 20%,#4b3e39 38%,#120c0b 60%,#5b4c46 78%,#191210 90%,#6b5b55)}
+.blo-disc[data-iron]::after {inset:6.5%;box-shadow:inset 0 0 0 1.5px #000a,inset 0 7px 16px #0006}
+.blo-disc svg {width:100%;height:100%;padding:24%;border-radius:50%;background:radial-gradient(circle at 50% 30%,#8a1029,#3a0710)}
+.blo-dish[data-busy] .blo-disc {animation:blo-bob 2.8s ease-in-out infinite}
+.blo-dish[data-busy][data-kind="fry"] .blo-disc {animation:blo-fry .24s linear infinite}
+.blo-dish[data-busy][data-kind="cold"] .blo-disc {animation:blo-tilt 2.8s ease-in-out infinite}
+.blo-kadhai {--d:min(86cqw,132cqh,350px);aspect-ratio:12/7}
+.blo-pan {position:relative;width:100%;height:100%;will-change:transform}.blo-pan img {position:absolute;inset:0;width:100%;height:100%;max-width:none}.blo-pan img + img {transform-origin:50% 52%}
+
+/* ---- ready: the lid comes down (0-.5s), waits, lifts (1.35-2.35s). REVEAL in scenes.js has the same times. */
+.blo-served {--d:min(54cqw,66cqh,250px);position:relative;width:100%;height:100%}
+.blo-served .blo-dish {position:absolute;left:50%;bottom:4cqh;width:var(--d);translate:-50% 0;aspect-ratio:1;animation:none}
+.blo-served .blo-kadhai {display:block;width:128%;max-width:none;margin:22% 0 0 -14%}
+.blo-served[data-count="2"] .blo-disc,.blo-served[data-count="3"] .blo-disc {position:absolute;bottom:0}
+.blo-served[data-count="2"] .blo-disc {width:82%;left:-22%}.blo-served[data-count="2"] .blo-disc + .blo-disc {left:40%}
+.blo-served[data-count="3"] .blo-disc {width:84%;left:8%;z-index:1}.blo-served[data-count="3"] .blo-disc + .blo-disc {width:66%;left:-40%;z-index:0}.blo-served[data-count="3"] .blo-disc + .blo-disc + .blo-disc {left:74%}
+.blo-lid {position:absolute;z-index:2;left:50%;bottom:4cqh;width:calc(var(--d)*1.34);margin-left:calc(var(--d)*-.67);translate:4% calc(var(--d)*-.93);rotate:-12deg;filter:drop-shadow(0 14px 16px #0006)}
+.blo-lid img {display:block;width:100%;height:auto;animation:blo-hover 3.4s ease-in-out infinite alternate}
+.blo-flash {position:absolute;left:50%;bottom:0;width:150vmax;height:150vmax;margin:0 0 -60vmax -75vmax;border-radius:50%;background:radial-gradient(closest-side,#fff1c4,#ffcf6a66 35%,#ffb84a00);opacity:0;pointer-events:none}
+.blo-rays {
+  position:absolute;left:50%;top:27%;width:200vmax;height:200vmax;margin:-100vmax 0 0 -100vmax;pointer-events:none;
+  background:repeating-conic-gradient(#ffc56a2e 0 5deg,#ffc56a00 9deg 15deg,#ffc56a1c 18deg 21deg,#ffc56a00 25deg 30deg);
+  -webkit-mask:radial-gradient(closest-side,#000,#0000 62%);mask:radial-gradient(closest-side,#000,#0000 62%);animation:blo-spin 90s linear infinite;
+}
+/* ---- the pass to show at the counter: the same paper as the ticket */
+.blo-pass {
+  margin:12px 0 14px;border-radius:20px;color:#3a1218;text-align:left;background:linear-gradient(150deg,#fffaf0,#f8e7c9);
+  -webkit-mask:radial-gradient(circle 9px at 0 var(--cut),#0000 98%,#000) 0 0/51% 100% no-repeat,radial-gradient(circle 9px at 100% var(--cut),#0000 98%,#000) 100% 0/51% 100% no-repeat;
+  mask:radial-gradient(circle 9px at 0 var(--cut),#0000 98%,#000) 0 0/51% 100% no-repeat,radial-gradient(circle 9px at 100% var(--cut),#0000 98%,#000) 100% 0/51% 100% no-repeat;--cut:112px;
+}
+.blo-pass small {display:block;font-size:13.5px;font-weight:500;line-height:1.35;color:#6d4a48}
+.blo-pass-top {display:flex;align-items:center;justify-content:space-between;height:112px;padding:6px 20px 0;border-bottom:2px dashed #cdb18f}
+.blo-pass-top strong {display:block;font:700 clamp(50px,16vw,62px)/1.02 var(--serif);letter-spacing:-.04em;color:#7d0d25;font-variant-numeric:lining-nums}
+.blo-pass .blo-stamp {margin-right:4px;padding:5px 11px;border-width:2.5px;border-radius:9px;font-size:16px}.blo-pass .blo-stamp[data-paid] {font-size:21px}
+.blo-pass-place {display:flex;align-items:center;gap:12px;padding:12px 20px 15px;color:#8a1029}
+.blo-pass-place svg {flex:none}.blo-pass-place p {min-width:0;color:#3a1218}
+.blo-pass-place strong {display:block;font-size:17.5px;line-height:1.25}.blo-pass-place span {display:block;font-size:14.5px;line-height:1.35;color:#5d3a39}
+.blo-say {margin:-2px 0 12px;font-size:15.5px;font-weight:600;line-height:1.4}
 .blo-main {display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border-radius:99px;background:linear-gradient(100deg,#ffe9b4,#f3cd7c);color:#5c1220;font-size:16.5px;font-weight:700}
 .blo-main:active {transform:scale(.985)}
-/* A short phone keeps the number, the place and the button; the picture shrinks first. */
-@media (max-width:339px) {.blo-bar {padding-left:122px}.blo-bar-title {font-size:15px}.blo-bar > .blo-line {left:124px}}
-@media (max-height:660px) {.blo-court {width:min(74%,34vh)}.blo-panel h2 {font-size:23px}.blo-number {font-size:58px}}
+/* A short phone keeps the number, the place and the button. */
+@media (max-height:660px) {
+  .blo-panel h2 {font-size:21px}.blo-rail {height:112px}.blo-ticket :is(ul,footer) {display:none}.blo-ticket p {border:0;margin:0;padding:0}
+  .blo-pass {margin:8px 0 10px;--cut:88px}.blo-pass-top {height:88px}.blo-pass-top strong {font-size:46px}.blo-pass-place {padding-block:8px 11px}
+}
 
+.blo-stage[data-show] .blo-lid {animation:blo-lid 2.35s linear backwards}
+.blo-stage[data-show] .blo-lid img {animation:blo-tremble .09s linear .75s 7 alternate,blo-hover 3.4s ease-in-out 2.4s infinite alternate}
+.blo-stage[data-show] .blo-served .blo-dish {animation:blo-rise .8s cubic-bezier(.2,.9,.3,1) 1.4s backwards}
+.blo-stage[data-show] .blo-flash {animation:blo-flash 1.15s ease-out 1.3s}
+.blo-stage[data-show] .blo-rays {animation:blo-fade 1s 1.4s backwards,blo-spin 90s linear infinite}
 .blo-stage[data-show] .blo-panel > * {animation:blo-up .5s cubic-bezier(.2,.8,.3,1) 1.95s backwards}
-.blo-stage[data-show] .blo-panel > .blo-number {animation:blo-land .5s cubic-bezier(.2,.9,.3,1) 2.3s backwards,blo-shine 3.6s linear infinite}
-.blo-stage[data-show] .blo-panel > .blo-court {animation:blo-up .7s cubic-bezier(.2,.8,.3,1) 2.8s backwards}
-.blo-stage[data-show] .blo-court p {animation:blo-pin .6s cubic-bezier(.3,1.6,.5,1) 3.4s backwards}
-.blo-stage[data-show] .blo-panel > :is(.blo-say,.blo-main) {animation-delay:3.2s}
+.blo-stage[data-show] .blo-panel > .blo-pass {animation:blo-print .75s cubic-bezier(.2,.8,.3,1) 2.2s backwards}
+.blo-stage[data-show] .blo-pass .blo-stamp {animation:blo-land .35s cubic-bezier(.3,0,.4,1) 3s backwards}
+.blo-stage[data-show] .blo-panel > :is(.blo-say,.blo-main) {animation-delay:2.9s}
 
 :root[data-live-order] .bb-home-footer {padding-bottom:calc(112px + var(--app-mobile-menu-height) + var(--app-safe-bottom,0px))}
 @media (min-width:768px) {
@@ -101,6 +176,25 @@
 @keyframes blo-in {from {opacity:0;translate:0 46px;scale:.9}}
 @keyframes blo-shine {from {background-position:120% 0}to {background-position:-130% 0}}
 @keyframes blo-up {from {opacity:0;translate:0 22px}}
-@keyframes blo-land {from {opacity:0;scale:2.2}}
-@keyframes blo-pin {from {opacity:0;translate:-50% -70px}}
-@media (prefers-reduced-motion:reduce) {.blo-bar,.blo-bar::before,.blo-number,.blo-stage *,.blo-stage::before {animation:none!important;transition:none!important}}
+@keyframes blo-next {from {opacity:0;translate:calc(var(--way,1)*34px) 0}}
+@keyframes blo-turn {from {opacity:0;translate:0 10px}}
+@keyframes blo-land {from {opacity:0;scale:2.4}}
+@keyframes blo-lid {
+  0% {translate:0 -150cqh;rotate:14deg;animation-timing-function:cubic-bezier(.6,0,.9,.5)}
+  21.3%,30% {translate:0 0;rotate:0deg}
+  25% {translate:0 -3%;rotate:-1deg}
+  57.4% {translate:0 0;rotate:0deg;animation-timing-function:cubic-bezier(.4,0,.2,1)}
+}
+@keyframes blo-tremble {from {translate:-1.5px 0}to {translate:1.5px 0}}
+@keyframes blo-hover {from {translate:0 -3px}to {translate:0 3px}}
+@keyframes blo-rise {from {opacity:0;scale:.62}}
+@keyframes blo-flash {0% {opacity:0}22% {opacity:.95}100% {opacity:0}}
+@keyframes blo-fade {from {opacity:0}}
+@keyframes blo-spin {to {rotate:360deg}}
+@keyframes blo-print {from {clip-path:inset(0 0 100% 0);translate:0 -10px}to {clip-path:inset(0)}}
+@keyframes blo-swing {from {rotate:-2.4deg}to {rotate:2.4deg}}
+@keyframes blo-come {from {opacity:0;translate:46px 0;scale:.86}}
+@keyframes blo-bob {50% {translate:0 -5px}}
+@keyframes blo-tilt {0%,100% {rotate:-3deg}50% {rotate:3deg;translate:0 -5px}}
+@keyframes blo-fry {25% {translate:1px -1px}75% {translate:-1px 1px}}
+@media (prefers-reduced-motion:reduce) {.blo-bar,.blo-bar *,.blo-bar::before,.blo-number,.blo-stage *,.blo-stage::before {animation:none!important;transition:none!important}}

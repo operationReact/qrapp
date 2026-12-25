@@ -1,16 +1,17 @@
-// Draws the live order show on a canvas. Everything costly (fire, glow, shadows, rays) is a ready-made picture,
+// Draws the moving parts of the live order show: fire, herbs, ice, sparks and confetti, plus the small scene in the bar.
+// On the full screen the dish, the ticket and the lid are ordinary page elements, so they stay sharp on every phone. Everything costly (fire, glow, shadows, rays) is a ready-made picture,
 // so a frame is only a few dozen drawImage calls and cheap phones keep up.
 
 const PI = Math.PI;
 const BASE = "/live-order/";
-const FILES = {
-  pan: `${BASE}pan.webp`, food: `${BASE}food.webp`, pieces: `${BASE}pieces.webp`, flame: `${BASE}flame.webp`,
-  lid: "/premium-artwork/combo-golden-lid.webp", meal: "/premium-artwork/combo-meal-premium.webp",
-};
+const FILES = { pan: `${BASE}kadhai.webp`, food: `${BASE}rice.webp`, pieces: `${BASE}bits.webp`, flame: `${BASE}fire.webp`, lid: `${BASE}lid.webp` };
+export const PICTURES = { pan: FILES.pan, food: FILES.food, lid: FILES.lid };
+/** Height of the lid picture for a width of 1. */
+const LID = 788 / 1120;
 const PIECES = { p1: [0, 0, 140, 107], p2: [142, 0, 130, 125], p3: [274, 0, 112, 126], pea: [388, 0, 44, 44], cor: [434, 0, 120, 91], mint: [556, 0, 160, 75], lime: [718, 0, 130, 91] };
 const SIZE = { p1: .15, p2: .14, p3: .12, pea: .042, cor: .13, mint: .17, lime: .15 };
 const TOSS = ["p1", "pea", "p2", "cor", "p3", "pea", "mint", "p1", "pea", "lime", "p2", "cor", "p3", "pea"];
-const FLAME = { w: 120, h: 84, frames: 32, rate: 20 };
+const FLAME = { w: 184, h: 128, frames: 32, rate: 20 };
 const SERIF = 'Georgia,"Times New Roman",serif';
 const SANS = '"Instrument Sans",system-ui,sans-serif';
 
@@ -18,7 +19,6 @@ export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 export const span = (t, a, b) => clamp((t - a) / (b - a));
 export const mix = (a, b, k) => a + (b - a) * k;
 const easeOut = (x) => 1 - (1 - x) ** 3;
-const easeInOut = (x) => (x < .5 ? 4 * x ** 3 : 1 - ((-2 * x + 2) ** 3) / 2);
 const overshoot = (x) => 1 + 2.3 * (x - 1) ** 3 + 1.3 * (x - 1) ** 2;
 const rnd = (i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
@@ -47,24 +47,18 @@ const glowOf = (color) => made(`glow${color}`, () => canvasOf(128, 128, (g) => {
   q.addColorStop(0, `${color}ff`); q.addColorStop(.35, `${color}77`); q.addColorStop(1, `${color}00`);
   g.fillStyle = q; g.fillRect(0, 0, 128, 128);
 }));
-const raysOf = (k) => made(`rays${k}`, () => canvasOf(512, 512, (g) => {
-  g.translate(256, 256);
-  for (let i = 0; i < 18; i++) {
-    const a = i / 18 * 2 * PI + rnd(i + k * 40) * .2, w = .05 + .07 * rnd(i + k * 30), r = 256 * (.7 + .3 * rnd(i));
-    const q = g.createRadialGradient(0, 0, 10, 0, 0, r);
-    q.addColorStop(0, "rgba(255,196,96,.3)"); q.addColorStop(1, "rgba(255,190,80,0)");
-    g.fillStyle = q; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 256, a - w, a + w); g.fill();
-  }
-}));
+// Made over a flame. The rest is chilled, brewed, steamed, packed or simply made fresh.
+const FIRE = new Set(["tawa", "hob", "grill", "fry"]);
 
 /** The customer's own photo as a round plate with a gold rim. */
 export function plateOf(image, kind) {
+  if (!image) return bagPlate();
   return canvasOf(420, 420, (g) => {
-    const rim = kind === "tawa" ? ["#5b4a44", "#1a1210", "#3a2c28"] : ["#fff0c4", "#c98a2c", "#f3cd7c"];
+    const iron = FIRE.has(kind), rim = iron ? ["#5b4a44", "#1a1210", "#3a2c28"] : ["#fff0c4", "#c98a2c", "#f3cd7c"];
     const q = g.createLinearGradient(0, 0, 420, 420);
     rim.forEach((color, i) => q.addColorStop(i / 2, color));
     g.fillStyle = q; g.beginPath(); g.arc(210, 210, 208, 0, 7); g.fill();
-    g.beginPath(); g.arc(210, 210, kind === "tawa" ? 180 : 192, 0, 7); g.clip();
+    g.beginPath(); g.arc(210, 210, iron ? 180 : 192, 0, 7); g.clip();
     g.fillStyle = "#fff8ee"; g.fillRect(0, 0, 420, 420);
     const s = 400 / Math.min(image.naturalWidth, image.naturalHeight);
     const w = image.naturalWidth * s, h = image.naturalHeight * s;
@@ -72,8 +66,17 @@ export function plateOf(image, kind) {
   });
 }
 
+/** For packets and anything without a photo: a carry bag on a gold rim, not somebody else's food. */
+const bagPlate = () => made("bag", () => canvasOf(420, 420, (g) => {
+  const q = g.createLinearGradient(0, 0, 420, 420); ["#fff0c4", "#c98a2c", "#f3cd7c"].forEach((color, i) => q.addColorStop(i / 2, color));
+  g.fillStyle = q; g.beginPath(); g.arc(210, 210, 208, 0, 7); g.fill();
+  g.fillStyle = "#5a0e20"; g.beginPath(); g.arc(210, 210, 192, 0, 7); g.fill();
+  g.fillStyle = q; g.beginPath(); g.moveTo(118, 160); g.lineTo(302, 160); g.lineTo(320, 316); g.quadraticCurveTo(320, 330, 306, 330); g.lineTo(114, 330); g.quadraticCurveTo(100, 330, 100, 316); g.closePath(); g.fill();
+  g.strokeStyle = "#f3cd7c"; g.lineWidth = 15; g.lineCap = "round"; g.beginPath(); g.arc(210, 160, 46, Math.PI, 0); g.stroke();
+}));
+
 /** The paper order ticket. `paper` is blank, `print` holds the words, so they can appear line by line. */
-export function ticketOf({ place, spot, call, items, total, paid }) {
+export function ticketOf({ place, spot, call, items, total, paid, cancelled }) {
   const W = 196, H = 226, S = 2.4, PAD = 10, X = 17;
   const sheet = (draw) => canvasOf((W + PAD * 2) * S, (H + PAD * 2 + 8) * S, (g) => { g.scale(S, S); g.translate(PAD, PAD); draw(g); });
   const fit = (g, text, width) => { let t = String(text); if (g.measureText(t).width <= width) return t; while (t.length > 1 && g.measureText(`${t}…`).width > width) t = t.slice(0, -1); return `${t.trimEnd()}…`; };
@@ -98,8 +101,8 @@ export function ticketOf({ place, spot, call, items, total, paid }) {
     if (total != null) { g.textAlign = "right"; g.fillText(`₹${Number(total).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`, W - X, 211); }
   });
   const stamp = canvasOf(240, 110, (g) => {
-    g.scale(2, 2); g.translate(60, 27); g.strokeStyle = g.fillStyle = paid ? "#17713d" : "#b4530a"; g.lineWidth = 3; g.globalAlpha = .88;
-    g.beginPath(); g.roundRect(-42, -16, 84, 32, 7); g.stroke(); g.textAlign = "center"; g.font = `700 ${paid ? 21 : 13}px ${SANS}`; g.fillText(paid ? "Paid" : "Pay at stall", 0, paid ? 7 : 5);
+    g.scale(2, 2); g.translate(60, 27); const words = cancelled ? "Cancelled" : paid ? "Paid" : "Pay at stall"; g.strokeStyle = g.fillStyle = cancelled ? "#b3122e" : paid ? "#17713d" : "#b4530a"; g.lineWidth = 3; g.globalAlpha = .88;
+    g.beginPath(); g.roundRect(-42, -16, 84, 32, 7); g.stroke(); g.textAlign = "center"; g.font = `700 ${words === "Paid" ? 21 : cancelled ? 15 : 13}px ${SANS}`; g.fillText(words, 0, words === "Paid" ? 7 : 5);
   });
   return { paper, print, stamp, w: W, h: H, s: S, pad: PAD };
 }
@@ -111,7 +114,7 @@ const glow = (g, x, y, r, color, alpha = 1, add = true) => {
   g.drawImage(glowOf(color), x - r, y - r, 2 * r, 2 * r); g.restore();
 };
 const piece = (g, art, name, x, y, w, turn, alpha, squash = 1) => {
-  const [sx, sy, sw, sh] = PIECES[name], h = w * sh / sw;
+  const [sx, sy, sw, sh] = PIECES[name].map((v) => v * 2), h = w * sh / sw; // the map is for the half-size sheet
   g.save(); g.globalAlpha *= alpha; g.translate(x, y); g.rotate(turn); g.scale(squash, 1);
   g.drawImage(art.pieces, sx, sy, sw, sh, -w / 2, -h / 2, w, h); g.restore();
 };
@@ -137,12 +140,6 @@ const steam = (g, t, x, y, w, h, count, alpha) => {
     glow(g, x + (rnd(i + 4) - .5) * w * .6 + Math.sin(p * 5 + i * 2 + t * .5) * w * .12 * p, y - h * p, w * (.14 + .28 * p), "#fff0e1", alpha * Math.sin(PI * p) * .5, false);
   }
 };
-const rays = (g, t, x, y, r, alpha) => {
-  if (alpha <= .01) return;
-  g.save(); g.globalCompositeOperation = "lighter"; g.globalAlpha *= clamp(alpha); g.translate(x, y);
-  for (const k of [0, 1]) { g.save(); g.rotate(t * (k ? -.16 : .11)); g.drawImage(raysOf(k), -r, -r, 2 * r, 2 * r); g.restore(); }
-  g.restore();
-};
 const confetti = (g, art, t, x, y, count, floor) => {
   if (t < 0 || t > 5.5) return;
   for (let i = 0; i < count; i++) {
@@ -166,69 +163,80 @@ function burner(g, x, y, w, alpha) {
   g.restore();
 }
 
-/** The copper pan on the fire. `toss` 0..1 throws the food, `heat` 0..1 is the flame, `reach` how high it flies. */
-function pan(g, art, t, x, y, w, { toss, heat, reach, lite }) {
-  const beat = 1.25, ph = (t / beat) % 1, h = w * 630 / 1080;
-  glow(g, x, y + w * .2, w * .95, "#ff6a14", .4 * heat * (.88 + .12 * Math.sin(t * 13) * Math.sin(t * 7.3)));
-  burner(g, x, y + w * .36, w, heat > 0 ? 1 : 0);
-  fire(g, art, t, x, y + w * .385, w * 1.08, w * .66, heat, false, 0, w > 200);
-  const fly = (front) => {
-    const count = TOSS.length + (lite ? 14 : 48);
-    for (let i = 0; i < count; i++) {
-      if ((i % 5 === 0) !== front) continue;
-      const rice = i >= TOSS.length, start = .2 + rnd(i + 2) * .2 + (i % 3 === 1 ? .45 : 0);
-      const q = ((ph - start) % 1 + 1) % 1, p = q / (.62 + .2 * rnd(i + 6));
-      if (p > 1) continue;
-      const x0 = (rnd(i + 1) - .5) * .5 * w, x1 = (rnd(i + 11) - .5) * .62 * w + x0 * .3;
-      const top = w * ((rice ? .3 : .36) + .48 * rnd(i + 8)) * toss * reach, px = x + mix(x0, x1, p), py = y - w * .12 - 4 * top * p * (1 - p);
-      const alpha = clamp(p * 9) * clamp((1 - p) * 9) * clamp(toss * 3);
-      if (rice) {
-        g.save(); g.globalAlpha *= alpha; g.translate(px, py); g.rotate(rnd(i) * 7 + t * 9 * (rnd(i + 3) - .5));
-        g.fillStyle = i % 3 ? "#f6c64a" : "#fff3d2"; g.beginPath(); g.ellipse(0, 0, w * .021, w * .0052, 0, 0, 7); g.fill(); g.restore();
-      } else piece(g, art, TOSS[i], px, py, w * SIZE[TOSS[i]] * (1 + .25 * Math.sin(p * PI)), (rnd(i + 4) - .5) * 11 * p + rnd(i) * 6, alpha, TOSS[i] === "pea" ? 1 : .72 + .28 * Math.abs(Math.cos(p * 6 + i)));
-    }
-  };
-  if (toss > .02) fly(false);
-  g.save(); g.translate(x, y - Math.max(0, Math.sin((ph - .12) * 2 * PI)) * w * .055 * toss); g.rotate(Math.sin(ph * 2 * PI) * .075 * toss);
-  g.drawImage(art.pan, -w / 2, -h / 2, w, h);
-  g.translate(0, h * .02); g.scale(1, 1 + .13 * Math.max(0, Math.sin((ph - .1) * 2 * PI)) * toss); g.drawImage(art.food, -w / 2, -h * .52, w, h); g.restore();
-  if (toss > .02) fly(true);
-  g.save(); g.globalAlpha *= .75; fire(g, art, t, x, y + w * .4, w * .8, w * .3, heat, true, .7, w > 200); g.restore();
-  embers(g, t, x, y + w * .2, w * .95, w * .95, lite ? 9 : 24, w * .006 + .5, heat);
-  steam(g, t, x, y - w * .12, w * .7, w * .62, lite ? 4 : 8, .2 * Math.max(heat, .3));
+const BEAT = 1.25;
+/** How the pan and the rice in it sit at a moment, for a pan `w` wide. The full screen moves page elements with it. */
+export function panPose(t, w, toss) {
+  const ph = (t / BEAT) % 1;
+  return { lift: -Math.max(0, Math.sin((ph - .12) * 2 * PI)) * w * .055 * toss, turn: Math.sin(ph * 2 * PI) * .075 * toss, puff: 1 + .13 * Math.max(0, Math.sin((ph - .1) * 2 * PI)) * toss };
 }
 
-/** The customer's own item: on a tawa, chilled, brewing or being packed. */
-function own(g, art, t, x, y, r, { kind, plate, busy, lite }) {
-  const bob = Math.sin(t * 2.2) * r * .035 * busy;
-  if (kind === "tawa") {
-    glow(g, x, y + r * .3, r * 2, "#ff6a14", .45 * busy);
-    fire(g, art, t, x, y + r * 1.32, r * 2.9, r * 2.5, busy, false, 0, r > 70);
-  } else glow(g, x, y, r * 1.9, kind === "cold" ? "#7fd0e6" : "#ffb84a", .32 * busy);
-  const orbit = (front) => {
-    const count = kind === "pack" || kind === "cup" ? 0 : lite ? 6 : 11;
+function tossed(g, art, t, x, y, w, { toss, reach, lite }) {
+  if (toss <= .02) return;
+  const count = TOSS.length + (lite ? 14 : 48);
+  for (let i = 0; i < count; i++) {
+    const rice = i >= TOSS.length, start = .2 + rnd(i + 2) * .2 + (i % 3 === 1 ? .45 : 0);
+    const q = (((t / BEAT) - start) % 1 + 1) % 1, p = q / (.62 + .2 * rnd(i + 6));
+    if (p > 1) continue;
+    const x0 = (rnd(i + 1) - .5) * .5 * w, x1 = (rnd(i + 11) - .5) * .62 * w + x0 * .3;
+    const top = w * ((rice ? .3 : .36) + .48 * rnd(i + 8)) * toss * reach, px = x + mix(x0, x1, p), py = y - w * .15 - 4 * top * p * (1 - p);
+    const alpha = clamp(p * 8 - .3) * clamp((1 - p) * 8 - .3) * clamp(toss * 3);
+    if (rice) {
+      g.save(); g.globalAlpha *= alpha; g.translate(px, py); g.rotate(rnd(i) * 7 + t * 9 * (rnd(i + 3) - .5));
+      g.fillStyle = i % 3 ? "#f6c64a" : "#fff3d2"; g.beginPath(); g.ellipse(0, 0, w * .021, w * .0052, 0, 0, 7); g.fill(); g.restore();
+    } else piece(g, art, TOSS[i], px, py, w * SIZE[TOSS[i]] * (1 + .25 * Math.sin(p * PI)), (rnd(i + 4) - .5) * 11 * p + rnd(i) * 6, alpha, TOSS[i] === "pea" ? 1 : .72 + .28 * Math.abs(Math.cos(p * 6 + i)));
+  }
+}
+
+/** The copper pan, in the layers the full screen needs: what is behind it, and what is in front of it. */
+const panBack = (g, art, t, x, y, w, { heat }) => {
+  glow(g, x, y + w * .2, w * .85, "#ff6a14", .4 * heat * (.88 + .12 * Math.sin(t * 13) * Math.sin(t * 7.3)));
+  burner(g, x, y + w * .36, w, 1);
+  fire(g, art, t, x, y + w * .385, w * 1.08, w * .66, heat, false, 0, w > 200);
+};
+const panFront = (g, art, t, x, y, w, s) => {
+  tossed(g, art, t, x, y, w, s);
+  g.save(); g.globalAlpha *= .75; fire(g, art, t, x, y + w * .4, w * .8, w * .3, s.heat, true, .7, w > 200); g.restore();
+  embers(g, t, x, y + w * .2, w * .95, w * .95, s.lite ? 9 : 24, w * .006 + .5, s.heat);
+  steam(g, t, x, y - w * .12, w * .7, w * .62, s.lite ? 4 : 8, .2 * s.heat);
+};
+
+/** The customer's own item, with what is happening to it around it. `busy` is 0 while it waits its turn. */
+function orbit(g, art, t, x, y, r, { kind, busy, lite }, front) {
+  // Herbs for food, ice for cold drinks. They come once the kitchen starts.
+  const count = busy < .05 || kind === "pack" || kind === "cup" ? 0 : lite ? 6 : 11;
     for (let i = 0; i < count; i++) {
       const a = t * (.9 + .25 * rnd(i)) + i / count * 2 * PI, near = Math.sin(a) > 0;
       if (near !== front) continue;
       const d = r * (1.18 + .22 * rnd(i + 3)), px = x + Math.cos(a) * d, py = y + Math.sin(a) * d * .34 - Math.sin(t * 1.7 + i) * r * .2 + (rnd(i + 5) - .5) * r * .9;
-      const s = r * (.15 + .1 * rnd(i + 8)) * (near ? 1.15 : .85), alpha = busy * (near ? 1 : .65);
-      if (kind === "tawa") piece(g, art, i % 2 ? "cor" : "mint", px, py, s * 1.6, a * 2, alpha, Math.cos(a * 2 + i));
+      const s = r * (.15 + .1 * rnd(i + 8)) * (near ? 1.15 : .85), alpha = busy;
+      if (kind !== "cold") piece(g, art, i % 2 ? "cor" : "mint", px, py, s * 1.6, a * 2, alpha, Math.cos(a * 2 + i));
       else if (i % 4 === 0) piece(g, art, i % 8 ? "mint" : "lime", px, py, s * 2, a, alpha, Math.cos(a + i));
       else {
-        g.save(); g.globalAlpha *= alpha * .9; g.translate(px, py); g.rotate(a * 1.3 + i); const q = g.createLinearGradient(-s, -s, s, s);
-        q.addColorStop(0, "#ffffff"); q.addColorStop(.5, "#c9ecf6cc"); q.addColorStop(1, "#8fd3eaaa"); g.fillStyle = q; g.strokeStyle = "#ffffffcc"; g.lineWidth = 1;
-        g.beginPath(); g.roundRect(-s * .6, -s * .6, s * 1.2, s * 1.2, s * .28); g.fill(); g.stroke(); g.restore();
+        g.save(); g.globalAlpha *= alpha; g.translate(px, py); g.rotate(a * 1.3 + i); const q = g.createLinearGradient(-s, -s, s, s);
+        q.addColorStop(0, "#ffffff"); q.addColorStop(.45, "#d3f0f8d9"); q.addColorStop(1, "#7fc4dcc9"); g.fillStyle = q; g.strokeStyle = "#ffffffe6"; g.lineWidth = 1;
+        g.beginPath(); g.roundRect(-s * .6, -s * .6, s * 1.2, s * 1.2, s * .28); g.fill(); g.stroke();
+        g.fillStyle = "#ffffffb0"; g.beginPath(); g.roundRect(-s * .4, -s * .42, s * .5, s * .16, s * .08); g.fill(); g.restore();
       }
     }
-  };
-  orbit(false);
-  g.save(); g.translate(x, y + bob); g.rotate(kind === "cold" ? Math.sin(t * 2.2) * .05 * busy : Math.sin(t * 9) * .008 * busy);
-  if (plate) g.drawImage(plate, -r, -r, 2 * r, 2 * r); g.restore();
-  orbit(true);
-  if (kind === "tawa") { g.save(); g.globalAlpha *= .8; fire(g, art, t, x, y + r * 1.38, r * 2, r * .8, busy, true, .7, r > 70); g.restore(); embers(g, t, x, y + r * .7, r * 2.2, r * 2, lite ? 6 : 16, 1.2, busy); }
-  if (kind === "tawa" || kind === "cup") steam(g, t, x, y - r * .3, r * 1.5, r * 1.5, lite ? 4 : 8, .3 * busy);
-  if (kind === "cup" || kind === "pack") sparkle(g, t, x, y, r * 1.35, lite ? 6 : 14, busy);
 }
+export const isOverFire = (kind) => FIRE.has(kind);
+const ownBack = (g, art, t, x, y, r, s) => {
+  if (FIRE.has(s.kind)) {
+    glow(g, x, y + r * .3, r * 1.7, "#ff6a14", .45 * s.heat);
+    fire(g, art, t, x, y + r * 1.32, r * 2.9, r * 2.5, s.heat, false, 0, r > 70);
+  } else glow(g, x, y, r * 1.7, s.kind === "cold" ? "#7fd0e6" : "#ffb84a", .2 + .16 * s.heat);
+  orbit(g, art, t, x, y, r, { ...s, busy: s.heat }, false);
+};
+const ownFront = (g, art, t, x, y, r, { kind, heat: busy, lite, ...s }) => {
+  const hot = FIRE.has(kind);
+  orbit(g, art, t, x, y, r, { ...s, kind, busy, lite }, true);
+  if (hot) {
+    g.save(); g.globalAlpha *= .8; fire(g, art, t, x, y + r * 1.38, r * 2, r * .8, busy, true, .7, r > 70); g.restore();
+    embers(g, t, x, y + r * .7, r * 2.2, r * 2, (lite ? 6 : 16) * (kind === "fry" ? 2 : 1), 1.2, busy);
+  }
+  if (hot || kind === "cup" || kind === "steam") steam(g, t, x, y - r * .3, r * 1.5, r * 1.5, (lite ? 4 : 8) * (kind === "steam" ? 2 : 1), (kind === "steam" ? .6 : .3) * busy);
+  if (["cup", "pack", "fresh"].includes(kind)) sparkle(g, t, x, y, r * 1.35, lite ? 6 : 14, Math.max(.3, busy));
+};
 
 const sparkle = (g, t, x, y, r, count, alpha) => {
   for (let i = 0; i < count; i++) {
@@ -237,20 +245,15 @@ const sparkle = (g, t, x, y, r, count, alpha) => {
   }
 };
 
-/** Golden lid: `open` 0 shut .. 1 lifted, over the feast or over the customer's own item. */
-function served(g, art, t, x, y, w, open, plate) {
-  const lidW = w * .99, lidH = lidW * 282 / 447;
-  const h = plate ? w * .62 : w * 521 / 760, floor = y + h * (plate ? .42 : .27), lidY = floor - lidH / 2 - open * w * .62;
-  g.save();
-  if (open < .98) { g.beginPath(); const cut = lidY + lidH * .36 - Math.max(0, open - .6) * w * 1.2; g.rect(x - w, cut, 2 * w, w * 3); g.clip(); }
-  if (plate) {
-    const base = g.createLinearGradient(x - w / 2, 0, x + w / 2, 0); base.addColorStop(0, "#c98a2c"); base.addColorStop(.5, "#ffe6a8"); base.addColorStop(1, "#a86a1c");
-    g.fillStyle = base; g.beginPath(); g.ellipse(x, floor + w * .025, w * .5, w * .1, 0, 0, 7); g.fill();
-    g.fillStyle = "#143c30"; g.beginPath(); g.ellipse(x, floor, w * .49, w * .09, 0, 0, 7); g.fill();
-    g.drawImage(plate, x - w * .33, floor - w * .63, w * .66, w * .66);
-  } else g.drawImage(art.meal, x - w / 2, y - h / 2, w, h);
-  g.restore();
-  g.save(); g.translate(x - open * w * .03, lidY); g.rotate(-open * .3); g.drawImage(art.lid, -lidW / 2, -lidH / 2, lidW, lidH); g.restore();
+/** The lid held over up to three plates (or the pan), small, for the bar. */
+function served(g, art, t, x, floor, w, plates) {
+  if (plates) {
+    const [size, spread] = [[.64, 0], [.64, 0], [.52, .22], [.42, .3]][plates.length], places = plates.length === 2 ? [-1, 1] : [0, -1, 1];
+    plates.map((plate, i) => [plate, places[i]]).reverse().forEach(([plate, side]) => {
+      const big = size * (plates.length === 3 && !side ? 1.2 : 1) * w; g.drawImage(plate, x + side * spread * w - big / 2, floor - big, big, big);
+    });
+  } else g.drawImage(art.pan, x - w * .46, floor - w * .54, w * .92, w * .92 * 700 / 1200);
+  g.save(); g.translate(x + w * .03, floor - w * .66 + Math.sin(t * 2.6) * w * .025); g.rotate(-.2); g.drawImage(art.lid, -w * .41, -w * .82 * LID / 2, w * .82, w * .82 * LID); g.restore();
 }
 
 function ticket(g, paper, x, y, scale, turn, printed, stamped, squash = 1) {
@@ -273,79 +276,64 @@ export function spark(g, t, x, y, scale = 1) {
   g.restore();
 }
 
-function brassRail(g, x, y, w) {
-  const q = g.createLinearGradient(0, y - 5, 0, y + 5); q.addColorStop(0, "#8a5a1c"); q.addColorStop(.4, "#ffe6a8"); q.addColorStop(1, "#7a4a14");
-  g.fillStyle = q; g.fillRect(x, y - 4.5, w, 9);
-}
 const clip = (g) => { g.fillStyle = "#e7b95c"; g.beginPath(); g.roundRect(-9, -9, 18, 24, 4); g.fill(); g.fillStyle = "#8a5a1c"; g.beginPath(); g.arc(0, 3, 3, 0, 7); g.fill(); };
-
-const busyScene = (g, art, t, x, y, w, s) => (s.kind === "pan"
-  ? pan(g, art, t, x, y, w, s)
-  : s.kind === "lid" ? (sparkle(g, t, x, y, w * .5, 10, 1), served(g, art, t, x, y, w * .9, 0, null))
-    : own(g, art, t, x, y, w * .36, { ...s, busy: Math.max(.35, s.heat) }));
 
 // ---- the three places it plays
 
-/** The bar above the menu. (0,0) is its top left corner on screen; the drawing may rise 100px above it. */
+/** The picture in the bar above the menu. (0,0) is the bar's top left corner; the drawing may rise 100px above it. */
 export function drawBar(g, art, t, s) {
   const pop = overshoot(span(s.since, 0, .55)), x = 62;
   g.save();
   if (s.step === 2) {
-    glow(g, x, 40, 74, "#ffffff", .55, false);
+    glow(g, x, 44, 56, "#ffffff", .5, false);
     g.translate(x, 80); g.scale(pop, pop); g.translate(-x, -80);
-    served(g, art, t, x, 40, 112, .5 + .045 * Math.sin(t * 2.6), s.plate);
+    served(g, art, t, x, 77, 112, s.plates);
     sparkle(g, t, x, 26, 52, 7, .9);
   } else if (s.step === 1) {
     g.translate(x, 84); g.scale(pop, pop); g.translate(-x, -84);
-    busyScene(g, art, t, x, s.kind === "pan" ? 34 : 36, 118, { ...s, toss: clamp(s.since * 1.5), heat: 1, reach: .6, lite: true });
-  } else if (s.ticket) {
-    glow(g, x, 40, 66, "#ffb84a", .3, false);
+    const now = { ...s, toss: clamp(s.since * 1.5), heat: 1, reach: .6, lite: true };
+    if (s.kind === "pan") {
+      const w = 118, y = 34, h = w * 700 / 1200, { lift, turn, puff } = panPose(t, w, now.toss);
+      panBack(g, art, t, x, y, w, now);
+      g.save(); g.translate(x, y + lift); g.rotate(turn); g.drawImage(art.pan, -w / 2, -h / 2, w, h); g.translate(0, h * .02); g.scale(1, puff); g.drawImage(art.food, -w / 2, -h * .52, w, h); g.restore();
+      panFront(g, art, t, x, y, w, now);
+    } else {
+      const r = 39, y = 38;
+      ownBack(g, art, t, x, y, r, now);
+      g.save(); g.translate(x, y + Math.sin(t * 2.2) * 1.4); g.rotate(s.kind === "cold" ? Math.sin(t * 2.2) * .05 : 0); g.drawImage(s.plate, -r, -r, 2 * r, 2 * r); g.restore();
+      ownFront(g, art, t, x, y, r, now);
+    }
+  } else {
+    glow(g, x, 46, 40, "#ffb84a", .3, false);
     g.translate(x, -12); g.scale(pop, pop); g.rotate(Math.sin(t * 2.3) * .09);
     ticket(g, s.ticket, 0, 50, .43, 0, 1, 1); g.scale(.6, .6); clip(g);
   }
   g.restore();
-  if (s.step < 2) spark(g, t, s.spark.x, s.spark.y, .85);
 }
 
-/** The full screen. `view` is in design units 360 wide: {w,h,top,bottom} is the free area above the words. */
-export function drawStage(g, art, t, s, view) {
-  const cx = view.w / 2, room = view.bottom - view.top;
-  const kitchen = (gone, rise) => {
-    const w = Math.min(312, room * .66, view.w * .88), py = mix(view.bottom - w * .47, view.top + room * .5, rise);
-    const scale = Math.min(.68, (room - w * .82) / 250);
-    if (scale > .3) {
-      g.save(); g.translate(0, -300 * gone); brassRail(g, 0, view.top + 6, view.w);
-      g.translate(cx, view.top + 8); g.rotate(Math.sin(t * 2.1) * .045); ticket(g, s.ticket, 0, 118 * scale + 5, scale, 0, 1, 1); clip(g); g.restore();
-    }
-    const enter = s.step === 2 ? 1 : easeOut(span(s.since, 0, .6)), lit = s.step > 0;
-    g.save(); g.globalAlpha *= 1 - span(gone, .85, 1);
-    busyScene(g, art, t, cx, py, w * mix(.5, 1, enter) * mix(1, .84, rise), { ...s, toss: lit ? (s.step === 2 ? 1 : clamp(s.since * 1.5)) * (1 - gone) : 0, heat: (lit ? 1 : .32) * (1 - gone), reach: Math.min(1, room / 420), lite: s.lite });
-    g.restore();
-  };
-  if (s.step < 2) { kitchen(0, 0); spark(g, t, s.spark.x, s.spark.y, 1.15); return; }
-
-  // Ready. r: seconds into the reveal; a reopened screen starts at the end of it.
-  const r = s.since, LAND = .5, LIFT = 1.35, lift = easeInOut(span(r, LIFT, LIFT + 1));
-  const w = Math.min(336, view.w * .93, room * .98), y = view.bottom - w * .37, floor = y + w * .18;
-  if (r < LAND + .02) kitchen(span(r, 0, LAND), easeInOut(span(r, 0, LAND)));
-  rays(g, t, cx, y, 460, lift * .8); glow(g, cx, y, 270, "#ffa53a", .42 * lift);
-  const hush = span(r, LAND + .25, LIFT) * (1 - span(r, LIFT, LIFT + .4));
-  rays(g, t * 3, cx, floor - w * .08, 330 * hush, hush * .8); glow(g, cx, floor - w * .06, 60 + 160 * hush, "#ffc24a", .85 * hush);
-  if (r < LAND) {
-    const f = span(r, .12, LAND) ** 2, lw = w * .99, lh = lw * 282 / 447, end = y + w * 521 / 760 * .27 - lh / 2;
-    g.save(); g.translate(cx, mix(-lh, end, f)); g.rotate((1 - f) * .25); g.drawImage(art.lid, -lw / 2, -lh / 2, lw, lh); g.restore();
-  } else {
-    const e = r - LAND, wave = e / .6, bounce = e < .35 ? -Math.abs(Math.sin(e / .35 * PI)) * 7 * (1 - e / .35) : 0;
-    if (wave < 1) { g.strokeStyle = `rgba(255,226,150,${1 - wave})`; g.lineWidth = 5 * (1 - wave) + .5; g.beginPath(); g.ellipse(cx, floor, 40 + 300 * easeOut(wave), 14 + 90 * easeOut(wave), 0, 0, 7); g.stroke(); }
-    if (e < .35) glow(g, cx, floor - 30, 260, "#ffe2a0", .8 * (1 - e / .35));
-    const tremble = lift === 0 ? Math.sin(t * 62) * 1.6 * span(r, LAND + .25, LIFT) : 0;
-    served(g, art, t, cx + tremble, y + bounce + (lift === 1 ? Math.sin(t * 1.7) * 3 : 0), w * (1 + .05 * Math.sin(PI * lift)), lift, s.plate);
-    if (lift > .2) steam(g, t, cx, y - w * .12, w * .8, w * .6, s.lite ? 4 : 8, .22);
+/**
+ * The full screen, behind (`front` false) and in front of the page elements. `dish` is the middle and width of the dish on screen.
+ * Ready: seconds into the reveal come in `since`; a reopened screen starts at the end of it.
+ */
+export function drawStage(g, art, t, s, dish, front) {
+  const { x, y, w } = dish;
+  if (s.step < 2) {
+    const now = { ...s, toss: s.step ? clamp(s.turned * 1.5) : 0, heat: s.step ? clamp(s.turned * 2.5) : 0, reach: s.reach };
+    if (s.kind === "pan") (front ? panFront : panBack)(g, art, t, x, y, w, now);
+    else (front ? ownFront : ownBack)(g, art, t, x, y, w / 2, now);
+    return;
   }
-  const flash = span(r, LIFT + .05, LIFT + .3) * (1 - span(r, LIFT + .3, LIFT + 1)); glow(g, cx, y, 440, "#fff0c0", flash * .9);
-  confetti(g, art, r - LIFT - .15, cx, y, s.lite ? 45 : 110, view.h + 20);
-  embers(g, t, cx, view.h - 100, view.w, view.h * .8, s.lite ? 8 : 22, 1.7, lift);
+  const r = s.since;
+  if (!front) {
+    const wave = (r - REVEAL.land) / .6, floor = y + w * .5;
+    if (wave > 0 && wave < 1) { g.strokeStyle = `rgba(255,226,150,${1 - wave})`; g.lineWidth = 5 * (1 - wave) + .5; g.beginPath(); g.ellipse(x, floor, 40 + 300 * easeOut(wave), 14 + 90 * easeOut(wave), 0, 0, 7); g.stroke(); }
+    return;
+  }
+  confetti(g, art, r - REVEAL.lift - .15, x, y, s.lite ? 45 : 110, s.height + 20);
+  embers(g, t, x, s.height - 60, s.width, s.height * .8, s.lite ? 8 : 22, 1.7, span(r, REVEAL.lift, REVEAL.lift + 1));
 }
+/** Seconds: the lid lands, then lifts. The same times are in live-order.css. */
+export const REVEAL = { land: .5, lift: 1.35 };
 
 export const INTRO_SECONDS = 3.7;
 /** The ticket drops in, prints, is stamped and flies to the bar. `to` is the middle of the bar's picture. */
@@ -367,13 +355,13 @@ export function drawIntro(g, art, t, s, view) {
 
 /**
  * Runs `draw(g, seconds, {width, height, lite})` on a canvas until the returned function is called. It pauses with the page,
- * follows the canvas size, and drops detail on a phone that cannot keep up. With `still` it draws one picture only.
+ * follows the canvas size (at most `sharp` pixels per point), and drops detail on a phone that cannot keep up. With `still` it draws one picture only.
  */
-export function play(canvas, draw, { fps = 30, still = null } = {}) {
+export function play(canvas, draw, { fps = 30, still = null, sharp = 2 } = {}) {
   const g = canvas.getContext("2d");
   let frame = 0, last = 0, clock = 0, slow = 0, gap = 1000 / fps, lite = false, width = 0, height = 0;
   const measure = () => {
-    const ratio = Math.min(window.devicePixelRatio || 1, lite ? 1.25 : 2);
+    const ratio = Math.min(window.devicePixelRatio || 1, lite ? Math.min(sharp, 1.5) : sharp);
     width = canvas.clientWidth; height = canvas.clientHeight;
     const w = Math.round(width * ratio), h = Math.round(height * ratio);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }

@@ -1,41 +1,61 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { burned, hasShown, inOrderOfInterest, markShown, orderCall, showFor, wordsFor } from "./liveOrder.js";
+import { burned, hasShown, inOrderOfInterest, kindOf, markShown, orderCall, scenesOf, slidesOf, wordsFor } from "./liveOrder.js";
 
 const order = (status, names = ["Mini Meals"], extra = {}) => ({
   id: 7, orderNumber: "MEENAKSHI_TOWERS-20261225-0042", status, locationName: "Meenakshi Towers", createdAt: "2026-12-25T13:00:00",
   items: names.map((item) => (typeof item === "string" ? { name: item, quantity: 1, imageUrl: "/x.webp" } : { quantity: 1, imageUrl: "/x.webp", ...item })), ...extra,
 });
-const kind = (...items) => showFor(order("PREPARING", items)).kind;
+const bars = (o) => scenesOf(o).map((scene) => `${wordsFor(o, scene).bar}: ${scene.name}`);
 
-test("the show fits the food", () => {
-  assert.equal(kind("Mini Meals"), "pan");
-  assert.equal(kind("Muskmelon Shake"), "cold");
-  assert.equal(kind({ name: "Masala Chai", category: "Beverages" }), "cup");
-  assert.equal(kind("Cold Coffee"), "cold");
-  assert.equal(kind({ name: "Sweet Lime", category: "Fresh Juices" }), "cold");
-  assert.equal(kind("Masala Dosa"), "tawa");
-  assert.equal(kind({ name: "Coca-Cola Can", packed: true }), "pack");
+test("every dish on the real menu is described the way it is made", () => {
+  const menu = {
+    tawa: ["Plain Dosa", "Upma Dosa", "Paneer Dosa", "Uthappam", "Chapathi Combo", "Single Chapathi", "Aloo Methi Paratha"],
+    grill: ["Veg Cheese Sandwich", "Paneer Cheese Sandwich", "Corn Sandwich"],
+    fry: ["Mysore Bajji", "Puri"],
+    steam: ["Idly", "Ghee Karam Idly"],
+    pan: ["Veg Biryani", "Paneer Biryani", "Mini Meals", "Full Meals"],
+    hob: ["Jeera Rice", "Pulihora", "Upma", "Uggani", "uggani", "White Sauce Pasta"],
+    cold: ["Muskmelon Milk Shake", "Butter Milk", "Lemon Soda", "Watermelon Juice", "Pineapple Juice"],
+    cup: ["Masala Chai", "Filter Coffee", "Badam Milk"],
+  };
+  for (const [kind, names] of Object.entries(menu)) for (const name of names) assert.equal(kindOf({ name }), kind, name);
+  assert.equal(kindOf({ name: "Cold Coffee" }), "cold");
+  assert.equal(kindOf({ name: "Masala Chai", category: "Cold Drinks" }), "cup", "the name decides before the category");
+  assert.equal(kindOf({ name: "Sweet Lime", category: "Juice" }), "cold");
+  assert.equal(kindOf({ name: "Dairy Milk 112g", packed: true }), "pack");
+  assert.equal(kindOf({ name: "Chef's Surprise", category: "Specials" }), "fresh", "no guess when nothing tells");
 });
 
-test("cooked food leads a mixed order", () => {
-  assert.equal(kind("Muskmelon Shake", "Mini Meals"), "pan");
-  assert.equal(kind("Masala Dosa", "Masala Chai"), "tawa");
-  assert.equal(kind({ name: "Oreo", packed: true }, "Masala Chai"), "cup");
+test("a chapathi and a soda in one order each get their own words", () => {
+  assert.deepEqual(bars(order("PREPARING", ["Lemon Soda", { name: "Chapathi Combo", quantity: 2 }, { name: "Bingo", packed: true, imageUrl: null }, { name: "Maaza", packed: true, imageUrl: null }])),
+    ["On the tawa now: Chapathi Combo × 2", "Mixing now: Lemon Soda", "Packing now: Bingo, Maaza"]);
 });
 
-test("no photo means the closed lid, never someone else's food", () => {
-  assert.deepEqual(showFor(order("PREPARING", [{ name: "Masala Dosa", imageUrl: null }])), { kind: "lid", photo: null, of: "tawa" });
-  assert.equal(wordsFor(order("PREPARING", [{ name: "Masala Dosa", imageUrl: null }])).bar, "On the tawa now");
+test("a big order shares scenes instead of taking a minute", () => {
+  const big = order("PREPARING", ["Plain Dosa", "Masala Dosa", "Onion Dosa", "Idly", "Puri", "Lemon Soda", "Jeera Rice"]);
+  assert.equal(scenesOf(big).length, 5);
+  assert.equal(scenesOf(big)[0].name, "Plain Dosa, Masala Dosa, Onion Dosa");
+  assert.equal(new Set(scenesOf(big).map((scene) => scene.key)).size, 5);
+});
+
+test("an order without items still says something true", () => {
+  assert.deepEqual(bars(order("PREPARING", [])), ["Making it now: "]);
 });
 
 test("words follow the kitchen", () => {
-  const spot = "Block B, floor 1";
-  assert.equal(wordsFor(order("ORDER_PLACED")).sub, "Waiting for the kitchen");
-  assert.equal(wordsFor(order("ORDER_PLACED", ["Idli"], { pickupAt: "x" }), { clock: (value) => (value ? "1:00 pm" : "") }).sub, "Pickup at 1:00 pm");
-  assert.equal(wordsFor(order("PREPARING")).bar, "Cooking now");
-  assert.deepEqual([wordsFor(order("READY"), { spot }).bar, wordsFor(order("READY"), { spot }).sub], ["Food is ready!", spot]);
-  assert.equal(wordsFor(order("READY", ["Muskmelon Shake"])).stage, "Your order is ready");
+  const spot = "Block B, floor 1", say = (o, extra) => wordsFor(o, undefined, extra);
+  assert.equal(say(order("ORDER_PLACED")).sub, "Waiting for the kitchen");
+  assert.equal(say(order("ORDER_PLACED", ["Idli"], { pickupAt: "x" }), { clock: (value) => (value ? "1:00 pm" : "") }).sub, "Pickup at 1:00 pm");
+  assert.deepEqual([say(order("READY"), { spot }).bar, say(order("READY"), { spot }).sub], ["Food is ready!", spot]);
+  assert.equal(say(order("READY", ["Muskmelon Shake"])).stage, "Your order is ready");
+  assert.equal(say(order("READY", ["Lemon Soda", "Single Chapathi"])).stage, "Your food is ready");
+  assert.equal(say(order("CANCELLED", ["Idly"], { paid: true })).sub, "Tap to see your refund");
+});
+
+test("the bar goes round the orders, and round the items only while they are being made", () => {
+  const items = ["Chapathi Combo", "Lemon Soda"], a = { ...order("PREPARING", items), id: 1 }, b = { ...order("ORDER_PLACED", items), id: 2 }, c = { ...order("READY", items), id: 3 };
+  assert.deepEqual(slidesOf([c, a, b]).map((slide) => slide.key.split("/")[0]), ["3", "1", "1", "2"]);
 });
 
 test("the number to call out", () => {
