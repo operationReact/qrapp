@@ -113,6 +113,10 @@ export const updateOrderStatusAdmin = (id, data, locationId) => {
   return apiClient.patch(`/admin/orders/${id}/status`, data, config).then((r) => r.data);
 };
 
+/** Kitchen: one item of an order is done, or not after all. */
+export const setOrderItemReady = (orderId, lineId, value, locationId) =>
+  apiClient.patch(`/admin/orders/${orderId}/items/${lineId}/ready`, null, { params: { value, ...(locationId != null && { locationId }) } }).then((r) => r.data);
+
 // ── Pre-Order Services ────────────────────────────────────────────────────────
 
 export const getAdminPreOrders = ({

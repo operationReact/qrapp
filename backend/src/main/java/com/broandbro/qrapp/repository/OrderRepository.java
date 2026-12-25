@@ -144,9 +144,6 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
                  OR (status = 'PREPARING'
                      AND COALESCE(last_status_changed_at, created_at)
                          <= CURRENT_TIMESTAMP - INTERVAL '15 minutes')
-                 OR (status = 'READY'
-                     AND COALESCE(last_status_changed_at, created_at)
-                         <= CURRENT_TIMESTAMP - INTERVAL '10 minutes')
               )
               AND (
                    payment_status = 'PAID'
@@ -168,9 +165,6 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
                  OR (status = 'PREPARING'
                      AND COALESCE(last_status_changed_at, created_at)
                          <= CURRENT_TIMESTAMP - INTERVAL '15 minutes')
-                 OR (status = 'READY'
-                     AND COALESCE(last_status_changed_at, created_at)
-                         <= CURRENT_TIMESTAMP - INTERVAL '10 minutes')
               )
               AND (
                    payment_status = 'PAID'

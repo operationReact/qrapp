@@ -36,7 +36,7 @@ class ItemPricingDatabaseTest {
         db.execute("CREATE TABLE order_item(id BIGSERIAL PRIMARY KEY, order_id BIGINT, item_id BIGINT, quantity INT, cost_price_snapshot NUMERIC(19,2), line_total NUMERIC(19,2), total_customer_price NUMERIC(19,2))");
         db.execute("CREATE TABLE operator_gateway_reconciliation(order_id BIGINT PRIMARY KEY, fee_including_tax NUMERIC(19,2))");
         db.execute("CREATE TABLE app_settings(key VARCHAR(128) PRIMARY KEY, value VARCHAR(1024) NOT NULL, description VARCHAR(512), updated_at TIMESTAMPTZ DEFAULT now())");
-        for (String file : List.of("V178__food_court_operating_models.sql", "V206__item_pricing.sql"))
+        for (String file : List.of("V178__food_court_operating_models.sql", "V207__item_pricing.sql"))
             try (var in = new ClassPathResource("db/migration/" + file).getInputStream()) {
                 db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             }

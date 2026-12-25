@@ -786,6 +786,7 @@ public class OrderService {
                 if (nextStatus == OrderStatus.COMPLETED) {
                     order.setCompletedAt(now);
                 }
+                tickItems(orderId, nextStatus, now);
                 if (nextStatus == OrderStatus.CANCELLED) {
                     restoreRetailInventory(order);
                     order.setCancelledAt(now);
@@ -832,6 +833,34 @@ public class OrderService {
 
         return buildAdminOrderResponses(List.of(order)).stream().findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
+    }
+
+    /** A finished order has every item finished; an order sent back starts its items again. */
+    private void tickItems(Long orderId, OrderStatus status, LocalDateTime now) {
+        boolean finished = status == OrderStatus.READY || status == OrderStatus.COMPLETED;
+        if (!finished && status != OrderStatus.PREPARING && status != OrderStatus.ORDER_PLACED) return;
+        List<OrderItem> changed = orderItemRepo.findAllByOrderId(orderId).stream()
+                .filter(item -> (item.getReadyAt() != null) != finished).toList();
+        changed.forEach(item -> item.setReadyAt(finished ? now : null));
+        orderItemRepo.saveAll(changed);
+    }
+
+    /** The kitchen ticks one item of an order it is making, or takes the tick back. The order itself stays as it is. */
+    @Transactional
+    public AdminOrderResponse setItemReady(Long orderId, Long lineId, boolean ready, Optional<List<Long>> locationScope) {
+        Order order = orderRepo.findByIdForUpdate(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
+        assertOrderWithinScope(order, locationScope);
+        if (order.getStatus() != OrderStatus.PREPARING) {
+            throw new OrderValidationException("ORDER_NOT_COOKING", "Items can be ticked off only while the order is being prepared.");
+        }
+        OrderItem item = orderItemRepo.findById(lineId).filter(line -> orderId.equals(line.getOrderId()))
+                .orElseThrow(() -> new IllegalArgumentException("Item not found in this order"));
+        if ((item.getReadyAt() != null) != ready) {
+            item.setReadyAt(ready ? BusinessTime.now() : null);
+            orderItemRepo.save(item);
+        }
+        return buildAdminOrderResponses(List.of(order)).get(0);
     }
 
     /**
@@ -1145,6 +1174,8 @@ public class OrderService {
             totalItems += orderItem.getQuantity();
             MenuItem menuItem = menuById.get(orderItem.getItemId());
             AdminOrderResponse.ItemSummary itemSummary = new AdminOrderResponse.ItemSummary();
+            itemSummary.setLineId(orderItem.getId());
+            itemSummary.setReady(orderItem.getReadyAt() != null);
             itemSummary.setItemId(orderItem.getItemId());
             itemSummary.setQuantity(orderItem.getQuantity());
             if (menuItem != null) {
@@ -1758,7 +1789,7 @@ public class OrderService {
         return switch (order.getStatus()) {
             case ORDER_PLACED -> stageAge >= 5;
             case PREPARING -> stageAge >= 15;
-            case READY -> stageAge >= 10;
+            // Ready food waits for the customer, not for the kitchen, so it is never late.
             default -> false;
         };
     }
