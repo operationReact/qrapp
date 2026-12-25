@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { setOrderItemReady, updateOrderStatusAdmin } from "@/services/order-service";
 import { getBusinessErrorMessage, parseApiError } from "@/lib/api-error-parser";
-import { withTick } from "@/lib/kitchenQueue";
+import { moved, withOrder, withTick } from "@/lib/kitchenQueue";
 
 const LISTS = [["orders", "admin"], ["pre-orders", "kitchen"]];
 const explain = (error) => {
@@ -21,16 +21,31 @@ export function useNextStage(locationId) {
   return move;
 }
 
-/** Moves an order to its next (or a previous) stage. */
+// "always": without a connection a tap fails and goes back at once, instead of looking saved.
+const TAP = { mutationKey: ["kitchen-tap"], networkMode: "always" };
+const change = (queryClient, orderId, how) => LISTS.forEach((queryKey) => queryClient.setQueriesData({ queryKey }, (data) => withOrder(data, orderId, how)));
+const pause = (queryClient) => Promise.all(LISTS.map((queryKey) => queryClient.cancelQueries({ queryKey })));
+// While another tap is on its way, a fresh list would briefly undo it.
+const refresh = (queryClient) => { if (queryClient.isMutating({ mutationKey: TAP.mutationKey }) === 1) LISTS.forEach((queryKey) => queryClient.invalidateQueries({ queryKey })); };
+
+/** Moves an order to its next (or a previous) stage. It moves on screen at once and goes back if the server refuses. */
 export function useMoveOrder(locationId, onSuccess) {
   const queryClient = useQueryClient();
   return useMutation({
+    ...TAP,
     mutationFn: ({ orderId, status, reason }) => updateOrderStatusAdmin(orderId, { status, reason }, locationId),
-    onError: explain,
-    onSuccess: (_, order) => {
-      onSuccess?.(order);
-      return Promise.all(LISTS.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    onMutate: async ({ orderId, status }) => {
+      await pause(queryClient);
+      let before;
+      change(queryClient, orderId, (order) => { before ??= order; return moved(order, status); });
+      return before;
     },
+    onError: (error, { orderId }, before) => {
+      if (before) change(queryClient, orderId, (order) => ({ ...order, status: before.status, stageAgeMinutes: before.stageAgeMinutes, delayed: before.delayed, items: before.items }));
+      explain(error);
+    },
+    onSuccess: (_, order) => onSuccess?.(order),
+    onSettled: () => refresh(queryClient),
   });
 }
 
@@ -39,14 +54,13 @@ export function useTickItem(locationId) {
   const queryClient = useQueryClient();
   const show = ({ orderId, lineId, ready }) => LISTS.forEach((queryKey) => queryClient.setQueriesData({ queryKey }, (data) => withTick(data, orderId, lineId, ready)));
   return useMutation({
-    mutationKey: ["kitchen-tick"],
+    ...TAP,
     mutationFn: ({ orderId, lineId, ready }) => setOrderItemReady(orderId, lineId, ready, locationId),
     onMutate: async (tick) => {
-      await Promise.all(LISTS.map((queryKey) => queryClient.cancelQueries({ queryKey })));
+      await pause(queryClient);
       show(tick);
     },
     onError: (error, tick) => { show({ ...tick, ready: !tick.ready }); explain(error); },
-    // While another tick is on its way, a fresh list would briefly undo it.
-    onSettled: () => { if (queryClient.isMutating({ mutationKey: ["kitchen-tick"] }) === 1) LISTS.forEach((queryKey) => queryClient.invalidateQueries({ queryKey })); },
+    onSettled: () => refresh(queryClient),
   });
 }

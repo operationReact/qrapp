@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { amountOf, billOf, canTick, dishesOf, isLate, shelvesOf, timeWords, toneOf, waited, withTick } from "./kitchenQueue.js";
+import { amountOf, billOf, canTick, dishesOf, isLate, shelvesOf, timeWords, toneOf, waited, moved, withOrder, withTick } from "./kitchenQueue.js";
 
 const order = (status, extra = {}) => ({ id: 1, status, stageAgeMinutes: 29, delayed: true, paymentStatus: "PAID", items: [{ lineId: 1, name: "Chapathi Combo" }, { lineId: 2, name: "Lemon Soda" }], ...extra });
 
@@ -56,6 +56,13 @@ test("a tick shows at once wherever the order is on screen", () => {
   assert.equal(ticked({ content: [order("PREPARING")] }).content[0].items[1].ready, true);
   assert.equal(ticked(order("PREPARING")).items[1].ready, true);
   assert.equal(ticked(undefined), undefined);
+});
+
+test("a moved order changes shelf at once, and only that order", () => {
+  const next = withOrder([order("PREPARING"), order("PREPARING", { id: 2 })], 1, (o) => moved(o, "READY"));
+  assert.deepEqual(next.map((o) => [o.id, o.status, isLate(o)]), [[1, "READY", false], [2, "PREPARING", true]]);
+  assert.equal(next[0].items.every((item) => item.ready), true);
+  assert.equal(moved(order("READY"), "PREPARING").items.some((item) => item.ready), false);
 });
 
 test("the bill names what each amount is", () => {
