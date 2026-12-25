@@ -23,6 +23,16 @@ export function splitPrice(price, cost, gstRate, terms) {
   return { paid, gst, platformFee, revenueShare, fees, feesTax, gatewayFee, gatewayTax, gateway, left, cost: usable(food) ? food : null, profit, broEarns: vendor ? fees : profit };
 }
 
+/** Each Bro & Bro fee with its own GST, in rupees and as a % of the price before food GST. The GST adds up to `feesTax`. */
+export function feeLines(split, terms) {
+  const taxOf = rate => Number(rate) * Number(terms.commissionTax || 0) / 100, platformTax = share(split.platformFee, terms.commissionTax);
+  const lines = [
+    { name: "Platform fee", note: "for the software", fee: split.platformFee, rate: Number(terms.platformFee), tax: platformTax, taxRate: taxOf(terms.platformFee) },
+    { name: "Revenue share", note: "from sales", fee: split.revenueShare, rate: Number(terms.revenueShare), tax: paise(split.feesTax - platformTax), taxRate: taxOf(terms.revenueShare) },
+  ];
+  return { lines, total: { fee: split.fees, rate: lines[0].rate + lines[1].rate, tax: split.feesTax, taxRate: lines[0].taxRate + lines[1].taxRate } };
+}
+
 /** The lowest whole-rupee price that leaves `cost` plus `profitPercent` of it after every charge, or null if none can. */
 export function autoPrice(cost, profitPercent, gstRate, terms) {
   const food = amount(cost), percent = amount(profitPercent);

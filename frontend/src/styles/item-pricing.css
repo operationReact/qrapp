@@ -1,34 +1,50 @@
-/* Price of one dish, all on one screen. Used in the menu editor and Add item. */
-.ip{display:grid;gap:9px;font-size:14px;line-height:20px;color:#1c1917}
-.ip p,.ip ul{margin:0;padding:0}
-.ip-who{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;line-height:18px;color:#57534e}
-.ip-who strong{font-weight:600;color:#57534e;overflow-wrap:anywhere}
-.ip-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.ip-pair label{display:grid;gap:4px;align-content:end;font-size:13px;line-height:18px;font-weight:600}
-.ip-box{display:flex;align-items:center;height:44px;padding:0 12px;border:1px solid #d6d3d1;border-radius:10px;background:#fff}
-.ip-box:focus-within{outline:2px solid #a61e38;outline-offset:1px}
-.ip-box i{flex:none;font-style:normal;font-weight:500;color:#78716c}
-.ip .ip-box input{flex:1;min-width:0;width:100%;height:100%;min-height:0;padding:0 6px;border:0;outline:0;background:transparent;font-size:17px;font-weight:600;appearance:textfield;-moz-appearance:textfield}
-.ip-box input::-webkit-inner-spin-button,.ip-box input::-webkit-outer-spin-button{appearance:none;margin:0}
-.ip-why{font-size:13px;line-height:18px;color:#57534e}.ip-why b{font-weight:600;color:#1c1917}
-.ip-sell{display:grid;grid-template-columns:minmax(0,1fr) 128px;gap:10px;align-items:center;padding-top:8px;border-top:1px solid #ece9e5}
-.ip-sell label{display:block;font-size:15px;font-weight:650}
-.ip-sell div>span{font-size:12.5px;line-height:17px;color:#57534e}
-.ip-sell button{min-height:44px;margin:-6px 0 -12px;font-size:13px;font-weight:600;color:#a61e38;text-decoration:underline;text-underline-offset:3px}
-.ip .ip-sell .ip-box{height:50px;border-color:#1c1917}.ip .ip-sell .ip-box input{font-size:23px;font-weight:700}
-.ip-earn{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-radius:12px;background:#e8f3ef;color:#14584a}
-.ip-earn p{padding:8px 12px;font-size:13px;line-height:17px}.ip-earn p+p{border-left:1px solid #14584a26}
-.ip-earn strong{margin:0 6px;font-size:19px;line-height:26px;font-weight:700}
-.ip-earn p:not(:only-child) strong{display:block;margin:0}
-.ip-earn[data-loss] p:first-child{color:#a81f2b;background:#fbeaea;border-radius:12px 0 0 12px}.ip-earn[data-loss] p:only-child{border-radius:12px}
-.ip-total{display:flex;justify-content:space-between;align-items:baseline;font-weight:600}
-.ip-total strong{font-size:16px;font-weight:700}
-.ip-bar{display:flex;gap:2px;height:8px;margin:5px 0 4px;border-radius:4px;overflow:hidden}
-.ip-bar i{display:block}
-.ip section li{display:flex;align-items:center;gap:8px;min-height:24px;font-size:13px;line-height:18px;color:#57534e;list-style:none}
-.ip section li i{flex:none;width:9px;height:9px;border-radius:3px}
-.ip section li span:first-of-type{flex:1;min-width:0}
-.ip section li[data-key=profit]{font-weight:650;color:#1c1917}.ip section li[data-loss]{color:#a81f2b}
-.ip-low{font-size:12.5px;line-height:17px;color:#57534e}.ip-low b{color:#1c1917}
-.ip-note{border-radius:9px;background:#fdf3dc;color:#6b4300;padding:9px 12px;font-size:13px;line-height:18px}
-.ip section span,.ip-earn strong,.ip-total strong{font-variant-numeric:tabular-nums}
+/* Price of one dish: a dial for the number being changed, what it earns, then every charge. Used in the menu editor and Add item. */
+.ip{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;font-size:14px;line-height:20px;color:#1c1917}
+.ip p,.ip ul,.ip h3{margin:0;padding:0}
+.ip-who,.ip-small{font-size:13px;line-height:18px;color:#57534e}.ip-who strong,.ip-small b{font-weight:600;color:#1c1917}
+.ip-card{border:1px solid #e5e2de;border-radius:16px;background:#fff;padding:14px}
+.ip-main{padding:0;overflow:hidden}
+.ip-tiles{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;padding:10px 10px 0}
+.ip-tiles button{min-height:56px;padding:7px 2px;border-radius:11px;background:#f5f2ef;text-align:center}
+.ip-tiles button[aria-pressed=true]{background:#1c1917;color:#fff}
+.ip-tiles span{display:block;font-size:12px;line-height:16px}
+.ip-tiles strong{display:block;font-size:19px;line-height:25px;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.ip-set{display:flex;align-items:center;gap:8px;padding:10px 10px 0}
+.ip-set button{flex:none;display:grid;place-items:center;width:48px;height:48px;border:1px solid #dad7d3;border-radius:50%;background:#fff;touch-action:manipulation}
+.ip-set button:active{background:#f5f2ef}
+.ip-set label{flex:1;min-width:0;text-align:center;font-size:13px;line-height:18px;color:#57534e}
+.ip-set b{display:flex;justify-content:center;align-items:baseline;gap:2px;font-size:32px;line-height:40px;font-weight:700;color:#1c1917}
+.ip-set i{font-style:normal}
+/* !important: the menu editor and Add item style every input as a boxed field; this one is a headline. */
+.ip .ip-num{max-width:100%;height:42px!important;min-height:0!important;padding:0!important;border:0!important;border-bottom:2px solid #9f1b32!important;border-radius:0!important;outline:0;background:transparent!important;box-shadow:none!important;font-size:32px!important;font-weight:700!important;text-align:center;color:inherit}
+.ip .ip-num:focus{border-bottom-width:3px!important}.ip-num::placeholder{color:#a8a29e}
+.ip button:focus-visible{outline:2px solid #9f1b32;outline-offset:2px}
+.ip-ruler{position:relative;height:52px;margin-top:6px;overflow:hidden;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
+.ip-ruler:active{cursor:grabbing}
+.ip-ruler::after{content:"";position:absolute;left:50%;top:0;width:4px;height:28px;margin-left:-1px;border-radius:2px;background:#9f1b32}
+.ip-ruler div{position:absolute;left:50%;top:4px;height:22px;background:repeating-linear-gradient(90deg,#57534e 0 2px,transparent 2px 100px),repeating-linear-gradient(90deg,#b8b2ab 0 1px,transparent 1px 10px) 0 0/100% 12px no-repeat}
+.ip-ruler span{position:absolute;top:26px;width:48px;margin-left:-23px;text-align:center;font-size:12px;line-height:16px;color:#57534e}
+.ip-auto{min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 12px!important;font-size:13px;line-height:18px;text-align:center;color:#57534e}
+.ip-auto button{min-height:44px;padding:0 6px;font-weight:600;color:#9f1b32;text-decoration:underline;text-underline-offset:3px}
+.ip-earn{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);color:#fff}
+.ip-earn p{padding:9px 14px;background:#1d6f5c;font-size:13px;line-height:18px}.ip-earn p+p{background:#9f1b32}
+.ip-earn p[data-loss]{background:#8a4b00}
+.ip-earn strong{display:block;font-size:23px;line-height:29px;font-weight:700}
+.ip-total{display:flex;justify-content:space-between;align-items:baseline;font-size:16px;font-weight:600}.ip-total strong{font-size:20px;font-weight:700}
+.ip-bar{display:flex;gap:2px;height:14px;margin:8px 0 6px;border-radius:7px;overflow:hidden}
+.ip section li{display:flex;align-items:center;gap:9px;min-height:28px;list-style:none}
+.ip section li i{flex:none;width:11px;height:11px;border-radius:3px}
+.ip section li span:first-of-type{flex:1;min-width:0}.ip section li span:last-child{font-weight:600}
+.ip section li[data-loss]{color:#8a4b00;font-weight:600}
+.ip h3{font-size:16px;line-height:22px;font-weight:600}
+.ip table{width:100%;margin-top:8px;border-collapse:collapse;table-layout:fixed}
+.ip th:first-child{width:37%;text-align:left}
+.ip th,.ip td{padding:8px 0;text-align:right;vertical-align:top}.ip tbody tr>*,.ip tfoot tr>*{border-top:1px solid #ece9e5}
+.ip thead th{padding:0 0 5px;font-size:12px;line-height:16px;font-weight:500;color:#57534e}
+.ip tbody th,.ip td:last-child{font-weight:600}.ip tfoot tr>*{font-weight:700;padding-bottom:0}.ip tfoot td:nth-child(2){color:#9f1b32}
+.ip small{display:block;font-size:12px;line-height:16px;font-weight:400;color:#57534e}
+.ip-note{border-radius:9px;background:#fdf3dc;color:#6b4300;padding:9px 12px!important;font-size:13px;line-height:18px}
+.ip section span,.ip strong,.ip td,.ip-num{font-variant-numeric:tabular-nums}
+@media(max-width:350px){.ip-card:not(.ip-main){padding:12px 10px}.ip td,.ip tbody th,.ip tfoot th{font-size:13px}}
+/* With a phone keyboard open, the ruler is not in use: hide it so the results sit right under the number being typed. */
+@media(pointer:coarse){.ip-main:has(.ip-num:focus) :is(.ip-ruler,.ip-auto){display:none}.ip-main:has(.ip-num:focus) .ip-set{padding-bottom:10px}}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addUp, autoPrice, pricingChange, profitAfterCharges, profitWords, savedPricing, splitPrice } from "./itemPricing.js";
+import { addUp, autoPrice, feeLines, pricingChange, profitAfterCharges, profitWords, savedPricing, splitPrice } from "./itemPricing.js";
 
 const rates = { gatewayFee: 1.99, gatewayTax: 18, commissionTax: 0 };
 const vendor = { ...rates, operatingModel: "OPERATOR_MANAGED", platformFee: 7, revenueShare: 10 };
@@ -9,6 +9,16 @@ const own = { ...rates, operatingModel: "SELF_OPERATED", platformFee: 0, revenue
 test("vendor location: the price splits to the last paisa", () => {
   const s = splitPrice("69", "35", 5, vendor);
   assert.deepEqual([s.gst, s.platformFee, s.revenueShare, s.gatewayFee, s.gatewayTax, s.left, s.profit, s.broEarns], [3.29, 4.6, 6.57, 1.37, 0.25, 52.92, 17.92, 11.17]);
+});
+test("each fee carries its own GST, and the two add up to the total", () => {
+  const terms = { ...vendor, commissionTax: 18 }, { lines, total } = feeLines(splitPrice(102, 50, 5, terms), terms);
+  assert.deepEqual(lines.map(l => [l.fee, l.tax, Number(l.taxRate.toFixed(2))]), [[6.8, 1.22, 1.26], [9.71, 1.75, 1.8]]);
+  assert.deepEqual([total.fee, total.tax, Number(total.taxRate.toFixed(2))], [16.51, 2.97, 3.06]);
+  for (let price = 1; price <= 500; price++) {
+    const split = splitPrice(price, 1, 5, terms), fees = feeLines(split, terms).lines;
+    assert.equal(Math.round((fees[0].tax + fees[1].tax) * 100), Math.round(split.feesTax * 100));
+    assert.ok(Math.abs(fees[1].tax - fees[1].fee * 0.18) < 0.0151);
+  }
 });
 test("self-operated location: no fees, and Bro & Bro keeps the profit", () => {
   const s = splitPrice(69, 35, 5, { ...own, platformFee: 7, revenueShare: 10 });
