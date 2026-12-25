@@ -55,8 +55,13 @@ html.capacitor-ios .ios-safe-top {
   padding-top: max(8px, env(safe-area-inset-top, 0px));
 }
 
-/* Keep focus visible for keyboard/switch-control users. */
-html.capacitor-ios :focus-visible {
+/* Keep focus visible for keyboard/switch-control users. Not for typing fields: a tap counts as :focus-visible there,
+ * so this drew a box around the text inside search bars. They show the caret and their own border instead.
+ */
+html.capacitor-ios :focus-visible:not(
+  input:not([type="checkbox"], [type="radio"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="range"]),
+  textarea
+) {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
