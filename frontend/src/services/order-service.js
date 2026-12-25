@@ -3,6 +3,10 @@ import { apiClient } from "./index";
 export const getMyOrders = () =>
   apiClient.get("/orders/me").then((r) => r.data);
 
+/** Only the orders the customer is waiting for now; light enough to ask for every few seconds. */
+export const getMyLiveOrders = () =>
+  apiClient.get("/orders/me/live").then((r) => r.data);
+
 export const cancelMyOrder = (orderId) =>
   apiClient.post(`/orders/${orderId}/cancel`).then((r) => r.data);
 

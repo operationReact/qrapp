@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import {
   getMyOrders,
+  getMyLiveOrders,
   getOrdersAdmin,
   getAdminOrderDashboard,
   getLiveOrdersAdmin,
@@ -16,6 +17,17 @@ export const myOrdersOptions = queryOptions({
   queryKey: ["orders", "my"],
   queryFn: getMyOrders,
   staleTime: 1000 * 30,
+});
+
+/** Quick while something is cooking, once a minute otherwise. */
+export const myLiveOrdersOptions = queryOptions({
+  queryKey: ["orders", "my", "live"],
+  queryFn: getMyLiveOrders,
+  staleTime: 3000,
+  retry: false,
+  refetchOnMount: "always",
+  refetchOnWindowFocus: "always",
+  refetchInterval: (query) => (query.state.data?.length ? 6000 : 60000),
 });
 
 export const adminOrdersOptions = (params = {}) =>

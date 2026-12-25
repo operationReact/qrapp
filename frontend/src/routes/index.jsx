@@ -20,6 +20,7 @@ import HomeMrpProductsSection from "@/components/home/HomeMrpProductsSection";
 import LocationLandingPage from "@/components/home/LocationLandingPage";
 import { useAuth } from "@/context/AuthContext";
 
+import LiveOrders from "@/components/home/live-order/LiveOrders";
 import SocialLocationDialog from "@/components/home/SocialLocationDialog";
 import React from "react";
 import "@/styles/customer-storefront.css";
@@ -285,6 +286,7 @@ function MenuPage() {
     <div ref={homeRef} className="page-shell customer-home-compact bb-storefront bb-premium-home bb-unified-home" data-meal-period={period.key}>
       {!isMobile && storefrontHeader}
       <MobileMenu storefront />
+      <LiveOrders />
       <SocialLocationDialog onSelect={handleLocationSelect} requested={orderingLocationRequested && !activeLocationId} onDismiss={() => setOrderingLocationRequested(false)}/>
       {offline && (
         <div className="container-premium py-3">
