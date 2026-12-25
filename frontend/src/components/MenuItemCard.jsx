@@ -129,6 +129,7 @@ export default function MenuItemCard({
         >
           {imageSrc && !imgError ? (
             <FastImage
+              sizes={horizontal ? "(max-width: 640px) 100vw, 480px" : "(max-width: 640px) 45vw, 200px"}
               src={imageSrc}
               alt={item.name}
               onError={() => setImgError(true)}

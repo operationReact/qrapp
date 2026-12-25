@@ -45,7 +45,7 @@ function ItemThumb({ src, alt, isVeg }) {
   return (
     <div className="relative shrink-0 w-14 h-14 rounded-lg overflow-hidden bg-slate-100 border border-slate-200">
       {src && !errored ? (
-        <FastImage width={240}
+        <FastImage sizes="64px"
           src={src}
           alt={alt}
           onError={() => setErrored(true)}

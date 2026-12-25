@@ -34,6 +34,7 @@ function ItemTile({ item }) {
       <div className="size-20 rounded-lg overflow-hidden border bg-zinc-50 relative">
         {src ? (
           <FastImage
+            sizes="80px"
             src={src}
             alt={item.itemName}
             loading="lazy"

@@ -41,6 +41,7 @@ function MealItemTile({ item }) {
       <div className="relative size-20 rounded-lg overflow-hidden border border-zinc-100 shadow-sm bg-zinc-50">
         {src ? (
           <FastImage
+            sizes="80px"
             src={src}
             alt={item.itemName}
             loading="lazy"

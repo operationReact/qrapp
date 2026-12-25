@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { QueryClient } from "@tanstack/react-query";
-import { smallImage } from "./smallImage.js";
+import { imageSrcSet, smallImage } from "./smallImage.js";
 import { isSavable, restoreSavedMenu, saveMenu } from "./savedMenu.js";
 
 const HOST = "https://broandbro-prod-media-1.s3.ap-south-1.amazonaws.com";
@@ -28,4 +28,22 @@ test("a saved menu shows at once but still counts as out of date", () => {
   const late = new QueryClient(); restoreSavedMenu(late, storage, Date.now() + 1000 * 60 * 60 * 24 * 4);
   assert.equal(late.getQueryData(["menu", 2, {}]), undefined);
   store.set("bb-saved-menu-v1", "{broken"); restoreSavedMenu(new QueryClient(), storage);
+});
+
+test("photos list every copy so sharp screens get a bigger one", () => {
+  const HOST2 = "https://bb.s3.ap-south-1.amazonaws.com";
+  assert.equal(imageSrcSet(`${HOST2}/locations/menu-images/2/a-1.png`),
+    `${HOST2}/locations/menu-images/2/a-1.w240.jpg 240w, ${HOST2}/locations/menu-images/2/a-1.w480.jpg 480w, ${HOST2}/locations/menu-images/2/a-1.w1024.jpg 1024w`);
+  assert.equal(imageSrcSet("https://example.com/a.png"), "");
+  assert.equal(imageSrcSet(`${HOST2}/locations/menu-images/2/a-1.w480.jpg`), "");
+});
+
+test("no photo is pinned to one small copy", async () => {
+  const { readFileSync, readdirSync, statSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const root = new URL("../components/", import.meta.url).pathname;
+  const files = [];
+  const walk = (dir) => readdirSync(dir).forEach((n) => { const p = join(dir, n); statSync(p).isDirectory() ? walk(p) : /\.jsx$/.test(n) && files.push(p); });
+  walk(root);
+  for (const f of files) assert.ok(!/<FastImage[^>]*\bwidth=\{/.test(readFileSync(f, "utf8")), `${f} pins a copy width; use sizes`);
 });

@@ -23,7 +23,7 @@ export default function ProductModal({ item, onClose }) {
 
             <div className="z-10 max-h-[90vh] w-full overflow-y-auto rounded-[1.75rem] bg-white p-4 shadow-xl md:max-w-md md:p-6">
                 {imageSrc && (
-                    <FastImage width={1024} loading="lazy" src={imageSrc} alt={item.name} className="mb-4 h-44 w-full rounded-2xl object-cover opacity-0 transition-opacity duration-500 md:h-56" onLoad={(e)=> e.currentTarget.classList.remove('opacity-0')} />
+                    <FastImage sizes="(max-width: 640px) 100vw, 640px" loading="lazy" src={imageSrc} alt={item.name} className="mb-4 h-44 w-full rounded-2xl object-cover opacity-0 transition-opacity duration-500 md:h-56" onLoad={(e)=> e.currentTarget.classList.remove('opacity-0')} />
                 )}
                 <h3 className="text-xl font-semibold">{item.name}</h3>
                 <p className="text-sm text-gray-600">{item.description}</p>

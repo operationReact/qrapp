@@ -45,7 +45,7 @@ function ProductDetailBody({ item, imageSrc, outOfStock, representativeImage }) 
     <>
       <div className="relative aspect-square bg-[#fff1ed]">
         {imageSrc ? (
-          <FastImage width={1024} src={imageSrc} alt={representativeImage ? "Representative artwork" : item.name} className="absolute inset-0 size-full object-contain p-6" />
+          <FastImage sizes="(max-width: 640px) 100vw, 640px" src={imageSrc} alt={representativeImage ? "Representative artwork" : item.name} className="absolute inset-0 size-full object-contain p-6" />
         ) : (
           <div className="size-full bg-[#faf7f3]" aria-hidden="true" />
         )}

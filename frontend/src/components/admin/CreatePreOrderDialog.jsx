@@ -180,7 +180,7 @@ export default function CreatePreOrderDialog({ open, onOpenChange, locationId })
                       )}
                     >
                       {item.imageUrl ? (
-                        <FastImage width={240}
+                        <FastImage sizes="64px"
                           src={item.imageUrl}
                           alt={item.name}
                           className="size-10 rounded-lg object-cover shrink-0"

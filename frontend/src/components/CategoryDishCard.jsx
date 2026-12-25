@@ -21,7 +21,7 @@ export default function CategoryDishCard({ item }) {
     <article className="flex items-start gap-3 p-3">
       <div className="relative shrink-0">
         {item.imageUrl ? (
-          <FastImage src={item.imageUrl} alt={item.name} loading="lazy" className="size-24 rounded-lg object-cover" />
+          <FastImage sizes="96px" src={item.imageUrl} alt={item.name} loading="lazy" className="size-24 rounded-lg object-cover" />
         ) : (
           <div className="flex size-24 items-center justify-center rounded-lg bg-gradient-to-br from-amber-100 to-orange-200 text-xs font-semibold text-amber-900">
             {item.category?.name || "Bro & Bro"}

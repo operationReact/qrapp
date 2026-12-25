@@ -564,7 +564,7 @@ export default function CategoriesManageModal({
                     <li key={item.id} className="flex items-center gap-3 p-2.5 rounded-md border border-border bg-card opacity-70">
                       <div className="size-8 rounded-md overflow-hidden bg-muted shrink-0">
                         {item.imageUrl ? (
-                          <FastImage width={240} src={item.imageUrl} alt={item.name} className="size-full object-cover opacity-60" />
+                          <FastImage sizes="64px" src={item.imageUrl} alt={item.name} className="size-full object-cover opacity-60" />
                         ) : (
                           <div className="size-full flex items-center justify-center text-zinc-300 text-base">🍽️</div>
                         )}
