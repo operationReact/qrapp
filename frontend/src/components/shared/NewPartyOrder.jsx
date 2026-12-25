@@ -379,7 +379,8 @@ export default function NewPartyOrder({
     if (!validate()) return;
     const clean = [...new Set(menuItems.map((i) => i.trim()).filter(Boolean))];
     createOrder.mutate({
-      eventDateTime: new Date(eventDateTime).toISOString().slice(0, 19),
+      // The time as it was picked. The server keeps it as written, so converting it to UTC moved a 7:00 PM party to 1:30 PM.
+      eventDateTime: `${eventDateTime.slice(0, 16)}:00`,
       numberOfPeople: Number(numberOfPeople),
       menuItems: clean,
       venue: venue.trim() || undefined,
