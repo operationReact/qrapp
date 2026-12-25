@@ -1,145 +1,37 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
 import PartyOrderCard from "@/components/admin/PartyOrderCard";
 import { partyOrdersOptions } from "@/query/options/party-orders";
-import { Skeleton } from "@/components/ui/skeleton";
-import { ConfettiIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group";
+import { groupParties, matchesParty, partyMoney, rupees } from "@/lib/partyOrders";
+import "@/styles/party-orders.css";
 
-export const Route = createFileRoute("/admin/(orders)/party-orders")({
-  component: PartyOrdersPage,
-});
+export const Route = createFileRoute("/admin/(orders)/party-orders")({ component: PartyOrdersPage });
 
-const STATUS_FILTERS = [
-  { label: "All", value: null },
-  { label: "New", value: "NEW" },
-  { label: "Under Review", value: "UNDER_REVIEW" },
-  { label: "Awaiting Estimate", value: "PENDING_ESTIMATE" },
-  { label: "Estimate Sent", value: "ESTIMATE_SENT" },
-  { label: "Advance Pending", value: "ADVANCE_PENDING" },
-  { label: "Confirmed", value: "CONFIRMED" },
-  { label: "Expired", value: "ESTIMATE_EXPIRED" },
-  { label: "Delivered", value: "DELIVERED" },
-  { label: "Rejected", value: "REJECTED" },
-  { label: "Completed", value: "COMPLETED" },
-  { label: "Cancelled", value: "CANCELLED" },
-];
-
+/** Party bookings in the order the work happens: price them, wait, cook, collect. */
 function PartyOrdersPage() {
-  const queryClient = useQueryClient();
-  const { data: orders = [], isLoading: loading } =
-    useQuery(partyOrdersOptions);
-  const [search, setSearch] = useState("");
-  const [activeStatus, setActiveStatus] = useState(null);
-
-  const filtered = useMemo(() => {
-    let result = orders;
-    if (activeStatus) result = result.filter((o) => o.status === activeStatus);
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      result = result.filter(
-        (o) =>
-          String(o.id).includes(q.replace(/^#/, "")) ||
-          o.userName?.toLowerCase().includes(q) ||
-          o.userPhone?.toLowerCase().includes(q) ||
-          o.venue?.toLowerCase().includes(q) ||
-          o.eventType?.toLowerCase().includes(q) ||
-          o.menuItems?.some((m) => m.toLowerCase().includes(q)),
-      );
-    }
-    return result;
-  }, [orders, search, activeStatus]);
-
-  const countFor = (status) =>
-    status ? orders.filter((o) => o.status === status).length : orders.length;
-
-  return (
-    <>
-      {/* ── Page Header ───────────────────────────────────────────────── */}
-      <div className="admin-control-center min-h-screen bg-[var(--cc-page)] pb-10 text-[var(--cc-text)]">
-      <div className="mx-auto max-w-[1200px] px-4 pt-3 pb-3 md:px-6">
-        <h1 className="sr-only">
-          Party Orders
-        </h1>
-        <p className="mt-1.5 text-[13px] text-[var(--cc-secondary-text)]">
-          Manage catering requests and estimates.
-        </p>
-      </div>
-
-      <div className="mx-auto max-w-[1200px] space-y-3 px-4 pb-6 md:px-6">
-        {/* ── Search ──────────────────────────────────────────────────── */}
-        <InputGroup className="h-11 w-full max-w-sm rounded-[10px] border-[var(--cc-border)] bg-white">
-          <InputGroupAddon>
-            <MagnifyingGlassIcon weight="bold" />
-          </InputGroupAddon>
-          <InputGroupInput
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search customer, event or order"
-          />
-        </InputGroup>
-
-        <div className="grid grid-cols-3 gap-2" aria-label="Quick order filters">
-          {[["New requests","NEW"],["Estimates sent","ESTIMATE_SENT"],["Confirmed","CONFIRMED"]].map(([label,status])=><button type="button" key={status} onClick={()=>setActiveStatus(activeStatus===status?null:status)} aria-pressed={activeStatus===status} className={`min-w-0 rounded-xl border p-2 text-left ${activeStatus===status?"border-primary bg-primary/5":"border-[var(--cc-border)] bg-white"}`}><span className="block text-[11px] text-muted-foreground">{label}</span><strong className="block text-xl tabular-nums">{countFor(status)}</strong></button>)}
-        </div>
-        <div className="flex items-center gap-2">
-          <label htmlFor="party-order-status" className="shrink-0 text-xs font-medium">Status</label>
-          <select id="party-order-status" value={activeStatus??""} onChange={e=>setActiveStatus(e.target.value||null)} className="min-w-0 flex-1 rounded-lg border border-input bg-background p-2 text-sm min-h-10">
-            {STATUS_FILTERS.map(({label,value})=><option key={label} value={value??""}>{label} ({countFor(value)})</option>)}
-          </select>
-        </div>
-        <div>
-            {/* ── Grid ────────────────────────────────────────────────────── */}
-            {loading ? (
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <Skeleton key={i} className="h-64 rounded-xl" />
-                ))}
-              </div>
-            ) : filtered.length === 0 ? (
-              <Empty className="border">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <ConfettiIcon weight="duotone" />
-                  </EmptyMedia>
-                  <EmptyTitle>No party orders</EmptyTitle>
-                  <EmptyDescription>
-                    {orders.length === 0
-                      ? "No party orders created seeking estimates"
-                      : "No orders match your filters."}
-                  </EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {filtered.map((order) => (
-                  <PartyOrderCard
-                    key={order.id}
-                    order={order}
-                    onEstimateSubmitted={() =>
-                      queryClient.invalidateQueries({
-                        queryKey: ["party-orders"],
-                      })
-                    }
-                  />
-                ))}
-              </div>
-            )}
-        </div>
-      </div>
-      </div>
-    </>
-  );
+  const { data, isLoading, isError, refetch } = useQuery({ ...partyOrdersOptions, refetchInterval: 30000 });
+  const [words, setWords] = useState(""), [picked, setPicked] = useState(null);
+  const orders = Array.isArray(data) ? data : [], money = partyMoney(orders), searching = Boolean(words.trim());
+  const groups = groupParties(orders.filter((order) => matchesParty(order, words)));
+  // Open on the first list with work in it.
+  const current = groups.find((group) => group.key === picked) || groups.find((group) => group.orders.length) || groups[0];
+  const shown = searching && !picked ? groups.flatMap((group) => group.orders) : current.orders;
+  return <main className="pq" data-testid="admin-party-orders">
+    <h1 className="sr-only">Party Orders</h1>
+    <dl className="pq-money">
+      <div><dt>Booked parties</dt><dd>{isLoading ? "—" : rupees(money.worth, 0)}</dd></div>
+      <div data-due><dt>Still to collect</dt><dd>{isLoading ? "—" : rupees(money.due, 0)}</dd></div>
+      <p>{money.count === 0 ? "No party is confirmed yet" : `${money.count} ${money.count === 1 ? "party" : "parties"} confirmed or delivered`}</p>
+    </dl>
+    <div className="pq-find"><MagnifyingGlassIcon size={19} aria-hidden="true" />
+      <input type="text" inputMode="search" value={words} onChange={(event) => { setWords(event.target.value); setPicked(null); }} placeholder="Name, phone, dish or booking number" aria-label="Search party orders" />
+      {words && <button type="button" aria-label="Clear search" onClick={() => setWords("")}><XIcon size={18} aria-hidden="true" /></button>}</div>
+    <div className="pq-groups" role="group" aria-label="Party orders to show">{groups.map((group) => <button key={group.key} type="button" data-group={group.key} aria-pressed={searching && !picked ? false : current.key === group.key} onClick={() => setPicked(group.key)}><b>{group.orders.length}</b><span>{group.label}</span></button>)}</div>
+    {isError && <div className="pq-none" role="alert">Could not load the party orders.<button type="button" onClick={() => refetch()}>Try again</button></div>}
+    {isLoading ? <div className="po-list" role="status" aria-label="Loading party orders"><div className="po-ghost" /><div className="po-ghost" /><div className="po-ghost" /></div>
+      : shown.length ? <div className="po-list">{shown.map((order) => <PartyOrderCard key={order.id} order={order} />)}</div>
+        : !isError && <div className="pq-none">{searching ? <>No booking matches “{words.trim()}”<button type="button" onClick={() => { setWords(""); setPicked(null); }}>Clear search</button></> : orders.length ? current.empty : "Party bookings will show up here."}</div>}
+  </main>;
 }

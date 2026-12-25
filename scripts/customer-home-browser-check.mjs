@@ -192,6 +192,7 @@ try {
      await page.waitForFunction(n=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign "+n+"']")?.getAttribute("aria-current")==="true",n);
      await page.waitForFunction(()=>document.fonts.status==="loaded");
      assert.equal(await hero.locator('[data-campaign-active="true"]').getAttribute("data-motion-scene"),["preorder","combo","party","wall"][n-1]);
+     if(n===4){const gap=await hero.locator('[data-campaign-active="true"]').evaluate(el=>{const second=el.querySelector(".wh-second").getBoundingClientRect();return {overlap:[...el.querySelectorAll(".wh-print")].some(p=>{const r=p.getBoundingClientRect();return r.bottom>second.top+4&&r.left<second.right&&r.right>second.left})}});assert.equal(gap.overlap,false,"Party photos must not touch the buttons at "+width);await page.screenshot({path:out+"/"+width+"-wall-hero.png",animations:"disabled"});}
      const layout=await hero.locator('[data-campaign-active="true"]').evaluate(el=>{
        const panel=el.getBoundingClientRect(), content=el.querySelector(".campaign-content").getBoundingClientRect();
        const children=[...el.querySelector(".campaign-content").children].map(node=>{

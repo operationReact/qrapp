@@ -104,3 +104,45 @@ export function phoneOf(value) {
   if (local.length === 10) return { label: `+91 ${local.slice(0, 5)} ${local.slice(5)}`, href: `tel:+91${local}` };
   return digits.length > 5 ? { label: String(value).trim(), href: `tel:+${digits}` } : null;
 }
+
+/** A pre-order's way through the kitchen. The tone is its colour in kitchen-queue.css. */
+export const PRE_STAGES = {
+  ORDER_PLACED: { label: "Booked", tone: "BOOKED", next: "PREPARING", action: "Start preparing" },
+  PREPARING: { label: "Cooking", tone: "COOKING", next: "READY", action: "Mark ready" },
+  READY: { label: "Ready", tone: "READY", next: "COMPLETED", action: "Hand over" },
+  COMPLETED: { label: "Done", tone: "DONE", next: null },
+};
+
+/** What is still to be cooked for these pre-orders, most plates first. */
+export function prepList(orders) {
+  const dishes = new Map();
+  for (const order of orders) if (order.status === "ORDER_PLACED" || order.status === "PREPARING") for (const item of order.items || []) {
+    if (order.status === "PREPARING" && item.ready) continue;
+    const key = item.itemId ?? item.name, dish = dishes.get(key) || { name: item.name || "Item", item, count: 0 };
+    dish.count += Number(item.quantity) || 1;
+    dishes.set(key, dish);
+  }
+  return [...dishes.values()].sort((a, b) => b.count - a.count);
+}
+
+/** "11:30 am" from the India time the server sends without a zone. */
+export function pickupTime(value) {
+  const [, hour, minute] = /T(\d\d):(\d\d)/.exec(String(value ?? "")) || [];
+  return hour ? `${Number(hour) % 12 || 12}:${minute} ${Number(hour) < 12 ? "am" : "pm"}` : "—";
+}
+export function dayOf(day) {
+  const date = new Date(`${day}T00:00:00Z`), words = (options) => new Intl.DateTimeFormat("en-IN", { ...options, timeZone: "UTC" }).format(date);
+  return { weekday: words({ weekday: "short" }), day: words({ day: "numeric" }), month: words({ month: "short" }) };
+}
+
+/** Finished orders under the day they were finished, newest day first. */
+export function byDay(orders) {
+  const days = [];
+  for (const order of orders) {
+    const day = String(order.completedAt || order.createdAt || "").slice(0, 10);
+    let group = days.find((one) => one.day === day);
+    if (!group) days.push(group = { day, orders: [] });
+    group.orders.push(order);
+  }
+  return days.sort((a, b) => b.day.localeCompare(a.day));
+}

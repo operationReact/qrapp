@@ -94,10 +94,10 @@ export default function PartyOrderEstimateDialog({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["party-orders"] });
       onSubmitted?.();
-      toast.success("Estimate submitted successfully");
+      toast.success("Price sent to the customer");
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.message || "Failed to submit estimate");
+      toast.error(err?.response?.data?.message || "Could not send the price");
     },
   });
 
@@ -172,7 +172,7 @@ export default function PartyOrderEstimateDialog({
       <DialogContent className="flex max-h-[90dvh] w-full max-w-[calc(100%-1rem)] min-w-0 flex-col gap-3 overflow-hidden p-4 sm:max-w-2xl sm:p-6">
         <DialogHeader>
           <DialogTitle className="pr-8 text-base md:text-lg">
-            {order.estimatedAmount ? "Update Estimate" : "Prepare Estimate"}
+            {order.estimatedAmount ? "Change the price" : "Set the price"}
           </DialogTitle>
           <DialogDescription className="text-secondary-foreground">
             {order?.userName ? (
@@ -180,7 +180,7 @@ export default function PartyOrderEstimateDialog({
                 <UserIcon weight="duotone" /> Order #{order.id} · {order.userName}
               </span>
             ) : (
-              "Set per-item pricing and send estimate to customer."
+              "Price each dish and send it to the customer."
             )}
           </DialogDescription>
         </DialogHeader>
@@ -348,7 +348,7 @@ export default function PartyOrderEstimateDialog({
           {/* Estimate note (visible to customer) */}
           <Field>
             <FieldLabel htmlFor="estimate-note">
-              Estimate Note{" "}
+              Note{" "}
               <span className="text-muted-foreground text-xs font-normal">
                 (visible to customer)
               </span>
@@ -370,9 +370,9 @@ export default function PartyOrderEstimateDialog({
           {/* Admin notes (internal only) */}
           <Field>
             <FieldLabel htmlFor="admin-notes">
-              Admin Notes{" "}
+              Team note{" "}
               <span className="text-red-500 text-xs font-normal">
-                (internal only — not shown to customer)
+                (never shown to the customer)
               </span>
             </FieldLabel>
             <FieldContent>
@@ -390,7 +390,7 @@ export default function PartyOrderEstimateDialog({
 
           {/* Expiry hours */}
           <Field className="flex flex-wrap items-center gap-2">
-            <FieldLabel htmlFor="expiry-hours">Estimate valid for</FieldLabel>
+            <FieldLabel htmlFor="expiry-hours">Price valid for</FieldLabel>
             <FieldContent>
               <Input
                 name="expiry-hours"
@@ -420,7 +420,7 @@ export default function PartyOrderEstimateDialog({
             type="submit"
             disabled={submitMutation.isPending}
           >
-            {submitMutation.isPending ? "Submitting…" : order.estimatedAmount ? "Update Estimate" : "Send Estimate"}
+            {submitMutation.isPending ? "Sending…" : "Send price"}
           </Button>
         </DialogFooter>
       </DialogContent>

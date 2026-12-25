@@ -97,3 +97,26 @@
  .bb-ap-period-fields label:last-child { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; gap:8px; }
  .bb-ap-period-fields label:last-child select { width:112px; margin-top:0; min-height:36px; height:36px; }
 }
+/* The page itself: bigger targets, and every status in the colour of its cards. */
+.bb-ap-page .bb-ap-page-tools { border:0; background:none; gap:10px; }
+.bb-ap-page .bb-ap-action-strip { grid-template-columns:1fr 1fr 1fr 44px; gap:7px; }
+.bb-ap-page .bb-ap-action-strip button { min-height:44px; border:0; border-radius:14px; background:#fff; box-shadow:0 0 0 1px #2b1a1414; font-size:14.5px; }
+.bb-ap-page .bb-ap-action-strip .bb-ap-primary { background:#1c1917; color:#fff; }
+.bb-ap-page .bb-ap-stat-strip { gap:7px; border:0; border-radius:0; overflow:visible; }
+.bb-ap-page .bb-ap-stat-strip button { --s:#5a2be2; --w:#efe9fe; min-height:60px; align-content:center; border:0; border-radius:16px; background:var(--w); color:var(--s); transition:background-color .18s,color .18s; }
+.bb-ap-page .bb-ap-stat-strip [data-stat=TODAY] { --s:#8a4b00; --w:#ffeecd; }
+.bb-ap-page .bb-ap-stat-strip [data-stat=TOMORROW] { --s:#0b63c4; --w:#e3effd; }
+.bb-ap-page .bb-ap-stat-strip [data-stat=OVERDUE] { --s:#c00d28; --w:#fde4e8; }
+.bb-ap-page .bb-ap-stat-strip span { font-size:13px; font-weight:650; color:inherit; }
+.bb-ap-page .bb-ap-stat-strip button[aria-pressed=true] { background:var(--s); color:#fff; }
+.bb-ap-page .bb-ap-stat-strip button[aria-pressed=true] span { color:#fff; }
+.bb-ap-page .bb-ap-order-search :is(.bb-ap-search,.bb-ap-date) { height:46px; border:0; border-radius:14px; background:#fff; box-shadow:0 0 0 1px #2b1a1418; }
+.bb-ap-page .bb-ap-order-search input { font-size:16px; }
+.bb-ap-page .bb-ap-date input { font-size:14px; }
+.bb-ap-page .bb-ap-date button { min-width:32px; min-height:44px; }
+.bb-ap-page .bb-ap-scroll-chips { margin:0 -12px; padding:2px 12px; }
+.bb-ap-page .bb-ap-scroll-chips button { --s:#1c1917; min-height:44px; padding:0 14px; border:0; border-radius:22px; box-shadow:0 0 0 1px #2b1a1418; font-size:14px; font-weight:650; color:var(--s); }
+.bb-ap-page .bb-ap-scroll-chips [data-status=OVERDUE] { --s:#c00d28; }.bb-ap-page .bb-ap-scroll-chips [data-status=PRE_ORDERED] { --s:#5a2be2; }.bb-ap-page .bb-ap-scroll-chips [data-status=ORDER_PLACED] { --s:#0b63c4; }
+.bb-ap-page .bb-ap-scroll-chips [data-status=PREPARING] { --s:#b84700; }.bb-ap-page .bb-ap-scroll-chips [data-status=READY] { --s:#08814a; }.bb-ap-page .bb-ap-scroll-chips [data-status=COMPLETED] { --s:#3f5468; }.bb-ap-page .bb-ap-scroll-chips [data-status=CANCELLED] { --s:#66605c; }
+.bb-ap-page .bb-ap-scroll-chips button[aria-pressed=true] { background:var(--s); color:#fff; box-shadow:none; }
+.bb-ap-page .kp-card { max-width:520px; }

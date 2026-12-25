@@ -1,246 +1,98 @@
+import PropTypes from "prop-types";
 import { useState } from "react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  acceptPartyOrderEstimate,
-  rejectPartyOrderEstimate,
-  payPartyOrderAdvance,
-  payPartyOrderBalance,
-  requestPartyOrderCallback,
-  cancelMyPartyOrder,
-} from "@/services/party-order-service";
+import { acceptPartyOrderEstimate, rejectPartyOrderEstimate, payPartyOrderAdvance, payPartyOrderBalance, requestPartyOrderCallback, cancelMyPartyOrder } from "@/services/party-order-service";
 import { toast } from "sonner";
+import { CaretDownIcon, CheckCircleIcon, ClockIcon, MapPinIcon, PhoneCallIcon, PhoneIcon, UsersIcon } from "@phosphor-icons/react";
 import CountdownTimer from "@/components/CountdownTimer";
 import CustomerHallPhotoUpload from "@/components/CustomerHallPhotoUpload";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { DateLeaf, Dishes } from "@/components/party/PartyBits";
 import { hasPhotoSharing } from "@/lib/loginOptions";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { cn } from "@/lib/utils";
-import {
-  CalendarIcon,
-  UsersIcon,
-  MapPinIcon,
-  PhoneIcon,
-  ForkKnifeIcon,
-  CheckCircleIcon,
-  PhoneCallIcon,
-  ConfettiIcon,
-} from "@phosphor-icons/react";
+import { advanceOf, balanceOf, eventName, leafOf, rupees, statusOf, totalOf } from "@/lib/partyOrders";
 
 const ADMIN_PHONE = import.meta.env.VITE_ADMIN_PHONE || "";
+const STEPS = ["Request", "Price", "Booked", "Done"];
 
-function formatDate(d) {
-  if (!d) return "—";
-  return new Date(d).toLocaleString("en-IN", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-}
-
-function formatCurrency(v) {
-  if (v == null) return "—";
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  }).format(v);
-}
-
-const STATUS_STYLES = {
-  NEW: "bg-sky-50 text-sky-700 border-sky-200",
-  UNDER_REVIEW: "bg-orange-50 text-orange-700 border-orange-200",
-  PENDING_ESTIMATE: "bg-amber-50 text-amber-700 border-amber-200",
-  ESTIMATE_SENT: "bg-violet-50 text-violet-700 border-violet-200",
-  ESTIMATE_EXPIRED: "bg-red-50 text-red-700 border-red-200",
-  ADVANCE_PENDING: "bg-amber-50 text-amber-700 border-amber-200",
-  CONFIRMED: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  REJECTED: "bg-red-50 text-red-700 border-red-200",
-  CANCELLED: "bg-zinc-100 text-zinc-500 border-zinc-200",
-  DELIVERED: "bg-blue-50 text-blue-700 border-blue-200",
-  COMPLETED: "bg-green-50 text-green-700 border-green-200",
-};
-
-const STATUS_LABEL = {
-  NEW: "Submitted",
-  UNDER_REVIEW: "Under Review",
-  PENDING_ESTIMATE: "Awaiting Estimate",
-  ESTIMATE_SENT: "Estimate Ready",
-  ESTIMATE_EXPIRED: "Estimate Expired",
-  ADVANCE_PENDING: "Advance Pending",
-  CONFIRMED: "Booking Confirmed",
-  REJECTED: "Estimate Rejected",
-  CANCELLED: "Cancelled",
-  DELIVERED: "Delivered — Balance Due",
-  COMPLETED: "Completed",
-};
-
-function StatusBadge({ status }) {
-  const cls =
-    STATUS_STYLES[status] ?? "bg-zinc-100 text-zinc-600 border-zinc-200";
-  return (
-    <Badge className={cn("h-6", cls)}>
-      {STATUS_LABEL[status] ?? status?.replace(/_/g, " ") ?? "—"}
-    </Badge>
-  );
-}
-
+/** One party booking: when it is, where it stands, and the one thing to do next. */
 export default function UserPartyOrderCard({ order }) {
   const queryClient = useQueryClient();
-  const [confirmAction, setConfirmAction] = useState(null);
-  const [showAllItems, setShowAllItems] = useState(false);
-
-  const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: ["my-party-orders"] });
-
-  const acceptMut = useMutation({
-    mutationFn: () => acceptPartyOrderEstimate(order.id),
-    onSuccess: () => {
-      return invalidate().then(() => {
-      toast.success("Estimate accepted! Please pay the advance.");
-      });
-    },
-    onError: (e) =>
-      toast.error(e?.response?.data?.message || "Failed to accept estimate"),
+  const [asking, setAsking] = useState(null);
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["my-party-orders"] });
+  const options = (call, done, failed) => ({
+    mutationFn: () => call(order.id),
+    onSuccess: async () => { await invalidate(); toast.success(done); },
+    onError: (error) => toast.error(error?.response?.data?.message || failed),
   });
+  const accept = useMutation(options(acceptPartyOrderEstimate, "Price accepted. The advance comes next.", "Could not accept the price"));
+  const reject = useMutation(options(rejectPartyOrderEstimate, "Price declined.", "Could not decline the price"));
+  const advancePaid = useMutation(options(payPartyOrderAdvance, "Advance recorded. Your booking is confirmed.", "Could not record the advance"));
+  const balancePaid = useMutation(options(payPartyOrderBalance, "Balance recorded. All done.", "Could not record the balance"));
+  const callback = useMutation(options(requestPartyOrderCallback, "We will call you soon.", "Could not ask for a call"));
+  const cancel = useMutation(options(cancelMyPartyOrder, "Booking cancelled.", "Could not cancel the booking"));
+  const busy = [accept, reject, advancePaid, balancePaid, callback, cancel].some((action) => action.isPending);
 
-  const rejectMut = useMutation({
-    mutationFn: () => rejectPartyOrderEstimate(order.id),
-    onSuccess: () => {
-      return invalidate().then(() => {
-      toast.success("Estimate rejected.");
-      });
-    },
-    onError: (e) =>
-      toast.error(e?.response?.data?.message || "Failed to reject estimate"),
-  });
-
-  const payMut = useMutation({
-    mutationFn: () => payPartyOrderAdvance(order.id),
-    onSuccess: () => {
-      return invalidate().then(() => {
-      toast.success("Advance recorded. Booking is now confirmed.");
-      });
-    },
-    onError: (e) =>
-      toast.error(e?.response?.data?.message || "Failed to process payment"),
-  });
-
-  const callbackMut = useMutation({
-    mutationFn: () => requestPartyOrderCallback(order.id),
-    onSuccess: () => {
-      return invalidate().then(() => {
-      toast.success("Callback requested. Our team will contact you shortly.");
-      });
-    },
-    onError: (e) =>
-      toast.error(e?.response?.data?.message || "Failed to request callback"),
-  });
-
-  const cancelMut = useMutation({
-    mutationFn: () => cancelMyPartyOrder(order.id),
-    onSuccess: () => {
-      return invalidate().then(() => {
-      toast.success("Order cancelled.");
-      });
-    },
-    onError: (e) =>
-      toast.error(e?.response?.data?.message || "Failed to cancel order"),
-  });
-
-  const payBalanceMut = useMutation({
-    mutationFn: () => payPartyOrderBalance(order.id),
-    onSuccess: () => {
-      return invalidate().then(() => {
-      toast.success("Balance recorded. Order is now completed.");
-      });
-    },
-    onError: (e) =>
-      toast.error(e?.response?.data?.message || "Failed to process balance payment"),
-  });
-
-  const status = order.status;
-  const total = order.estimatedTotalAmount ?? order.estimatedAmount;
-  const advance = order.advanceRequiredAmount ?? (total == null ? null : Number(total) * .3);
-  const balance = order.balanceAmount;
-  const menu = Array.isArray(order.menuItems) ? order.menuItems : [];
-  const quotes = (Array.isArray(order.menuItemDetails) ? order.menuItemDetails : []).filter(item => item.quotedPrice != null);
-  const stage = {NEW:0, UNDER_REVIEW:0, PENDING_ESTIMATE:0, ESTIMATE_SENT:1, ADVANCE_PENDING:1, CONFIRMED:2, DELIVERED:2, COMPLETED:3}[status];
-  const canCancel = ["NEW","UNDER_REVIEW","PENDING_ESTIMATE","ESTIMATE_SENT"].includes(status);
-  const canContact = !["CONFIRMED","CANCELLED","COMPLETED"].includes(status);
-  const busy = [acceptMut, rejectMut, payMut, payBalanceMut, callbackMut, cancelMut].some(m => m.isPending);
-  const validAmount = value => value != null && Number.isFinite(Number(value)) && Number(value) >= 0;
-  const event = order.eventType ? (/event$/i.test(order.eventType) ? order.eventType : order.eventType + " Event") : "Party order";
-  const actions = {
-    accept: { title: "Accept estimate?", description: "Accept " + formatCurrency(total) + " and proceed to advance payment.", label: "Accept estimate", mutation: acceptMut },
-    reject: { title: "Reject estimate?", description: "This closes your catering request.", label: "Reject estimate", mutation: rejectMut },
-    advance: { title: "Confirm advance?", description: "Record advance of " + formatCurrency(advance) + ". Only confirm if already paid; this action does not charge your payment method.", label: "Confirm advance", mutation: payMut },
-    balance: { title: "Confirm balance?", description: "Record balance of " + formatCurrency(balance) + ". Only confirm if already paid; this action does not charge your payment method.", label: "Confirm balance", mutation: payBalanceMut },
-    cancel: { title: "Cancel party order?", description: "This cancels your catering request.", label: "Cancel order", mutation: cancelMut },
-  };
-  const confirmation = actions[confirmAction];
+  const { status } = order, info = statusOf(order), leaf = leafOf(order), total = totalOf(order), advance = advanceOf(order), balance = balanceOf(order);
+  const quotes = (Array.isArray(order.menuItemDetails) ? order.menuItemDetails : []).filter((item) => item.quotedPrice != null);
   const expired = order.estimateExpiresAt && Date.parse(order.estimateExpiresAt) <= Date.now();
+  const canCancel = ["NEW", "UNDER_REVIEW", "PENDING_ESTIMATE", "ESTIMATE_SENT"].includes(status);
+  const canContact = !["CONFIRMED", "CANCELLED", "COMPLETED"].includes(status);
+  const shown = total ?? (Number(order.quotedTotal) > 0 ? Number(order.quotedTotal) : null);
+  const recordOnly = "Do this only if you have already paid. No money is taken here.";
+  const ask = {
+    accept: { title: `Accept ${rupees(total)}?`, text: `Your advance will be ${rupees(advance)}.`, label: "Accept price", action: accept },
+    reject: { title: "Decline this price?", text: "This closes your request.", label: "Decline price", action: reject },
+    advance: { title: `Advance of ${rupees(advance)} paid?`, text: recordOnly, label: "Yes, I paid", action: advancePaid },
+    balance: { title: `Balance of ${rupees(balance)} paid?`, text: recordOnly, label: "Yes, I paid", action: balancePaid },
+    cancel: { title: "Cancel this booking?", text: "This cancels your party request.", label: "Cancel booking", action: cancel },
+  }[asking];
 
   return <>
-    <article className="bb-party-card" data-testid="customer-party-order-card">
-      <div className="bb-party-card-top">
-        <span className="bb-party-event-icon"><ConfettiIcon size={21} weight="duotone"/></span>
-        <div className="bb-party-title">
-          <small>Booking #{order.id}</small>
-          <h2>{event}</h2>
-        </div>
-        {!validAmount(total) && Number(order.quotedTotal) > 0 && <div className="bb-party-total"><small>Price shown</small><strong>{formatCurrency(order.quotedTotal)}</strong></div>}
-        {validAmount(total) && <div className="bb-party-total"><small>{status === "COMPLETED" ? "Total" : "Estimate"}</small><strong>{formatCurrency(total)}</strong></div>}
+    <article className="po-card" data-party={status} data-testid="customer-party-order-card">
+      <div className="po-top">
+        <DateLeaf order={order} />
+        <div className="po-name"><h2>{eventName(order)}</h2><p>Booking #{order.id}</p><span className="po-status">{info.mine}</span></div>
+        {shown != null && <div className="po-price"><small>{total == null ? "Price shown" : status === "COMPLETED" ? "Total" : "Price"}</small><strong>{rupees(shown)}</strong></div>}
       </div>
-      <div className="bb-party-status"><StatusBadge status={status}/>{order.callbackRequested && <span className="bb-party-callback"><CheckCircleIcon size={14}/> Callback requested</span>}</div>
-      <div className="bb-party-meta">
-        <span><CalendarIcon size={16}/>{formatDate(order.eventDateTime)}</span>
-        <span><UsersIcon size={16}/>{order.numberOfPeople ?? "—"} guests</span>
-        {order.venue && <span className="bb-party-venue"><MapPinIcon size={16}/>{order.venue}</span>}
+      <div className="po-facts">
+        {leaf && <span><ClockIcon size={17} aria-hidden="true" />{leaf.time}{info.step != null && leaf.days >= 0 && ` · ${leaf.away}`}</span>}
+        <span><UsersIcon size={17} aria-hidden="true" />{order.numberOfPeople ?? "—"} guests</span>
+        {order.venue && <span><MapPinIcon size={17} aria-hidden="true" />{order.venue}</span>}
       </div>
-      {menu.length > 0 && <div className="bb-party-menu"><ForkKnifeIcon size={16}/><div><p>{(showAllItems ? menu : menu.slice(0,3)).join(" · ")}</p>{menu.length > 3 && <button className="bb-party-link" onClick={()=>setShowAllItems(v=>!v)}>{showAllItems ? "Show less" : "+" + (menu.length-3) + " more"}</button>}</div></div>}
-      {stage != null && <ol className="bb-order-progress bb-party-progress" aria-label="Booking progress">
-        {["Request","Estimate","Booking","Complete"].map((label,i)=><li key={label} data-state={stage>i || status==="COMPLETED"?"done":stage===i?"current":"pending"} aria-current={stage===i?"step":undefined}><span className="bb-order-progress-track"/>{label}</li>)}
-      </ol>}
-      {status === "ESTIMATE_SENT" && <section className="bb-party-panel">
-        <div className="bb-party-panel-head"><strong>Review estimate</strong>{validAmount(advance)&&<span>Advance {formatCurrency(advance)}</span>}</div>
-        {order.estimateExpiresAt && <CountdownTimer targetDate={order.estimateExpiresAt} label="Expires in" expiredLabel="Expired"/>}
-        {(quotes.length>0 || order.estimateNote) && <details className="bb-party-details"><summary>Quote details</summary>{quotes.length>0&&<p className="bb-party-muted">Price per guest</p>}{quotes.map((item,i)=><div className="bb-party-line" key={item.id??i}><span>{item.itemName}</span><strong>{formatCurrency(item.quotedPrice)}</strong></div>)}{order.estimateNote&&<p>{order.estimateNote}</p>}</details>}
-        <div className="bb-party-panel-actions"><Button variant="outline" disabled={busy} onClick={()=>setConfirmAction("reject")}>Reject</Button><Button disabled={busy||expired||!validAmount(total)} onClick={()=>setConfirmAction("accept")}>Accept estimate</Button></div>
-      </section>}
-      {status === "ADVANCE_PENDING" && <section className="bb-party-panel bb-party-payment">
-        <div className="bb-party-panel-head"><div><strong>Advance due</strong></div><strong className="bb-party-due">{formatCurrency(advance)}</strong></div>
-        <Button disabled={busy||!validAmount(advance)} onClick={()=>setConfirmAction("advance")}>{payMut.isPending ? "Processing…" : "Confirm advance · "+formatCurrency(advance)}</Button>
-        <p className="bb-party-muted">Payment confirmation only · no online charge</p>
-      </section>}
-      {status === "CONFIRMED" && <section className="bb-party-panel bb-party-confirmed"><p><CheckCircleIcon size={17}/> Booking confirmed. Our team will contact you.</p>{order.eventCountdownStarted&&order.eventDateTime&&<CountdownTimer targetDate={order.eventDateTime} label="Event starts in" expiredLabel="Event date passed"/>}</section>}
-      {status === "DELIVERED" && <section className="bb-party-panel bb-party-payment">
-        <div className="bb-party-panel-head"><div><strong>Balance due</strong><p>Advance recorded: {formatCurrency(order.advancePaidAmount)}</p></div><strong className="bb-party-due">{formatCurrency(balance)}</strong></div>
-        <Button disabled={busy||!validAmount(balance)} onClick={()=>setConfirmAction("balance")}>{payBalanceMut.isPending?"Processing…":"Confirm balance · "+formatCurrency(balance)}</Button>
-        <p className="bb-party-muted">Payment confirmation only · no online charge</p>
-      </section>}
-      {hasPhotoSharing() && <CustomerHallPhotoUpload order={order}/>}
-      {order.specialNotes && <details className="bb-party-details"><summary>Your note</summary><p>{order.specialNotes}</p></details>}
-      {(canContact && (ADMIN_PHONE || !order.callbackRequested) || canCancel) && <div className="bb-party-actions">
-        {canContact && ADMIN_PHONE && <a href={"tel:"+ADMIN_PHONE}><PhoneIcon size={16}/> Call admin</a>}
-        {canContact && !order.callbackRequested && <button disabled={busy} onClick={()=>callbackMut.mutate()}><PhoneCallIcon size={16}/>{callbackMut.isPending?"Requesting…":"Request callback"}</button>}
-        {canCancel && <button disabled={busy} onClick={()=>setConfirmAction("cancel")}>Cancel order</button>}
+      <Dishes items={order.menuItems} />
+      {info.step != null && <ol className="po-steps" aria-label="Booking progress">{STEPS.map((label, i) => <li key={label} data-state={info.step > i || status === "COMPLETED" ? "done" : info.step === i ? "now" : undefined} aria-current={info.step === i ? "step" : undefined}>{label}</li>)}</ol>}
+      {status === "ESTIMATE_SENT" ? <section className="po-pay" aria-label="Your price">
+        <div className="po-pay-line"><span>Advance to book</span><strong>{rupees(advance)}</strong></div>
+        {order.estimateExpiresAt && <CountdownTimer targetDate={order.estimateExpiresAt} label="Price valid for" expiredLabel="Price expired" className="po-count" />}
+        {order.estimateNote && <p>{order.estimateNote}</p>}
+        <div className="po-two"><button type="button" className="po-plain" disabled={busy} onClick={() => setAsking("reject")}>Decline</button><button type="button" className="po-go" disabled={busy || expired || total == null} onClick={() => setAsking("accept")}>Accept price</button></div>
+      </section>
+        : status === "ADVANCE_PENDING" ? <section className="po-pay" aria-label="Advance">
+          <div className="po-pay-line"><span>Advance due</span><strong>{rupees(advance)}</strong></div>
+          <button type="button" className="po-go" disabled={busy || advance == null} onClick={() => setAsking("advance")}>{advancePaid.isPending ? "Saving…" : "I paid the advance"}</button><p>Pay our team first. No money is taken in the app.</p>
+        </section>
+          : status === "DELIVERED" ? <section className="po-pay" aria-label="Balance">
+            <div className="po-pay-line"><span>Balance due</span><strong>{rupees(balance)}</strong></div>
+            <button type="button" className="po-go" disabled={busy || balance == null} onClick={() => setAsking("balance")}>{balancePaid.isPending ? "Saving…" : "I paid the balance"}</button><p>{order.advancePaidAmount != null && `Advance received: ${rupees(order.advancePaidAmount)}. `}No money is taken in the app.</p>
+          </section>
+            : <p className="po-next">{info.next}</p>}
+      {hasPhotoSharing() && <CustomerHallPhotoUpload order={order} />}
+      {(quotes.length > 0 || order.specialNotes) && <details className="po-more"><summary>Details<CaretDownIcon size={17} aria-hidden="true" /></summary><div className="po-more-body">
+        {quotes.length > 0 && <div><h3>Price per guest</h3><dl className="po-lines">{quotes.map((item, i) => <div key={item.id ?? i}><dt>{item.itemName}</dt><dd>{rupees(item.quotedPrice)}</dd></div>)}</dl></div>}
+        {order.specialNotes && <div><h3>Your note</h3><p>{order.specialNotes}</p></div>}
+      </div></details>}
+      {(canContact || canCancel) && <div className="po-foot">
+        {canContact && ADMIN_PHONE && <a href={`tel:${ADMIN_PHONE}`}><PhoneIcon size={18} aria-hidden="true" />Call us</a>}
+        {canContact && (order.callbackRequested ? <span><CheckCircleIcon size={18} weight="fill" aria-hidden="true" />Callback requested</span> : <button type="button" disabled={busy} onClick={() => callback.mutate()}><PhoneCallIcon size={18} aria-hidden="true" />{callback.isPending ? "Asking…" : "Call me back"}</button>)}
+        {canCancel && <button type="button" data-quiet disabled={busy} onClick={() => setAsking("cancel")}>Cancel</button>}
       </div>}
     </article>
-    <AlertDialog open={!!confirmation} onOpenChange={open=>{if(!open)setConfirmAction(null)}}>
+    <AlertDialog open={Boolean(ask)} onOpenChange={(open) => { if (!open) setAsking(null); }}>
       <AlertDialogContent size="sm">
-        <AlertDialogHeader><AlertDialogTitle>{confirmation?.title}</AlertDialogTitle><AlertDialogDescription>{confirmation?.description}</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel>Go back</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={()=>{confirmation?.mutation.mutate();setConfirmAction(null)}}>{confirmation?.label}</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogHeader><AlertDialogTitle>{ask?.title}</AlertDialogTitle><AlertDialogDescription>{ask?.text}</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogFooter><AlertDialogCancel>Go back</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={() => { ask?.action.mutate(); setAsking(null); }}>{ask?.label}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   </>;
 }
+UserPartyOrderCard.propTypes = { order: PropTypes.object.isRequired };

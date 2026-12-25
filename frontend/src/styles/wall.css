@@ -1,5 +1,10 @@
 /* Wall of Happiness and party booking. */
 .wl-page,.wl-home,.wl-dialog{--wine:#4a0f2b;--red:#a8132f;--gold:#f2a93b;--ink:#1d1518;--soft:#6b5a60;--line:#eadfe2;--cream:#fbf0e0;color:var(--ink)}
+/* The wall is blue and sunny; booking a party keeps the wine red. */
+.wl-page:not(.wl-party),.wl-home,.wl-dialog{--wine:#12388f;--red:#1a4fb8;--gold:#ffd23f;--ink:#121a2e;--soft:#545f78;--line:#dbe3f3;--cream:#fff4cc}
+.wl-page:not(.wl-party) .wl-title p{color:#d3e2ff}.wl-page:not(.wl-party) .wl-kinds [aria-pressed=false] img{border-color:#5f86d8}.wl-page:not(.wl-party) .wl-gold,.wl-home .wl-tile.wl-invite{color:#0a2050}
+.wl-page:not(.wl-party) .wl-photos{background:#0a2050}.wl-page:not(.wl-party) .wl-missing{color:#d3e2ff}.wl-page:not(.wl-party) .wl-post{border-bottom-color:#eef2fa}.wl-page:not(.wl-party) .wl-more{border-color:#b9c8ea}
+.wl-home .wl-tile>span{background:linear-gradient(#0a205000,#0a2050e6 58%)}.wl-dialog .wl-pick label{border-color:#9db3e2;background:#f0f5ff}
 .wl-page{width:100%;max-width:560px;margin:0 auto;padding-bottom:calc(96px + env(safe-area-inset-bottom));background:#fff;font-size:15px;line-height:21px}
 .wl-page :is(h1,h2,p){margin:0}.wl-page button,.wl-page a{-webkit-tap-highlight-color:transparent}
 .wl-page :is(button,a,input,textarea,.wl-strip):focus-visible,.wl-dialog :is(button,a,input,textarea):focus-visible,.wl-home :is(a,.wl-rail):focus-visible{outline:3px solid var(--gold);outline-offset:2px}
@@ -8,7 +13,7 @@
 .wl-title{display:flex;align-items:center;justify-content:space-between;gap:12px}.wl-title h1{font-size:clamp(23px,7vw,30px);line-height:1.12;font-weight:750;letter-spacing:-.025em}.wl-title p{color:#f3d3dc}
 .wl-gold{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:22px;background:var(--gold);color:#2b0a18;font-weight:700}
 .wl-kinds{display:flex;gap:2px;margin:14px -16px 0;padding:3px 6px;overflow-x:auto;scrollbar-width:none}
-.wl-kinds button{flex:none;width:86px;color:#fff;font-size:13px;line-height:17px;font-weight:500;text-align:center}.wl-kinds img{display:block;width:64px;height:64px;margin:0 auto 6px;padding:3px;border:3px solid #8c4a65;border-radius:50%;object-fit:cover}
+.wl-kinds button{flex:none;width:92px;color:#fff;font-size:13px;line-height:17px;font-weight:500;text-align:center}.wl-kinds img{display:block;width:64px;height:64px;margin:0 auto 6px;padding:3px;border:3px solid #8c4a65;border-radius:50%;object-fit:cover}
 .wl-kinds [aria-pressed=true]{font-weight:700}.wl-kinds [aria-pressed=true] img{border-color:var(--gold)}.wl-kinds span{display:block;overflow-wrap:anywhere}
 .wl-how{padding:12px 16px;background:var(--cream);color:#5b3d10;font-size:14px;line-height:19px}
 .wl-note{padding:16px;color:var(--soft)}.wl-note button{min-height:44px;padding:0 4px;font-weight:700;color:var(--red);text-decoration:underline;text-underline-offset:3px}
