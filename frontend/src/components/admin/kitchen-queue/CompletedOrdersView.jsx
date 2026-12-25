@@ -22,7 +22,8 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
-import { KitchenQueueOrderDetailPanel } from "@/components/admin/kitchen-queue/OrderDetailPanel";
+import { orderCall } from "@/lib/liveOrder";
+import { amountOf } from "@/lib/kitchenQueue";
 
 const PAYMENT_FILTERS = [
   { key: "ALL", label: "All" },
@@ -67,9 +68,7 @@ function getDateRange(filter) {
 function formatCompletedTime(timestamp) {
   if (!timestamp) return "—";
   const date = new Date(timestamp);
-  const hours = date.getHours().toString().padStart(2, '0');
-  const minutes = date.getMinutes().toString().padStart(2, '0');
-  return `${hours}:${minutes}`;
+  return date.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }
 
 function CompletedOrderCard({ order, onExpand }) {
@@ -90,10 +89,8 @@ function CompletedOrderCard({ order, onExpand }) {
     >
       <div className="p-3.5 sm:p-4">
         <div className="flex items-start justify-between gap-2 mb-2">
-          <h2 className="min-w-0 flex-1 break-words text-base font-extrabold leading-tight text-[#171717]">
-            {String(order.orderNumber ?? order.id).startsWith("#")
-              ? order.orderNumber ?? order.id
-              : `#${order.orderNumber ?? order.id}`}
+          <h2 className="text-2xl font-extrabold leading-none tabular-nums text-[#171717]" title={order.orderNumber}>
+            {orderCall(order)}
           </h2>
           <div className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-[#10B981]">
             <div className="size-1.5 rounded-full bg-[#10B981]" aria-hidden="true" />
@@ -110,7 +107,7 @@ function CompletedOrderCard({ order, onExpand }) {
           </p>
           <div className="flex items-center justify-between pt-2 border-t border-[#EEE9E5]">
             <span className="text-sm font-bold tabular-nums text-[#171717]">
-              ₹{order.total?.toFixed(0) || 0}
+              ₹{amountOf(order)}
             </span>
             <span className={cn("text-[10px] font-bold uppercase tracking-wide", paid ? "text-[#16A34A]" : "text-[#D97706]")}>
               {paid ? "Paid" : "Unpaid"}
@@ -143,7 +140,6 @@ function CompletedOrdersSkeleton() {
 
 export function CompletedOrdersView({
   activeLocationId,
-  expandedOrderId,
   onExpandOrder,
 }) {
   const { user, isAdmin, isSuperUser } = useAuth();
@@ -381,18 +377,6 @@ export function CompletedOrdersView({
           )}
         </div>
       )}
-
-      {/* Expanded Order Detail Panel */}
-      <KitchenQueueOrderDetailPanel
-        orderId={expandedOrderId}
-        isOpen={!!expandedOrderId}
-        onOpenChange={(open) => {
-          if (!open) {
-            onExpandOrder(null);
-          }
-        }}
-        locationId={activeLocationId}
-      />
 
       {/* Filter Drawer */}
       <Drawer open={filterOpen} onOpenChange={setFilterOpen}>

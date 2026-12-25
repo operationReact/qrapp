@@ -188,9 +188,9 @@ function tossed(g, art, t, x, y, w, { toss, reach, lite }) {
 }
 
 /** The copper pan, in the layers the full screen needs: what is behind it, and what is in front of it. */
-const panBack = (g, art, t, x, y, w, { heat }) => {
+const panBack = (g, art, t, x, y, w, { heat, done }) => {
   glow(g, x, y + w * .2, w * .85, "#ff6a14", .4 * heat * (.88 + .12 * Math.sin(t * 13) * Math.sin(t * 7.3)));
-  burner(g, x, y + w * .36, w, 1);
+  if (!done) burner(g, x, y + w * .36, w, 1);
   fire(g, art, t, x, y + w * .385, w * 1.08, w * .66, heat, false, 0, w > 200);
 };
 const panFront = (g, art, t, x, y, w, s) => {
@@ -235,7 +235,7 @@ const ownFront = (g, art, t, x, y, r, { kind, heat: busy, lite, ...s }) => {
     embers(g, t, x, y + r * .7, r * 2.2, r * 2, (lite ? 6 : 16) * (kind === "fry" ? 2 : 1), 1.2, busy);
   }
   if (hot || kind === "cup" || kind === "steam") steam(g, t, x, y - r * .3, r * 1.5, r * 1.5, (lite ? 4 : 8) * (kind === "steam" ? 2 : 1), (kind === "steam" ? .6 : .3) * busy);
-  if (["cup", "pack", "fresh"].includes(kind)) sparkle(g, t, x, y, r * 1.35, lite ? 6 : 14, Math.max(.3, busy));
+  if (s.done || ["cup", "pack", "fresh"].includes(kind)) sparkle(g, t, x, y, r * 1.35, lite ? 6 : 14, Math.max(.3, busy));
 };
 
 const sparkle = (g, t, x, y, r, count, alpha) => {
@@ -280,6 +280,12 @@ const clip = (g) => { g.fillStyle = "#e7b95c"; g.beginPath(); g.roundRect(-9, -9
 
 // ---- the three places it plays
 
+/** This item is finished. */
+const tickMark = (g, x, y) => {
+  g.save(); g.translate(x, y); g.fillStyle = "#fff"; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill(); g.fillStyle = "#0a7a46"; g.beginPath(); g.arc(0, 0, 11, 0, 7); g.fill();
+  g.strokeStyle = "#fff"; g.lineWidth = 2.6; g.lineCap = g.lineJoin = "round"; g.beginPath(); g.moveTo(-4.6, .4); g.lineTo(-1.4, 3.7); g.lineTo(4.9, -3.4); g.stroke(); g.restore();
+};
+
 /** The picture in the bar above the menu. (0,0) is the bar's top left corner; the drawing may rise 100px above it. */
 export function drawBar(g, art, t, s) {
   const pop = overshoot(span(s.since, 0, .55)), x = 62;
@@ -291,7 +297,7 @@ export function drawBar(g, art, t, s) {
     sparkle(g, t, x, 26, 52, 7, .9);
   } else if (s.step === 1) {
     g.translate(x, 84); g.scale(pop, pop); g.translate(-x, -84);
-    const now = { ...s, toss: clamp(s.since * 1.5), heat: 1, reach: .6, lite: true };
+    const now = { ...s, toss: s.done ? 0 : clamp(s.since * 1.5), heat: s.done ? 0 : 1, reach: .6, lite: true };
     if (s.kind === "pan") {
       const w = 118, y = 34, h = w * 700 / 1200, { lift, turn, puff } = panPose(t, w, now.toss);
       panBack(g, art, t, x, y, w, now);
@@ -303,6 +309,7 @@ export function drawBar(g, art, t, s) {
       g.save(); g.translate(x, y + Math.sin(t * 2.2) * 1.4); g.rotate(s.kind === "cold" ? Math.sin(t * 2.2) * .05 : 0); g.drawImage(s.plate, -r, -r, 2 * r, 2 * r); g.restore();
       ownFront(g, art, t, x, y, r, now);
     }
+    if (s.done) tickMark(g, x + 32, 62);
   } else {
     glow(g, x, 46, 40, "#ffb84a", .3, false);
     g.translate(x, -12); g.scale(pop, pop); g.rotate(Math.sin(t * 2.3) * .09);
@@ -318,7 +325,7 @@ export function drawBar(g, art, t, s) {
 export function drawStage(g, art, t, s, dish, front) {
   const { x, y, w } = dish;
   if (s.step < 2) {
-    const now = { ...s, toss: s.step ? clamp(s.turned * 1.5) : 0, heat: s.step ? clamp(s.turned * 2.5) : 0, reach: s.reach };
+    const now = { ...s, toss: s.step && !s.done ? clamp(s.turned * 1.5) : 0, heat: s.step && !s.done ? clamp(s.turned * 2.5) : 0, reach: s.reach };
     if (s.kind === "pan") (front ? panFront : panBack)(g, art, t, x, y, w, now);
     else (front ? ownFront : ownBack)(g, art, t, x, y, w / 2, now);
     return;
