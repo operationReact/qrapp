@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { CaretRightIcon } from "@phosphor-icons/react";
-import { mountHeroShow } from "./heroShow";
+import { mountHeroShow } from "./heroShowScenes";
 import "@/styles/hero-show.css";
 
 const BOARD = { width: 360, height: 183 };
