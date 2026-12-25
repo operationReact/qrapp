@@ -7,7 +7,7 @@ import { liveOrdersAdminOptions } from "@/query/options/orders";
 import { useAuth } from "@/context/AuthContext";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { canAccessAdmin } from "@/lib/roles";
-import { FILTERS, filtersFor, isLate } from "@/lib/kitchenQueue";
+import { byStage, FILTERS, filtersFor, isLate } from "@/lib/kitchenQueue";
 import { KitchenQueueOrderDetailPanel } from "@/components/admin/kitchen-queue/OrderDetailPanel";
 import KitchenCard from "@/components/admin/kitchen-queue/KitchenCard";
 import ScheduledPreOrders from "@/components/admin/kitchen-queue/ScheduledPreOrders";
@@ -62,10 +62,13 @@ function KitchenQueuePage() {
             </div>}
             <p className="sr-only" role="status">{orders.length} active, {late} late</p>
             {filtersFor(orders, filter).length > 0 && <nav className="kq-filters" aria-label="Filter orders">
-              {filtersFor(orders, filter).map(({ key, label, count }) => <button key={key} type="button" data-key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}<b>{count}</b></button>)}
+              {filtersFor(orders, filter).map(({ key, label, count }) => <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}>{label}<b>{count}</b></button>)}
             </nav>}
             {isLoading ? <div className="kq-grid" role="status" aria-label="Loading orders">{[0, 1, 2].map((i) => <div key={i} className="kq-ghost" />)}</div>
-              : shown.length ? <div className="kq-grid">{shown.map((order) => <KitchenCard key={order.id} order={order} locationId={activeLocationId} onOpen={setOpenId} />)}</div>
+              : shown.length ? byStage(shown).map((group) => <section key={group.stage} className="kq-stage" aria-label={`${group.label} orders`}>
+                <h2>{group.label}<span>{group.orders.length}</span></h2>
+                <div className="kq-grid">{group.orders.map((order) => <KitchenCard key={order.id} order={order} locationId={activeLocationId} onOpen={setOpenId} />)}</div>
+              </section>)
                 : !isError && <div className="kq-clear">
                   <CheckCircleIcon size={44} weight="duotone" aria-hidden="true" />
                   <h2>{filter === "ALL" ? "Kitchen is clear" : `No ${chosen.label.toLowerCase()} orders`}</h2>

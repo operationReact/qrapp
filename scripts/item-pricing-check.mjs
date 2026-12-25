@@ -16,9 +16,9 @@ const vendorRow = { ...row, locationId: 1, locationName: "Meenakshi Towers", ope
 const ownRow = { ...row, locationId: 2, locationName: "Pragati Nagar", operatorName: null, operatingModel: "SELF_OPERATED", platformFee: 0, revenueShare: 0, vendorReceives: 0, vendorProfit: 0, broEarns: 2909, quantityWithoutCost: 4 };
 const unset = { ...row, locationId: 3, locationName: "New court", operatingModel: "NOT_SET", platformFee: 0, revenueShare: 0, orders: 3, sales: 210 };
 const browser = await chromium.launch({ headless: true });
-async function open(locationId, width, path, failPricing = false) {
+async function open(locationId, width, path, failPricing = false, height = 727) {
   const profile = { id: 901, name: "Sample Admin", role: "SUPER_ADMIN", isAdmin: false, isSuperUser: true, locations, defaultLocation: locations[locationId - 1] };
-  const context = await browser.newContext({ viewport: { width, height: 844 }, locale: "en-IN", timezoneId: "Asia/Kolkata", reducedMotion: "reduce", serviceWorkers: "block" });
+  const context = await browser.newContext({ viewport: { width, height }, locale: "en-IN", timezoneId: "Asia/Kolkata", reducedMotion: "reduce", serviceWorkers: "block" });
   await context.addInitScript(({ profile, location }) => {
     localStorage.setItem("user", JSON.stringify({ ...profile, info: profile, token: "fixture-not-a-real-token" }));
     localStorage.setItem("active-location", JSON.stringify(location));
@@ -48,33 +48,40 @@ const editor = async page => {
   await page.getByRole("navigation", { name: "Edit menu item sections" }).getByRole("button", { name: "Pricing" }).click();
   return page.getByTestId("item-pricing");
 };
+const oneScreen = async (page, width) => {
+  const form = await page.locator("#edit-menu-form").evaluate(el => ({ needs: el.scrollHeight, has: el.clientHeight }));
+  assert(form.needs <= form.has + 1, `Pricing needs scrolling at ${width}px: ${JSON.stringify(form)}`);
+};
 try {
-  for (const width of [320, 390, 1280]) {
+  for (const width of [320, 360, 390, 1280]) {
     const { page, context, saved } = await open(1, width, "/admin/menu");
-    const panel = await editor(page), price = panel.getByLabel("Selling price (₹)");
-    await panel.getByText("Auto", { exact: true }).waitFor();
-    await panel.getByText("₹11.17").first().waitFor(); await panel.getByText("₹52.92").waitFor();
+    const panel = await editor(page), price = panel.getByLabel("Selling price");
+    await panel.getByText("Worked out for you").waitFor();
+    await panel.getByText("₹11.17").first().waitFor(); await panel.getByText("₹17.92").first().waitFor(); await panel.getByText("51% of cost").waitFor();
+    // Everything about the price is on one screen, even at a vendor location with every charge showing.
+    await oneScreen(page, width);
     await fits(panel, "Vendor pricing"); await page.screenshot({ path: `${out}/${width}-vendor-auto.png`, animations: "disabled" });
-    await panel.getByText("Payment gateway", { exact: true }).scrollIntoViewIfNeeded(); await page.screenshot({ path: `${out}/${width}-vendor-split.png`, animations: "disabled" });
-    await price.fill("40"); await panel.getByText("Vendor loses").waitFor();
+    await price.fill("40"); await panel.getByText(/^Vendor loses/).waitFor();
     await page.screenshot({ path: `${out}/${width}-vendor-loss.png`, animations: "disabled" });
-    await panel.getByRole("button", { name: "Use auto price" }).click(); assert.equal(await price.inputValue(), "69");
-    await panel.getByLabel("Estimated cost (₹)").fill("40"); assert.equal(await price.inputValue(), "79");
+    await panel.getByRole("button", { name: "Use ₹69 instead" }).click(); assert.equal(await price.inputValue(), "69");
+    await panel.getByLabel(/^Cost to make one/).fill("40"); assert.equal(await price.inputValue(), "79");
     await page.getByRole("button", { name: "Save Changes" }).click();
     await page.waitForFunction(() => !document.querySelector("[data-testid=item-pricing]"));
     assert.deepEqual([saved[0].price, saved[0].estimatedCost, saved[0].targetProfitPercent], [79, 40, 50]);
     await context.close();
     const own = await open(2, width, "/admin/menu"), ownPanel = await editor(own.page);
     await ownPanel.getByText("Self-operated by Bro & Bro").waitFor(); await ownPanel.getByText("₹29.09").first().waitFor();
-    assert.equal(await ownPanel.getByText(/Platform fee/).count(), 0, "Self-operated has no platform fee");
+    assert.equal(await ownPanel.getByText(/Bro & Bro fees/).count(), 0, "Self-operated has no fees");
+    // The figure on the menu list is the one the owner typed: profit compared with cost.
+    await oneScreen(own.page, width); await own.page.getByText("₹29 profit, 83%").waitFor({ state: "attached" });
     await own.page.screenshot({ path: `${out}/${width}-own.png`, animations: "disabled" }); await own.context.close();
     const report = await open(1, width, "/admin/earnings"), main = report.page.getByTestId("earnings-page");
     await main.getByText("₹4,026").first().waitFor(); await fits(main, "Earnings");
     await report.page.screenshot({ path: `${out}/${width}-earnings.png`, fullPage: true, animations: "disabled" });
     await main.getByRole("button", { name: "Vendor operated" }).click(); await main.getByText("₹1,117").first().waitFor(); await report.context.close();
     const add = await open(1, width, "/admin/manage-menu"), form = add.page.getByTestId("item-pricing");
-    await form.getByLabel("Estimated cost (₹)").fill("35"); await form.getByLabel(/Vendor profit/).fill("50");
-    assert.equal(await form.getByLabel("Selling price (₹)").inputValue(), "69");
+    await form.getByLabel(/^Cost to make one/).fill("35"); await form.getByLabel(/^Profit for the vendor/).fill("50");
+    assert.equal(await form.getByLabel("Selling price").inputValue(), "69");
     await form.scrollIntoViewIfNeeded(); await add.page.screenshot({ path: `${out}/${width}-add.png`, animations: "disabled" }); await add.context.close();
     const ops = await open(1, width, "/admin/operators");
     await ops.page.getByRole("navigation", { name: "Operator management sections" }).getByRole("button", { name: "Locations" }).click();
@@ -83,7 +90,7 @@ try {
   }
   // The price stays editable, and a saved profit % is left alone, when the charges cannot be loaded.
   const down = await open(1, 390, "/admin/menu", true), panel = await editor(down.page);
-  await panel.getByText(/could not be loaded/).waitFor({ timeout: 30000 }); await panel.getByLabel("Selling price (₹)").fill("75");
+  await panel.getByText(/could not be loaded/).waitFor({ timeout: 30000 }); await panel.getByLabel("Selling price").fill("75");
   await down.page.getByRole("button", { name: "Save Changes" }).click();
   await down.page.waitForFunction(() => !document.querySelector("[data-testid=item-pricing]"));
   assert.equal(down.saved[0].price, 75); assert(!("targetProfitPercent" in down.saved[0]));

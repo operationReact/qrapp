@@ -35,7 +35,7 @@ import {
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { getMarginClass } from "@/lib/menuMargin";
-import { splitPrice } from "@/lib/itemPricing";
+import { profitAfterCharges, profitWords } from "@/lib/itemPricing";
 
 // ── Quality score ──────────────────────────────────────────────────────────
 function computeQuality(item) {
@@ -110,20 +110,16 @@ export default function AdminMenuItem({
   const hasCost  = item.estimatedCost != null && Number(item.estimatedCost) >= 0;
   const isActive = item.available;
   const price    = Number(item.price || 0);
-  // What is left after GST, the gateway fee and any vendor charges, as a share of the price.
-  const marginFor = (cost) => {
-    const split = splitPrice(price, cost, gstRate, terms);
-    return split?.profit == null ? null : split.profit / split.paid * 100;
-  };
-
-  const marginPct    = hasCost ? marginFor(item.estimatedCost) : null;
+  // What is left after GST, the payment fee and any vendor charges, compared with the cost, as in the price editor.
+  const profitFor = (cost) => profitAfterCharges(price, cost, gstRate, terms);
+  const profit       = hasCost ? profitFor(item.estimatedCost) : null;
 
   const qualityScore = computeQuality(item);
   const tier         = qualityTier(qualityScore);
 
-  // live preview margin while typing in cost editor
+  // live preview of the profit while typing in cost editor
   const previewCost   = costInput !== "" && !isNaN(Number(costInput)) && Number(costInput) >= 0 ? Number(costInput) : null;
-  const previewMargin = previewCost != null ? marginFor(previewCost) : null;
+  const previewProfit = previewCost != null ? profitFor(previewCost) : null;
 
   return (
     <>
@@ -199,8 +195,8 @@ export default function AdminMenuItem({
 
             <div className="bb-catalog-price-line">
               <p className="bb-catalog-price">₹{item.price}</p>
-              <span className={cn("bb-catalog-margin", hasCost ? getMarginClass(marginPct) : "text-amber-700")}>
-                {hasCost ? marginPct != null ? marginPct.toFixed(1)+"% margin" : "Margin —" : "Cost missing"}
+              <span className={cn("bb-catalog-margin", hasCost ? getMarginClass(profit?.amount) : "text-amber-700")}>
+                {hasCost ? profitWords(profit) ?? "Profit —" : "Cost missing"}
               </span>
             </div>
             <div className="bb-catalog-product-status">
@@ -222,7 +218,7 @@ export default function AdminMenuItem({
               type="button"
               onClick={openCostEditor}
               disabled={isSavingCost}
-              title={hasCost ? "Edit cost price" : "Set cost to track profit margin"}
+              title={hasCost ? "Edit cost price" : "Set cost to see the profit"}
               className={cn(
                 "bb-catalog-cost-action",
                 hasCost
@@ -321,13 +317,13 @@ export default function AdminMenuItem({
                     className="w-full rounded-md border border-amber-300 bg-white pl-6 pr-2 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-400"
                   />
                 </div>
-                {/* Live margin preview */}
-                {previewMargin != null && (
+                {/* Live profit preview */}
+                {previewProfit != null && (
                   <span className={cn(
                     "shrink-0 text-[11px] font-semibold px-2 py-1 rounded-md border",
-                    getMarginClass(previewMargin),
+                    getMarginClass(previewProfit.amount),
                   )}>
-                    {previewMargin.toFixed(1)}% margin
+                    {profitWords(previewProfit)}
                   </span>
                 )}
               </div>

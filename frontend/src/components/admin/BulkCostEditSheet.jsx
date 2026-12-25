@@ -78,7 +78,7 @@ function CostSheet({ items, pricing, onClose }) {
             const value = costText(item, edits), profit = profitFor(item, value);
             return <li key={item.id} className="as-edit">
               <label htmlFor={`cost-${item.id}`} className="kh-main as-wrap"><span className="kh-name">{item.name}</span>
-                <span className={`kh-sub ${profit?.amount < 0 ? "as-lossy" : ""}`}>Sells at {rupees(item.price)}{profit && (profit.amount < 0 ? `, ${who.loses} ${rupees(-profit.amount)}` : `, ${who.keeps} ${rupees(profit.amount)} (${profit.percent}%)`)}</span></label>
+                <span className={`kh-sub ${profit?.amount < 0 ? "as-lossy" : ""}`}>Sells at {rupees(item.price)}{profit && (profit.amount < 0 ? `, ${who.loses} ${rupees(-profit.amount)}` : `, ${who.keeps} ${rupees(profit.amount)} ${profit.percent === null ? "" : ` (${profit.percent}%)`}`)}</span></label>
               <span className="pf-money pf-pre"><i>₹</i><input id={`cost-${item.id}`} data-cost type="number" inputMode="decimal" enterKeyHint="next" min="0" step="any" placeholder="Cost" className={edits[item.id] !== undefined && value !== "" ? "as-changed" : ""} value={value} onChange={e => { const { value: typed } = e.target; setEdits(current => ({ ...current, [item.id]: typed })); }} onKeyDown={next} /></span>
             </li>;
           })}</ul>

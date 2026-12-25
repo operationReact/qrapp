@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addUp, autoPrice, pricingChange, profitAfterCharges, savedPricing, splitPrice } from "./itemPricing.js";
+import { addUp, autoPrice, pricingChange, profitAfterCharges, profitWords, savedPricing, splitPrice } from "./itemPricing.js";
 
 const rates = { gatewayFee: 1.99, gatewayTax: 18, commissionTax: 0 };
 const vendor = { ...rates, operatingModel: "OPERATOR_MANAGED", platformFee: 7, revenueShare: 10 };
@@ -50,9 +50,18 @@ test("a saved dish reopens as auto only while its price still matches", () => {
 });
 test("profit is unknown without a cost, and a loss is a loss", () => {
   assert.equal(profitAfterCharges(69, null, 5, vendor), null);
-  assert.deepEqual(profitAfterCharges(69, 35, 5, vendor), { amount: 17.92, percent: 26 });
+  assert.deepEqual(profitAfterCharges(69, 35, 5, vendor), { amount: 17.92, percent: 51 });
   assert.ok(profitAfterCharges(45, 35, 5, vendor).amount < 0);
   assert.equal(profitAfterCharges(69, 35, 5, null), null);
+});
+test("the menu shows the profit the owner asked for, not a share of the price", () => {
+  // ₹50 to make with 50% profit sells at ₹81. ₹25.24 is 50% of the cost (and 31% of the price, which confused people).
+  assert.equal(autoPrice(50, 50, 5, own), 81);
+  assert.deepEqual(profitAfterCharges(81, 50, 5, own), { amount: 25.24, percent: 50 });
+  assert.equal(profitWords(profitAfterCharges(81, 50, 5, own)), "₹25 profit, 50%");
+  assert.equal(profitWords({ amount: -4.6, percent: -9 }), "₹5 loss");
+  assert.equal(profitWords(profitAfterCharges(20, 0, 5, own)), "₹19 profit");
+  assert.equal(profitWords(null), null);
 });
 test("earnings add up without paisa drift", () => {
   assert.deepEqual([addUp([{ sales: 0.1, broEarns: 1 }, { sales: 0.2, broEarns: null, gatewayEstimated: true }])].map(t => [t.sales, t.broEarns, t.gatewayEstimated]), [[0.3, 1, true]]);

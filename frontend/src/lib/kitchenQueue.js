@@ -7,9 +7,9 @@ export const stageOf = (order) => {
 };
 
 export const STAGES = {
-  NEW: { label: "New", next: "PREPARING", action: "Start preparing" },
-  COOKING: { label: "Cooking", next: "READY", action: "Mark ready" },
-  READY: { label: "Ready", next: "COMPLETED", action: "Hand over" },
+  NEW: { label: "New", next: "PREPARING", action: "Start preparing", short: "Start" },
+  COOKING: { label: "Cooking", next: "READY", action: "Mark ready", short: "Mark ready" },
+  READY: { label: "Ready", next: "COMPLETED", action: "Hand over", short: "Hand over" },
 };
 
 /** "8m", "1h 20m", "2d 3h": minutes stay visible past the hour, because a kitchen counts them. */
@@ -26,8 +26,13 @@ export const isLate = (order) => Boolean(order?.delayed) && stageOf(order) !== "
 
 export function timeWords(order) {
   const age = waited(order?.stageAgeMinutes);
-  if (isLate(order)) return `Late, ${age}`;
+  if (isLate(order)) return `${age} late`;
   return stageOf(order) === "READY" ? `Waiting ${age}` : age;
+}
+
+/** The active orders in the order a kitchen works: start, cook, hand over. Only stages that have orders. */
+export function byStage(orders) {
+  return Object.keys(STAGES).map((stage) => ({ stage, label: STAGES[stage].label, orders: orders.filter((order) => stageOf(order) === stage) })).filter((group) => group.orders.length);
 }
 
 /** What the customer pays: after coupons, not the sum of the menu prices. */

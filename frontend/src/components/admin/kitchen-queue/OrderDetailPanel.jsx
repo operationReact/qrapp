@@ -17,9 +17,9 @@ import { phoneOf } from "./KitchenCard";
 import "@/styles/kitchen-queue.css";
 
 const STATUS_META = {
-  PRE_ORDERED: { label: "Pre-order", color: "#6d28d9" },
-  ORDER_PLACED: { label: "New", color: "#6d28d9" },
-  PREPARING: { label: "Cooking", color: "#d45a0a" },
+  PRE_ORDERED: { label: "Pre-order", color: "#1c1917" },
+  ORDER_PLACED: { label: "New", color: "#1c1917" },
+  PREPARING: { label: "Cooking", color: "#1c1917" },
   READY: { label: "Ready", color: "#067a45" },
   COMPLETED: { label: "Handed over", color: "#067a45" },
   CANCELLED: { label: "Cancelled", color: "#c0182a" },
