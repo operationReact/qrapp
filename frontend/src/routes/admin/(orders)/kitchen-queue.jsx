@@ -7,7 +7,7 @@ import { liveOrdersAdminOptions } from "@/query/options/orders";
 import { useAuth } from "@/context/AuthContext";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { canAccessAdmin } from "@/lib/roles";
-import { isLate, shelvesOf } from "@/lib/kitchenQueue";
+import { isLate, shelvesOf, stageOf } from "@/lib/kitchenQueue";
 import { KitchenQueueOrderDetailPanel } from "@/components/admin/kitchen-queue/OrderDetailPanel";
 import ShelfCard from "@/components/admin/kitchen-queue/ShelfCard";
 import DishView from "@/components/admin/kitchen-queue/DishView";
@@ -34,7 +34,7 @@ function KitchenQueuePage() {
     refetchInterval: 15000,
     refetchIntervalInBackground: true,
   });
-  const orders = useMemo(() => (data || []).filter((order) => !order.preOrder), [data]);
+  const orders = useMemo(() => (data || []).filter((order) => !order.preOrder && stageOf(order)), [data]);
   if (!canAccessAdmin(user) && !isAdmin && !isSuperUser) return <Navigate to="/login" replace />;
 
   const late = orders.filter(isLate).length;

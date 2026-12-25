@@ -70,9 +70,15 @@ export function amountOf(order) {
 export const canTick = (order) => stageOf(order) === "COOKING" && (order?.items?.length ?? 0) > 1 && order.items.every((item) => item.lineId != null);
 export const doneCount = (order) => (order?.items || []).filter((item) => item.ready).length;
 
-/** The same answer with one item ticked, for showing a tap at once. Works on a list, a page or a single order. */
-export function withTick(data, orderId, lineId, ready) {
-  const one = (order) => (order?.id === orderId && order.items ? { ...order, items: order.items.map((item) => (item.lineId === lineId ? { ...item, ready } : item)) } : order);
+/** The same answer with one item ticked, for showing a tap at once. */
+export const withTick = (data, orderId, lineId, ready) => withOrder(data, orderId, (order) => (order.items ? { ...order, items: order.items.map((item) => (item.lineId === lineId ? { ...item, ready } : item)) } : order));
+
+/** What the server will say about an order that was just moved: a fresh clock, and ticks that fit the new stage. */
+export const moved = (order, status) => ({ ...order, status, stageAgeMinutes: 0, delayed: false, items: order.items?.map((item) => ({ ...item, ready: status === "READY" || status === "COMPLETED" })) });
+
+/** The same answer with one order changed. Works on a list, a page or a single order. */
+export function withOrder(data, orderId, change) {
+  const one = (order) => (order?.id === orderId ? change(order) : order);
   if (Array.isArray(data)) return data.map(one);
   if (Array.isArray(data?.content)) return { ...data, content: data.content.map(one) };
   return data ? one(data) : data;

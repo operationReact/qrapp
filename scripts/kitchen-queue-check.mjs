@@ -27,7 +27,7 @@ try {
       const request = route.request(), p = new URL(request.url()).pathname;
       const headers = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS", "access-control-allow-headers": "*" };
       if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
-      if (request.method() !== "GET") { sent.push([p, request.postDataJSON()]); return route.fulfill({ json: {}, headers }); }
+      if (request.method() !== "GET") { sent.push([p, request.postDataJSON()]); await new Promise(done => setTimeout(done, 400)); return route.fulfill({ json: {}, headers }); }
       const json = p === "/auth/me" ? profile : p.startsWith("/api/locations") ? [location] : /order/.test(p) && !/pre-order|summary|flag|stat/.test(p) ? orders : [];
       return route.fulfill({ json, headers });
     });
@@ -44,12 +44,13 @@ try {
     await page.screenshot({ path: `${out}/${width}-queue.png`, animations: "disabled" });
     await page.getByRole("checkbox", { name: /Paneer/ }).click();
     await page.getByRole("button", { name: "Start preparing, order #3" }).click();
-    await page.waitForFunction(() => true); await page.waitForTimeout(300);
+    await page.getByRole("button", { name: /^Order #3, Cooking/ }).waitFor({ timeout: 250 }); // before the server answers
+    await page.waitForTimeout(900);
     assert.equal(sent.length, 2, "One tick and one move were sent: " + JSON.stringify(sent));
     const grip = await page.getByRole("button", { name: /^Order #4,/ }).boundingBox();
     await page.mouse.move(grip.x + 30, grip.y + 20); await page.mouse.down();
     for (const by of [20, 60, 110]) await page.mouse.move(grip.x + 30, grip.y + 20 + by);
-    await page.mouse.up(); await page.waitForTimeout(300);
+    await page.mouse.up(); await page.waitForTimeout(900);
     assert.equal(sent.length, 3, "Pulling a card down starts it");
     assert.equal(sent[2][1].status, "PREPARING");
     await page.getByRole("button", { name: /^Collect ₹25/ }).click();
