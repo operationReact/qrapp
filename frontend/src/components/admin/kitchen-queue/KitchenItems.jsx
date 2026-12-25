@@ -8,11 +8,11 @@ import "@/styles/kitchen-queue.css";
 
 const absolute = (url) => (!url ? null : /^(https?:|data:|blob:)/.test(url) ? url : `${baseURL}${url}`);
 
-function Photo({ item }) {
+export function Photo({ item, sizes = "48px" }) {
   const sources = [item.imageUrl, item.categoryImageUrl].map(absolute).filter(Boolean);
   const [failed, setFailed] = useState(0);
   return <span className="kq-photo">
-    {sources[failed] ? <FastImage key={sources[failed]} src={sources[failed]} sizes="48px" alt="" loading="lazy" onError={() => setFailed((n) => n + 1)} /> : <ForkKnifeIcon size={20} aria-hidden="true" />}
+    {sources[failed] ? <FastImage key={sources[failed]} src={sources[failed]} sizes={sizes} alt="" loading="lazy" onError={() => setFailed((n) => n + 1)} /> : <ForkKnifeIcon size={20} aria-hidden="true" />}
     {typeof item.isVeg === "boolean" && <i data-veg={item.isVeg || undefined} role="img" aria-label={item.isVeg ? "Vegetarian" : "Non-vegetarian"} />}
   </span>;
 }

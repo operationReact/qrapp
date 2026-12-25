@@ -10,14 +10,25 @@ const explain = (error) => {
   toast.error(parsed.isBusinessError ? getBusinessErrorMessage(parsed.code, parsed.message) : parsed.message);
 };
 
+/** Says what happened and lets a wrong tap be taken back. */
+const DONE = { PREPARING: ["is cooking", "ORDER_PLACED"], READY: ["is ready", "PREPARING"], COMPLETED: ["handed over", "READY"] };
+export function useNextStage(locationId) {
+  const back = useMoveOrder(locationId);
+  const move = useMoveOrder(locationId, (order) => {
+    const [words, before] = DONE[order.status];
+    toast.success(`${order.call} ${words}`, { duration: 6000, action: { label: "Undo", onClick: () => back.mutate({ orderId: order.orderId, status: before, reason: "incorrect_advancement" }) } });
+  });
+  return move;
+}
+
 /** Moves an order to its next (or a previous) stage. */
 export function useMoveOrder(locationId, onSuccess) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ orderId, status, reason }) => updateOrderStatusAdmin(orderId, { status, reason }, locationId),
     onError: explain,
-    onSuccess: () => {
-      onSuccess?.();
+    onSuccess: (_, order) => {
+      onSuccess?.(order);
       return Promise.all(LISTS.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     },
   });

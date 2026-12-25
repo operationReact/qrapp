@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { amountOf, billOf, byStage, canTick, filtersFor, isLate, timeWords, waited, withTick } from "./kitchenQueue.js";
+import { amountOf, billOf, canTick, dishesOf, isLate, shelvesOf, timeWords, toneOf, waited, withTick } from "./kitchenQueue.js";
 
 const order = (status, extra = {}) => ({ id: 1, status, stageAgeMinutes: 29, delayed: true, paymentStatus: "PAID", items: [{ lineId: 1, name: "Chapathi Combo" }, { lineId: 2, name: "Lemon Soda" }], ...extra });
 
@@ -11,10 +11,25 @@ test("ready food is waiting, not late", () => {
   assert.equal(timeWords(order("ORDER_PLACED", { delayed: false, stageAgeMinutes: 2 })), "2m");
 });
 
-test("orders are grouped the way a kitchen works, without empty groups", () => {
-  const groups = byStage([order("READY", { id: 2 }), order("ORDER_PLACED", { id: 3 }), order("ORDER_PLACED", { id: 4 })]);
-  assert.deepEqual(groups.map((group) => [group.label, group.orders.map((o) => o.id)]), [["New", [3, 4]], ["Ready", [2]]]);
-  assert.deepEqual(byStage([]), []);
+test("three shelves, longest wait first, empty ones included", () => {
+  const shelves = shelvesOf([order("READY", { id: 2 }), order("ORDER_PLACED", { id: 3, stageAgeMinutes: 1 }), order("ORDER_PLACED", { id: 4, stageAgeMinutes: 9 })]);
+  assert.deepEqual(shelves.map((shelf) => [shelf.label, shelf.orders.map((o) => o.id)]), [["New", [4, 3]], ["Cooking", []], ["Ready", [2]]]);
+});
+
+test("every status has its own colour", () => {
+  const calm = { delayed: false };
+  assert.deepEqual([order("ORDER_PLACED", calm), order("PREPARING", calm), order("PREPARING"), order("READY"), order("READY", { paymentStatus: "PENDING", paymentMethod: "PAY_AT_STALL" })].map(toneOf), ["NEW", "COOKING", "LATE", "READY", "PAY"]);
+});
+
+test("the same dish from several orders is one row", () => {
+  const dishes = dishesOf([
+    order("PREPARING", { id: 1, items: [{ lineId: 1, name: "Dosa", quantity: 2 }, { lineId: 2, name: "Soda", quantity: 1, ready: true }] }),
+    order("ORDER_PLACED", { id: 2, items: [{ lineId: 3, name: "Soda", quantity: 1 }, { lineId: 4, name: "Dosa", quantity: 1 }] }),
+    order("READY", { id: 3, items: [{ lineId: 5, name: "Dosa", quantity: 9 }] }),
+  ]);
+  assert.deepEqual(dishes.map((d) => [d.name, d.count, d.lines.map((l) => [l.order.id, l.last])]), [["Dosa", 3, [[1, true], [2, false]]], ["Soda", 1, [[2, false]]]]);
+  const ticked = dishesOf([order("PREPARING", { items: [{ lineId: 1, name: "Dosa", ready: true }] })]);
+  assert.equal(ticked.length, 1, "an order with every item ticked does not vanish before it is marked ready");
 });
 
 test("minutes stay visible past the hour", () => {
@@ -41,13 +56,6 @@ test("a tick shows at once wherever the order is on screen", () => {
   assert.equal(ticked({ content: [order("PREPARING")] }).content[0].items[1].ready, true);
   assert.equal(ticked(order("PREPARING")).items[1].ready, true);
   assert.equal(ticked(undefined), undefined);
-});
-
-test("filters appear when there are enough orders, and only useful ones", () => {
-  assert.deepEqual(filtersFor([order("READY")], "ALL"), []);
-  const many = [order("READY"), order("READY"), order("PREPARING"), order("PREPARING", { paymentStatus: "PENDING", paymentMethod: "PAY_AT_STALL" })];
-  assert.deepEqual(filtersFor(many, "ALL").map((f) => `${f.label} ${f.count}`), ["All 4", "Cooking 2", "Ready 2", "Late 2", "Unpaid 1"]);
-  assert.deepEqual(filtersFor([], "LATE").map((f) => f.label), ["All", "Late"]);
 });
 
 test("the bill names what each amount is", () => {
