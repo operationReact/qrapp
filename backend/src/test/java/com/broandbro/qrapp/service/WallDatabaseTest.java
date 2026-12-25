@@ -46,6 +46,7 @@ class WallDatabaseTest {
         db.execute("CREATE TABLE hall_of_happiness_photos(id BIGINT PRIMARY KEY, submission_id BIGINT, party_order_id BIGINT, customer_id BIGINT, location_id BIGINT, is_global BOOLEAN DEFAULT false, source_type TEXT DEFAULT 'CUSTOMER', status TEXT DEFAULT 'PUBLISHED', consent_status TEXT DEFAULT 'GRANTED', event_label TEXT, caption TEXT, description TEXT, image_url TEXT DEFAULT 'full', thumbnail_url TEXT DEFAULT 'thumb', display_order INT DEFAULT 0, published_at TIMESTAMPTZ DEFAULT now())");
         db.execute("CREATE TABLE hall_of_happiness_blocks(user_id BIGINT, blocked_user_id BIGINT, PRIMARY KEY (user_id, blocked_user_id))");
         new ResourceDatabasePopulator(new ClassPathResource("db/migration/V208__wall_of_happiness.sql")).execute(ds);
+        new ResourceDatabasePopulator(new ClassPathResource("db/migration/V209__party_payments_and_wall_posts.sql")).execute(ds);
         db.execute("INSERT INTO users VALUES (1,'+911','Host'),(2,'+912','Guest'),(3,'+913','Other')");
         db.execute("INSERT INTO locations VALUES (1,'Meenakshi Towers'),(2,'Pragati Nagar')");
         db.execute("INSERT INTO party_orders(id,user_id,event_type,number_of_people,status,estimated_total_amount) VALUES (50,1,'Birthday',40,'COMPLETED',9960)");
@@ -150,5 +151,24 @@ class WallDatabaseTest {
         wall.seen(List.of(10L), true, HOST);
         var results = wall.results(LocalDate.now().minusDays(1), LocalDate.now().plusDays(1));
         assertEquals(1L, results.get("saw")); assertEquals(1L, results.get("tapped"));
+    }
+
+    @Test void photosTheTeamAddsTogetherAreOnePost() {
+        db.execute("INSERT INTO hall_of_happiness_photos(id,is_global,source_type,event_label,display_order,joins_photo_id) VALUES (21,true,'ADMIN_CURATED','Team lunch',5,20)");
+        var post = posts(2L, null).get(0);
+        assertEquals(20L, post.get("id"));
+        assertEquals(2, ((List<?>) post.get("photos")).size());
+        // One kept at the front comes before the rest.
+        db.execute("UPDATE hall_of_happiness_photos SET display_order = -1 WHERE id IN (20, 21)");
+        assertEquals(List.of(20L, 10L), posts(1L, null).stream().map(p -> p.get("id")).toList());
+    }
+
+    @Test void theTeamSeesHowAPostIsDoing() {
+        wall.love(10L, GUEST, true);
+        wall.seen(List.of(10L), false, GUEST); wall.seen(List.of(10L), false, OTHER);
+        party(60, "NEW"); party(61, "CANCELLED");
+        wall.attach(60L, null, 10L); wall.attach(61L, null, 10L);
+        assertEquals(List.of(Map.of("id", 10L, "loved", 1L, "saw", 2L, "booked", 1L)), wall.stats(List.of(10L)));
+        assertTrue(wall.stats(List.of()).isEmpty());
     }
 }

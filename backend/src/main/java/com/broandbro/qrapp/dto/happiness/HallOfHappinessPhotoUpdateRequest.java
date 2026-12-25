@@ -12,6 +12,8 @@ public record HallOfHappinessPhotoUpdateRequest(
         /** Base64-encoded image data for replacement (multipart/form-data: use file instead) */
         String imageBase64,
         /** Original filename for reference (when using imageBase64) */
-        String fileName
+        String fileName,
+        /** What the party is called on the wall, for a post a customer shared. */
+        @Size(max = 80) String title
 ) {
 }

@@ -131,7 +131,7 @@ public class PartyOrderController {
 
     /**
      * POST /party-order/{id}/pay-advance
-     * Simulated advance payment.  ADVANCE_PENDING → CONFIRMED.
+     * The customer says the advance is paid. The team confirms it from the admin side.
      */
     @PostMapping("/{id}/pay-advance")
     public ResponseEntity<PartyOrderResponse> payAdvance(
@@ -146,7 +146,7 @@ public class PartyOrderController {
 
     /**
      * POST /party-order/{id}/pay-balance
-     * User pays remaining balance after event delivery.  DELIVERED → COMPLETED.
+     * The customer says the balance is paid. The team confirms it from the admin side.
      */
     @PostMapping("/{id}/pay-balance")
     public ResponseEntity<PartyOrderResponse> payBalance(

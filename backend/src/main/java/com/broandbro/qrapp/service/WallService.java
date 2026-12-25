@@ -37,7 +37,7 @@ public class WallService {
           SELECT p.id, p.image_url, p.thumbnail_url, p.caption, p.description, p.published_at, p.display_order, p.source_type,
                  p.customer_id, p.submission_id, p.party_order_id, p.location_id, p.is_global,
                  coalesce(nullif(o.event_type, ''), p.event_label) AS event_type,
-                 coalesce((SELECT min(a.id) FROM hall_of_happiness_photos a WHERE a.submission_id = p.submission_id), p.id) AS post_id
+                 coalesce((SELECT min(a.id) FROM hall_of_happiness_photos a WHERE a.submission_id = p.submission_id), p.joins_photo_id, p.id) AS post_id
           FROM hall_of_happiness_photos p LEFT JOIN party_orders o ON o.id = p.party_order_id
           WHERE p.status = 'PUBLISHED' AND p.consent_status = 'GRANTED' AND (o.id IS NULL OR o.status = 'COMPLETED')
             AND (p.is_global OR p.location_id = CAST(? AS BIGINT) OR CAST(? AS BOOLEAN))
@@ -140,6 +140,17 @@ public class WallService {
             """, user, booking, joined(postIds.stream().limit(20).toList()), user);
     }
 
+    /** Loves, people who saw it and parties booked from it, for each post. */
+    public List<Map<String, Object>> stats(List<Long> ids) {
+        if (ids == null || ids.isEmpty()) return List.of();
+        return db.queryForList("""
+            SELECT p.id, (SELECT count(*) FROM wall_likes w WHERE w.post_id = p.id) AS "loved",
+                   (SELECT count(*) FROM wall_views v WHERE v.post_id = p.id) AS "saw",
+                   (SELECT count(*) FROM party_orders o WHERE o.inspired_by_post_id = p.id AND o.status NOT IN ('CANCELLED', 'REJECTED')) AS "booked"
+            FROM hall_of_happiness_photos p WHERE p.id = ANY(CAST(string_to_array(?, ',') AS BIGINT[]))
+            """, joined(ids.stream().limit(100).toList()));
+    }
+
     // ── Party menus and prices ──────────────────────────────────────────────
 
     public record Menu(Long id, String kind, String name, String dishes, BigDecimal price, Boolean active, Integer sortOrder) {}
@@ -213,7 +224,7 @@ public class WallService {
             UPDATE party_orders o SET quoted_total = ?, inspired_by_post_id = p.id,
               wall_reward_amount = CASE WHEN p.customer_id IS NOT NULL AND p.customer_id <> o.user_id AND ? > 0 THEN ? END
             FROM (SELECT 1) one LEFT JOIN hall_of_happiness_photos p ON p.id = CAST(? AS BIGINT) AND EXISTS (
-              SELECT 1 FROM hall_of_happiness_photos a WHERE a.status = 'PUBLISHED' AND (a.id = p.id OR a.submission_id = p.submission_id))
+              SELECT 1 FROM hall_of_happiness_photos a WHERE a.status = 'PUBLISHED' AND (a.id = p.id OR a.submission_id = p.submission_id OR a.joins_photo_id = p.id))
             WHERE o.id = ?
             """, plan == null ? null : plan.total(), reward(), reward(), postId, partyOrderId);
     }

@@ -36,7 +36,7 @@ class PartyOrderLocationIsolationTest {
     private final PartyOrderMenuItemRepository menuItemRepo = mock(PartyOrderMenuItemRepository.class);
 
     private final PartyOrderServiceImpl service =
-            new PartyOrderServiceImpl(partyOrderRepo, userRepo, menuItemRepo);
+            new PartyOrderServiceImpl(partyOrderRepo, userRepo, menuItemRepo, mock(com.broandbro.qrapp.repository.LocationRepository.class));
 
     private static Location location(long id) {
         return Location.builder().id(id).code("L" + id).name("L" + id).active(true).build();

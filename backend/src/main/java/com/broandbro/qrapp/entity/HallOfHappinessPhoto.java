@@ -59,6 +59,10 @@ public class HallOfHappinessPhoto {
     private HallOfHappinessSubmission submission;
 
     /** Null for ADMIN_CURATED memories, which have no submitting customer. */
+    /** The first photo of the post this one belongs to, for photos the team added together. */
+    @Column(name = "joins_photo_id")
+    private Long joinsPhotoId;
+
     @Column(name = "customer_id")
     private Long customerId;
 

@@ -25,20 +25,23 @@ public record HallOfHappinessPhotoResponse(
         String description,
         Long locationId,
         String locationName,
-        boolean global
+        boolean global,
+        Long joinsPhotoId,
+        /** What the host called the party. Only for the team. */
+        String title
 ) {
     public static HallOfHappinessPhotoResponse forCustomer(HallOfHappinessPhoto photo) {
-        return create(photo, null, null);
+        return create(photo, null, null, null);
     }
 
     public static HallOfHappinessPhotoResponse forAdmin(HallOfHappinessPhoto photo) {
         String customerName = photo.getPartyOrder() == null ? null : photo.getPartyOrder().getUserName();
         String customerPhone = photo.getPartyOrder() == null ? null : photo.getPartyOrder().getUserPhone();
-        return create(photo, customerName, customerPhone);
+        return create(photo, customerName, customerPhone, photo.getSubmission() == null ? null : photo.getSubmission().getTitle());
     }
 
     private static HallOfHappinessPhotoResponse create(
-            HallOfHappinessPhoto photo, String customerName, String customerPhone) {
+            HallOfHappinessPhoto photo, String customerName, String customerPhone, String title) {
         return new HallOfHappinessPhotoResponse(
                 photo.getId(),
                 photo.getSubmission() == null ? null : photo.getSubmission().getId(),
@@ -60,6 +63,8 @@ public record HallOfHappinessPhotoResponse(
                 photo.getDescription(),
                 photo.getLocation() == null ? null : photo.getLocation().getId(),
                 photo.getLocation() == null ? null : photo.getLocation().getName(),
-                photo.isGlobal());
+                photo.isGlobal(),
+                photo.getJoinsPhotoId(),
+                title);
     }
 }

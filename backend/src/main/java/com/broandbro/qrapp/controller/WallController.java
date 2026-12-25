@@ -40,6 +40,11 @@ public class WallController {
     @GetMapping("/api/wall/party-menus")
     public Map<String, Object> menus() { return Map.of("menus", wall.menus(false), "reward", wall.reward()); }
 
+    /** How a post is doing, for the team that looks after the wall. */
+    @GetMapping("/api/admin/hall-of-happiness/stats")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'SUPERUSER', 'MANAGER')")
+    public List<Map<String, Object>> stats(@RequestParam List<Long> ids) { return wall.stats(ids); }
+
     public record Reward(BigDecimal amount) {}
 
     @GetMapping("/api/admin/wall/menus") @PreAuthorize("hasRole('SUPER_ADMIN')")
