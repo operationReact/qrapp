@@ -298,7 +298,8 @@ try {
        }
        // The card plays from the start each time its slide comes up.
        assert.equal(await activeScene.getAttribute("data-motion-scene"),name);
-       assert.equal(await activeScene.getAttribute("data-playing"),"true");
+       // Playing begins once the browser reports the slide as on screen.
+       await hero.locator('.hero-show[data-campaign-active="true"][data-playing="true"]').waitFor({state:"attached",timeout:5000});
        await page.waitForFunction(()=>document.querySelector('.customer-home-hero [data-campaign-active="true"].hero-show')?.getAnimations({subtree:true}).some(a=>a.playState==="running"));
        assert.equal(await page.evaluate(()=>[...document.querySelectorAll('.customer-home-hero [data-campaign-active="false"].hero-show')].flatMap(el=>el.getAnimations({subtree:true})).filter(a=>a.playState==="running").length),0,"Hidden cards stay still");
        const frames=await activeScene.evaluate(async el=>{
