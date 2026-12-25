@@ -284,7 +284,7 @@ export function TopSellingItems({ query, to }) {
           {rows.map((item, index) => (
             <div key={item.menuItemId ?? item.menuItemName} className="flex items-center gap-3 py-3">
               <span className="w-5 text-xs font-bold tabular-nums text-zinc-300">{String(index + 1).padStart(2, "0")}</span>
-              {item.imageUrl ? <FastImage width={240} src={item.imageUrl} alt="" className="size-8 shrink-0 rounded-lg object-cover" /> : <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-orange-50 text-orange-500"><Flame size={14} aria-hidden="true" /></span>}
+              {item.imageUrl ? <FastImage sizes="64px" src={item.imageUrl} alt="" className="size-8 shrink-0 rounded-lg object-cover" /> : <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-orange-50 text-orange-500"><Flame size={14} aria-hidden="true" /></span>}
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-xs font-bold text-zinc-800">{item.menuItemName}</span>
                 <span className="mt-0.5 block text-[11px] text-zinc-400">{formatNumber(item.totalQtySold)} sold · {formatNumber(item.totalOrderCount)} orders</span>

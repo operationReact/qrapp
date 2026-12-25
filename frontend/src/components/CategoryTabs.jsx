@@ -20,7 +20,7 @@ const STEP_RATIO = 0.6;
 function CategoryTile({ resolved, failed, onError }) {
   const usePhoto = resolved.isPhoto && !failed;
   return (
-    <FastImage width={240}
+    <FastImage sizes="96px"
       src={usePhoto ? resolved.src : failed ? resolved.fallbackSrc || FALLBACK_ICON_SRC : resolved.src}
       alt=""
       loading="lazy"

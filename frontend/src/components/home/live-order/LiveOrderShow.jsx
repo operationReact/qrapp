@@ -19,7 +19,7 @@ const absolute = (url) => (!url ? null : /^https?:/.test(url) ? url : `${baseURL
 
 const loadPhoto = (src) => new Promise((resolve) => {
   const attempt = (url, next) => { const image = new Image(); image.onload = () => resolve(image); image.onerror = () => (next ? attempt(next) : resolve(null)); image.src = url; };
-  const small = smallImage(src, 480);
+  const small = smallImage(src, 1024); // One photo, drawn large on a sharp screen: use the biggest copy.
   attempt(small, small === src ? null : src);
 });
 

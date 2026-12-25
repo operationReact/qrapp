@@ -98,7 +98,7 @@ function OrderItemImage({ item }) {
   }
 
   return (
-    <FastImage width={240}
+    <FastImage sizes="64px"
       src={imageUrl}
       alt={item.name || "Menu item"}
       loading="lazy"

@@ -72,6 +72,7 @@ export default function HeroProductCard({ item, badge }) {
         <div className="relative w-full aspect-video">
           {imageSrc && !imgError ? (
             <FastImage
+              sizes="(max-width: 640px) 100vw, 640px"
               src={imageSrc}
               alt={item.name}
               onError={() => setImgError(true)}
