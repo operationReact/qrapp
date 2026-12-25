@@ -19,6 +19,12 @@ on:
       - "frontend/src/styles/admin-sidebar-compact.css"
       - "scripts/admin-sidebar-check.mjs"
       - "scripts/item-pricing-check.mjs"
+      - "scripts/wall-check.mjs"
+      - "frontend/src/components/wall/**"
+      - "frontend/src/styles/wall.css"
+      - "frontend/src/styles/party-admin.css"
+      - "frontend/src/routes/admin/party-menus.jsx"
+      - "frontend/src/routes/admin/wall-results.jsx"
       - "scripts/kitchen-queue-check.mjs"
       - "frontend/src/components/admin/kitchen-queue/**"
       - "frontend/src/routes/admin/(orders)/kitchen-queue.jsx"
@@ -50,6 +56,12 @@ on:
       - "frontend/src/routes/admin.jsx"
       - "scripts/admin-sidebar-check.mjs"
       - "scripts/item-pricing-check.mjs"
+      - "scripts/wall-check.mjs"
+      - "frontend/src/components/wall/**"
+      - "frontend/src/styles/wall.css"
+      - "frontend/src/styles/party-admin.css"
+      - "frontend/src/routes/admin/party-menus.jsx"
+      - "frontend/src/routes/admin/wall-results.jsx"
       - "scripts/kitchen-queue-check.mjs"
       - "frontend/src/components/admin/kitchen-queue/**"
       - "frontend/src/routes/admin/(orders)/kitchen-queue.jsx"
@@ -83,7 +95,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/sidebar-browser"
           npm install --prefix "$RUNNER_TEMP/sidebar-browser" --no-audit --no-fund --save-exact playwright@1.56.1
-          cp scripts/admin-sidebar-check.mjs scripts/operator-onboarding-check.mjs scripts/item-pricing-check.mjs scripts/kitchen-queue-check.mjs "$RUNNER_TEMP/sidebar-browser/"
+          cp scripts/admin-sidebar-check.mjs scripts/operator-onboarding-check.mjs scripts/item-pricing-check.mjs scripts/wall-check.mjs scripts/kitchen-queue-check.mjs "$RUNNER_TEMP/sidebar-browser/"
           "$RUNNER_TEMP/sidebar-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Build and test candidate
         working-directory: frontend
@@ -103,8 +115,9 @@ jobs:
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/after" node "$RUNNER_TEMP/sidebar-browser/admin-sidebar-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/onboarding" node "$RUNNER_TEMP/sidebar-browser/operator-onboarding-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/item-pricing" node "$RUNNER_TEMP/sidebar-browser/item-pricing-check.mjs"
+          SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/wall" node "$RUNNER_TEMP/sidebar-browser/wall-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/kitchen-queue" node "$RUNNER_TEMP/sidebar-browser/kitchen-queue-check.mjs"
-          node --test src/lib/itemPricing.test.js src/lib/moneySummary.test.js src/lib/dashboardRange.test.js src/lib/menuEditPayload.test.js src/lib/adminNavigation.test.js
+          node --test src/lib/itemPricing.test.js src/lib/moneySummary.test.js src/lib/wall.test.js src/lib/dashboardRange.test.js src/lib/menuEditPayload.test.js src/lib/adminNavigation.test.js
       - name: Capture base screenshots
         if: github.event_name == 'pull_request'
         env:

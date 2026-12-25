@@ -10,8 +10,8 @@ test("memory captions suppress only editorial placeholders",()=>{
 });
 test("homepage places discovery, retail and community before the full menu and adapts only single-item categories",()=>{
  const route=read("../routes/index.jsx");
- assert.ok(route.indexOf("<HallOfHappinessSection />")>route.indexOf("bb-store-featured"));
- assert.ok(route.indexOf("<HallOfHappinessSection />")<route.indexOf('<main className="bb-store-menu"'));
+ assert.ok(route.indexOf("<WallHomeSection />")>route.indexOf("bb-store-featured"));
+ assert.ok(route.indexOf("<WallHomeSection />")<route.indexOf('<main className="bb-store-menu"'));
  assert.match(route,/availableForDiscovery/);
  assert.doesNotMatch(route,/customer-menu-single|customer-home-pair|customer-menu-tablet|customer-menu-desktop/);
  assert.match(route,/horizontal=\{items.length === 1\}/);
@@ -52,7 +52,7 @@ test("homepage has one cart action, truthful discovery copy and compact sparse s
  const header=read("../components/home/CustomerStorefrontHeader.jsx");
  const toast=read("../components/Toast.jsx");
  const retail=read("../components/home/HomeMrpProductsSection.jsx");
- const hall=read("../components/HallOfHappinessSection.jsx");
+ const hall=read("../components/wall/WallHomeSection.jsx");
  const css=read("../styles/customer-storefront.css");
  assert.match(route,/id="bb-featured-heading">\{period.title\}/);
  assert.match(route,/prioritizeForPeriod/);
@@ -64,7 +64,7 @@ test("homepage has one cart action, truthful discovery copy and compact sparse s
  assert.match(header,/aria-label="Dietary preference"/);
  assert.match(toast,/top:"max\(12px, env\(safe-area-inset-top\)\)"/);
  assert.match(retail,/data-category-count=\{categories.length\}/);
- assert.match(hall,/photos.length === 1 && <HappinessCard/);
+ assert.match(hall,/Your party next/);
  assert.match(css,/\.campaign-content > \* \{ flex-shrink:0; \}/);
  assert.match(css,/data-memory-count="1"/);
  assert.match(route,/bb-premium-home/);

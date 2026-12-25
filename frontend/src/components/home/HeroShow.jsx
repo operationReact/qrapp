@@ -2,15 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { CaretRightIcon } from "@phosphor-icons/react";
 import { mountHeroShow } from "./heroShowScenes";
+import useHeroBoard from "./useHeroBoard";
 import "@/styles/hero-show.css";
-
-const BOARD = { width: 360, height: 183 };
 
 // Party Orders and Combo Deals hero cards. The words and button are ordinary
 // page content; the moving picture behind them is decoration.
 export default function HeroShow({ kind, rootRef, active, playing, enabled, replayKey, title, subtitle, ctaLabel, onAction, onArtworkError }) {
   const area = useRef(null), host = useRef(null), copy = useRef(null), show = useRef(null);
-  const [size, setSize] = useState(null);
+  const size = useHeroBoard(area);
   // Cards that aren't on screen wait, so they never slow the first screen down.
   const [due, setDue] = useState(active);
   useEffect(() => {
@@ -18,20 +17,6 @@ export default function HeroShow({ kind, rootRef, active, playing, enabled, repl
     const timer = setTimeout(() => setDue(true), active ? 0 : 2500);
     return () => clearTimeout(timer);
   }, [active, due]);
-
-  useEffect(() => {
-    const node = area.current;
-    const measure = () => {
-      const { clientWidth: w, clientHeight: h } = node;
-      if (!w || !h) return;
-      const scale = Math.min(w / BOARD.width, h / BOARD.height);
-      setSize((old) => (old && Math.abs(old.scale - scale) < .001 && old.left === (w - BOARD.width * scale) / 2 ? old : { scale, left: (w - BOARD.width * scale) / 2, wide: w > BOARD.width * scale * 1.25 }));
-    };
-    measure();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    observer?.observe(node);
-    return () => observer?.disconnect();
-  }, []);
 
   const ready = (due || active) && Boolean(size), wide = Boolean(size?.wide), failed = useRef(onArtworkError);
   useEffect(() => { failed.current = onArtworkError; });

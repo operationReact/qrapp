@@ -27,6 +27,7 @@ export function runCampaignAction(campaign, handlers = {}) {
       return;
     case "CAMPAIGN":
       if(campaign.targetId==="preorder") handlers.openPreOrder?.();
+      if(campaign.targetId==="wall") handlers.openWall?.();
       return;
     case "MENU_ITEM":
     case "NONE":

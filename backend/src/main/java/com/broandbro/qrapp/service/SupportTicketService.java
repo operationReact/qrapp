@@ -129,7 +129,7 @@ public class SupportTicketService {
         if (tickets.existsByUserIdAndCategoryAndSubjectAndStatusIn(user.getId(), PHOTO_REPORT, subject, ACTIVE_STATUSES)) return true;
         if (tickets.countByUserIdAndCategoryAndStatusIn(user.getId(), PHOTO_REPORT, ACTIVE_STATUSES) >= MAX_ACTIVE_PHOTO_REPORTS) return false;
         open(user, TYPE_COMPLAINT, PHOTO_REPORT, subject,
-                "Hall of Happiness photo #" + photoId + " was reported. " + detail, true, null, locationId);
+                "Wall of Happiness photo #" + photoId + " was reported. " + detail, true, null, locationId);
         return true;
     }
 

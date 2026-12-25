@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Reporting and blocking for photos customers share in Hall of Happiness. */
+/** Reporting and blocking for photos customers share on the Wall of Happiness. */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -95,6 +95,9 @@ public class HallSafetyService {
     @CacheEvict(cacheNames = "hallOfHappiness", allEntries = true)
     @Transactional
     public void removeEverythingFrom(Long customerId) {
+        jdbc.update("DELETE FROM wall_likes WHERE user_id = ?", customerId);
+        jdbc.update("DELETE FROM wall_views WHERE user_id = ?", customerId);
+        jdbc.update("UPDATE hall_of_happiness_submissions SET title = NULL WHERE customer_id = ?", customerId);
         jdbc.update("DELETE FROM hall_of_happiness_blocks WHERE user_id = ? OR blocked_user_id = ?", customerId, customerId);
         for (HallOfHappinessPhoto photo : photos.findAllByCustomerId(customerId)) {
             if (photo.getStatus() == HallOfHappinessPhotoStatus.REMOVED

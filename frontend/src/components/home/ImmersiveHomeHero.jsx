@@ -12,7 +12,6 @@ import {
   CarouselItem,
   useCarousel,
 } from "@/components/ui/carousel";
-import { Button, buttonVariants } from "@/components/ui/button";
 import { LocationSelector } from "@/components/LocationSelector";
 import SearchBar from "@/components/shared/SearchBar";
 import SegmentedFilter from "@/components/SegmentedFilter";
@@ -22,20 +21,10 @@ import { selectLaunchCampaigns } from "./campaignScenes";
 import { preOrderItemsOptions } from "@/query/options/orders";
 import { PREORDER_LAUNCHED, eligiblePreOrderItems } from "@/lib/preOrderFlow";
 import {publicCombosOptions} from "@/query/options/combos";
+import { hallOfHappinessConfigOptions } from "@/query/options/hall-of-happiness";
+import { hasPhotoSharing } from "@/lib/loginOptions";
 import CombosDrawer from "@/components/CombosDrawer";
 import BuildYourOwnComboDrawer from "@/components/BuildYourOwnComboDrawer";
-import NewPartyOrder from "@/components/shared/NewPartyOrder";
-import {
-  Drawer,
-  DrawerClose,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer";
-
-const FORM_ID = "home-hero-party-order-form";
 
 // Fallback billboard shown only when no HERO campaign is configured (never a
 // fake campaign — just a tasteful brand backdrop so search/location/filters
@@ -160,11 +149,13 @@ export default function ImmersiveHomeHero({
   const walletBalance = walletData?.balance ?? null;
   const { data: preOrderItems } = useQuery({...preOrderItemsOptions(locationId),enabled:PREORDER_LAUNCHED&&!!locationId});
   const {data:fixedCombos}=useQuery(publicCombosOptions(locationId));
+  const wallConfig=useQuery({...hallOfHappinessConfigOptions(locationId),enabled:locationId!=null&&hasPhotoSharing()});
+  const wallShown=wallConfig.data?.enabled===true;
   const heroCampaigns=useMemo(()=>{
     const prices=(Array.isArray(fixedCombos)?fixedCombos:[]).filter(c=>c.availabilityStatus==="AVAILABLE"&&Number(c.sellableMenuItemId)>0&&Number(c.comboPrice)>0).map(c=>Number(c.comboPrice));
     const min=prices.length?Math.min(...prices):null;
-    return selectLaunchCampaigns(data?.hero,PREORDER_LAUNCHED&&eligiblePreOrderItems(preOrderItems,locationId).length>0).map(c=>c.targetType==="CAMPAIGN"&&c.targetId==="preorder"?{...c,subtitle:PREORDER_LAUNCHED?"Plan ahead. Pick up fresh.":"Advance ordering is coming soon.",ctaLabel:"Pre-order"}:c.targetType==="COMBO"&&min!=null?{...c,subtitle:"Full meals from "+min.toLocaleString("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:0,maximumFractionDigits:2})}:c);
-  },[data?.hero,preOrderItems,fixedCombos,locationId]);
+    return selectLaunchCampaigns(data?.hero,PREORDER_LAUNCHED&&eligiblePreOrderItems(preOrderItems,locationId).length>0,wallShown).map(c=>c.targetType==="CAMPAIGN"&&c.targetId==="preorder"?{...c,subtitle:PREORDER_LAUNCHED?"Plan ahead. Pick up fresh.":"Advance ordering is coming soon.",ctaLabel:"Pre-order"}:c.targetType==="COMBO"&&min!=null?{...c,subtitle:"Full meals from "+min.toLocaleString("en-IN",{style:"currency",currency:"INR",minimumFractionDigits:0,maximumFractionDigits:2})}:c);
+  },[data?.hero,preOrderItems,fixedCombos,locationId,wallShown]);
   const slides = heroCampaigns.length > 0 ? heroCampaigns : [{ id: "fallback", title: "Good food. Great breaks.", subtitle: "Explore your food court menu.", badge: "BRO & BRO", animationPreset: "NONE" }];
 
   const plugin = useMemo(
@@ -192,15 +183,13 @@ export default function ImmersiveHomeHero({
     return () => { observer?.disconnect(); window.removeEventListener("resize",sync); };
   }, [Boolean(header)]);
 
-  const [partyOpen, setPartyOpen] = useState(false);
-  const [partyPending, setPartyPending] = useState(false);
-  const [partyCreated, setPartyCreated] = useState(false);
   const [combosOpen, setCombosOpen] = useState(false);
   const [byocOpen, setByocOpen] = useState(false);
 
   const handlers = {
     openPreOrder: () => navigate({to:"/pre-orders"}),
-    openPartyOrder: () => setPartyOpen(true),
+    openPartyOrder: () => navigate({to:"/new-party-order"}),
+    openWall: () => navigate({to:"/wall-of-happiness"}),
     openCombos: () => setCombosOpen(true),
     openByoc: () => setByocOpen(true),
   };
@@ -211,49 +200,6 @@ export default function ImmersiveHomeHero({
       {header && <div className="bb-hero-promotion-space" aria-hidden="true"/>}
       <CombosDrawer open={combosOpen} onOpenChange={setCombosOpen} />
       <BuildYourOwnComboDrawer open={byocOpen} onOpenChange={setByocOpen} />
-
-      <Drawer
-        open={partyOpen}
-        onOpenChange={(v) => {
-          setPartyOpen(v);
-          if (!v) setPartyCreated(false);
-        }}
-      >
-        <DrawerContent className="max-h-[90dvh] min-h-0 px-3 md:max-w-lg md:mx-auto">
-          <DrawerHeader className="shrink-0 gap-1 px-2 py-2">
-            <DrawerTitle className="text-center text-lg font-semibold">
-              Create Party Order
-            </DrawerTitle>
-            <DrawerDescription>
-              Tell us about your event and preferred menu.
-              <br />
-              We&apos;ll get back to you with an estimate.
-            </DrawerDescription>
-          </DrawerHeader>
-          <div
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 py-2 scroll-pb-4"
-            style={{ WebkitOverflowScrolling: "touch" }}
-          >
-            <NewPartyOrder
-              formId={FORM_ID}
-              hideSubmitButton
-              onClose={() => setPartyOpen(false)}
-              onPendingChange={setPartyPending}
-              onSuccess={() => setPartyCreated(true)}
-            />
-          </div>
-          {!partyCreated && (
-            <DrawerFooter className="shrink-0 gap-1 border-t px-2 py-2">
-              <Button type="submit" form={FORM_ID} size="lg" className="w-full" disabled={partyPending}>
-                {partyPending ? "Submitting…" : "Request Estimate"}
-              </Button>
-              <DrawerClose className={buttonVariants({ variant: "ghost", className: "w-full" })}>
-                Cancel
-              </DrawerClose>
-            </DrawerFooter>
-          )}
-        </DrawerContent>
-      </Drawer>
 
       <Carousel
         opts={{ loop: heroCampaigns.length > 1 }}

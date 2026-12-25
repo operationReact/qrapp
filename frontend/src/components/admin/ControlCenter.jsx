@@ -41,7 +41,7 @@ const moreNavigation = [
   { to: "/admin/control-center/payments", label: "Payment Management", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/control-center/wallet", label: "Wallet Management", roles: [ROLE.SUPER_ADMIN] },
   { to: "/admin/control-center/invoice-management", label: "Invoice Management", roles: [ROLE.SUPER_ADMIN] },
-  { to: "/admin/hall-of-happiness", label: "Hall of Happiness", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+  { to: "/admin/hall-of-happiness", label: "Wall of Happiness", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
   { to: "/admin/party-orders", label: "Party Orders", roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
 ];
 
@@ -236,7 +236,7 @@ export function ControlCenterOverview() {
       key: "operations", label: "Operations",
       cards: [
         { to: "/admin/party-orders", title: "Party Orders", count: partyOrdersError ? undefined : partyOrders.filter((order) => !["COMPLETED", "CANCELLED"].includes(order.status)).length, theme: "partyOrders", description: "Open orders" },
-        { to: "/admin/hall-of-happiness", title: "Hall of Happiness", count: hallError || !hallData ? undefined : pendingHall, theme: "hallOfHappiness", description: "Pending reviews" },
+        { to: "/admin/hall-of-happiness", title: "Wall of Happiness", count: hallError || !hallData ? undefined : pendingHall, theme: "hallOfHappiness", description: "Pending reviews" },
       ],
     },
     {

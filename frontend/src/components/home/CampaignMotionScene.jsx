@@ -6,6 +6,7 @@ import { createSceneAnimation, getMotionArtwork, getSceneMotion, getBundledArtwo
 import PreOrderCalendarHero from "./PreOrderCalendarHero";
 import GoldenComboScene from "./GoldenComboScene";
 import HeroShow from "./HeroShow";
+import WallHero from "./WallHero";
 import PartyCelebrationLayers, { PartyBanquetDepth } from "./PartyCelebrationLayers";
 import { runCampaignAction } from "./campaignActions";
 import { resolveCreative } from "./campaignCreatives";
@@ -83,6 +84,7 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
  const enabled=campaign.animationPreset!=="NONE";
  const playing=active&&enabled&&!reduced&&visible&&inView;
  if(scene.key==="preorder") return <PreOrderCalendarHero rootRef={root} active={active} playing={playing} enabled={enabled} replayKey={replayKey} subtitle={campaign.subtitle} onAction={()=>!preview&&active&&runCampaignAction(campaign,handlers)}/>;
+ if(scene.key==="wall") return <WallHero rootRef={root} active={active} playing={playing} enabled={enabled} replayKey={replayKey} onWall={()=>!preview&&active&&runCampaignAction(campaign,handlers)} onParty={()=>!preview&&active&&handlers?.openPartyOrder?.()}/>;
  // Party and Combo play their own show. An admin's own artwork, or a picture
  // that fails to load, falls back to the layered scene below.
  if(!customReady&&!showFailed&&(scene.key==="party"||scene.key==="combo")) return <HeroShow kind={scene.key} rootRef={root} active={active} playing={playing} enabled={enabled} replayKey={replayKey} title={campaign.title||scene.title} subtitle={campaign.subtitle||scene.subtitle} ctaLabel={campaign.ctaLabel||scene.ctaLabel} onAction={()=>!preview&&active&&runCampaignAction(campaign,handlers)} onArtworkError={()=>setShowFailed(true)}/>;

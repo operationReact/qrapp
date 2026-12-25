@@ -63,7 +63,7 @@ export const CONTROL_CENTER_ICON_ASSETS = {
     webp: "/assets/control-center-icons/hall-of-happiness-3d.webp",
     png: "/assets/control-center-icons/hall-of-happiness-3d.png",
     fallback: Heart,
-    alt: "Hall of Happiness",
+    alt: "Wall of Happiness",
   },
 };
 

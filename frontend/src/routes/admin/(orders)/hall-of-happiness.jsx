@@ -217,7 +217,7 @@ function HallOfHappinessAdminPage() {
               {/* Title & Subtitle */}
               <div className="min-w-0 flex-1">
                 <h1 className="text-lg font-bold leading-tight text-[var(--cc-text)] truncate whitespace-nowrap md:text-xl">
-                  Hall of Happiness
+                  Wall of Happiness
                 </h1>
                 <p className="text-xs text-[var(--cc-secondary-text)] leading-tight hidden sm:block">
                   Memories & celebrations
@@ -282,7 +282,7 @@ function HallOfHappinessAdminPage() {
                   checked={configQuery.data?.enabled === true}
                   onCheckedChange={(enabled) => configMutation.mutate(enabled)}
                   disabled={!configLocationId || configQuery.isLoading || configQuery.isError || configMutation.isPending}
-                  aria-label="Enable Hall of Happiness on customer landing page"
+                  aria-label="Enable the Wall of Happiness on customer landing page"
                   className="data-[checked]:bg-[var(--cc-primary)]"
                 />
               </label>}
@@ -353,7 +353,7 @@ function HallOfHappinessAdminPage() {
         {/* Memory Grid */}
         {query.isError ? (
           <div className="rounded-[16px] border border-[var(--cc-error)]/20 bg-[var(--cc-error-bg)] p-5 text-sm text-[var(--cc-error)]">
-            Unable to load Hall of Happiness photos. Please try again.
+            Unable to load Wall of Happiness photos. Please try again.
           </div>
         ) : (
           <MemoryGrid

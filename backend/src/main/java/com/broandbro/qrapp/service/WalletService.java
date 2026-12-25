@@ -215,6 +215,15 @@ public class WalletService {
         return reference;
     }
 
+    /** Thanks a host whose Wall of Happiness post brought a party. The caller makes sure each party pays once. */
+    @Transactional
+    public void creditWallReward(User host, Long partyOrderId, BigDecimal amount) {
+        BigDecimal reward = validateAmount(amount);
+        Long id = walletId(host);
+        walletRepository.credit(id, reward);
+        record(id, TransactionType.CREDIT, reward, "wall_reward_party_" + partyOrderId, null, "Your party photos brought a new party");
+    }
+
     private void record(Long walletId, TransactionType type, BigDecimal amount, String reference, Long orderId, String description) {
         txRepository.saveAndFlush(WalletTransaction.builder()
                 .wallet(walletRepository.getReferenceById(walletId))

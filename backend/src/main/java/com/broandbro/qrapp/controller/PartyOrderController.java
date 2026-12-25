@@ -5,11 +5,13 @@ import com.broandbro.qrapp.entity.User;
 import com.broandbro.qrapp.service.LocationAccessService;
 import com.broandbro.qrapp.service.PartyOrderService;
 import com.broandbro.qrapp.service.UserService;
+import com.broandbro.qrapp.service.WallService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -32,6 +34,7 @@ public class PartyOrderController {
     private final PartyOrderService partyOrderService;
     private final LocationAccessService locationAccessService;
     private final UserService userService;
+    private final WallService wallService;
 
     // ── Create ────────────────────────────────────────────────────────────────
 
@@ -40,12 +43,15 @@ public class PartyOrderController {
      * User submits a new party order request.
      */
     @PostMapping("/create")
+    @Transactional
     public ResponseEntity<PartyOrderResponse> create(
             @Valid @RequestBody PartyOrderCreateRequest req,
             Authentication authentication
     ) {
         String phone = requirePhone(authentication);
-        PartyOrderResponse response = partyOrderService.createPartyOrder(req, phone);
+        WallService.Plan plan = wallService.plan(req.menuId(), req.extraIds(), req.numberOfPeople());
+        PartyOrderResponse response = partyOrderService.createPartyOrder(plan == null ? req : req.withDishes(plan.dishes()), phone);
+        wallService.attach(response.id(), plan, req.inspiredByPostId());
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 

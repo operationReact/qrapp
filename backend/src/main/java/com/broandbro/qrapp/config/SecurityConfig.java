@@ -144,7 +144,8 @@ public class SecurityConfig {
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/hall-of-happiness",
-                                "/api/hall-of-happiness/config"
+                                "/api/hall-of-happiness/config",
+                                "/api/wall/posts", "/api/wall/posts/*", "/api/wall/party-menus"
                         ).permitAll()
 
                         // Minimal unauthenticated readiness probe for SSM deploys and Nginx.

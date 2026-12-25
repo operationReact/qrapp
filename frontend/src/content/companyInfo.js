@@ -488,7 +488,7 @@ export const companyInfoPages = {
         bullets: [
           "Your name, phone-number sign-in, password, date of birth and special dates, and your sign-in tokens.",
           "Your phone number is removed from your past order records.",
-          "Photos you shared in Hall of Happiness, and any link to your Google or Apple sign-in.",
+          "Photos you shared on the Wall of Happiness, and any link to your Google or Apple sign-in.",
         ],
       },
       {
