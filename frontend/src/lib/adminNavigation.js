@@ -28,7 +28,9 @@ export const ADMIN_NAVIGATION = [
     { to: "/admin/pre-orders", label: "Pre-Orders", icon: CalendarCheckIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/party-orders", label: "Party Orders", icon: UsersThreeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/refunds", label: "Refunds & Cancellations", icon: ArrowsCounterClockwiseIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
-    { to: "/admin/hall-of-happiness", label: "Hall of Happiness", icon: ConfettiIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+    { to: "/admin/hall-of-happiness", label: "Wall of Happiness", icon: ConfettiIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+    { to: "/admin/wall-results", label: "Wall Results", icon: ConfettiIcon, roles: [ROLE.SUPER_ADMIN] },
+    { to: "/admin/party-menus", label: "Party Menus & Prices", icon: BowlFoodIcon, roles: [ROLE.SUPER_ADMIN] },
   ] },
   { section: "Menu management", icon: BowlFoodIcon, items: [
     { to: "/admin/menu", label: "Menu Items", icon: BowlFoodIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },

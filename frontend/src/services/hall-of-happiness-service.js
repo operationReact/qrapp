@@ -39,7 +39,7 @@ export const markHallInvitation = (orderId, action) =>
 export const updateHallPhotoConsent = (id, granted) =>
   apiClient.patch(`/api/hall-of-happiness/my/${id}/consent`, null, { params: { granted } }).then((r) => r.data);
 
-export const uploadHallPhotosForOrder = ({ orderId, photos, consent, termsVersion, onUploadProgress }) => {
+export const uploadHallPhotosForOrder = ({ orderId, photos, consent, termsVersion, title, showMenu, onUploadProgress }) => {
   const form = new FormData();
   photos.forEach(({ file, caption }) => {
     form.append("files", file);
@@ -47,6 +47,8 @@ export const uploadHallPhotosForOrder = ({ orderId, photos, consent, termsVersio
   });
   form.append("consent", String(consent));
   form.append("termsVersion", termsVersion);
+  form.append("title", title);
+  form.append("showMenu", String(Boolean(showMenu)));
   return apiClient.post(`/api/hall-of-happiness/my/orders/${orderId}/photos`, form, {
     onUploadProgress,
   }).then((r) => r.data);

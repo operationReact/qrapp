@@ -36,6 +36,13 @@ public class HallOfHappinessSubmission {
     @Column(name = "consent_accepted_at", nullable = false)
     private Instant consentAcceptedAt;
 
+    /** What the host calls the party, and whether they show its menu and price. */
+    @Column(length = 80)
+    private String title;
+
+    @Column(name = "show_menu", nullable = false)
+    private boolean showMenu;
+
     @Column(name = "terms_version", nullable = false, length = 80)
     private String termsVersion;
 

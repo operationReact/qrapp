@@ -81,6 +81,12 @@ public class PartyOrder {
     private BigDecimal budgetAmount;
 
     // ── Status & Estimate ────────────────────────────────────────────────────
+    // Written once by WallService when the party is booked, so a later save here can never change them.
+    @Column(name = "quoted_total", precision = 12, scale = 2, insertable = false, updatable = false)
+    private BigDecimal quotedTotal;
+    @Column(name = "inspired_by_post_id", insertable = false, updatable = false)
+    private Long inspiredByPostId;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
     private PartyOrderStatus status;

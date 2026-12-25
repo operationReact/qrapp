@@ -16,7 +16,7 @@ import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import ImmersiveHomeHero from "@/components/home/ImmersiveHomeHero";
 import HomeCampaignRails from "@/components/home/HomeCampaignRails";
 import HomeCategoryHeading from "@/components/home/HomeCategoryHeading";
-import HallOfHappinessSection from "@/components/HallOfHappinessSection";
+import WallHomeSection from "@/components/wall/WallHomeSection";
 import { hasPhotoSharing } from "@/lib/loginOptions";
 import HomeMrpProductsSection from "@/components/home/HomeMrpProductsSection";
 import LocationLandingPage from "@/components/home/LocationLandingPage";
@@ -335,7 +335,7 @@ function MenuPage() {
         <div className="bb-store-snacks">
           <HomeMrpProductsSection locationId={activeLocationId} />
         </div>
-        {hasPhotoSharing() && <aside className="bb-store-community"><HallOfHappinessSection /></aside>}
+        {hasPhotoSharing() && <aside className="bb-store-community"><WallHomeSection /></aside>}
         <div className="bb-store-promotions"><HomeCampaignRails locationId={activeLocationId} /></div>
       <main className="bb-store-menu" id="All">
         <div className="bb-menu-stack">

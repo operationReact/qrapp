@@ -54,7 +54,7 @@ public class HallOfHappinessService {
     private static final long MAX_FILE_SIZE = 5 * 1024 * 1024L;
     private static final int MAX_PHOTOS_PER_ORDER = 5;
     private static final int MAX_FILES_PER_SUBMISSION = 5;
-    private static final int MAX_CAPTION_LENGTH = 60;
+    private static final int MAX_CAPTION_LENGTH = 200;
     private static final String CURRENT_TERMS_VERSION = "hall-of-happiness-v1";
     private static final int MAX_PAGE_SIZE = 50;
     private static final BigDecimal MINIMUM_ORDER_VALUE = BigDecimal.valueOf(1499);
@@ -213,6 +213,14 @@ public class HallOfHappinessService {
     public List<HallOfHappinessPhotoResponse> uploadCustomerPhotos(
             Long orderId, String phone, List<MultipartFile> files, List<String> captions,
             boolean consent, String termsVersion) {
+        return uploadCustomerPhotos(orderId, phone, files, captions, consent, termsVersion, null, false);
+    }
+
+    @CacheEvict(cacheNames = "hallOfHappiness", allEntries = true)
+    @Transactional
+    public List<HallOfHappinessPhotoResponse> uploadCustomerPhotos(
+            Long orderId, String phone, List<MultipartFile> files, List<String> captions,
+            boolean consent, String termsVersion, String title, boolean showMenu) {
         if (!consent) {
             throw new IllegalArgumentException("customer_consent_required");
         }
@@ -249,6 +257,8 @@ public class HallOfHappinessService {
                 .consentAccepted(true)
                 .consentAcceptedAt(java.time.Instant.now())
                 .termsVersion(termsVersion)
+                .title(trimToNull(title, 80))
+                .showMenu(showMenu)
                 .status(HallOfHappinessSubmissionStatus.PENDING_REVIEW)
                 .build());
         String folder = customerFolder(order);

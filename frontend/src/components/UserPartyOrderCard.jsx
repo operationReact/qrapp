@@ -198,6 +198,7 @@ export default function UserPartyOrderCard({ order }) {
           <small>Booking #{order.id}</small>
           <h2>{event}</h2>
         </div>
+        {!validAmount(total) && Number(order.quotedTotal) > 0 && <div className="bb-party-total"><small>Price shown</small><strong>{formatCurrency(order.quotedTotal)}</strong></div>}
         {validAmount(total) && <div className="bb-party-total"><small>{status === "COMPLETED" ? "Total" : "Estimate"}</small><strong>{formatCurrency(total)}</strong></div>}
       </div>
       <div className="bb-party-status"><StatusBadge status={status}/>{order.callbackRequested && <span className="bb-party-callback"><CheckCircleIcon size={14}/> Callback requested</span>}</div>

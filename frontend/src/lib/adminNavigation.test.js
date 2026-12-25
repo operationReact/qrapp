@@ -8,9 +8,9 @@ const visible = role => ADMIN_NAVIGATION.map(group => ({
   ...group, items: group.items.filter(item => hasRole({role}, item.roles))
 })).filter(group => group.items.length);
 
-test("all 50 existing admin routes are unique and assigned to a section", () => {
-  assert.equal(all.length, 50);
-  assert.equal(new Set(all.map(item => item.to)).size, 50);
+test("all 52 existing admin routes are unique and assigned to a section", () => {
+  assert.equal(all.length, 52);
+  assert.equal(new Set(all.map(item => item.to)).size, 52);
   assert.equal(ADMIN_NAVIGATION.length, 10);
   assert.equal(recommendationWorkspacePath("/admin/cart-rules"), "/admin/recommendations");
 });

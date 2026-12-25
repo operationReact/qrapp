@@ -37,7 +37,13 @@ public record PartyOrderCreateRequest(
 
         /** Optional customer budget hint. */
         @DecimalMin(value = "0.0", inclusive = false, message = "Budget must be positive if provided")
-        BigDecimal budgetAmount
+        BigDecimal budgetAmount,
+
+        /** A fixed party menu and extras. The server works out dishes and price from these. */
+        Long menuId,
+        @Size(max = 20) List<Long> extraIds,
+        /** The Wall of Happiness post the customer booked from. */
+        Long inspiredByPostId
 ) {
     public PartyOrderCreateRequest(
             LocalDateTime eventDateTime,
@@ -47,6 +53,11 @@ public record PartyOrderCreateRequest(
             String eventType,
             String specialNotes,
             BigDecimal budgetAmount) {
-        this(eventDateTime, numberOfPeople, menuItems, venue, eventType, "PARTY", specialNotes, budgetAmount);
+        this(eventDateTime, numberOfPeople, menuItems, venue, eventType, "PARTY", specialNotes, budgetAmount, null, null, null);
+    }
+
+    public PartyOrderCreateRequest withDishes(List<String> dishes) {
+        return new PartyOrderCreateRequest(eventDateTime, numberOfPeople, dishes, venue, eventType, orderType, specialNotes,
+                budgetAmount, menuId, extraIds, inspiredByPostId);
     }
 }

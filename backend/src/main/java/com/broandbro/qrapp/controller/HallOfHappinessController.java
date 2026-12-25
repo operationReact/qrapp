@@ -128,9 +128,11 @@ public class HallOfHappinessController {
             @RequestParam(name = "captions", required = false) List<String> captions,
             @RequestParam boolean consent,
             @RequestParam(name = "termsVersion") String termsVersion,
+            @RequestParam(required = false) String title,
+            @RequestParam(defaultValue = "false") boolean showMenu,
             Principal principal) {
         return ResponseEntity.status(HttpStatus.CREATED).body(
-                service.uploadCustomerPhotos(orderId, principal.getName(), files, captions, consent, termsVersion));
+                service.uploadCustomerPhotos(orderId, principal.getName(), files, captions, consent, termsVersion, title, showMenu));
     }
 
     @DeleteMapping("/api/hall-of-happiness/my/{id}")

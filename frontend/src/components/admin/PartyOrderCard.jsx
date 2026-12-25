@@ -19,7 +19,7 @@ import {
 } from "@phosphor-icons/react";
 import PartyOrderEstimateDialog from "./PartyOrderEstimateDialog";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { updatePartyOrderStatus, markPartyOrderDelivered } from "@/services/party-order-service";
+import { submitPartyOrderEstimate, updatePartyOrderStatus, markPartyOrderDelivered } from "@/services/party-order-service";
 import { toast } from "sonner";
 import CountdownTimer from "@/components/CountdownTimer";
 import { cn } from "@/lib/utils";
@@ -96,6 +96,13 @@ export default function PartyOrderCard({ order, onEstimateSubmitted }) {
       toast.error(err?.response?.data?.message || "Failed to update status"),
   });
 
+  // The customer already saw this price, so it can go out as the estimate with one tap.
+  const sendQuoted = useMutation({
+    mutationFn: () => submitPartyOrderEstimate(order.id, { estimatedAmount: Number(order.quotedTotal), currency: "INR" }),
+    onSuccess: () => { invalidate(); toast.success("Price confirmed and sent to the customer."); },
+    onError: (err) => toast.error(err?.response?.data?.message || "Failed to send the price"),
+  });
+
   const deliverMut = useMutation({
     mutationFn: () => markPartyOrderDelivered(order.id),
     onSuccess: () => {
@@ -153,6 +160,15 @@ export default function PartyOrderCard({ order, onEstimateSubmitted }) {
               <CurrencyInrIcon weight="duotone" className="size-3.5 text-primary shrink-0" />
               <p className="font-medium">{formatCurrency(order.estimatedAmount)}</p>
             </div>
+          )}
+
+          {canEstimate && Number(order.quotedTotal) > 0 && (
+            <div className="col-span-full rounded-lg bg-muted px-3 py-2 text-sm">
+              Customer was shown <strong>{formatCurrency(order.quotedTotal)}</strong> for this menu.
+            </div>
+          )}
+          {order.inspiredByPostId && (
+            <div className="col-span-full text-xs font-medium text-secondary-foreground">Came from the Wall of Happiness</div>
           )}
 
           {order.eventType && (
@@ -345,8 +361,13 @@ export default function PartyOrderCard({ order, onEstimateSubmitted }) {
                 Mark Under Review
               </Button>
             )}
+            {canEstimate && Number(order.quotedTotal) > 0 && (
+              <Button className="flex-1" size="sm" disabled={sendQuoted.isPending} onClick={() => sendQuoted.mutate()}>
+                {sendQuoted.isPending ? "Sending…" : `Confirm ₹${Number(order.quotedTotal).toLocaleString("en-IN")}`}
+              </Button>
+            )}
             {canEstimate && (
-              <Button className="flex-1" size="sm" onClick={() => setDialogOpen(true)}>
+              <Button variant={Number(order.quotedTotal) > 0 ? "outline" : undefined} className="flex-1" size="sm" onClick={() => setDialogOpen(true)}>
                 {order.estimatedAmount ? "Update Estimate" : "Send Estimate"}
               </Button>
             )}

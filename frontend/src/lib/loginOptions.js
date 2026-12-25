@@ -3,7 +3,7 @@ export function isCustomerOnlyApp(win = globalThis.window) {
   return win?.Capacitor?.getPlatform?.() === "ios";
 }
 /**
- * Customer photo sharing (Hall of Happiness) is on the website and Android, not in the iPhone app.
+ * Customer photo sharing (Wall of Happiness) is on the website and Android, not in the iPhone app.
  * To add it to the iPhone app, change this in an app update and describe it in the App Review notes.
  */
 export function hasPhotoSharing(win = globalThis.window) {

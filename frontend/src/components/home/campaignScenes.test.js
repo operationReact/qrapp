@@ -140,3 +140,11 @@ test("calendar illustration uses Kolkata dates and does not select weekends",()=
  assert.equal(spanning.month,"Dec – Jan");
  assert.equal(spanning.days[spanning.selected].weekend,false);
 });
+
+test("Wall of Happiness joins last, only where the wall is on, and leads to the wall",()=>{
+ const raw=[{type:"HERO",targetType:"PARTY_ORDER"},{type:"HERO",targetType:"CAMPAIGN",targetId:"wall"}];
+ assert.deepEqual(selectLaunchCampaigns(raw,false).map(c=>resolveCampaignScene(c).key),["preorder","party"]);
+ const shown=selectLaunchCampaigns(raw,false,true);
+ assert.deepEqual(shown.map(c=>resolveCampaignScene(c).key),["preorder","party","wall"]);
+ const calls=[];runCampaignAction(shown[2],{openWall:()=>calls.push("wall")});assert.deepEqual(calls,["wall"]);
+});

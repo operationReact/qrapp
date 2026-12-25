@@ -41,7 +41,7 @@ try {
       return route.fulfill({status:201,json:{orderId:999,orderNumber:"TEST-ONLY",payment:{key:"rzp_test_mock",rzpOrderId:"order_mock"}},headers});
     }
     if(path==="/orders/pre-order/schedule"){const now=new Date();const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);const get=k=>Number(parts.find(p=>p.type===k).value);const base=new Date(Date.UTC(get("year"),get("month")-1,get("day")));const day=n=>new Date(+base+n*86400000).toISOString().slice(0,10);let offset=1;while([0,6].includes(new Date(day(offset)+"T00:00:00Z").getUTCDay()))offset++;const first=day(offset),date=new URL(route.request().url()).searchParams.get("date")||first;return route.fulfill({json:{rules:{enabled:true,leadDays:1,capacity:0,cutoff:"18:00",weekends:false},earliestDate:first,maxDate:day(7),date,periods:[{id:"breakfast",name:"Breakfast"},{id:"lunch",name:"Lunch"},{id:"dinner",name:"Dinner"}],slots:[{time:"08:00",remaining:1,available:true,period:"breakfast"},{time:"12:00",remaining:1,available:true,period:"lunch"},{time:"12:30",remaining:1,available:true,period:"lunch"},{time:"13:00",remaining:1,available:true,period:"lunch"},{time:"18:00",remaining:1,available:true,period:"dinner"}]},headers});}
-    const data=path==="/api/payment/config"?{razorpayEnabled:true,walletEnabled:false,payAtStallEnabled:false}:path==="/api/combos"?fixedCombos:path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?[...categories,retailOnlyCategory]:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/orders/pre-order/items"?(new URL(route.request().url()).searchParams.get("locationId")==="1"?[{...menu[0],id:501,name:"Test Pre-Order Meal",price:120,preorderMealPeriods:["lunch"],orderingAvailability:"BOTH",tag:{name:"Regular"}}]:[]):path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"BroBro Combos",targetType:"COMBO",targetId:"combos",animationPreset:width===412?"PREMIUM_REVEAL":"NONE"},{id:2,type:"HERO",title:"Party & Team Orders",targetType:"PARTY_ORDER",animationPreset:"PREMIUM_REVEAL"},{id:3,type:"HERO",title:"Build Your Own Combo",targetType:"COMBO",targetId:"byoc",animationPreset:"DYNAMIC"},{id:4,type:"HERO",title:"Old promotion",targetType:"CATEGORY",targetId:"Lunch%20Meals",animationPreset:"NONE"}],discovery:[],promotions:[{id:5,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/categories/product-images"?[{name:"Cold Drinks",imageUrl:null,videoKey:null,motionArtwork:coldDrinksMotion}]:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/hall-of-happiness"?{content:(width===320||width===390)?eventPhotos.slice(0,1):eventPhotos}:[];
+    const data=path==="/api/payment/config"?{razorpayEnabled:true,walletEnabled:false,payAtStallEnabled:false}:path==="/api/combos"?fixedCombos:path==="/api/cart/suggestions"?{suggestions:[{itemId:12,itemName:"Lemon Soda",price:10,reason:"Pairs with your order",source:"MANUAL",sourceItemId:1,isVeg:true}]}:path==="/api/locations/public"?[location]:path==="/api/locations/public/search"?{content:[location],totalElements:1,page:0,hasNext:false}:path==="/menu"?menu:path==="/categories"?[...categories,retailOnlyCategory]:path==="/api/mrp-product/products"?((width===320||width===390)?retail.slice(0,2):retail):path==="/orders/pre-order/items"?(new URL(route.request().url()).searchParams.get("locationId")==="1"?[{...menu[0],id:501,name:"Test Pre-Order Meal",price:120,preorderMealPeriods:["lunch"],orderingAvailability:"BOTH",tag:{name:"Regular"}}]:[]):path==="/api/home/campaigns"?{hero:[{id:1,type:"HERO",title:"BroBro Combos",targetType:"COMBO",targetId:"combos",animationPreset:width===412?"PREMIUM_REVEAL":"NONE"},{id:2,type:"HERO",title:"Party & Team Orders",targetType:"PARTY_ORDER",animationPreset:"PREMIUM_REVEAL"},{id:3,type:"HERO",title:"Build Your Own Combo",targetType:"COMBO",targetId:"byoc",animationPreset:"DYNAMIC"},{id:4,type:"HERO",title:"Old promotion",targetType:"CATEGORY",targetId:"Lunch%20Meals",animationPreset:"NONE"}],discovery:[],promotions:[{id:5,type:"PROMOTION",title:"Explore offers",subtitle:"Campaign preview",imageUrl:origin+"/layout-fixture-campaign.svg",animationPreset:"NONE"}]}:path==="/categories/product-images"?[{name:"Cold Drinks",imageUrl:null,videoKey:null,motionArtwork:coldDrinksMotion}]:path==="/api/hall-of-happiness/config"?{enabled:true}:path==="/api/wall/party-menus"?{menus:[],reward:0}:path==="/api/wall/posts"?{posts:((width===320||width===390)?eventPhotos.slice(0,1):eventPhotos).map(p=>({id:p.id,title:null,eventType:p.eventLabel??null,caption:p.caption,description:null,place:null,publishedAt:null,sourceType:p.sourceType??"ADMIN_CURATED",likes:p.id,liked:false,menu:[],guests:null,perGuest:null,photos:[{id:p.id,imageUrl:p.imageUrl,thumbnailUrl:p.thumbnailUrl,caption:p.caption}]})),types:[],more:false}:[];
     return route.fulfill({json:data,headers});
    });
    await context.route("**/layout-fixture-*.svg", route=>{
@@ -177,21 +177,21 @@ try {
      assert.equal(await hero.getByRole("searchbox").count(),0,"Desktop keeps separate navigation");
      assert(headerRect.y+headerRect.height<=heroRect.y+1,"Desktop header above campaign");
    }
-   assert.equal(await hero.locator("[data-motion-scene]").count(),3,"Exactly the three launch campaigns");
+   assert.equal(await hero.locator("[data-motion-scene]").count(),4,"The three launch campaigns and the wall");
    assert.equal(await hero.locator(".bb-motion-calendar,.bb-motion-ticket,.bb-motion-ribbon").count(),0,"No redundant floating sticker labels");
    assert.equal(await hero.getByRole("button",{name:"Start Building",exact:true}).count(),0,"No BYOC hero");
-   assert.deepEqual(await hero.locator("[data-scene-layout]").evaluateAll(nodes=>nodes.map(n=>n.dataset.sceneLayout)),["calendar-serve","combo-roll","party-gathering"],"Distinct campaign compositions");
+   assert.deepEqual(await hero.locator("[data-scene-layout]").evaluateAll(nodes=>nodes.map(n=>n.dataset.sceneLayout)),["calendar-serve","combo-roll","party-gathering","photo-wall"],"Distinct campaign compositions");
    assert.equal(await hero.locator(".bb-preorder-copy").count(),1);
-   assert.equal(await hero.locator(".hero-show .hs-copy").count(),2);
+   assert.equal(await hero.locator(".hero-show .hs-copy").count(),3);
    assert.equal(await hero.locator(".bb-motion-ring,.bb-motion-rays").count(),0,"No generic repeated backdrop");
 
    // Reproduce every real screenshot campaign. Range geometry catches clipped
    // glyphs and line boxes that bounding-box-only checks previously missed.
-   for(const n of [1,2,3]){
+   for(const n of [1,2,3,4]){
      await hero.getByRole("button",{name:"Show campaign "+n,exact:true}).click();
      await page.waitForFunction(n=>document.querySelector(".customer-home-hero .hero-campaign-dot[aria-label='Show campaign "+n+"']")?.getAttribute("aria-current")==="true",n);
      await page.waitForFunction(()=>document.fonts.status==="loaded");
-     assert.equal(await hero.locator('[data-campaign-active="true"]').getAttribute("data-motion-scene"),["preorder","combo","party"][n-1]);
+     assert.equal(await hero.locator('[data-campaign-active="true"]').getAttribute("data-motion-scene"),["preorder","combo","party","wall"][n-1]);
      const layout=await hero.locator('[data-campaign-active="true"]').evaluate(el=>{
        const panel=el.getBoundingClientRect(), content=el.querySelector(".campaign-content").getBoundingClientRect();
        const children=[...el.querySelector(".campaign-content").children].map(node=>{
@@ -219,6 +219,15 @@ try {
        assert.equal(await active.locator(".bb-calendar3d .bb-datecells span").count(),5);
        assert.equal(await active.locator(".bb-selected-date.bb-weekend").count(),0);
        await page.screenshot({path:out+"/"+width+"-campaign-"+n+".png",animations:"disabled"});
+       continue;
+     }
+     if(n===4){
+       const wall=hero.locator('[data-campaign-active="true"]');
+       const drawn=await wall.evaluate(async el=>{const images=[...el.querySelectorAll(".wh-print img")];await Promise.all(images.map(i=>i.decode()));const panel=el.getBoundingClientRect(),prints=images.map(i=>i.parentElement.getBoundingClientRect()),title=el.querySelector(".hs-title").getBoundingClientRect();
+         const words=[...el.querySelectorAll(".hs-title span")].map(s=>{const x=document.createRange();x.selectNodeContents(s);return x.getBoundingClientRect().right;});
+         return {images:images.length,broken:images.filter(i=>!i.naturalWidth).length,inside:prints.every(p=>p.right<=panel.right+1&&p.bottom<=panel.bottom),clear:Math.max(...words)<=Math.min(...prints.map(p=>p.left))+2,buttons:[...el.querySelectorAll("button")].map(b=>{const q=b.getBoundingClientRect();return Boolean(document.elementFromPoint(q.x+q.width/2,q.y+q.height/2)?.closest("button")===b&&q.right<=panel.right);})};});
+       assert(drawn.images===3&&drawn.broken===0&&drawn.inside&&drawn.clear&&drawn.buttons.length===2&&drawn.buttons.every(Boolean),"Wall card at "+width+"px: "+JSON.stringify(drawn));
+       await page.screenshot({path:out+"/"+width+"-campaign-4.png",animations:"allow"});
        continue;
      }
      // Combo Deals (2) and Party Orders (3): with reduced motion the finished
@@ -288,7 +297,8 @@ try {
      await search.fill("");assert(known.includes(await hintNow()),"Hint returns when the search is cleared");
      await search.blur();
      for(const [n,name] of [[1,"preorder"],[2,"combo"],[3,"party"]]){
-       if(n!==1)await selectCampaign(n);
+       // The slideshow may have moved on by itself while the search was checked.
+       await selectCampaign(n);
        const activeScene=hero.locator('[data-campaign-active="true"]');
        if(n===1){
          // Clearing the search brings the cards back; playing resumes once the slide is on screen.
@@ -332,10 +342,10 @@ try {
      }
      await page.emulateMedia({reducedMotion:"reduce"});
      await page.waitForFunction(()=>![...document.querySelectorAll(".customer-home-hero .hero-show")].some(el=>el.getAnimations({subtree:true}).some(a=>a.playState==="running")));
-     for(const [n,label,title] of [[1,"Pre-order","Place Pre-Order"],[2,"Explore combos","Combo Deals"],[3,"Start party order","Create Party Order"]]){
+     for(const [n,label,title] of [[1,"Pre-order","Place Pre-Order"],[2,"Explore combos","Combo Deals"],[3,"Start party order","Your party, our kitchen"],[4,"Get on the wall","Wall of Happiness"]]){
        await selectCampaign(n);
        await hero.getByRole("button",{name:label,exact:true}).click();
-       const dialog=n===1?page.locator(".bb-preorder-page"):page.getByRole("dialog").filter({hasText:title});
+       const dialog=n===1?page.locator(".bb-preorder-page"):n===3?page.getByTestId("party-planner").filter({hasText:title}):n===4?page.getByTestId("wall-page").filter({hasText:title}):page.getByRole("dialog").filter({hasText:title});
        await dialog.waitFor({state:"visible"});
        if(n===1){
          await dialog.getByRole("heading",{name:"Pre-order",exact:true}).waitFor();
@@ -383,7 +393,7 @@ try {
          await page.waitForFunction(()=>!JSON.parse(localStorage.getItem("bro_cart_1")||"[]").some(i=>i.id===31));
          console.log("Verified fixed combo catalogue, actual sale ID, savings, diet filter and quantity; mock API, no payment");
        }
-       if(n===1){await page.screenshot({path:out+"/412-exclusive-preorders.png",animations:"disabled"});await dialog.getByRole("button",{name:"Back",exact:true}).click();await page.waitForURL(origin+"/");await home.waitFor();}else await page.keyboard.press("Escape");
+       if(n===1){await page.screenshot({path:out+"/412-exclusive-preorders.png",animations:"disabled"});await dialog.getByRole("button",{name:"Back",exact:true}).click();await page.waitForURL(origin+"/");await home.waitFor();}else if(n>2){await page.screenshot({path:out+"/412-"+(n===3?"party":"wall")+"-page.png",animations:"disabled"});await page.goBack();await home.waitFor();}else await page.keyboard.press("Escape");
        await dialog.waitFor({state:"hidden"});
      }
      // Reload the same food court with an empty API catalogue.
@@ -447,38 +457,20 @@ try {
      await phone.getByRole("heading",{name:"Full menu"}).waitFor({state:"attached"});
      await phone.waitForTimeout(1500);
      assert.equal(await phone.evaluate(()=>window.Capacitor.getPlatform()),"ios");
-     assert.equal(await phone.getByText(/Hall of Happiness/i).count(),0,"No photo sharing on the iPhone home page");
+     assert.equal(await phone.getByText(/Wall of Happiness/i).count(),0,"No photo sharing on the iPhone home page");
      await phone.goto(origin+"/hall-of-happiness",{waitUntil:"domcontentloaded"});
      await phone.waitForURL(url=>url.pathname==="/");
      await phone.close();
    }
-   const hall=home.getByTestId("hall-of-happiness-section");
-   await hall.getByText("A Bro & Bro celebration",{exact:true}).waitFor();
+   const hall=home.getByTestId("wall-section");
+   await hall.getByRole("heading",{name:"Wall of Happiness"}).waitFor();
    assert.equal(await hall.getByText("Client Nane",{exact:true}).count(),0);
-   const memoryAction=hall.getByRole("button",{name:"View memory: A Bro & Bro celebration"});
-   assert.equal(await hall.getByText("View story",{exact:true}).count(),0,"No redundant photo overlay button");
-   assert.equal(await memoryAction.getByText("A Bro & Bro celebration",{exact:true}).count(),1,"Title must be part of the story action");
-   assert.equal(await memoryAction.locator(".bb-community-photo").count(),1,"Photo and title share one accessible action");
-   await hall.getByRole("link",{name:"View All",exact:true}).waitFor();
-   const memoryVisual=await hall.evaluate(el=>{
-     const card=el.querySelector(".bb-memory-card"),photo=card.querySelector(".bb-community-photo"),style=getComputedStyle(el);
-     return {border:style.borderTopWidth,background:style.backgroundColor,cardWidth:card.getBoundingClientRect().width,photoWidth:photo.getBoundingClientRect().width,photoHeight:photo.getBoundingClientRect().height};
-   });
-   assert(memoryVisual.border==="0px"&&memoryVisual.background==="rgba(0, 0, 0, 0)"&&Math.abs(memoryVisual.cardWidth-memoryVisual.photoWidth)<2&&memoryVisual.photoHeight>0&&memoryVisual.photoHeight<=126,"Borderless photo-first memory layout: "+JSON.stringify(memoryVisual));
-   await memoryAction.getByText("A Bro & Bro celebration",{exact:true}).click();
-   const story=page.getByRole("dialog",{name:"Hall of Happiness"});
-   await story.waitFor();
-   assert.equal(await story.getByText("A Bro & Bro celebration",{exact:true}).count(),1);
-   assert.equal(await story.getByRole("button",{name:"Previous",exact:true}).isEnabled(),false);
-   if(width!==320&&width!==390){
-      await story.getByRole("button",{name:"Next",exact:true}).click();
-      await story.getByText("Team celebration",{exact:true}).waitFor();
-      await story.getByRole("button",{name:"Previous",exact:true}).click();
-      await story.getByText("A Bro & Bro celebration",{exact:true}).waitFor();
-   }else assert.equal(await story.getByRole("button",{name:"Next",exact:true}).isEnabled(),false);
-   await page.screenshot({path:out+"/"+width+"-story.png",animations:"disabled"});
-   await story.getByRole("button",{name:"Close",exact:true}).click();
-   await story.waitFor({state:"hidden"});
+   await hall.getByRole("link",{name:"See all",exact:true}).waitFor();
+   const tile=hall.getByRole("link",{name:/^A Bro & Bro celebration/});
+   assert.match(await tile.getAttribute("href"),/\/wall-of-happiness\?post=\d+$/,"A tile opens its own post");
+   assert.equal(await hall.getByRole("link",{name:/Your party next/}).getAttribute("href"),"/new-party-order");
+   assert(await hall.evaluate(el=>[...el.querySelectorAll(".wl-tile")].every(t=>{const r=t.getBoundingClientRect();return r.height>=130&&r.height<=195&&r.width>=130;})),"Wall tiles keep their portrait size");
+   await hall.scrollIntoViewIfNeeded();await page.screenshot({path:out+"/"+width+"-wall-section.png",animations:"disabled"});
    assert(await hall.evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector(".customer-home-compact main"))&Node.DOCUMENT_POSITION_FOLLOWING)));
    const featuredCard=await home.locator(".bb-store-featured article").first().boundingBox();
    assert(featuredCard&&Math.abs(featuredCard.width-reference.width)<1&&Math.abs(featuredCard.height-reference.height)<1,"Discovery and category cards must be identical in size");
@@ -532,9 +524,8 @@ try {
      await page.evaluate(()=>window.scrollTo({top:0,left:0,behavior:"instant"}));
    }
    assert.equal(await home.locator(".bb-retail-tile").count(),sparse?2:5,"All fixture retail categories must render");
-   assert.equal(await hall.locator(".bb-community-card").count(),sparse?1:3,"All fixture memories must render");
+   assert.equal(await hall.locator(".wl-tile:not(.wl-invite)").count(),sparse?1:3,"All fixture memories must render");
    if(sparse){
-     assert.equal(await hall.locator(".bb-community-carousel").count(),0,"Single memory must use compact story row");
      const retailHeight=await home.locator(".bb-retail-rail").evaluate(el=>el.getBoundingClientRect().height);
      // Few categories get larger tiles, so the motion can be seen.
      assert(retailHeight<=126,"Sparse retail categories must remain compact with room for pop-out motion");
@@ -566,7 +557,7 @@ try {
      const bottomNav=await page.getByTestId("storefront-bottom-nav").boundingBox();
      assert(firstFoldProduct&&bottomNav&&firstFoldProduct.y+firstFoldProduct.height<=bottomNav.y,"At least one complete featured food card must be visible above navigation on initial home view");
      assert(fidelity.featured.y<fidelity.retail.y&&fidelity.retail.y<fidelity.community.y&&fidelity.community.y<fidelity.catalog.y,"Reference mobile section order");
-     assert(fidelity.community.bottom<=844+220,"Community board should remain within a short scroll: "+JSON.stringify(fidelity));
+     assert(fidelity.community.bottom<=844+280,"Community board should remain within a short scroll: "+JSON.stringify(fidelity));
    }
    if(width>=1024){
      assert(fidelity.hero.x<fidelity.community.x&&Math.abs(fidelity.hero.y-fidelity.community.y)<3,"Reference desktop top aligned hero/community");

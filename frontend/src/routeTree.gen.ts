@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as WalletRouteImport } from './routes/wallet'
+import { Route as WallOfHappinessRouteImport } from './routes/wall-of-happiness'
 import { Route as VendorRouteImport } from './routes/vendor'
 import { Route as TermsAndConditionsRouteImport } from './routes/terms-and-conditions'
 import { Route as SuccessRouteImport } from './routes/success'
@@ -61,10 +62,12 @@ import { Route as PartnerLocationsRouteImport } from './routes/partner/locations
 import { Route as PartnerInsightsRouteImport } from './routes/partner/insights'
 import { Route as PartnerFeedbackRouteImport } from './routes/partner/feedback'
 import { Route as CategoriesCategoryIdRouteImport } from './routes/categories.$categoryId'
+import { Route as AdminWallResultsRouteImport } from './routes/admin/wall-results'
 import { Route as AdminVendorsRouteImport } from './routes/admin/vendors'
 import { Route as AdminVendorBillsRouteImport } from './routes/admin/vendor-bills'
 import { Route as AdminStockManagementRouteImport } from './routes/admin/stock-management'
 import { Route as AdminStaffAttendanceRouteImport } from './routes/admin/staff-attendance'
+import { Route as AdminPartyMenusRouteImport } from './routes/admin/party-menus'
 import { Route as AdminPartnersRouteImport } from './routes/admin/partners'
 import { Route as AdminOpsCenterRouteImport } from './routes/admin/ops-center'
 import { Route as AdminOperatorsRouteImport } from './routes/admin/operators'
@@ -144,6 +147,11 @@ import { Route as PartnerFinanceSettlementsSettlementIdRouteImport } from './rou
 const WalletRoute = WalletRouteImport.update({
   id: '/wallet',
   path: '/wallet',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WallOfHappinessRoute = WallOfHappinessRouteImport.update({
+  id: '/wall-of-happiness',
+  path: '/wall-of-happiness',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VendorRoute = VendorRouteImport.update({
@@ -402,6 +410,11 @@ const CategoriesCategoryIdRoute = CategoriesCategoryIdRouteImport.update({
   path: '/categories/$categoryId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminWallResultsRoute = AdminWallResultsRouteImport.update({
+  id: '/wall-results',
+  path: '/wall-results',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminVendorsRoute = AdminVendorsRouteImport.update({
   id: '/vendors',
   path: '/vendors',
@@ -420,6 +433,11 @@ const AdminStockManagementRoute = AdminStockManagementRouteImport.update({
 const AdminStaffAttendanceRoute = AdminStaffAttendanceRouteImport.update({
   id: '/staff-attendance',
   path: '/staff-attendance',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPartyMenusRoute = AdminPartyMenusRouteImport.update({
+  id: '/party-menus',
+  path: '/party-menus',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminPartnersRoute = AdminPartnersRouteImport.update({
@@ -857,6 +875,7 @@ export interface FileRoutesByFullPath {
   '/success': typeof SuccessRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
   '/vendor': typeof VendorRouteWithChildren
+  '/wall-of-happiness': typeof WallOfHappinessRoute
   '/wallet': typeof WalletRoute
   '/forget-password': typeof authForgetPasswordRoute
   '/login': typeof authLoginRoute
@@ -876,10 +895,12 @@ export interface FileRoutesByFullPath {
   '/admin/operators': typeof AdminOperatorsRoute
   '/admin/ops-center': typeof AdminOpsCenterRoute
   '/admin/partners': typeof AdminPartnersRoute
+  '/admin/party-menus': typeof AdminPartyMenusRoute
   '/admin/staff-attendance': typeof AdminStaffAttendanceRoute
   '/admin/stock-management': typeof AdminStockManagementRoute
   '/admin/vendor-bills': typeof AdminVendorBillsRoute
   '/admin/vendors': typeof AdminVendorsRoute
+  '/admin/wall-results': typeof AdminWallResultsRoute
   '/categories/$categoryId': typeof CategoriesCategoryIdRoute
   '/partner/feedback': typeof PartnerFeedbackRoute
   '/partner/insights': typeof PartnerInsightsRoute
@@ -987,6 +1008,7 @@ export interface FileRoutesByTo {
   '/search': typeof SearchRoute
   '/success': typeof SuccessRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
+  '/wall-of-happiness': typeof WallOfHappinessRoute
   '/wallet': typeof WalletRoute
   '/forget-password': typeof authForgetPasswordRoute
   '/login': typeof authLoginRoute
@@ -1006,10 +1028,12 @@ export interface FileRoutesByTo {
   '/admin/operators': typeof AdminOperatorsRoute
   '/admin/ops-center': typeof AdminOpsCenterRoute
   '/admin/partners': typeof AdminPartnersRoute
+  '/admin/party-menus': typeof AdminPartyMenusRoute
   '/admin/staff-attendance': typeof AdminStaffAttendanceRoute
   '/admin/stock-management': typeof AdminStockManagementRoute
   '/admin/vendor-bills': typeof AdminVendorBillsRoute
   '/admin/vendors': typeof AdminVendorsRoute
+  '/admin/wall-results': typeof AdminWallResultsRoute
   '/categories/$categoryId': typeof CategoriesCategoryIdRoute
   '/partner/feedback': typeof PartnerFeedbackRoute
   '/partner/insights': typeof PartnerInsightsRoute
@@ -1121,6 +1145,7 @@ export interface FileRoutesById {
   '/success': typeof SuccessRoute
   '/terms-and-conditions': typeof TermsAndConditionsRoute
   '/vendor': typeof VendorRouteWithChildren
+  '/wall-of-happiness': typeof WallOfHappinessRoute
   '/wallet': typeof WalletRoute
   '/(auth)/forget-password': typeof authForgetPasswordRoute
   '/(auth)/login': typeof authLoginRoute
@@ -1140,10 +1165,12 @@ export interface FileRoutesById {
   '/admin/operators': typeof AdminOperatorsRoute
   '/admin/ops-center': typeof AdminOpsCenterRoute
   '/admin/partners': typeof AdminPartnersRoute
+  '/admin/party-menus': typeof AdminPartyMenusRoute
   '/admin/staff-attendance': typeof AdminStaffAttendanceRoute
   '/admin/stock-management': typeof AdminStockManagementRoute
   '/admin/vendor-bills': typeof AdminVendorBillsRoute
   '/admin/vendors': typeof AdminVendorsRoute
+  '/admin/wall-results': typeof AdminWallResultsRoute
   '/categories/$categoryId': typeof CategoriesCategoryIdRoute
   '/partner/feedback': typeof PartnerFeedbackRoute
   '/partner/insights': typeof PartnerInsightsRoute
@@ -1256,6 +1283,7 @@ export interface FileRouteTypes {
     | '/success'
     | '/terms-and-conditions'
     | '/vendor'
+    | '/wall-of-happiness'
     | '/wallet'
     | '/forget-password'
     | '/login'
@@ -1275,10 +1303,12 @@ export interface FileRouteTypes {
     | '/admin/operators'
     | '/admin/ops-center'
     | '/admin/partners'
+    | '/admin/party-menus'
     | '/admin/staff-attendance'
     | '/admin/stock-management'
     | '/admin/vendor-bills'
     | '/admin/vendors'
+    | '/admin/wall-results'
     | '/categories/$categoryId'
     | '/partner/feedback'
     | '/partner/insights'
@@ -1386,6 +1416,7 @@ export interface FileRouteTypes {
     | '/search'
     | '/success'
     | '/terms-and-conditions'
+    | '/wall-of-happiness'
     | '/wallet'
     | '/forget-password'
     | '/login'
@@ -1405,10 +1436,12 @@ export interface FileRouteTypes {
     | '/admin/operators'
     | '/admin/ops-center'
     | '/admin/partners'
+    | '/admin/party-menus'
     | '/admin/staff-attendance'
     | '/admin/stock-management'
     | '/admin/vendor-bills'
     | '/admin/vendors'
+    | '/admin/wall-results'
     | '/categories/$categoryId'
     | '/partner/feedback'
     | '/partner/insights'
@@ -1519,6 +1552,7 @@ export interface FileRouteTypes {
     | '/success'
     | '/terms-and-conditions'
     | '/vendor'
+    | '/wall-of-happiness'
     | '/wallet'
     | '/(auth)/forget-password'
     | '/(auth)/login'
@@ -1538,10 +1572,12 @@ export interface FileRouteTypes {
     | '/admin/operators'
     | '/admin/ops-center'
     | '/admin/partners'
+    | '/admin/party-menus'
     | '/admin/staff-attendance'
     | '/admin/stock-management'
     | '/admin/vendor-bills'
     | '/admin/vendors'
+    | '/admin/wall-results'
     | '/categories/$categoryId'
     | '/partner/feedback'
     | '/partner/insights'
@@ -1653,6 +1689,7 @@ export interface RootRouteChildren {
   SuccessRoute: typeof SuccessRoute
   TermsAndConditionsRoute: typeof TermsAndConditionsRoute
   VendorRoute: typeof VendorRouteWithChildren
+  WallOfHappinessRoute: typeof WallOfHappinessRoute
   WalletRoute: typeof WalletRoute
   authForgetPasswordRoute: typeof authForgetPasswordRoute
   authLoginRoute: typeof authLoginRoute
@@ -1670,6 +1707,13 @@ declare module '@tanstack/react-router' {
       path: '/wallet'
       fullPath: '/wallet'
       preLoaderRoute: typeof WalletRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/wall-of-happiness': {
+      id: '/wall-of-happiness'
+      path: '/wall-of-happiness'
+      fullPath: '/wall-of-happiness'
+      preLoaderRoute: typeof WallOfHappinessRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/vendor': {
@@ -2029,6 +2073,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CategoriesCategoryIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/wall-results': {
+      id: '/admin/wall-results'
+      path: '/wall-results'
+      fullPath: '/admin/wall-results'
+      preLoaderRoute: typeof AdminWallResultsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/vendors': {
       id: '/admin/vendors'
       path: '/vendors'
@@ -2055,6 +2106,13 @@ declare module '@tanstack/react-router' {
       path: '/staff-attendance'
       fullPath: '/admin/staff-attendance'
       preLoaderRoute: typeof AdminStaffAttendanceRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/party-menus': {
+      id: '/admin/party-menus'
+      path: '/party-menus'
+      fullPath: '/admin/party-menus'
+      preLoaderRoute: typeof AdminPartyMenusRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/partners': {
@@ -2601,10 +2659,12 @@ interface AdminRouteChildren {
   AdminOperatorsRoute: typeof AdminOperatorsRoute
   AdminOpsCenterRoute: typeof AdminOpsCenterRoute
   AdminPartnersRoute: typeof AdminPartnersRoute
+  AdminPartyMenusRoute: typeof AdminPartyMenusRoute
   AdminStaffAttendanceRoute: typeof AdminStaffAttendanceRoute
   AdminStockManagementRoute: typeof AdminStockManagementRoute
   AdminVendorBillsRoute: typeof AdminVendorBillsRoute
   AdminVendorsRoute: typeof AdminVendorsRoute
+  AdminWallResultsRoute: typeof AdminWallResultsRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdmincouponsCouponsRoute: typeof AdmincouponsCouponsRoute
   AdminfoodcourtFoodCourtRoute: typeof AdminfoodcourtFoodCourtRoute
@@ -2675,10 +2735,12 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminOperatorsRoute: AdminOperatorsRoute,
   AdminOpsCenterRoute: AdminOpsCenterRoute,
   AdminPartnersRoute: AdminPartnersRoute,
+  AdminPartyMenusRoute: AdminPartyMenusRoute,
   AdminStaffAttendanceRoute: AdminStaffAttendanceRoute,
   AdminStockManagementRoute: AdminStockManagementRoute,
   AdminVendorBillsRoute: AdminVendorBillsRoute,
   AdminVendorsRoute: AdminVendorsRoute,
+  AdminWallResultsRoute: AdminWallResultsRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdmincouponsCouponsRoute: AdmincouponsCouponsRoute,
   AdminfoodcourtFoodCourtRoute: AdminfoodcourtFoodCourtRoute,
@@ -2847,6 +2909,7 @@ const rootRouteChildren: RootRouteChildren = {
   SuccessRoute: SuccessRoute,
   TermsAndConditionsRoute: TermsAndConditionsRoute,
   VendorRoute: VendorRouteWithChildren,
+  WallOfHappinessRoute: WallOfHappinessRoute,
   WalletRoute: WalletRoute,
   authForgetPasswordRoute: authForgetPasswordRoute,
   authLoginRoute: authLoginRoute,

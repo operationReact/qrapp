@@ -5,19 +5,21 @@ export const SCENES = Object.freeze({
  COMBO: Object.freeze({key:"combo",layout:"menu-board",theme:"emerald",title:"Combo Deals",subtitle:"Full meal, one price.",ctaLabel:"Explore combos",art:["burger","dosa"],color:[.83,1,.52,1]}),
  PARTY: Object.freeze({key:"party",layout:"celebration-table",theme:"plum",title:"Party Orders",subtitle:"Good food for your whole gang.",ctaLabel:"Start party order",art:["paneer","dosa","burger"],color:[1,.79,.52,1]}),
 });
+export const WALL_SCENE = Object.freeze({key:"wall",layout:"photo-wall"});
 export function resolveCampaignScene(campaign) {
  if (!campaign || (campaign.type && campaign.type !== "HERO")) return null;
+ if (campaign.targetType==="CAMPAIGN" && campaign.targetId==="wall") return WALL_SCENE;
  if (campaign.targetType==="CAMPAIGN" && campaign.targetId==="preorder") return SCENES.PREORDER;
  if (campaign.targetType==="COMBO" && campaign.targetId!=="byoc") return SCENES.COMBO;
  if (campaign.targetType==="PARTY_ORDER") return SCENES.PARTY;
  return null;
 }
-export function selectLaunchCampaigns(campaigns, preOrderAvailable) {
+export function selectLaunchCampaigns(campaigns, preOrderAvailable, wall = false) {
  const seen=new Set();
  const selected=[];
  for(const campaign of campaigns ?? []){
    const scene=resolveCampaignScene(campaign);
-   if(!scene || seen.has(scene.key))continue;
+   if(!scene || scene===WALL_SCENE || seen.has(scene.key))continue;
    seen.add(scene.key);
    selected.push({...campaign, ...([SCENES.PARTY,SCENES.PREORDER].includes(scene) ? {animationPreset:"PREMIUM_REVEAL"} : {}), title:scene.title,ctaLabel:scene.ctaLabel,
       // Do not inherit historical promotional percentage claims or BYOC copy.
@@ -29,7 +31,9 @@ export function selectLaunchCampaigns(campaigns, preOrderAvailable) {
      title:SCENES.PREORDER.title,subtitle:preOrderAvailable?"Special dishes, ordered ahead.":SCENES.PREORDER.subtitle,ctaLabel:SCENES.PREORDER.ctaLabel,
      animationPreset:"PREMIUM_REVEAL"});
  }
- return selected.sort((a,b)=>["preorder","combo","party"].indexOf(resolveCampaignScene(a).key)-["preorder","combo","party"].indexOf(resolveCampaignScene(b).key));
+ if(wall)selected.push({id:"service-wall",type:"HERO",targetType:"CAMPAIGN",targetId:"wall",title:"Wall of Happiness",animationPreset:"PREMIUM_REVEAL"});
+ const order=["preorder","combo","party","wall"];
+ return selected.sort((a,b)=>order.indexOf(resolveCampaignScene(a).key)-order.indexOf(resolveCampaignScene(b).key));
 }
 // Small, original Lottie shape compositions. No external images, fonts or expressions.
 // Each scene has its own motion language; food imagery is a separate DOM layer.
