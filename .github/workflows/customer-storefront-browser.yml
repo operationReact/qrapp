@@ -32,7 +32,7 @@ jobs:
           "$RUNNER_TEMP/storefront-browser/node_modules/.bin/playwright" install --with-deps chromium
           cd frontend
           npm ci --no-audit --no-fund --include=dev
-          node --test src/lib/storefrontExperience.test.js src/lib/preOrderFlow.test.js src/lib/menuEditPayload.test.js src/lib/homeCategoryPresentation.test.js src/lib/liveOrder.test.js src/lib/kitchenQueue.test.js src/lib/searchHints.test.js src/components/home/heroShow.test.js
+          node --test src/lib/storefrontExperience.test.js src/lib/preOrderFlow.test.js src/lib/menuEditPayload.test.js src/lib/homeCategoryPresentation.test.js src/lib/liveOrder.test.js src/lib/kitchenQueue.test.js src/lib/searchHints.test.js src/components/home/heroShowScenes.test.js
           npm run build
       - name: Verify real storefront with test fixtures
         working-directory: frontend

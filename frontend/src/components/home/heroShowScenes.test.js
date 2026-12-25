@@ -1,7 +1,7 @@
-import { readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { COMBO_REELS, PARTY_DISHES, PARTY_GUESTS, SHOW_SETTLED_MS, heroArt } from "./heroShow.js";
+import { COMBO_REELS, PARTY_DISHES, PARTY_GUESTS, SHOW_SETTLED_MS, heroArt } from "./heroShowScenes.js";
 
 const file = (path) => new URL("../../../public" + path, import.meta.url);
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -35,4 +35,15 @@ test("the cards use the shared title font, honour reduced motion and keep admin 
   assert.match(css, /Anek Latin Hero.*font-display:swap/s);
   assert.match(scene, /!customReady&&!showFailed/);
   assert.match(card, /settle\(\)/);
+});
+
+test("no two source files differ only by capital letters (Mac builds treat them as one)", () => {
+  const seen = new Map(), clashes = [];
+  for (const path of readdirSync(new URL("../../", import.meta.url), { recursive: true })) {
+    if (!/\.(jsx?|tsx?)$/.test(path) || /\.test\./.test(path)) continue;
+    const bare = path.replace(/\.[^.]+$/, ""), key = bare.toLowerCase(), other = seen.get(key);
+    if (other && other !== bare) clashes.push(`${other} / ${bare}`);
+    seen.set(key, bare);
+  }
+  assert.deepEqual(clashes, []);
 });
