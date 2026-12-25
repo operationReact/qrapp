@@ -142,6 +142,10 @@ class LiveOrderDatabaseTest {
         assertEquals("Meenakshi Towers", shown.locationName());
         assertTrue(shown.paid());
         assertEquals(300, shown.secondsInStatus());
-        assertEquals(List.of(new LiveOrderResponse.Item("Oreo", 2, "/images/oreo.webp", null, true)), shown.items());
+        assertEquals(List.of(new LiveOrderResponse.Item("Oreo", 2, "/images/oreo.webp", null, true, false)), shown.items());
+
+        line.setReadyAt(NOW.minusMinutes(1));
+        lines.saveAndFlush(line);
+        assertTrue(live.forCustomer(customer, NOW).get(0).items().get(0).ready());
     }
 }

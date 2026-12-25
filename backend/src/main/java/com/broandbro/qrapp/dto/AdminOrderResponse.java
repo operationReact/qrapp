@@ -66,6 +66,10 @@ public class AdminOrderResponse {
 
     @Data
     public static class ItemSummary {
+        /** The order line, which is what gets ticked off; the same dish can be on two lines. */
+        private Long lineId;
+        /** True once the kitchen finished this item. */
+        private boolean ready;
         private Long itemId;
         private String name;
         private double price;

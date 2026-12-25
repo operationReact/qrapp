@@ -84,10 +84,10 @@ public class LiveOrderService {
     private static LiveOrderResponse describe(Order order, List<OrderItem> lines, Map<Long, MenuItem> dishes, LocalDateTime now) {
         List<LiveOrderResponse.Item> items = lines.stream().map(line -> {
             MenuItem dish = dishes.get(line.getItemId());
-            return dish == null ? new LiveOrderResponse.Item("Item", line.getQuantity(), null, null, false)
+            return dish == null ? new LiveOrderResponse.Item("Item", line.getQuantity(), null, null, false, line.getReadyAt() != null)
                     : new LiveOrderResponse.Item(dish.getName(), line.getQuantity(), dish.getImageUrl(),
                             dish.getCategory() == null ? null : dish.getCategory().getName(),
-                            dish.getProductType() == ProductType.RETAIL_PRODUCT);
+                            dish.getProductType() == ProductType.RETAIL_PRODUCT, line.getReadyAt() != null);
         }).toList();
         return new LiveOrderResponse(order.getId(), order.getOrderNumber(), order.getStatus(), isPaid(order), order.getGrandTotal(),
                 order.getLocation() == null ? null : order.getLocation().getId(),

@@ -52,6 +52,16 @@ public class AdminController {
         return ResponseEntity.ok(orderService.updateAdminOrder(id, updateRequest, authentication.getName(), scope));
     }
 
+    /** Kitchen: one item of an order is done (or not after all). */
+    @PatchMapping("/orders/{id}/items/{lineId}/ready")
+    public ResponseEntity<AdminOrderResponse> setItemReady(@PathVariable Long id, @PathVariable Long lineId,
+                                                           @RequestParam boolean value,
+                                                           @RequestParam(required = false) Long locationId,
+                                                           Authentication authentication) {
+        Optional<List<Long>> scope = locationAccessService.resolveDashboardLocationScope(requireUser(authentication), locationId);
+        return ResponseEntity.ok(orderService.setItemReady(id, lineId, value, scope));
+    }
+
     @GetMapping("/orders")
     public ResponseEntity<Page<AdminOrderResponse>> listOrders(@RequestParam Optional<String> status,
                                                                @RequestParam Optional<String> paymentStatus,

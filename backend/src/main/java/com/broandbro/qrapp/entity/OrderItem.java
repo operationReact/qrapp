@@ -130,6 +130,10 @@ public class OrderItem {
     @Column(name = "hsn_sac", length = 20)
     private String hsnSac;
 
+    /** When the kitchen finished this item; null while it is still to be made. Not part of the financial snapshot. */
+    @Column(name = "ready_at")
+    private java.time.LocalDateTime readyAt;
+
     /** Timestamp when this snapshot was recorded. */
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
