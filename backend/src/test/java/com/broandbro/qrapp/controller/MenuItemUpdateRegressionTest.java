@@ -112,6 +112,19 @@ class MenuItemUpdateRegressionTest {
         assertThat(item.getAvailable()).isTrue();
     }
 
+    @Test void profitPercentageSavesClearsAndIsKeptWhenNotSent() {
+        assertThat(controller.updateMenuItemFlexible(7L, json("{\"targetProfitPercent\":50}"), null, 1L, auth).getStatusCode().value()).isEqualTo(200);
+        assertThat(item.getTargetProfitPercent()).isEqualByComparingTo("50");
+        controller.updateMenuItemFlexible(7L, json("{\"name\":\"Dosa\"}"), null, 1L, auth);
+        assertThat(item.getTargetProfitPercent()).isEqualByComparingTo("50");
+        assertThat(controller.updateMenuItemFlexible(7L, json("{\"targetProfitPercent\":1001}"), null, 1L, auth).getStatusCode().value()).isEqualTo(400);
+        MockMultipartHttpServletRequest request = new MockMultipartHttpServletRequest();
+        request.setContentType("multipart/form-data");
+        request.addParameter("targetProfitPercent", "");
+        controller.updateMenuItemFlexible(7L, request, null, 1L, auth);
+        assertThat(item.getTargetProfitPercent()).isNull();
+    }
+
     @Test void orderingModePersistsAndRetainsOtherFields() {
         assertThat(controller.updateMenuItemFlexible(7L, json("{\"orderingAvailability\":\"BOTH\"}"), null, 1L, auth).getStatusCode().value()).isEqualTo(200);
         assertThat(item.getOrderingAvailability()).isEqualTo(com.broandbro.qrapp.enums.OrderingAvailability.BOTH);

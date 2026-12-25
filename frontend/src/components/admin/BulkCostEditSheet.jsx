@@ -6,7 +6,8 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { rupees } from "@/lib/expenseBills";
-import { byCategory, costText, costUpdates, fillCosts, hasCost, profitOn } from "@/lib/itemCosts";
+import { byCategory, costText, costUpdates, fillCosts, hasCost } from "@/lib/itemCosts";
+import { isVendor, profitAfterCharges } from "@/lib/itemPricing";
 import { bulkUpdateEstimatedCosts } from "@/services/menu-service";
 import "@/styles/expense-khata.css";
 import "@/styles/promotion-form.css";
@@ -16,12 +17,12 @@ import "@/styles/admin-screens.css";
 const SHARES = [30, 35, 40, 50];
 
 /** What each dish costs to make, for a whole menu at once. Edits are kept here until they are saved together. */
-export default function BulkCostEditSheet({ open, onOpenChange, items = [] }) {
-  return open ? <CostSheet items={items} onClose={() => onOpenChange(false)} /> : null;
+export default function BulkCostEditSheet({ open, onOpenChange, items = [], pricing }) {
+  return open ? <CostSheet items={items} pricing={pricing} onClose={() => onOpenChange(false)} /> : null;
 }
-BulkCostEditSheet.propTypes = { open: PropTypes.bool.isRequired, onOpenChange: PropTypes.func.isRequired, items: PropTypes.array };
+BulkCostEditSheet.propTypes = { open: PropTypes.bool.isRequired, onOpenChange: PropTypes.func.isRequired, items: PropTypes.array, pricing: PropTypes.object.isRequired };
 
-function CostSheet({ items, onClose }) {
+function CostSheet({ items, pricing, onClose }) {
   const queryClient = useQueryClient();
   const { activeLocationId } = useActiveLocation();
   const [edits, setEdits] = useState({});
@@ -35,7 +36,9 @@ function CostSheet({ items, onClose }) {
   const shown = items.filter(item => (tab === "all" || missing.has(item.id)) && item.name?.toLowerCase().includes(words));
   const updates = costUpdates(items, edits), left = items.filter(item => !hasCost(item, edits)).length;
   const emptyShown = shown.filter(item => !hasCost(item, edits) && Number(item.price) > 0).length;
-  const losses = updates.filter(update => update.estimatedCost > Number(items.find(item => item.id === update.id)?.price)).length;
+  const profitFor = (item, cost) => profitAfterCharges(item.price, cost, pricing.gstRate(item.id), pricing.terms);
+  const losses = updates.filter(update => profitFor(items.find(item => item.id === update.id), update.estimatedCost)?.amount < 0).length;
+  const who = isVendor(pricing.terms) ? { keeps: "vendor keeps", loses: "vendor loses" } : { keeps: "you keep", loses: "you lose" };
 
   const save = useMutation({
     mutationFn: () => bulkUpdateEstimatedCosts(updates, activeLocationId),
@@ -67,14 +70,15 @@ function CostSheet({ items, onClose }) {
           : <button type="button" className="kh-link" style={{ paddingBottom: 0 }} onClick={() => setFilling(true)}>Fill empty costs with an estimate</button>)}
       </div>
       <div className="pf-body">
+        {pricing.terms && <p className="kh-note">Profit is after GST, gateway{isVendor(pricing.terms) ? ", platform fee and revenue share" : " fee"}.</p>}
         {shown.length === 0 && <p className="kh-empty">{words ? "No dish has that name." : <><b>Every dish has a cost</b>Open All to change one.</>}</p>}
         {byCategory(shown).map(group => <section key={group.name}>
           <h3 className="as-group">{group.name}</h3>
           <ul className="as-list">{group.rows.map(item => {
-            const value = costText(item, edits), profit = profitOn(item.price, value);
+            const value = costText(item, edits), profit = profitFor(item, value);
             return <li key={item.id} className="as-edit">
               <label htmlFor={`cost-${item.id}`} className="kh-main as-wrap"><span className="kh-name">{item.name}</span>
-                <span className={`kh-sub ${profit?.amount < 0 ? "as-lossy" : ""}`}>Sells at {rupees(item.price)}{profit && (profit.amount < 0 ? `, you lose ${rupees(-profit.amount)}` : `, you keep ${rupees(profit.amount)} (${profit.percent}%)`)}</span></label>
+                <span className={`kh-sub ${profit?.amount < 0 ? "as-lossy" : ""}`}>Sells at {rupees(item.price)}{profit && (profit.amount < 0 ? `, ${who.loses} ${rupees(-profit.amount)}` : `, ${who.keeps} ${rupees(profit.amount)} (${profit.percent}%)`)}</span></label>
               <span className="pf-money pf-pre"><i>₹</i><input id={`cost-${item.id}`} data-cost type="number" inputMode="decimal" enterKeyHint="next" min="0" step="any" placeholder="Cost" className={edits[item.id] !== undefined && value !== "" ? "as-changed" : ""} value={value} onChange={e => { const { value: typed } = e.target; setEdits(current => ({ ...current, [item.id]: typed })); }} onKeyDown={next} /></span>
             </li>;
           })}</ul>
@@ -88,4 +92,4 @@ function CostSheet({ items, onClose }) {
     </DialogContent>
   </Dialog>;
 }
-CostSheet.propTypes = { items: PropTypes.array.isRequired, onClose: PropTypes.func.isRequired };
+CostSheet.propTypes = { items: PropTypes.array.isRequired, pricing: PropTypes.object.isRequired, onClose: PropTypes.func.isRequired };
