@@ -273,6 +273,20 @@ try {
      const motionControl=hero.locator(".bb-hero-focus-control");
      await motionControl.waitFor({state:"attached"});
      assert.equal(await motionControl.evaluate(el=>getComputedStyle(el).clipPath),"inset(50%)","Playback control stays out of the visual layout unless keyboard focused");
+     // The empty search bar suggests real menu words in turn, waits while the
+     // customer is in it, and gets out of the way as soon as they type.
+     const hintNow=()=>page.evaluate(()=>document.querySelector(".customer-home-hero .bb-search-hint-window > span:last-child")?.textContent.replace(/[“”]/g,"")??null);
+     const known=[...names.flat(),...categories.map(c=>c.name)];
+     const firstHint=await hintNow();
+     assert(known.includes(firstHint),"Search hint comes from the menu: "+firstHint);
+     await page.waitForFunction(before=>{const el=document.querySelector(".customer-home-hero .bb-search-hint-window > span:last-child");return el&&el.textContent.replace(/[“”]/g,"")!==before;},firstHint,{timeout:6000});
+     assert(known.includes(await hintNow()),"Next search hint also comes from the menu");
+     await search.focus();
+     const held=await hintNow();await page.waitForTimeout(3200);
+     assert.equal(await hintNow(),held,"Hint holds still while the search bar is in use");
+     await search.fill("zz");assert.equal(await hintNow(),null,"Hint disappears once the customer types");
+     await search.fill("");assert(known.includes(await hintNow()),"Hint returns when the search is cleared");
+     await search.blur();
      for(const [n,name] of [[1,"preorder"],[2,"combo"],[3,"party"]]){
        if(n!==1)await selectCampaign(n);
        const activeScene=hero.locator('[data-campaign-active="true"]');
