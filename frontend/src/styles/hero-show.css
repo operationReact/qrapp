@@ -1,4 +1,4 @@
-/* Party Orders and Combo Deals hero cards (HeroShow.jsx, heroShow.js). */
+/* Party Orders and Combo Deals hero cards (HeroShow.jsx, heroShowScenes.js). */
 @font-face{font-family:"Anek Latin Hero";src:url("/hero-cards/anek-latin-800.woff2") format("woff2");font-weight:800;font-display:swap}
 .hero-show{position:relative;isolation:isolate;overflow:hidden;width:100%;height:100%;color:#fff}
 .hero-show.hero-show-party[data-has-copy=true]{background:radial-gradient(circle at 70% 62%,#b02a4a 0,#741437 36%,#3f0b1e 82%)}
