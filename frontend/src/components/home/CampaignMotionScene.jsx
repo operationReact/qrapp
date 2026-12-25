@@ -5,6 +5,7 @@ import { CaretRightIcon } from "@phosphor-icons/react";
 import { createSceneAnimation, getMotionArtwork, getSceneMotion, getBundledArtwork, getCelebrationEnvironment, getGoldenComboArtwork } from "./campaignScenes";
 import PreOrderCalendarHero from "./PreOrderCalendarHero";
 import GoldenComboScene from "./GoldenComboScene";
+import HeroShow from "./HeroShow";
 import PartyCelebrationLayers, { PartyBanquetDepth } from "./PartyCelebrationLayers";
 import { runCampaignAction } from "./campaignActions";
 import { resolveCreative } from "./campaignCreatives";
@@ -75,12 +76,16 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
  const celebration=scene.key==="party"&&!customReady&&!environmentReady&&bundledReady;
  const artwork=customReady?customArtwork:environmentReady?environment:bundledReady?bundledArtwork:null;
  const artworkKey=keyFor(artwork);
+ const [showFailed,setShowFailed]=useState(false);
  const [goldenFailed,setGoldenFailed]=useState(false);
  const golden=scene.key==="combo"&&!customReady&&!goldenFailed;
  const active=campaign.isActive!==false;
  const enabled=campaign.animationPreset!=="NONE";
  const playing=active&&enabled&&!reduced&&visible&&inView;
  if(scene.key==="preorder") return <PreOrderCalendarHero rootRef={root} active={active} playing={playing} enabled={enabled} replayKey={replayKey} subtitle={campaign.subtitle} onAction={()=>!preview&&active&&runCampaignAction(campaign,handlers)}/>;
+ // Party and Combo play their own show. An admin's own artwork, or a picture
+ // that fails to load, falls back to the layered scene below.
+ if(!customReady&&!showFailed&&(scene.key==="party"||scene.key==="combo")) return <HeroShow kind={scene.key} rootRef={root} active={active} playing={playing} enabled={enabled} replayKey={replayKey} title={campaign.title||scene.title} subtitle={campaign.subtitle||scene.subtitle} ctaLabel={campaign.ctaLabel||scene.ctaLabel} onAction={()=>!preview&&active&&runCampaignAction(campaign,handlers)} onArtworkError={()=>setShowFailed(true)}/>;
  const entrance=(layer,index=0)=>getSceneMotion(scene.key,layer,index,playing);
  const Creative=resolveCreative(scene.layout);
  const stage=<div className="bb-motion-stage" aria-hidden="true" key={"stage:"+replayKey+":"+String(playing)}>
