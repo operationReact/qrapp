@@ -152,6 +152,10 @@
 .blo-say {margin:-2px 0 12px;font-size:15.5px;font-weight:600;line-height:1.4}
 .blo-main {display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border-radius:99px;background:linear-gradient(100deg,#ffe9b4,#f3cd7c);color:#5c1220;font-size:16.5px;font-weight:700}
 .blo-main:active {transform:scale(.985)}
+@media (max-width:339px) {
+  .blo-bar,.blo-bar[data-step="2"] {padding-left:120px;padding-right:12px}.blo-bar-words {column-gap:5px}.blo-bar-words > strong {font-size:14.5px;letter-spacing:-.02em}
+  .blo-bar .blo-bar-number,.blo-bar[data-step="2"] .blo-bar-number {font-size:19px}.blo-bar > .blo-line {left:122px}
+}
 /* A short phone keeps the number, the place and the button. */
 @media (max-height:660px) {
   .blo-panel h2 {font-size:21px}.blo-rail {height:112px}.blo-ticket :is(ul,footer) {display:none}.blo-ticket p {border:0;margin:0;padding:0}
