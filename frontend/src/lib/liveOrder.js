@@ -1,9 +1,19 @@
 // What the live order show on the home screen says and when. No drawing here; see components/home/live-order.
 
 const STEP = { ORDER_PLACED: 0, ACKNOWLEDGED: 0, PREPARING: 1, READY: 2 };
-const COLD = /juice|shake|smoothie|\bsoda\b|mojito|lassi|cooler|lemonade|mocktail|cold|\biced?\b|beverage|drink|buttermilk|chaas/i;
-const HOT_CUP = /\btea\b|chai|coffee|latte|cappuccino|espresso|\bmilk\b(?! ?shake)/i;
-const TAWA = /dosa|dosai|uttapam|chapath?i|\broti\b|parath?a|parotta|phulka|omelette|pancake|sandwich|toast/i;
+// How each kind of food is made. The first match wins, so "Upma Dosa" is a dosa and "Butter Milk" is a cold drink.
+const MADE = [
+  ["cold", /juice|shake|smoothie|\bsoda\b|mojito|lassi|cooler|lemonade|mocktail|\bcold\b|\biced?\b|butter ?milk|chaas|falooda|\bwater\b/i],
+  ["cup", /\btea\b|chai\b|coffee|latte|cappuccino|espresso|(hot|badam|turmeric|masala) milk|\bsoup\b/i],
+  ["tawa", /dosa|uth?app?am|chapath?i|\broti\b|parath?a|parotta|phulka|\bnaan\b|omelet|pancake|pesarattu|chilla/i],
+  ["grill", /sandwich|toast|burger|grill|panini|\bpizza\b|tikka|kebab|quesadilla/i],
+  ["fry", /bajji|bonda|\bpuri\b|\bpoori\b|\bvada\b|samosa|pakod|pakora|fries|cutlet|spring roll|nugget|bhatura|\b65\b/i],
+  ["steam", /idl[iy]|momo|dhokla|puttu|idiyappam/i],
+  ["pan", /biriyani|biryani|pulao|fried rice|\bmeals?\b|thali/i],
+  ["hob", /\brice\b|pulihora|upma|uggani|\bpoha\b|pongal|pasta|noodle|maggi|manchurian|curry|\bdal\b|masala|gravy|bhaji|khichdi|keema|\begg\b/i],
+];
+/** Made with fire or steam, so "cooking" and "food" are the right words. */
+const COOKED = new Set(["tawa", "grill", "fry", "steam", "pan", "hob"]);
 
 export const stepOf = (order) => STEP[order?.status] ?? -1;
 
@@ -13,56 +23,71 @@ export function orderCall(order) {
   return `#${/^.+-\d{8}-\d+$/.test(number) ? Number(number.split("-").at(-1)) : order?.id ?? ""}`;
 }
 
-const kindOfItem = (item) => {
-  const name = item?.name || "", category = item?.category || "";
+/** How this item is made; "fresh" when the name and category do not tell, which promises nothing wrong. */
+export function kindOf(item) {
   if (item?.packed) return "pack";
-  // The name decides first: "Masala Chai" is hot even in a category called "Beverages".
-  for (const text of [name, category]) {
-    if (COLD.test(text)) return "cold";
-    if (HOT_CUP.test(text)) return "cup";
-    if (TAWA.test(text) && text === name) return "tawa";
+  for (const text of [item?.name, item?.category]) {
+    const found = text && MADE.find(([, words]) => words.test(text));
+    if (found) return found[0];
   }
-  return "pan";
-};
+  return "fresh";
+}
+
+const label = (item) => `${item.name || "Item"}${item.quantity > 1 ? ` × ${item.quantity}` : ""}`;
 
 /**
- * Which show fits the food. One pan of rice must not stand for a milkshake, so orders that are only drinks,
- * only tawa food or only packets show the customer's own item instead.
+ * An order split into the scenes shown one after another. Every item gets its own picture and its own words, so a
+ * soda is never "on the tawa" because a chapathi came along. Items without a picture of their own share a scene.
  */
-export function showFor(order) {
-  const items = (order?.items || []).map((item) => ({ item, kind: kindOfItem(item) }));
-  if (!items.length) return { kind: "pan", photo: null };
-  const cooked = items.filter(({ kind }) => kind === "pan" || kind === "tawa");
-  const pool = cooked.length ? cooked : items.some(({ kind }) => kind !== "pack") ? items.filter(({ kind }) => kind !== "pack") : items;
-  const kind = pool.some((entry) => entry.kind === "pan") ? "pan" : pool[0].kind;
-  if (kind === "pan") return { kind, photo: null };
-  const photo = pool.find((entry) => entry.item.imageUrl)?.item.imageUrl || null;
-  // Without a photo there is nothing honest to put on the plate except the closed golden lid.
-  return { kind: photo ? kind : "lid", photo, of: kind };
+export function scenesOf(order) {
+  const scenes = [];
+  const add = (item, together) => {
+    const kind = kindOf(item), photo = kind === "pan" ? null : item.imageUrl || null;
+    const same = scenes.find((scene) => scene.kind === kind && (together || (!scene.photo && !photo)));
+    if (same) { same.names.push(label(item)); same.photo ||= photo; } else scenes.push({ kind, photo, names: [label(item)] });
+  };
+  const items = order?.items || [];
+  items.forEach((item) => add(item, false));
+  if (scenes.length > 5) { scenes.length = 0; items.forEach((item) => add(item, true)); } // a big office order must not take a minute to go round
+  if (!scenes.length) scenes.push({ kind: "fresh", photo: null, names: [] });
+  // Food first, packets last, otherwise as ordered.
+  const rank = ({ kind }) => (COOKED.has(kind) ? 0 : kind === "pack" ? 2 : 1);
+  return scenes.map((scene, i) => ({ ...scene, i })).sort((a, b) => rank(a) - rank(b) || a.i - b.i)
+    .map(({ i, ...scene }) => ({ ...scene, key: `${scene.kind}${i}`, name: scene.names.join(", ") }));
 }
+
+export const hasFood = (order) => (order?.items || []).some((item) => COOKED.has(kindOf(item)));
 
 const COPY = {
   pan: ["Cooking now", "Cooking it fresh for you"],
+  hob: ["Cooking now", "Cooking it fresh for you"],
   tawa: ["On the tawa now", "Hot on the tawa for you"],
+  grill: ["On the grill now", "Grilling it golden for you"],
+  fry: ["Frying now", "Frying it crisp for you"],
+  steam: ["Steaming now", "Steaming it soft for you"],
   cold: ["Mixing now", "Mixing it fresh for you"],
-  cup: ["Brewing now", "Brewing it fresh for you"],
+  cup: ["Brewing now", "Brewing it hot for you"],
   pack: ["Packing now", "Packing it for you"],
+  fresh: ["Making it now", "Making it fresh for you"],
 };
 
 export const itemCount = (order) => (order?.items || []).reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
 
-export function wordsFor(order, { spot = "", clock = () => "" } = {}) {
-  const { kind, of } = showFor(order);
-  const [bar, stage] = COPY[of || kind];
-  const count = itemCount(order);
-  const items = count ? `${count} ${count === 1 ? "item" : "items"}` : "";
-  const where = spot || order?.locationName || "the counter";
-  const step = stepOf(order);
-  if (step === 2) return { bar: kind === "pan" || of === "tawa" ? "Food is ready!" : "It’s ready!", sub: where, stage: kind === "pan" || of === "tawa" ? "Your food is ready" : "Your order is ready" };
-  if (step === 1) return { bar, sub: items, stage };
+/** The words for one scene of an order: `bar` and `sub` on the home screen, `stage` on the full screen. */
+export function wordsFor(order, scene = scenesOf(order)[0], { spot = "", clock = () => "" } = {}) {
+  const step = stepOf(order), food = hasFood(order);
+  if (order?.status === "CANCELLED") return { bar: "Order cancelled", sub: order.paid ? "Tap to see your refund" : "Tap to see your orders", stage: "" };
+  if (step === 2) return { bar: food ? "Food is ready!" : "It’s ready!", sub: spot || order?.locationName || "At the counter", stage: food ? "Your food is ready" : "Your order is ready" };
+  if (step === 1) { const [bar, stage] = COPY[scene.kind]; return { bar, sub: scene.name, stage }; }
   const pickup = clock(order?.pickupAt);
   return { bar: "Order placed", sub: pickup ? `Pickup at ${pickup}` : "Waiting for the kitchen", stage: "The kitchen has your order" };
 }
+
+/** Everything the bar goes round: each order in turn, and while it is being made, each of its scenes in turn. */
+export const slidesOf = (orders) => orders.flatMap((order) => {
+  const scenes = scenesOf(order);
+  return (stepOf(order) === 1 ? scenes : scenes.slice(0, 1)).map((scene) => ({ key: `${order.id}/${order.status}/${scene.key}`, order, scene }));
+});
 
 /** Ready first, then the one furthest along, then the oldest. Cancelled notices come last. */
 export function inOrderOfInterest(orders) {
