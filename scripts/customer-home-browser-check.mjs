@@ -439,6 +439,19 @@ try {
    await home.locator("section[id='Lunch%20Meals']").waitFor({state:"detached"});
    await search.fill("");
    await home.locator("section[id='Lunch%20Meals']").waitFor();
+   if(width===390){
+     // The iPhone app has no photo sharing: not on the home page, and its page goes home.
+     const phone=await context.newPage();
+     await phone.addInitScript(()=>{window.webkit={messageHandlers:{bridge:{postMessage(){}}}};});
+     await phone.goto(origin+"/",{waitUntil:"domcontentloaded"});
+     await phone.getByRole("heading",{name:"Full menu"}).waitFor({state:"attached"});
+     await phone.waitForTimeout(1500);
+     assert.equal(await phone.evaluate(()=>window.Capacitor.getPlatform()),"ios");
+     assert.equal(await phone.getByText(/Hall of Happiness/i).count(),0,"No photo sharing on the iPhone home page");
+     await phone.goto(origin+"/hall-of-happiness",{waitUntil:"domcontentloaded"});
+     await phone.waitForURL(url=>url.pathname==="/");
+     await phone.close();
+   }
    const hall=home.getByTestId("hall-of-happiness-section");
    await hall.getByText("A Bro & Bro celebration",{exact:true}).waitFor();
    assert.equal(await hall.getByText("Client Nane",{exact:true}).count(),0);

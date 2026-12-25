@@ -1,5 +1,5 @@
 import BackLink from "@/components/shared/BackLink";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueries, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeftIcon, ArrowRightIcon, CameraIcon, ConfettiIcon, SparkleIcon, WarningCircleIcon } from "@phosphor-icons/react";
@@ -7,6 +7,7 @@ import { hallOfHappinessOptions } from "@/query/options/hall-of-happiness";
 import { myPartyOrdersOptions } from "@/query/options/party-orders";
 import { getHallBlocks, getHallOfHappinessEligibility, unblockAllHallOwners } from "@/services/hall-of-happiness-service";
 import CelebrationAmbientLayer from "@/components/home/CelebrationAmbientLayer";
+import { hasPhotoSharing } from "@/lib/loginOptions";
 import CustomerHallPhotoUpload from "@/components/CustomerHallPhotoUpload";
 import { useAuth } from "@/context/AuthContext";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
@@ -14,6 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { CustomerMemoryDetailView } from "@/components/hall-of-happiness/CustomerMemoryDetailView";
 
 export const Route = createFileRoute("/hall-of-happiness")({
+  beforeLoad: () => { if (!hasPhotoSharing()) throw redirect({ to: "/", replace: true }); },
   component: HallOfHappinessPage,
 });
 

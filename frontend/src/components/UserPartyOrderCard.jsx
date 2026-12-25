@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import CountdownTimer from "@/components/CountdownTimer";
 import CustomerHallPhotoUpload from "@/components/CustomerHallPhotoUpload";
+import { hasPhotoSharing } from "@/lib/loginOptions";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -226,7 +227,7 @@ export default function UserPartyOrderCard({ order }) {
         <Button disabled={busy||!validAmount(balance)} onClick={()=>setConfirmAction("balance")}>{payBalanceMut.isPending?"Processing…":"Confirm balance · "+formatCurrency(balance)}</Button>
         <p className="bb-party-muted">Payment confirmation only · no online charge</p>
       </section>}
-      <CustomerHallPhotoUpload order={order}/>
+      {hasPhotoSharing() && <CustomerHallPhotoUpload order={order}/>}
       {order.specialNotes && <details className="bb-party-details"><summary>Your note</summary><p>{order.specialNotes}</p></details>}
       {(canContact && (ADMIN_PHONE || !order.callbackRequested) || canCancel) && <div className="bb-party-actions">
         {canContact && ADMIN_PHONE && <a href={"tel:"+ADMIN_PHONE}><PhoneIcon size={16}/> Call admin</a>}
