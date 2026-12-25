@@ -1,0 +1,34 @@
+/* Price of one dish: the inputs, then where each rupee goes. Used in the menu editor and Add item. */
+.ip{display:grid;gap:14px;font-size:14px;line-height:20px;color:#1c1917}
+.ip-who{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#57534e}
+.ip-who strong{color:#1c1917;font-weight:600;overflow-wrap:anywhere}
+.ip-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ip label{display:grid;gap:6px;font-size:13px;font-weight:600;align-content:end}
+.ip input{width:100%;height:44px;border:1px solid #d6d3d1;border-radius:9px;background:#fff;padding:0 12px;font-size:16px;font-weight:400}
+.ip input:focus-visible{outline:2px solid #a61e38;outline-offset:1px}
+.ip-sell{display:grid;gap:6px}
+.ip-sell-head{display:flex;justify-content:space-between;align-items:center}
+.ip .ip-sell input{height:58px;border:2px solid #1c1917;font-size:26px;font-weight:700}
+.ip-chip{font-size:12px;line-height:16px;font-weight:600;padding:3px 9px;border-radius:20px;background:#ddefea;color:#14584a}
+.ip-chip[data-edited=true]{background:#fbe9c8;color:#6b4300}
+.ip-hint{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;line-height:18px;color:#57534e}
+.ip-hint button{min-height:44px;flex-shrink:0;padding:0 14px;border:1px solid #d6d3d1;border-radius:9px;background:#fff;font-weight:600;color:#a61e38}
+.ip-low{display:flex;justify-content:space-between;border-top:1px solid #ece9e5;padding-top:12px;font-size:13px;color:#57534e}
+.ip-low strong{color:#1c1917}
+.ip-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.ip-tile{border-radius:12px;padding:12px 14px;color:#fff;background:#1d6f5c;font-size:13px}
+.ip-tile[data-who=bro]{background:#9f1b32}
+.ip-tile[data-loss=true]{background:#fff;color:#a81f2b;box-shadow:inset 0 0 0 2px #a81f2b}
+.ip-tile strong{display:block;font-size:24px;line-height:32px;font-weight:700}
+.ip-total{display:flex;justify-content:space-between;align-items:baseline;font-size:16px}
+.ip-total strong{font-size:20px}
+.ip-bar{display:flex;gap:2px;height:16px;border-radius:6px;overflow:hidden;margin-top:8px}
+.ip-bar i{display:block}
+.ip-group{border-top:1px solid #ece9e5;padding-top:10px;margin-top:10px}
+.ip-row{display:flex;gap:8px;align-items:center;font-weight:600}
+.ip-row i{width:11px;height:11px;border-radius:3px;flex-shrink:0}
+.ip-row span:first-of-type{flex:1;min-width:0}
+.ip-line{display:flex;justify-content:space-between;gap:10px;padding-left:19px;margin-top:3px;color:#57534e;font-size:13px}
+.ip-line[data-loss=true]{color:#a81f2b;font-weight:600}
+.ip-note{border-radius:9px;background:#fdf3dc;color:#6b4300;padding:10px 12px;font-size:13px;line-height:18px}
+.ip-row span,.ip-line span,.ip-tile strong,.ip-total strong{font-variant-numeric:tabular-nums}

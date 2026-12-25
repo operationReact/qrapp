@@ -11,6 +11,8 @@ export function buildMenuEditPayload(form, selectedAiImage = null) {
     ...(form.orderingAvailability ? {orderingAvailability:form.orderingAvailability} : {}),
     isVeg: !!form.isVeg,
     estimatedCost: form.estimatedCost.trim() === "" ? null : Number(form.estimatedCost),
+    // Left out when it was never loaded, so that saving cannot clear it by accident.
+    ...(typeof form.targetProfit === "string" ? { targetProfitPercent: form.targetProfit.trim() === "" ? null : Number(form.targetProfit) } : {}),
   };
   if (!form.imageFile) {
     return { ...payload, imageUrl: (selectedAiImage || form.imageUrl || "").trim() };
@@ -18,7 +20,7 @@ export function buildMenuEditPayload(form, selectedAiImage = null) {
   const multipart = new FormData();
   for (const [key, value] of Object.entries(payload)) {
     if (value !== null && value !== undefined) multipart.append(key, String(value));
-    else if (key === "estimatedCost") multipart.append(key, "");
+    else if (key === "estimatedCost" || key === "targetProfitPercent") multipart.append(key, "");
   }
   multipart.append("image", form.imageFile);
   return multipart;

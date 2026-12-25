@@ -35,6 +35,7 @@ import {
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { getMarginClass } from "@/lib/menuMargin";
+import { splitPrice } from "@/lib/itemPricing";
 
 // ── Quality score ──────────────────────────────────────────────────────────
 function computeQuality(item) {
@@ -69,7 +70,7 @@ function qualityTier(score) {
 
 // ── Main component ─────────────────────────────────────────────────────────
 export default function AdminMenuItem({
-  item, onEdit, onDelete, onQuickUpdate, onSetCost, onImageError, isUpdating, isSavingCost,
+  item, terms, gstRate, onEdit, onDelete, onQuickUpdate, onSetCost, onImageError, isUpdating, isSavingCost,
 }) {
   const [imgError,         setImgError]         = useState(false);
   const [costOpen,         setCostOpen]         = useState(false);
@@ -109,18 +110,20 @@ export default function AdminMenuItem({
   const hasCost  = item.estimatedCost != null && Number(item.estimatedCost) >= 0;
   const isActive = item.available;
   const price    = Number(item.price || 0);
-  const cost     = hasCost ? Number(item.estimatedCost) : 0;
+  // What is left after GST, the gateway fee and any vendor charges, as a share of the price.
+  const marginFor = (cost) => {
+    const split = splitPrice(price, cost, gstRate, terms);
+    return split?.profit == null ? null : split.profit / split.paid * 100;
+  };
 
-  const marginPct    = hasCost && price > 0 ? (price - cost) / price * 100 : null;
+  const marginPct    = hasCost ? marginFor(item.estimatedCost) : null;
 
   const qualityScore = computeQuality(item);
   const tier         = qualityTier(qualityScore);
 
   // live preview margin while typing in cost editor
   const previewCost   = costInput !== "" && !isNaN(Number(costInput)) && Number(costInput) >= 0 ? Number(costInput) : null;
-  const previewMargin = previewCost != null && price > 0
-    ? ((price - previewCost) / price * 100)
-    : null;
+  const previewMargin = previewCost != null ? marginFor(previewCost) : null;
 
   return (
     <>
@@ -382,6 +385,8 @@ export default function AdminMenuItem({
 
 AdminMenuItem.propTypes = {
   item:          PropTypes.object.isRequired,
+  terms:         PropTypes.object,
+  gstRate:       PropTypes.number,
   onEdit:        PropTypes.func.isRequired,
   onDelete:      PropTypes.func.isRequired,
   onQuickUpdate: PropTypes.func.isRequired,

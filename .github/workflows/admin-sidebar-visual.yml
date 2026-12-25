@@ -18,6 +18,11 @@ on:
       - "frontend/src/components/ui/sidebar.jsx"
       - "frontend/src/styles/admin-sidebar-compact.css"
       - "scripts/admin-sidebar-check.mjs"
+      - "scripts/item-pricing-check.mjs"
+      - "frontend/src/components/MenuItemEditModal.jsx"
+      - "frontend/src/components/admin/ItemPricing.jsx"
+      - "frontend/src/lib/itemPricing.js"
+      - "frontend/src/routes/admin/earnings.jsx"
       - ".github/workflows/admin-sidebar-visual.yml"
   push:
     branches: [main]
@@ -36,6 +41,11 @@ on:
       - "frontend/src/routes/admin/index.jsx"
       - "frontend/src/routes/admin.jsx"
       - "scripts/admin-sidebar-check.mjs"
+      - "scripts/item-pricing-check.mjs"
+      - "frontend/src/components/MenuItemEditModal.jsx"
+      - "frontend/src/components/admin/ItemPricing.jsx"
+      - "frontend/src/lib/itemPricing.js"
+      - "frontend/src/routes/admin/earnings.jsx"
       - ".github/workflows/admin-sidebar-visual.yml"
   workflow_dispatch:
 permissions:
@@ -57,7 +67,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/sidebar-browser"
           npm install --prefix "$RUNNER_TEMP/sidebar-browser" --no-audit --no-fund --save-exact playwright@1.56.1
-          cp scripts/admin-sidebar-check.mjs scripts/operator-onboarding-check.mjs "$RUNNER_TEMP/sidebar-browser/"
+          cp scripts/admin-sidebar-check.mjs scripts/operator-onboarding-check.mjs scripts/item-pricing-check.mjs "$RUNNER_TEMP/sidebar-browser/"
           "$RUNNER_TEMP/sidebar-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Build and test candidate
         working-directory: frontend
@@ -76,6 +86,8 @@ jobs:
           for i in {1..30}; do curl -fsS http://127.0.0.1:4173/admin >/dev/null && break; sleep 1; done
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/after" node "$RUNNER_TEMP/sidebar-browser/admin-sidebar-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/onboarding" node "$RUNNER_TEMP/sidebar-browser/operator-onboarding-check.mjs"
+          SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/item-pricing" node "$RUNNER_TEMP/sidebar-browser/item-pricing-check.mjs"
+          node --test src/lib/itemPricing.test.js src/lib/menuEditPayload.test.js src/lib/adminNavigation.test.js
       - name: Capture base screenshots
         if: github.event_name == 'pull_request'
         env:

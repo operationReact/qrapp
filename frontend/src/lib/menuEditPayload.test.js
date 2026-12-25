@@ -29,3 +29,12 @@ test("clearing an external image is not silently replaced by previous URL", () =
 });
 
 test("ordering availability is persisted through JSON and multipart",()=>{const f={...form,orderingAvailability:"BOTH"};assert.equal(buildMenuEditPayload(f).orderingAvailability,"BOTH");assert.equal(buildMenuEditPayload({...f,imageFile:new Blob(["photo"])}).get("orderingAvailability"),"BOTH");});
+
+test("profit % is saved, cleared, or left out when it was never loaded", () => {
+  const imageFile = new Blob(["photo"]);
+  assert.equal(buildMenuEditPayload({ ...form, targetProfit: "50" }).targetProfitPercent, 50);
+  assert.equal(buildMenuEditPayload({ ...form, targetProfit: "" }).targetProfitPercent, null);
+  assert.equal(buildMenuEditPayload({ ...form, targetProfit: "", imageFile }).get("targetProfitPercent"), "");
+  assert.ok(!("targetProfitPercent" in buildMenuEditPayload(form)));
+  assert.equal(buildMenuEditPayload({ ...form, imageFile }).has("targetProfitPercent"), false);
+});

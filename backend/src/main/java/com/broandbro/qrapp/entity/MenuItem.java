@@ -171,6 +171,11 @@ public class MenuItem {
     @Column(name = "estimated_cost", precision = 10, scale = 2)
     private java.math.BigDecimal estimatedCost;
 
+    /** Profit wanted, as a % of estimatedCost; null = priced by hand. Hidden: MenuItem is returned by public endpoints. */
+    @Column(name = "target_profit_percent", precision = 6, scale = 2)
+    @JsonIgnore
+    private java.math.BigDecimal targetProfitPercent;
+
     @Column(name = "image_prompt_hash")
     private String imagePromptHash;
 

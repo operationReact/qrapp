@@ -1,4 +1,7 @@
 import OrderingAvailabilityField from "@/components/OrderingAvailabilityField";
+import ItemPricing from "@/components/admin/ItemPricing";
+import { useItemPricing } from "@/hooks/useItemPricing";
+import { pricingChange } from "@/lib/itemPricing";
 import { createFileRoute, Link, Navigate, useLocation, useNavigate } from "@tanstack/react-router";
 import { useState, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -50,6 +53,8 @@ const EMPTY_FORM = {
   recommended: false,
   isVeg: false,
   estimatedCost: "",
+  targetProfit: "",
+  autoPrice: false,
 };
 
 function AdminCreateMenuPage() {
@@ -58,6 +63,7 @@ function AdminCreateMenuPage() {
   const { isAdmin, isSuperUser } = useAuth();
   const { activeLocationId } = useActiveLocation();
 
+  const pricing = useItemPricing(activeLocationId);
   const [form, setForm] = useState(EMPTY_FORM);
   const [imageFile, setImageFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");
@@ -107,6 +113,12 @@ function AdminCreateMenuPage() {
     setSuccess("");
     const value = event.target ? event.target.value : event;
     setForm((f) => ({ ...f, [key]: value }));
+  };
+  const handlePricing = (key) => (event) => {
+    setError("");
+    setSuccess("");
+    const value = event.target ? event.target.value : event;
+    setForm((f) => pricingChange(f, key, value, pricing.gstRate(), pricing.terms));
   };
   const handleSwitchChange = (key) => (checked) => {
     setError("");
@@ -177,6 +189,7 @@ function AdminCreateMenuPage() {
     if (form.tagId      != null) fd.append("tagId",      String(form.tagId));
     if (form.description.trim()) fd.append("description", form.description.trim());
     if (costNum         != null) fd.append("estimatedCost", String(costNum));
+    if (form.targetProfit !== "") fd.append("targetProfitPercent", String(Number(form.targetProfit)));
 
     if (includeImage) {
       if (imageFile) {
@@ -597,41 +610,11 @@ function AdminCreateMenuPage() {
                     </FieldContent>
                   </Field>
 
-                  <Field>
-                    <FieldLabel>Price (₹)</FieldLabel>
-                    <FieldContent>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={form.price}
-                        onChange={handleChange("price")}
-                        placeholder="e.g. 99.50"
-                      />
-                    </FieldContent>
-                  </Field>
-
-                  <Field>
-                    <FieldLabel>
-                      Estimated Cost (₹){" "}
-                      <span className="text-xs font-normal text-muted-foreground">(optional — for profit tracking)</span>
-                    </FieldLabel>
-                    <FieldContent>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={form.estimatedCost}
-                        onChange={handleChange("estimatedCost")}
-                        placeholder="e.g. 35.00"
-                      />
-                      {form.price && form.estimatedCost && !isNaN(Number(form.price)) && !isNaN(Number(form.estimatedCost)) && Number(form.price) > 0 && (
-                        <p className="mt-1 text-xs text-emerald-600 font-medium">
-                          ≈ {(((Number(form.price) - Number(form.estimatedCost)) / Number(form.price)) * 100).toFixed(1)}% margin
-                        </p>
-                      )}
-                    </FieldContent>
-                  </Field>
+                  <div className="md:col-span-2 md:order-last">
+                    <ItemPricing form={form} terms={pricing.terms} gstRate={pricing.gstRate()} failed={pricing.isError}
+                      onPrice={handlePricing("price")} onCost={handlePricing("estimatedCost")} onProfit={handlePricing("targetProfit")}
+                      onAuto={() => handlePricing("targetProfit")(form.targetProfit)} />
+                  </div>
 
                   <Field>
                     <FieldLabel>Category</FieldLabel>

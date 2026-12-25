@@ -250,6 +250,7 @@ public class MenuController {
             @RequestPart(value = "isVeg",          required = false) String isVegStr,
             @RequestPart(value = "inventoryMode",  required = false) String inventoryModeStr,
             @RequestPart(value = "estimatedCost",  required = false) String estimatedCostStr,
+            @RequestPart(value = "targetProfitPercent", required = false) String targetProfitStr,
             @RequestPart(value = "productType", required = false) String productTypeStr,
             @RequestPart(value = "orderingAvailability", required = false) String orderingAvailability,
             @RequestPart(value = "mrp", required = false) String mrpStr,
@@ -343,6 +344,7 @@ public class MenuController {
             if (isVegStr != null) {
                 item.setIsVeg(Boolean.parseBoolean(isVegStr));
             }
+            item.setTargetProfitPercent(parseTargetProfit(targetProfitStr, true, null));
             // Set estimated cost for profitability tracking
             if (estimatedCostStr != null && !estimatedCostStr.isBlank()) {
                 try {
@@ -487,6 +489,8 @@ public class MenuController {
                     String availableStr = mreq.getParameter("available");
                     boolean costProvided = mreq.getParameterMap().containsKey("estimatedCost");
                     BigDecimal nextCost = parseMenuUpdateCost(mreq.getParameter("estimatedCost"), costProvided, existing.getEstimatedCost());
+                    BigDecimal nextProfit = parseTargetProfit(mreq.getParameter("targetProfitPercent"),
+                            mreq.getParameterMap().containsKey("targetProfitPercent"), existing.getTargetProfitPercent());
                     BigDecimal nextPrice = parseMenuUpdatePrice(priceStr);
                     Boolean nextAvailable = availableStr == null ? null : Boolean.parseBoolean(availableStr);
                     if (Boolean.TRUE.equals(nextAvailable) && nextCost == null) return missingEstimatedCost();
@@ -495,6 +499,7 @@ public class MenuController {
                     MultipartFile file = mreq.getFile("image");
                     String uploadedUrl = file != null && !file.isEmpty() ? storeUploadedFile(file) : null;
                     if (costProvided) existing.setEstimatedCost(nextCost);
+                    existing.setTargetProfitPercent(nextProfit);
                     if (nextAvailable != null) existing.setAvailable(nextAvailable);
 
                     if (name != null) existing.setName(name);
@@ -549,6 +554,8 @@ public class MenuController {
                 OrderingAvailability nextMode = payload.containsKey("orderingAvailability") ? parseOrderingAvailability(String.valueOf(payload.get("orderingAvailability")), existing) : existing.getOrderingAvailability();
                 boolean costProvided = payload.containsKey("estimatedCost");
                 BigDecimal nextCost = parseMenuUpdateCost(payload.get("estimatedCost"), costProvided, existing.getEstimatedCost());
+                BigDecimal nextProfit = parseTargetProfit(payload.get("targetProfitPercent"),
+                        payload.containsKey("targetProfitPercent"), existing.getTargetProfitPercent());
                 BigDecimal nextPrice = parseMenuUpdatePrice(payload.get("price"));
                 Boolean nextAvailable = payload.containsKey("available")
                         ? Boolean.parseBoolean(String.valueOf(payload.get("available"))) : null;
@@ -621,6 +628,7 @@ public class MenuController {
                 existing.setOrderingAvailability(nextMode);
                 if (nextAvailable != null) existing.setAvailable(nextAvailable);
                 if (costProvided) existing.setEstimatedCost(nextCost);
+                existing.setTargetProfitPercent(nextProfit);
                 if (payload.containsKey("imageUrl") && payload.get("imageUrl") != null) {
                     String newUrl = ((String) payload.get("imageUrl")).trim();
                     String oldUrl = existing.getImageUrl();
@@ -675,6 +683,15 @@ public class MenuController {
         if (!provided) return current;
         if (raw == null || raw.toString().isBlank()) return null;
         return parseNonNegativeAmount(raw, "Estimated cost");
+    }
+
+    private static BigDecimal parseTargetProfit(Object raw, boolean provided, BigDecimal current) {
+        if (!provided) return current;
+        if (raw == null || raw.toString().isBlank()) return null;
+        BigDecimal percent = parseNonNegativeAmount(raw, "Profit percentage");
+        if (percent.compareTo(BigDecimal.valueOf(1000)) > 0)
+            throw new InvalidMenuUpdateValue("Profit percentage must be 1000 or less.");
+        return percent.setScale(2, java.math.RoundingMode.HALF_UP);
     }
 
     private static BigDecimal parseMenuUpdatePrice(Object raw) {

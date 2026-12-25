@@ -3,7 +3,9 @@ import "@/styles/menu-catalog-premium.css";
 import OrderingAvailabilityField from "@/components/OrderingAvailabilityField";
 import {orderingAvailability} from "@/lib/preOrderFlow";
 import { useEffect, useState, useRef } from "react";
-import { getMarginClass } from "@/lib/menuMargin";
+import ItemPricing from "@/components/admin/ItemPricing";
+import { useItemPricing } from "@/hooks/useItemPricing";
+import { pricingChange, savedPricing } from "@/lib/itemPricing";
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
 import PropTypes from "prop-types";
 import { updateMenuItem, generateAiImageOptions, applyGeneratedImage } from "../services/menu-service";
@@ -42,6 +44,8 @@ export default function MenuItemEditModal({
   onPreviewChange,
 }) {
   const { activeLocationId } = useActiveLocation();
+  const pricing = useItemPricing(activeLocationId);
+  const pricedItemRef = useRef(null); // the dish whose saved profit % is already in the form
   const previewRef = useRef(null);
   const imageFieldRef = useRef(null);
   const formRef = useRef(null); // always points to latest form — prevents stale closure in mutationFn
@@ -64,6 +68,8 @@ export default function MenuItemEditModal({
     imageFile: null,
     previewUrl: "",
     estimatedCost: "",
+    targetProfit: "",
+    autoPrice: false,
   });
   const [error, setError] = useState(null);
   const [editTab, setEditTab] = useState("details");
@@ -163,7 +169,10 @@ export default function MenuItemEditModal({
         imageFile: null,
         previewUrl: initialPreview,
         estimatedCost: item.estimatedCost != null ? String(item.estimatedCost) : "",
+        targetProfit: "",
+        autoPrice: false,
       });
+      pricedItemRef.current = null;
       previewRef.current = initialPreview || null;
       setError(null);
       setEditTab("details");
@@ -176,6 +185,16 @@ export default function MenuItemEditModal({
     return () => window.clearTimeout(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.id]);
+
+  // Runs after the reset above. Loads once per dish, so a later refetch never overwrites what is being typed.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (!item || !pricing.terms || pricedItemRef.current === item.id) return;
+      pricedItemRef.current = item.id;
+      setForm((f) => (f.targetProfit === "" ? { ...f, ...savedPricing(item, pricing.saved(item.id), pricing.terms) } : f));
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [item, pricing]);
 
   const computeImageSrc = (url) => {
     if (!url) return null;
@@ -197,6 +216,10 @@ export default function MenuItemEditModal({
       if (onPreviewChange) onPreviewChange(value);
       return;
     }
+    if (["price", "estimatedCost", "targetProfit"].includes(key)) {
+      setForm((f) => pricingChange(f, key, value, pricing.gstRate(item.id), pricing.terms));
+      return;
+    }
     setForm((f) => ({ ...f, [key]: value }));
   };
 
@@ -207,6 +230,7 @@ export default function MenuItemEditModal({
     // Profitability gate: cannot activate without an estimated cost
     const costMissing = form.estimatedCost.trim() === "";
     if (!costMissing && (!Number.isFinite(Number(form.estimatedCost)) || Number(form.estimatedCost) < 0)) return "Valid estimated cost is required";
+    if (form.targetProfit !== "" && !(Number(form.targetProfit) >= 0 && Number(form.targetProfit) <= 1000)) return "Valid profit percentage is required";
     if (form.available && costMissing) {
       return "MISSING_COST";
     }
@@ -291,7 +315,7 @@ export default function MenuItemEditModal({
   const updateMutation = useMutation({
     mutationFn: () => {
       const f = formRef.current; // read latest form — never stale
-      return updateMenuItem(item.id, buildMenuEditPayload(f, selectedAiImageRef.current), activeLocationId);
+      return updateMenuItem(item.id, buildMenuEditPayload(pricedItemRef.current === item.id ? f : { ...f, targetProfit: undefined }, selectedAiImageRef.current), activeLocationId);
     },
     onSuccess: async (data) => {
       // Apply selected AI image (sets aiGeneratedImage flag, status, and deletes unselected S3 files)
@@ -305,6 +329,7 @@ export default function MenuItemEditModal({
       }
       onSuccess(data);
       onClose?.();
+      queryClient.invalidateQueries({ queryKey: ["item-pricing", activeLocationId] });
       queryClient.invalidateQueries({ queryKey: ['menu', activeLocationId] });
     },
     onError: (err) => {
@@ -328,7 +353,7 @@ export default function MenuItemEditModal({
       return;
     }
     if (v) {
-      setEditTab(v === "Valid price is required" || v === "Valid estimated cost is required" ? "pricing" : "details");
+      setEditTab(v === "Valid price is required" || v === "Valid estimated cost is required" || v === "Valid profit percentage is required" ? "pricing" : "details");
       setError(v);
       return;
     }
@@ -429,40 +454,9 @@ export default function MenuItemEditModal({
             </div>
             <div data-edit-panel="pricing" className={editTab === "pricing" ? "" : "hidden"}>
               <FieldSet className="gap-3">
-                <FieldLegend>Pricing &amp; cost</FieldLegend>
-                {form.price !== "" && form.estimatedCost !== "" && Number(form.price)>0 && <div className="bb-editor-margin"><span>Profit ₹{(Number(form.price)-Number(form.estimatedCost)).toFixed(2)}</span><strong className={`rounded-md px-2 py-1 ${getMarginClass((Number(form.price)-Number(form.estimatedCost))/Number(form.price)*100)}`}>{((Number(form.price)-Number(form.estimatedCost))/Number(form.price)*100).toFixed(1)}% margin</strong></div>}
-                <FieldGroup className="grid gap-3 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel>Selling price (₹)</FieldLabel>
-                  <FieldContent>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      value={form.price}
-                      onChange={handleChange("price")}
-                      placeholder="e.g. 99.50"
-                    />
-                  </FieldContent>
-                </Field>
-
-                <Field>
-                  <FieldLabel>
-                    Estimated Cost{" "}
-                    <span className="text-xs font-normal text-muted-foreground">(optional, for profit tracking)</span>
-                  </FieldLabel>
-                  <FieldContent>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={form.estimatedCost}
-                      onChange={handleChange("estimatedCost")}
-                      placeholder="e.g. 35.00"
-                    />
-                  </FieldContent>
-                </Field>
-
-                </FieldGroup>
+                <ItemPricing form={form} terms={pricing.terms} gstRate={pricing.gstRate(item.id)} failed={pricing.isError}
+                  onPrice={handleChange("price")} onCost={handleChange("estimatedCost")} onProfit={handleChange("targetProfit")}
+                  onAuto={() => setForm((f) => pricingChange(f, "targetProfit", f.targetProfit, pricing.gstRate(item.id), pricing.terms))} />
               </FieldSet>
             </div>
             <div data-edit-panel="media" className={editTab === "media" ? "" : "hidden"}>

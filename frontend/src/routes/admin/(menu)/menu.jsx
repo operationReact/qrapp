@@ -17,6 +17,8 @@ import {
 import { menuOptions } from "@/query/options/menu";
 import { menuDishes } from "@/lib/customerHomePresentation";
 import { useAuth } from "@/context/AuthContext";
+import { useItemPricing } from "@/hooks/useItemPricing";
+import { profitAfterCharges } from "@/lib/itemPricing";
 import AdminMenuItem from "@/components/admin/AdminMenuItem";
 import MenuItemEditModal from "@/components/MenuItemEditModal";
 import { Button } from "@/components/ui/button";
@@ -58,6 +60,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
     const search = useSearch({ strict: false });
     const { isAdmin, isSuperUser } = useAuth();
     const { activeLocationId } = useActiveLocation();
+    const pricing = useItemPricing(activeLocationId);
 
     const initialAvailability = (() => {
       if (search.availability === "available") return "AVAILABLE";
@@ -161,11 +164,10 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
         (m) => m.estimatedCost != null && Number(m.estimatedCost) > 0 && Number(m.price) > 0,
       );
       if (!costed.length) return null;
-      const sum = costed.reduce((acc, m) => {
-        return acc + ((Number(m.price) - Number(m.estimatedCost)) / Number(m.price)) * 100;
-      }, 0);
+      if (!pricing.terms) return null;
+      const sum = costed.reduce((acc, m) => acc + profitAfterCharges(m.price, m.estimatedCost, pricing.gstRate(m.id), pricing.terms).percent, 0);
       return Math.round(sum / costed.length);
-    }, [menu]);
+    }, [menu, pricing]);
 
     const categoryCounts = useMemo(() => {
       const counts = { ALL: totalItems };
@@ -420,6 +422,8 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
                 <AdminMenuItem
                   key={item.id}
                   item={item}
+                  terms={pricing.terms}
+                  gstRate={pricing.gstRate(item.id)}
                   onEdit={() => setEditingItem(item)}
                   onDelete={handleDeleteConfirm}
                   onQuickUpdate={handleQuickUpdate}
@@ -519,6 +523,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
           open={bulkCostOpen}
           onOpenChange={setBulkCostOpen}
           items={menu}
+          pricing={pricing}
         />
 
         <MissingImagesSheet
