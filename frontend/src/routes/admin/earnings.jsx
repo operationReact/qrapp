@@ -45,7 +45,7 @@ function Earnings() {
 }
 
 function Bar({ total, own }) {
-  const parts = [["Bro & Bro earns", total.broEarns, "#9f1b32"], ["Paid to vendors", total.vendorReceives, "#1d6f5c"], ["Food cost at self-operated locations", own.foodCost, "#a8a29e"],
+  const parts = [["Bro & Bro earns", total.broEarns, "#9f1b32"], ["Paid to operators", total.vendorReceives, "#1d6f5c"], ["Food cost at self-operated locations", own.foodCost, "#a8a29e"],
     ["GST to government", total.gst + total.commissionTax, "#e3a63a"], ["Payment gateway, with GST", total.gateway, "#7c8fb0"]].filter(([, value]) => Math.abs(value) >= 0.005);
   return <><div className="ern-bar" aria-hidden="true">{parts.map(([name, value, color]) => <i key={name} style={{ width: `${Math.max(0, value) / total.sales * 100}%`, background: color }} />)}</div>
     <ul className="ern-parts">{parts.map(([name, value, color]) => <li key={name}><i aria-hidden="true" style={{ background: color }} /><span>{name}</span><b>{rupees(value)}</b></li>)}</ul></>;
@@ -53,7 +53,7 @@ function Bar({ total, own }) {
 
 function Rows({ title, rows, nameOf, noteOf }) {
   const [all, setAll] = useState(false), shown = all ? rows : rows.slice(0, 10);
-  return <section className="ern-card"><h2>{title}</h2><table><thead><tr><th scope="col">Name</th><th scope="col">Sales</th><th scope="col">Vendor</th><th scope="col">Bro &amp; Bro</th></tr></thead>
+  return <section className="ern-card"><h2>{title}</h2><table><thead><tr><th scope="col">Name</th><th scope="col">Sales</th><th scope="col">Operator</th><th scope="col">Bro &amp; Bro</th></tr></thead>
     <tbody>{shown.map(row => <tr key={`${row.locationId}-${row.itemId ?? ""}-${row.operatingModel}-${row.operatorName ?? ""}`}><th scope="row">{nameOf(row)}<small>{noteOf(row).filter(Boolean).join(", ")}</small></th>
       <td>{rupees(Math.round(row.sales))}</td><td>{row.operatingModel === VENDOR ? rupees(Math.round(row.vendorReceives)) : "None"}</td><td data-loss={row.broEarns < 0}>{rupees(Math.round(row.broEarns))}</td></tr>)}</tbody></table>
     {rows.length > 10 && !all && <button type="button" className="ern-link" onClick={() => setAll(true)}>Show all {rows.length}</button>}</section>;

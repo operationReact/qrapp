@@ -38,7 +38,7 @@ function CostSheet({ items, pricing, onClose }) {
   const emptyShown = shown.filter(item => !hasCost(item, edits) && Number(item.price) > 0).length;
   const profitFor = (item, cost) => profitAfterCharges(item.price, cost, pricing.gstRate(item.id), pricing.terms);
   const losses = updates.filter(update => profitFor(items.find(item => item.id === update.id), update.estimatedCost)?.amount < 0).length;
-  const who = isVendor(pricing.terms) ? { keeps: "vendor keeps", loses: "vendor loses" } : { keeps: "you keep", loses: "you lose" };
+  const who = isVendor(pricing.terms) ? { keeps: "operator keeps", loses: "operator loses" } : { keeps: "you keep", loses: "you lose" };
 
   const save = useMutation({
     mutationFn: () => bulkUpdateEstimatedCosts(updates, activeLocationId),

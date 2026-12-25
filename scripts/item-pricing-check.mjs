@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:4173", out = process.env.SCREENSHOT_DIR;
 await mkdir(out, { recursive: true });
 const locations = [{ id: 1, name: "Meenakshi Towers", active: true }, { id: 2, name: "Pragati Nagar", active: true }];
-const rates = { gatewayFee: 1.99, gatewayTax: 18, commissionTax: 0 };
+const rates = { gatewayFee: 1.99, gatewayTax: 18, commissionTax: 18 };
 const terms = {
   1: { ...rates, operatingModel: "OPERATOR_MANAGED", operatorName: "Spicy Kitchen", platformFee: 7, revenueShare: 10, defaultGstRate: 5 },
   2: { ...rates, operatingModel: "SELF_OPERATED", operatorName: null, platformFee: 0, revenueShare: 0, defaultGstRate: 5 },
@@ -18,7 +18,8 @@ const unset = { ...row, locationId: 3, locationName: "New court", operatingModel
 const browser = await chromium.launch({ headless: true });
 async function open(locationId, width, path, failPricing = false, height = 727) {
   const profile = { id: 901, name: "Sample Admin", role: "SUPER_ADMIN", isAdmin: false, isSuperUser: true, locations, defaultLocation: locations[locationId - 1] };
-  const context = await browser.newContext({ viewport: { width, height }, locale: "en-IN", timezoneId: "Asia/Kolkata", reducedMotion: "reduce", serviceWorkers: "block" });
+  const touch = width < 800;
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, locale: "en-IN", timezoneId: "Asia/Kolkata", reducedMotion: "reduce", serviceWorkers: "block" });
   await context.addInitScript(({ profile, location }) => {
     localStorage.setItem("user", JSON.stringify({ ...profile, info: profile, token: "fixture-not-a-real-token" }));
     localStorage.setItem("active-location", JSON.stringify(location));
@@ -48,40 +49,70 @@ const editor = async page => {
   await page.getByRole("navigation", { name: "Edit menu item sections" }).getByRole("button", { name: "Pricing" }).click();
   return page.getByTestId("item-pricing");
 };
-const oneScreen = async (page, width) => {
-  const form = await page.locator("#edit-menu-form").evaluate(el => ({ needs: el.scrollHeight, has: el.clientHeight }));
-  assert(form.needs <= form.has + 1, `Pricing needs scrolling at ${width}px: ${JSON.stringify(form)}`);
+// The numbers, the dial and what they earn are all in view before any scrolling.
+const inView = async (page, panel, width) => {
+  const [form, earn] = await Promise.all([page.locator("#edit-menu-form").boundingBox(), panel.locator(".ip-earn").boundingBox()]);
+  assert(earn.y + earn.height <= form.y + form.height + 1, `Earnings are below the first screen at ${width}px`);
 };
+const pick = (panel, name) => panel.getByRole("group", { name: "Number to change" }).getByRole("button", { name }).click();
+const box = (panel, name) => panel.getByRole("textbox", { name, exact: true });
+const tile = (panel, name) => panel.getByRole("group", { name: "Number to change" }).getByRole("button", { name }).innerText().then(text => text.split("\n").pop());
+// Slides the ruler as a finger (or a mouse on a computer) does. 10px is one unit; left is more.
+async function slide(page, panel, by) {
+  const dial = panel.getByTestId("dial");
+  await dial.scrollIntoViewIfNeeded();
+  const area = await dial.boundingBox(), x = area.x + area.width / 2, y = area.y + 20, touch = await page.evaluate(() => navigator.maxTouchPoints > 0);
+  if (!touch) { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - by, y, { steps: 8 }); await page.mouse.up(); return; }
+  const cdp = await page.context().newCDPSession(page), send = (type, points) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+  await send("touchStart", [{ x, y }]);
+  for (let step = 1; step <= 8; step++) await send("touchMove", [{ x: x - by * step / 8, y }]);
+  await send("touchEnd", []); await cdp.detach();
+}
 try {
   for (const width of [320, 360, 390, 1280]) {
     const { page, context, saved } = await open(1, width, "/admin/menu");
-    const panel = await editor(page), price = panel.getByLabel("Selling price");
-    await panel.getByText("Worked out for you").waitFor();
-    await panel.getByText("₹11.17").first().waitFor(); await panel.getByText("₹17.92").first().waitFor(); await panel.getByText("51% of cost").waitFor();
-    // Everything about the price is on one screen, even at a vendor location with every charge showing.
-    await oneScreen(page, width);
-    await fits(panel, "Vendor pricing"); await page.screenshot({ path: `${out}/${width}-vendor-auto.png`, animations: "disabled" });
-    await price.fill("40"); await panel.getByText(/^Vendor loses/).waitFor();
-    await page.screenshot({ path: `${out}/${width}-vendor-loss.png`, animations: "disabled" });
-    await panel.getByRole("button", { name: "Use ₹69 instead" }).click(); assert.equal(await price.inputValue(), "69");
-    await panel.getByLabel(/^Cost to make one/).fill("40"); assert.equal(await price.inputValue(), "79");
+    const panel = await editor(page), fees = panel.getByRole("region", { name: "Bro & Bro fees" });
+    // Cost 35 and 50% profit need Rs 72 once GST is charged on the fees; the saved price is Rs 69.
+    await panel.getByText("You set this price. Worked out: ₹72").waitFor(); await panel.getByText("Operated by").waitFor();
+    await panel.getByRole("button", { name: "Use it" }).click(); assert.equal(await tile(panel, "Selling price"), "₹72");
+    assert.equal(await box(panel, "Cost to make").evaluate(el => getComputedStyle(el).fontSize), "32px", "The number is shrunk by the form's own input styles");
+    await inView(page, panel, width); await fits(panel, "Pricing"); await page.screenshot({ path: `${out}/${width}-operator.png`, animations: "disabled" });
+    // Sliding changes the cost, and the price and earnings follow at once.
+    await slide(page, panel, 150); assert.equal(await tile(panel, "Cost to make"), "₹50"); assert.equal(await tile(panel, "Selling price"), "₹102");
+    await panel.getByText("₹25.26").first().waitFor(); await panel.getByText("₹16.51").first().waitFor();
+    // Each fee and its own GST, and food GST, are separate lines.
+    for (const text of ["Platform fee, 7%", "Revenue share, 10%", "GST on both fees, 18%", "GST on food, 5%"]) await panel.getByText(text, { exact: true }).waitFor();
+    assert.match(await fees.getByRole("row", { name: /^Platform fee/ }).innerText(), /₹6\.80\s*7%\s*₹1\.22\s*1\.26%\s*₹8\.02\s*8\.26%/);
+    assert.match(await fees.getByRole("row", { name: /^Revenue share/ }).innerText(), /₹9\.71\s*10%\s*₹1\.75\s*1\.8%\s*₹11\.46\s*11\.8%/);
+    assert.equal(await panel.getByText(/vendor/i).count(), 0, "The screen says operator, not vendor");
+    await fees.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${out}/${width}-operator-fees.png`, animations: "disabled" });
+    await pick(panel, "Operator profit"); await slide(page, panel, -100); assert.equal(await tile(panel, "Operator profit"), "40%");
+    await panel.getByRole("button", { name: "Increase Operator profit" }).click(); assert.equal(await tile(panel, "Operator profit"), "41%");
+    await pick(panel, "Selling price"); await box(panel, "Selling price").fill("60"); await panel.getByText(/^Operator loses/).waitFor();
+    await page.screenshot({ path: `${out}/${width}-operator-typing-loss.png`, animations: "disabled" });
+    await pick(panel, "Operator profit"); await box(panel, "Operator profit").fill("50"); assert.equal(await tile(panel, "Selling price"), "₹102");
+    // A number past the usual range slides from where it is, and a tap leaves paise alone.
+    await pick(panel, "Cost to make"); await box(panel, "Cost to make").fill("2500.50"); await box(panel, "Cost to make").blur();
+    await slide(page, panel, 2); assert.equal(await tile(panel, "Cost to make"), "₹2500.50");
+    await slide(page, panel, 50); assert.equal(await tile(panel, "Cost to make"), "₹2506");
+    await box(panel, "Cost to make").fill("40"); const price = Number((await tile(panel, "Selling price")).slice(1));
     await page.getByRole("button", { name: "Save Changes" }).click();
     await page.waitForFunction(() => !document.querySelector("[data-testid=item-pricing]"));
-    assert.deepEqual([saved[0].price, saved[0].estimatedCost, saved[0].targetProfitPercent], [79, 40, 50]);
+    assert.deepEqual([saved[0].price, saved[0].estimatedCost, saved[0].targetProfitPercent], [price, 40, 50]);
     await context.close();
     const own = await open(2, width, "/admin/menu"), ownPanel = await editor(own.page);
-    await ownPanel.getByText("Self-operated by Bro & Bro").waitFor(); await ownPanel.getByText("₹29.09").first().waitFor();
-    assert.equal(await ownPanel.getByText(/Bro & Bro fees/).count(), 0, "Self-operated has no fees");
+    await ownPanel.getByText(/^Self-operated by/).waitFor(); await ownPanel.getByText("₹29.09").first().waitFor();
+    assert.equal(await ownPanel.getByText(/Bro & Bro (fees|earns)|Platform fee/).count(), 0, "Self-operated has no fees");
     // The figure on the menu list is the one the owner typed: profit compared with cost.
-    await oneScreen(own.page, width); await own.page.getByText("₹29 profit, 83%").waitFor({ state: "attached" });
+    await inView(own.page, ownPanel, width); await own.page.getByText("₹29 profit, 83%").waitFor({ state: "attached" });
     await own.page.screenshot({ path: `${out}/${width}-own.png`, animations: "disabled" }); await own.context.close();
     const report = await open(1, width, "/admin/earnings"), main = report.page.getByTestId("earnings-page");
     await main.getByText("₹4,026").first().waitFor(); await fits(main, "Earnings");
     await report.page.screenshot({ path: `${out}/${width}-earnings.png`, fullPage: true, animations: "disabled" });
     await main.getByRole("button", { name: "Vendor operated" }).click(); await main.getByText("₹1,117").first().waitFor(); await report.context.close();
     const add = await open(1, width, "/admin/manage-menu"), form = add.page.getByTestId("item-pricing");
-    await form.getByLabel(/^Cost to make one/).fill("35"); await form.getByLabel(/^Profit for the vendor/).fill("50");
-    assert.equal(await form.getByLabel("Selling price").inputValue(), "69");
+    await box(form, "Cost to make").fill("50"); await pick(form, "Operator profit"); await box(form, "Operator profit").fill("50");
+    assert.equal(await tile(form, "Selling price"), "₹102");
     await form.scrollIntoViewIfNeeded(); await add.page.screenshot({ path: `${out}/${width}-add.png`, animations: "disabled" }); await add.context.close();
     const ops = await open(1, width, "/admin/operators");
     await ops.page.getByRole("navigation", { name: "Operator management sections" }).getByRole("button", { name: "Locations" }).click();
@@ -90,7 +121,7 @@ try {
   }
   // The price stays editable, and a saved profit % is left alone, when the charges cannot be loaded.
   const down = await open(1, 390, "/admin/menu", true), panel = await editor(down.page);
-  await panel.getByText(/could not be loaded/).waitFor({ timeout: 30000 }); await panel.getByLabel("Selling price").fill("75");
+  await panel.getByText(/could not be loaded/).waitFor({ timeout: 30000 }); await pick(panel, "Selling price"); await box(panel, "Selling price").fill("75");
   await down.page.getByRole("button", { name: "Save Changes" }).click();
   await down.page.waitForFunction(() => !document.querySelector("[data-testid=item-pricing]"));
   assert.equal(down.saved[0].price, 75); assert(!("targetProfitPercent" in down.saved[0]));
