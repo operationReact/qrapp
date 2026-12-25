@@ -37,6 +37,13 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
     Page<Order> findAllByStatus(OrderStatus status, Pageable pageable);
     List<Order> findAllByUserIdOrderByCreatedAtDescIdDesc(Long userId);
     List<Order> findAllByPhoneOrderByCreatedAtDescIdDesc(String phone);
+    /** A customer's orders placed since {@code since}, or due for pickup since {@code pickupSince}. */
+    @Query("SELECT o FROM Order o LEFT JOIN FETCH o.location WHERE (o.userId = :userId OR o.phone = :phone) AND o.status IN :statuses "
+            + "AND (o.createdAt >= :since OR o.scheduledAt >= :pickupSince) ORDER BY o.createdAt ASC, o.id ASC")
+    List<Order> findRecentForCustomer(@Param("userId") Long userId, @Param("phone") String phone,
+            @Param("statuses") Collection<OrderStatus> statuses, @Param("since") LocalDateTime since,
+            @Param("pickupSince") LocalDateTime pickupSince);
+
     List<Order> findAllByStatusInOrderByCreatedAtAscIdAsc(Collection<OrderStatus> statuses, Pageable pageable);
 
     /** Same as above but strictly excludes pre-orders (for kitchen queue). */

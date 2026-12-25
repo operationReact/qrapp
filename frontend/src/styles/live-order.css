@@ -1,0 +1,106 @@
+/* Live order on the home screen: the bar above the menu, and the full screen it opens into. */
+.blo-bar {
+  --serif:Georgia,"Times New Roman",serif;
+  position:fixed;z-index:39;left:16px;right:16px;bottom:calc(70px + var(--app-safe-bottom,0px));margin-inline:auto;width:auto;max-width:344px;height:84px;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:start;align-items:center;column-gap:8px;padding:11px 16px 0 130px;border:0;border-radius:24px;text-align:left;color:#fff;
+  background:radial-gradient(150px 120px at 62px 62px,#d2491f,#d2491f00),linear-gradient(100deg,#8d1626,#2d050e);
+  box-shadow:0 14px 30px #35060f59,0 2px 6px #35060f33;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  transition:transform 240ms cubic-bezier(.2,.75,.25,1);animation:blo-in 520ms cubic-bezier(.2,1.3,.4,1) backwards;
+}
+.blo-bar::before {
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1.4px;pointer-events:none;
+  background:linear-gradient(100deg,#f8dc9a,#c98a2c 35%,#fffdf2 50%,#c98a2c 65%,#f8dc9a) 0 0/250% 100%;
+  -webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+  animation:blo-shine 4.5s linear infinite;
+}
+.blo-bar:active {transform:scale(.985)}
+.blo-bar:focus-visible,.blo-stage :is(button,a):focus-visible,.blo-cancelled button:focus-visible {outline:3px solid #ffe6a8;outline-offset:2px}
+/* Follows the menu down when it hides on scroll. */
+:root:has(.bb-customer-nav[data-scroll-hidden="true"]) .blo-bar {transform:translate3d(0,58px,0)}
+.blo-bar-art {position:absolute;left:0;bottom:0;width:100%;height:190px;pointer-events:none}
+.blo-bar-title {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16.5px;line-height:1.25;font-weight:700;letter-spacing:-.01em}
+.blo-bar-sub {grid-column:1/-1;display:flex;justify-content:space-between;gap:8px;min-width:0;font-size:13.5px;line-height:1.35;color:#f3d6c6;white-space:nowrap}
+.blo-bar-sub em {font-style:normal;font-weight:650;color:#ffe0a0}
+.blo-bar-number {font:700 23px/1.1 var(--serif);color:#ffe0a0;font-variant-numeric:lining-nums}
+.blo-bar[data-step="2"] {
+  color:#4a0914;background:linear-gradient(100deg,#fff0c4,#eebd5b);box-shadow:0 14px 32px #b0781f70,0 2px 6px #b0781f40;padding-top:19px;
+}
+.blo-bar[data-step="2"] :is(.blo-bar-sub,.blo-bar-sub em) {color:#6d3020}
+.blo-bar[data-step="2"] .blo-bar-number {color:#7d0d25;font-size:27px}
+
+/* The gold line that burns towards the next step. */
+.blo-line {--burned:.1;position:absolute;left:132px;right:18px;bottom:15px;height:4px;border-radius:4px;background:#ffffff2e}
+.blo-line > i {position:absolute;inset:0;border-radius:4px;transform-origin:0 50%;transform:scaleX(var(--burned));background:linear-gradient(90deg,#c98a2c,#ffdf95 75%,#fff);transition:transform 2s linear}
+.blo-line > b {position:absolute;top:50%;width:11px;height:11px;border-radius:50%;translate:-50% -50%;background:#ffdf95;border:1.5px solid #ffdf95}
+.blo-line > b:nth-of-type(1) {left:0}.blo-line > b:nth-of-type(2) {left:50%}.blo-line > b:nth-of-type(3) {left:100%}
+.blo-line > b:nth-of-type(3),.blo-line[data-step="0"] > b:nth-of-type(2) {background:#5c1424;border-color:#ffffff80}
+
+.blo-cancelled {animation:none;display:flex;height:auto;min-height:64px;align-items:center;padding:10px 8px 10px 18px;background:#fff;color:#2b1719}
+.blo-cancelled::before {display:none}
+.blo-cancelled-main {flex:1;display:grid;gap:1px;text-align:left;min-height:44px;align-content:center}
+.blo-cancelled-main strong {font-size:15.5px}.blo-cancelled-main span {font-size:13.5px;color:#6d5f5d}
+.blo-icon {flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:50%}
+
+.blo-intro {position:fixed;inset:0;z-index:60;width:100%;height:100%;pointer-events:none}
+
+.blo-open {overflow:hidden}
+.blo-stage {
+  --serif:Georgia,"Times New Roman",serif;
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;overflow:hidden;color:#fff6e2;
+  background:radial-gradient(120% 75% at 50% 60%,#7c1220,#3a0710 55%,#160205);
+}
+.blo-stage[open] {display:flex;flex-direction:column}
+.blo-stage::before {content:"";position:absolute;inset:0;opacity:0;background:radial-gradient(120% 75% at 50% 34%,#c43a35,#8a1027 42%,#2c040c);transition:opacity .8s}
+.blo-stage[data-step="2"]::before {opacity:1}
+.blo-stage[data-show]::before {transition-delay:1.35s}
+.blo-stage::backdrop {background:none}
+.blo-stage-art {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.blo-head {position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(6px + env(safe-area-inset-top,0px)) 10px 0 14px}
+.blo-head .blo-icon {background:#1c030999;color:#fff}
+.blo-orders {display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.blo-orders button {flex:none;min-height:44px;padding:0 14px;border-radius:99px;background:#1c030999;color:#f3d6c6;font-weight:650;font-size:14.5px}
+.blo-orders button[aria-pressed="true"] {background:#ffe6a8;color:#5c1220}
+.blo-panel {position:relative;z-index:1;width:100%;max-width:440px;margin:auto auto 0;padding:0 22px calc(18px + var(--app-safe-bottom,env(safe-area-inset-bottom,0px)));text-align:center}
+.blo-panel h2 {font:700 26px/1.2 var(--serif);letter-spacing:-.02em;text-wrap:balance}
+.blo-where {margin-top:4px;font-size:14.5px;color:#eccfb8}
+.blo-stage .blo-line {display:block;position:relative;left:auto;right:auto;bottom:auto;margin:22px 6px 12px;height:5px}
+.blo-stage .blo-line > b {width:14px;height:14px}
+.blo-steps {display:grid;grid-template-columns:repeat(3,1fr);font-size:15px;color:#eccfb8}
+.blo-steps li {display:grid;gap:1px;text-align:center;align-content:start}.blo-steps li:first-child {text-align:left}.blo-steps li:last-child {text-align:right}
+.blo-steps li[aria-current] span {color:#fff;font-weight:700}
+.blo-steps time {font-size:13.5px;min-height:1.4em}
+.blo-more {display:inline-flex;align-items:center;min-height:44px;margin-top:6px;font-size:14.5px;font-weight:600;color:#ffe6a8;text-decoration:underline;text-underline-offset:3px}
+
+.blo-number {
+  font:700 clamp(58px,19vw,84px)/1.05 var(--serif);letter-spacing:-.03em;font-variant-numeric:lining-nums;padding-bottom:4px;
+  background:linear-gradient(100deg,#f8dc9a,#eab954 40%,#fffdf2 50%,#eab954 60%,#f8dc9a) 0 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 5px 10px #2c040c99);animation:blo-shine 3.6s linear infinite;
+}
+.blo-court {position:relative;margin:2px auto 0;width:min(100%,46vh)}
+.blo-court img {display:block;width:100%;height:auto}
+.blo-court p {position:absolute;left:50%;bottom:21%;translate:-50% 0;display:flex;align-items:center;gap:5px;width:max-content;max-width:min(300px,86vw);padding:8px 14px 8px 11px;border-radius:99px;background:#fff;color:#7d0d25;font-size:15px;font-weight:700;line-height:1.2;box-shadow:0 6px 16px #0008}
+.blo-court p::after {content:"";position:absolute;left:50%;top:calc(100% - 1px);translate:-50% 0;border:8px solid transparent;border-top-color:#fff;border-bottom:0}
+.blo-say {margin:8px 0 12px;font-size:15.5px;line-height:1.4}
+.blo-main {display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border-radius:99px;background:linear-gradient(100deg,#ffe9b4,#f3cd7c);color:#5c1220;font-size:16.5px;font-weight:700}
+.blo-main:active {transform:scale(.985)}
+/* A short phone keeps the number, the place and the button; the picture shrinks first. */
+@media (max-width:339px) {.blo-bar {padding-left:122px}.blo-bar-title {font-size:15px}.blo-bar > .blo-line {left:124px}}
+@media (max-height:660px) {.blo-court {width:min(74%,34vh)}.blo-panel h2 {font-size:23px}.blo-number {font-size:58px}}
+
+.blo-stage[data-show] .blo-panel > * {animation:blo-up .5s cubic-bezier(.2,.8,.3,1) 1.95s backwards}
+.blo-stage[data-show] .blo-panel > .blo-number {animation:blo-land .5s cubic-bezier(.2,.9,.3,1) 2.3s backwards,blo-shine 3.6s linear infinite}
+.blo-stage[data-show] .blo-panel > .blo-court {animation:blo-up .7s cubic-bezier(.2,.8,.3,1) 2.8s backwards}
+.blo-stage[data-show] .blo-court p {animation:blo-pin .6s cubic-bezier(.3,1.6,.5,1) 3.4s backwards}
+.blo-stage[data-show] .blo-panel > :is(.blo-say,.blo-main) {animation-delay:3.2s}
+
+:root[data-live-order] .bb-home-footer {padding-bottom:calc(112px + var(--app-mobile-menu-height) + var(--app-safe-bottom,0px))}
+@media (min-width:768px) {
+  .blo-bar {left:auto;right:24px;bottom:24px;width:344px}
+  .blo-panel {padding-bottom:28px}
+}
+@keyframes blo-in {from {opacity:0;translate:0 46px;scale:.9}}
+@keyframes blo-shine {from {background-position:120% 0}to {background-position:-130% 0}}
+@keyframes blo-up {from {opacity:0;translate:0 22px}}
+@keyframes blo-land {from {opacity:0;scale:2.2}}
+@keyframes blo-pin {from {opacity:0;translate:-50% -70px}}
+@media (prefers-reduced-motion:reduce) {.blo-bar,.blo-bar::before,.blo-number,.blo-stage *,.blo-stage::before {animation:none!important;transition:none!important}}
