@@ -291,7 +291,8 @@ try {
        if(n!==1)await selectCampaign(n);
        const activeScene=hero.locator('[data-campaign-active="true"]');
        if(n===1){
-         assert.equal(await activeScene.getAttribute("data-playing"),"true");
+         // Clearing the search brings the cards back; playing resumes once the slide is on screen.
+         await hero.locator('[data-motion-scene="preorder"][data-campaign-active="true"][data-playing="true"]').waitFor({state:"attached",timeout:5000});
          const stage=activeScene.locator(".bb-art");
          const states=await stage.evaluate(async el=>{
            const animations=el.getAnimations({subtree:true});
