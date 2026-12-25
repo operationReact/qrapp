@@ -1,14 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { amountOf, billOf, canTick, filtersFor, isLate, timeWords, waited, withTick } from "./kitchenQueue.js";
+import { amountOf, billOf, byStage, canTick, filtersFor, isLate, timeWords, waited, withTick } from "./kitchenQueue.js";
 
 const order = (status, extra = {}) => ({ id: 1, status, stageAgeMinutes: 29, delayed: true, paymentStatus: "PAID", items: [{ lineId: 1, name: "Chapathi Combo" }, { lineId: 2, name: "Lemon Soda" }], ...extra });
 
 test("ready food is waiting, not late", () => {
   assert.equal(isLate(order("READY")), false);
   assert.equal(timeWords(order("READY")), "Waiting 29m");
-  assert.equal(timeWords(order("PREPARING")), "Late, 29m");
+  assert.equal(timeWords(order("PREPARING")), "29m late");
   assert.equal(timeWords(order("ORDER_PLACED", { delayed: false, stageAgeMinutes: 2 })), "2m");
+});
+
+test("orders are grouped the way a kitchen works, without empty groups", () => {
+  const groups = byStage([order("READY", { id: 2 }), order("ORDER_PLACED", { id: 3 }), order("ORDER_PLACED", { id: 4 })]);
+  assert.deepEqual(groups.map((group) => [group.label, group.orders.map((o) => o.id)]), [["New", [3, 4]], ["Ready", [2]]]);
+  assert.deepEqual(byStage([]), []);
 });
 
 test("minutes stay visible past the hour", () => {

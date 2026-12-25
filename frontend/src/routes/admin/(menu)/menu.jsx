@@ -159,12 +159,13 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
       Number.isFinite(Number(imageSummary.missing)) ? Number(imageSummary.missing) : 0,
     );
 
-    const avgMargin = useMemo(() => {
+    const avgProfit = useMemo(() => {
       const costed = menu.filter(
         (m) => m.estimatedCost != null && Number(m.estimatedCost) > 0 && Number(m.price) > 0,
       );
       if (!costed.length) return null;
       if (!pricing.terms) return null;
+      // Profit compared with cost, the same measure each dish and the price editor use.
       const sum = costed.reduce((acc, m) => acc + profitAfterCharges(m.price, m.estimatedCost, pricing.gstRate(m.id), pricing.terms).percent, 0);
       return Math.round(sum / costed.length);
     }, [menu, pricing]);
@@ -352,7 +353,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
             <div className="bb-catalog-metrics">
               <div><strong>{totalItems}</strong><span>Items</span></div>
               <div><strong>{allCategories.length}</strong><span>Categories</span></div>
-              <div><strong>{avgMargin == null ? "—" : avgMargin+"%"}</strong><span>Avg. margin</span></div>
+              <div><strong>{avgProfit == null ? "—" : avgProfit+"%"}</strong><span>Avg. profit</span></div>
             </div>
             <div className="bb-catalog-actions bb-catalog-actions-single">
               <button type="button" className="bb-catalog-primary" onClick={() => navigate({ to: "/admin/manage-menu" })}><PlusIcon weight="bold" aria-hidden="true"/> Add item</button>

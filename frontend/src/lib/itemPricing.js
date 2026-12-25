@@ -55,10 +55,20 @@ export function savedPricing(item, saved, terms) {
   return { targetProfit, autoPrice: price !== null && price === Number(item?.price) };
 }
 
-/** Profit after all charges as { amount, percent } of the price, or null until price and cost are known. */
+/** Profit compared with what the dish costs to make, the same way the owner types it. Null when there is no cost to compare with. */
+export const profitOnCost = (profit, cost) => (Number(cost) > 0 && Number.isFinite(profit) ? Math.round(profit / Number(cost) * 100) : null);
+
+/** Profit after all charges as { amount, percent } of the cost, or null until price and cost are known. */
 export function profitAfterCharges(price, cost, gstRate, terms) {
   const split = splitPrice(price, cost, gstRate, terms);
-  return split?.profit == null ? null : { amount: split.profit, percent: Math.round(split.profit / split.paid * 100) };
+  return split?.profit == null ? null : { amount: split.profit, percent: profitOnCost(split.profit, split.cost) };
+}
+
+/** "₹25 profit, 50%" or "₹5 loss", for a small label. */
+export function profitWords(profit) {
+  if (!profit) return null;
+  const rupees = `₹${Math.round(Math.abs(profit.amount))}`;
+  return profit.amount < 0 ? `${rupees} loss` : `${rupees} profit${profit.percent === null ? "" : `, ${profit.percent}%`}`;
 }
 
 const SUMMED = ["sales", "gst", "gateway", "platformFee", "revenueShare", "commissionTax", "foodCost", "vendorReceives", "vendorProfit", "broEarns", "orders", "quantity", "quantityWithoutCost"];
