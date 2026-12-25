@@ -1,0 +1,59 @@
+/* Party Orders and Combo Deals hero cards (HeroShow.jsx, heroShow.js). */
+@font-face{font-family:"Anek Latin Hero";src:url("/hero-cards/anek-latin-800.woff2") format("woff2");font-weight:800;font-display:swap}
+.hero-show{position:relative;isolation:isolate;overflow:hidden;width:100%;height:100%;color:#fff}
+.hero-show.hero-show-party[data-has-copy=true]{background:radial-gradient(circle at 70% 62%,#b02a4a 0,#741437 36%,#3f0b1e 82%)}
+.hero-show.hero-show-combo[data-has-copy=true]{background:radial-gradient(circle at 74% 62%,#15936b 0,#0a5a44 45%,#053a2c 90%)}
+.hero-show.campaign-placement-hero[data-has-copy=true]::after{display:none}
+.hs-area{position:absolute;inset:var(--bb-hero-controls-height,0px) 0 0}
+.hs-board{position:absolute;left:0;bottom:0;width:360px;height:183px;transform-origin:0 100%}
+.hs-art{position:absolute;left:0;top:-100px;width:360px;height:283px;pointer-events:none}
+.hs-art *{position:absolute}
+.hs-art img{display:block;max-width:none}
+.hs-from-feet{transform-origin:50% 100%}
+.hs-shade{height:9px;border-radius:50%;background:radial-gradient(ellipse,#1c020ab0,#1c020a00 70%)}
+.hs-steam{opacity:0;width:16px;height:34px}
+.hs-art svg{display:block;overflow:visible;max-width:none}
+
+/* words */
+.hero-show.campaign-placement-hero[data-has-copy=true] .hs-copy.campaign-content{position:absolute;inset:auto;left:14px;top:7px;width:max-content;max-width:none;padding:0;margin:0;display:block;transform:none;translate:none;text-align:left;z-index:8}
+.hero-show.campaign-placement-hero[data-has-copy=true] .hs-title.campaign-title{display:block;margin:-4px 0 -3px;padding:4px 0 3px;max-width:none;overflow:visible;color:#fff;font:800 34px/.9 "Anek Latin Hero","Instrument Sans",system-ui,sans-serif;letter-spacing:-.012em;white-space:nowrap;text-shadow:none}
+.hs-title span+span{color:#ffd98f}
+.hero-show-combo .hs-title span{display:block}
+.hero-show.hero-show-party.campaign-placement-hero[data-has-copy=true] .hs-title.campaign-title{font-size:28px;line-height:1}
+.hero-show.campaign-placement-hero[data-has-copy=true] .hs-subtitle.campaign-subtitle{display:block;margin:5px 0 9px;padding:0;max-width:none;overflow:visible;color:#fff;font-size:12.5px;font-weight:500;line-height:1.25;white-space:pre-line;text-shadow:none}
+.hero-show.hero-show-party.campaign-placement-hero[data-has-copy=true] .hs-subtitle.campaign-subtitle{margin:4px 0 7px;max-width:130px;text-wrap:balance}
+.hero-show.campaign-placement-hero[data-has-copy=true] .hs-cta.campaign-cta{display:inline-flex;align-items:center;gap:6px;width:auto;min-height:36px;height:36px;margin:0;padding:0 13px;border:0;border-radius:18px;background:#fff;color:#7d1233;font-size:13px;font-weight:700;line-height:1;white-space:nowrap;box-shadow:none;cursor:pointer;opacity:1}
+.hero-show.hero-show-combo.campaign-placement-hero[data-has-copy=true] .hs-cta.campaign-cta{color:#0a4a38}
+.hs-cta svg{width:13px;height:13px;flex:none}
+/* a 44px tap area without a taller button */
+.hs-cta{position:relative}.hs-cta::before{content:"";position:absolute;inset:-5px 0}
+.hs-cta:focus-visible{outline:3px solid #ffd98f;outline-offset:2px}
+
+/* Party Orders */
+.hs-glow{left:90px;top:60px;width:330px;height:226px;background:radial-gradient(ellipse,#ffc477 0,#ff9c4a77 28%,#ff9c4a00 66%)}
+.hs-lights{top:0;width:360px;height:283px}
+.hs-bulb{width:7px;height:9px;border-radius:50% 50% 45% 45%;background:#6d4a35}
+.hs-bulb-lit{inset:0;border-radius:inherit;background:#ffe9b0;box-shadow:0 0 9px 3px #ffb84d}
+.hs-world{left:0;top:0;width:360px;height:283px;transform-origin:258px 226px}
+.hs-table{left:-1200px;width:2760px;top:218px;height:90px;background:linear-gradient(#97203f 0,#b02c4d 26px,#d9a34e 27px,#f2cf86 28.5px,#6c1030 30px,#4a0a20 100%)}
+.hs-table::after{content:"";position:absolute;inset:30px 0 0;background:repeating-linear-gradient(90deg,#0000 0 14px,#2c041260 24px,#0000 34px 46px)}
+.hs-copy-shade{left:-30px;top:96px;width:215px;height:128px;background:radial-gradient(ellipse at 42% 46%,#3f0b1ee6 28%,#3f0b1e00 71%)}
+.hs-confetti{border-radius:1.5px;z-index:5}
+.hs-count{z-index:7;right:11px;top:107px;height:28px;padding:0 11px;border-radius:14px;background:#fff3dc;color:#5d1620;font-weight:700;font-size:13px;line-height:28px;white-space:nowrap;box-shadow:0 4px 12px #2c041266;transform-origin:100% 50%}
+.hs-count .hs-count-window{position:relative;display:inline-block;width:16px;height:28px;overflow:hidden;vertical-align:top;font-variant-numeric:tabular-nums}
+.hs-count .hs-count-roll{left:0;top:0;display:block}
+.hs-count .hs-count-roll i{position:static;display:block;height:30px;font-style:normal}
+
+/* Combo Deals */
+.hs-rays{left:46px;top:-26px;width:420px;height:420px;border-radius:50%;background:repeating-conic-gradient(#ffffff14 0 10deg,#fff0 10deg 20deg);-webkit-mask:radial-gradient(#000 20%,#0000 68%);mask:radial-gradient(#000 20%,#0000 68%)}
+.hs-window{top:121px;width:55px;height:104px;border-radius:15px;background:linear-gradient(#fffaf0,#ffe9c4);overflow:hidden;box-shadow:0 7px 14px #02261c66}
+.hs-window::after{content:"";position:absolute;inset:0;border-radius:15px;box-shadow:inset 0 9px 9px -7px #7a4b1a55,inset 0 -9px 9px -7px #7a4b1a55}
+.hs-reel{left:0;top:0;width:55px}
+.hs-cell{left:0;width:55px;height:104px}
+.hs-cell span{left:0;right:0;bottom:7px;text-align:center;font-weight:700;font-size:10.5px;line-height:13px;color:#0a4a38}
+.hs-plus{top:164px;width:18px;height:18px;border-radius:50%;background:#ffd98f;z-index:3}
+.hs-plus::before,.hs-plus::after{content:"";position:absolute;left:4px;top:7.8px;width:10px;height:2.4px;border-radius:2px;background:#0a4a38}
+.hs-plus::after{transform:rotate(90deg)}
+.hs-card{left:166px;top:156px;width:187px;height:87px;border-radius:20px;background:linear-gradient(#fffaf0,#ffe3b3);box-shadow:0 9px 18px #02261c80}
+.hs-tag{z-index:7;left:197px;top:233px;width:126px;height:30px;border-radius:15px;background:#d8173f;color:#fff;text-align:center;font-weight:700;font-size:13.5px;line-height:30px;white-space:nowrap;box-shadow:0 5px 10px #02261c80}
+.hs-spark{z-index:6;width:14px;height:14px;background:#fff2c8;clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%)}

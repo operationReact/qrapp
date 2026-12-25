@@ -180,10 +180,9 @@ try {
    assert.equal(await hero.locator("[data-motion-scene]").count(),3,"Exactly the three launch campaigns");
    assert.equal(await hero.locator(".bb-motion-calendar,.bb-motion-ticket,.bb-motion-ribbon").count(),0,"No redundant floating sticker labels");
    assert.equal(await hero.getByRole("button",{name:"Start Building",exact:true}).count(),0,"No BYOC hero");
-   assert.deepEqual(await hero.locator("[data-scene-layout]").evaluateAll(nodes=>nodes.map(n=>n.dataset.sceneLayout)),["calendar-serve","menu-board","celebration-table"],"Distinct campaign compositions");
+   assert.deepEqual(await hero.locator("[data-scene-layout]").evaluateAll(nodes=>nodes.map(n=>n.dataset.sceneLayout)),["calendar-serve","combo-roll","party-gathering"],"Distinct campaign compositions");
    assert.equal(await hero.locator(".bb-preorder-copy").count(),1);
-   assert.equal(await hero.locator(".bb-combo-copy").count(),1);
-   assert.equal(await hero.locator(".bb-party-marquee").count(),1);
+   assert.equal(await hero.locator(".hero-show .hs-copy").count(),2);
    assert.equal(await hero.locator(".bb-motion-ring,.bb-motion-rays").count(),0,"No generic repeated backdrop");
 
    // Reproduce every real screenshot campaign. Range geometry catches clipped
@@ -208,18 +207,8 @@ try {
        if(i>0)assert(x.top>=layout.children[i-1].bottom-1,"Campaign lines overlap: "+JSON.stringify(layout));
        if(/campaign-title|campaign-subtitle/.test(x.name))assert(x.inkBottom<=x.bottom+2&&x.inkTop>=x.top-2&&x.scrollHeight<=x.clientHeight+2,"Campaign text clipped: "+JSON.stringify(layout));
      }
-     if(width>=1024){
-       const art=await hero.locator('[data-campaign-active="true"]').evaluate(el=>{
-         const stage=el.querySelector(".bb-motion-stage").getBoundingClientRect();
-         return [...el.querySelectorAll(".bb-motion-food")].map(node=>{
-           const r=node.getBoundingClientRect();
-           return r.height<=stage.height+2 && r.top>=stage.top-2 && r.bottom<=stage.bottom+2;
-         });
-       });
-       assert(art.every(Boolean),"Desktop food artwork stays inside the stage");
-     }
      const composition=await hero.locator('[data-campaign-active="true"]').evaluate(el=>{
-       const panel=el.getBoundingClientRect(),title=el.querySelector(".campaign-title").getBoundingClientRect(),stage=el.querySelector(".bb-motion-stage").getBoundingClientRect(),copy=el.querySelector(".campaign-content").getBoundingClientRect(),cta=el.querySelector(".campaign-cta").getBoundingClientRect();
+       const panel=el.getBoundingClientRect(),title=el.querySelector(".campaign-title").getBoundingClientRect(),stage=(el.querySelector(".bb-motion-stage")||el.querySelector(".hs-board")).getBoundingClientRect(),copy=el.querySelector(".campaign-content").getBoundingClientRect(),cta=el.querySelector(".campaign-cta").getBoundingClientRect();
        return {layout:el.dataset.sceneLayout,titleCenter:(title.left+title.right)/2,panelCenter:(panel.left+panel.right)/2,stageLeft:stage.left,stageRight:stage.right,stageTop:stage.top,copyLeft:copy.left,copyRight:copy.right,titleBottom:title.bottom,ctaLeft:cta.left,ctaCenter:(cta.left+cta.right)/2,stageBottom:stage.bottom,ctaBottom:cta.bottom,panelLeft:panel.left,panelRight:panel.right,panelBottom:panel.bottom,stageWidth:stage.width,panelWidth:panel.width,stageHeight:stage.height};
      });
      if(n===1){
@@ -232,68 +221,38 @@ try {
        await page.screenshot({path:out+"/"+width+"-campaign-"+n+".png",animations:"disabled"});
        continue;
      }
-     if(n===2){
-       assert(composition.copyRight<=composition.stageLeft+2,"Combo headline and food remain separate");
-       assert.equal(await hero.locator('[data-campaign-active="true"] .bb-combo-word').count(),2);
-       assert.match(await hero.locator('[data-campaign-active="true"] .bb-combo-title').evaluate(el=>getComputedStyle(el).fontFamily),/Georgia/);
-       assert.equal(await hero.locator('[data-campaign-active="true"] .bb-motion-eyebrow').count(),0);
-       const lid=hero.locator('[data-campaign-active="true"] .bb-combo-lid-image');
-       await lid.waitFor({state:"visible"});
-       assert.deepEqual(await lid.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}),[447,282]);
-       assert.equal(await lid.evaluate(img=>Number(getComputedStyle(img).opacity)),1);
-     }
-     if(n===3){
-       assert(Math.abs(composition.titleCenter-composition.panelCenter)<4&&Math.abs(composition.ctaCenter-composition.panelCenter)<4,"Party centered title and CTA: "+JSON.stringify(composition));
-       assert(composition.ctaBottom<composition.stageBottom-18,"CTA remains above carousel navigation");
-       assert(Math.abs((composition.stageLeft+composition.stageRight)/2-composition.panelCenter)<=2,"Banquet art must be centered on the actual slide, not merely inside its own stage: "+JSON.stringify(composition));
-       assert(composition.stageLeft>=composition.panelLeft-1&&composition.stageRight<=composition.panelRight+1&&Math.abs(composition.stageBottom-composition.panelBottom)<=1,"All banquet artwork fits within the slide: "+JSON.stringify(composition));
-       if(width<=438)assert(Math.abs(composition.stageWidth-composition.panelWidth)<=2,"Full-width banquet artwork on phones: "+JSON.stringify(composition));
-       assert.equal(await hero.locator('[data-campaign-active="true"]').getAttribute("data-party-artwork"),"environment");
-       assert.equal(await hero.locator('[data-campaign-active="true"] .bb-party-signboard span').count(),3);
-       const depth=hero.locator('[data-campaign-active="true"] .bb-party-depth');
-       assert.equal(await depth.getAttribute("data-depth-playing"),"false","Reduced motion keeps the original banquet unchanged");
-       assert.equal(await depth.evaluate(el=>el.getAnimations({subtree:true}).length),0);
-     }
-     const premium=hero.locator('[data-campaign-active="true"] .bb-motion-custom-art[data-artwork-source="bundled"] img');
-     await premium.waitFor({state:"visible"});
-     const expectedArtwork=["preorder-hero.webp","combo-golden-meal.webp","party-celebration-environment.webp"][n-1];
-     await page.waitForFunction(expected=>{
-       const img=document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-custom-art[data-artwork-source="bundled"] img');
-       return img&&img.complete&&img.naturalWidth===(expected==="party-celebration-environment.webp"?1440:expected==="combo-golden-meal.webp"?446:512)&&img.currentSrc.endsWith("/premium-artwork/"+expected);
-     },expectedArtwork);
-     const geometry=await premium.evaluate(img=>{
-       const r=img.getBoundingClientRect(),stage=img.closest(".bb-motion-stage").getBoundingClientRect();
-       const canvas=document.createElement("canvas");canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
-       const ctx=canvas.getContext("2d");ctx.drawImage(img,0,0);
-       const pixels=ctx.getImageData(0,0,canvas.width,canvas.height).data;
-       const panel=img.closest("[data-motion-scene]").getBoundingClientRect();
-       const fit=getComputedStyle(img).objectFit;
-       return {fit,rect:{x:r.x,y:r.y,w:r.width,h:r.height},stageRect:{x:stage.x,y:stage.y,w:stage.width,h:stage.height},withinPanel:r.left>=panel.left-1&&r.right<=panel.right+1&&r.top>=panel.top-1&&r.bottom<=panel.bottom+1,inside:r.left>=stage.left-1&&r.right<=stage.right+1&&r.top>=stage.top-1&&r.bottom<=stage.bottom+1,transparent:pixels.some((v,i)=>i%4===3&&v===0),opaque:pixels.some((v,i)=>i%4===3&&v===255)};
+     // Combo Deals (2) and Party Orders (3): with reduced motion the finished
+     // picture is shown, every image loads, and nothing covers the button.
+     const show=hero.locator('[data-campaign-active="true"].hero-show');
+     await show.locator(".hs-art img").first().waitFor({state:"attached"});
+     assert.equal(await show.getAttribute("data-playing"),"false");
+     const still=await show.evaluate(async el=>{
+       const art=el.querySelector(".hs-art"),images=[...art.querySelectorAll("img")];
+       await Promise.all(images.map(img=>img.decode()));
+       await document.fonts.load('800 34px "Anek Latin Hero"');
+       const panel=el.getBoundingClientRect(),copy=el.querySelector(".hs-copy").getBoundingClientRect(),button=el.querySelector(".hs-cta").getBoundingClientRect(),title=el.querySelector(".hs-title");
+       const settled=[...art.querySelectorAll(".hs-tag,.hs-count")].map(node=>node.getBoundingClientRect());
+       const visible=node=>{for(let n=node;n&&n!==art;n=n.parentElement)if(Number(getComputedStyle(n).opacity)<.05)return false;return true;};
+       const top=document.elementFromPoint(button.left+button.width/2,button.top+button.height/2);
+       return {images:images.length,shown:images.filter(visible).length,broken:images.filter(i=>!i.naturalWidth).length,running:el.getAnimations({subtree:true}).filter(a=>a.playState==="running").length,
+         font:document.fonts.check('800 34px "Anek Latin Hero"')&&getComputedStyle(title).fontFamily.includes("Anek Latin Hero"),
+         labels:settled.length,labelsInside:settled.every(b=>b.width>30&&b.left>=panel.left-1&&b.right<=panel.right+1&&b.bottom<=panel.bottom-6),labelsClear:settled.every(b=>b.left>=copy.right-1||b.top>=copy.bottom||b.bottom<=copy.top),
+         titleRight:title.getBoundingClientRect().right,panelRight:panel.right,tappable:!!top?.closest(".hs-cta")};
      });
-     assert(geometry.inside&&geometry.opaque&&(n===3?!geometry.transparent:geometry.transparent),"Premium artwork must decode and remain inside stage at "+width+"px, campaign "+n+": "+JSON.stringify(geometry));
-     if(n===3)assert(geometry.withinPanel&&geometry.fit==="contain","Entire banquet composition must be visible, without crop or distortion");
-     // Image.decode and geometry alone do not prove the compositor has painted the
-     // meal. Verify the actual rendered pixels in the active food stage.
-     await premium.evaluate(async img=>{await img.decode();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
-     if(n===2){
-       const box=await hero.locator('[data-campaign-active="true"] .bb-motion-stage').boundingBox();
-       let ratio=0;
-       for(let attempt=0;attempt<5;attempt++){
-         const shot=await page.screenshot({animations:"disabled"});
-         ratio=await page.evaluate(async ({encoded,box})=>{
-           const img=new Image();img.src="data:image/png;base64,"+encoded;await img.decode();
-           const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.floor(box.width));canvas.height=Math.max(1,Math.floor(box.height));
-           const ctx=canvas.getContext("2d");ctx.drawImage(img,box.x,box.y,box.width,box.height,0,0,canvas.width,canvas.height);
-           const px=ctx.getImageData(0,0,canvas.width,canvas.height).data;let count=0;
-           for(let i=0;i<px.length;i+=4)if(px[i]>120&&px[i]>px[i+1]*1.12&&px[i+1]>px[i+2]*1.10)count++;
-           return count/(px.length/4);
-         },{encoded:shot.toString("base64"),box});
-         if(ratio>.012)break;
-         await page.waitForTimeout(160);
-       }
-       assert(ratio>.012,"Combo meal artwork must actually paint on "+width+"px viewport; warm food pixel ratio="+ratio);
-     }
-     await page.screenshot({path:out+"/"+width+"-campaign-"+n+".png",animations:"disabled"});
+     assert(still.broken===0&&still.shown>=(n===3?20:3)&&still.running===0&&still.font&&still.labels===1&&still.labelsInside&&still.labelsClear&&still.tappable&&still.titleRight<still.panelRight,"Hero card "+n+" at "+width+"px: "+JSON.stringify(still));
+     // Decoding alone doesn't prove the food was painted: check real pixels.
+     const box=await show.locator(".hs-board").boundingBox();
+     const shot=await page.screenshot({animations:"allow"});
+     const warm=await page.evaluate(async ({encoded,box})=>{
+       const img=new Image();img.src="data:image/png;base64,"+encoded;await img.decode();
+       const canvas=document.createElement("canvas");canvas.width=Math.floor(box.width);canvas.height=Math.floor(box.height);
+       const ctx=canvas.getContext("2d");ctx.drawImage(img,box.x,box.y,box.width,box.height,0,0,canvas.width,canvas.height);
+       const px=ctx.getImageData(0,0,canvas.width,canvas.height).data;let count=0;
+       for(let i=0;i<px.length;i+=4)if(px[i]>120&&px[i]>px[i+1]*1.12&&px[i+1]>px[i+2]*1.10)count++;
+       return count/(px.length/4);
+     },{encoded:shot.toString("base64"),box});
+     assert(warm>.02,"Food must actually paint on card "+n+" at "+width+"px; warm pixel ratio="+warm);
+     await page.screenshot({path:out+"/"+width+"-campaign-"+n+".png",animations:"allow"});
    }
    const second=hero.getByRole("button",{name:"Show campaign 2",exact:true});
    await second.click();
@@ -337,77 +296,27 @@ try {
          await stage.evaluate(el=>el.getAnimations({subtree:true}).forEach(a=>a.play()));
          continue;
        }
-       const canvas=activeScene.locator('.bb-motion-accents[data-engine="dotlottie"] canvas');
-       await canvas.waitFor({state:"attached",timeout:15000});
+       // The card plays from the start each time its slide comes up.
        assert.equal(await activeScene.getAttribute("data-motion-scene"),name);
-       assert.equal(await activeScene.getAttribute("data-playing"),"true");
-
-       assert.equal(await canvas.evaluate(el=>!!el.closest(".bb-motion-stage")),true,"Motion effects are isolated from header and copy");
-       await page.waitForFunction(()=>!document.querySelector('.customer-home-hero [data-campaign-active="false"] .bb-motion-accents :is(svg,canvas)'));
-       const initialFrame=await activeScene.locator(".bb-motion-accents").getAttribute("data-frame");
-       await page.waitForFunction(before=>{
-         const node=document.querySelector('.customer-home-hero [data-campaign-active="true"] .bb-motion-accents[data-engine="dotlottie"]');
-         if(!node||node.dataset.frame===before)return false;
-         const c=node.querySelector("canvas");if(!c?.width||!c.height)return false;
-         const pixels=c.getContext("2d")?.getImageData(0,0,c.width,c.height).data;
-         return pixels&&pixels.some((value,i)=>i%4===3&&value>0);
-       },initialFrame,{timeout:5000});
-       await page.screenshot({path:out+"/412-"+name+"-motion-frame-1.png",animations:"allow"});
-       const timing=await page.evaluate(()=>new Promise(resolve=>{
-         const intervals=[];let last=0;
-         const frame=now=>{if(last)intervals.push(now-last);last=now;
-           if(intervals.length<30)requestAnimationFrame(frame);
-           else {const sorted=[...intervals].sort((a,b)=>a-b);resolve({samples:intervals.length,meanMs:intervals.reduce((a,b)=>a+b,0)/intervals.length,p95Ms:sorted[Math.floor(sorted.length*.95)]});}
-         };requestAnimationFrame(frame);
-       }));
-       console.log("Campaign frame timing (CI Chromium, not device certification)",name,JSON.stringify(timing));
-       await page.screenshot({path:out+"/412-"+name+"-motion-frame-2.png",animations:"allow"});
-        if(n===3){assert.equal(await activeScene.getAttribute("data-party-artwork"),"environment","Motion must preserve the approved banquet artwork");assert.equal(await activeScene.locator(".bb-party-signboard span").count(),3);assert.equal(await activeScene.locator(".bb-party-live").count(),0,"Fallback layers must not replace or obscure the reviewed artwork");}
-        if(n===3){const depth=activeScene.locator(".bb-party-depth");assert.equal(await depth.getAttribute("data-depth-playing"),"true");assert.equal(await depth.locator(".bb-banquet-foil").count(),6);const tracks=await depth.evaluate(el=>({inside:!!el.closest(".bb-motion-stage"),pointer:getComputedStyle(el).pointerEvents,perspective:getComputedStyle(el).perspective,animations:el.getAnimations({subtree:true}).map(a=>a.animationName)}));assert(tracks.inside&&tracks.pointer==="none"&&tracks.perspective!=="none");for(const track of ["bb-banquet-lamp","bb-banquet-visible-steam","bb-banquet-foil-depth","bb-banquet-open-left","bb-banquet-open-right","bb-banquet-ribbon-float","bb-banquet-sheen-pass"])assert(tracks.animations.includes(track),"Missing banquet depth track: "+track);}
-        if(n===3){const ribbon=activeScene.locator(".bb-banquet-ribbon-left");const first=await ribbon.evaluate(el=>({transform:getComputedStyle(el).transform,opacity:Number(getComputedStyle(el).opacity),w:el.offsetWidth,h:el.offsetHeight}));assert(first.w>12&&first.h>12&&first.opacity>0,"Ribbon must paint at a visible size");await page.waitForFunction(before=>{const el=document.querySelector('[data-campaign-active="true"] .bb-banquet-ribbon-left');return el&&getComputedStyle(el).transform!==before;},first.transform);const curtains=activeScene.locator(".bb-banquet-reveal");await page.waitForFunction(()=>[...document.querySelectorAll('[data-campaign-active="true"] .bb-banquet-reveal')].every(el=>Number(getComputedStyle(el).opacity)<.01));assert.equal(await curtains.count(),2,"Original banquet is revealed by both curtains");}
-       if(n===2){
-         const cycle=activeScene.locator(".bb-combo-cycle");
-         await cycle.waitFor();
-         const phases=await cycle.evaluate(async root=>{
-           const lid=root.querySelector(".bb-combo-golden-lid"),meal=root.querySelector(".bb-combo-golden-meal");
-           const stage=root.closest(".bb-motion-stage").getBoundingClientRect();
-           const anims=root.getAnimations({subtree:true}).filter(a=>a.animationName?.startsWith("bb-golden-"));
-           if(anims.length!==3)throw Error("Three synchronized gold reveal tracks required");
-           anims.forEach(a=>a.pause());await Promise.all(anims.map(a=>a.ready));
-           const samples=[];
-           for(const t of [100,1632,2650,3000,4500,4900]){
-             anims.forEach(a=>a.currentTime=t);
-             const lr=lid.getBoundingClientRect(),fr=meal.getBoundingClientRect();
-             const img=meal.querySelector("img"),ir=img.getBoundingClientRect();
-             const drawnWidth=Math.min(ir.width,ir.height*img.naturalWidth/img.naturalHeight);
-             const drawnHeight=drawnWidth*img.naturalHeight/img.naturalWidth;
-             const drawnLeft=ir.left+(ir.width-drawnWidth)/2,drawnTop=ir.bottom-drawnHeight;
-             samples.push({t,top:lr.top,bottom:lr.bottom,left:lr.left,right:lr.right,foodWidth:drawnWidth,foodBottom:ir.bottom,foodInside:drawnLeft>=stage.left-2&&drawnLeft+drawnWidth<=stage.right+2&&drawnTop>=stage.top-2&&ir.bottom<=stage.bottom+2,lidOpacity:Number(getComputedStyle(lid).opacity),mealOpacity:Number(getComputedStyle(meal).opacity),inside:lr.top>=stage.top-2&&lr.bottom<=stage.bottom+2&&lr.left>=stage.left-2&&lr.right<=stage.right+2});
-           }
-           const panel=root.closest("[data-motion-scene]").getBoundingClientRect();
-           const priorWorld=Math.min(panel.width*.49,stage.height*1.08);
-           const priorPeak=Math.min(priorWorld*.8,Math.min(stage.height*.58,panel.width*.49*.54)*446/259)*1.22;
-           return {samples,stageHeight:stage.height,priorPeak,repeat:anims.every(a=>a.effect.getTiming().iterations===Infinity)};
-         });
-         const [closed,opened,zoomed,held,returned,repeat]=phases.samples;
-         assert(phases.repeat,"The golden lid repeats indefinitely while active");
-         assert(phases.samples.every(p=>p.lidOpacity===1&&p.mealOpacity===1&&p.inside),"Lid and meal are opaque, with lid inside stage: "+JSON.stringify(phases));
-         assert(closed.top-opened.top>phases.stageHeight*.12&&opened.bottom<closed.bottom-phases.stageHeight*.20,"Gold lid must lift visibly");
-         assert(zoomed.foodWidth>=opened.foodWidth*1.49,"Visible food (not merely its container) must grow roughly 52% after reveal: "+JSON.stringify(phases));
-         assert(zoomed.foodWidth>=phases.priorPeak*1.12,"The absolute peak meal must be at least 12% larger than the prior release, not just a smaller starting pose: "+JSON.stringify(phases));
-         assert(held.foodWidth>=opened.foodWidth*1.49,"Hold the forward meal long enough to appreciate the movement");
-         assert(phases.samples.every(p=>p.foodInside),"Zoomed food must remain inside the stage: "+JSON.stringify(phases));
-         assert(Math.abs(returned.foodWidth-closed.foodWidth)<2,"Food returns to its starting size before closing");
-         assert(Math.abs(returned.bottom-closed.bottom)<2&&Math.abs(repeat.top-closed.top)<2,"Lid closes then repeats with no jump");
-         for(const [t,label] of [[100,"closed"],[1632,"opened"],[2650,"forward"],[3000,"forward-hold"],[4500,"reclosed"]]){
-           await cycle.evaluate((root,time)=>root.getAnimations({subtree:true}).filter(a=>a.animationName?.startsWith("bb-golden-")).forEach(a=>a.currentTime=time),t);
-           await page.screenshot({path:out+"/412-combo-golden-"+label+".png",animations:"allow"});
-         }
-         await cycle.evaluate(root=>root.getAnimations({subtree:true}).filter(a=>a.animationName?.startsWith("bb-golden-")).forEach(a=>a.play()));
-       }
+       // Playing begins once the browser reports the slide as on screen.
+       await hero.locator('.hero-show[data-campaign-active="true"][data-playing="true"]').waitFor({state:"attached",timeout:5000});
+       await page.waitForFunction(()=>document.querySelector('.customer-home-hero [data-campaign-active="true"].hero-show')?.getAnimations({subtree:true}).some(a=>a.playState==="running"));
+       assert.equal(await page.evaluate(()=>[...document.querySelectorAll('.customer-home-hero [data-campaign-active="false"].hero-show')].flatMap(el=>el.getAnimations({subtree:true})).filter(a=>a.playState==="running").length),0,"Hidden cards stay still");
+       const frames=await activeScene.evaluate(async el=>{
+         const tracks=el.getAnimations({subtree:true});tracks.forEach(a=>a.pause());
+         const at=async t=>{tracks.forEach(a=>{a.currentTime=t;});await new Promise(done=>requestAnimationFrame(done));
+           const roll=el.querySelector(".hs-count-window"),numbers=[...el.querySelectorAll(".hs-count-roll i")];
+           const windows=[...el.querySelectorAll(".hs-window")].map(w=>Number(getComputedStyle(w).opacity)),tag=el.querySelector(".hs-tag");
+           return {windows,tag:tag?tag.getBoundingClientRect().width:0,guests:roll?numbers.find(i=>Math.abs(i.getBoundingClientRect().top-roll.getBoundingClientRect().top)<4)?.textContent:null};};
+         return {start:await at(700),end:await at(5000)};
+       });
+       if(n===2)assert(frames.start.windows.length===3&&frames.start.windows.every(o=>o>.95)&&frames.start.tag<1&&frames.end.windows.every(o=>o<.05)&&frames.end.tag>80,"Three windows roll, then join as one priced combo: "+JSON.stringify(frames));
+       else assert(frames.start.guests==="10"&&frames.end.guests==="50","Guest count climbs from 10 to 50: "+JSON.stringify(frames));
+       await page.screenshot({path:out+"/412-"+name+"-motion-end.png",animations:"allow"});
+       await activeScene.evaluate(el=>el.getAnimations({subtree:true}).forEach(a=>a.play()));
      }
      await page.emulateMedia({reducedMotion:"reduce"});
-     await page.waitForFunction(()=>!document.querySelector('.customer-home-hero .bb-motion-accents :is(svg,canvas)'));
+     await page.waitForFunction(()=>![...document.querySelectorAll(".customer-home-hero .hero-show")].some(el=>el.getAnimations({subtree:true}).some(a=>a.playState==="running")));
      for(const [n,label,title] of [[1,"Pre-order","Place Pre-Order"],[2,"Explore combos","Combo Deals"],[3,"Start party order","Create Party Order"]]){
        await selectCampaign(n);
        await hero.getByRole("button",{name:label,exact:true}).click();
