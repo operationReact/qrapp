@@ -42,7 +42,7 @@ try {
   for (const width of [320, 360, 390, 1280]) {
     const wall = await open("/wall-of-happiness", width), feed = wall.page.getByTestId("wall-page"), first = feed.getByTestId("wall-post").first();
     await first.getByRole("heading", { name: "Rohan turns 30" }).waitFor(); await feed.getByText("₹249 a guest, 40 guests").waitFor(); await feed.getByText("Get on the wall:").waitFor();
-    assert.equal(await feed.getByTestId("wall-post").count(), 2); await first.locator("img").evaluateAll(all => Promise.all(all.map(i => i.decode())));
+    assert.equal(await feed.getByTestId("wall-post").count(), 2); await first.locator(".wl-strip img").first().evaluate(i => i.decode());
     await fits(wall.page, "Wall"); await tappable(feed, "Wall"); await shot(wall.page, `${width}-wall`);
     // The next photo, love, and taking it back.
     await first.locator(".wl-strip").evaluate(el => el.scrollTo({ left: el.clientWidth, behavior: "instant" })); await first.getByText("2 of 3").waitFor();

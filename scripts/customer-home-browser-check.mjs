@@ -297,7 +297,8 @@ try {
      await search.fill("");assert(known.includes(await hintNow()),"Hint returns when the search is cleared");
      await search.blur();
      for(const [n,name] of [[1,"preorder"],[2,"combo"],[3,"party"]]){
-       if(n!==1)await selectCampaign(n);
+       // The slideshow may have moved on by itself while the search was checked.
+       await selectCampaign(n);
        const activeScene=hero.locator('[data-campaign-active="true"]');
        if(n===1){
          // Clearing the search brings the cards back; playing resumes once the slide is on screen.
