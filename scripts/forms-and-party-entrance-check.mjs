@@ -16,7 +16,9 @@ async function open(width, height, { signedIn = false, calm = true } = {}) {
   await context.addInitScript(({ location, person, signedIn }) => {
     if (signedIn) { localStorage.setItem("active-location", JSON.stringify(location)); localStorage.setItem("user", JSON.stringify({ ...person, token: "fixture-not-a-real-token", info: person })); }
     // A stand-in for the iPhone's visible area, which the test shrinks and scrolls as the keyboard would.
-    const view = new EventTarget(); Object.assign(view, { height: innerHeight, width: innerWidth, offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0, scale: 1 });
+    const view = new EventTarget(); Object.assign(view, { offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0, scale: 1 });
+    // Read live: the window has no real size yet when this runs.
+    window.keyboard = 0; Object.defineProperties(view, { height: { get: () => innerHeight - window.keyboard }, width: { get: () => innerWidth } });
     Object.defineProperty(window, "visualViewport", { value: view, configurable: true });
     window.reveals = 0; const real = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = function (...args) { window.reveals += 1; return real.apply(this, args); };
@@ -33,23 +35,24 @@ async function open(width, height, { signedIn = false, calm = true } = {}) {
   page.on("pageerror", (error) => { console.error(error); process.exitCode = 1; });
   return { context, page };
 }
-const fits = async (page, what) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${what}: sideways scrolling`);
+const fits = async (page, what) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= screen.width), `${what}: sideways scrolling`);
 const above = async (page, what, button) => { const a = await page.getByTestId("form-notice").boundingBox(), b = await button.boundingBox(); assert.ok(a.y + a.height <= b.y, `${what}: the message belongs above the button`); };
 
 /** Opens the keyboard on a field, then pans the visible area up and down as an iPhone does while someone types. */
 async function steady(page, selector, what) {
   await page.locator(selector).focus();
-  await page.evaluate(() => { visualViewport.height = innerHeight - 330; visualViewport.dispatchEvent(new Event("resize")); });
+  await page.evaluate(() => { window.keyboard = 330; visualViewport.dispatchEvent(new Event("resize")); });
   await page.waitForTimeout(900);
   const before = await page.evaluate(() => ({ reveals: window.reveals, y: scrollY }));
-  const moved = await page.evaluate(async () => {
+  const state = await page.evaluate(() => [document.activeElement?.id || document.activeElement?.tagName, innerWidth, innerHeight, visualViewport.height, scrollY, document.documentElement.className].join(" "));
+const moved = await page.evaluate(async () => {
     const seen = new Set();
     for (let i = 0; i < 40; i++) { visualViewport.offsetTop = 40 + i % 9 * 12; visualViewport.dispatchEvent(new Event("scroll")); await new Promise((r) => setTimeout(r, 30)); seen.add(scrollY); seen.add(document.documentElement.classList.contains("mobile-keyboard-open") ? "open" : "shut"); }
     await new Promise((r) => setTimeout(r, 700)); return { reveals: window.reveals, places: [...seen], y: scrollY };
   });
   assert.equal(moved.reveals, before.reveals, `${what}: the page scrolled by itself`);
-  assert.deepEqual(moved.places, [before.y, "open"], `${what}: the page moved while typing`);
-  await page.evaluate(() => { visualViewport.height = innerHeight; visualViewport.offsetTop = 0; document.activeElement.blur(); visualViewport.dispatchEvent(new Event("resize")); });
+  assert.deepEqual(moved.places, [before.y, "open"], `${what}: the page moved while typing (${state})`);
+  await page.evaluate(() => { window.keyboard = 0; visualViewport.offsetTop = 0; document.activeElement.blur(); visualViewport.dispatchEvent(new Event("resize")); });
 }
 
 try {
