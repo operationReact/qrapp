@@ -70,6 +70,14 @@ try {
     await context.close();
   }
 
+  // A payment left unfinished never looks like an order the kitchen has, and a change made by the kitchen shows by itself.
+  for (const width of [320, 390]) { const { context, page, root, cards, sheet, server } = await open(width, 844, { orders: [order(8, "ORDER_PLACED", [juice], 0, "19:44"), order(7, "ORDER_PLACED", [dosa], 0, "14:46", { paymentStatus: "PENDING" })] });
+    await root.getByRole("group", { name: "Filter orders" }).getByRole("button", { name: /Active 2/ }).click(); assert.equal(await cards.last().getAttribute("data-status"), "UNPAID"); await cards.last().getByText("Payment not finished").waitFor();
+    assert.equal(await cards.last().getByText(/kitchen will start/).count(), 0); await root.getByRole("button", { name: "Not paid 1", exact: true }).waitFor(); await look(page, root, `unpaid-${width}`);
+    await cards.last().click(); await sheet.getByText(/hasn’t reached the kitchen/).waitFor(); await look(page, sheet, `sheet-unpaid-${width}`); await sheet.getByRole("button", { name: "Close" }).click(); await sheet.waitFor({ state: "detached" });
+    if (width === 390) { server.orders = server.orders.map((item) => (item.id === 8 ? { ...item, status: "PREPARING" } : item)); await cards.first().getByText("Being made right now").waitFor({ timeout: 20000 }); }
+    await context.close(); }
+
   // The phone's own back: closes the open order first, keeps the filter, then leaves the page.
   { const view = await open(390, 844), { page, sheet, cards } = view;
     await page.evaluate(() => { history.replaceState(history.state, "", "/wallet"); }); await page.goto(origin + "/wallet"); await page.goto(origin + "/orders"); await view.filter(/Cancelled/).click(); await cards.first().locator(".mo-row-main").click(); await sheet.waitFor(); assert.match(page.url(), /show=cancelled&order=9/);

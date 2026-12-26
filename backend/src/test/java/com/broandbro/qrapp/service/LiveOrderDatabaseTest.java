@@ -119,6 +119,7 @@ class LiveOrderDatabaseTest {
     void tellsTheCustomerWhenTheStallCancelled() {
         order("by-stall", OrderStatus.CANCELLED, o -> { o.setCancelledAt(NOW.minusMinutes(3)); o.setCancelledBy("admin@broandbro.in"); });
         order("by-customer", OrderStatus.CANCELLED, o -> { o.setCancelledAt(NOW.minusMinutes(3)); o.setCancelledBy("CUSTOMER:" + customer.getId()); });
+        order("never-paid", OrderStatus.CANCELLED, o -> { o.setCancelledAt(NOW.minusMinutes(3)); o.setCancelledBy("SYSTEM"); o.setPaymentStatus("PENDING"); });
         order("old-news", OrderStatus.CANCELLED, o -> { o.setCancelledAt(NOW.minusHours(2)); o.setCancelledBy("admin@broandbro.in"); });
         assertEquals(List.of("by-stall"), shown());
     }

@@ -1,6 +1,7 @@
 package com.broandbro.qrapp.service;
 
 import com.broandbro.qrapp.enums.TransactionStatus;
+import com.broandbro.qrapp.time.BusinessTime;
 import com.broandbro.qrapp.entity.User;
 import com.broandbro.qrapp.dto.VerifyPaymentRequest;
 import com.broandbro.qrapp.repository.OrderRepository;
@@ -23,7 +24,7 @@ import java.util.List;
 @RequiredArgsConstructor
 @Slf4j
 public class RazorpayReconciliationService {
-    static final Duration ABANDONED_AFTER = Duration.ofMinutes(30), STOP_AFTER = Duration.ofHours(24);
+    static final Duration ABANDONED_AFTER = Duration.ofMinutes(30), STOP_AFTER = Duration.ofHours(24), FORGOTTEN_AFTER = Duration.ofHours(1);
 
     private final RazorpayPaymentChecks checks;
     private final RazorpayService razorpay;
@@ -70,6 +71,14 @@ public class RazorpayReconciliationService {
         }
     }
 
+    /** Orders left unpaid before unpaid orders were closed by themselves, or missed while the server was away. */
+    @Scheduled(initialDelay = 90_000, fixedDelay = 600_000)
+    public void pickUpForgottenOrders() {
+        if (!razorpay.isEnabled()) return;
+        int found = checks.trackForgottenOrders(BusinessTime.now().minus(FORGOTTEN_AFTER));
+        if (found > 0) log.info("[Razorpay] Asking again about {} unpaid orders", found);
+    }
+
     void run(Check check, Instant now) {
         String id = check.providerOrderId();
         if (settledAlready(check)) { checks.done(id); return; }
@@ -79,7 +88,10 @@ public class RazorpayReconciliationService {
         Duration age = Duration.between(check.createdAt(), now);
         boolean open = payments.stream().anyMatch(payment -> "created".equals(payment.status()) || "authorized".equals(payment.status()));
         boolean stop = age.compareTo(STOP_AFTER) > 0;
-        if (check.isTopUp() && (stop || (!open && age.compareTo(ABANDONED_AFTER) > 0))) wallets.closeTopUp(id, "Payment was not completed");
+        boolean abandoned = !open && age.compareTo(ABANDONED_AFTER) > 0;
+        if (check.isTopUp() && (stop || abandoned)) wallets.closeTopUp(id, "Payment was not completed");
+        // The kitchen never saw this order. It is still checked for a day: money that arrives late is sent straight back.
+        if (!check.isTopUp() && abandoned) orders.findByRazorpayOrderId(id).ifPresent(order -> orderService.cancelUnpaidOrder(order.getId(), "Online payment was not completed"));
         if (stop) checks.done(id);
         else checks.again(id, age.toMinutes() < 10 ? Duration.ofMinutes(1) : age.toMinutes() < 60 ? Duration.ofMinutes(5) : Duration.ofHours(1));
     }

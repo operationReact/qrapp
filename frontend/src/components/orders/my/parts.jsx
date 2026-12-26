@@ -6,7 +6,7 @@ import FastImage from "@/components/shared/FastImage";
 import { baseURL } from "@/services";
 import { formatOrderTime } from "@/components/orders/orderPresentation";
 import { pickupLabel } from "@/components/PreOrderSchedulePicker";
-import { favouriteOf, firstName, isDue, itemsText, nameOf, nowLine, orderCall, paymentLine, progressOf, refundOf, refundsWaiting, rupees, shortDay, statusLabel, statusOf } from "@/lib/orderHistory";
+import { favouriteOf, firstName, isDue, itemsText, nameOf, nowLine, orderCall, paymentLine, progressOf, refundOf, refundsWaiting, rupees, shortDay, statusLabel, statusOf, UNPAID_NOTE } from "@/lib/orderHistory";
 
 const absolute = (url) => (/^https?:/.test(url) ? url : `${baseURL}${url}`);
 
@@ -60,7 +60,7 @@ export function ActiveCard({ order, onOpen }) {
     <span className="mo-card-now"><strong>{nowLine(order)}</strong><b>{orderCall(order)}</b></span>
     <span className="mo-card-top"><Photo url={photoOf(order)} /><span><strong>{nameOf(order)}</strong><span>{[day, time].filter(Boolean).join(", ")}</span><span className="mo-card-pay" data-due={isDue(order) || undefined}>{rupees(order.total)}, {paymentLine(order).toLowerCase()}</span></span></span>
     {order.preOrder && order.scheduledAt && <span className="mo-card-pickup">Pickup {pickupLabel(order.scheduledAt)}</span>}
-    <Steps order={order} />
+    {statusOf(order) === "UNPAID" ? <span className="mo-card-note">{UNPAID_NOTE}</span> : <Steps order={order} />}
   </button>;
 }
 ActiveCard.propTypes = { order: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired };

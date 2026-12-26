@@ -6,6 +6,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /** Razorpay checkouts whose outcome still has to be read from Razorpay. */
@@ -23,6 +24,19 @@ public class RazorpayPaymentChecks {
     public void track(String providerOrderId, String purpose) {
         db.update("INSERT INTO razorpay_payment_checks (provider_order_id, purpose, next_check_at) VALUES (?, ?, now() + interval '1 minute') ON CONFLICT DO NOTHING",
                 providerOrderId, purpose);
+    }
+
+    /**
+     * Orders still waiting for an online payment that nothing is checking any more. They are asked about once more and,
+     * being this old, closed at once when Razorpay has no money for them.
+     */
+    public int trackForgottenOrders(LocalDateTime placedBefore) {
+        return db.update("""
+                INSERT INTO razorpay_payment_checks (provider_order_id, purpose, created_at, next_check_at)
+                SELECT DISTINCT razorpay_order_id, 'ORDER', now() - interval '1 hour', now() FROM orders
+                WHERE payment_method = 'RAZORPAY' AND upper(payment_status) = 'PENDING' AND status IN ('ORDER_PLACED', 'PRE_ORDERED')
+                  AND razorpay_order_id LIKE 'order\\_%' AND created_at < ?
+                ON CONFLICT DO NOTHING""", placedBefore);
     }
 
     public List<Check> due(int limit) {
