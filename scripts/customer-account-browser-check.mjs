@@ -96,7 +96,7 @@ try {
    await cards.getByRole("button",{name:/on its way to your bank/}).click();
    await sheet.getByText("Refund started",{exact:true}).waitFor();await sheet.locator("summary").click();await sheet.getByText("Waiting for the bank",{exact:true}).waitFor();
    await sheet.getByRole("button",{name:"Close",exact:true}).click();await sheet.waitFor({state:"detached"});
-   await cards.getByRole("button",{name:/no refund is due/}).click();
+   await cards.filter({hasText:/nothing.was.paid/}).locator(".mo-row-main").click();await sheet.getByText("Not paid, so no refund is due",{exact:true}).waitFor();
    await page.getByRole("dialog").getByText("MEENAKSHI_TOWERS-20261221-0004",{exact:true}).waitFor();
    await page.getByRole("dialog").getByRole("button",{name:"Close",exact:true}).click();await sheet.waitFor({state:"detached"});
    await filters.getByRole("button",{name:/Collected\s*1/}).click();
