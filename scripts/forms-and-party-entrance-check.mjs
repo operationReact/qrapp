@@ -57,7 +57,7 @@ const moved = await page.evaluate(async () => {
 
 try {
   for (const [width, height] of [[320, 568], [390, 844], [412, 915], [1280, 800]]) {
-    const { context, page } = await open(width, height);
+    let { context, page } = await open(width, height);
     await page.goto(origin + "/login");
     const signIn = page.locator('.auth-login-form button[type="submit"]');
     await page.getByText("Customer Login", { exact: true }).first().click();
@@ -74,6 +74,8 @@ try {
     await above(page, "sign in", signIn); await fits(page, "sign in");
     await page.screenshot({ path: `${out}/sign-in-${width}.png`, fullPage: true });
 
+    // A fresh page: older Chromium forgets it is a touch screen after a full-page screenshot.
+    await context.close(); ({ context, page } = await open(width, height));
     await page.goto(origin + "/register");
     await page.locator('input[name="registration-location"]').first().check();
     await page.locator('input[name="registration-company"]').first().check();
