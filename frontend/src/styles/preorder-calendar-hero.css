@@ -1,16 +1,20 @@
 /* Approved animated Meal Calendar: CSS 3D geometry, zero hero image downloads. */
-.bb-calendar-hero.campaign-placement-hero[data-has-copy=true]{position:relative;width:100%;height:100%;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 88% 73%,#ffdcd0 0%,transparent 56%),linear-gradient(135deg,#fff8ed,#f9e5dc);color:#231d20}
+.bb-calendar-hero.campaign-placement-hero[data-has-copy=true]{position:relative;width:100%;height:100%;overflow:hidden;isolation:isolate;background:linear-gradient(125deg,#1a0f45 0%,#3a1878 55%,#6a2a9c 100%);color:#fff}
+/* Midnight gold: a warm glow behind the calendar and a few stars that twinkle while the card is showing. */
+.bb-calendar-hero.campaign-placement-hero[data-has-copy=true]::before{content:"";display:block;position:absolute;inset:0;z-index:0;pointer-events:none;background:radial-gradient(circle at 46% 38%,#ffe08a 1.6px,#0000 2.2px),radial-gradient(circle at 41% 57%,#ffe08a 1.9px,#0000 2.5px),radial-gradient(circle at 49% 69%,#ffe08a 1.3px,#0000 1.9px),radial-gradient(circle at 43% 83%,#ffe08a 1.6px,#0000 2.2px),radial-gradient(circle at 96.5% 38%,#ffe08a 1.7px,#0000 2.3px),radial-gradient(circle at 98% 69%,#ffe08a 1.4px,#0000 2px),radial-gradient(circle at 94.5% 92%,#ffe08a 1.6px,#0000 2.2px),radial-gradient(circle at 69% 3%,#ffe08a 1.4px,#0000 2px),radial-gradient(circle at 33% 97%,#ffe08a 1.2px,#0000 1.8px)}
+.bb-calendar-hero.campaign-placement-hero[data-playing=true]::before{animation:bb-stars 1.8s ease-in-out infinite alternate}
+@keyframes bb-stars{from{opacity:.5}to{opacity:1}}
 .bb-calendar-hero .bb-banner{position:absolute;inset:5px 14px 22px;display:grid;grid-template-columns:46% 54%;align-items:center;isolation:isolate}
 .bb-calendar-hero .bb-copy{position:relative;z-index:3;min-width:0}
-.bb-calendar-hero .bb-eyebrow{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:800;letter-spacing:1.15px;color:#b50d32;margin-bottom:5px}
+.bb-calendar-hero .bb-eyebrow{display:flex;align-items:center;gap:5px;font-size:10px;font-weight:800;letter-spacing:1.15px;color:#ffd35c;margin-bottom:5px}
 .bb-calendar-hero .bb-eyebrow svg{width:14px;height:14px}
 .bb-calendar-hero .bb-hero-headline{font-size:27px;line-height:1.01;letter-spacing:-1.2px;font-weight:800}
-.bb-calendar-hero .bb-hero-headline em{font-style:normal;color:#c70b35}
-.bb-calendar-hero .bb-copy p{margin:5px 0 6px;font-size:11px;font-weight:500;color:#70534e;white-space:nowrap}
+.bb-calendar-hero .bb-hero-headline em{font-style:normal;color:#ffd35c}
+.bb-calendar-hero .bb-copy p{margin:5px 0 6px;font-size:11px;font-weight:500;color:#fff;white-space:nowrap}
 .bb-calendar-hero .bb-mainbutton{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 11px;border-radius:10px;font-size:12px;font-weight:700;color:#fff;background:linear-gradient(110deg,#ff2545,#da0632);box-shadow:0 5px 12px #d80d3430;white-space:nowrap}
 .bb-calendar-hero .bb-mainbutton svg{width:15px;height:15px}
 .bb-calendar-hero .bb-art{position:relative;height:min(100%,183px);perspective:520px;isolation:isolate;min-width:0}
-.bb-calendar-hero .bb-ambient{position:absolute;inset:-1px -8px 0 1px;background:radial-gradient(ellipse,#fff9e9 3%,#ffd1bd55 58%,transparent 74%);border-radius:50%}
+.bb-calendar-hero .bb-ambient{position:absolute;left:50%;top:50%;width:430px;height:430px;translate:-50% -50%;background:radial-gradient(circle,#ffc454f2 0%,#ff786e99 40%,#d63c9647 58%,#aa28aa00 71%);border-radius:50%}
 .bb-calendar-hero .bb-calendar3d{position:absolute;width:84%;height:105px;left:11%;top:12px;transform-style:preserve-3d;transform:rotateZ(-7deg) rotateY(-13deg) rotateX(6deg);animation:bb-floatcalendar 5.6s ease-in-out infinite;z-index:1}
 .bb-calendar-hero .bb-pageback,.bb-calendar-hero .bb-pagefront{position:absolute;inset:0;border-radius:11px}
 .bb-calendar-hero .bb-pageback{transform:translate3d(5px,6px,-7px);background:#e8a5a2;border:1px solid #ce827e;box-shadow:4px 5px 9px #8a442b25}
@@ -59,26 +63,26 @@
 @keyframes bb-ready{0%,49%,94%,100%{opacity:0;transform:translateY(4px) scale(.9)}57%,83%{opacity:1;transform:translateY(0) scale(1)}}
 
 .bb-calendar-hero .bb-copy.campaign-content{position:relative;inset:auto;width:auto;padding:0;display:block;transform:none;translate:none;gap:0}
-.bb-calendar-hero.campaign-placement-hero[data-has-copy=true] .bb-hero-headline.campaign-title{margin:0;padding:0;color:#231d20;font-family:inherit;font-size:clamp(23px,6.9vw,30px);line-height:1.16;font-weight:800;letter-spacing:-1.1px;text-shadow:none;text-wrap:initial;display:block;overflow:visible}
-.bb-calendar-hero .bb-copy .campaign-subtitle{padding:0;line-height:1.25;color:#70534e;white-space:normal;text-shadow:none}
+.bb-calendar-hero.campaign-placement-hero[data-has-copy=true] .bb-hero-headline.campaign-title{margin:0;padding:0;color:#fff;font-family:inherit;font-size:clamp(23px,6.9vw,30px);line-height:1.16;font-weight:800;letter-spacing:-1.1px;text-shadow:none;text-wrap:initial;display:block;overflow:visible}
+.bb-calendar-hero .bb-copy .campaign-subtitle{padding:0;line-height:1.25;color:#fff;white-space:normal;text-shadow:none}
 .bb-calendar-hero.campaign-placement-hero[data-has-copy=true] .bb-mainbutton.campaign-cta{background:linear-gradient(110deg,#ff2545,#da0632);color:white;border:0;min-height:40px;height:40px;width:auto;cursor:pointer;padding:0 12px;font-size:13px;line-height:1;box-shadow:0 5px 12px #d80d3430}
-.bb-calendar-hero .bb-mainbutton:focus-visible{outline:2px solid #a80732;outline-offset:3px}
+.bb-calendar-hero .bb-mainbutton:focus-visible{outline:2px solid #ffd35c;outline-offset:3px}
 .bb-calendar-hero .bb-art.bb-motion-stage{position:relative;inset:auto;width:min(100%,240px);height:min(100%,183px);min-height:145px;justify-self:center;overflow:visible;pointer-events:none}
 .bb-calendar-hero[data-playing=false] .bb-art *{animation:none!important}
 .bb-calendar-hero[data-playing=false] .bb-cloche{transform:translate3d(13px,-23px,10px) rotate(23deg)}
 .bb-calendar-hero[data-playing=false] .bb-steam{opacity:0}
 .bb-calendar-hero[data-playing=false] .bb-ready-chip{opacity:1}
-.customer-home-hero:has(.bb-calendar-hero[data-campaign-active=true]) .hero-campaign-dot span{background:#bfa09a}
-.customer-home-hero:has(.bb-calendar-hero[data-campaign-active=true]) .hero-campaign-dot[aria-current=true] span{background:#d61136}
-.bb-storefront .customer-home-hero:has(.bb-calendar-hero[data-campaign-active=true]) .hero-campaign-navigation .bb-motion-control{color:#a80a35}
-.customer-home-hero:has(.bb-calendar-hero[data-campaign-active=true]) .hero-campaign-navigation button:focus-visible{outline-color:#a80a35}
+.customer-home-hero:has(.bb-calendar-hero[data-campaign-active=true]) .hero-campaign-dot span{background:#ffffff80}
+.customer-home-hero:has(.bb-calendar-hero[data-campaign-active=true]) .hero-campaign-dot[aria-current=true] span{background:#fff}
+.bb-storefront .customer-home-hero:has(.bb-calendar-hero[data-campaign-active=true]) .hero-campaign-navigation .bb-motion-control{color:#fff}
+.customer-home-hero:has(.bb-calendar-hero[data-campaign-active=true]) .hero-campaign-navigation button:focus-visible{outline-color:#ffd35c}
 @media(max-width:1023px){
  .bb-unified-home .bb-store-hero .bb-unified-canvas:has(.bb-calendar-hero) .bb-hero-promotion-space{height:clamp(196px,51vw,212px)}
  .bb-unified-canvas .bb-calendar-hero .bb-banner{top:calc(var(--bb-hero-controls-height,100px) + 3px)}
- .bb-unified-home .bb-unified-canvas:has(.bb-calendar-hero[data-campaign-active=true]):not(.bb-canvas-searching) .bb-store-location button > span > span{color:#231d20}
- .bb-unified-home .bb-unified-canvas:has(.bb-calendar-hero[data-campaign-active=true]):not(.bb-canvas-searching) .bb-store-location button > svg{color:#b50d32}
+ .bb-unified-home .bb-unified-canvas:has(.bb-calendar-hero[data-campaign-active=true]):not(.bb-canvas-searching) .bb-store-location button > span > span{color:#fff}
+ .bb-unified-home .bb-unified-canvas:has(.bb-calendar-hero[data-campaign-active=true]):not(.bb-canvas-searching) .bb-store-location button > svg{color:#fff}
  .bb-unified-home .bb-unified-canvas:has(.bb-calendar-hero[data-campaign-active=true]):not(.bb-canvas-searching) .bb-store-wallet{color:#9a1a36;background:#fff9f4;border-color:#e9c9bd}
- .bb-unified-home .bb-unified-canvas:has(.bb-calendar-hero[data-campaign-active=true]):not(.bb-canvas-searching) .bb-store-diet-compact{color:#362c29}
+ .bb-unified-home .bb-unified-canvas:has(.bb-calendar-hero[data-campaign-active=true]):not(.bb-canvas-searching) .bb-store-diet-compact{color:#fff}
 }
 @media(min-width:1024px){
  .bb-calendar-hero .bb-banner{inset:4px 7% 22px}
@@ -90,6 +94,7 @@
  .bb-calendar-hero .bb-art *{animation:none!important}
  .bb-calendar-hero .bb-cloche{transform:translate3d(13px,-23px,10px) rotate(23deg)}
  .bb-calendar-hero .bb-steam{opacity:0}
+ .bb-calendar-hero.campaign-placement-hero::before{animation:none!important}
 }
 
 .bb-calendar-hero.campaign-placement-hero[data-has-copy=true]::after{display:none}
