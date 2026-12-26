@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, useRef, useLayoutEffect } from "react";
 import PropTypes from "prop-types";
-import Autoplay from "embla-carousel-autoplay";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { WalletIcon } from "@phosphor-icons/react";
@@ -18,6 +17,7 @@ import SegmentedFilter from "@/components/SegmentedFilter";
 import { homeCampaignFeedOptions } from "@/query/options/home-campaigns";
 import CampaignPresentation from "./CampaignPresentationView";
 import { selectLaunchCampaigns } from "./campaignScenes";
+import { createHeroClock, heroCardTime } from "./heroTiming";
 import { preOrderItemsOptions } from "@/query/options/orders";
 import { PREORDER_LAUNCHED, eligiblePreOrderItems } from "@/lib/preOrderFlow";
 import {publicCombosOptions} from "@/query/options/combos";
@@ -40,39 +40,60 @@ function subscribeReducedMotion(listener){
 }
 function readReducedMotion(){return window.matchMedia(reducedMotionQuery).matches;}
 
-function HeroDots({ count }) {
+/** Keeps the cards moving. They wait while touched, hovered, used by keyboard, off screen or behind a pop-up. */
+function useHeroRotation(api, campaigns, running, busy) {
+  const clock = useRef(null), cards = useRef(campaigns);
+  useEffect(() => { cards.current = campaigns; });
+  const times = campaigns.map(heroCardTime).join();
+  useEffect(() => {
+    if (!api || !running || cards.current.length <= 1) return undefined;
+    const hero = createHeroClock(() => api.scrollNext());
+    clock.current = hero;
+    const root = api.rootNode(), listening = new AbortController(), { signal } = listening;
+    const begin = () => hero.start(heroCardTime(cards.current[api.selectedScrollSnap()]));
+    const touch = () => hero.hold("touch"), letGo = () => hero.release("touch");
+    const seen = () => (document.hidden ? hero.hold("hidden") : hero.release("hidden", true));
+    api.on("select", begin).on("reInit", begin).on("pointerDown", touch).on("pointerUp", letGo);
+    document.addEventListener("visibilitychange", seen, { signal });
+    // Phones also send mouse events after a tap and never take them back, so only a real mouse counts.
+    root.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") hero.hold("mouse"); }, { signal });
+    root.addEventListener("pointerleave", () => hero.release("mouse"), { signal });
+    root.addEventListener("focusin", (e) => { if (e.target.matches(":focus-visible")) hero.hold("keyboard"); }, { signal });
+    root.addEventListener("focusout", () => hero.release("keyboard"), { signal });
+    // A card's show begins once its pictures have loaded; count its time from there.
+    root.addEventListener("hero-show-start", (e) => { if (e.target.dataset.campaignActive === "true") begin(); }, { signal });
+    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver((entries) => (entries.at(-1).isIntersecting ? hero.release("away", true) : hero.hold("away")));
+    observer?.observe(root);
+    begin();
+    if (document.hidden) hero.hold("hidden");
+    return () => {
+      hero.stop(); clock.current = null; listening.abort(); observer?.disconnect();
+      api.off("select", begin).off("reInit", begin).off("pointerDown", touch).off("pointerUp", letGo);
+    };
+  }, [api, running, times]);
+  useEffect(() => { if (busy) clock.current?.hold("busy"); else clock.current?.release("busy"); }, [busy, api, running, times]);
+}
+
+function HeroDots({ campaigns, busy }) {
   const { api } = useCarousel();
+  const count = campaigns.length;
   const [selected, setSelected] = useState(0);
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     if (!api) return;
     const sync = () => setSelected(api.selectedScrollSnap());
-    const syncPlayback = () => setPaused(!api.plugins()?.autoplay?.isPlaying());
     sync();
-    syncPlayback();
     api.on("select", sync);
     api.on("reInit", sync);
-    api.on("autoplay:play", syncPlayback);
-    api.on("autoplay:stop", syncPlayback);
     return () => {
       api.off("select", sync);
       api.off("reInit", sync);
-      api.off("autoplay:play", syncPlayback);
-      api.off("autoplay:stop", syncPlayback);
     };
   }, [api]);
 
   const reducedMotion = useSyncExternalStore(subscribeReducedMotion,readReducedMotion,()=>true);
-  useEffect(()=>{
-    if(reducedMotion)api?.plugins()?.autoplay?.stop();
-  },[api,reducedMotion]);
-  function togglePlayback() {
-    const autoplay = api?.plugins()?.autoplay;
-    if (!autoplay) return;
-    if (paused) autoplay.play();
-    else autoplay.stop();
-  }
+  useHeroRotation(api, campaigns, !paused && !reducedMotion, busy);
 
   if (count <= 1) return null;
 
@@ -89,10 +110,10 @@ function HeroDots({ count }) {
           aria-label={`Show campaign ${i + 1}`}
           aria-current={selected === i ? "true" : undefined}
           className="hero-campaign-dot"
-          onClick={() => { api?.plugins()?.autoplay?.stop(); api?.scrollTo(i, reducedMotion); setPaused(true); }}
+          onClick={() => api?.scrollTo(i, reducedMotion)}
         ><span /></button>
       ))}
-      {!reducedMotion && <button type="button" className="hero-campaign-pause bb-motion-control bb-hero-focus-control" aria-label={paused ? "Play campaigns" : "Pause campaigns"} title={paused ? "Resume slideshow" : "Pause slideshow"} onClick={togglePlayback}><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">{paused ? <path d="M5 3l8 5-8 5z"/> : <><rect x="4" y="3" width="2.5" height="10" rx="1"/><rect x="9.5" y="3" width="2.5" height="10" rx="1"/></>}</svg></button>}
+      {!reducedMotion && <button type="button" className="hero-campaign-pause bb-motion-control bb-hero-focus-control" aria-label={paused ? "Play campaigns" : "Pause campaigns"} title={paused ? "Resume slideshow" : "Pause slideshow"} onClick={() => setPaused(!paused)}><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">{paused ? <path d="M5 3l8 5-8 5z"/> : <><rect x="4" y="3" width="2.5" height="10" rx="1"/><rect x="9.5" y="3" width="2.5" height="10" rx="1"/></>}</svg></button>}
     </div>
   );
 }
@@ -158,17 +179,6 @@ export default function ImmersiveHomeHero({
   },[data?.hero,preOrderItems,fixedCombos,locationId,wallShown]);
   const slides = heroCampaigns.length > 0 ? heroCampaigns : [{ id: "fallback", title: "Good food. Great breaks.", subtitle: "Explore your food court menu.", badge: "BRO & BRO", animationPreset: "NONE" }];
 
-  const plugin = useMemo(
-    () => Autoplay({
-      delay: 6000,
-      playOnInit: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-      stopOnInteraction: true,
-      stopOnMouseEnter: true,
-      stopOnFocusIn: true,
-    }),
-    [],
-  );
-
   const canvasRef = useRef(null);
   const headerRef = useRef(null);
   useLayoutEffect(() => {
@@ -203,7 +213,6 @@ export default function ImmersiveHomeHero({
 
       <Carousel
         opts={{ loop: heroCampaigns.length > 1 }}
-        plugins={heroCampaigns.length > 1 ? [plugin] : []}
         className="bb-hero-carousel absolute inset-0 h-full"
       >
         <CarouselContent className="ml-0 h-full">
@@ -213,7 +222,7 @@ export default function ImmersiveHomeHero({
             </CarouselItem>
           ))}
         </CarouselContent>
-        <HeroDots count={slides.length} />
+        <HeroDots campaigns={slides} busy={combosOpen || byocOpen} />
       </Carousel>
 
       {showOverlayControls && (

@@ -302,8 +302,21 @@ try {
      await search.fill("zz");assert.equal(await hintNow(),null,"Hint disappears once the customer types");
      await search.fill("");assert(known.includes(await hintNow()),"Hint returns when the search is cleared");
      await search.blur();
+     // Left alone, each card hands over as soon as its own animation ends, and a touch or page scroll never stops that.
+     const cardNow=()=>page.evaluate(()=>document.querySelector('.customer-home-hero [data-campaign-active="true"]')?.dataset.motionScene);
+     const nextCard=async from=>{await page.waitForFunction(k=>document.querySelector('.customer-home-hero [data-campaign-active="true"]')?.dataset.motionScene!==k,from,{timeout:12000,polling:50});return cardNow();};
+     let card=await nextCard(await cardNow());
+     const stays=[];
+     for(let i=0;i<4;i++){const began=Date.now(),was=card;card=await nextCard(was);stays.push([was,Date.now()-began]);}
+     assert.deepEqual(stays.map(s=>s[0]).sort(),["combo","party","preorder","wall"],"Every card gets its turn: "+JSON.stringify(stays));
+     for(const [key,ms] of stays){const own={preorder:4100,combo:4700,party:5600,wall:3800}[key];assert(ms>own-700&&ms<own+1900,"Card moves on when its animation ends: "+JSON.stringify(stays));}
+     const box=await hero.locator('[data-campaign-active="true"]').boundingBox();
+     await page.touchscreen.tap(box.x+box.width*.6,box.y+box.height-40);
+     await nextCard(await cardNow());
+     // Hold the slideshow still while each card is inspected frame by frame.
+     await hero.getByRole("button",{name:"Pause campaigns"}).evaluate(el=>el.click());
+     await hero.getByRole("button",{name:"Play campaigns"}).waitFor({state:"attached"});
      for(const [n,name] of [[1,"preorder"],[2,"combo"],[3,"party"]]){
-       // The slideshow may have moved on by itself while the search was checked.
        await selectCampaign(n);
        const activeScene=hero.locator('[data-campaign-active="true"]');
        if(n===1){

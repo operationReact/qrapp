@@ -22,7 +22,8 @@ export default function HeroShow({ kind, rootRef, active, playing, enabled, repl
   useEffect(() => { failed.current = onArtworkError; });
   useEffect(() => {
     if (!ready) return undefined;
-    const mounted = mountHeroShow(host.current, kind, { wide, copy: [...copy.current.children], onArtworkError: () => failed.current?.() });
+    const mounted = mountHeroShow(host.current, kind, { wide, copy: [...copy.current.children], onArtworkError: () => failed.current?.(),
+      onStart: () => area.current?.parentElement.dispatchEvent(new CustomEvent("hero-show-start", { bubbles: true })) });
     show.current = mounted;
     return () => { show.current = null; mounted.destroy(); };
   }, [ready, kind, wide]);
