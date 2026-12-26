@@ -60,10 +60,15 @@ html.capacitor-ios .ios-safe-top {
  */
 html.capacitor-ios :focus-visible:not(
   input:not([type="checkbox"], [type="radio"], [type="file"], [type="button"], [type="submit"], [type="reset"], [type="range"]),
-  textarea
+  textarea, h1, h2, h3, h4, dialog, [role="dialog"], [role="alertdialog"]
 ) {
   outline: 2px solid currentColor;
   outline-offset: 2px;
+}
+
+/* Headings and pop-ups are focused by the app, so a screen reader starts there. Nobody can press them, so no box. */
+:is(h1, h2, h3, h4, dialog, [role="dialog"], [role="alertdialog"])[tabindex="-1"]:focus {
+  outline: none !important;
 }
 
 /* Shared Android + iOS soft-keyboard hardening. visualViewport updates the

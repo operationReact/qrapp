@@ -62,6 +62,10 @@ try {
     const signIn = page.locator('.auth-login-form button[type="submit"]');
     await page.getByText("Customer Login", { exact: true }).first().click();
     if (!await page.locator("#password").waitFor({ timeout: 4000 }).then(() => true, () => false)) { await page.screenshot({ path: `${out}/sign-in-start.png` }); throw new Error("Sign-in form did not open"); }
+    // The app focuses the heading for screen readers. On an iPhone that must not draw a box around it.
+    await page.keyboard.press("Tab"); // after a key press the browser marks focus the way an iPhone does here
+    const box = await page.evaluate(() => { document.documentElement.classList.add("capacitor-ios"); const title = document.querySelector(".auth-login-form h1, h1[tabindex]"); title.focus({ focusVisible: true }); const seen = [title.matches(":focus-visible"), getComputedStyle(title).outlineStyle]; const button = document.querySelector('.auth-login-form button[type="submit"]'); button.focus({ focusVisible: true }); seen.push(getComputedStyle(button).outlineStyle !== "none"); button.blur(); document.documentElement.classList.remove("capacitor-ios"); return seen; });
+    assert.deepEqual(box, [true, "none", true], "No box around the heading, but one around a focused button");
     if (width < 700) await steady(page, "#identifier", "sign in");
     await signIn.click();
     await page.locator("#identifier-error").waitFor();
