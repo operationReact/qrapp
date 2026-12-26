@@ -15,9 +15,11 @@ test("homepage places discovery, retail and community before the full menu and a
  assert.match(route,/availableForDiscovery/);
  assert.doesNotMatch(route,/customer-menu-single|customer-home-pair|customer-menu-tablet|customer-menu-desktop/);
  assert.match(route,/horizontal=\{items.length === 1\}/);
- assert.match(route,/items.length === 1 \? " bb-single-rail" : ""/);
- assert.equal((route.match(/className="customer-menu-rail"/g)||[]).length,1);
- assert.match(route,/className=\{`customer-menu-rail\$\{/);
+ assert.match(route,/single=\{items.length === 1\}/);
+ assert.equal((route.match(/<MenuRow /g)||[]).length,2);
+ const row=read("../components/home/MenuRow.jsx");
+ assert.match(row,/customer-menu-rail\$\{single \? " bb-single-rail" : ""\}/);
+ assert.match(row,/role="region" aria-label=\{label\}/);
  assert.match(route,/className="customer-menu-slide"/);
  assert.match(route,/<MenuItemCard item=\{item\} onRequestLocation=\{requestOrderingLocation\} compact \/>/);
  assert.match(route,/customer-storefront.css/);

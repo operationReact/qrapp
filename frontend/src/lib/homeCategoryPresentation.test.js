@@ -30,7 +30,7 @@ test("home retains original category anchors, actual category IDs and existing p
   const heading=readFileSync(new URL("../components/home/HomeCategoryHeading.jsx",import.meta.url),"utf8");
   assert.match(route,/id=\{encodeURIComponent\(catName\)\}/);
   assert.match(route,/categoryId=\{activeLocationId && items.length > 1 \? items\[0\]\?\.category\?\.id : undefined\}/);
-  assert.match(route,/aria-label=\{\`\$\{catName\} products\`\}/);
+  assert.match(route,/label=\{\`\$\{catName\} products\`\}/);
   assert.doesNotMatch(route,/bb-menu-count/);
   assert.match(heading,/to=\{\`\/categories\/\$\{categoryId\}\`\}/);
 });
