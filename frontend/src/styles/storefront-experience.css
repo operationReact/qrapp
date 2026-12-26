@@ -56,8 +56,6 @@
 .bb-storefront .bb-live-intro-icon{width:30px;height:30px}
 .bb-storefront .bb-live-intro-icon svg{width:18px;height:18px}
 @media(prefers-reduced-motion:no-preference){
-.bb-storefront .customer-menu-slide.bb-live-revealed:nth-child(3n+2){animation-delay:25ms}
-.bb-storefront .customer-menu-slide.bb-live-revealed:nth-child(3n+3){animation-delay:50ms}
 .bb-storefront .bb-store-hero{animation:bb-live-enter .35s ease-out both}
 }
 
@@ -127,3 +125,6 @@
 .bb-cinematic-photo-layer{transform-origin:75% 50%}
 .bb-cinematic-light{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 80% 25%,#ffe3ab32,transparent 45%);opacity:0}
 @media(prefers-reduced-motion:reduce){.bb-story-photo,.bb-cinematic-photo-layer,.bb-cinematic-light{animation:none!important}}
+
+/* On a phone the dish rows run to the edges of the screen, so cards slide off it instead of being cut at the margin. */
+@media(max-width:767px){.bb-storefront .customer-menu-rail.customer-menu-rail:not(.bb-single-rail){width:auto;max-width:none;margin-inline:-14px;padding-inline:14px}}
