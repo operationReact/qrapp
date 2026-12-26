@@ -1,5 +1,7 @@
+import { isAppleTouch } from './focusZoom.js';
+
 const EDITABLE_SELECTOR = [
-  'input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="file"])',
+  'input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"])',
   'textarea',
   'select',
   '[contenteditable="true"]',
@@ -9,109 +11,97 @@ function isEditable(element) {
   return element instanceof Element && element.matches(EDITABLE_SELECTOR) && !element.hasAttribute('disabled');
 }
 
-function prefersReducedMotion() {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
+/** How much height the keyboard takes. Only the height counts: how far the page is scrolled must never change the answer. */
+export const keyboardHeight = (fullHeight, visibleHeight) => { const gap = Math.max(0, fullHeight - visibleHeight); return gap > 100 ? gap : 0; };
+
+/** Whether a field is hidden above or below the part of the page that can be seen. */
+export const isHidden = (rect, { offsetTop = 0, height }) => rect.top < offsetTop + 16 || rect.bottom > offsetTop + height - 20;
 
 /**
- * Keeps mobile form controls visible when the on-screen keyboard opens.
- * Works with iOS WKWebView/Capacitor and Android Chrome/TWA without changing
- * form submission, validation, routing, or any business behavior.
+ * Keeps the field being typed in visible above the phone's keyboard.
+ *
+ * The phone already scrolls to a field by itself. So this waits until the keyboard has stopped moving, and helps
+ * once per tap, only if the field is still hidden. It must never answer to scrolling: a scroll that starts another
+ * scroll makes the page creep up and down on its own.
  */
 export function installMobileKeyboardHandling() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return () => {};
 
   const coarsePointer = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-  const touchCapable = navigator.maxTouchPoints > 0;
-  if (!coarsePointer && !touchCapable) return () => {};
+  if (!coarsePointer && !(navigator.maxTouchPoints > 0)) return () => {};
 
   const root = document.documentElement;
   const viewport = window.visualViewport;
-  let largestViewportHeight = viewport?.height || window.innerHeight;
-  let focusTimer;
+  const visibleHeight = () => viewport?.height || window.innerHeight;
+  const settle = isAppleTouch() ? 450 : 250;
+  let fullHeight = visibleHeight();
+  let helpTimer;
   let blurTimer;
+  let waiting = null;
 
-  const setViewportVars = () => {
-    const currentHeight = viewport?.height || window.innerHeight;
-    const offsetTop = viewport?.offsetTop || 0;
-    const active = document.activeElement;
-
-    if (!isEditable(active)) {
-      largestViewportHeight = Math.max(largestViewportHeight, currentHeight);
-    }
-
-    const baselineGap = Math.max(0, largestViewportHeight - currentHeight - offsetTop);
-    const visualGap = viewport
-      ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
-      : 0;
-    const keyboardInset = Math.max(baselineGap, visualGap);
-    const keyboardOpen = isEditable(active) && keyboardInset > 100;
-
-    root.style.setProperty('--app-visible-viewport-height', `${Math.round(currentHeight)}px`);
-    root.style.setProperty('--app-keyboard-inset', `${Math.round(keyboardOpen ? keyboardInset : 0)}px`);
-    root.classList.toggle('mobile-keyboard-open', keyboardOpen);
+  const update = () => {
+    const height = visibleHeight(), typing = isEditable(document.activeElement);
+    if (!typing) fullHeight = Math.max(fullHeight, height);
+    const keyboard = typing ? keyboardHeight(fullHeight, height) : 0;
+    root.style.setProperty('--app-visible-viewport-height', `${Math.round(height)}px`);
+    root.style.setProperty('--app-keyboard-inset', `${Math.round(keyboard)}px`);
+    root.classList.toggle('mobile-keyboard-open', keyboard > 0);
   };
 
-  const revealFocusedControl = (target) => {
-    if (!isEditable(target)) return;
-
-    window.clearTimeout(focusTimer);
-    focusTimer = window.setTimeout(() => {
-      setViewportVars();
-
-      const currentViewport = window.visualViewport;
-      const rect = target.getBoundingClientRect();
-      const visibleTop = (currentViewport?.offsetTop || 0) + 16;
-      const visibleBottom = (currentViewport?.offsetTop || 0) + (currentViewport?.height || window.innerHeight) - 20;
-
-      if (rect.top < visibleTop || rect.bottom > visibleBottom) {
-        target.scrollIntoView({
-          block: 'center',
-          inline: 'nearest',
-          behavior: prefersReducedMotion() ? 'auto' : 'smooth',
-        });
+  const helpSoon = () => {
+    window.clearTimeout(helpTimer);
+    if (!waiting) return;
+    helpTimer = window.setTimeout(() => {
+      const field = waiting;
+      waiting = null;
+      update();
+      if (field !== document.activeElement) return;
+      if (isHidden(field.getBoundingClientRect(), { offsetTop: viewport?.offsetTop || 0, height: visibleHeight() })) {
+        field.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
       }
-    }, 220);
+    }, settle);
   };
 
   const onFocusIn = (event) => {
     if (!isEditable(event.target)) return;
-    revealFocusedControl(event.target);
+    window.clearTimeout(blurTimer);
+    // The keyboard isn't up yet, so this is the full height, even if the app started before the phone knew its own size.
+    fullHeight = Math.max(fullHeight, visibleHeight());
+    waiting = event.target;
+    helpSoon();
   };
 
   const onFocusOut = () => {
     window.clearTimeout(blurTimer);
-    blurTimer = window.setTimeout(setViewportVars, 180);
+    blurTimer = window.setTimeout(update, 180);
   };
 
-  const onViewportChange = () => {
-    setViewportVars();
-    const active = document.activeElement;
-    if (isEditable(active)) revealFocusedControl(active);
-  };
+  const onResize = () => { update(); helpSoon(); };
+
+  // Someone scrolling by hand has taken over.
+  const onTouchMove = () => { waiting = null; window.clearTimeout(helpTimer); };
 
   const onOrientationChange = () => {
-    largestViewportHeight = viewport?.height || window.innerHeight;
-    window.setTimeout(setViewportVars, 250);
+    window.setTimeout(() => { if (!isEditable(document.activeElement)) fullHeight = visibleHeight(); update(); }, 250);
   };
 
   document.addEventListener('focusin', onFocusIn);
   document.addEventListener('focusout', onFocusOut);
-  viewport?.addEventListener('resize', onViewportChange);
-  viewport?.addEventListener('scroll', onViewportChange);
+  document.addEventListener('touchmove', onTouchMove, { passive: true });
+  viewport?.addEventListener('resize', onResize);
   window.addEventListener('orientationchange', onOrientationChange);
-  window.addEventListener('resize', setViewportVars);
-  setViewportVars();
+  window.addEventListener('resize', onResize);
+  update();
 
   return () => {
-    window.clearTimeout(focusTimer);
+    window.clearTimeout(helpTimer);
     window.clearTimeout(blurTimer);
     document.removeEventListener('focusin', onFocusIn);
     document.removeEventListener('focusout', onFocusOut);
-    viewport?.removeEventListener('resize', onViewportChange);
-    viewport?.removeEventListener('scroll', onViewportChange);
+    document.removeEventListener('touchmove', onTouchMove);
+    viewport?.removeEventListener('resize', onResize);
     window.removeEventListener('orientationchange', onOrientationChange);
-    window.removeEventListener('resize', setViewportVars);
+    window.removeEventListener('resize', onResize);
     root.classList.remove('mobile-keyboard-open');
     root.style.removeProperty('--app-keyboard-inset');
     root.style.removeProperty('--app-visible-viewport-height');

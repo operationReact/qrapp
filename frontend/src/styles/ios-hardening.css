@@ -74,10 +74,6 @@ html.mobile-keyboard-open {
   scroll-padding-bottom: calc(var(--app-keyboard-inset) + 24px);
 }
 
-html.mobile-keyboard-open body {
-  min-height: var(--app-visible-viewport-height);
-}
-
 /* Bottom navigation/cart actions are redundant while typing and are a common
  * source of keyboard overlap. They return immediately when the keyboard closes.
  * Data attributes are preferred; class fallbacks cover the existing shared bars.

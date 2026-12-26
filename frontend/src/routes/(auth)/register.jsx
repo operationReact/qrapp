@@ -24,7 +24,8 @@ import { SPECIAL_DAY_TYPES } from "@/content/specialDayOptions";
 import { RegistrationPurposeControl } from "@/components/registration-purpose-control";
 import { getPendingGoogleLink, clearPendingGoogleLink, getSocialRegistrationPhone } from "@/lib/pendingGoogleLink";
 import "@/styles/google-workplace-onboarding.css";
-import { normalizeIndianMobileInput, validateLocationCompanySelection, validateCustomerDetails } from "@/lib/authRegistrationFlow";
+import { FieldNote, FormNotice } from "@/components/ui/form-notice";
+import { normalizeIndianMobileInput, validateLocationCompanySelection, findCustomerDetailsError } from "@/lib/authRegistrationFlow";
 
 export const Route = createFileRoute("/(auth)/register")({
   component: function Register() {
@@ -63,6 +64,12 @@ export const Route = createFileRoute("/(auth)/register")({
     }, [googleLink, from, activeLocationId, defaultLocationId]);
     const [termsAccepted, setTermsAccepted] = useState(false);
     const [error, setError] = useState(null);
+    const [errorTitle, setErrorTitle] = useState("Check your details");
+    // What's wrong with one field. It shows under that field and goes away as soon as it is changed.
+    const [bad, setBad] = useState(null);
+    const fix = (field) => setBad((current) => current?.field === field ? null : current);
+    const marks = (field) => bad?.field === field ? { "aria-invalid": true, "aria-describedby": `registration-${field}-error` } : {};
+    const note = (field) => bad?.field === field && <FieldNote id={`registration-${field}-error`}>{bad.message}</FieldNote>;
     const [phoneTaken, setPhoneTaken] = useState(false);
     const locationsQuery = useQuery({
       queryKey: ["locations", "registration-selectable"],
@@ -104,7 +111,7 @@ export const Route = createFileRoute("/(auth)/register")({
         const code = err?.response?.data?.message ?? err?.response?.data;
         const messages = {
           invalid_phone_number: "Enter a valid WhatsApp number.",
-          phone_taken: "This number already has an account. Verify it to link your social sign-in.",
+          phone_taken: googleLink ? "This number already has an account. Verify it to link your social sign-in." : "This WhatsApp number already has an account. Sign in, or use another number.",
           google_link_expired: "Your sign-in has expired. Sign in again to continue. Your cart is saved.",
           apple_link_expired: "Your sign-in has expired. Sign in again to continue. Your cart is saved.",
           too_many_requests: "Too many verification attempts. Please try again later.",
@@ -114,6 +121,7 @@ export const Route = createFileRoute("/(auth)/register")({
         };
         const message = messages[code] || extractApiError(err, "Unable to send verification code. Please try again.");
         setPhoneTaken(code === "phone_taken");
+        setErrorTitle(code === "phone_taken" ? "You already have an account" : /_link_expired$/.test(code) ? "Please sign in again" : /too_many|cooldown/.test(code) ? "Please wait a little" : code === "invalid_phone_number" || code === "customer_company_required" ? "Check your details" : "Couldn’t send your code");
         setError(message);
       },
     });
@@ -128,7 +136,7 @@ export const Route = createFileRoute("/(auth)/register")({
       clearPendingGoogleLink();
       const token = data?.token;
       if (!token) {
-        setError("Registration succeeded but no token returned");
+        setErrorTitle("Your account is ready"); setError("We couldn’t sign you in by ourselves. Please sign in with your number and password.");
         return;
       }
       setUser({ ...(data.user || { phone, name }), token });
@@ -169,14 +177,16 @@ export const Route = createFileRoute("/(auth)/register")({
       e.preventDefault();
       setError(null);
       setPhoneTaken(false);
-      if (!termsAccepted) {
-        setError("Please accept the Terms & Conditions and Privacy Policy to create your account.");
-        return;
-      }
+      setErrorTitle("Check your details");
       const selectionError = validateLocationCompanySelection({ locationId: defaultLocationId, companyId: customerCompanyId, locations: locationsQuery.data, companies: companiesQuery.data });
-      const detailsError = validateCustomerDetails({ name, phone, password, specialDate, specialDayType, specialDayCustomLabel, passwordOptional: !!googleLink });
-      if (selectionError || detailsError) {
-        setError(selectionError || detailsError);
+      const detailsError = findCustomerDetailsError({ name, phone, password, specialDate, specialDayType, specialDayCustomLabel, passwordOptional: !!googleLink });
+      const wrong = selectionError ? null : detailsError || (termsAccepted ? null : { field: "terms", message: "Tick this box to agree and continue." });
+      setBad(googleLink ? null : wrong);
+      if (selectionError) { setError(selectionError); return; }
+      if (wrong) {
+        if (googleLink) { setError(wrong.message); return; }
+        if (/^(special|occasion)/.test(wrong.field)) setShowCelebrations(true);
+        requestAnimationFrame(() => document.getElementById(wrong.field === "terms" ? "terms-accepted" : `registration-${wrong.field}`)?.focus());
         return;
       }
       otpMutation.mutate();
@@ -202,11 +212,6 @@ export const Route = createFileRoute("/(auth)/register")({
           <div className="flex items-center gap-3"><img src="/bro-logo.png" alt="Bro & Bro" className="h-9 w-10 object-contain"/><div><h1 className="text-xl font-bold">Complete your profile</h1><p className="text-sm text-muted-foreground">One-time setup for your first order.</p></div></div>
           {!linkWarning && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{googleLink.provider || "Google"} account confirmed</p>}
           <p className="text-sm">Already registered? <Link to="/login" state={{...(from ? {from} : {}), verifySocial:true, socialLinkPhone:phone}} className="font-semibold text-[#c51e30] underline">Sign in instead</Link></p>
-          {error && <div role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}
-            {phoneTaken && <div className="mt-2"><Link to="/login" state={{ from: from || "/cart", socialLinkPhone: phone }} className="font-semibold underline">Verify existing account</Link></div>}
-            {/expired/i.test(error) && <div className="mt-2"><Link to="/login" state={{from: from || "/cart"}} onClick={clearPendingGoogleLink} className="font-semibold underline">Sign in again</Link></div>}
-          </div>}
-          {linkWarning && <div role="alert" className="rounded-lg bg-amber-50 p-3 text-sm">Your mobile is verified, but social account linking failed. <button type="button" className="underline" onClick={()=>handleOTPVerified(linkWarning)}>Continue with mobile</button></div>}
           <form noValidate onSubmit={handleGenerateOTP} className="space-y-4">
             <div className="space-y-1.5"><label htmlFor="social-location" className="text-sm font-semibold">Default food court</label>
             <select id="social-location" value={defaultLocationId} onChange={e=>{setDefaultLocationId(e.target.value);setCustomerCompanyId("");setError(null);}} required className="h-11 w-full rounded-lg border bg-background px-3 text-sm" disabled={locationsQuery.isLoading || (isCustomerCheckout(from) && !!activeLocationId)}>
@@ -222,6 +227,8 @@ export const Route = createFileRoute("/(auth)/register")({
             <div className="space-y-1.5"><label htmlFor="social-name" className="text-sm font-semibold">Full name</label><Input id="social-name" value={name} onChange={e=>setName(e.target.value)} autoComplete="name" maxLength={120} required className="h-11"/></div>
             <div className="space-y-1.5"><label htmlFor="social-mobile" className="text-sm font-semibold">WhatsApp number</label><PhoneInput icon={WhatsappLogoIcon} id="social-mobile" value={phone} onChange={e=>{setPhone(normalizeIndianMobileInput(e.target.value));setError(null);setPhoneTaken(false);}} type="tel" inputMode="numeric" autoComplete="tel-national" required placeholder="10-digit number" className="h-11"/><p className="text-xs text-muted-foreground">We'll send a one-time verification code.</p></div>
             <div className="flex items-start gap-2"><input type="checkbox" id="social-terms" aria-label="Accept Terms & Conditions and Privacy Policy" checked={termsAccepted} onChange={e=>{setTermsAccepted(e.target.checked);setError(null);}} className="mt-0.5 size-5 shrink-0 cursor-pointer accent-[#e51d31]"/><label htmlFor="social-terms" className="text-sm">I agree to the <a href="/terms-and-conditions" target="_blank" rel="noreferrer" className="underline">Terms &amp; Conditions</a> and <a href="/privacy-policy" target="_blank" rel="noreferrer" className="underline">Privacy Policy</a>.</label></div>
+            {linkWarning ? <FormNotice title="Couldn’t link your account" action={<button type="button" onClick={()=>handleOTPVerified(linkWarning)}>Continue with mobile</button>}>Your mobile is verified, but your social account didn’t link.</FormNotice>
+              : error && <FormNotice title={errorTitle} action={phoneTaken ? <Link to="/login" state={{ from: from || "/cart", socialLinkPhone: phone }}>Verify existing account</Link> : /expired/i.test(error) ? <Link to="/login" state={{from: from || "/cart"}} onClick={clearPendingGoogleLink}>Sign in again</Link> : undefined}>{error}</FormNotice>}
             <Button type="submit" disabled={otpMutation.isPending || !!linkWarning} size="lg" className="min-h-12 w-full rounded-lg font-semibold" style={{backgroundColor:"#e51d31",color:"#fff"}}>{otpMutation.isPending ? "Sending code…" : "Verify & continue"}</Button>
             <p className="text-center text-xs text-muted-foreground">Your cart stays saved. No password required.</p>
           </form>
@@ -270,30 +277,13 @@ export const Route = createFileRoute("/(auth)/register")({
                 ))}
               </ol>
             </div>
-            {error && (
-              <div role="alert" className="mb-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-                <span>{error}</span>
-                {phoneTaken && googleLink && (
-                  <Link
-                    to="/login"
-                    state={{ ...(from ? { from } : {}), socialLinkPhone: phone }}
-                    className="mt-2 block font-semibold underline"
-                  >
-                    Sign in to link your {googleLink.provider ?? "Google"} account
-                  </Link>
-                )}
-              </div>
-            )}
-            {linkWarning && <div role="alert" className="auth-login-error">Your account is verified but your social account could not be linked. <button type="button" className="auth-inline-retry" onClick={() => handleOTPVerified(linkWarning)}>Continue with mobile</button></div>}
+            {error && registrationStep === "location" && <div className="mb-3"><FormNotice title={errorTitle}>{error}</FormNotice></div>}
             {googleLink && !linkWarning && <p role="status" className="auth-google-link-notice">Google account confirmed.</p>}
             {registrationStep === "location" && (
               <div className="auth-register-location-step">
                 {locationsQuery.isLoading && <div className="choice-wait" role="status" aria-label="Loading food courts"><i /><i /></div>}
                 {locationsQuery.isError && (
-                  <p className="auth-form-error" role="alert">
-                    {extractApiError(locationsQuery.error, "Food courts couldn't be loaded.")}{" "}
-                    <button type="button" className="auth-inline-retry" onClick={() => locationsQuery.refetch()}>Try again</button>
-                  </p>
+                  <FormNotice title="Couldn’t load the food courts" kind={locationsQuery.error?.response ? "error" : "offline"} action={<button type="button" onClick={() => locationsQuery.refetch()}>Try again</button>}>{locationsQuery.error?.response ? "Something went wrong on our side." : "Check your internet connection."}</FormNotice>
                 )}
                 {locationsQuery.isSuccess && !locationsQuery.data.length && <p className="choice-hint">No food courts are open for sign-up right now.</p>}
                 {locationsQuery.isSuccess && locationsQuery.data.length > 0 && (
@@ -304,10 +294,7 @@ export const Route = createFileRoute("/(auth)/register")({
                 )}
                 {selectedLocation && companiesQuery.isLoading && <div className="choice-wait" role="status" aria-label="Loading companies"><i /><i /></div>}
                 {selectedLocation && companiesQuery.isError && (
-                  <p className="auth-form-error" role="alert">
-                    {extractApiError(companiesQuery.error, "Companies couldn't be loaded.")}{" "}
-                    <button type="button" className="auth-inline-retry" onClick={() => companiesQuery.refetch()}>Try again</button>
-                  </p>
+                  <FormNotice title="Couldn’t load the companies" kind={companiesQuery.error?.response ? "error" : "offline"} action={<button type="button" onClick={() => companiesQuery.refetch()}>Try again</button>}>{companiesQuery.error?.response ? "Something went wrong on our side." : "Check your internet connection."}</FormNotice>
                 )}
                 {selectedLocation && companiesQuery.isSuccess && !companiesQuery.data.length && <p className="choice-hint">No companies are set up for this food court yet.</p>}
                 {selectedLocation && companiesQuery.isSuccess && companiesQuery.data.length > 0 && (
@@ -339,14 +326,15 @@ export const Route = createFileRoute("/(auth)/register")({
                     Change
                   </button>
                 </div>
-                <form onSubmit={handleGenerateOTP} className="auth-register-form">
+                <form noValidate onSubmit={handleGenerateOTP} className="auth-register-form">
               <Field>
                 <FieldLabel htmlFor="registration-name">Full name <span className="text-red-600">*</span></FieldLabel>
                 <FieldContent>
                   <RegistrationPurposeControl type="text" label="Name" placeholder="Your Name">
                     <Input
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      onChange={(e) => { setName(e.target.value); fix("name"); }}
+                      {...marks("name")}
                       placeholder="Your Name"
                       id="registration-name"
                       autoComplete="name"
@@ -355,6 +343,7 @@ export const Route = createFileRoute("/(auth)/register")({
                       className="h-10"
                     />
                   </RegistrationPurposeControl>
+                  {note("name")}
                 </FieldContent>
               </Field>
               <Field>
@@ -363,7 +352,9 @@ export const Route = createFileRoute("/(auth)/register")({
                   <PhoneInput
                     icon={WhatsappLogoIcon}
                     value={phone}
-                    onChange={(e) => setPhone(normalizeIndianMobileInput(e.target.value))}
+                    onChange={(e) => { setPhone(normalizeIndianMobileInput(e.target.value)); fix("mobile"); if (phoneTaken) { setPhoneTaken(false); setError(null); } }}
+                    {...marks("mobile")}
+                    {...(phoneTaken ? { "aria-invalid": true } : {})}
                     id="registration-mobile"
                     type="tel"
                     inputMode="numeric"
@@ -373,7 +364,7 @@ export const Route = createFileRoute("/(auth)/register")({
                     aria-label="WhatsApp Number"
                     className="h-10"
                   />
-                  <p className="auth-field-hint">We will send a 6-digit code to verify your number.</p>
+                  {note("mobile") || <p className="auth-field-hint">We will send a 6-digit code to verify your number.</p>}
                 </FieldContent>
               </Field>
               <Field>
@@ -382,7 +373,8 @@ export const Route = createFileRoute("/(auth)/register")({
                   <RegistrationPurposeControl type="password" label="Password">
                     <PasswordInput
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={(e) => { setPassword(e.target.value); fix("password"); }}
+                      {...marks("password")}
                       className="h-10"
                       id="registration-password"
                       placeholder="Create your password"
@@ -390,7 +382,7 @@ export const Route = createFileRoute("/(auth)/register")({
                       required={!googleLink}
                     />
                   </RegistrationPurposeControl>
-                  <p className="auth-field-hint">{googleLink ? "Optional when using social sign-in. Use at least 8 characters if you set one." : "Use at least 8 characters. No required symbols or numbers."}</p>
+                  {note("password") || <p className="auth-field-hint">{googleLink ? "Optional when using social sign-in. Use at least 8 characters if you set one." : "Use at least 8 characters. No required symbols or numbers."}</p>}
                 </FieldContent>
               </Field>
               <button type="button" className="auth-celebration-toggle"
@@ -427,25 +419,31 @@ export const Route = createFileRoute("/(auth)/register")({
                       <Input
                         type="date"
                         value={specialDate}
-                        onChange={(e) => setSpecialDate(e.target.value)}
+                        onChange={(e) => { setSpecialDate(e.target.value); fix("special-date"); }}
+                        id="registration-special-date"
+                        {...marks("special-date")}
                         aria-label="❤️ Special Day"
                         className="h-10"
                       />
                     </RegistrationPurposeControl>
-                    <ChoiceField id="registration-occasion" label="Occasion" placeholder="Choose an occasion" searchLabel="Search occasions" keep="Other"
+                    {note("special-date")}
+                    <ChoiceField error={bad?.field === "occasion" ? bad.message : undefined} id="registration-occasion" label="Occasion" placeholder="Choose an occasion" searchLabel="Search occasions" keep="Other"
                       options={SPECIAL_DAY_TYPES.map((type) => ({ id: type, name: type }))} value={specialDayType}
-                      onChange={(type) => { setSpecialDayType(type); if (type !== "Other") setSpecialDayCustomLabel(""); }} />
+                      onChange={(type) => { setSpecialDayType(type); setBad(null); if (type !== "Other") setSpecialDayCustomLabel(""); }} />
                   </div>
                   {specialDayType === "Other" && (
                     <RegistrationPurposeControl type="text" label="Custom special day occasion">
                       <Input
                         value={specialDayCustomLabel}
-                        onChange={(e) => setSpecialDayCustomLabel(e.target.value)}
+                        onChange={(e) => { setSpecialDayCustomLabel(e.target.value); fix("occasion-label"); }}
+                        id="registration-occasion-label"
+                        {...marks("occasion-label")}
                         placeholder="Enter your occasion"
                         maxLength={120}
                         aria-label="Custom special day occasion"
                         className="h-10"
                       />
+                      {note("occasion-label")}
                     </RegistrationPurposeControl>
                   )}
                 </FieldContent>
@@ -458,11 +456,10 @@ export const Route = createFileRoute("/(auth)/register")({
                     checked={termsAccepted}
                     onCheckedChange={(checked) => {
                       setTermsAccepted(checked === true);
-                      if (checked === true && error === "Please accept the Terms & Conditions and Privacy Policy to create your account.") {
-                        setError(null);
-                      }
+                      fix("terms");
                     }}
-                    aria-describedby="terms-accepted-description"
+                    aria-invalid={bad?.field === "terms" || undefined}
+                    aria-describedby={bad?.field === "terms" ? "terms-accepted-description registration-terms-error" : "terms-accepted-description"}
                   />
                   <label id="terms-accepted-description" htmlFor="terms-accepted" className="leading-5">
                     I agree to the{" "}
@@ -475,6 +472,9 @@ export const Route = createFileRoute("/(auth)/register")({
                     </a>.
                   </label>
                 </div>
+                {note("terms")}
+                {linkWarning ? <FormNotice title="Couldn’t link your account" action={<button type="button" onClick={() => handleOTPVerified(linkWarning)}>Continue with mobile</button>}>Your number is verified, but your social account didn’t link.</FormNotice>
+                  : error && <FormNotice title={errorTitle} action={phoneTaken ? <Link to="/login" state={{ ...(from ? { from } : {}), ...(googleLink ? { socialLinkPhone: phone } : {}) }}>{googleLink ? `Sign in to link your ${googleLink.provider ?? "Google"} account` : "Sign in instead"}</Link> : undefined}>{error}</FormNotice>}
                 <Button
                   type="submit"
                   disabled={otpMutation.isPending || !!linkWarning}

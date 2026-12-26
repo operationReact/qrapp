@@ -27,7 +27,8 @@ import {
 } from "@/components/ui/input-group";
 import { RegistrationPurposeControl } from "@/components/registration-purpose-control";
 import { useAuth } from "@/context/AuthContext";
-import { describeLoginError, allowsPortal } from "@/lib/portalLoginErrors";
+import { FieldNote, FormNotice } from "@/components/ui/form-notice";
+import { describeLoginError, allowsPortal, loginErrorTitle } from "@/lib/portalLoginErrors";
 import { BUSINESS_ACCOUNT_MESSAGE, isCustomerOnlyApp } from "@/lib/loginOptions";
 import { canAccessAdmin, workspaceHome } from "@/lib/roles";
 import { getSafeRedirect } from "@/lib/safeRedirect";
@@ -66,6 +67,8 @@ export const Route = createFileRoute("/(auth)/login")({
     const [googleAvailable, setGoogleAvailable] = useState(false);
     const [appleAvailable, setAppleAvailable] = useState(false);
     const [phoneError, setPhoneError] = useState(null);
+    const [passwordError, setPasswordError] = useState(null);
+    const [loginCode, setLoginCode] = useState(null);
 
     const loginHeading = useRef(null);
     const loginForm = useRef(null);
@@ -79,6 +82,7 @@ export const Route = createFileRoute("/(auth)/login")({
     const [noToken, setNoToken] = useState(false);
     const [loginError, setLoginError] = useState(null);
     const [portalMismatch, setPortalMismatch] = useState(false);
+    const wrongDetails = !!loginError && loginCode === "invalid_credentials";
 
     const completeLogin = (data) => {
         if (data.googleLinkFailed) {
@@ -97,6 +101,7 @@ export const Route = createFileRoute("/(auth)/login")({
         // Defence in depth for older API deployments; do not persist a mismatched session.
         if (!allowsPortal(data.user, selectedPortal)) {
           setPortalMismatch(true);
+          setLoginCode("portal_access_denied");
           setLoginError(customerOnly ? BUSINESS_ACCOUNT_MESSAGE : describeLoginError({response:{status:403,data:{code:"portal_access_denied"}}},selectedPortal).message);
           return;
         }
@@ -125,6 +130,7 @@ export const Route = createFileRoute("/(auth)/login")({
       onError: (error) => {
         const detail = describeLoginError(error, selectedPortal);
         setPortalMismatch(detail.code === "portal_access_denied");
+        setLoginCode(detail.code);
         setLoginError(customerOnly && detail.code === "portal_access_denied" ? BUSINESS_ACCOUNT_MESSAGE : detail.message);
       },
       onSuccess: completeLogin,
@@ -132,7 +138,7 @@ export const Route = createFileRoute("/(auth)/login")({
     const otpMutation = useMutation({
       mutationFn: () => requestLoginOTP(identifier, googleLink?.ticket),
       onSuccess: () => setOtpOpen(true),
-      onError: () => setLoginError("Unable to send a verification code. Check your number or try again in a minute."),
+      onError: () => { setLoginCode("code_not_sent"); setLoginError("Check your number, then try again in a minute."); },
     });
     const cancelGoogleLink = () => { clearPendingGoogleLink(); setGoogleLink(null); setLoginError(null); setNoToken(false); };
     const choosePortal = (portal) => {
@@ -179,9 +185,16 @@ export const Route = createFileRoute("/(auth)/login")({
       setNoToken(false);
       setLoginError(null);
       setPhoneError(null);
+      setPasswordError(null);
       setPortalMismatch(false);
       if (!/^[6-9]\d{9}$/.test(identifier)) {
-        setPhoneError("Enter a valid 10-digit Indian mobile number.");
+        setPhoneError(identifier ? "Enter all 10 digits of your mobile number." : "Enter your WhatsApp number.");
+        loginForm.current?.querySelector("#identifier")?.focus();
+        return;
+      }
+      if (!googleLink && !password) {
+        setPasswordError("Enter your password.");
+        loginForm.current?.querySelector("#password")?.focus();
         return;
       }
       if (googleLink) otpMutation.mutate();
@@ -268,18 +281,9 @@ export const Route = createFileRoute("/(auth)/login")({
               <p>{selectedPortal === "partner" ? "Manage your workplace." : selectedPortal === "vendor" ? "Manage invoices and payments." : selectedPortal === "operator" ? "Sign in to your assigned admin or food court workspace." : "Your favourite meals await."}</p>
               <span className="bb-role-accent" aria-hidden="true" />
             </div>
-            {(loginError || noToken) && (
-              <div className="auth-login-error" role="alert" aria-live="polite">
-                {noToken
-                  ? "Sign in could not be completed because the server did not return a session."
-                  : loginError || "Unable to sign in. Check your details and try again."}
-                {portalMismatch && !customerOnly && <div><button type="button" className="auth-inline-retry" onClick={backToAccess}>Choose another sign-in option</button></div>}
-              </div>
-            )}
-            {linkWarning && <div role="alert" className="auth-login-error">Your account could not be linked. Try signing in again or use your password. <button type="button" onClick={() => {setLinkWarning(null); cancelGoogleLink();}} className="auth-inline-retry">Return to sign-in</button></div>}
             {googleLink && <div className="auth-google-link-notice" role="status">{googleLink.provider ?? "Google"} account confirmed. Already registered? Verify your WhatsApp number to sign in. New customer? Create an account below.</div>}
             {googleLink && <button type="button" className="auth-inline-retry" onClick={cancelGoogleLink}>Back to password sign-in</button>}
-            <form ref={loginForm} onSubmit={submit} className="auth-login-form">
+            <form ref={loginForm} onSubmit={submit} noValidate className="auth-login-form">
               <section className={`auth-whatsapp-signin${googleLink ? " auth-whatsapp-signin--verify" : ""}`} aria-labelledby="auth-whatsapp-signin-title">
                 <h2 id="auth-whatsapp-signin-title" className="sr-only">{googleLink ? "Verify your WhatsApp number" : "Sign in with WhatsApp"}</h2>
               <Field className="gap-2">
@@ -301,7 +305,7 @@ export const Route = createFileRoute("/(auth)/login")({
                       type="tel"
                       name="identifier"
                       id="identifier"
-                      aria-invalid={!!phoneError}
+                      aria-invalid={!!phoneError || wrongDetails || undefined}
                       aria-describedby={phoneError ? "identifier-error" : undefined}
                       className="h-full rounded-none border-0 bg-transparent px-3.5 py-0 text-[15px] font-medium text-[#77716D] shadow-none outline-none placeholder:text-[#77716D] placeholder:font-medium focus-visible:border-0 focus-visible:ring-0"
                     />
@@ -310,7 +314,7 @@ export const Route = createFileRoute("/(auth)/login")({
                       <span className="auth-phone-prefix">+91</span>
                     </InputGroupAddon>
                   </InputGroup>
-                  {phoneError && <p id="identifier-error" role="alert" className="auth-field-error">{phoneError}</p>}
+                  <FieldNote id="identifier-error">{phoneError}</FieldNote>
                 </FieldContent>
               </Field>
               {!googleLink && <>
@@ -324,7 +328,9 @@ export const Route = createFileRoute("/(auth)/login")({
                   >
                     <PasswordInput
                       value={password}
-                      onChange={(e) => {setPassword(e.target.value);setLoginError(null);setPortalMismatch(false);}}
+                      onChange={(e) => {setPassword(e.target.value);setPasswordError(null);setLoginError(null);setPortalMismatch(false);}}
+                      aria-invalid={!!passwordError || wrongDetails || undefined}
+                      aria-describedby={passwordError ? "password-error" : undefined}
                       className="h-[52px] rounded-[14px] border-[#E6E0DB] bg-[#FFFCF9] shadow-none transition-[border-color,box-shadow] [&>input]:h-full [&>input]:rounded-none [&>input]:border-0 [&>input]:bg-transparent [&>input]:py-0 [&>input]:text-[15px] [&>input]:font-medium [&>input]:text-[#77716D] [&>input]:shadow-none [&>input]:outline-none [&>input]:placeholder:text-[#77716D] [&>input]:placeholder:font-medium [&>input]:focus-visible:border-0 [&>input]:focus-visible:ring-0 [&>button]:mr-1 [&>button]:size-9"
                       required
                       name="password"
@@ -334,6 +340,7 @@ export const Route = createFileRoute("/(auth)/login")({
                       enterKeyHint="go"
                     />
                   </RegistrationPurposeControl>
+                  <FieldNote id="password-error">{passwordError}</FieldNote>
                 </FieldContent>
               </Field>
               <Link
@@ -349,6 +356,10 @@ export const Route = createFileRoute("/(auth)/login")({
               </Link>
               </>}
               {googleLink && <p className="auth-field-hint">If your number is registered, you’ll receive a 6-digit WhatsApp code to connect your {googleLink.provider ?? "Google"} account.</p>}
+              {linkWarning ? <FormNotice title="Couldn’t link your account" action={<button type="button" onClick={() => {setLinkWarning(null); cancelGoogleLink();}}>Return to sign-in</button>}>Try signing in again, or use your password.</FormNotice>
+                : (loginError || noToken) && <FormNotice title={noToken ? "Couldn’t sign you in" : loginErrorTitle(loginCode)} kind={loginCode === "network_error" ? "offline" : "error"}
+                  action={portalMismatch && !customerOnly ? <button type="button" onClick={backToAccess}>Choose another sign-in option</button> : wrongDetails ? <Link to="/forget-password">Reset my password</Link> : undefined}>
+                  {noToken ? "Something went wrong on our side. Please try again." : loginError}</FormNotice>}
               <div className="auth-login-actions">
                 <Button
                   type="submit"
@@ -369,12 +380,12 @@ export const Route = createFileRoute("/(auth)/login")({
               <div className="auth-social-buttons">
                 <GoogleCustomerSignIn
                   onResult={(result) => handleSocialResult("Google", result)}
-                  onError={setLoginError}
+                  onError={(message) => { setLoginCode(null); setLoginError(message); }}
                   onAvailabilityChange={setGoogleAvailable}
                 />
                 <AppleCustomerSignIn
                   onResult={(result) => handleSocialResult("Apple", result)}
-                  onError={setLoginError}
+                  onError={(message) => { setLoginCode(null); setLoginError(message); }}
                   onAvailabilityChange={setAppleAvailable}
                 />
               </div>

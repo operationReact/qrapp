@@ -38,7 +38,12 @@
 .bb-account-row > svg:first-child { color:#484541; flex:none; }
 .bb-account-row > span { flex:1; min-width:0; }
 .bb-account-logout { display:flex; align-items:center; justify-content:center; gap:8px; min-height:44px; width:100%; border-radius:10px; background:#fbe0e0 !important; color:#c90e2b !important; font-size:14px; font-weight:700; }
-.bb-account-main :is(a,button,input,select):focus-visible { outline:2px solid #c90e2b; outline-offset:2px; }
+.bb-account-main :is(a,button,select,input[type=checkbox]):focus-visible { outline:2px solid #c90e2b; outline-offset:2px; }
+/* Typing fields light up their own border. A password field is one box, eye button included. */
+.bb-account-main [data-slot=input-group] { overflow:hidden; border-radius:11px; }
+.bb-account-main [data-slot=input-group] :is(input,input:focus-visible) { border:0; border-radius:0; outline:none; box-shadow:none; background:transparent; }
+.bb-account-main :is([data-slot=input-group]:has(input:focus),[data-slot=input]:not([data-slot=input-group] *):focus) { border-color:#c90e2b; outline:none; box-shadow:0 0 0 3px #c90e2b24; }
+.bb-account-main [data-slot=input-group]:has([aria-invalid=true]) { border-color:#d3132f; box-shadow:0 0 0 3px #d3132f24; }
 .bb-account-main button:disabled { opacity:.55; cursor:not-allowed; }
 .bb-account-form { padding:14px; }
 .bb-account-section-title { display:flex; align-items:center; gap:9px; font-size:16px; font-weight:750; line-height:1.25; margin-bottom:12px !important; }
@@ -60,3 +65,8 @@
 .bb-account-main .bb-account-delete { width:100%; min-height:44px; border:1px solid #c90e2b; border-radius:9px; color:#c90e2b; background:transparent; font-weight:700; }
 @media(max-width:359px) { .bb-account-main{padding-inline:12px;gap:10px} .bb-account-avatar{width:40px;height:40px} .bb-account-edit{padding-inline:7px} .bb-account-trophy{width:65px;height:76px} .bb-account-rewards h2{font-size:15px} .bb-account-quick a{padding:8px;gap:6px} .bb-account-quick a > .bb-account-chevron{display:none} }
 @media(min-width:768px) { .bb-account-main{max-width:600px;padding:24px 24px 36px;gap:14px} .bb-account-title h1{font-size:28px} .bb-account-rewards .bb-account-rewards-description{font-size:13px} .bb-account-rewards h2{font-size:21px} .bb-account-trophy{width:100px;height:100px} .bb-account-quick a{min-height:64px} .bb-account-quick-copy strong{font-size:15px} .bb-account-quick-copy small{font-size:12px} }
+.bb-account-delete-form { display:grid; gap:14px; margin-top:14px; }
+.bb-account-delete-form label[for] { display:block; margin:0 0 8px; color:#262320; font-size:14px; line-height:1.35; font-weight:650; }
+.bb-account-delete-form :is([data-slot=input-group],[data-slot=input]:not([data-slot=input-group] *)) { min-height:48px; border-radius:11px; background:#fff; }
+.bb-account-delete-form input:not([type=checkbox]) { min-height:46px; font-size:16px; }
+.bb-account-main [data-slot=input][aria-invalid=true]:not([data-slot=input-group] *) { border-color:#d3132f; box-shadow:0 0 0 3px #d3132f24; }

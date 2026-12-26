@@ -6,8 +6,9 @@ import BackLink from "@/components/shared/BackLink";
 import Navbar from "@/components/shared/Navbar";
 import SocialAccount from "@/components/SocialAccount";
 import { updateCurrentUser, deleteCurrentUser, requestAccountDeletionCode } from "@/services/auth-service";
-import { getAccountDeletionErrorMessage } from "@/lib/accountDeletion";
+import { getAccountDeletionErrorMessage, getAccountDeletionErrorTitle, wrongDeletionField } from "@/lib/accountDeletion";
 import { currentUserOptions } from "@/query/options/auth";
+import { FieldNote, FormNotice } from "@/components/ui/form-notice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/AuthContext";
@@ -77,6 +78,10 @@ function VerifiedProfilePage() {
   const [deleteWithCode, setDeleteWithCode] = useState(false);
   const [deleteConfirmed, setDeleteConfirmed] = useState(false);
   const [deleteError, setDeleteError] = useState("");
+  const [deleteErrorCode, setDeleteErrorCode] = useState("");
+  const showDeleteError = (err) => { setDeleteErrorCode(err?.response?.data?.error || (err?.response ? "" : "offline")); setDeleteError(getAccountDeletionErrorMessage(err)); };
+  // A wrong password or code is said under its field; anything else above the buttons.
+  const deleteFieldError = deleteError && wrongDeletionField(deleteErrorCode) ? deleteError : "";
 
   const deleteAccountMutation = useMutation({
     mutationFn: () => deleteCurrentUser(deleteWithCode ? { otp: deleteCode } : { password: deletePassword }),
@@ -85,7 +90,7 @@ function VerifiedProfilePage() {
       queryClient.clear();
       navigate({ to: "/" });
     },
-    onError: (err) => setDeleteError(getAccountDeletionErrorMessage(err)),
+    onError: showDeleteError,
   });
 
   // People who joined with Google or Apple may never have created a password.
@@ -93,7 +98,7 @@ function VerifiedProfilePage() {
     mutationFn: requestAccountDeletionCode,
     onMutate: () => setDeleteError(""),
     onSuccess: () => { setDeleteWithCode(true); setDeleteCode(""); },
-    onError: (err) => setDeleteError(getAccountDeletionErrorMessage(err)),
+    onError: showDeleteError,
   });
 
   const handleDeleteAccount = (event) => {
@@ -225,9 +230,9 @@ function VerifiedProfilePage() {
           {view !== "account" && <button type="button" aria-label="Back to account" disabled={saving || deleteAccountMutation.isPending} onClick={() => router.history.canGoBack() ? router.history.back() : openView("account")} className="bb-account-back"><ArrowLeft size={22}/></button>}
           <div><h1>{title}</h1><p>{{account:"Your food, your workplace, your rewards.",edit:"Update your personal and workplace details.",celebrations:"Add optional dates to personalize your celebrations.",security:"Manage password, privacy, and account actions."}[view]}</p></div>
         </header>
-        {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+        {error && <FormNotice title="Not saved yet">{error}</FormNotice>}
         {success && <div role="status" className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-700">{success}</div>}
-        {isError && <div role="alert" className="rounded-xl border border-red-200 bg-white p-3 text-sm">Unable to load your profile. <button type="button" onClick={() => refetch()} className="font-semibold text-primary underline">Retry</button></div>}
+        {isError && <FormNotice title="Couldn’t load your profile" action={<button type="button" onClick={() => refetch()}>Try again</button>}>Check your internet connection.</FormNotice>}
         {view === "account" ? <>
           <section className={panel+" bb-account-profile"}>
             <div className="bb-account-person">
@@ -529,29 +534,35 @@ function VerifiedProfilePage() {
                 Delete my account
               </Button>
             ) : (
-              <form onSubmit={handleDeleteAccount} className="mt-3 space-y-3">
+              <form onSubmit={handleDeleteAccount} className="bb-account-delete-form">
                 {deleteWithCode ? <div className="space-y-1.5">
-                  <label htmlFor="delete-account-code" className="text-sm font-medium">Enter the 6-digit code we sent to your WhatsApp</label>
+                  <label htmlFor="delete-account-code">Enter the 6-digit code we sent to your WhatsApp</label>
                   <Input
                     id="delete-account-code"
                     value={deleteCode}
-                    onChange={(e) => setDeleteCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    onChange={(e) => { setDeleteCode(e.target.value.replace(/\D/g, "").slice(0, 6)); setDeleteError(""); }}
+                    aria-invalid={!!deleteFieldError || undefined}
+                    aria-describedby={deleteFieldError ? "delete-account-error" : undefined}
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     placeholder="6-digit code"
                   />
+                  <FieldNote id="delete-account-error">{deleteFieldError}</FieldNote>
                   <button type="button" className="min-h-11 text-sm font-medium underline" disabled={deletionCodeMutation.isPending} onClick={() => deletionCodeMutation.mutate()}>
                     {deletionCodeMutation.isPending ? "Sending…" : "Send a new code"}
                   </button>
                 </div> : <div className="space-y-1.5">
-                  <label htmlFor="delete-account-password" className="text-sm font-medium">Confirm your password</label>
+                  <label htmlFor="delete-account-password">Confirm your password</label>
                   <PasswordInput
                     id="delete-account-password"
                     value={deletePassword}
-                    onChange={(e) => setDeletePassword(e.target.value)}
+                    onChange={(e) => { setDeletePassword(e.target.value); setDeleteError(""); }}
+                    aria-invalid={!!deleteFieldError || undefined}
+                    aria-describedby={deleteFieldError ? "delete-account-error" : undefined}
                     placeholder="Password"
                     autoComplete="current-password"
                   />
+                  <FieldNote id="delete-account-error">{deleteFieldError}</FieldNote>
                   <button type="button" className="min-h-11 text-left text-sm font-medium underline" disabled={deletionCodeMutation.isPending} onClick={() => deletionCodeMutation.mutate()}>
                     {deletionCodeMutation.isPending ? "Sending a code…" : "No password? Get a WhatsApp code instead"}
                   </button>
@@ -565,7 +576,7 @@ function VerifiedProfilePage() {
                   />
                   I understand this cannot be undone and I will be signed out.
                 </label>
-                {deleteError && <p className="text-sm text-red-600">{deleteError}</p>}
+                {deleteError && !deleteFieldError && <FormNotice title={getAccountDeletionErrorTitle(deleteErrorCode)} kind={deleteErrorCode === "offline" ? "offline" : "error"}>{deleteError}</FormNotice>}
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="submit"
