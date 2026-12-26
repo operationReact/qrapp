@@ -10,7 +10,7 @@ import PaymentConfirm from "./PaymentConfirm";
 
 const ICONS = { NEW: CookingPotIcon, COOKING: CheckCircleIcon, READY: HandWavingIcon };
 
-/** The one thing to do next with an order. Ready but unpaid, that is taking the money. */
+/** The one thing to do next with an order. A stall order is paid as it is collected, so that is one tap. */
 export default function KitchenAction({ order, locationId, compact = false }) {
   const { user } = useAuth();
   const [asking, setAsking] = useState(false);
@@ -18,10 +18,11 @@ export default function KitchenAction({ order, locationId, compact = false }) {
   const stage = stageOf(order);
   if (!stage) return null;
   const { next, action, short } = STAGES[stage], Icon = ICONS[stage];
-  if (stage === "READY" && !isOrderPaid(order)) {
+  const due = stage === "READY" && !isOrderPaid(order), atStall = due && order.paymentMethod === "PAY_AT_STALL";
+  if (due) {
     // Kitchen staff cannot record payments, so tell them who can instead of offering a button that fails.
     if (isKitchenStaffOnly(user, locationId)) return <p className="kq-due">{compact ? "Manager collects payment" : <>Collect ₹{amountOf(order)} first. Ask your manager to record it.</>}</p>;
-    return <>
+    if (!atStall) return <>
       <button type="button" className="kq-go" data-tone="PAY" data-compact={compact || undefined} onClick={() => setAsking(true)} aria-label={`Collect ₹${amountOf(order)} for order ${orderCall(order)}`}>
         {!compact && <CurrencyInrIcon size={20} weight="bold" aria-hidden="true" />}Collect ₹{amountOf(order)}
       </button>
@@ -29,10 +30,10 @@ export default function KitchenAction({ order, locationId, compact = false }) {
     </>;
   }
   const done = doneCount(order), of = order.items?.length ?? 0, partly = canTick(order) && done > 0;
-  return <button type="button" className="kq-go" data-tone={toneOf(order)} data-compact={compact || undefined} data-soft={(canTick(order) && done < of) || undefined} disabled={move.isPending} aria-busy={move.isPending}
-    onClick={() => move.mutate({ orderId: order.id, status: next, call: orderCall(order) })} aria-label={`${action}, order ${orderCall(order)}`}>
+  return <button type="button" className="kq-go" data-tone={atStall ? "PAY" : toneOf(order)} data-compact={compact || undefined} data-soft={(canTick(order) && done < of) || undefined} disabled={move.isPending} aria-busy={move.isPending}
+    onClick={() => move.mutate({ orderId: order.id, status: next, call: orderCall(order), paid: atStall ? `₹${amountOf(order)}` : undefined })} aria-label={atStall ? `Collected and ₹${amountOf(order)} received, order ${orderCall(order)}` : `${action}, order ${orderCall(order)}`}>
     {move.isPending ? <CircleNotchIcon size={20} className="animate-spin" aria-hidden="true" /> : !compact && <Icon size={20} weight="bold" aria-hidden="true" />}
-    {move.isPending ? (compact ? null : "Updating…") : compact ? short : action}
+    {move.isPending ? (compact ? null : "Updating…") : atStall ? (compact ? `Collected ₹${amountOf(order)}` : `Collected, ₹${amountOf(order)} received`) : compact ? short : action}
     {partly && !move.isPending && <small>{compact ? `${done}/${of}` : `${done} of ${of} done`}</small>}
   </button>;
 }

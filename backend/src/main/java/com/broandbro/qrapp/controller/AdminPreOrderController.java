@@ -169,7 +169,7 @@ public class AdminPreOrderController {
         Optional<List<Long>> scope = locationAccessService.resolveDashboardLocationScope(user, locationId);
         orderService.assertOrderWithinScope(id, scope);
         String actor = authentication.getName();
-        return ResponseEntity.ok(orderService.updateAdminOrder(id, request, actor, scope));
+        return ResponseEntity.ok(orderService.updateAdminOrder(id, request, actor, scope, true));
     }
 
     // ── Create (admin placing a pre-order on behalf of customer) ─────────────

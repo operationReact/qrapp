@@ -7,7 +7,7 @@ await mkdir(out, { recursive: true });
 const location = { id: 1, name: "Meenakshi Towers", active: true };
 const profile = { id: 901, name: "Sample Admin", role: "SUPER_ADMIN", isAdmin: false, isSuperUser: true, locations: [location], defaultLocation: location };
 const item = (lineId, name, quantity = 1, extra = {}) => ({ lineId, name, quantity, isVeg: true, subtotal: 99, ready: false, ...extra });
-const order = (id, status, items, extra = {}) => ({ id, orderNumber: `SAMPLE-${id}`, dailyNumber: id, tokenNumber: id, status, items, total: 99, customerPaid: 99, paymentStatus: "PENDING", userName: "Sample Customer", phone: "9000000000", stageAgeMinutes: 6, delayed: false, ...extra });
+const order = (id, status, items, extra = {}) => ({ id, orderNumber: `SAMPLE-${id}`, dailyNumber: id, tokenNumber: id, status, items, total: 99, customerPaid: 99, paymentStatus: "PENDING", paymentMethod: "PAY_AT_STALL", userName: "Sample Customer", phone: "9000000000", stageAgeMinutes: 6, delayed: false, ...extra });
 const orders = [
   order(2, "READY", [item(1, "Lemon Soda")], { total: 25, customerPaid: 25, stageAgeMinutes: 99, delayed: true }),
   order(3, "ORDER_PLACED", [item(2, "Jeera Rice")], { stageAgeMinutes: 18, delayed: true }),
@@ -53,10 +53,14 @@ try {
     await page.mouse.up(); await page.waitForTimeout(900);
     assert.equal(sent.length, 3, "Pulling a card down starts it");
     assert.equal(sent[2][1].status, "PREPARING");
-    await page.getByRole("button", { name: /^Collect ₹25/ }).click();
-    await page.getByRole("dialog").getByText("Did you receive ₹25?").waitFor();
+    // A stall order: one tap means collected and paid, and it can be taken back.
+    await page.getByRole("button", { name: /^Collected and ₹25 received/ }).click();
+    await page.getByText("#2 collected, ₹25 paid").waitFor();
     await page.screenshot({ path: `${out}/${width}-collect.png`, animations: "disabled" });
-    await page.getByRole("button", { name: "Not yet" }).click();
+    await page.waitForTimeout(700);
+    assert.deepEqual([sent.length, sent[3][1].status], [4, "COMPLETED"], "One step, no separate payment");
+    await page.locator("[data-sonner-toast]").filter({ hasText: "#2 collected" }).getByRole("button", { name: "Undo" }).dispatchEvent("click"); await page.waitForTimeout(700);
+    assert.equal(sent[4][1].status, "READY");
     await page.getByRole("button", { name: "By dish" }).click();
     await page.getByRole("button", { name: "Order #5, 2 Chapathi Combo, done" }).waitFor({ state: "detached" });
     await page.getByRole("button", { name: "Order #5, 1 Paneer Butter Masala with a long name, done" }).waitFor();

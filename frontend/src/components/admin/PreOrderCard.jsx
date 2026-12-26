@@ -92,7 +92,7 @@ export default function PreOrderCard({ order, onUpdated }) {
 
   const nextAction = NEXT_ACTION[order.status];
   const manualPay=order.paymentMethod==="PAY_AT_STALL";
-  const blocked=(order.status==="PRE_ORDERED"&&!isPaid&&!manualPay)||(order.status==="ORDER_PLACED"&&order.scheduledAt?.slice(0,10)>indiaDate())||(order.status==="READY"&&!isPaid);
+  const blocked=(order.status==="PRE_ORDERED"&&!isPaid&&!manualPay)||(order.status==="ORDER_PLACED"&&order.scheduledAt?.slice(0,10)>indiaDate())||(order.status==="READY"&&!isPaid&&!manualPay);
 
   const handlePrimary = () => {
     if (loading) return;
@@ -102,7 +102,7 @@ export default function PreOrderCard({ order, onUpdated }) {
       const msgs = {
         PREPARING: "Preparation started",
         READY: "Order marked ready",
-        COMPLETED: "Order handed over",
+        COMPLETED: isPaid ? "Order handed over" : `Collected, ₹${amountOf(order)} paid`,
       };
       updateMut.mutate({
         id: order.id,
@@ -120,8 +120,8 @@ export default function PreOrderCard({ order, onUpdated }) {
     <div className="kp-do">
       {showNote && <><textarea value={noteInput} onChange={(event) => setNoteInput(event.target.value)} placeholder="A note for your team" aria-label="Note for your team" />
         <div className="kp-row"><button type="button" className="kq-quiet" onClick={() => setShowNote(false)}>Close</button><button type="button" className="kq-quiet" disabled={loading} onClick={() => noteMut.mutate({ id: order.id, note: noteInput })}>Save note</button></div></>}
-      {manualPay && !isPaid && !isDone && <button type="button" className="kq-quiet" disabled={loading} onClick={() => { if (window.confirm(`Did you receive ₹${amountOf(order)}?`)) updateMut.mutate({ id: order.id, paymentStatus: "PAID", msg: "Payment recorded" }); }}>I received ₹{amountOf(order)}</button>}
-      {!isDone && nextAction && <button type="button" className="kq-go" disabled={loading || blocked} onClick={handlePrimary}>{loading ? "Saving…" : nextAction.label}</button>}
+      {manualPay && !isPaid && !isDone && order.status !== "READY" && <button type="button" className="kq-quiet" disabled={loading} onClick={() => { if (window.confirm(`Did you receive ₹${amountOf(order)}?`)) updateMut.mutate({ id: order.id, paymentStatus: "PAID", msg: "Payment recorded" }); }}>I received ₹{amountOf(order)}</button>}
+      {!isDone && nextAction && <button type="button" className="kq-go" disabled={loading || blocked} onClick={handlePrimary}>{loading ? "Saving…" : order.status === "READY" && manualPay && !isPaid ? `Collected, ₹${amountOf(order)} received` : nextAction.label}</button>}
       {blocked && !isDone && <p>{order.status === "ORDER_PLACED" ? "You can start on the pickup day." : "The payment comes first."}</p>}
       {!isDone && <div className="kp-row">
         {["PRE_ORDERED", "ORDER_PLACED"].includes(order.status) && <button type="button" className="kq-quiet" onClick={() => setRescheduleOpen(true)}>Change time</button>}

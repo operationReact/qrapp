@@ -143,6 +143,47 @@ class KitchenItemTicksDatabaseTest {
         assertEquals(List.of(), done(move(OrderStatus.PREPARING, "Item preparation issue")));
     }
 
+    private AdminOrderResponse take(OrderStatus status, String reason, boolean takesPayment) {
+        AdminOrderUpdateRequest request = new AdminOrderUpdateRequest();
+        request.setStatus(status.name());
+        request.setReason(reason);
+        return service.updateAdminOrder(order.getId(), request, "admin", Optional.empty(), takesPayment);
+    }
+
+    private void unpaid(PaymentMethod method) {
+        order.setPaymentMethod(method);
+        order.setPaymentStatus("PENDING");
+        order.setStatus(OrderStatus.READY);
+        order = orders.saveAndFlush(order);
+    }
+
+    @Test
+    void aStallOrderIsPaidWhenTheAdminMarksItCollected() {
+        unpaid(PaymentMethod.PAY_AT_STALL);
+        AdminOrderResponse collected = take(OrderStatus.COMPLETED, null, true);
+        assertEquals(OrderStatus.COMPLETED, collected.getStatus());
+        assertEquals("PAID", collected.getPaymentStatus());
+        assertEquals("PENDING", take(OrderStatus.READY, "incorrect_advancement", true).getPaymentStatus(), "a wrong tap takes the payment back");
+    }
+
+    @Test
+    void aPaymentRecordedBeforeTheHandOverStaysWhenItIsTakenBack() {
+        unpaid(PaymentMethod.PAY_AT_STALL);
+        AdminOrderUpdateRequest pay = new AdminOrderUpdateRequest();
+        pay.setPaymentStatus("PAID");
+        service.updateAdminOrder(order.getId(), pay, "admin", Optional.empty(), true);
+        take(OrderStatus.COMPLETED, null, true);
+        assertEquals("PAID", take(OrderStatus.READY, "incorrect_advancement", true).getPaymentStatus());
+    }
+
+    @Test
+    void kitchenStaffAndUnpaidOnlineOrdersCannotSkipThePayment() {
+        unpaid(PaymentMethod.PAY_AT_STALL);
+        assertThrows(OrderValidationException.class, () -> take(OrderStatus.COMPLETED, null, false));
+        unpaid(PaymentMethod.RAZORPAY);
+        assertThrows(OrderValidationException.class, () -> take(OrderStatus.COMPLETED, null, true));
+    }
+
     @Test
     void refusesWhatTheKitchenMayNotTick() {
         assertThrows(AccessDeniedException.class, () -> service.setItemReady(order.getId(), soda, true, Optional.of(List.of(court.getId() + 1))));

@@ -49,7 +49,7 @@ public class AdminController {
         AdminOrderUpdateRequest updateRequest = new AdminOrderUpdateRequest();
         updateRequest.setStatus(req.getStatus());
         updateRequest.setReason(req.getReason());
-        return ResponseEntity.ok(orderService.updateAdminOrder(id, updateRequest, authentication.getName(), scope));
+        return ResponseEntity.ok(orderService.updateAdminOrder(id, updateRequest, authentication.getName(), scope, takesPayment(user, locationId)));
     }
 
     /** Kitchen: one item of an order is done (or not after all). */
@@ -168,7 +168,17 @@ public class AdminController {
         locationAccessService.requireNonKitchenAdmin(user, locationId);
         Optional<List<Long>> scope = locationAccessService.resolveDashboardLocationScope(user, locationId);
         orderService.assertOrderWithinScope(id, scope);
-        return ResponseEntity.ok(orderService.updateAdminOrder(id, request, authentication.getName()));
+        return ResponseEntity.ok(orderService.updateAdminOrder(id, request, authentication.getName(), scope, true));
+    }
+
+    /** Kitchen staff cook and hand over; money is taken by the admin or manager. */
+    private boolean takesPayment(User user, Long locationId) {
+        try {
+            locationAccessService.requireNonKitchenAdmin(user, locationId);
+            return true;
+        } catch (AccessDeniedException ex) {
+            return false;
+        }
     }
 
     private User requireUser(Authentication authentication) {

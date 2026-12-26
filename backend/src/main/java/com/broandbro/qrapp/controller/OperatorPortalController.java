@@ -95,7 +95,7 @@ public class OperatorPortalController {
         var change = new com.broandbro.qrapp.dto.AdminOrderUpdateRequest();
         change.setStatus(next);
         // Reuse the existing kitchen eligibility, payment gate and status-history workflow.
-        orderService.updateAdminOrder(orderId, change, auth.getName(), java.util.Optional.of(List.of(id)));
+        orderService.updateAdminOrder(orderId, change, auth.getName(), java.util.Optional.of(List.of(id)), scope.finance());
         return Map.of("status", next);
     }
 
