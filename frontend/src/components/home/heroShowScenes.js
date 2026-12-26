@@ -166,7 +166,7 @@ function buildCombo(root, { el, img, move, idle }) {
 
 // Builds a card into `host`. Returned controls: play from the start, or rest on
 // the finished picture (used when hidden, off screen or with reduced motion).
-export function mountHeroShow(host, kind, { wide = false, copy = [], onArtworkError } = {}) {
+export function mountHeroShow(host, kind, { wide = false, copy = [], onArtworkError, onStart } = {}) {
   const kit = tools(onArtworkError);
   host.replaceChildren();
   (kind === "party" ? buildParty : buildCombo)(host, kit, wide);
@@ -185,7 +185,7 @@ export function mountHeroShow(host, kind, { wide = false, copy = [], onArtworkEr
   return {
     settle,
     play() {
-      const mine = (run += 1), start = () => { if (mine === run) kit.animations.slice(0, picture).forEach((a) => a.play()); };
+      const mine = (run += 1), start = () => { if (mine !== run) return; kit.animations.slice(0, picture).forEach((a) => a.play()); onStart?.(); };
       // Go to the opening pose at once, words first; the picture follows as soon as it has loaded.
       kit.animations.forEach((a) => { a.pause(); a.currentTime = 0; });
       kit.animations.slice(picture).forEach((a) => a.play());
