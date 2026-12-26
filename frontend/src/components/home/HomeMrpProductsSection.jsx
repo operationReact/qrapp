@@ -100,7 +100,7 @@ export default function HomeMrpProductsSection({ locationId }) {
       return;
     }
     // The tiles themselves, above the floating bottom bar: otherwise the entrance plays where nobody can see it.
-    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {threshold: 0.4, rootMargin: "0px 0px -84px 0px"});
+    const observer = new IntersectionObserver((entries) => setVisible(entries.at(-1).isIntersecting), {threshold: 0.4, rootMargin: "0px 0px -84px 0px"});
     observer.observe(rail);
     return () => observer.disconnect();
   }, [hasCategories]);

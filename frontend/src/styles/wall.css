@@ -35,7 +35,7 @@
 /* home page */
 .bb-storefront .bb-store-community>.wl-home,.wl-home{box-sizing:border-box;min-width:0;overflow:hidden}
 .wl-home-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;margin-bottom:8px}.wl-home h2{margin:0;font-size:18px;line-height:22px;font-weight:750;letter-spacing:-.02em}.wl-home-head p{margin:0;font-size:12px;line-height:16px;color:var(--soft)}
-.wl-rail{display:flex;gap:9px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+.wl-rail{display:flex;gap:9px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
 .wl-tile{position:relative;flex:0 0 136px;height:172px;border-radius:16px;overflow:hidden;scroll-snap-align:start;background:var(--wine);color:#fff}.wl-tile>img{width:100%;height:100%;object-fit:cover;display:block}
 .wl-tile>span{position:absolute;inset:auto 0 0;padding:34px 10px 9px;display:flex;align-items:flex-end;justify-content:space-between;gap:6px;background:linear-gradient(#2b0a1800,#2b0a18e6 58%)}.wl-tile b{font-size:14px;line-height:17px;font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.wl-tile span small{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700}
 .wl-tile.wl-invite{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px 12px 12px;background:var(--gold);color:#2b0a18}.wl-invite b{font-size:18px;line-height:21px;letter-spacing:-.02em}.wl-invite small{font-size:12px;line-height:16px}.wl-invite i{margin-top:auto;padding:0 12px;height:34px;display:inline-flex;align-items:center;border-radius:17px;background:var(--wine);color:#fff;font-size:13px;font-style:normal;font-weight:700;white-space:nowrap}

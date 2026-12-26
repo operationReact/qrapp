@@ -410,7 +410,7 @@ try {
         await biscuits.getByText("No picture",{exact:true}).waitFor();
         const checkButton=async button=>{
           await page.mouse.move(0,0);
-          const style=await button.evaluate(el=>{const css=getComputedStyle(el);return {bg:css.backgroundColor,color:css.color,height:el.getBoundingClientRect().height};});
+          const style=await button.evaluate(el=>{const css=getComputedStyle(el);return {bg:css.backgroundColor,color:css.color,height:el.offsetHeight};});
           assert.equal(style.bg,"rgb(217, 15, 53)","Primary action must have a visible red background");
           assert.equal(style.color,"rgb(255, 255, 255)","Primary action must have readable white text");
           assert(style.height>=44,"Primary action must be a touch target");

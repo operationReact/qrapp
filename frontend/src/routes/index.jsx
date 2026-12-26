@@ -10,6 +10,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import CategoryTabs from "../components/CategoryTabs";
 import MenuItemCard from "../components/MenuItemCard";
 import { usePreferences } from "@/context/PreferencesContext";
+import MenuRow from "@/components/home/MenuRow";
 import MobileMenu from "../components/shared/MobileMenu";
 import { useLocation } from "@tanstack/react-router";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
@@ -159,7 +160,7 @@ function MenuPage() {
     const observer=new IntersectionObserver(entries=>{
       for(const entry of entries)if(entry.isIntersecting){entry.target.classList.add("bb-live-revealed");observer.unobserve(entry.target);}
     },{threshold:.12});
-    root.querySelectorAll(".customer-menu-slide,.bb-store-community,.bb-store-snacks").forEach(el=>{
+    root.querySelectorAll(".customer-menu-rail,.bb-store-community,.bb-store-snacks").forEach(el=>{
       if(!el.classList.contains("bb-live-revealed"))observer.observe(el);
     });
     return ()=>observer.disconnect();
@@ -327,9 +328,9 @@ function MenuPage() {
             <div className="bb-live-intro-copy"><h2 id="bb-featured-heading">{period.title}</h2></div>
             <Link to="/" hash="All" className="bb-store-view-all">View All <CaretRightIcon size={14} weight="bold"/></Link>
           </div>
-          <div className="customer-menu-rail" role="region" aria-label="Today's menu products" tabIndex={0}>
+          <MenuRow label="Today's menu products" count={featuredItems.length}>
             {featuredItems.map(item=><div key={item.id} className="customer-menu-slide"><MenuItemCard item={item} onRequestLocation={requestOrderingLocation} compact /></div>)}
-          </div>
+          </MenuRow>
         </section>}
 
         <div className="bb-store-snacks">
@@ -377,13 +378,13 @@ function MenuPage() {
               <HomeCategoryHeading name={catName}
                 categoryId={activeLocationId && items.length > 1 ? items[0]?.category?.id : undefined} />
 
-              <div className={`customer-menu-rail${items.length === 1 ? " bb-single-rail" : ""}`} role="region" aria-label={`${catName} products`} tabIndex={0}>
+              <MenuRow label={`${catName} products`} single={items.length === 1} count={items.length}>
                 {items.map((item) => (
                   <div key={item.id} className="customer-menu-slide">
                     <MenuItemCard item={item} onRequestLocation={requestOrderingLocation} compact horizontal={items.length === 1} />
                   </div>
                 ))}
-              </div>
+              </MenuRow>
             </section>
           ))}
         </div>

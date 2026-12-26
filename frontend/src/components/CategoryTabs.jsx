@@ -66,7 +66,7 @@ function useStripMotion(wrapperRef, scrollerRef, enabled, controlRef) {
       resumeAt = performance.now() + RESUME_DELAY_MS;
     };
     const observer = typeof IntersectionObserver !== "undefined"
-      ? new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; })
+      ? new IntersectionObserver((entries) => { visible = entries.at(-1).isIntersecting; })
       : null;
     observer?.observe(wrapper);
 

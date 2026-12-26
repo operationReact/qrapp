@@ -126,6 +126,11 @@ try {
       assert(card.mh<=116&&card.mw<=card.w&&card.inside&&card.inlinePrice,category+" thumbnail and inline price/Add must fit: "+JSON.stringify(card));
       if(card.photo)assert(card.photo.w<=card.mw+1&&card.photo.h<=card.mh+1,category+" photo contained");
     }
+    if(geometry.cards.length>1){
+      const glide=await rail.evaluate(el=>({snap:getComputedStyle(el).scrollSnapType,late:el.querySelectorAll('img[loading="lazy"]').length,left:el.getBoundingClientRect().left,right:innerWidth-el.getBoundingClientRect().right}));
+      assert.equal(glide.snap,"none",category+" must glide, not stop at every card");assert.equal(glide.late,0,category+" photos load before the row is swiped");
+      if(width<768)assert(Math.abs(glide.left)<1&&Math.abs(glide.right)<1,category+" runs to both screen edges: "+JSON.stringify(glide));
+    }
     await rail.evaluate(el=>el.scrollLeft=el.scrollWidth);
     await rail.evaluate(el=>el.scrollLeft=0);
     await page.screenshot({path:out+"/"+width+"-"+category.replaceAll(" ","-")+".png",animations:"disabled"});

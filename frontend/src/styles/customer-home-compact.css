@@ -42,12 +42,12 @@
 .customer-home-compact .customer-menu-rail {
   display:flex; width:100%; max-width:100%; min-width:0; gap:8px;
   overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain;
-  scroll-snap-type:x proximity; scrollbar-width:none; -webkit-overflow-scrolling:touch;
+  scrollbar-width:none; -webkit-overflow-scrolling:touch;
 }
 .customer-home-compact .customer-menu-rail::-webkit-scrollbar { display:none; }
 .customer-home-compact .customer-menu-slide {
   flex:0 0 var(--menu-card-width); width:var(--menu-card-width); min-width:0;
-  max-width:var(--menu-card-width); scroll-snap-align:start;
+  max-width:var(--menu-card-width);
 }
 .customer-home-compact .customer-menu-card {
   box-sizing:border-box; display:grid; grid-template-rows:var(--menu-image-height) minmax(0,1fr);
