@@ -748,11 +748,18 @@ public class OrderService {
         return updateAdminOrder(orderId, request, actor, Optional.empty());
     }
 
+    /** For somebody who cannot take money: an unpaid order is not handed over. */
+    @Transactional
+    public AdminOrderResponse updateAdminOrder(Long orderId, AdminOrderUpdateRequest request, String actor, Optional<List<Long>> locationScope) {
+        return updateAdminOrder(orderId, request, actor, locationScope, false);
+    }
+
     @Transactional
     public AdminOrderResponse updateAdminOrder(Long orderId,
                                                AdminOrderUpdateRequest request,
                                                String actor,
-                                               Optional<List<Long>> locationScope) {
+                                               Optional<List<Long>> locationScope,
+                                               boolean takesPayment) {
         Order order = orderRepo.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found: " + orderId));
         assertOrderWithinScope(order, locationScope);
@@ -764,7 +771,8 @@ public class OrderService {
         }
 
         String normalizedActor = trimToNull(actor);
-        LocalDateTime now = BusinessTime.now();
+        // As exact as the database keeps it, so the hand over and its payment can be matched later.
+        LocalDateTime now = BusinessTime.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         OrderStatus previousStatus = order.getStatus();
         OrderStatus nextStatus = previousStatus;
         String previousPaymentStatus = order.getPaymentStatus();
@@ -773,6 +781,19 @@ public class OrderService {
         if (hasStatusChange) {
             nextStatus = parseStatus(request.getStatus());
             if (!previousStatus.equals(nextStatus)) {
+                // Pay at stall: the customer pays when collecting, so collected means paid.
+                boolean paidOnCollection = takesPayment && nextStatus == OrderStatus.COMPLETED
+                        && order.getPaymentMethod() == PaymentMethod.PAY_AT_STALL && "PENDING".equalsIgnoreCase(previousPaymentStatus);
+                // A wrong tap taken back takes that payment back too, but not one recorded before the hand over.
+                boolean collectionUndone = previousStatus == OrderStatus.COMPLETED && nextStatus == OrderStatus.READY
+                        && order.getPaymentMethod() == PaymentMethod.PAY_AT_STALL && "PAID".equalsIgnoreCase(previousPaymentStatus)
+                        && order.getCompletedAt() != null
+                        && paymentEventRepository.existsByOrderIdAndNewStatusAndCreatedAt(orderId, "PAID", order.getCompletedAt());
+                if (paidOnCollection) order.setPaymentStatus("PAID");
+                if (collectionUndone) order.setPaymentStatus("PENDING");
+                if (paidOnCollection || collectionUndone) {
+                    recordPaymentEvent(orderId, previousPaymentStatus, order.getPaymentStatus(), order.getGrandTotal(), order.getPaymentMethod(), normalizedActor, now);
+                }
                 // Pass reason for transition validation (required for corrective transitions)
                 validateTransition(previousStatus, nextStatus, order, trimToNull(request.getReason()));
                 order.setStatus(nextStatus);

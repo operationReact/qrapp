@@ -26,9 +26,8 @@ export function formatCurrency(value) {
  * Rules:
  *  • paymentStatus === "PAID"           → always Paid (confirmed by gateway/wallet)
  *  • paymentMethod === "PAY_AT_STALL"   → Unpaid (customer pays at the counter)
- *  • paymentMethod === "RAZORPAY"
- *    or "WALLET"                        → Paid (pre-paid online, even before webhook)
- *  • paymentMethod === "PHONEPE"        → Paid only once confirmed (paymentStatus)
+ *  • paymentMethod === "WALLET"         → Paid (taken as the order is placed)
+ *  • "RAZORPAY" or "PHONEPE"            → Paid only once confirmed (paymentStatus)
  *  • anything else                      → Unpaid (legacy / unknown)
  */
 /** Convert raw minutes → "15m" / "2h" / "1d 3h" */
@@ -45,6 +44,6 @@ export function isOrderPaid(order) {
   if (String(order?.paymentStatus ?? "").toUpperCase() === "PAID") return true;
   const method = String(order?.paymentMethod ?? "").toUpperCase();
   if (method === "PAY_AT_STALL") return false;
-  if (method === "RAZORPAY" || method === "WALLET") return true;
+  if (method === "WALLET") return true;
   return false;
 }

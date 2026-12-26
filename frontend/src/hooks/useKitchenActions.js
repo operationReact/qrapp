@@ -16,7 +16,7 @@ export function useNextStage(locationId) {
   const back = useMoveOrder(locationId);
   const move = useMoveOrder(locationId, (order) => {
     const [words, before] = DONE[order.status];
-    toast.success(`${order.call} ${words}`, { duration: 6000, action: { label: "Undo", onClick: () => back.mutate({ orderId: order.orderId, status: before, reason: "incorrect_advancement" }) } });
+    toast.success(order.paid ? `${order.call} collected, ${order.paid} paid` : `${order.call} ${words}`, { duration: 6000, action: { label: "Undo", onClick: () => back.mutate({ orderId: order.orderId, status: before, reason: "incorrect_advancement" }) } });
   });
   return move;
 }

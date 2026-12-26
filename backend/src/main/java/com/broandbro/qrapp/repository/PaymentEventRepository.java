@@ -9,4 +9,6 @@ import java.util.List;
 @Repository
 public interface PaymentEventRepository extends JpaRepository<PaymentEvent, Long> {
     List<PaymentEvent> findByOrderIdOrderByCreatedAtAsc(Long orderId);
+
+    boolean existsByOrderIdAndNewStatusAndCreatedAt(Long orderId, String newStatus, java.time.LocalDateTime createdAt);
 }
