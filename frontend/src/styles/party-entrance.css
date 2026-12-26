@@ -1,0 +1,36 @@
+/* The comic-book way into the party page (components/party/partyEntrance.js). Laid over the app, then removed. */
+.pe{--ink:#1d1030;position:fixed;inset:0;z-index:2147483000;overflow:hidden;contain:strict;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.pe :is(div,svg,img,i,b){position:absolute;display:block}.pe img{max-width:none;height:auto}
+.pe-hit{inset:0}.pe-ink{background:var(--ink)}.pe-pink{background:#e8365d}.pe-world{background:#fff}
+.pe-rays{left:50%;top:50%;width:150vmax;height:150vmax;margin:-75vmax;background:repeating-conic-gradient(#ffd23d 0 7deg,#ffb51f 7deg 14deg)}
+.pe-panel{background:var(--ink);opacity:0}.pe-panel>div{inset:0;overflow:hidden;background:var(--bg);clip-path:var(--in)}
+.pe-panel i{inset:0;background:radial-gradient(circle,var(--dot) 28%,transparent 31%) 0 0/13px 13px;-webkit-mask:linear-gradient(var(--fade,0deg),#000,transparent 72%);mask:linear-gradient(var(--fade,0deg),#000,transparent 72%)}
+.pe-panel.p1{left:2.5%;top:2%;width:50%;height:48%;--bg:#2fb4e9;--dot:#0f86bd;--in:polygon(4px 4px,calc(100% - 5px) 4px,calc(86% - 4px) calc(100% - 5px),4px calc(88% - 4px));clip-path:polygon(0 0,100% 0,86% 100%,0 88%)}
+.pe-panel.p2{right:2.5%;top:2%;width:52%;height:46%;--bg:#ff7a3d;--dot:#d9480f;--fade:180deg;--in:polygon(calc(9% + 4px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) calc(88% - 4px),4px calc(100% - 5px));clip-path:polygon(9% 0,100% 0,100% 88%,0 100%)}
+.pe-panel.p3{left:2.5%;bottom:2%;width:52%;height:50%;--bg:#7a45e6;--dot:#5324b5;--in:polygon(4px 5px,calc(88% - 4px) calc(13% + 4px),calc(100% - 5px) calc(100% - 4px),4px calc(100% - 4px));clip-path:polygon(0 0,88% 13%,100% 100%,0 100%)}
+.pe-panel.p4{right:2.5%;bottom:2%;width:52%;height:52%;--bg:#22a86b;--dot:#0f7d4a;--fade:180deg;--in:polygon(4px calc(16% + 4px),calc(100% - 4px) 5px,calc(100% - 4px) calc(100% - 4px),calc(13% + 4px) calc(100% - 4px));clip-path:polygon(0 16%,100% 0,100% 100%,13% 100%)}
+.pe .p1 .a{left:6%;top:9%;width:min(42%,23vmin);rotate:-10deg}.pe .p1 .b{left:46%;top:4%;width:min(40%,21vmin);rotate:9deg}.pe .p1 .c{left:30%;top:33%;width:min(32%,17vmin);rotate:4deg}
+.pe .p2 .a{right:-3%;top:7%;width:min(92%,56vmin);rotate:12deg}.pe .p2 .b{left:14%;top:47%;width:min(34%,19vmin);rotate:-16deg}
+.pe .p3 .a{left:-9%;bottom:0;width:min(62%,34vmin)}.pe .p3 .b{left:24%;bottom:-6%;width:min(62%,34vmin)}.pe .p3 .c{left:57%;bottom:0;width:min(56%,31vmin)}
+.pe .p4 .a{right:-12%;bottom:7%;width:min(112%,66vmin);rotate:-8deg}
+.pe-pop{width:min(31vmin,190px);overflow:visible}.pe-pop.one{left:4%;top:calc(50% - min(66vmin,330px))}.pe-pop.two{right:3%;bottom:calc(50% - min(66vmin,330px))}.pe-pop{opacity:0}
+.pe text{font-family:"Anek Latin Hero","Instrument Sans",system-ui,sans-serif;font-weight:800;text-anchor:middle;letter-spacing:-.02em;fill:var(--ink)}
+.pe-title{left:50%;top:50%;width:min(98vmin,620px);translate:-50% -50%;overflow:visible;opacity:0}.pe-title .s{fill:var(--ink)}.pe-title .f{fill:#e8365d;stroke:var(--ink);stroke-width:6;stroke-linejoin:round}
+.pe-title text{fill:#fff;stroke:var(--ink);stroke-width:13;stroke-linejoin:round;paint-order:stroke}.pe-title .p{fill:#ffd23d}.pe-title .d{fill:var(--ink)}
+.pe-bits{left:50%;top:50%}.pe-bits b{left:-6px;top:-9px;width:12px;height:18px;border:2px solid var(--ink);border-radius:3px;background:var(--c);opacity:0}
+/* the page lands panel by panel, then the words */
+.is-covered .pe-panel{animation:pe-land .3s cubic-bezier(.2,.9,.3,1.15) both}.is-covered .p2{animation-delay:.09s!important}.is-covered .p3{animation-delay:.18s!important}.is-covered .p4{animation-delay:.27s!important}
+.p1{--x:-60%;--y:-30%;--r:-9deg}.p2{--x:60%;--y:-30%;--r:9deg}.p3{--x:-60%;--y:35%;--r:8deg}.p4{--x:60%;--y:35%;--r:-8deg}
+.is-covered .pe-title{animation:pe-slam .34s .42s cubic-bezier(.3,.7,.3,1) both}.is-covered .pe-world{animation:pe-shake .26s .6s linear}
+.is-covered .pe-pop{animation:pe-pop .3s .66s cubic-bezier(.2,.8,.3,1.5) both}.is-covered .pe-pop.two{animation-delay:.76s}
+.is-covered .pe-bits b{animation:pe-bit .75s calc(.6s + var(--t)) cubic-bezier(.1,.7,.4,1) forwards}
+.is-covered .pe-panel img{animation:pe-bob .5s ease-in-out infinite alternate}.is-covered .pe-panel .b{animation-delay:-.25s}
+/* and the star opens */
+.is-open .pe-title{animation:pe-fly .34s cubic-bezier(.5,0,.9,.6) both}.is-open .pe-bits{display:none}
+@keyframes pe-land{0%{opacity:0;transform:translate(var(--x),var(--y)) rotate(var(--r)) scale(1.25)}35%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes pe-slam{0%{opacity:0;transform:scale(3.4) rotate(14deg)}40%{opacity:1}62%{transform:scale(.88) rotate(-3deg)}82%{transform:scale(1.06) rotate(1deg)}100%{opacity:1;transform:none}}
+@keyframes pe-shake{20%{transform:translate(-7px,5px)}40%{transform:translate(6px,-5px)}60%{transform:translate(-4px,-3px)}80%{transform:translate(3px,2px)}}
+@keyframes pe-pop{0%{opacity:0;transform:scale(.1) rotate(-40deg)}100%{opacity:1;transform:none}}
+@keyframes pe-bit{0%{opacity:1;transform:rotate(var(--a)) translateY(-10vmin) rotate(0)}70%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(-1*var(--d))) rotate(300deg)}}
+@keyframes pe-bob{from{transform:translateY(3%)}to{transform:translateY(-4%)}}
+@keyframes pe-fly{0%{opacity:1;transform:none}100%{opacity:0;transform:scale(3.2) rotate(-10deg)}}

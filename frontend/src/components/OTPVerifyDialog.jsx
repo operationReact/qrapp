@@ -9,7 +9,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldGroup } from "@/components/ui/field";
+import { FieldNote } from "@/components/ui/form-notice";
+import { Field, FieldGroup } from "@/components/ui/field";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { PencilSimpleLineIcon, ShieldCheckIcon, SpinnerIcon } from "@phosphor-icons/react";
 import { extractApiError } from "@/lib/apiError";
@@ -82,7 +83,7 @@ export default function OTPVerifyDialog({
     if (passwordRecovery) {
       const status = error?.response?.status;
       if (status === 429) return "Please wait a little before requesting another code.";
-      if (status === 400 && verifyMutation.isError) return "That code is incorrect or has expired. Check your number or request a new code.";
+      if (status === 400 && verifyMutation.isError) return "That code isn’t right, or it has expired. Check it, or ask for a new one.";
       return fallback;
     }
     return extractApiError(error, fallback);
@@ -140,6 +141,7 @@ export default function OTPVerifyDialog({
               enterKeyHint="done"
               aria-label="6-digit verification code"
               aria-invalid={!!displayError}
+              aria-describedby={displayError ? "otp-error" : undefined}
               containerClassName="auth-otp-input"
             >
               <InputOTPGroup className="auth-otp-slots">
@@ -149,7 +151,7 @@ export default function OTPVerifyDialog({
               </InputOTPGroup>
             </InputOTP>
 
-            {displayError && <FieldError className="auth-otp-error">{displayError}</FieldError>}
+            <FieldNote id="otp-error">{displayError}</FieldNote>
 
             <div className="auth-otp-resend">
               {showResendButton ? (

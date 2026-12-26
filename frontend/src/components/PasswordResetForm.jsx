@@ -1,3 +1,4 @@
+import { FormNotice } from "@/components/ui/form-notice";
 import { Button } from "@/components/ui/button";
 import { Field, FieldContent, FieldLabel } from "@/components/ui/field";
 import { PhoneInput } from "@/components/ui/phone-input";
@@ -19,7 +20,6 @@ export default function PasswordResetForm({
 }) {
   return (
     <div className="auth-reset-form-wrap">
-      {error && <div className="auth-reset-error" role="alert" aria-live="polite">{error}</div>}
       <form onSubmit={onSubmit} className="auth-reset-form">
         {resetting ? (
           <div className="auth-reset-verified-number">
@@ -66,6 +66,7 @@ export default function PasswordResetForm({
           </div>
         )}
 
+        {error && <FormNotice title={/match/.test(error) ? "Passwords don’t match" : resetting ? "Couldn’t update your password" : "Couldn’t send the code"}>{error}</FormNotice>}
         <Button type="submit" disabled={isPending} className="auth-reset-submit">
           <span>{isPending ? (resetting ? "Updating password…" : "Sending code…") : (resetting ? "Update password" : "Send WhatsApp code")}</span>
           {!isPending && <CaretRightIcon weight="bold" size={17} aria-hidden="true" />}

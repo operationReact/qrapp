@@ -26,7 +26,7 @@ export const Route = createFileRoute("/(auth)/forget-password")({
         setError(null);
         setIsOtpDialogOpen(true);
       },
-      onError: (err) => setError(err?.response?.status === 429 ? "Please wait a little before requesting another code." : "We couldn’t process your request. Check your number and try again."),
+      onError: (err) => setError(err?.response?.status === 429 ? "Please wait a little before asking for another code." : "Check your number and try again."),
     });
 
     const forgotPasswordMutation = useMutation({
@@ -43,7 +43,7 @@ export const Route = createFileRoute("/(auth)/forget-password")({
         redirectTimerRef.current = setTimeout(() => navigate({ to: "/login" }), 1500);
       },
       onError: (err) => {
-        setError(extractApiError(err, "We couldn’t reset your password. Please try again."));
+        setError(/authorization/i.test(extractApiError(err, "")) ? "Your code has expired. Go back and ask for a new one." : err?.response ? extractApiError(err, "Something went wrong on our side. Please try again.") : "Check your internet connection and try again.");
         setIsOtpDialogOpen(false);
       },
     });
@@ -51,7 +51,7 @@ export const Route = createFileRoute("/(auth)/forget-password")({
     function handleResetSubmit(e) {
       e.preventDefault();
       if (newPassword !== confirmPassword) {
-        setError("Your passwords don’t match. Check them and try again.");
+        setError("Type the same password in both boxes. They don’t match yet.");
         return;
       }
       setError(null);

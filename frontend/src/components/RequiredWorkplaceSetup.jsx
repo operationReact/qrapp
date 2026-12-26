@@ -1,3 +1,4 @@
+import { FormNotice } from "@/components/ui/form-notice";
 import { useEffect, useState } from "react";
 import { apiClient } from "@/services";
 import { updateCurrentUser } from "@/services/auth-service";
@@ -114,13 +115,10 @@ export default function RequiredWorkplaceSetup({ user, onComplete, onSignOut }) 
           </div>
 
           {error && (
-            <div className="auth-form-error" role="alert" aria-live="polite">
-              {error}{" "}
-              <button type="button" className="auth-inline-retry" onClick={() => {
+            <FormNotice title="Something went wrong" action={<button type="button" onClick={() => {
                 setError("");
                 setRetry(value => value + 1);
-              }}>Try again</button>
-            </div>
+              }}>Try again</button>}>{error}</FormNotice>
           )}
 
           <form className="google-workplace-fields" onSubmit={submit}>
