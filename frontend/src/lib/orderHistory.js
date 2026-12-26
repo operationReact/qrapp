@@ -25,6 +25,8 @@ export function progressOf(order) {
   return { steps: steps.map(([key, label]) => ({ key, label })), now: steps.findIndex(([key]) => key === statusOf(order)) };
 }
 
+export const firstName = (order) => order?.items?.[0]?.name || "Your order";
+export const itemsText = (order) => { const count = (order?.items || []).reduce((sum, item) => sum + (Number(item.quantity) || 0), 0); return count > 1 ? `${count} items` : ""; };
 export const nameOf = (order) => { const items = order?.items || []; return items.length ? `${items[0].name || "Item"}${items.length > 1 ? ` + ${items.length - 1} more` : ""}` : "Your order"; };
 export const rupees = (amount) => `₹${Number(amount || 0).toLocaleString("en-IN", { minimumFractionDigits: Number(amount || 0) % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
@@ -109,6 +111,23 @@ export function dishesAgain(orders, menu, orderable, most = 8) {
     if (seen.size >= most) break;
   }
   return [...seen.values()].slice(0, most);
+}
+
+/** What the customer comes back for, once they have had it at least twice. */
+export function favouriteOf(orders) {
+  const times = new Map();
+  for (const order of orders) for (const name of new Set((order.items || []).map((item) => item.name).filter(Boolean))) times.set(name, (times.get(name) || 0) + 1);
+  const [name, count] = [...times].sort((a, b) => b[1] - a[1])[0] || [];
+  return count > 1 ? { name, count } : null;
+}
+
+/** Refunds that have not reached the customer yet. */
+export const refundsWaiting = (orders) => orders.filter((order) => statusOf(order) === "CANCELLED" && ["PENDING", "MANUAL_REQUIRED"].includes(order.refundStatus)).reduce((sum, order) => sum + Number(order.refundAmount ?? order.total ?? 0), 0);
+
+/** One plain sentence for where an open order is. */
+export function nowLine(order) {
+  const status = statusOf(order);
+  return { READY: "Ready, come and collect", PREPARING: hasFood(order) ? "Cooking right now" : "Being made right now", ORDER_PLACED: order?.preOrder ? "Confirmed for your pickup time" : "The kitchen will start soon", PRE_ORDERED: "Waiting for the food court to confirm" }[status] || statusLabel(order);
 }
 
 export { orderCall };

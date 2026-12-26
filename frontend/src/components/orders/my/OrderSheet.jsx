@@ -1,7 +1,7 @@
 import PropTypes from "prop-types";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { CaretDownIcon, XIcon } from "@phosphor-icons/react";
 import { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerTitle } from "@/components/ui/drawer";
 import { FormNotice } from "@/components/ui/form-notice";
@@ -58,6 +58,7 @@ export default function OrderSheet({ order, onClose, onReorder, onReschedule }) 
           <div><button type="button" disabled={cancel.isPending} onClick={() => setAsking(false)}>Keep it</button><button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate()}>{cancel.isPending ? "Cancelling…" : "Yes, cancel"}</button></div></section>
           : <div className="mo-do">
             {canReorder(order) && <button type="button" className="mo-main" onClick={() => onReorder(order)}>Order again</button>}
+            {order.preOrder && !isActive(order) && <Link to="/pre-orders" className="mo-main">Pre-order again</Link>}
             {order.invoiceAvailable && status === "COMPLETED" && <button type="button" disabled={invoice.isPending} onClick={() => invoice.mutate()}>{invoice.isPending ? "Downloading…" : "Invoice"}</button>}
             <button type="button" onClick={() => navigate({ to: "/support/new", search: { type: "COMPLAINT", orderId: String(order.id) } })}>Get help</button>
             {open && <button type="button" className="mo-stop" onClick={() => { cancel.reset(); setAsking(true); }}>Cancel order</button>}

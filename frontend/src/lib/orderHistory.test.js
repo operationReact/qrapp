@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { activeFirst, byDay, canReorder, dishesAgain, inFilter, isDue, paymentLine, progressOf, refundDetails, refundOf, statusLabel } from "./orderHistory.js";
+import { activeFirst, byDay, canReorder, dishesAgain, favouriteOf, inFilter, isDue, paymentLine, progressOf, refundDetails, refundOf, refundsWaiting, statusLabel } from "./orderHistory.js";
 
 const order = (id, status, extra = {}) => ({ id, status, createdAt: `2026-12-2${id}T10:00:00`, total: 110, paymentStatus: "PAID", paymentMethod: "RAZORPAY", items: [{ itemId: id, name: "Masala Dosa", quantity: 1 }], ...extra });
 
@@ -40,4 +40,10 @@ test("dishes to have again: collected before, served now, at today's price, once
   const dishes = dishesAgain([order(1, "COMPLETED"), { ...order(3, "COMPLETED"), items: [{ itemId: 1 }, { itemId: 2 }, { itemId: 9 }] }, order(2, "CANCELLED")], menu, (item) => !item.off);
   assert.deepEqual(dishes.map(({ dish }) => [dish.id, dish.price]), [[1, 95]]);
   assert.equal(canReorder(order(1, "COMPLETED", { preOrder: true })), false);
+});
+
+test("the summaries: a favourite needs two orders, and only money still on its way is waiting", () => {
+  assert.equal(favouriteOf([order(1, "COMPLETED")]), null);
+  assert.deepEqual(favouriteOf([order(1, "COMPLETED"), order(2, "COMPLETED")]), { name: "Masala Dosa", count: 2 });
+  assert.equal(refundsWaiting([order(1, "CANCELLED", { refundStatus: "PENDING" }), order(2, "CANCELLED", { refundStatus: "REFUNDED" }), order(3, "CANCELLED", { refundStatus: "NOT_REQUIRED" })]), 110);
 });

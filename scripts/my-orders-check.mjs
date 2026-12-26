@@ -43,7 +43,7 @@ async function open(width, height, { orders = start(), fail = false, calm = true
 }
 async function look(page, area, name) {
   await page.evaluate(() => document.fonts.ready);
-  const found = await area.evaluate((el) => ({ wide: document.documentElement.scrollWidth > innerWidth, small: [...el.querySelectorAll("button,a,summary")].filter((b) => { const r = b.getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5; }).map((b) => b.textContent || b.ariaLabel), tiny: [...el.querySelectorAll("*")].filter((n) => [...n.childNodes].some((c) => c.nodeType === 3 && c.data.trim()) && parseFloat(getComputedStyle(n).fontSize) < 13).map((n) => n.textContent), cut: [...el.querySelectorAll(".mo-filters button,.mo-board strong,.mo-card b,.mo-steps li,.mo-do button")].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent) }));
+  const found = await area.evaluate((el) => ({ wide: document.documentElement.scrollWidth > innerWidth, small: [...el.querySelectorAll("button,a,summary")].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && (r.height < 43.5 || r.width < 43.5); }).map((b) => b.textContent || b.ariaLabel), tiny: [...el.querySelectorAll("*")].filter((n) => [...n.childNodes].some((c) => c.nodeType === 3 && c.data.trim()) && parseFloat(getComputedStyle(n).fontSize) < 13).map((n) => n.textContent), cut: [...el.querySelectorAll(".mo-filters button,.mo-board strong,.mo-card b,.mo-steps li,.mo-do button")].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent) }));
   assert.deepEqual(found, { wide: false, small: [], tiny: [], cut: [] }, name);
   await page.screenshot({ path: `${out}/${name}.png` });
 }
@@ -57,14 +57,28 @@ try {
     await board.getByRole("button", { name: "I’m at the counter" }).click(); await board.getByText("Show this at the counter").waitFor(); await look(page, root, `sign-${width}`); await board.getByRole("button", { name: "Done" }).click();
 
     await filter(/Active 5/).click(); assert.equal(await cards.count(), 5); assert.equal(await cards.first().getAttribute("data-status"), "READY"); await look(page, root, `active-${width}`);
-    assert.equal(await cards.locator("b").evaluateAll((all) => new Set(all.map((el) => getComputedStyle(el).color)).size), 4, "Each status has its own colour");
+    assert.equal(await cards.locator(".mo-card-now b").evaluateAll((all) => new Set(all.map((el) => getComputedStyle(el).color)).size), 4, "Each status has its own colour");
     for (const [name, number] of [["Ready 2", 2], ["Cooking 1", 1], ["Placed 1", 1], ["To confirm 1", 1], ["All 5", 5]]) { await root.getByRole("group", { name: "Active order status" }).getByRole("button", { name, exact: true }).click(); assert.equal(await cards.count(), number, name); }
     await filter(/Collected 2/).click(); assert.equal(await cards.count(), 2); await look(page, root, `collected-${width}`);
     await cards.first().locator(".mo-row-main").click(); await sheet.getByRole("button", { name: "Invoice" }).waitFor(); await sheet.getByLabel("Non-vegetarian").waitFor(); await look(page, sheet, `sheet-collected-${width}`); await close();
-    await filter(/Cancelled 3/).click(); assert.equal(await cards.count(), 3); await root.getByText("₹110 is on its way to your bank").waitFor(); await root.getByText("₹90 is back in your wallet").waitFor(); await root.getByText("no refund is due").waitFor(); await look(page, root, `cancelled-${width}`);
+    await filter(/Cancelled 3/).click(); assert.equal(await cards.count(), 3); await root.getByText("₹110 is on its way to your bank").waitFor(); await root.getByText("₹90 is back in your wallet").waitFor(); await root.getByText(/nothing.was.paid/).waitFor(); await root.getByText("₹110 is coming back to you").waitFor(); await look(page, root, `cancelled-${width}`);
     await root.getByText("₹110 is on its way to your bank").click(); await sheet.getByText("Refund details").click(); await sheet.getByText("rfnd_SAMPLE00000001").waitFor(); await look(page, sheet, `sheet-refund-${width}`); await close();
+    if (width < 1000) {
+      assert.equal(await page.getByText("Food Court", { exact: true }).isVisible(), false, "No site bar on a phone");
+      await page.evaluate(() => scrollTo(0, 900)); const top = await root.locator(".mo-top").boundingBox(); assert.ok(Math.abs(top.y) < 1.5, "The top stays in reach"); await root.getByRole("link", { name: "Home" }).click(); await page.waitForURL(origin + "/");
+    }
     await context.close();
   }
+
+  // The phone's own back: closes the open order first, keeps the filter, then leaves the page.
+  { const view = await open(390, 844), { page, sheet, cards } = view;
+    await page.evaluate(() => { history.replaceState(history.state, "", "/wallet"); }); await page.goto(origin + "/wallet"); await page.goto(origin + "/orders"); await view.filter(/Cancelled/).click(); await cards.first().locator(".mo-row-main").click(); await sheet.waitFor(); assert.match(page.url(), /show=cancelled&order=9/);
+    await page.goBack(); await sheet.waitFor({ state: "detached" }); assert.match(page.url(), /\/orders\?show=cancelled$/); assert.equal(await cards.count(), 3);
+    await cards.first().locator(".mo-row-main").click(); await sheet.getByRole("button", { name: "Close" }).click(); await sheet.waitFor({ state: "detached" }); await page.waitForURL(/\/orders\?show=cancelled$/);
+    await cards.first().locator(".mo-row-main").click(); await sheet.getByRole("button", { name: "Get help" }).click(); await page.waitForURL(/support\/new/); await page.goBack(); await sheet.waitFor(); await page.goBack(); await sheet.waitFor({ state: "detached" });
+    await page.goBack(); await page.waitForURL(/wallet/);
+    await page.goto(origin + "/orders?show=collected&order=3"); await sheet.waitFor(); await sheet.getByRole("button", { name: "Close" }).click(); await page.waitForURL(/\/orders\?show=collected$/); assert.equal(await cards.count(), 2);
+    await view.context.close(); }
 
   const { context, page, root, server, cards, sheet, filter } = await open(390, 844);
   // Cancel: refused first, then done; the order moves to Cancelled with its refund.
@@ -84,6 +98,7 @@ try {
   // Many orders, none, and no connection.
   { const many = Array.from({ length: 40 }, (_, i) => order(100 + i, "COMPLETED", [dosa], i % 28, "12:00")); const view = await open(390, 844, { orders: many }); await view.root.getByRole("button", { name: "Show 15 more" }).click(); assert.equal(await view.cards.count(), 30); await view.filter(/Cancelled 0/).click(); await view.root.getByText("No cancelled orders").waitFor(); await view.root.getByRole("button", { name: "Show all orders" }).click(); await view.cards.first().waitFor(); await view.context.close(); }
   { const view = await open(390, 844, { orders: Array.from({ length: 6 }, (_, i) => order(20 + i, "READY", [i % 2 ? dosa : burger], 0, "19:0" + i)) }); await view.root.getByText("All paid").waitFor(); await look(view.page, view.root, "many-ready"); await view.root.getByRole("button", { name: "2 more ready" }).click(); assert.equal(await view.cards.count(), 6); await view.context.close(); }
+  { const view = await open(390, 844, { orders: [...Array.from({ length: 3 }, (_, i) => order(3 + i, "READY", [[juice], [burger], [dosa]][i], 1, "19:0" + i, stall)), ...Array.from({ length: 8 }, (_, i) => order(20 + i, "ORDER_PLACED", [dosa], 0, "12:0" + i, stall))] }); await view.root.getByText("₹219").waitFor(); assert.equal(await view.root.locator(".mo-way li").count(), 4); await look(view.page, view.root, "busy"); await view.page.screenshot({ path: `${out}/busy-full.png`, fullPage: true }); await view.root.getByRole("button", { name: "4 more on the way" }).click(); assert.equal(await view.cards.count(), 11); await view.context.close(); }
   { const view = await open(390, 844, { orders: [] }); await view.root.getByRole("link", { name: "See the menu" }).waitFor(); await look(view.page, view.root, "empty"); await view.context.close(); }
   { const view = await open(390, 844, { fail: true }); await view.root.getByText("Couldn’t load your orders").waitFor({ timeout: 20000 }); await look(view.page, view.root, "offline"); view.server.fail = false; await view.root.getByRole("button", { name: "Try again" }).click(); await view.root.getByTestId("ready-board").waitFor(); await view.context.close(); }
   console.log("my orders page: ok");
