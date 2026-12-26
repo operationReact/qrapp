@@ -33,7 +33,7 @@ export default function SigninFoodScene({paused=false}){
  useEffect(()=>{
   const sync=()=>setVisible(!document.hidden);
   document.addEventListener("visibilitychange",sync);
-  const observer=typeof IntersectionObserver!=="undefined"?new IntersectionObserver(([entry])=>setInView(entry.isIntersecting)):null;
+  const observer=typeof IntersectionObserver!=="undefined"?new IntersectionObserver((entries) => setInView(entries.at(-1).isIntersecting)):null;
   if(observer&&root.current)observer.observe(root.current);
   return ()=>{document.removeEventListener("visibilitychange",sync);observer?.disconnect();};
  },[]);

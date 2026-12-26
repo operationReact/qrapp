@@ -58,7 +58,7 @@ export default function BroBites({ variant="login", foodMotionPaused=false, onFo
     const reduced=e=>{if(e.matches)setPlaying(false);};
     media.addEventListener("change",reduced);
     if(!("IntersectionObserver" in window)){setVisible(true);return ()=>{document.removeEventListener("visibilitychange",update);media.removeEventListener("change",reduced);};}
-    const observer=new IntersectionObserver(([entry])=>setVisible(entry.isIntersecting&&entry.intersectionRatio>=.5),{threshold:[0,.5,1]});
+    const observer=new IntersectionObserver((entries) => setVisible(entries.at(-1).isIntersecting&&entries.at(-1).intersectionRatio>=.5),{threshold:[0,.5,1]});
     observer.observe(root.current);
     return ()=>{observer.disconnect();document.removeEventListener("visibilitychange",update);media.removeEventListener("change",reduced);};
   },[]);

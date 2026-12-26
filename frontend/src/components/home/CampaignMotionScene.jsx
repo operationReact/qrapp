@@ -61,7 +61,8 @@ export default function CampaignMotionScene({campaign,scene,handlers,preview=fal
  useEffect(()=>{
    const sync=()=>setVisible(!document.hidden);
    document.addEventListener("visibilitychange",sync);
-   const observer=typeof IntersectionObserver!=="undefined"&&root.current?new IntersectionObserver(([entry])=>setInView(entry.isIntersecting)):null;
+   // A busy phone hands over "off screen" and "back on screen" together: the last one is how things stand now.
+   const observer=typeof IntersectionObserver!=="undefined"&&root.current?new IntersectionObserver((entries) => setInView(entries.at(-1).isIntersecting)):null;
    if(observer)observer.observe(root.current);
    return ()=>{observer?.disconnect();document.removeEventListener("visibilitychange",sync);};
  },[]);
