@@ -75,6 +75,8 @@ try {
     await page.locator('input[name="registration-location"]').first().check();
     await page.locator('input[name="registration-company"]').first().check();
     await page.getByRole("button", { name: "Continue" }).click();
+    // The step puts the reader on its heading first; only then does anyone tap a field.
+    await page.waitForFunction(() => document.activeElement?.tagName === "H1");
     if (width < 700) await steady(page, "#registration-password", "create account");
     const create = page.locator('.auth-register-form button[type="submit"]');
     await create.click();
