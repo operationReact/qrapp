@@ -22,6 +22,10 @@ on:
       - "scripts/wall-check.mjs"
       - "scripts/forms-and-party-entrance-check.mjs"
       - "scripts/order-placed-check.mjs"
+      - "scripts/my-orders-check.mjs"
+      - "frontend/src/components/orders/my/**"
+      - "frontend/src/lib/orderHistory.js"
+      - "frontend/src/styles/my-orders.css"
       - "frontend/src/components/order-placed/**"
       - "frontend/src/lib/orderPlaced.js"
       - "frontend/src/styles/order-placed.css"
@@ -82,6 +86,10 @@ on:
       - "scripts/wall-check.mjs"
       - "scripts/forms-and-party-entrance-check.mjs"
       - "scripts/order-placed-check.mjs"
+      - "scripts/my-orders-check.mjs"
+      - "frontend/src/components/orders/my/**"
+      - "frontend/src/lib/orderHistory.js"
+      - "frontend/src/styles/my-orders.css"
       - "frontend/src/components/order-placed/**"
       - "frontend/src/lib/orderPlaced.js"
       - "frontend/src/styles/order-placed.css"
@@ -141,7 +149,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/sidebar-browser"
           npm install --prefix "$RUNNER_TEMP/sidebar-browser" --no-audit --no-fund --save-exact playwright@1.56.1
-          cp scripts/admin-sidebar-check.mjs scripts/operator-onboarding-check.mjs scripts/item-pricing-check.mjs scripts/wall-check.mjs scripts/kitchen-queue-check.mjs scripts/order-screens-check.mjs scripts/party-flow-check.mjs scripts/forms-and-party-entrance-check.mjs scripts/order-placed-check.mjs "$RUNNER_TEMP/sidebar-browser/"
+          cp scripts/admin-sidebar-check.mjs scripts/operator-onboarding-check.mjs scripts/item-pricing-check.mjs scripts/wall-check.mjs scripts/kitchen-queue-check.mjs scripts/order-screens-check.mjs scripts/party-flow-check.mjs scripts/forms-and-party-entrance-check.mjs scripts/order-placed-check.mjs scripts/my-orders-check.mjs "$RUNNER_TEMP/sidebar-browser/"
           "$RUNNER_TEMP/sidebar-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Build and test candidate
         working-directory: frontend
@@ -167,6 +175,7 @@ jobs:
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/party-flow" node "$RUNNER_TEMP/sidebar-browser/party-flow-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/forms-and-party-entrance" node "$RUNNER_TEMP/sidebar-browser/forms-and-party-entrance-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/order-placed" node "$RUNNER_TEMP/sidebar-browser/order-placed-check.mjs"
+          SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/my-orders" node "$RUNNER_TEMP/sidebar-browser/my-orders-check.mjs"
           node --test src/lib/itemPricing.test.js src/lib/moneySummary.test.js src/lib/wall.test.js src/lib/wallAdmin.test.js src/lib/partyOrders.test.js src/lib/celebrations.test.js src/lib/dashboardRange.test.js src/lib/menuEditPayload.test.js src/lib/adminNavigation.test.js
       - name: Capture base screenshots
         if: github.event_name == 'pull_request'
