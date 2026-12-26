@@ -17,8 +17,8 @@ async function open(width, height, { signedIn = false, calm = true } = {}) {
     if (signedIn) { localStorage.setItem("active-location", JSON.stringify(location)); localStorage.setItem("user", JSON.stringify({ ...person, token: "fixture-not-a-real-token", info: person })); }
     // A stand-in for the iPhone's visible area, which the test shrinks and scrolls as the keyboard would.
     const view = new EventTarget(); Object.assign(view, { offsetTop: 0, offsetLeft: 0, pageTop: 0, pageLeft: 0, scale: 1 });
-    // Read live: the window has no real size yet when this runs.
-    window.keyboard = 0; Object.defineProperties(view, { height: { get: () => innerHeight - window.keyboard }, width: { get: () => innerWidth } });
+    // Read live, and too small until the page has loaded, as on a slow start.
+    window.keyboard = 0; Object.defineProperties(view, { height: { get: () => document.readyState === "complete" ? innerHeight - window.keyboard : 200 }, width: { get: () => innerWidth } });
     Object.defineProperty(window, "visualViewport", { value: view, configurable: true });
     window.reveals = 0; const real = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = function (...args) { window.reveals += 1; return real.apply(this, args); };

@@ -65,6 +65,8 @@ export function installMobileKeyboardHandling() {
   const onFocusIn = (event) => {
     if (!isEditable(event.target)) return;
     window.clearTimeout(blurTimer);
+    // The keyboard isn't up yet, so this is the full height, even if the app started before the phone knew its own size.
+    fullHeight = Math.max(fullHeight, visibleHeight());
     waiting = event.target;
     helpSoon();
   };
