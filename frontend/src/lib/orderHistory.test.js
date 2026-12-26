@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { activeFirst, byDay, canReorder, dishesAgain, favouriteOf, inFilter, isDue, paymentLine, progressOf, refundDetails, refundOf, refundsWaiting, statusLabel } from "./orderHistory.js";
+import { activeFirst, byDay, canReorder, dishesAgain, favouriteOf, inFilter, isDue, nowLine, paymentLine, progressOf, refundDetails, refundOf, refundsWaiting, statusLabel, statusOf } from "./orderHistory.js";
 
 const order = (id, status, extra = {}) => ({ id, status, createdAt: `2026-12-2${id}T10:00:00`, total: 110, paymentStatus: "PAID", paymentMethod: "RAZORPAY", items: [{ itemId: id, name: "Masala Dosa", quantity: 1 }], ...extra });
 
@@ -14,9 +14,16 @@ test("only an unpaid stall order that is still open is money to hand over", () =
   assert.equal(isDue(order(1, "READY", stall)), true);
   assert.equal(isDue(order(1, "CANCELLED", stall)), false);
   assert.equal(isDue(order(1, "READY", { paymentStatus: "PENDING" })), false);
-  assert.equal(paymentLine(order(1, "ORDER_PLACED", { paymentStatus: "PENDING" })), "Payment pending");
+  assert.equal(paymentLine(order(1, "ORDER_PLACED", { paymentStatus: "PENDING" })), "Not paid");
   assert.equal(paymentLine(order(1, "ORDER_PLACED", { paymentStatus: "FAILED" })), "Payment failed");
   assert.equal(paymentLine(order(1, "CANCELLED", stall)), "Not paid");
+});
+
+test("an online payment that never finished is not an order the kitchen has", () => {
+  const unpaid = { paymentStatus: "PENDING" };
+  for (const [status, extra, seen] of [["ORDER_PLACED", unpaid, "UNPAID"], ["PRE_ORDERED", { ...unpaid, paymentMethod: "PHONEPE" }, "UNPAID"], ["ORDER_PLACED", {}, "ORDER_PLACED"], ["ORDER_PLACED", { ...unpaid, paymentMethod: "PAY_AT_STALL" }, "ORDER_PLACED"], ["PREPARING", unpaid, "PREPARING"], ["CANCELLED", unpaid, "CANCELLED"]]) assert.equal(statusOf(order(1, status, extra)), seen);
+  assert.equal(nowLine(order(1, "ORDER_PLACED", unpaid)), "Payment not finished");
+  assert.deepEqual(activeFirst([order(2, "ORDER_PLACED", unpaid), order(1, "ORDER_PLACED")]).map(({ id }) => id), [1, 2]);
 });
 
 test("a cancelled order says where its money is", () => {

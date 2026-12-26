@@ -8,7 +8,7 @@ import { FormNotice } from "@/components/ui/form-notice";
 import { formatOrderDate, formatOrderTime } from "@/components/orders/orderPresentation";
 import { pickupLabel } from "@/components/PreOrderSchedulePicker";
 import { parseApiError } from "@/lib/api-error-parser";
-import { canReorder, isActive, orderCall, paymentLine, refundDetails, refundOf, rupees, statusLabel, statusOf } from "@/lib/orderHistory";
+import { canReorder, isActive, orderCall, paymentLine, refundDetails, refundOf, rupees, statusLabel, statusOf, UNPAID_NOTE } from "@/lib/orderHistory";
 import { cancelMyOrder, downloadInvoice } from "@/services/order-service";
 import { Photo, Steps } from "./parts";
 
@@ -47,8 +47,8 @@ export default function OrderSheet({ order, onClose, onReorder, onReschedule }) 
       <div className="mo-sheet-body">
         <header><DrawerTitle className="mo-sheet-number">{orderCall(order)}</DrawerTitle><p><strong>{statusLabel(order)}</strong><span>{stamp(order.createdAt)}</span></p><DrawerClose className="mo-round" aria-label="Close"><XIcon weight="bold" /></DrawerClose></header>
         <DrawerDescription className="mo-sheet-where">{order.locationName}<span>{order.orderNumber}</span></DrawerDescription>
-        {isActive(order) && <Steps order={order} />}
-        {order.preOrder && order.scheduledAt && <section className="mo-pickup"><p>Pickup<strong>{pickupLabel(order.scheduledAt)}</strong></p>{open && <button type="button" onClick={() => onReschedule(order)}>Change time</button>}</section>}
+        {status === "UNPAID" ? <p className="mo-unpaid">{UNPAID_NOTE}</p> : isActive(order) && <Steps order={order} />}
+        {order.preOrder && order.scheduledAt && <section className="mo-pickup"><p>Pickup<strong>{pickupLabel(order.scheduledAt)}</strong></p>{open && status !== "UNPAID" && <button type="button" onClick={() => onReschedule(order)}>Change time</button>}</section>}
         <Refund order={order} />
         {items.length ? <ul className="mo-items">{items.map((item, i) => <li key={`${item.itemId ?? item.name}-${i}`}><Photo url={item.imageUrl} /><VegMark veg={item.isVeg} /><span>{item.name || "Item"} <small>× {item.quantity}</small></span><strong>{rupees((item.price || 0) * (item.quantity || 0))}</strong></li>)}</ul> : <p className="mo-items-none">Item details aren’t available.</p>}
         <p className="mo-total"><span>{paymentLine(order)}</span><strong>{rupees(order.total)}</strong></p>

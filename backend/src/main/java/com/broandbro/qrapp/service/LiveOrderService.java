@@ -59,7 +59,9 @@ public class LiveOrderService {
         if (order.getStatus() == OrderStatus.CANCELLED) {
             // The customer needs telling only when somebody else cancelled it.
             boolean byCustomer = order.getCancelledBy() != null && order.getCancelledBy().startsWith("CUSTOMER:");
-            return !byCustomer && order.getCancelledAt() != null && order.getCancelledAt().isAfter(now.minus(CANCELLED_NOTICE));
+            // A checkout that was never paid was not an order to the customer either.
+            boolean neverPaid = "SYSTEM".equals(order.getCancelledBy()) && "PENDING".equalsIgnoreCase(order.getPaymentStatus());
+            return !byCustomer && !neverPaid && order.getCancelledAt() != null && order.getCancelledAt().isAfter(now.minus(CANCELLED_NOTICE));
         }
         if (!reachedKitchen(order)) return false;
         if (order.getStatus() == OrderStatus.READY) return changed.isAfter(now.minus(FORGOTTEN_READY));

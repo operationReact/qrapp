@@ -6,7 +6,10 @@ import static org.mockito.Mockito.*;
 
 import com.broandbro.qrapp.dto.CreateRazorpayOrderRequest;
 import com.broandbro.qrapp.dto.VerifyPaymentRequest;
+import com.broandbro.qrapp.entity.Order;
 import com.broandbro.qrapp.entity.User;
+import com.broandbro.qrapp.enums.OrderStatus;
+import com.broandbro.qrapp.enums.PaymentMethod;
 import com.broandbro.qrapp.enums.TransactionStatus;
 import com.broandbro.qrapp.entity.UserRole;
 import com.broandbro.qrapp.exception.InsufficientBalanceException;
@@ -212,6 +215,42 @@ class WalletMoneyDatabaseTest {
         assertBalance("0");
         wallets.completeRazorpayTopUp(abandoned, "pay_late", 50000L);
         assertBalance("500.00");
+    }
+
+    private Order order(String razorpayId, int minutesAgo, PaymentMethod method, OrderStatus status) {
+        Order order = new Order();
+        order.setUserId(customer.getId());
+        order.setStatus(status);
+        order.setPaymentStatus("PENDING");
+        order.setPaymentMethod(method);
+        order.setRazorpayOrderId(razorpayId);
+        order.setCreatedAt(BusinessTime.now().minusMinutes(minutesAgo));
+        return orders.save(order);
+    }
+
+    @Test
+    void forgottenUnpaidOrdersAreAskedAboutOnceMoreThenClosedOrSentToTheKitchen() {
+        Order unpaid = order("order_unpaid", 3000, PaymentMethod.RAZORPAY, OrderStatus.ORDER_PLACED), paid = order("order_paid", 3000, PaymentMethod.RAZORPAY, OrderStatus.PRE_ORDERED);
+        Order paying = order("order_paying", 3000, PaymentMethod.RAZORPAY, OrderStatus.ORDER_PLACED), fresh = order("order_fresh", 5, PaymentMethod.RAZORPAY, OrderStatus.ORDER_PLACED);
+        order(null, 3000, PaymentMethod.PAY_AT_STALL, OrderStatus.ORDER_PLACED);
+        order("order_closed", 3000, PaymentMethod.RAZORPAY, OrderStatus.CANCELLED);
+        checks.track("order_fresh", RazorpayPaymentChecks.ORDER);
+        db.update("UPDATE razorpay_payment_checks SET next_check_at = now() WHERE provider_order_id = 'order_fresh'");
+        when(razorpay.orderPayments("order_unpaid")).thenReturn(List.of(new OrderPayment("pay_no", "failed", 9900, 0)));
+        when(razorpay.orderPayments("order_fresh")).thenReturn(List.of());
+        when(razorpay.orderPayments("order_paid")).thenReturn(List.of(new OrderPayment("pay_yes", "captured", 9900, 0)));
+        when(razorpay.orderPayments("order_paying")).thenReturn(List.of(new OrderPayment("pay_wait", "authorized", 9900, 0)));
+        reconciliation.pickUpForgottenOrders();
+        reconciliation.pickUpForgottenOrders();
+        reconciliation.sweep();
+        verify(orderService).cancelUnpaidOrder(eq(unpaid.getId()), anyString());
+        verify(orderService).markOrderPaidByRazorpayOrderId("order_paid", "pay_yes");
+        verify(orderService, never()).cancelUnpaidOrder(eq(paid.getId()), anyString());
+        verify(orderService, never()).cancelUnpaidOrder(eq(paying.getId()), anyString());
+        verify(orderService, never()).cancelUnpaidOrder(eq(fresh.getId()), anyString());
+        verify(razorpay, never()).orderPayments("order_closed");
+        verifyNoMoreInteractions(orderService);
+        assertTrue(checks.mayAskNow("order_unpaid"), "a late payment is still looked for");
     }
 
     @Test

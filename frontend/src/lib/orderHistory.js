@@ -2,13 +2,18 @@
 import { hasFood, orderCall } from "./liveOrder.js";
 
 const SAME = { PLACED: "ORDER_PLACED", ACKNOWLEDGED: "ORDER_PLACED" };
-export const statusOf = (order) => { const status = String(order?.status ?? "").trim().toUpperCase(); return SAME[status] || status; };
+const paid = (order) => String(order?.paymentStatus ?? "PENDING").trim().toUpperCase();
+/** Where an order is. An online payment that never finished is its own case: the kitchen does not see that order. */
+export const statusOf = (order) => {
+  const raw = String(order?.status ?? "").trim().toUpperCase(), status = SAME[raw] || raw;
+  return ["ORDER_PLACED", "PRE_ORDERED"].includes(status) && ["RAZORPAY", "PHONEPE"].includes(order?.paymentMethod) && ["PENDING", "FAILED"].includes(paid(order)) ? "UNPAID" : status;
+};
 /** Active orders, the ones to act on first at the front. */
-export const ACTIVE = ["READY", "PREPARING", "ORDER_PLACED", "PRE_ORDERED"];
+export const ACTIVE = ["READY", "PREPARING", "ORDER_PLACED", "PRE_ORDERED", "UNPAID"];
 export const isActive = (order) => ACTIVE.includes(statusOf(order));
 
 export const FILTERS = [["ALL", "All"], ["ACTIVE", "Active"], ["COMPLETED", "Collected"], ["CANCELLED", "Cancelled"]];
-export const STAGES = [["ALL", "All"], ["READY", "Ready"], ["PREPARING", "Cooking"], ["ORDER_PLACED", "Placed"], ["PRE_ORDERED", "To confirm"]];
+export const STAGES = [["ALL", "All"], ["READY", "Ready"], ["PREPARING", "Cooking"], ["ORDER_PLACED", "Placed"], ["PRE_ORDERED", "To confirm"], ["UNPAID", "Not paid"]];
 
 const time = (order) => Date.parse(order?.createdAt) || 0;
 export const newestFirst = (orders) => [...orders].sort((a, b) => time(b) - time(a) || b.id - a.id);
@@ -17,7 +22,7 @@ export const inFilter = (order, filter) => filter === "ALL" || (filter === "ACTI
 
 export function statusLabel(order) {
   const status = statusOf(order);
-  return { READY: "Ready", PREPARING: hasFood(order) ? "Cooking" : "Being made", ORDER_PLACED: order?.preOrder ? "Confirmed" : "Placed", PRE_ORDERED: "Waiting to confirm", COMPLETED: "Collected", CANCELLED: "Cancelled" }[status] || "Order update";
+  return { READY: "Ready", PREPARING: hasFood(order) ? "Cooking" : "Being made", ORDER_PLACED: order?.preOrder ? "Confirmed" : "Placed", PRE_ORDERED: "Waiting to confirm", UNPAID: "Payment not finished", COMPLETED: "Collected", CANCELLED: "Cancelled" }[status] || "Order update";
 }
 
 export function progressOf(order) {
@@ -30,18 +35,17 @@ export const itemsText = (order) => { const count = (order?.items || []).reduce(
 export const nameOf = (order) => { const items = order?.items || []; return items.length ? `${items[0].name || "Item"}${items.length > 1 ? ` + ${items.length - 1} more` : ""}` : "Your order"; };
 export const rupees = (amount) => `₹${Number(amount || 0).toLocaleString("en-IN", { minimumFractionDigits: Number(amount || 0) % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
-const payment = (order) => String(order?.paymentStatus ?? "PENDING").trim().toUpperCase();
 /** Money to hand over at the counter for this order. */
-export const isDue = (order) => isActive(order) && payment(order) === "PENDING" && order.paymentMethod === "PAY_AT_STALL";
+export const isDue = (order) => isActive(order) && paid(order) === "PENDING" && order.paymentMethod === "PAY_AT_STALL";
 const BY = { WALLET: "from wallet", PHONEPE: "with PhonePe", RAZORPAY: "online", PAY_AT_STALL: "at the stall" };
 export function paymentLine(order) {
-  const state = payment(order), by = BY[order?.paymentMethod];
+  const state = paid(order), by = BY[order?.paymentMethod];
   if (state === "PAID") return by ? `Paid ${by}` : "Paid";
   if (state === "REFUNDED") return "Refunded";
   if (state === "FAILED") return "Payment failed";
   if (state.includes("PROCESSING")) return "Payment is being checked";
   if (!isActive(order)) return "Not paid";
-  return isDue(order) ? "Pay at the stall" : "Payment pending";
+  return isDue(order) ? "Pay at the stall" : statusOf(order) === "UNPAID" ? "Not paid" : "Payment pending";
 }
 
 /** The refund of a cancelled order in one line, then step by step. Null when there is nothing to say. */
@@ -127,7 +131,10 @@ export const refundsWaiting = (orders) => orders.filter((order) => statusOf(orde
 /** One plain sentence for where an open order is. */
 export function nowLine(order) {
   const status = statusOf(order);
-  return { READY: "Ready, come and collect", PREPARING: hasFood(order) ? "Cooking right now" : "Being made right now", ORDER_PLACED: order?.preOrder ? "Confirmed for your pickup time" : "The kitchen will start soon", PRE_ORDERED: "Waiting for the food court to confirm" }[status] || statusLabel(order);
+  return { READY: "Ready, come and collect", PREPARING: hasFood(order) ? "Cooking right now" : "Being made right now", ORDER_PLACED: order?.preOrder ? "Confirmed for your pickup time" : "The kitchen will start soon", UNPAID: "Payment not finished", PRE_ORDERED: "Waiting for the food court to confirm" }[status] || statusLabel(order);
 }
 
 export { orderCall };
+
+/** For an order whose online payment never finished. */
+export const UNPAID_NOTE = "This order hasn’t reached the kitchen. If you did pay, it updates by itself in a few minutes. If not, it closes and nothing is charged.";
