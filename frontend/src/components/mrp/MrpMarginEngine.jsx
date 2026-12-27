@@ -13,7 +13,7 @@ const draft=()=>({supplier:"",supplierGstin:"",buyerGstin:"",invoiceNumber:"",in
 const error=e=>e?.response?.data?.message||e?.response?.data?.error||"Unable to complete the request. Check the details and try again.";
 const cash=n=>n==null?"—":rupees(n);
 const paise=n=>Math.round(Number(n||0)*100);
-const payload=d=>({...d,invoiceTotal:Number(d.invoiceTotal),lines:d.lines.map(({description,...l})=>({...l,productId:Number(l.productId),quantity:Number(l.quantity),grossCost:Number(l.grossCost),inputTax:Number(l.inputTax),expiryDate:l.expiryDate||null}))});
+const payload=d=>({...d,invoiceTotal:Number(d.invoiceTotal),lines:d.lines.map(l=>({productId:Number(l.productId),batchCode:l.batchCode,hsn:l.hsn,quantity:Number(l.quantity),grossCost:Number(l.grossCost),inputTax:Number(l.inputTax),expiryDate:l.expiryDate||null}))});
 function Total({label,value}) {return <div className="mrpe-row"><span>{label}</span><b>{cash(value)}</b></div>}
 Total.propTypes={label:PropTypes.string.isRequired,value:PropTypes.oneOfType([PropTypes.string,PropTypes.number])};
 function QueryState({q}) {return q.isLoading?<p className="kh-note" role="status">Loading…</p>:q.isError?<p className="kh-error" role="alert">{error(q.error)}</p>:null}
@@ -80,7 +80,7 @@ function Terms({locationId,admin}) {
  const q=useQuery({queryKey:["mrp-terms",locationId],queryFn:()=>getMrpTerms(locationId)});
  const total=paise(t.operatorPct)+paise(t.venuePct)+paise(t.platformPct);
  const save=useMutation({mutationFn:()=>saveMrpTerms(locationId,{...t,operatorPct:Number(t.operatorPct),venuePct:Number(t.venuePct),platformPct:Number(t.platformPct)}),onSuccess:()=>client.invalidateQueries({queryKey:["mrp-terms",locationId]})});
- return <><div><h2 className="kh-h">MRP margin sharing rules</h2><p className="kh-note">Effective-dated rules apply only to the draft MRP margin report, not prepared food or payouts.</p></div>
+ return <><div><h2 className="kh-h">MRP margin sharing rules</h2><p className="kh-note">Effective-dated rules apply only to the draft MRP margin report. Existing settlement fees remain unchanged until separately approved.</p></div>
  {admin&&<form className="mrpe-card" onSubmit={e=>{e.preventDefault();if(total===10000)save.mutate()}}><div className="mrpe-fields">{[["effectiveDate","Effective date","date"],["operatorPct","Operator (%)","number"],["venuePct","Venue (%)","number"],["platformPct","Bro & Bro (%)","number"],["reference","Agreement reference"]].map(([k,label,type])=><Field key={k} label={label} type={type} step={type==="number"?"0.01":undefined} value={t[k]} change={v=>setT(old=>({...old,[k]:v}))}/>)}</div><p className="kh-note">Total {total/100}% · Future effective date required.</p>{save.isError&&<p className="kh-error" role="alert">{error(save.error)}</p>}{save.isSuccess&&<p className="kh-ok">Rules saved.</p>}<button className="kh-btn kh-go" disabled={total!==10000||save.isPending}>Save draft rules</button></form>}
  <QueryState q={q}/>{(q.data||[]).map(r=><div className="mrpe-card" key={r.effectiveDate}><b>Effective {r.effectiveDate}</b><div className="mrpe-row"><span>Operator {r.operatorPct}%</span><span>Venue {r.venuePct}%</span><span>Platform {r.platformPct}%</span></div><p className="kh-note">{r.reference}</p></div>)}</>;
 }

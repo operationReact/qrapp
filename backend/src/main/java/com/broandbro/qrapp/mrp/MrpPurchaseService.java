@@ -120,7 +120,7 @@ public class MrpPurchaseService {
     @Transactional
     public void review(Authentication auth,Long location,Long id,Review review) {
         User user=actor(auth,location);access.requireSuperAdmin(user);
-        if(review==null||!Set.of("ELIGIBLE","INELIGIBLE").contains(review.status()))throw bad("invalid_itc_status");
+        if(review==null||review.status()==null||!Set.of("ELIGIBLE","INELIGIBLE").contains(review.status()))throw bad("invalid_itc_status");
         String evidence=required(review.evidence(),200);
         int changed=db.update("""
             UPDATE mrp_purchase_batch b SET itc_status=?,itc_evidence=?,itc_reviewed_by=?,itc_reviewed_at=now()

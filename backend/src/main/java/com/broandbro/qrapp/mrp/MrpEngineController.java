@@ -33,8 +33,8 @@ public class MrpEngineController {
     }
     @PostMapping(value="/purchases",consumes=MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public Map<String,Object> receive(Authentication auth,@RequestParam Long locationId,@RequestPart MrpPurchaseService.Receipt receipt,
-                                      @RequestPart(required=false) MultipartFile file) throws IOException {
+    public Map<String,Object> receive(Authentication auth,@RequestParam Long locationId,@RequestPart("receipt") MrpPurchaseService.Receipt receipt,
+                                      @RequestPart(value="file",required=false) MultipartFile file) throws IOException {
         return purchases.receive(auth,locationId,receipt,file==null?null:BillFile.of(file.getOriginalFilename(),file.getBytes()));
     }
     @GetMapping("/purchases")
