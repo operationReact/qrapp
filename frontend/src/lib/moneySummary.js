@@ -3,7 +3,8 @@ import { VENDOR, addUp } from "./itemPricing.js";
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const fix = value => Math.round((value + Number.EPSILON) * 100) / 100;
 const known = rows => (rows || []).filter(row => row.operatingModel !== "NOT_SET");
-const gstOf = total => fix(total.gst + total.commissionTax);
+// GST on an operator's own packed products is passed on: the operator pays it, not us.
+const gstOf = total => fix(total.gst - total.operatorPackedGst + total.commissionTax);
 
 /** Turns the earnings report into the super admin's three questions: what we keep, what GST is due, and what operators get. */
 export function moneySummary(report) {
@@ -18,17 +19,19 @@ export function moneySummary(report) {
       rows: [
         operated.length > 0 && { key: "platform", name: "Platform fee", note: "for the software", value: fees.platformFee },
         operated.length > 0 && { key: "revenue", name: "Revenue share", note: "from operators' sales", value: fees.revenueShare },
+        fees.mrpShare > 0 && { key: "mrp", name: "MRP share", note: "from operators' own packed products", value: fees.mrpShare },
+        fees.ourPackedLeft !== 0 && { key: "stock", name: "Our MRP stock at operators", note: "after cost, GST and their fee", value: fix(fees.ourPackedLeft - fees.ourPackedCost) },
         own.length > 0 && { key: "own", name: "Profit at our own counters", note: "after food cost, GST and payment fees", value: ours.broEarns },
       ].filter(Boolean) },
     { key: "gst", name: "GST to pay", value: gstOf(total), days: daily(gstOf), empty: "No GST in this period yet.",
       note: rows.length ? "As recorded on orders, before any credit for GST on your purchases." : null,
       rows: rows.length ? [
         { key: "food", name: "GST on food", note: "collected from customers", value: fix(total.gst - total.packedGst) },
-        total.packedSales > 0 && { key: "packed", name: "GST on MRP products", note: "inside the MRP", value: total.packedGst },
+        total.packedSales > 0 && fix(total.packedGst - total.operatorPackedGst) > 0 && { key: "packed", name: "GST on our MRP products", note: "before GST paid on stock bills", value: fix(total.packedGst - total.operatorPackedGst) },
         operated.length > 0 && { key: "fees", name: "GST on our fees", note: "charged to operators", value: total.commissionTax },
       ].filter(Boolean) : [] },
     { key: "operators", name: "Operators get", value: total.vendorReceives, days: daily(sum => sum.vendorReceives), empty: "No operator sales in this period yet.",
-      note: operated.length ? "After GST, our fees and payment fees. Food cost is theirs to pay from this." : null,
+      note: operated.length ? `After GST, our fees and payment fees. Food cost is theirs to pay from this.${fees.operatorPackedGst > 0 ? ` We also pass on ₹${fees.operatorPackedGst.toFixed(2)} GST on their own MRP products, for them to pay.` : ""}` : null,
       rows: operated.map(row => ({ key: `${row.locationId}-${row.operatorName}`, name: row.operatorName || row.locationName, note: row.operatorName ? row.locationName : null, value: Number(row.vendorReceives) })) },
   ];
   return {

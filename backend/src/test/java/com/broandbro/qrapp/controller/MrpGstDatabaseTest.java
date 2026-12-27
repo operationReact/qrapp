@@ -43,7 +43,6 @@ class MrpGstDatabaseTest extends OperatingModelDatabaseTest {
         auth = mock(Authentication.class);
         when(auth.getName()).thenReturn("owner");
         today = db.queryForObject("SELECT current_date", LocalDate.class);
-        agreement(1, 7, 10);
         db.execute("INSERT INTO location_operating_model_revision(location_id,operating_model,platform_commission,space_commission,created_by) VALUES (2,'SELF_OPERATED',0,0,'test')");
     }
 
@@ -70,6 +69,7 @@ class MrpGstDatabaseTest extends OperatingModelDatabaseTest {
     @SuppressWarnings("unchecked") private static List<Map<String, Object>> list(Map<String, Object> map, String key) { return (List<Map<String, Object>>) map.get(key); }
 
     @Test void anOperatorsColaIsSettledToTheLastPaisa() {
+        agreement(1, 7, 10);
         assertEquals("operator_gstin_required", assertThrows(ResponseStatusException.class,
                 () -> mrp.saveTerms(1L, new MrpGstController.Terms("OPERATOR", new BigDecimal("5"), revision(1)), auth)).getReason());
         mrp.saveOperator(1L, new MrpGstController.OperatorGst("36aaaaa1111a1z1", "Kukatpally, Hyderabad"));
@@ -92,6 +92,7 @@ class MrpGstDatabaseTest extends OperatingModelDatabaseTest {
     }
 
     @Test void aFullRefundTakesBackExactlyWhatTheOperatorWasPaid() {
+        agreement(1, 7, 10);
         mrp.saveOperator(1L, new MrpGstController.OperatorGst("36AAAAA1111A1Z1", "Kukatpally"));
         mrp.saveTerms(1L, new MrpGstController.Terms("OPERATOR", new BigDecimal("5"), revision(1)), auth);
         order(1, 1, "WALLET", "105", "40");
@@ -115,6 +116,7 @@ class MrpGstDatabaseTest extends OperatingModelDatabaseTest {
     }
 
     @Test void ourColaAtAnOperatorsCounterPaysOnlyAFeeToTheOperator() {
+        agreement(1, 7, 10);
         mrp.saveTerms(1L, new MrpGstController.Terms("COMPANY", new BigDecimal("5"), revision(1)), auth);
         order(1, 1, "RAZORPAY", "105", "960");
         var preview = models.preview(1L, 1L, today, today);
@@ -124,6 +126,7 @@ class MrpGstDatabaseTest extends OperatingModelDatabaseTest {
     }
 
     @Test void termsNeedAFreshPageSurviveOtherEditsAndDoNotPassToANewOperator() {
+        agreement(1, 7, 10);
         Long before = revision(1);
         mrp.saveTerms(1L, new MrpGstController.Terms("COMPANY", new BigDecimal("4.5"), before), auth);
         assertThrows(ResponseStatusException.class, () -> mrp.saveTerms(1L, new MrpGstController.Terms("COMPANY", BigDecimal.ONE, before), auth));

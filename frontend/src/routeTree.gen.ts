@@ -72,6 +72,7 @@ import { Route as AdminPartnersRouteImport } from './routes/admin/partners'
 import { Route as AdminOpsCenterRouteImport } from './routes/admin/ops-center'
 import { Route as AdminOperatorsRouteImport } from './routes/admin/operators'
 import { Route as AdminMyAgreementsRouteImport } from './routes/admin/my-agreements'
+import { Route as AdminMrpGstRouteImport } from './routes/admin/mrp-gst'
 import { Route as AdminMenuVisibilityRouteImport } from './routes/admin/menu-visibility'
 import { Route as AdminLocationStaffRouteImport } from './routes/admin/location-staff'
 import { Route as AdminLocationExpensesRouteImport } from './routes/admin/location-expenses'
@@ -459,6 +460,11 @@ const AdminOperatorsRoute = AdminOperatorsRouteImport.update({
 const AdminMyAgreementsRoute = AdminMyAgreementsRouteImport.update({
   id: '/my-agreements',
   path: '/my-agreements',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminMrpGstRoute = AdminMrpGstRouteImport.update({
+  id: '/mrp-gst',
+  path: '/mrp-gst',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminMenuVisibilityRoute = AdminMenuVisibilityRouteImport.update({
@@ -898,6 +904,7 @@ export interface FileRoutesByFullPath {
   '/admin/location-expenses': typeof AdminLocationExpensesRoute
   '/admin/location-staff': typeof AdminLocationStaffRoute
   '/admin/menu-visibility': typeof AdminMenuVisibilityRoute
+  '/admin/mrp-gst': typeof AdminMrpGstRoute
   '/admin/my-agreements': typeof AdminMyAgreementsRoute
   '/admin/operators': typeof AdminOperatorsRoute
   '/admin/ops-center': typeof AdminOpsCenterRoute
@@ -1032,6 +1039,7 @@ export interface FileRoutesByTo {
   '/admin/location-expenses': typeof AdminLocationExpensesRoute
   '/admin/location-staff': typeof AdminLocationStaffRoute
   '/admin/menu-visibility': typeof AdminMenuVisibilityRoute
+  '/admin/mrp-gst': typeof AdminMrpGstRoute
   '/admin/my-agreements': typeof AdminMyAgreementsRoute
   '/admin/operators': typeof AdminOperatorsRoute
   '/admin/ops-center': typeof AdminOpsCenterRoute
@@ -1170,6 +1178,7 @@ export interface FileRoutesById {
   '/admin/location-expenses': typeof AdminLocationExpensesRoute
   '/admin/location-staff': typeof AdminLocationStaffRoute
   '/admin/menu-visibility': typeof AdminMenuVisibilityRoute
+  '/admin/mrp-gst': typeof AdminMrpGstRoute
   '/admin/my-agreements': typeof AdminMyAgreementsRoute
   '/admin/operators': typeof AdminOperatorsRoute
   '/admin/ops-center': typeof AdminOpsCenterRoute
@@ -1309,6 +1318,7 @@ export interface FileRouteTypes {
     | '/admin/location-expenses'
     | '/admin/location-staff'
     | '/admin/menu-visibility'
+    | '/admin/mrp-gst'
     | '/admin/my-agreements'
     | '/admin/operators'
     | '/admin/ops-center'
@@ -1443,6 +1453,7 @@ export interface FileRouteTypes {
     | '/admin/location-expenses'
     | '/admin/location-staff'
     | '/admin/menu-visibility'
+    | '/admin/mrp-gst'
     | '/admin/my-agreements'
     | '/admin/operators'
     | '/admin/ops-center'
@@ -1580,6 +1591,7 @@ export interface FileRouteTypes {
     | '/admin/location-expenses'
     | '/admin/location-staff'
     | '/admin/menu-visibility'
+    | '/admin/mrp-gst'
     | '/admin/my-agreements'
     | '/admin/operators'
     | '/admin/ops-center'
@@ -2155,6 +2167,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminMyAgreementsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/mrp-gst': {
+      id: '/admin/mrp-gst'
+      path: '/mrp-gst'
+      fullPath: '/admin/mrp-gst'
+      preLoaderRoute: typeof AdminMrpGstRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/menu-visibility': {
       id: '/admin/menu-visibility'
       path: '/menu-visibility'
@@ -2675,6 +2694,7 @@ interface AdminRouteChildren {
   AdminLocationExpensesRoute: typeof AdminLocationExpensesRoute
   AdminLocationStaffRoute: typeof AdminLocationStaffRoute
   AdminMenuVisibilityRoute: typeof AdminMenuVisibilityRoute
+  AdminMrpGstRoute: typeof AdminMrpGstRoute
   AdminMyAgreementsRoute: typeof AdminMyAgreementsRoute
   AdminOperatorsRoute: typeof AdminOperatorsRoute
   AdminOpsCenterRoute: typeof AdminOpsCenterRoute
@@ -2752,6 +2772,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminLocationExpensesRoute: AdminLocationExpensesRoute,
   AdminLocationStaffRoute: AdminLocationStaffRoute,
   AdminMenuVisibilityRoute: AdminMenuVisibilityRoute,
+  AdminMrpGstRoute: AdminMrpGstRoute,
   AdminMyAgreementsRoute: AdminMyAgreementsRoute,
   AdminOperatorsRoute: AdminOperatorsRoute,
   AdminOpsCenterRoute: AdminOpsCenterRoute,

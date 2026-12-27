@@ -30,10 +30,10 @@ function Earnings() {
       {unset.orders > 0 && <p className="ern-note"><strong>{unset.orders} {unset.orders === 1 ? "order" : "orders"} worth {rupees(unset.sales)} not counted.</strong> They were placed before the location was set as self-operated or vendor operated. <Link to="/admin/operators">Set location types</Link></p>}
       {counted.length === 0 ? <p className="ern-card">No paid, finished orders in this period.</p> : <>
         <section className="ern-hero" aria-label="Bro & Bro earnings"><span>Bro &amp; Bro earns</span><strong>{rupees(total.broEarns)}</strong>
-          <dl>{fees.orders > 0 && <><div><dt>Platform fees</dt><dd>{rupees(fees.platformFee)}</dd></div><div><dt>Revenue share</dt><dd>{rupees(fees.revenueShare)}</dd></div></>}
+          <dl>{fees.orders > 0 && <><div><dt>Platform fees</dt><dd>{rupees(fees.platformFee)}</dd></div><div><dt>Revenue share</dt><dd>{rupees(fees.revenueShare)}</dd></div>{fees.mrpShare > 0 && <div><dt>MRP share</dt><dd>{rupees(fees.mrpShare)}</dd></div>}{fees.ourPackedLeft !== 0 && <div><dt>Our MRP stock at operators</dt><dd>{rupees(fees.ourPackedLeft - fees.ourPackedCost)}</dd></div>}</>}
             {own.orders > 0 && <div><dt>Profit at self-operated locations</dt><dd>{rupees(own.broEarns)}</dd></div>}</dl></section>
         <section className="ern-card"><h2>Total sales <span>{rupees(total.sales)}</span></h2>
-          <Bar total={total} own={own} />
+          <Bar total={total} own={own} fees={fees} />
           <p className="ern-small">{total.orders} orders. Before rent, salaries and other expenses.{total.gatewayEstimated && " Some gateway fees are estimated until the payment company confirms them."}</p>
           {total.quantityWithoutCost > 0 && <p className="ern-note">{total.quantityWithoutCost} items sold have no food cost, so real profit is lower. <Link to="/admin/menu">Add missing costs</Link></p>}</section>
         <Rows title="By location" rows={known(locations)} nameOf={row => row.locationName} noteOf={row => [TYPES[row.operatingModel], row.operatorName, `${row.orders} orders`]} />
@@ -44,9 +44,9 @@ function Earnings() {
   </main>;
 }
 
-function Bar({ total, own }) {
-  const parts = [["Bro & Bro earns", total.broEarns, "#9f1b32"], ["Paid to operators", total.vendorReceives, "#1d6f5c"], ["Food cost at self-operated locations", own.foodCost, "#a8a29e"],
-    ["GST to government", total.gst + total.commissionTax, "#e3a63a"], ["Payment gateway, with GST", total.gateway, "#7c8fb0"]].filter(([, value]) => Math.abs(value) >= 0.005);
+function Bar({ total, own, fees }) {
+  const parts = [["Bro & Bro earns", total.broEarns, "#9f1b32"], ["Paid to operators", total.vendorReceives, "#1d6f5c"], ["What our food and stock cost", own.foodCost + fees.ourPackedCost, "#a8a29e"],
+    ["GST we pay the government", total.gst - total.operatorPackedGst + total.commissionTax, "#e3a63a"], ["MRP GST passed to operators", total.operatorPackedGst, "#c98a2b"], ["Payment gateway, with GST", total.gateway, "#7c8fb0"]].filter(([, value]) => Math.abs(value) >= 0.005);
   return <><div className="ern-bar" aria-hidden="true">{parts.map(([name, value, color]) => <i key={name} style={{ width: `${Math.max(0, value) / total.sales * 100}%`, background: color }} />)}</div>
     <ul className="ern-parts">{parts.map(([name, value, color]) => <li key={name}><i aria-hidden="true" style={{ background: color }} /><span>{name}</span><b>{rupees(value)}</b></li>)}</ul></>;
 }
