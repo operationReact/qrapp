@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { hasRole, ROLE } from "@/lib/roles";
 import { rupees } from "@/lib/expenseBills";
 import { getCatalogProducts, getMrpPurchases, getMrpBatches, getMrpTerms, getMrpMargins, readMrpBill, receiveMrpPurchase, reviewMrpItc, saveMrpTerms } from "@/services/mrp-product-service";
+import MrpAccounting from "./MrpAccounting";
 import "@/styles/mrp-margin-engine.css";
 
 const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -23,7 +24,7 @@ Field.propTypes={label:PropTypes.string.isRequired,value:PropTypes.oneOfType([Pr
 
 export default function MrpMarginEngine({locationId,tab}) {
  const {user}=useAuth(),admin=hasRole(user,ROLE.SUPER_ADMIN,locationId);
- return <div className="mrpe">{tab==="purchases"?<Purchases locationId={locationId}/>:tab==="gst"?<Batches locationId={locationId} admin={admin}/>:tab==="margin"?<Margins locationId={locationId}/>:<Terms locationId={locationId} admin={admin}/>}</div>;
+ return <div className="mrpe">{tab==="purchases"?<Purchases locationId={locationId}/>:tab==="gst"?<Batches locationId={locationId} admin={admin}/>:tab==="margin"?<Margins locationId={locationId}/>:tab==="accounting"?<MrpAccounting key={locationId} locationId={locationId}/>:<Terms locationId={locationId} admin={admin}/>}</div>;
 }
 MrpMarginEngine.propTypes={locationId:PropTypes.string.isRequired,tab:PropTypes.string.isRequired};
 

@@ -60,7 +60,7 @@ function Products({ locationId, locationName }) {
   const close = () => setScreen(null), filtered = filter.view !== "all" || filter.category || filter.search;
 
   return <main className="kh kh-page mx mx-page">
-    <nav className="kh-tabs mrpe-tabs" aria-label="MRP products workspace">{[["products","Products"],["purchases","Purchases"],["gst","GST & ITC"],["margin","Margin"],["rules","Sharing rules"]].map(([key,label])=><button key={key} type="button" aria-selected={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
+    <nav className="kh-tabs mrpe-tabs" aria-label="MRP products workspace">{[["products","Products"],["purchases","Purchases"],["gst","GST & ITC"],["margin","Margin"],["accounting","Accounting"],["rules","Sharing rules"]].map(([key,label])=><button key={key} type="button" aria-selected={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
     {tab!=="products"?<MrpMarginEngine locationId={locationId} tab={tab}/>:<>
     <div className="kh-dock iv-dock">
       <button type="button" className="kh-scan" onClick={() => open("add")}><PlusIcon weight="bold" />Add product</button>
