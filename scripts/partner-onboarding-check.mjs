@@ -47,7 +47,7 @@ try {
     await main.click(); await page.getByRole("heading", { name: "Your company" }).waitFor();
     await main.click(); await page.getByText("Enter your registered address.").waitFor();
     await page.getByLabel("Registered address").fill("14, Sample Road"); await page.getByLabel("City").fill("Hyderabad"); await page.getByLabel("PIN code").fill("500081"); await page.getByLabel("State").fill("Telangana");
-    await main.click(); await page.getByText("Enter the PAN so we can pay you.").waitFor(); await page.getByLabel("PAN").fill("aabcu9603r"); await look(page, name("3-company"));
+    await main.click(); await page.getByText("Enter the PAN so we can pay you.").waitFor(); await page.locator("#po-pan").fill("aabcu9603r"); await look(page, name("3-company"));
     await main.click(); await page.getByRole("heading", { name: "Bank details" }).waitFor(); assert.equal(await page.getByRole("button", { name: "Skip for now" }).count(), 0);
     await page.getByLabel("Name on the account").fill("Sample Business Park LLP"); await page.getByLabel("Account number", { exact: true }).fill("000000123456"); await page.getByLabel("Account number again").fill("000000123456"); await page.getByLabel("Bank", { exact: true }).fill("Sample Bank"); await page.getByLabel("IFSC").fill("TEST0123456");
     await main.click(); await page.getByText("Add a photo of a cancelled cheque or passbook.").waitFor();
@@ -109,7 +109,7 @@ try {
     const cc = page.getByLabel("Copy to, separated by commas"); await cc.fill("legal@example.invalid, wrong@"); await cc.press("Enter"); await page.getByText("Check the email in red.").waitFor();
     await page.getByRole("button", { name: "Send invitation" }).click(); await page.getByText("Choose if they earn a commission.").waitFor(); await look(page, `${width}-admin-2-invite`); assert.equal(sent.length, 0);
     await page.getByRole("button", { name: "Remove wrong@" }).click(); await page.getByRole("button", { name: "No commission" }).click(); await page.getByLabel("Copy these people every time").check();
-    await page.getByRole("button", { name: "See the email" }).click(); await page.getByText("Lake Offices, let's open your food court.").waitFor(); await page.waitForTimeout(300); await look(page, `${width}-admin-3-email`); await page.getByRole("button", { name: "Back to the invitation" }).click();
+    await page.getByRole("button", { name: "See the email" }).click(); await page.getByText("Lake Offices, let's open your food court.").waitFor(); await page.waitForTimeout(300); { const top = await page.locator(".pa-mail-top").boundingBox(), art = await page.locator(".pa-mail-top img").last().boundingBox(); assert.ok(art.y + art.height <= top.y + top.height + 1, "The email picture is shown whole"); } await look(page, `${width}-admin-3-email`); await page.getByRole("button", { name: "Back to the invitation" }).click();
     await page.getByRole("button", { name: "Send invitation" }).click(); await page.waitForTimeout(500);
     assert.deepEqual(sent[0], ["onboarding/invite", { ratePercent: 0, basis: "NET_SALES", cc: ["accounts@example.invalid", "legal@example.invalid"], rememberCc: true, renew: false }]);
     // Check and approve the one who signed.
