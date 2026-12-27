@@ -38,17 +38,23 @@ class OperatorEmailServiceTest {
     }
     @Test void partnerInvitationHasALinkInBothFormatsAndEscapesNames(){
         var link="https://broandbro.in/partner-onboarding#token=fixture";
-        var mail=OperatorEmailService.message(new OperatorEmailService.PartnerMail("fixture@example.invalid","Asha","A <b>& Co",java.util.List.of("Mindspace"),link,7));
+        var mail=OperatorEmailService.message(new OperatorEmailService.PartnerMail("fixture@example.invalid",java.util.List.of("accounts@example.invalid"),"Asha Rao","A <b>& Co",java.util.List.of("Mindspace","Tower B"),link,"3 January",false));
         var payload=OperatorEmailService.resendPayload(mail);
         assertTrue(payload.get("text").toString().contains(link));
         assertTrue(payload.get("html").toString().contains("href=\""+link+"\""));
-        assertFalse(payload.get("html").toString().contains("<b>"));
-        assertTrue(payload.get("subject").toString().contains("Mindspace"));
+        assertTrue(payload.get("html").toString().contains("A &lt;b&gt;&amp; Co"));
+        assertTrue(payload.get("html").toString().contains("<b>Mindspace and Tower B</b>"));
+        assertEquals("Bro & Bro <onboarding@broandbro.in>",payload.get("from"));
+        assertEquals("admin@broandbro.in",payload.get("reply_to"));
+        assertEquals(java.util.List.of("accounts@example.invalid"),payload.get("cc"));
+        assertTrue(payload.get("text").toString().contains("3 January"));
+        assertEquals("Asha, your Bro & Bro invitation is ready",payload.get("subject"));
         assertNotNull(OperatorEmailService.request(mail).content().simple().body().html());
         assertFalse(payload.containsKey("attachments"));
     }
     @Test void signedAgreementIsAttached(){
-        var payload=OperatorEmailService.resendPayload(OperatorEmailService.message(new OperatorEmailService.SignedAgreementMail("fixture@example.invalid","Asha","A","BB-PRT-1-1.pdf",new byte[]{1,2,3})));
+        var payload=OperatorEmailService.resendPayload(OperatorEmailService.message(new OperatorEmailService.SignedAgreementMail("fixture@example.invalid",java.util.List.of(),"Asha","A","BB-PRT-1-1.pdf",new byte[]{1,2,3},true)));
         assertEquals(java.util.List.of(java.util.Map.of("filename","BB-PRT-1-1.pdf","content","AQID")),payload.get("attachments"));
+        assertFalse(payload.containsKey("cc"));
     }
 }

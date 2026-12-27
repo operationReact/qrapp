@@ -12,7 +12,9 @@ import com.broandbro.qrapp.entity.UserRole;
 import com.broandbro.qrapp.partnerfinance.enums.CommissionBasis;
 import com.broandbro.qrapp.partnerfinance.service.PartnerAgreementService;
 import com.broandbro.qrapp.repository.UserRepository;
+import com.broandbro.qrapp.exception.OtpException;
 import com.broandbro.qrapp.service.OperatorEmailService;
+import com.broandbro.qrapp.service.WhatsAppOtpService;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -39,6 +41,7 @@ class PartnerOnboardingDatabaseTest {
     private UserRepository users;
     private OperatorEmailService email;
     private PartnerAgreementService commissions;
+    private WhatsAppOtpService codes;
     private Authentication admin;
     private PartnerOnboardingController controller;
 
@@ -50,7 +53,7 @@ class PartnerOnboardingDatabaseTest {
         root.execute("CREATE SCHEMA " + schema);
         db = new JdbcTemplate(new DriverManagerDataSource(url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema, "postgres", "queue_test"));
         db.execute("CREATE TABLE locations(id BIGINT PRIMARY KEY, name TEXT)");
-        db.execute("CREATE TABLE users(id BIGINT PRIMARY KEY, phone TEXT, default_location_id BIGINT)");
+        db.execute("CREATE TABLE users(id BIGINT PRIMARY KEY, phone TEXT, default_location_id BIGINT, active BOOLEAN)");
         db.execute("""
                 CREATE TABLE partner(id BIGINT PRIMARY KEY, display_name TEXT, legal_name TEXT, status TEXT, primary_contact_name TEXT, primary_contact_email TEXT,
                   primary_contact_phone TEXT, business_type TEXT, registered_address TEXT, city TEXT, state TEXT, pincode TEXT, gstin TEXT, gst_registered BOOLEAN,
@@ -59,7 +62,7 @@ class PartnerOnboardingDatabaseTest {
         db.execute("CREATE TABLE partner_location(id BIGINT PRIMARY KEY, partner_id BIGINT, location_id BIGINT, status TEXT)");
         db.execute("CREATE TABLE partner_user(partner_id BIGINT, user_id BIGINT, active BOOLEAN, created_at TIMESTAMPTZ, updated_at TIMESTAMPTZ, created_by TEXT, updated_by TEXT)");
         db.execute("CREATE TABLE partner_commission_agreement(partner_id BIGINT, rate_percent NUMERIC(7,4), commission_basis TEXT, status TEXT, effective_from DATE, effective_to DATE)");
-        for (String migration : List.of("V198__partner_online_onboarding.sql", "V200__partner_agreement_signatures.sql")) {
+        for (String migration : List.of("V198__partner_online_onboarding.sql", "V200__partner_agreement_signatures.sql", "V212__partner_onboarding_check_and_copies.sql")) {
             try (var in = new ClassPathResource("db/migration/" + migration).getInputStream()) {
                 db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             }
@@ -69,6 +72,8 @@ class PartnerOnboardingDatabaseTest {
         users = mock(UserRepository.class);
         email = mock(OperatorEmailService.class);
         commissions = mock(PartnerAgreementService.class);
+        codes = mock(WhatsAppOtpService.class);
+        doThrow(new OtpException("invalid_otp")).when(codes).verifyPartnerSigningOtp(anyString(), eq("000000"));
         admin = mock(Authentication.class);
         when(admin.getName()).thenReturn("+919000000001");
         when(users.findByPhone(anyString())).thenReturn(Optional.empty());
@@ -79,12 +84,12 @@ class PartnerOnboardingDatabaseTest {
             assertFalse(user.getIsAdmin());
             assertFalse(user.getIsSuperUser());
             user.setId(50L);
-            db.update("INSERT INTO users(id, phone) VALUES (50, ?)", user.getPhone());
+            db.update("INSERT INTO users(id, phone, active) VALUES (50, ?, ?)", user.getPhone(), user.getActive());
             return user;
         });
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(encoder.encode(anyString())).thenReturn("encoded");
-        controller = new PartnerOnboardingController(db, users, encoder, email, commissions);
+        controller = new PartnerOnboardingController(db, users, encoder, email, commissions, codes);
     }
 
     @AfterEach
@@ -97,12 +102,15 @@ class PartnerOnboardingDatabaseTest {
     }
     private String invite(String rate) {
         db.update("UPDATE partner_onboarding SET created_at = now() - interval '1 hour'");
-        String link = (String) controller.invite(7, new Invite(rate == null ? null : new BigDecimal(rate), CommissionBasis.NET_SALES), admin).getBody().get("link");
+        String link = (String) controller.invite(7, new Invite(rate == null ? null : new BigDecimal(rate), CommissionBasis.NET_SALES, COPIES, true, false), admin).getBody().get("link");
         return link.substring(link.indexOf("#token=") + 7);
     }
     private Acceptance form(String token, String hash, boolean accepted, String confirmAccount, String password) {
+        return form(token, hash, accepted, confirmAccount, password, "123456", "aabcu9603r", picture(true));
+    }
+    private Acceptance form(String token, String hash, boolean accepted, String confirmAccount, String password, String code, String pan, String cheque) {
         return new Acceptance(token, hash, accepted, "Asha Rao", "Director", picture(true), "Fixture Spaces Private Limited", "Private limited", "Plot 1", "Hyderabad", "Telangana", "500081",
-                "36aabcu9603r1zx", null, "Fixture Spaces", "Fixture Bank", "000000123456", confirmAccount, "test0123456", password);
+                "36aabcu9603r1zx", pan, "Fixture Spaces", "Fixture Bank", "000000123456", confirmAccount, "test0123456", password, cheque, code);
     }
     /** A small drawn line, or an empty picture. */
     private static String picture(boolean drawn) {
@@ -117,6 +125,7 @@ class PartnerOnboardingDatabaseTest {
             return "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(out.toByteArray());
         } catch (java.io.IOException ex) { throw new IllegalStateException(ex); }
     }
+    private static final List<String> COPIES = List.of(" Accounts@example.invalid", "legal@example.invalid", "accounts@example.invalid", "ASHA@example.invalid", "");
     private String offer(String token) { return (String) controller.open(new Token(token)).getBody().get("offerHash"); }
 
     @Test
@@ -136,7 +145,7 @@ class PartnerOnboardingDatabaseTest {
     void partnerReadsAcceptsAndGetsALogin() throws Exception {
         ready();
         String token = invite("10");
-        verify(email).sendPartnerInvitation(argThat(mail -> mail.recipient().equals("asha@example.invalid") && mail.link().endsWith(token)));
+        verify(email).sendPartnerInvitation(argThat(mail -> mail.recipient().equals("asha@example.invalid") && mail.cc().equals(List.of("accounts@example.invalid", "legal@example.invalid")) && mail.link().endsWith(token)));
         assertNotEquals(token, db.queryForObject("SELECT token_hash FROM partner_onboarding", String.class));
         var opened = controller.open(new Token(token)).getBody();
         assertEquals("1. Fixture clause", opened.get("terms"));
@@ -155,6 +164,14 @@ class PartnerOnboardingDatabaseTest {
         assertEquals("terms_changed_reload", reason(() -> controller.accept(form(token, "other", true, "000000123456", "long-password"), http)));
         assertEquals("account_numbers_do_not_match", reason(() -> controller.accept(form(token, hash, true, "1", "long-password"), http)));
         assertEquals("password_10_to_72", reason(() -> controller.accept(form(token, hash, true, "000000123456", "short"), http)));
+        verify(codes, never()).verifyPartnerSigningOtp(anyString(), anyString());
+        controller.code(new Token(token));
+        verify(codes).requestPartnerSigningOtp("+919876543210");
+        var wrong = form(token, hash, true, "000000123456", "long-password", "000000", "AABCU9603R", picture(true));
+        assertEquals("invalid_otp", assertThrows(OtpException.class, () -> controller.accept(wrong, http)).getMessage());
+        assertEquals("pan_required", reason(() -> controller.accept(form(token, hash, true, "000000123456", "long-password", "123456", null, picture(true)), http)));
+        assertEquals("cheque_required", reason(() -> controller.accept(form(token, hash, true, "000000123456", "long-password", "123456", "AABCU9603R", null), http)));
+        assertEquals("invalid_cheque", reason(() -> controller.accept(form(token, hash, true, "000000123456", "long-password", "123456", "AABCU9603R", "data:image/png;base64,AAAA"), http)));
         verify(users, never()).saveAndFlush(any());
         verifyNoInteractions(commissions);
 
@@ -184,6 +201,7 @@ class PartnerOnboardingDatabaseTest {
             assertEquals(2, pictures);
             assertTrue(text.contains("203.0.113.9"), text);
             assertTrue(text.contains("ending 3456"), text);
+            assertTrue(text.contains("code sent on WhatsApp to the number ending 3210"), text);
             assertFalse(text.contains("000000123456"), text);
         }
     }
@@ -197,7 +215,7 @@ class PartnerOnboardingDatabaseTest {
         assertEquals("invitation_invalid_or_expired", reason(() -> controller.open(new Token(first))));
         assertNotNull(offer(second));
         assertEquals("FAILED", db.queryForObject("SELECT email_state FROM partner_onboarding WHERE status = 'INVITED'", String.class));
-        assertEquals("invitation_just_sent", reason(() -> controller.invite(7, new Invite(null, null), admin)));
+        assertEquals("invitation_just_sent", reason(() -> controller.invite(7, new Invite(null, null, null, false, false), admin)));
         controller.cancel(7);
         assertEquals("invitation_invalid_or_expired", reason(() -> controller.open(new Token(second))));
         String third = invite(null);
@@ -219,5 +237,73 @@ class PartnerOnboardingDatabaseTest {
         controller.accept(form(token, (String) opened.get("offerHash"), true, "000000123456", null), new MockHttpServletRequest());
         verify(users, never()).saveAndFlush(any());
         verifyNoInteractions(commissions);
+    }
+
+    @Test
+    void theLoginOpensOnlyAfterEverythingIsChecked() {
+        ready();
+        String token = invite("10");
+        controller.accept(form(token, offer(token), true, "000000123456", "long-password"), new MockHttpServletRequest());
+        assertEquals(false, db.queryForObject("SELECT active FROM users WHERE id = 50", Boolean.class));
+        assertEquals(false, controller.open(new Token(token)).getBody().get("approved"));
+        assertNotNull(controller.cheque(7).getBody());
+        controller.check(7, new Checks(List.of("company", "signer", "pan", "made-up")));
+        assertEquals("partner_checks_left", reason(() -> controller.approve(7, admin)));
+        controller.check(7, new Checks(List.of("company", "signer", "pan", "bank")));
+        assertEquals(1, controller.overview().size());
+        controller.approve(7, admin);
+        assertEquals(true, db.queryForObject("SELECT active FROM users WHERE id = 50", Boolean.class));
+        verify(email).sendApproved(argThat(mail -> mail.locations().equals(List.of("Mindspace")) && mail.cc().size() == 2));
+        assertEquals("nothing_to_check", reason(() -> controller.approve(7, admin)));
+        assertEquals("partner_already_onboarded", reason(() -> invite("10")));
+        db.update("UPDATE partner_onboarding SET created_at = now() - interval '1 hour'");
+        assertNotNull(controller.invite(7, new Invite(null, null, null, false, true), admin).getBody().get("link"));
+        assertNotNull(controller.agreement(7).getBody(), "the first agreement stays while the new one is unsigned");
+    }
+
+    @Test
+    void withoutCommissionBankPanAndChequeCanBeLeftOut() {
+        ready();
+        String token = invite(null);
+        assertEquals(false, controller.open(new Token(token)).getBody().get("bankRequired"));
+        controller.accept(new Acceptance(token, offer(token), true, "Asha Rao", "Director", picture(true), "Fixture Spaces", null, "Plot 1", "Hyderabad", "Telangana", "500081",
+                null, null, null, null, null, null, null, "long-password", null, "123456"), new MockHttpServletRequest());
+        verifyNoInteractions(commissions);
+        controller.check(7, new Checks(List.of("company", "signer")));
+        controller.approve(7, admin);
+    }
+
+    @Test
+    void copiesAreCheckedAndRemembered() {
+        ready();
+        for (String bad : List.of("no-at-sign", "two@@example.invalid", "a@b", "x@example.invalid,y@example.invalid"))
+            assertEquals("invalid_cc", reason(() -> controller.invite(7, new Invite(null, null, List.of(bad), false, false), admin)));
+        invite(null);
+        assertEquals(List.of("accounts@example.invalid", "legal@example.invalid"), controller.status(7).get("defaultCc"));
+    }
+
+    @Test
+    void remindersGoOnDayThreeAndSixAndBothLinksWork() {
+        ready();
+        String first = invite("10");
+        var reminders = new PartnerOnboardingReminders(db, email);
+        clearInvocations(email);
+        reminders.send();
+        verifyNoInteractions(email);
+        db.update("UPDATE partner_onboarding SET created_at = now() - interval '73 hours'");
+        reminders.send();
+        reminders.send();
+        var sent = org.mockito.ArgumentCaptor.forClass(OperatorEmailService.PartnerMail.class);
+        verify(email).sendPartnerInvitation(sent.capture());
+        assertTrue(sent.getValue().reminder());
+        String second = sent.getValue().link().substring(PartnerOnboardingController.LINK.length());
+        assertNotNull(offer(first));
+        assertNotNull(offer(second));
+        db.update("UPDATE partner_onboarding SET created_at = now() - interval '145 hours'");
+        reminders.send();
+        reminders.send();
+        verify(email, times(2)).sendPartnerInvitation(any());
+        controller.cancel(7);
+        assertEquals("invitation_invalid_or_expired", reason(() -> controller.open(new Token(first))));
     }
 }
