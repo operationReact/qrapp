@@ -29,7 +29,12 @@ export const requestPartyOrderCallback = (id) =>
 export const cancelMyPartyOrder = (id) =>
   apiClient.post(`/party-order/${id}/cancel`).then((r) => r.data);
 
+/** The one or two numbers a customer can call about a party. */
+export const getPartyPhones = () => apiClient.get("/party-order/phones").then((r) => r.data.phones);
+
 // ── Admin APIs ───────────────────────────────────────────────────────────────
+
+export const savePartyPhones = (phones) => apiClient.put("/api/admin/party-phones", { phones }).then((r) => r.data.phones);
 
 export const getPartyOrdersAdmin = () =>
   apiClient.get("/admin/party-orders").then((r) => r.data);

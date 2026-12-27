@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { RoleGuard } from "@/components/RoleGuard";
 import { ROLE } from "@/lib/roles";
 import { adminPartyMenus, deletePartyMenu, savePartyMenu, saveWallReward } from "@/services/wall-service";
+import { getPartyPhones, savePartyPhones } from "@/services/party-order-service";
+import { phonesReady, spaced, tenDigits } from "@/lib/partyPhones";
 import { rupees } from "@/lib/wall";
 import "@/styles/party-admin.css";
 
@@ -19,6 +21,7 @@ function PartyMenus() {
   const all = query.data?.menus || [], live = all.filter(m => m.kind === "MENU" && m.active).length;
   return <main className="pa" data-testid="party-menus">
     <header><h1>Party Menus &amp; Prices</h1><p>What customers see when they book a party.</p></header>
+    <Phones />
     {query.isPending ? <p role="status">Loading menus…</p> : query.isError ? <p role="alert">Menus could not be loaded. <button type="button" className="pa-link" onClick={() => query.refetch()}>Try again</button></p> : <>
       {live === 0 && <p className="pa-note"><b>No menu is on.</b> Check each price and switch it on. Until then, customers choose dishes and you send them a price.</p>}
       {[["MENU", "Menus", "Price per guest"], ["EXTRA", "Extras", "One price per party"]].map(([kind, title, note]) => <section key={kind}><div className="pa-head"><div><h2>{title}</h2><p>{note}</p></div><button type="button" onClick={() => setAdding(kind)}><PlusIcon size={16} weight="bold" /> Add</button></div>
@@ -27,6 +30,23 @@ function PartyMenus() {
       <Reward key={query.data.reward} saved={Number(query.data.reward)} onSaved={reward => { client.setQueryData(KEY, old => ({ ...old, reward })); client.invalidateQueries({ queryKey: ["party-menus"] }); }} /></>}
   </main>;
 }
+
+function Phones() {
+  const query = useQuery({ queryKey: ["party-phones"], queryFn: getPartyPhones });
+  if (query.isPending) return null;
+  if (query.isError) return <p role="alert">Phone numbers could not be loaded. <button type="button" className="pa-link" onClick={() => query.refetch()}>Try again</button></p>;
+  return <PhoneForm key={query.data.join()} saved={query.data} />;
+}
+
+function PhoneForm({ saved }) {
+  const client = useQueryClient(), [text, setText] = useState([0, 1].map(i => (saved[i] ? spaced(saved[i]) : "")));
+  const typed = text.map(tenDigits).filter(Boolean), changed = typed.join() !== saved.join(), ready = phonesReady(...text);
+  const save = useMutation({ mutationFn: () => savePartyPhones(typed), onSuccess: phones => { client.setQueryData(["party-phones"], phones); toast.success("Saved."); }, onError: error => toast.error(message(error, "It wasn't saved. Please try again.")) });
+  return <section className="pa-reward pa-phones"><h2>Phone numbers</h2><p>Customers can call these about their party.</p>
+    <form onSubmit={event => { event.preventDefault(); if (ready && changed) save.mutate(); }}>{["First number", "Second number (optional)"].map((label, i) => <label key={label}>{label}<input type="tel" inputMode="tel" autoComplete="off" maxLength={18} placeholder="10 digits" value={text[i]} onChange={event => setText(text.map((old, at) => (at === i ? event.target.value : old)))} /></label>)}
+      <button type="submit" className="pa-save" disabled={!ready || !changed || save.isPending}>{save.isPending ? "Saving…" : "Save"}</button></form></section>;
+}
+PhoneForm.propTypes = { saved: PropTypes.arrayOf(PropTypes.string).isRequired };
 
 function Item({ item, onSaved, onCancel }) {
   const [form, setForm] = useState(() => ({ ...item, price: item.price === "" ? "" : String(Number(item.price)) })), [sure, setSure] = useState(false), menu = item.kind === "MENU";

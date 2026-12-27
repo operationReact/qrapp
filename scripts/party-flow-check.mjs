@@ -6,8 +6,9 @@ const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:4173", out = process
 await mkdir(out, { recursive: true });
 const place = { id: 1, name: "Meenakshi Towers", active: true };
 const browser = await chromium.launch({ headless: true });
-let orders = [], sent = [], menus = [];
+let orders = [], sent = [], menus = [], phones = [];
 function answer(method, p, body) {
+  if (p === "/api/admin/party-phones") { phones = body.phones; return { phones }; }
   const [, id, act] = p.match(/^\/(?:admin\/party-orders|party-order)\/(\d+)\/([\w-]+)$/) || [], order = orders.find(o => o.id === Number(id));
   if (p === "/party-order/create") { orders.push({ id: orders.length + 1, status: "NEW", locationId: body.locationId, userName: "Asha", userPhone: "9000000000", eventType: body.eventType, eventDateTime: body.eventDateTime, numberOfPeople: body.numberOfPeople, venue: body.venue, specialNotes: body.specialNotes, menuItems: body.menuItems, menuItemDetails: body.menuItems.map((itemName, i) => ({ id: i + 1, itemName })) }); return orders.at(-1); }
   if (!order) return null;
@@ -33,7 +34,7 @@ async function open(role, width, path) {
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
     let json;
     if (method !== "GET") { const body = request.postDataJSON(); sent.push([p, body]); json = answer(method, p, body) || {}; }
-    else json = p === "/auth/me" ? profile : p.startsWith("/api/locations") ? [place] : ["/party-order/my-orders", "/admin/party-orders"].includes(p) ? orders : p === "/api/wall/party-menus" ? { menus, reward: 0 } : p.endsWith("/eligibility") ? { eligible: true, invitationSeen: true } : p === "/wallet/balance" ? { balance: 0 } : [];
+    else json = p === "/auth/me" ? profile : p === "/party-order/phones" ? { phones } : p === "/api/admin/wall/menus" ? { menus, reward: 0 } : p.startsWith("/api/locations") ? [place] : ["/party-order/my-orders", "/admin/party-orders"].includes(p) ? orders : p === "/api/wall/party-menus" ? { menus, reward: 0 } : p.endsWith("/eligibility") ? { eligible: true, invitationSeen: true } : p === "/wallet/balance" ? { balance: 0 } : [];
     return route.fulfill({ json, headers });
   });
   const page = await context.newPage(), problems = []; page.on("pageerror", error => problems.push(error.message)); await page.goto(origin + path);
@@ -44,7 +45,7 @@ const fits = async (root, name) => { const found = await root.evaluate(el => ({ 
 const yes = (page, name) => page.getByRole("alertdialog").getByRole("button", { name, exact: true }).click();
 try {
   for (const width of [320, 390, 1280]) {
-    orders = []; sent = [];
+    orders = []; sent = []; phones = ["9247583407"];
     const customer = await open("CUSTOMER", width, "/new-party-order"), plan = customer.page.getByTestId("party-planner"), next = name => plan.getByRole("button", { name, exact: true }).click();
     // Five questions. Nothing moves on while one is unanswered.
     await plan.getByRole("heading", { name: "What are we celebrating?" }).waitFor(); await fits(plan, "kind"); await shot(customer.page, `${width}-plan-1`); await plan.getByRole("button", { name: "Engagement" }).click(); assert.equal(await plan.getAttribute("data-event"), "engagement"); await next("Start planning");
@@ -77,7 +78,13 @@ try {
 
     // An old price leads somewhere, a call back can be ticked off, and a date can be turned down.
     orders.push({ ...orders[0], id: 2, status: "ESTIMATE_SENT", estimateExpiresAt: new Date(Date.now() - 1e6).toISOString(), eventType: "Baby Shower", advanceClaimedAt: null, advancePaidAmount: null });
-    await customer.page.reload(); const old = card.filter({ hasText: "Baby shower" }); await old.getByRole("button", { name: "Ask for a new price" }).click(); await old.getByText("We’ll call you with a new price").waitFor(); await page.reload(); await job.getByText("The price ran out").waitFor(); await job.getByRole("button", { name: "I called" }).click(); await job.getByText("Asked you to call").waitFor({ state: "detached" }); await job.getByRole("button", { name: "Send a new price" }).waitFor();
+    await customer.page.reload(); const old = card.filter({ hasText: "Baby shower" });
+    // The super admin adds a second number, and the customer can then call either one.
+    assert.equal(await old.getByRole("link", { name: "Call us" }).getAttribute("href"), "tel:+919247583407"); await fits(old, "one number");
+    const office = await open("SUPER_ADMIN", width, "/admin/party-menus"), form = office.page.locator(".pa-phones"), save = form.getByRole("button", { name: "Save" }); await form.getByLabel("First number").waitFor(); assert.equal(await form.getByLabel("First number").inputValue(), "92475 83407"); assert(await save.isDisabled());
+    await form.getByLabel("Second number (optional)").fill("90000"); assert(await save.isDisabled(), "Half a number is not saved"); await form.getByLabel("Second number (optional)").fill("+91 90000 22222"); await fits(form, "phones"); await shot(office.page, `${width}-phones`); await save.click(); await office.page.getByText("Saved.").waitFor(); assert.deepEqual(sent.at(-1), ["/api/admin/party-phones", { phones: ["9247583407", "9000022222"] }]); await form.getByLabel("Second number (optional)").and(office.page.locator("[value='90000 22222']")).waitFor(); assert.deepEqual(office.problems, []); await office.context.close();
+    await customer.page.reload(); await old.getByRole("link", { name: "Call us on 92475 83407" }).waitFor(); assert.equal(await old.getByRole("link", { name: "Call us on 90000 22222" }).getAttribute("href"), "tel:+919000022222"); await fits(old, "two numbers"); await old.screenshot({ path: `${out}/${width}-two-numbers.png` });
+    await old.getByRole("button", { name: "Ask for a new price" }).click(); await old.getByText("We’ll call you with a new price").waitFor(); await page.reload(); await job.getByText("The price ran out").waitFor(); await job.getByRole("button", { name: "I called" }).click(); await job.getByText("Asked you to call").waitFor({ state: "detached" }); await job.getByRole("button", { name: "Send a new price" }).waitFor();
     await job.getByRole("button", { name: "Can’t do it" }).click(); await yes(page, "Cancel party"); await page.getByText("No requests waiting for a price").or(job.getByText("Cancelled", { exact: true })).or(job.getByText("All done")).first().waitFor(); assert.equal(orders[1].status, "CANCELLED"); await customer.page.reload(); await old.getByText(/This party was cancelled/).waitFor();
     assert.deepEqual([customer.problems, team.problems], [[], []]); await customer.context.close(); await team.context.close(); console.log("Party flow passed: " + width);
   }
