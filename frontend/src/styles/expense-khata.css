@@ -148,3 +148,4 @@
 .kh-stock legend small{flex:none;font-size:14px;font-weight:400;color:var(--kh-soft)}
 .kh-stock select{clear:both;width:100%;height:46px;border:1px solid #d9cfca;border-radius:10px;background:#fff;padding:0 10px;font-size:16px;color:var(--kh-ink)}
 .kh-stock fieldset>div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:340px){.kh-page>.kh-dock:not(.iv-dock){gap:6px}.kh-page>.kh-dock:not(.iv-dock)>button{min-width:0;padding-inline:8px;font-size:14px}}

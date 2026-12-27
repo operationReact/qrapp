@@ -42,9 +42,9 @@ Rows.propTypes = { rows: (props, name) => (Array.isArray(props[name]) ? null : n
 
 function NotCounted({ counts }) {
   const notes = [
-    counts.termsNotSet > 0 && [`${orders(counts.termsNotSet)} at an operator’s location aren’t here: nobody has said who buys the stock.`],
-    counts.typeNotSet > 0 && [`${orders(counts.typeNotSet)} aren’t here: the location wasn’t set as self-operated or operator run.`],
-    counts.unfinished > 0 && [`${orders(counts.unfinished)} aren’t here: pre-ordered, refunded or not finished yet.`],
+    counts.termsNotSet > 0 && [`Not counted: ${orders(counts.termsNotSet)} at an operator’s location, until you choose who buys the stock there.`],
+    counts.typeNotSet > 0 && [`Not counted: ${orders(counts.typeNotSet)} from before the location was set as self-operated or operator run.`],
+    counts.unfinished > 0 && [`Not counted: ${orders(counts.unfinished)} pre-ordered, refunded or not finished yet.`],
   ].filter(Boolean);
   return notes.length > 0 && <div className="mg-alert">{notes.map(([text]) => <p key={text}>{text}</p>)}</div>;
 }

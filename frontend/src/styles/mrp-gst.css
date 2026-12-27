@@ -1,7 +1,7 @@
 /* MRP GST and share. Each location is the bill its stock arrives with: the name on it decides everything else. */
-.mg-top h1{margin:0;font-size:24px;line-height:1.15;font-weight:750;letter-spacing:-.03em}
-.mg-top p{margin:6px 0 0;font-size:15px;line-height:1.45;color:var(--kh-soft);max-width:52ch}
-.mg-tabs button{display:flex;align-items:center;gap:7px}
+.mg-top p{margin:0;font-size:18px;line-height:1.35;font-weight:650;letter-spacing:-.015em;text-wrap:balance}
+.mg-tabs{justify-content:space-between;gap:12px}
+.mg-tabs button{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .mg-tabs b{min-width:20px;padding:0 6px;border-radius:10px;background:var(--kh-act);color:#fff;font-size:12px;line-height:20px;font-weight:700;text-align:center}
 .mg-alert{margin:0;padding:12px 14px;border-radius:12px;background:#fff3da;color:var(--kh-warn);font-size:14px;line-height:1.45}
 .mg-alert p{margin:0}.mg-alert p+p{margin-top:6px}
@@ -88,4 +88,5 @@ section>.mg-sum{margin-top:10px}
 .mg-rows{margin:0}
 .mg-rows div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--kh-line);font-size:14.5px}
 .mg-rows dd{margin:0;font-weight:650}
-@media (max-width:360px){.mg-batch{grid-template-columns:1fr 1fr}.mg-rates button{font-size:16px}}
+@media (min-width:480px){.mg-tabs{justify-content:start;gap:26px}}
+@media (max-width:360px){.mg-tabs button{font-size:15px}.mg-batch{grid-template-columns:1fr 1fr}.mg-rates button{font-size:16px}}

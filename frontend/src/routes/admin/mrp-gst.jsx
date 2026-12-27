@@ -22,7 +22,7 @@ function MrpGst() {
   const missing = setup.data?.products.filter(p => p.missing).length, open = setup.data?.locations.filter(l => !l.operatingModel || (l.operatingModel === "OPERATOR_MANAGED" && !l.mrpSeller)).length;
   const tabs = [["locations", "Locations", open], ["products", "GST rates", missing], ["month", "Month end", 0]];
   return <main className="kh kh-page mg" data-testid="mrp-gst">
-    <header className="mg-top"><h1>MRP GST &amp; share</h1><p>Whoever’s name is on the supplier’s bill owns the stock, claims its GST, and pays the GST when it sells.</p></header>
+    <header className="mg-top"><h1 className="sr-only">MRP GST &amp; Share</h1><p>Whoever’s name is on the supplier’s bill owns the stock, claims its GST, and pays the GST when it sells.</p></header>
     <div className="kh-tabs mg-tabs" role="tablist" aria-label="MRP GST and share">{tabs.map(([key, label, waiting]) => <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}{waiting > 0 && <b aria-label={`${waiting} to do`}>{waiting}</b>}</button>)}</div>
     {tab === "month" ? <MonthReport /> : setup.isPending ? <p className="kh-empty" role="status">Loading…</p>
       : setup.isError ? <p className="kh-empty" role="alert"><b>This couldn’t be loaded</b><button type="button" className="kh-link" onClick={() => setup.refetch()}>Try again</button></p>

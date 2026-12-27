@@ -100,7 +100,7 @@ function BillCard({ bill, locationId, refresh, onApproved, onStock }) {
         {unread ? <><p className="kh-name">{readError(bill.readError)}</p><p className="kh-sub break-words">{bill.fileName}</p></> : <>
           <p className="kh-name break-words">{form.vendorName || "Supplier not read"}</p>
           <p className="kh-figure">{form.amount ? rupees(form.amount) : "No total"}</p>
-          <p className="kh-sub">{form.billDate ? shortDate(form.billDate) : "No date"}{form.category && `, ${EXPENSE_CATEGORIES[form.category].toLowerCase()}`}</p>
+          <p className="kh-sub">{form.billDate ? shortDate(form.billDate) : "No date"}{form.category && `, ${stock ? EXPENSE_CATEGORIES[form.category] : EXPENSE_CATEGORIES[form.category].toLowerCase()}`}</p>
           {bill.taxAmount && <p className="kh-sub">Includes {rupees(bill.taxAmount)} tax</p>}
         </>}
       </div>
