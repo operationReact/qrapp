@@ -74,7 +74,7 @@ function PartnerOnboarding() {
     event.preventDefault();
     if (busy) return;
     const found = checkStep(step, form, data);
-    if (found) { setProblem(found); requestAnimationFrame(() => document.getElementById(`po-${found.field}`)?.focus()); return; }
+    if (found) { setProblem(found); document.getElementById(`po-${found.field}`)?.focus(); return; }
     if (step === "company") try { localStorage.setItem(draftKey(data), JSON.stringify(draftOf(form))); } catch { /* Only a convenience. */ }
     if (step === "accept") await sendCode(); else go(steps[index + 1]);
   }
