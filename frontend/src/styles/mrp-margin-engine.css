@@ -1,1 +1,38 @@
 .mrpe{display:grid;gap:12px;min-width:0}.mrpe-tabs{display:flex;gap:17px;overflow-x:auto;white-space:nowrap;scrollbar-width:thin}.mrpe-tabs button{font-size:14px!important;flex:none}.mrpe .mrpe-card{background:#fff;border-radius:14px;padding:14px;display:grid;gap:10px;min-width:0}.mrpe-heading,.mrpe-row,.mrpe-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.mrpe-heading .kh-go{flex:none}.mrpe-row{padding:6px 0;border-bottom:1px solid var(--kh-line);font-size:13px}.mrpe-row:last-child{border:0}.mrpe-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mrpe-line{border:1px solid var(--kh-line);border-radius:10px;padding:12px;display:grid;gap:9px}.mrpe select{width:100%;height:40px;border:1px solid #d9cfca;border-radius:10px;background:#fff;padding:0 8px;color:var(--kh-ink);font-size:14px}.mrpe input[type=file]{height:auto;padding:8px}.mrpe .mrpe-sub{display:block;font-size:12px;color:var(--kh-soft)}.mrpe .as-cards .kh-row+.kh-row{border-top:1px solid var(--kh-line)}.mrpe .kh-cover{padding:16px 18px 18px 30px}.mrpe .kh-total{font-size:32px}.mrpe .kh-note{font-size:13px}.mrpe .kh-go{min-width:0}.mrpe-actions>*{flex:1}@media(max-width:360px){.mrpe-fields{grid-template-columns:1fr}}
+
+.mg-alert{margin:0;padding:12px 14px;border-radius:12px;background:#fff3da;color:var(--kh-warn);font-size:14px;line-height:1.45}
+.mg-alert p{margin:0}.mg-alert p+p{margin-top:6px}
+.mg-form{display:grid;gap:16px;min-width:0}
+.mg-form fieldset{min-width:0;margin:0;padding:0;border:0}
+.mg-form legend{padding:0;margin-bottom:8px;font-size:15px;font-weight:650}
+.mg-groups{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:18px}
+.mg-grouphead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.mg-grouphead b{display:block;font-size:16px;line-height:1.3}
+.mg-grouphead small{display:block;font-size:14px;color:var(--kh-soft)}
+.mg-grouphead .kh-btn{flex:none;height:42px;padding:0 16px}
+.mg-ratechips{margin-top:10px;margin-bottom:10px}
+.mg-rates{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mg-rates legend{grid-column:1/-1}
+.mg-rates button{height:50px;border:1.5px solid var(--kh-line);border-radius:12px;background:#fff;font-size:18px;font-weight:700}
+.mg-rates button[aria-pressed=true]{background:var(--kh-ink);border-color:var(--kh-ink);color:#fff}
+.mg-inside{margin:0;padding:12px 14px;border-radius:12px;background:var(--kh-wash);font-size:14px;line-height:1.5}
+.mg-pick{list-style:none;margin:0;padding:0;max-height:240px;overflow-y:auto;border:1px solid var(--kh-line);border-radius:12px;background:#fff}
+.mg-pick li+li{border-top:1px solid var(--kh-line)}
+.mg-pick button{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:6px 12px;border:0;background:none;text-align:left;font-size:15px;font-weight:600}
+.mg-pick small{display:block;font-size:13px;font-weight:400;color:var(--kh-soft)}
+.mg-pick i{flex:none;width:22px;height:22px;display:grid;place-items:center;border:1.5px solid #b9aca6;border-radius:6px;color:#fff}
+.mg-pick [aria-pressed=true] i{background:var(--kh-good);border-color:var(--kh-good)}
+.mrpe-claim{margin:0;padding:10px 12px;border-radius:10px;background:#fff3da;color:var(--kh-warn);font-size:13.5px;line-height:1.45}
+.mrpe-claim.is-good{background:#e3f3e9;color:var(--kh-good)}
+.mrpe-claim .kh-link{display:block;margin-top:4px}
+.mrpe-links{display:flex;flex-wrap:wrap;gap:4px 18px}
+.mrpe-check{display:flex;gap:10px;align-items:flex-start;font-size:14px;font-weight:600}
+.mrpe-check input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--kh-act)}
+.mrpe-check small{display:block;font-size:13px;font-weight:400;color:var(--kh-soft)}
+.mrpe-bill+.mrpe-bill{border-top:1px solid var(--kh-line)}
+.mrpe-bill .mrpe-links{padding:0 14px 10px}.mrpe-bill .mrpe-links:empty{display:none}
+.mrpe-undo{display:grid;gap:10px;padding:0 14px 14px}
+.mrpe input[type=month]{padding-right:4px;font-size:14px}
+.mrpe .mrpe-fields .kh-field{align-content:end}
+.mrpe-fields .is-wide{grid-column:1/-1}
+.mrpe .kh-search{margin-bottom:10px}

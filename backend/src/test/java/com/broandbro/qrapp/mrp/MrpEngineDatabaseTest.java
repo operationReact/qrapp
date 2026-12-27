@@ -60,6 +60,7 @@ class MrpEngineDatabaseTest {
         db.update("INSERT INTO mrp_purchase_receipt(id,location_id,supplier,invoice_number,invoice_date,invoice_total,created_by) VALUES(1,1,'Supplier','I1',?,800,1)",day);
         db.update("INSERT INTO mrp_purchase_batch(id,receipt_id,location_product_id,batch_code,expiry_date,quantity,remaining,gross_cost,input_tax,hsn) VALUES(1,1,1,'B1',?,10,10,800,38.10,'1905')",day.plusDays(10));
         db.update("INSERT INTO mrp_margin_terms VALUES(1,?,75,15,10,'Agreement',1,now())",day);
+        db.execute("SELECT setval('mrp_purchase_receipt_id_seq',100),setval('mrp_purchase_batch_id_seq',100)");
         ledger=new MrpSaleLedger(db,mock(EntityManager.class),mock(MrpPurchaseService.class),new MrpBatchBook(db));
     }
     @AfterEach void cleanup(){if(root!=null&&schema!=null)root.execute("DROP SCHEMA "+schema+" CASCADE");}

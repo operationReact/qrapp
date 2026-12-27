@@ -6,7 +6,7 @@ import { ClipboardTextIcon, MagnifyingGlassIcon, PlusIcon, XIcon } from "@phosph
 import { useLocation } from "@/context/LocationContext";
 import { rupees } from "@/lib/expenseBills";
 import { profitOn } from "@/lib/itemCosts";
-import { atLocation, packText } from "@/lib/mrpProduct";
+import { atLocation, packText, priceWithoutGst } from "@/lib/mrpProduct";
 import { getCatalogProducts, getCatalogSummary } from "@/services/mrp-product-service";
 import { getMrpProductCategories } from "@/services/category-service";
 import { PackPhotoAi } from "@/components/mrp/PackPhotoAi";
@@ -56,11 +56,11 @@ function Products({ locationId, locationName }) {
   const [held, setHeld] = useState(null);
   const chosen = screen?.id ? rows.find(product => product.id === screen.id) || held : null;
   const open = (name, product) => { setHeld(product || null); setScreen({ name, id: product?.id }); };
-  const refresh = () => ["mrp-products", "mrp-stock-history", "mrp-product-summary", "mrp-product-category-options"].forEach(key => queryClient.invalidateQueries({ queryKey: [key] }));
+  const refresh = () => ["mrp-products", "mrp-stock-history", "mrp-product-summary", "mrp-product-category-options", "mrp-setup", "mrp-batches"].forEach(key => queryClient.invalidateQueries({ queryKey: [key] }));
   const close = () => setScreen(null), filtered = filter.view !== "all" || filter.category || filter.search;
 
   return <main className="kh kh-page mx mx-page">
-    <nav className="kh-tabs mrpe-tabs" aria-label="MRP products workspace">{[["products","Products"],["purchases","Purchases"],["gst","GST & ITC"],["margin","Margin"],["accounting","Accounting"],["rules","Sharing rules"]].map(([key,label])=><button key={key} type="button" aria-selected={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
+    <nav className="kh-tabs mrpe-tabs" aria-label="MRP products workspace">{[["products","Products"],["purchases","Purchases"],["gst","GST"],["margin","Profit"],["rules","Sharing"],["accounting","For your CA"]].map(([key,label])=><button key={key} type="button" aria-selected={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
     {tab!=="products"?<MrpMarginEngine locationId={locationId} tab={tab}/>:<>
     <div className="kh-dock iv-dock">
       <button type="button" className="kh-scan" onClick={() => open("add")}><PlusIcon weight="bold" />Add product</button>
@@ -78,7 +78,7 @@ function Products({ locationId, locationName }) {
       {products.isSuccess && !rows.length && <p className="kh-empty">{filtered ? <><b>No products match</b><button type="button" className="kh-link" onClick={() => setFilter(NEW)}>Show all products</button></> : <><b>No products yet</b>Add the packed snacks and drinks you sell at {locationName}.</>}</p>}
       {rows.length > 0 && <ul className="as-cards" style={{ marginTop: 14 }}>{rows.map(product => <li key={product.id}><Row product={product} onOpen={() => open("view", product)} /></li>)}</ul>}
       {pages > 1 && <div className="iv-pages"><button type="button" className="kh-btn" disabled={filter.page === 0} onClick={() => setFilter(f => ({ ...f, page: f.page - 1 }))}>Back</button><span>Page {filter.page + 1} of {pages}</span><button type="button" className="kh-btn" disabled={filter.page + 1 >= pages} onClick={() => setFilter(f => ({ ...f, page: f.page + 1 }))}>Next</button></div>}
-      {summary.data?.averageProfitMarginPercent != null && <p className="kh-note" style={{ marginTop: 14 }}>Estimated catalogue markup before tax adjustments: {Math.round(Number(summary.data.averageProfitMarginPercent))}% of MRP. See Margin for verified actual sales.</p>}
+      {summary.data?.averageProfitMarginPercent != null && <p className="kh-note" style={{ marginTop: 14 }}>About {Math.round(Number(summary.data.averageProfitMarginPercent))}% on average before GST, only for products with a cost. The Profit tab shows what you really earned.</p>}
       <Link to="/admin/mrp-categories" className="kh-link">Edit categories and their pictures</Link>
     </section>
     {screen?.name === "add" && <ProductForm locationId={locationId} categories={names} onSaved={() => { refresh(); close(); }} onClose={close} />}
@@ -92,7 +92,7 @@ function Products({ locationId, locationName }) {
 Products.propTypes = { locationId: PropTypes.string.isRequired, locationName: PropTypes.string.isRequired };
 
 function Row({ product, onOpen }) {
-  const profit = profitOn(product.mrp, Number(product.costPrice) > 0 ? product.costPrice : ""), hidden = !product.active ? "Turned off" : product.assignment?.visible === false ? "Hidden" : null;
+  const profit = profitOn(priceWithoutGst(product), Number(product.costPrice) > 0 ? product.costPrice : ""), hidden = !product.active ? "Turned off" : product.assignment?.visible === false ? "Hidden" : null;
   return <button type="button" className="kh-row as-wrap" onClick={onOpen}>
     <ProductThumb product={product} />
     <span className="kh-main"><span className="kh-name">{product.name}</span><span className="kh-sub">{[packText(product), profit ? `${Math.abs(profit.percent)}% ${profit.amount < 0 ? "loss" : "profit"}` : "Cost not set"].filter(Boolean).join(", ")}</span></span>
