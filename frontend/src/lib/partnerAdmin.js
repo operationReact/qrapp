@@ -30,6 +30,10 @@ const MESSAGES = {
   no_open_invitation: "There's no open invitation to cancel.",
   unsupported_pdf_character_use_latin_script: "Use English letters only. Write amounts as Rs or INR instead of the rupee sign.",
   field_too_long: "That's too long.",
+  invalid_cc: "One of the copied emails isn't right.",
+  too_many_cc: "Copy up to 10 people.",
+  partner_checks_left: "Finish the checks first.",
+  nothing_to_check: "This was already done. Refresh the page.",
   partner_code_taken: "That didn't save because of a clash. Try again.",
 };
 
@@ -111,13 +115,40 @@ export function commissionProblem(value) {
 
 const moment = value => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(value));
 
+/** The five places a partner can be, each with its own colour. */
+export const STAGES = { invited: "Invited", opened: "Opened", signed: "Signed", checked: "Checked", live: "Live" };
+export function onboardingStage(row) {
+  if (!row) return null;
+  if (row.status !== "COMPLETED") return row.openedAt ? "opened" : "invited";
+  if (row.approvedAt) return "live";
+  return (row.needed || []).every(key => (row.checks || []).includes(key)) ? "checked" : "signed";
+}
+
+export const CHECKS = {
+  company: ["Company", "The name and address match the GST record, or their other papers"],
+  signer: ["Who signed", "This person can sign for the company"],
+  pan: ["PAN", "The name on the PAN matches the company"],
+  bank: ["Bank account", "The name and number match the cheque"],
+};
+
 /** Where online onboarding stands, in one title and one line. */
 export function onboardingState(invitation) {
-  if (!invitation) return { key: "new", title: "Invite them by email", text: "They read your agreement, add their company and bank details, and sign online." };
-  if (invitation.status === "COMPLETED") return { key: "done", title: "Signed by both sides", text: `${invitation.acceptedName}, ${moment(invitation.acceptedAt)}` };
+  if (!invitation) return { key: "new", title: "Invite them by email", text: "They read your agreement, add their details and sign online." };
+  const stage = onboardingStage(invitation);
+  if (stage === "live") return { key: "live", stage, title: "Signed, checked and live", text: `${invitation.acceptedName} signed on ${moment(invitation.acceptedAt)}` };
+  if (stage === "checked") return { key: "checked", stage, title: "Checked. Ready to go live", text: "Make them live to open their login and email them." };
+  if (stage === "signed") return { key: "signed", stage, title: "Signed. Please check", text: `${invitation.acceptedName}, ${invitation.acceptedTitle ? `${invitation.acceptedTitle}, ` : ""}${moment(invitation.acceptedAt)}. They can sign in once you approve.` };
   if (invitation.expired) return { key: "expired", title: "The link has expired", text: "Send a new one to continue." };
   if (invitation.emailState !== "SENT") return { key: "unsent", title: invitation.emailState === "FAILED" ? "The email didn't go out" : "The email may not have gone out", text: "Send it again, or copy the link and share it on WhatsApp." };
-  return { key: "waiting", title: invitation.openedAt ? "Opened, not signed yet" : "Invitation sent", text: invitation.openedAt ? `Opened ${moment(invitation.openedAt)}. Link works until ${moment(invitation.expiresAt)}.` : `To ${invitation.email}. Link works until ${moment(invitation.expiresAt)}.` };
+  const until = `Link works until ${moment(invitation.expiresAt)}.`;
+  return { key: stage, stage, title: stage === "opened" ? "Opened, not signed yet" : "Invitation sent", text: stage === "opened" ? `Opened ${moment(invitation.openedAt)}. ${until}` : `To ${invitation.email}. ${until}` };
+}
+
+const EMAIL = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>".]{2,}$/;
+export const goodEmail = value => EMAIL.test(value);
+/** Emails typed or pasted with commas, semicolons, spaces or new lines between them, each once. */
+export function addEmails(list, text) {
+  return [...new Set([...list, ...text.split(/[,;\s]+/).map(entry => entry.toLowerCase()).filter(Boolean)])];
 }
 
 /** The details worth showing, and the names of the ones nobody has filled in. */

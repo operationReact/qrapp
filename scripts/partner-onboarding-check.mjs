@@ -1,0 +1,124 @@
+// A partner's way in, from the invitation link to signed, on phones and laptops, and the admin side that sends, checks and approves.
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:4173", out = process.env.SCREENSHOT_DIR;
+assert(out, "SCREENSHOT_DIR required");
+await mkdir(out, { recursive: true });
+const token = "A".repeat(43), headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
+const dot = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+const terms = Array.from({ length: 14 }, (_, n) => `${n + 1}. Sample clause\nThis is sample wording that stands in for the real agreement. It runs for a few lines so that the page has a realistic length to scroll through.`).join("\n\n");
+const invitation = (more) => ({ completed: false, approved: false, partnerName: "Sample Business Park", contactName: "Kavya Sample", phone: "+910000000021", email: "kavya@example.invalid", locations: ["Tower A", "Tower B"], ratePercent: 5, basis: "NET_SALES", terms, offerHash: "h".repeat(64), companySigner: { name: "Sample Owner", title: "Designated Partner", signature: dot, signedAt: "2026-12-27T10:00:00Z" }, hasLogin: false, bankRequired: true, bankKnown: false, details: { legalName: "Sample Business Park LLP" }, ...more });
+const browser = await chromium.launch({ headless: true });
+const fits = async (page, what) => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${what}: sideways scrolling`);
+const look = async (page, name) => { await fits(page, name); await page.screenshot({ path: `${out}/${name}.png`, animations: "disabled" }); };
+const stage = (page) => page.locator(".pb").evaluate((svg) => [svg.querySelectorAll(".pb-part.is-on").length, svg.querySelector(".pb-ribbon").classList.contains("is-on"), svg.classList.contains("is-open")]);
+
+async function partner(width, height, data) {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 700, isMobile: width < 700, locale: "en-IN", serviceWorkers: "block" }), sent = [];
+  await context.route("https://api.broandbro.in/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    if (path.endsWith("/open")) return route.fulfill({ json: data, headers });
+    if (path.endsWith("/code") || path.endsWith("/accept")) {
+      const body = route.request().postDataJSON(); sent.push([path.split("/").at(-1), body]);
+      if (body.code === "111111") return route.fulfill({ status: 400, json: { message: "invalid_otp" }, headers });
+      return route.fulfill({ json: { completed: true }, headers });
+    }
+    return route.fulfill({ json: [], headers });
+  });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => { console.error(error); process.exitCode = 1; });
+  await page.goto(`${origin}/partner-onboarding#token=${token}`);
+  return { context, page, sent };
+}
+
+try {
+  for (const [width, height] of [[320, 568], [390, 844], [820, 1180], [1024, 768], [1440, 900]]) {
+    const { context, page, sent } = await partner(width, height, invitation()), name = (step) => `${width}-${step}`, main = page.locator(".po-foot .po-main");
+    await page.getByRole("heading", { name: /let’s open your food court/ }).waitFor();
+    assert.ok(!page.url().includes(token), "The private link must leave the address bar");
+    assert.deepEqual(await stage(page), [1, false, false]);
+    await look(page, name("1-welcome"));
+    const wide = width >= 900, picture = await page.locator(".po-stage").boundingBox(), sheet = await page.locator(".po-sheet").boundingBox();
+    if (wide) assert.ok(sheet.x >= picture.x + picture.width, "On a laptop the building stands beside the form"); else assert.ok(sheet.y >= picture.y + picture.height - 1, "On a phone the building stands above the form");
+    const button = await main.boundingBox(); assert.ok(button.y + button.height <= height, "The button is in reach without scrolling");
+    await main.click(); await page.getByRole("heading", { name: "The agreement" }).waitFor(); await page.getByText("5% of the amount paid").waitFor(); await page.waitForTimeout(800); await look(page, name("2-agreement"));
+    await main.click(); await page.getByRole("heading", { name: "Your company" }).waitFor();
+    await main.click(); await page.getByText("Enter your registered address.").waitFor();
+    await page.getByLabel("Registered address").fill("14, Sample Road"); await page.getByLabel("City").fill("Hyderabad"); await page.getByLabel("PIN code").fill("500081"); await page.getByLabel("State").fill("Telangana");
+    await main.click(); await page.getByText("Enter the PAN so we can pay you.").waitFor(); await page.locator("#po-pan").fill("aabcu9603r"); await look(page, name("3-company"));
+    await main.click(); await page.getByRole("heading", { name: "Bank details" }).waitFor(); assert.equal(await page.getByRole("button", { name: "Skip for now" }).count(), 0);
+    await page.getByLabel("Name on the account").fill("Sample Business Park LLP"); await page.getByLabel("Account number", { exact: true }).fill("000000123456"); await page.getByLabel("Account number again").fill("000000123456"); await page.getByLabel("Bank", { exact: true }).fill("Sample Bank"); await page.getByLabel("IFSC").fill("TEST0123456");
+    await main.click(); await page.getByText("Add a photo of a cancelled cheque or passbook.").waitFor();
+    await page.locator("#po-cheque").setInputFiles({ name: "cheque.png", mimeType: "image/png", buffer: Buffer.from(dot.split(",")[1], "base64") }); await page.getByText("Change photo").waitFor(); await look(page, name("4-bank"));
+    await main.click(); await page.getByRole("heading", { name: "Sign and open it" }).waitFor(); await page.waitForTimeout(700); assert.deepEqual(await stage(page), [4, true, false], "A ribbon is across the door before signing");
+    await page.getByLabel("Your role").fill("Director"); await page.getByRole("button", { name: "Use my typed name" }).click(); await page.getByLabel("Create a password").fill("sample-password"); await page.locator("#po-accepted").check(); await look(page, name("5-sign"));
+    assert.equal(sent.length, 0); await main.click();
+    const box = page.getByRole("dialog"); await box.getByText(/number ending 21/).waitFor(); await look(page, name("6-code"));
+    await box.getByLabel("6-digit code").fill("111111"); await box.getByRole("button", { name: "Confirm and sign" }).click(); await box.getByText(/That code isn't right/).waitFor();
+    await box.getByLabel("6-digit code").fill("123456"); await box.getByRole("button", { name: "Confirm and sign" }).click();
+    await page.getByRole("heading", { name: "We’re partners, Kavya." }).waitFor(); assert.deepEqual((await stage(page)).slice(1), [true, false], "The ribbon is still whole for a moment");
+    await page.waitForFunction(() => document.querySelector(".pb.is-open")); await page.waitForTimeout(1700); await look(page, name("7-signed"));
+    const [, body] = sent.at(-1); assert.deepEqual([sent.map(([path]) => path), body.pan, body.code, body.cheque.startsWith("data:image/jpeg"), body.accountNumber], [["code", "accept", "accept"], "AABCU9603R", "123456", true, "000000123456"]);
+    assert.ok(!(await page.evaluate(() => JSON.stringify(localStorage))).includes("000000123456"), "Bank details are never kept on the phone");
+    await context.close();
+  }
+  // No commission: a different welcome, bank details can be skipped, and nothing half-typed is sent.
+  for (const [width, height] of [[390, 844], [1440, 900]]) {
+    const { context, page, sent } = await partner(width, height, invitation({ ratePercent: null, basis: null, bankRequired: false })), main = page.locator(".po-foot .po-main");
+    await page.getByText("What your people get").waitFor(); await look(page, `${width}-free-1-welcome`); await main.click(); await main.click();
+    for (const [label, text] of [["Registered address", "14, Sample Road"], ["City", "Hyderabad"], ["PIN code", "500081"], ["State", "Telangana"]]) await page.getByLabel(label).fill(text);
+    await main.click(); await page.getByText("This is optional.").waitFor(); await page.getByLabel("Account number", { exact: true }).fill("0000"); await look(page, `${width}-free-2-bank`); await page.getByRole("button", { name: "Skip for now" }).click();
+    await page.getByLabel("Your role").fill("Director"); await page.getByRole("button", { name: "Use my typed name" }).click(); await page.getByLabel("Create a password").fill("sample-password"); await page.locator("#po-accepted").check(); await main.click();
+    await page.getByLabel("6-digit code").fill("123456"); await page.getByRole("button", { name: "Confirm and sign" }).click(); await page.getByRole("heading", { name: /We’re partners/ }).waitFor();
+    assert.equal(sent.at(-1)[1].accountNumber, ""); await context.close();
+  }
+  { const { context, page } = await partner(390, 844, { completed: true, approved: true, partnerName: "Sample Business Park", contactName: "Kavya Sample", phone: "+910000000021", ratePercent: null }); await page.getByRole("heading", { name: "Your partner account is open." }).waitFor(); await page.getByRole("link", { name: "Sign in" }).waitFor(); await page.waitForTimeout(1500); await look(page, "390-approved"); await context.close(); }
+
+  // The admin side.
+  const person = { id: 1, name: "Sample Owner", role: "SUPER_ADMIN", phone: "+910000000001", isSuperUser: true };
+  for (const [width, height] of [[320, 640], [390, 844], [1280, 900]]) {
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 700, isMobile: width < 700, reducedMotion: "reduce", locale: "en-IN", serviceWorkers: "block" }), sent = [];
+    await context.addInitScript((user) => { localStorage.setItem("user", JSON.stringify({ ...user, token: "fixture-not-a-real-token", info: user })); }, person);
+    const one = (id, displayName, more) => ({ id, displayName, legalName: `${displayName} LLP`, partnerCode: `BB${id}`, status: "ACTIVE", locationCount: 1, primaryContactName: "Kavya Sample", primaryContactEmail: "kavya@example.invalid", primaryContactPhone: "+910000000021", registeredAddress: "14, Sample Road", city: "Hyderabad", pincode: "500081", pan: "AABCU9603R", bankName: "Sample Bank", maskedAccountNumber: "••••3456", accountHolderName: `${displayName} LLP`, ifsc: "TEST0123456", ...more });
+    const partners = [one(7, "Sample Business Park"), one(8, "Lake Offices"), one(9, "Orbit Towers"), one(10, "Metro One")];
+    const row = (more) => ({ status: "INVITED", emailState: "SENT", email: "kavya@example.invalid", expiresAt: "2027-01-03T10:00:00Z", expired: false, needed: ["company", "signer", "pan", "bank"], checks: [], cc: [], ratePercent: 5, basis: "NET_SALES", ...more });
+    const states = { 7: row({ id: 1, status: "COMPLETED", openedAt: "2026-12-26T10:00:00Z", acceptedAt: "2026-12-27T10:00:00Z", acceptedName: "Kavya Sample", acceptedTitle: "Director", hasCheque: true, checks: ["company"] }), 9: row({ id: 2, openedAt: "2026-12-26T10:00:00Z" }), 10: row({ id: 3, status: "COMPLETED", acceptedAt: "2026-12-20T10:00:00Z", approvedAt: "2026-12-21T10:00:00Z", acceptedName: "Kavya Sample" }) };
+    await context.route("https://api.broandbro.in/**", (route) => {
+      const request = route.request(), path = new URL(request.url()).pathname, give = (json) => route.fulfill({ json, headers });
+      if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+      const [, id, rest = ""] = path.match(/\/api\/v1\/partners\/(\d+)\/?(.*)$/) || [], wrap = () => ({ invitation: states[id] || null, commission: null, signedBefore: states[id]?.status === "COMPLETED", defaultCc: ["accounts@example.invalid"] });
+      if (request.method() === "POST" && id) { const body = request.postDataJSON(); sent.push([rest, body]); if (rest.endsWith("checks")) states[id].checks = body.done; if (rest.endsWith("approve")) states[id].approvedAt = "2026-12-27T12:00:00Z"; if (rest.endsWith("invite")) return give({ link: "https://example.invalid/", emailState: "SENT" }); if (rest.endsWith("fix")) return give({ emailState: "SENT" }); return give(wrap()); }
+      if (path === "/auth/me") return give(person);
+      if (path === "/api/v1/partners") return give(partners);
+      if (path === "/api/admin/partner-onboarding") return give(Object.entries(states).map(([partnerId, state]) => ({ ...state, partnerId: Number(partnerId) })));
+      if (path === "/api/admin/partner-terms") return give({ version: 3, body: "Sample", signerName: "Sample Owner", signerTitle: "Designated Partner", signature: dot });
+      if (rest === "onboarding/cheque") return route.fulfill({ body: Buffer.from(dot.split(",")[1], "base64"), contentType: "image/png", headers });
+      if (rest === "onboarding") return give(wrap());
+      if (rest === "locations") return give([{ id: 1, locationId: 3, locationName: "Tower A", status: "ACTIVE", relationshipType: "PRIMARY" }]);
+      if (id && !rest) return give(partners.find((item) => item.id === Number(id)));
+      return give([]);
+    });
+    const page = await context.newPage(); page.on("pageerror", (error) => { console.error(error); process.exitCode = 1; });
+    await page.goto(`${origin}/admin/partners`);
+    await page.getByRole("button", { name: "Signed 1" }).waitFor(); await look(page, `${width}-admin-1-list`);
+    await page.getByRole("button", { name: "Signed 1" }).click(); assert.equal(await page.locator(".as-cards li").count(), 1); await page.getByRole("button", { name: "All 4" }).click();
+    // Invite one without a commission, with people copied.
+    await page.getByRole("button", { name: /Lake Offices/ }).click(); await page.getByRole("button", { name: "Invite", exact: true }).click();
+    const cc = page.getByLabel("Copy to, separated by commas"); await cc.fill("legal@example.invalid, wrong@"); await cc.press("Enter"); await page.getByText("Check the email in red.").waitFor();
+    await page.getByRole("button", { name: "Send invitation" }).click(); await page.getByText("Choose if they earn a commission.").waitFor(); await look(page, `${width}-admin-2-invite`); assert.equal(sent.length, 0);
+    await page.getByRole("button", { name: "Remove wrong@" }).click(); await page.getByRole("button", { name: "No commission" }).click(); await page.getByLabel("Copy these people every time").check();
+    await page.getByRole("button", { name: "See the email" }).click(); await page.getByText("Lake Offices, let's open your food court.").waitFor(); await page.waitForTimeout(300); { const top = await page.locator(".pa-mail-top").boundingBox(), art = await page.locator(".pa-mail-top img").last().boundingBox(); assert.ok(art.y + art.height <= top.y + top.height + 1, "The email picture is shown whole"); } await look(page, `${width}-admin-3-email`); await page.getByRole("button", { name: "Back to the invitation" }).click();
+    await page.getByRole("button", { name: "Send invitation" }).click(); await page.waitForTimeout(500);
+    assert.deepEqual(sent[0], ["onboarding/invite", { ratePercent: 0, basis: "NET_SALES", cc: ["accounts@example.invalid", "legal@example.invalid"], rememberCc: true, renew: false }]);
+    // Check and approve the one who signed.
+    await page.getByRole("button", { name: "All partners" }).click(); await page.getByRole("button", { name: /Sample Business Park/ }).click();
+    await page.getByRole("button", { name: "3 checks left" }).waitFor(); await look(page, `${width}-admin-4-check`);
+    await page.getByRole("button", { name: "See cheque" }).click(); await page.getByRole("img", { name: /Cheque or passbook from/ }).waitFor(); await page.keyboard.press("Escape");
+    for (const label of [/Who signed/, /^PAN/, /Bank account/]) { await page.getByRole("checkbox", { name: label }).click(); await page.waitForTimeout(250); }
+    await page.getByRole("button", { name: "Make live" }).click(); await page.getByText("Signed, checked and live").waitFor(); await look(page, `${width}-admin-5-live`);
+    await context.close();
+  }
+  console.log("partner onboarding: ok");
+} finally { await browser.close(); }

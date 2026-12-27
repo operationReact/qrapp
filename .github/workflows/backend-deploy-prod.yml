@@ -43,6 +43,8 @@ on:
       - 'backend/src/main/java/com/broandbro/qrapp/dto/PartnerUserResponse.java'
       - 'backend/src/main/java/com/broandbro/qrapp/controller/PartnerController.java'
       - 'backend/src/main/java/com/broandbro/qrapp/controller/PartnerOnboardingController.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/controller/PartnerOnboardingReminders.java'
+      - 'backend/src/main/resources/db/migration/V212__partner_onboarding_check_and_copies.sql'
       - 'backend/src/main/java/com/broandbro/qrapp/controller/PartnerAgreementSignatures.java'
       - 'backend/src/main/java/com/broandbro/qrapp/service/CustomerCompanyService.java'
       - 'backend/src/main/java/com/broandbro/qrapp/dto/PartnerSummaryResponse.java'
