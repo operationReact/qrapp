@@ -43,7 +43,8 @@ class MrpEngineDatabaseTest {
         db.execute("CREATE TABLE order_item(id BIGINT PRIMARY KEY,order_id BIGINT,item_id BIGINT,quantity INT,total_customer_price NUMERIC,total_tax NUMERIC,taxable_amount NUMERIC)");
         db.execute("CREATE TABLE order_refunds(id BIGINT PRIMARY KEY,order_id BIGINT)");
         try(var in=new ClassPathResource("db/migration/V210__mrp_purchase_margin_engine.sql").getInputStream()){db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));}
-        db.execute("INSERT INTO locations VALUES(1)");
+        try(var in=new ClassPathResource("db/migration/V211__mrp_gst_reconciliation.sql").getInputStream()){db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));}
+        db.execute("INSERT INTO locations VALUES(1),(2)");
         db.execute("INSERT INTO product_master VALUES(1,'Biscuit',1,'1905')");
         db.execute("INSERT INTO location_product VALUES(1,1,1)");
         db.execute("INSERT INTO product_inventory VALUES(1,9)");
@@ -82,5 +83,26 @@ class MrpEngineDatabaseTest {
     @Test void missingTermsDoNotInventShares(){
         capture();db.execute("UPDATE mrp_purchase_batch SET itc_status='INELIGIBLE'");db.execute("DELETE FROM mrp_margin_terms");
         var row=report();money("15.24",row.get("margin"));assertNull(row.get("operatorShare"));assertNull(row.get("platformShare"));
+    }
+    @Test void statementMatchesAndPersistsWithoutApprovingCredit() throws Exception {
+        String buyer="36ABCDE1234F1Z5",supplier="36PQRSX1234F1Z9";
+        db.update("UPDATE mrp_purchase_receipt SET buyer_gstin=?, supplier_gstin=?",buyer,supplier);
+        var purchases=mock(MrpPurchaseService.class);
+        var actor=new com.broandbro.qrapp.entity.User();actor.setId(1L);
+        when(purchases.actor(null,1L)).thenReturn(actor);
+        var accounting=new MrpAccountingService(db,purchases,ledger,new com.fasterxml.jackson.databind.ObjectMapper());
+        String input=String.join(",",MrpAccountingService.HEADERS)+"\n"+buyer+","+supplier+",I1,"+day+",800,38.10,AVAILABLE\n";
+        String month=java.time.YearMonth.from(day).toString();
+        var snapshot=accounting.reconcile(null,1L,buyer,month,input.getBytes(StandardCharsets.UTF_8));
+        assertEquals("MATCHED_REVIEW_REQUIRED",snapshot.rows().get(0).get("status"));
+        assertEquals(snapshot.id(),accounting.latest(null,1L,buyer,month).id());
+        assertNull(accounting.latest(null,2L,buyer,month).id());
+        assertEquals("PENDING",db.queryForObject("SELECT itc_status FROM mrp_purchase_batch",String.class));
+        String csv=new String(accounting.export(null,1L,day,day,"purchases"),StandardCharsets.UTF_8);
+        assertTrue(csv.contains("Biscuit"));assertTrue(csv.contains("38.10"));
+        assertFalse(new String(accounting.export(null,2L,day,day,"purchases"),StandardCharsets.UTF_8).contains("Biscuit"));
+        var changed=accounting.reconcile(null,1L,buyer,month,input.replace("38.10","38.00").getBytes(StandardCharsets.UTF_8));
+        assertEquals("AMOUNT_MISMATCH",changed.rows().get(0).get("status"));
+        assertEquals("NOT_IN_UPLOAD",accounting.reconcile(null,1L,buyer,month,(String.join(",",MrpAccountingService.HEADERS)+"\n").getBytes(StandardCharsets.UTF_8)).rows().get(0).get("status"));
     }
 }

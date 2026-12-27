@@ -113,3 +113,10 @@ export const receiveMrpPurchase = (locationId, receipt, file) => {
 };
 export const reviewMrpItc = (locationId, id, body) => apiClient.put(engine + "/batches/" + id + "/itc", body, { params: { locationId } });
 export const saveMrpTerms = (locationId, body) => apiClient.post(engine + "/terms", body, { params: { locationId } });
+
+export const getMrpReconciliation = (locationId, buyerGstin, period) => engineGet("/reconciliation",locationId,{buyerGstin,period});
+export const reconcileMrpStatement = (locationId,buyerGstin,period,file) => {
+  const form=new FormData();form.append("file",file);
+  return apiClient.post(engine+"/reconciliation",form,{params:{locationId,buyerGstin,period}}).then(r=>r.data);
+};
+export const exportMrpAccounting = (locationId,kind,params) => apiClient.get(engine+(kind==="reconciliation"?"/reconciliation/export":"/exports/"+kind),{params:{locationId,...params},responseType:"blob"}).then(r=>r.data);
