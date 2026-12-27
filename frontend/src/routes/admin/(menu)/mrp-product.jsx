@@ -6,7 +6,7 @@ import { ClipboardTextIcon, MagnifyingGlassIcon, PlusIcon, XIcon } from "@phosph
 import { useLocation } from "@/context/LocationContext";
 import { rupees } from "@/lib/expenseBills";
 import { profitOn } from "@/lib/itemCosts";
-import { atLocation, packText } from "@/lib/mrpProduct";
+import { atLocation, packText, priceWithoutGst } from "@/lib/mrpProduct";
 import { getCatalogProducts, getCatalogSummary } from "@/services/mrp-product-service";
 import { getMrpProductCategories } from "@/services/category-service";
 import { PackPhotoAi } from "@/components/mrp/PackPhotoAi";
@@ -74,7 +74,7 @@ function Products({ locationId, locationName }) {
       {products.isSuccess && !rows.length && <p className="kh-empty">{filtered ? <><b>No products match</b><button type="button" className="kh-link" onClick={() => setFilter(NEW)}>Show all products</button></> : <><b>No products yet</b>Add the packed snacks and drinks you sell at {locationName}.</>}</p>}
       {rows.length > 0 && <ul className="as-cards" style={{ marginTop: 14 }}>{rows.map(product => <li key={product.id}><Row product={product} onOpen={() => open("view", product)} /></li>)}</ul>}
       {pages > 1 && <div className="iv-pages"><button type="button" className="kh-btn" disabled={filter.page === 0} onClick={() => setFilter(f => ({ ...f, page: f.page - 1 }))}>Back</button><span>Page {filter.page + 1} of {pages}</span><button type="button" className="kh-btn" disabled={filter.page + 1 >= pages} onClick={() => setFilter(f => ({ ...f, page: f.page + 1 }))}>Next</button></div>}
-      {summary.data?.averageProfitMarginPercent != null && <p className="kh-note" style={{ marginTop: 14 }}>You keep {Math.round(Number(summary.data.averageProfitMarginPercent))}% on average, counting only products where you've entered what you pay.</p>}
+      {summary.data?.averageProfitMarginPercent != null && <p className="kh-note" style={{ marginTop: 14 }}>You keep {Math.round(Number(summary.data.averageProfitMarginPercent))}% on average before GST, counting only products where you've entered what you pay.</p>}
       <Link to="/admin/mrp-categories" className="kh-link">Edit categories and their pictures</Link>
     </section>
     {screen?.name === "add" && <ProductForm locationId={locationId} categories={names} onSaved={() => { refresh(); close(); }} onClose={close} />}
@@ -87,7 +87,7 @@ function Products({ locationId, locationName }) {
 Products.propTypes = { locationId: PropTypes.string.isRequired, locationName: PropTypes.string.isRequired };
 
 function Row({ product, onOpen }) {
-  const profit = profitOn(product.mrp, Number(product.costPrice) > 0 ? product.costPrice : ""), hidden = !product.active ? "Turned off" : product.assignment?.visible === false ? "Hidden" : null;
+  const profit = profitOn(priceWithoutGst(product), Number(product.costPrice) > 0 ? product.costPrice : ""), hidden = !product.active ? "Turned off" : product.assignment?.visible === false ? "Hidden" : null;
   return <button type="button" className="kh-row as-wrap" onClick={onOpen}>
     <ProductThumb product={product} />
     <span className="kh-main"><span className="kh-name">{product.name}</span><span className="kh-sub">{[packText(product), profit ? `${Math.abs(profit.percent)}% ${profit.amount < 0 ? "loss" : "profit"}` : "Cost not set"].filter(Boolean).join(", ")}</span></span>

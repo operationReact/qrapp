@@ -35,6 +35,9 @@ public class GstSalesReportController {
              i.supplier_state_code,i.place_of_supply,i.status AS invoice_status,o.status AS order_status,
              o.payment_status,i.payment_method,r.operating_model,r.operator_id,
              i.taxable_amount,i.discount_amount,i.cgst_amount,i.sgst_amount,i.igst_amount,i.total_tax,i.grand_total,
+             CASE WHEN r.mrp_seller='OPERATOR' THEN op.legal_name END AS packed_seller,CASE WHEN r.mrp_seller='OPERATOR' THEN op.gstin END AS packed_seller_gstin,
+             packed.taxable_amount AS packed_taxable,packed.cgst_amount AS packed_cgst,packed.sgst_amount AS packed_sgst,
+             packed.igst_amount AS packed_igst,packed.total_tax AS packed_tax,packed.total AS packed_total,
              CASE WHEN o.id IS NULL THEN 'Missing order'
                WHEN r.operating_model='OPERATOR_MANAGED' THEN 'Review Section 9(5) versus other supplies'
                WHEN r.operating_model IS NULL THEN 'Historical operating model not recorded'
@@ -43,6 +46,11 @@ public class GstSalesReportController {
             LEFT JOIN locations l ON l.id=o.location_id
             LEFT JOIN operating_order_attribution a ON a.order_id=o.id
             LEFT JOIN location_operating_model_revision r ON r.id=a.revision_id
+            LEFT JOIN food_court_operator op ON op.id=r.operator_id
+            LEFT JOIN LATERAL (SELECT sum(oi.taxable_amount) AS taxable_amount,sum(oi.cgst_amount) AS cgst_amount,sum(oi.sgst_amount) AS sgst_amount,
+               sum(oi.igst_amount) AS igst_amount,sum(oi.total_tax) AS total_tax,sum(oi.total_customer_price) AS total
+              FROM order_item oi JOIN menu_item mi ON mi.id=oi.item_id AND mi.product_type='RETAIL_PRODUCT'
+              WHERE oi.order_id=o.id AND r.mrp_seller='OPERATOR') packed ON true
             WHERE i.invoice_date>=? AND i.invoice_date<? ORDER BY i.invoice_date,i.invoice_number LIMIT 100001
             """,from,end);
         var lines=db.queryForList("""
@@ -50,13 +58,18 @@ public class GstSalesReportController {
              r.operating_model,r.operator_id,oi.item_id,oi.hsn_sac,oi.quantity,oi.gst_rate,
              oi.gross_base_amount,oi.discount_amount,oi.taxable_amount,oi.cgst_amount,oi.sgst_amount,
              oi.igst_amount,oi.total_tax,oi.total_customer_price,
+             CASE WHEN mi.product_type='RETAIL_PRODUCT' THEN 'Packed product' ELSE 'Food' END AS supply,
+             CASE WHEN mi.product_type='RETAIL_PRODUCT' AND r.mrp_seller='OPERATOR' THEN op.legal_name ELSE 'Bro & Bro' END AS seller,
+             CASE WHEN mi.product_type='RETAIL_PRODUCT' AND r.mrp_seller='OPERATOR' THEN op.gstin ELSE i.supplier_gstin END AS seller_gstin,
              CASE WHEN oi.gst_rate IS NULL OR oi.taxable_amount IS NULL OR oi.total_tax IS NULL
                OR oi.hsn_sac IS NULL OR oi.cgst_amount IS NULL OR oi.sgst_amount IS NULL OR oi.igst_amount IS NULL
                THEN 'Missing historical tax snapshot' ELSE 'Review supply classification' END AS review
             FROM invoice i JOIN orders o ON o.id=i.order_id JOIN order_item oi ON oi.order_id=o.id
+            LEFT JOIN menu_item mi ON mi.id=oi.item_id
             LEFT JOIN locations l ON l.id=o.location_id
             LEFT JOIN operating_order_attribution a ON a.order_id=o.id
             LEFT JOIN location_operating_model_revision r ON r.id=a.revision_id
+            LEFT JOIN food_court_operator op ON op.id=r.operator_id
             WHERE i.invoice_date>=? AND i.invoice_date<? ORDER BY i.invoice_date,i.id,oi.id LIMIT 100001
             """,from,end);
         var orders=db.queryForList("""
@@ -133,7 +146,7 @@ public class GstSalesReportController {
                 summaryRow(summary,2,"Manual finalized standalone",manual.stream().filter(r->"FINALIZED".equals(r.get("status"))&&"STANDALONE".equals(r.get("link_type"))).toList(),number);
                 summary.createFreezePane(0,1);
                 sheet(wb,"Invoice register",invoices,"invoice_number,invoice_date,order_number,location,supplier_gstin,supplier_state_code,place_of_supply,invoice_status,order_status,payment_status,payment_method,operating_model,operator_id,taxable_amount,discount_amount,cgst_amount,sgst_amount,igst_amount,total_tax,grand_total,classification_review",header,number);
-                sheet(wb,"Item tax snapshots",lines,"invoice_number,invoice_date,order_number,location,supplier_gstin,operating_model,operator_id,item_id,hsn_sac,quantity,gst_rate,gross_base_amount,discount_amount,taxable_amount,cgst_amount,sgst_amount,igst_amount,total_tax,total_customer_price,review",header,number);
+                sheet(wb,"Item tax snapshots",lines,"invoice_number,invoice_date,order_number,location,supplier_gstin,operating_model,operator_id,item_id,supply,seller,seller_gstin,hsn_sac,quantity,gst_rate,gross_base_amount,discount_amount,taxable_amount,cgst_amount,sgst_amount,igst_amount,total_tax,total_customer_price,review",header,number);
                 sheet(wb,"Orders",orders,"order_number,created_at,completed_at,location,status,payment_status,payment_method,pre_order,subtotal,coupon_discount,tax,grand_total,refund_status,refund_amount,invoice_number,invoice_date,review",header,number);
                 sheet(wb,"Manual invoices",manual,"invoice_number,invoice_date,status,source_type,link_type,order_number,linked_reference,automatic_invoice_number,supplier_gstin,customer_gstin,place_of_supply_state_code,taxable_amount,discount_amount,cgst_amount,sgst_amount,igst_amount,total_tax,grand_total,cancelled_at,review",header,number);
                 sheet(wb,"Manual item taxes",manualLines,"invoice_number,invoice_date,status,link_type,supplier_gstin,customer_gstin,line_number,hsn_sac,quantity,gst_rate,taxable_amount,cgst_amount,sgst_amount,igst_amount,total_tax,line_total",header,number);
@@ -148,7 +161,21 @@ public class GstSalesReportController {
                         :"Unclassified - resolve before filing";
                     if(!"ISSUED".equals(invoice.get("invoice_status")))category="Invoice status - review";
                     row.put("return_review",category);
-                    candidates.add(row);
+                    BigDecimal packed=invoice.get("packed_seller")==null?null:(BigDecimal)invoice.get("packed_taxable");
+                    if(packed!=null&&packed.signum()>0&&"ISSUED".equals(invoice.get("invoice_status"))){
+                        // The operator's own packed products are the operator's supply: taken out of ours and listed under their GSTIN.
+                        var theirs=new java.util.LinkedHashMap<String,Object>(row);
+                        theirs.put("supplier_gstin",invoice.get("packed_seller_gstin"));
+                        theirs.put("return_review","Operator's own packed products - operator files; TCS in GSTR-8");
+                        String[][] parts={{"taxable_amount","packed_taxable"},{"cgst_amount","packed_cgst"},{"sgst_amount","packed_sgst"},
+                            {"igst_amount","packed_igst"},{"total_tax","packed_tax"},{"grand_total","packed_total"}};
+                        for(String[] part:parts){
+                            theirs.put(part[0],invoice.get(part[1]));
+                            if(row.get(part[0]) instanceof BigDecimal whole&&invoice.get(part[1]) instanceof BigDecimal share)row.put(part[0],whole.subtract(share));
+                        }
+                        candidates.add(theirs);
+                    }
+                    if(packed==null||!(row.get("grand_total") instanceof BigDecimal left)||left.signum()>0)candidates.add(row);
                 }
                 for(var invoice:manual){
                     var row=new java.util.LinkedHashMap<String,Object>(invoice);
@@ -162,7 +189,9 @@ public class GstSalesReportController {
                 var hsnRows=new java.util.ArrayList<Map<String,Object>>();
                 for(var item:lines){
                     var row=new java.util.LinkedHashMap<String,Object>(item);
-                    row.put("source","Automatic - recipient status and classification review");
+                    boolean own="Bro & Bro".equals(item.get("seller"));
+                    row.put("supplier_gstin",item.get("seller_gstin"));
+                    row.put("source",own?"Automatic - recipient status and classification review":"Operator's own packed products - not in your GSTR-1 sales");
                     hsnRows.add(row);
                 }
                 for(var item:manualLines){
@@ -173,6 +202,15 @@ public class GstSalesReportController {
                 var hsn=groupTotals(hsnRows,List.of("supplier_gstin","source","hsn_sac","gst_rate"),
                     List.of("taxable_amount","cgst_amount","sgst_amount","igst_amount","total_tax"));
                 sheet(wb,"GSTR1 HSN preparation",hsn,"supplier_gstin,source,hsn_sac,gst_rate,record_count,taxable_amount,cgst_amount,sgst_amount,igst_amount,total_tax",header,number);
+                BigDecimal tcsRate=MrpGstController.tcsPercent(db);
+                var tcs=groupTotals(invoices.stream().filter(i->i.get("packed_seller")!=null&&i.get("packed_taxable")!=null&&"ISSUED".equals(i.get("invoice_status")))
+                    .map(i->{Map<String,Object> row=new java.util.LinkedHashMap<>();row.put("operator",i.get("packed_seller"));row.put("operator_gstin",i.get("packed_seller_gstin"));
+                        row.put("net_taxable_value",i.get("packed_taxable"));row.put("gst_passed_to_operator",i.get("packed_tax"));return row;}).toList(),
+                    List.of("operator","operator_gstin"),List.of("net_taxable_value","gst_passed_to_operator"));
+                for(var row:tcs){row.put("tcs_rate_percent",tcsRate);
+                    if(row.get("net_taxable_value") instanceof BigDecimal value)row.put("tcs",OperatingModelController.percent(value,tcsRate));
+                    row.put("review","Before returned goods. Match with settlements, then file GSTR-8");}
+                sheet(wb,"GSTR8 TCS preparation",tcs,"operator,operator_gstin,record_count,net_taxable_value,gst_passed_to_operator,tcs_rate_percent,tcs,review",header,number);
                 wb.write(output);
                 return ResponseEntity.ok().contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                     .header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=BroBro-GST-"+from+"-"+to+".xlsx")

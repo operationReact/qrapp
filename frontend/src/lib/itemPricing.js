@@ -95,7 +95,7 @@ export function profitWords(profit) {
   return profit.amount < 0 ? `${rupees} loss` : `${rupees} profit${profit.percent === null ? "" : `, ${profit.percent}%`}`;
 }
 
-const SUMMED = ["sales", "gst", "gateway", "platformFee", "revenueShare", "commissionTax", "packedSales", "packedGst", "foodCost", "vendorReceives", "vendorProfit", "broEarns", "orders", "quantity", "quantityWithoutCost"];
+const SUMMED = ["sales", "gst", "gateway", "platformFee", "revenueShare", "commissionTax", "mrpShare", "mrpHandling", "operatorPackedGst", "ourPackedLeft", "ourPackedCost", "packedSales", "packedGst", "foodCost", "vendorReceives", "vendorProfit", "broEarns", "orders", "quantity", "quantityWithoutCost"];
 /** Totals of earnings rows, for one kind of location or for all of them. */
 export function addUp(rows) {
   const total = Object.fromEntries(SUMMED.map(key => [key, paise(rows.reduce((sum, row) => sum + Number(row[key] || 0), 0))]));

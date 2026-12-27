@@ -1,14 +1,15 @@
 import { useDeferredValue, useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
-import { ArrowDownIcon, ArrowUpIcon, BasketIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, HouseLineIcon, LightningIcon, MagnifyingGlassIcon, PackageIcon, PercentIcon, ReceiptIcon, TruckIcon, UsersIcon, WrenchIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowDownIcon, ArrowUpIcon, BasketIcon, PintGlassIcon as BottleIcon, CaretDownIcon, CaretLeftIcon, CaretRightIcon, HouseLineIcon, LightningIcon, MagnifyingGlassIcon, PackageIcon, PercentIcon, ReceiptIcon, TruckIcon, UsersIcon, WrenchIcon, XIcon } from "@phosphor-icons/react";
 import { apiClient } from "@/services";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { BillStock } from "@/components/admin/BillStock";
 import { BillThumb, BillViewer, ItemList, shortDate, today } from "@/components/admin/ExpenseBills";
 import { EXPENSE_CATEGORIES, PERIODS, comparisonRange, comparisonText, groupByDate, periodLabel, periodRange, priceChange, quantityText, rupees, shiftMonth } from "@/lib/expenseBills";
 
 const ledger = "/api/admin/location-expenses", bills = "/api/admin/expense-bills";
 const get = async (url, params) => (await apiClient.get(url, { params })).data;
-const ICONS = { INGREDIENTS: BasketIcon, PACKAGING: PackageIcon, SALARIES: UsersIcon, UTILITIES: LightningIcon, RENT: HouseLineIcon, MAINTENANCE: WrenchIcon, TRANSPORT: TruckIcon, COMMISSION: PercentIcon };
+const ICONS = { INGREDIENTS: BasketIcon, MRP_STOCK: BottleIcon, PACKAGING: PackageIcon, SALARIES: UsersIcon, UTILITIES: LightningIcon, RENT: HouseLineIcon, MAINTENANCE: WrenchIcon, TRANSPORT: TruckIcon, COMMISSION: PercentIcon };
 function CategoryIcon({ category }) { const Icon = ICONS[category] || ReceiptIcon; return <Icon weight="duotone" aria-hidden="true" />; }
 const count = (n, one, many) => `${n} ${Number(n) === 1 ? one : many}`;
 function Sheet({ onClose, children }) {
@@ -134,7 +135,7 @@ function Suppliers({ locationId, baseKey, range, q, onOpen }) {
 }
 
 function ExpenseReceipt({ expense: x, locationId, baseKey, onItem, onClose, onVoided }) {
-  const [viewing, setViewing] = useState(false), [voiding, setVoiding] = useState(false), [reason, setReason] = useState("");
+  const [viewing, setViewing] = useState(false), [stocking, setStocking] = useState(false), [voiding, setVoiding] = useState(false), [reason, setReason] = useState("");
   const bill = useQuery({ queryKey: [...baseKey, "bill", x.billId], queryFn: () => get(`${bills}/${x.billId}`, { locationId }), enabled: x.billId != null });
   const cancel = useMutation({ mutationFn: () => apiClient.post(`${ledger}/${x.id}/void`, { reason: reason.trim() }, { params: { locationId } }), onSuccess: onVoided });
   const b = bill.data;
@@ -144,11 +145,13 @@ function ExpenseReceipt({ expense: x, locationId, baseKey, onItem, onClose, onVo
       <header><DialogTitle className="kh-title">{x.vendorName || x.description}</DialogTitle>
         <p>{b?.billNumber && `Bill ${b.billNumber}, `}{shortDate(x.expenseDate)}</p>{b?.vendorGstin && <p>GSTIN {b.vendorGstin}</p>}</header>
       {x.billId != null && (bill.isPending ? <p role="status" className="kh-note kh-gap text-center">Loading items…</p> : bill.isError ? <Failed query={bill} what="this bill" /> : b.items.length > 0 && <ItemList items={b.items} onSelect={onItem} />)}
-      {b?.taxAmount && <p className="kh-sum m-0"><span>Tax included</span><span>{rupees(b.taxAmount)}</span></p>}
+      {b?.taxAmount && <p className="kh-sum m-0"><span>{b.gstCredit ? "GST, claimed back" : "Tax included"}</span><span>{rupees(b.taxAmount)}</span></p>}
       <p className="kh-sum kh-grand m-0"><span>{x.voided ? "Voided" : "Total"}</span><b className={x.voided ? "line-through" : ""}>{rupees(x.amount)}</b></p>
     </div>
     {x.voided && <p className="kh-note">Voided because: {x.voidReason}</p>}
     {b && <div className="flex items-center gap-3"><BillThumb bill={b} locationId={locationId} onOpen={() => setViewing(true)} /><div><p className="kh-name m-0">Original bill</p>{b.items.length > 0 && <p className="kh-note">Tap any item above to see what you paid before.</p>}</div></div>}
+    {!x.voided && b?.category === "MRP_STOCK" && !b.stocked && <button type="button" className="kh-btn kh-go" onClick={() => setStocking(true)}>Add this stock to the shelf</button>}
+    {stocking && <BillStock bill={{ id: b.id, items: b.items, amount: x.amount, tax: b.taxAmount, credit: b.gstCredit }} locationId={locationId} onClose={() => { setStocking(false); bill.refetch(); }} />}
     {!x.voided && (voiding ? <form onSubmit={e => { e.preventDefault(); cancel.mutate(); }}>
       <label className="kh-field">Why is this entry wrong?<input required maxLength={240} value={reason} onChange={e => setReason(e.target.value)} /></label>
       {cancel.isError && <p role="alert" className="kh-error kh-gap">Unable to void this expense. Please try again.</p>}

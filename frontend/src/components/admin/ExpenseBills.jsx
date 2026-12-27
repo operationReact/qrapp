@@ -5,7 +5,8 @@ import { apiClient } from "@/services";
 import { toast } from "sonner";
 import { prepareImageForUpload } from "@/services/image-upload-utils";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { BILL_ACCEPT, EXPENSE_CATEGORIES, approvalBody, billError, billForm, editItem, fileProblem, isPdf, itemForm, itemsCheck, lineText, missingField, readError, rupees } from "@/lib/expenseBills";
+import { BILL_ACCEPT, EXPENSE_CATEGORIES, MRP_STOCK, approvalBody, billError, billForm, claimsGst, editItem, fileProblem, isPdf, itemForm, itemsCheck, lineText, missingField, readError, rupees } from "@/lib/expenseBills";
+import { BillStock } from "@/components/admin/BillStock";
 
 const endpoint = "/api/admin/expense-bills";
 export const shortDate = d => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -14,7 +15,7 @@ export const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ko
 /** Photograph or upload bills, let the AI fill in the details, then approve them into the expense ledger. */
 export default function ExpenseBills({ locationId, userId, onApproved, onManual }) {
   const qc = useQueryClient(), camera = useRef(null), files = useRef(null);
-  const [uploading, setUploading] = useState(0);
+  const [uploading, setUploading] = useState(0), [stocking, setStocking] = useState(null);
   const key = ["expense-bills", userId, locationId];
   const bills = useQuery({
     queryKey: key,
@@ -62,12 +63,13 @@ export default function ExpenseBills({ locationId, userId, onApproved, onManual 
     {bills.isError && <div role="alert" className="kh-error">Unable to load bills waiting for you. <button type="button" className="kh-link" onClick={() => bills.refetch()}>Try again</button></div>}
     {waiting.length > 0 && <section className="kh-review" data-testid="expense-bills">
       <h2 className="kh-h">{bill(waiting.length)} to check</h2>
-      {waiting.map(b => <BillCard key={`${b.id}-${b.status}`} bill={b} locationId={locationId} refresh={refresh} onApproved={onApproved} />)}
+      {waiting.map(b => <BillCard key={`${b.id}-${b.status}`} bill={b} locationId={locationId} refresh={refresh} onApproved={onApproved} onStock={setStocking} />)}
     </section>}
+    {stocking && <BillStock bill={stocking} locationId={locationId} onClose={() => setStocking(null)} />}
   </>;
 }
 
-function BillCard({ bill, locationId, refresh, onApproved }) {
+function BillCard({ bill, locationId, refresh, onApproved, onStock }) {
   const failed = bill.status === "FAILED";
   const [form, setForm] = useState(() => billForm(bill));
   const [editing, setEditing] = useState(() => !failed && missingField(billForm(bill), today()) != null);
@@ -75,11 +77,17 @@ function BillCard({ bill, locationId, refresh, onApproved }) {
   const act = useMutation({
     mutationFn: ({ path, body }) => apiClient.post(`${endpoint}/${bill.id}/${path}`, body, { params: { locationId } }),
     onSuccess: (_, { path }) => {
-      if (path === "approve") onApproved({ amount: form.amount, date: form.billDate });
+      if (path === "approve") {
+        onApproved({ amount: form.amount, date: form.billDate });
+        if (stock) onStock({ id: bill.id, items: form.items, amount: form.amount, tax: form.tax, credit });
+      }
       return refresh();
     },
     onError: e => { setError(billError(e, "That didn't work. Please try again.")); if ([404, 409].includes(e.response?.status)) refresh(); },
   });
+  const stock = form.category === MRP_STOCK;
+  const buyer = useQuery({ queryKey: ["expense-bill-buyer", locationId], enabled: stock, queryFn: async () => (await apiClient.get(`${endpoint}/buyer`, { params: { locationId } })).data });
+  const credit = claimsGst(form, bill, buyer.data);
   const run = (path, body) => { setError(null); act.mutate({ path, body }); };
   const missing = missingField(form, today()), check = itemsCheck(form, bill.taxAmount);
   const set = name => e => setForm(f => ({ ...f, [name]: e.target.value }));
@@ -92,7 +100,7 @@ function BillCard({ bill, locationId, refresh, onApproved }) {
         {unread ? <><p className="kh-name">{readError(bill.readError)}</p><p className="kh-sub break-words">{bill.fileName}</p></> : <>
           <p className="kh-name break-words">{form.vendorName || "Supplier not read"}</p>
           <p className="kh-figure">{form.amount ? rupees(form.amount) : "No total"}</p>
-          <p className="kh-sub">{form.billDate ? shortDate(form.billDate) : "No date"}{form.category && `, ${EXPENSE_CATEGORIES[form.category].toLowerCase()}`}</p>
+          <p className="kh-sub">{form.billDate ? shortDate(form.billDate) : "No date"}{form.category && `, ${stock ? EXPENSE_CATEGORIES[form.category] : EXPENSE_CATEGORIES[form.category].toLowerCase()}`}</p>
           {bill.taxAmount && <p className="kh-sub">Includes {rupees(bill.taxAmount)} tax</p>}
         </>}
       </div>
@@ -111,6 +119,11 @@ function BillCard({ bill, locationId, refresh, onApproved }) {
       <label className="kh-field kh-wide">What was bought<input maxLength={160} value={form.summary} onChange={set("summary")} /></label>
       <ItemEditor items={form.items} onChange={items => setForm(f => ({ ...f, items }))} />
     </div>}
+    {stock && !unread && <div className="kh-gst">
+      <label className="kh-field">GST on this bill (₹)<input type="number" inputMode="decimal" min="0" step="0.01" placeholder="None" value={form.tax} onChange={set("tax")} /></label>
+      {Number(form.tax) > 0 && <label className="kh-claim"><input type="checkbox" checked={credit} onChange={e => setForm(f => ({ ...f, gstCredit: e.target.checked }))} /><span><b>{buyer.data?.name || "Your"} GST number is on this bill</b>
+        <small>{buyer.data?.gstin ? `It must show ${buyer.data.gstin}.` : "Add your GST number in the app to check it."} {credit ? `${rupees(form.tax)} comes off the GST on MRP sales.` : "Without it, this GST can’t be claimed."}</small></span></label>}
+    </div>}
     {check && (check.matches ? <p className="kh-ok"><CheckIcon weight="bold" /> Items match the total</p> : editing && <p className="kh-ok kh-off"><WarningIcon weight="fill" /> Items add up to {rupees(check.sum)}, not {rupees(form.amount)}</p>)}
     {error && <p role="alert" className="kh-error kh-gap">{error}</p>}
     {editing && missing && <p className="kh-note kh-gap">{missing}</p>}
@@ -122,7 +135,7 @@ function BillCard({ bill, locationId, refresh, onApproved }) {
           <button type="button" className="kh-btn kh-go" disabled={act.isPending} onClick={() => run("read-again")}>Read again</button>
           <button type="button" className="kh-btn" onClick={() => setEditing(true)}>Type it in</button>
         </> : <>
-          <button type="button" className="kh-btn kh-go" disabled={act.isPending || missing != null} onClick={() => run("approve", approvalBody(form))}><CheckIcon weight="bold" /> {act.isPending ? "Saving…" : "Approve"}</button>
+          <button type="button" className="kh-btn kh-go" disabled={act.isPending || missing != null} onClick={() => run("approve", approvalBody(form, credit))}><CheckIcon weight="bold" /> {act.isPending ? "Saving…" : "Approve"}</button>
           {!editing && <button type="button" className="kh-btn" onClick={() => setEditing(true)}>Edit</button>}
         </>}
         <button type="button" className="kh-btn kh-quiet" disabled={act.isPending} onClick={() => setDiscarding(true)}>Discard</button>

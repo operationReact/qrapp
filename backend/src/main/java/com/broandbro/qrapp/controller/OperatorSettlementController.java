@@ -62,7 +62,8 @@ public class OperatorSettlementController {
               count(*) FILTER(WHERE o.payment_method='RAZORPAY' AND g.payment_id=o.razorpay_payment_id
                 AND g.gateway_order_id=o.razorpay_order_id AND g.captured_amount=o.grand_total AND g.refunded_amount=0
                 AND g.checked_at>=now()-interval '12 hours' AND a.outcome='MATCHED') AS "matchedOrders",
-              coalesce(sum(g.fee_including_tax) FILTER(WHERE o.payment_method='RAZORPAY'),0) AS "gatewayFees",
+              coalesce(sum(round(g.fee_including_tax*(1-CASE WHEN dl.mrp_seller='COMPANY' AND o.grand_total>0
+                THEN (dl.mrp_sales+dl.mrp_tax)/o.grand_total ELSE 0 END),2)) FILTER(WHERE o.payment_method='RAZORPAY'),0) AS "gatewayFees",
               count(*) FILTER(WHERE o.payment_method IS DISTINCT FROM 'RAZORPAY') AS "otherOrders"
             FROM operator_settlement_draft_line dl JOIN orders o ON o.id=dl.order_id
             LEFT JOIN operator_gateway_reconciliation g ON g.order_id=o.id
@@ -111,7 +112,7 @@ public class OperatorSettlementController {
             LEFT JOIN operator_refund_adjustment a ON a.refund_id=rf.id
             WHERE src.operator_id=? AND src.location_id=? AND NOT dl.voided AND rf.status='SUCCEEDED' AND a.refund_id IS NULL
             """,Integer.class,operator,location)>0)throw conflict("confirmed_refund_adjustment_required");
-        BigDecimal base=db.queryForObject("SELECT coalesce(sum(eligible_sales-app_commission-space_commission),0) FROM operator_settlement_draft_line WHERE draft_id=? AND NOT voided",BigDecimal.class,id);
+        BigDecimal base=db.queryForObject("SELECT coalesce(sum(operator_due),0) FROM operator_settlement_draft_line WHERE draft_id=? AND NOT voided",BigDecimal.class,id);
         BigDecimal payable=base.subtract(declared).subtract(decimal(d,"commission_tax")).subtract(decimal(d,"withholding")).subtract(collection);
         if(payable.signum()<0)throw conflict("negative_payable_requires_finance_review");
         BigDecimal deduction=BigDecimal.ZERO;
@@ -223,13 +224,14 @@ public class OperatorSettlementController {
         long id=number(source.get(0),"draft_id");lock(id);
         if(db.queryForObject("SELECT count(*) FROM operator_refund_adjustment WHERE refund_id=?",Integer.class,refundId)>0)throw conflict("refund_already_adjusted");
         var r=db.queryForMap("""
-            SELECT rf.amount,dl.order_id,dl.eligible_sales,dl.customer_tax,dl.app_commission,dl.space_commission
+            SELECT rf.amount,dl.order_id,dl.eligible_sales,dl.customer_tax,dl.app_commission,dl.space_commission,dl.mrp_seller,dl.mrp_sales,dl.operator_due
             FROM order_refunds rf JOIN operator_settlement_draft_line dl ON dl.order_id=rf.order_id AND dl.draft_id=?
             WHERE rf.id=? AND rf.status='SUCCEEDED' FOR UPDATE OF rf
             """,id,refundId);
         var prior=db.queryForMap("""
             SELECT coalesce(sum(sales_reversal),0) AS sales,coalesce(sum(tax_reversal),0) AS tax,
-              coalesce(sum(app_credit),0) AS app,coalesce(sum(space_credit),0) AS space
+              coalesce(sum(app_credit),0) AS app,coalesce(sum(space_credit),0) AS space,
+              coalesce(sum(deduction),0) AS deduction
             FROM operator_refund_adjustment WHERE source_draft_id=? AND order_id=?
             """,id,number(r,"order_id"));
         BigDecimal amount=decimal(r,"amount"),tax=money(request.taxReversal()),sales=amount.subtract(tax);
@@ -237,7 +239,9 @@ public class OperatorSettlementController {
         if(sales.signum()<0||cumulative.compareTo(original)>0||decimal(prior,"tax").add(tax).compareTo(decimal(r,"customer_tax"))>0)throw conflict("refund_exceeds_original_sales_or_tax");
         BigDecimal app=credit(decimal(r,"app_commission"),original,cumulative,decimal(prior,"app"));
         BigDecimal space=credit(decimal(r,"space_commission"),original,cumulative,decimal(prior,"space"));
-        BigDecimal deduction=sales.subtract(app).subtract(space);
+        // Packed products carry their own share and GST, so the operator gives back the same part of what they were paid.
+        boolean packed=r.get("mrp_seller")!=null&&decimal(r,"mrp_sales").signum()>0;
+        BigDecimal deduction=packed?credit(decimal(r,"operator_due"),original,cumulative,decimal(prior,"deduction")):sales.subtract(app).subtract(space);
         if(deduction.signum()<0)throw conflict("rounding_adjustment_requires_review");
         String ref=reference(request.reference());
         db.update("""

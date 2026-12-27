@@ -122,6 +122,43 @@ class InvoiceConfigurationGlobalTest {
     }
 
     @Test
+    void anOperatorsPackedProductsGetTheOperatorsOwnBill() throws Exception {
+        when(configurationService.findGlobal()).thenReturn(InvoiceConfiguration.builder().businessName("Bro Foods").gstin("36BROFOODS1234").fssaiLicense("FSSAI-123").build());
+        MenuItem dosa = new MenuItem(), cola = new MenuItem();
+        dosa.setId(1L); dosa.setName("Masala Dosa");
+        cola.setId(2L); cola.setName("Cola 300 ml"); cola.setProductType(com.broandbro.qrapp.enums.ProductType.RETAIL_PRODUCT);
+        when(menuRepository.findAllById(List.of(1L, 2L))).thenReturn(List.of(dosa, cola));
+        var jdbc = org.mockito.Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        when(jdbc.query(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.<org.springframework.jdbc.core.RowMapper<InvoiceService.PackedSeller>>any(),
+                org.mockito.ArgumentMatchers.eq(5L))).thenReturn(List.of(new InvoiceService.PackedSeller("Spicy Kitchen", "36SPICYKIT12345", "Kukatpally")));
+        invoiceService = new InvoiceService(invoiceRepository, orderItemRepository, menuRepository, null,
+                configurationService, imageStorage, new InvoicePdfRenderer(imageStorage));
+        org.springframework.test.util.ReflectionTestUtils.setField(invoiceService, "db", jdbc);
+        Invoice invoice = Invoice.builder().orderId(5L).invoiceNumber("BB/26-27/000003").invoiceDate(java.time.LocalDate.of(2026, 12, 27))
+                .supplierName("Bro Foods").supplierGstin("36BROFOODS1234").grandTotal(new BigDecimal("145.00")).build();
+        byte[] pdf = invoiceService.renderPdf(invoice, new Order(), List.of(line(1L, "5", "100.00", "2.50", "105.00"), line(2L, "40", "28.57", "5.72", "40.00")));
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            org.junit.jupiter.api.Assertions.assertEquals(2, document.getNumberOfPages());
+            PDFTextStripper stripper = new PDFTextStripper();
+            stripper.setEndPage(1);
+            String food = stripper.getText(document);
+            stripper.setStartPage(2); stripper.setEndPage(2);
+            String packed = stripper.getText(document);
+            org.junit.jupiter.api.Assertions.assertTrue(food.contains("Masala Dosa") && food.contains("36BROFOODS1234") && !food.contains("Cola") && food.contains("INR 105.00"), food);
+            org.junit.jupiter.api.Assertions.assertTrue(packed.contains("Cola 300 ml") && packed.contains("36SPICYKIT12345") && packed.contains("BB/26-27/000003M") && packed.contains("INR 40.00"), packed);
+            org.junit.jupiter.api.Assertions.assertFalse(packed.contains("FSSAI") || packed.contains("36BROFOODS1234") || packed.contains("Dosa"), packed);
+        }
+    }
+
+    private static OrderItem line(Long id, String rate, String taxable, String half, String total) {
+        OrderItem item = new OrderItem();
+        item.setItemId(id); item.setQuantity(1); item.setGstRate(new BigDecimal(rate)); item.setTaxableAmount(new BigDecimal(taxable));
+        item.setCgstAmount(new BigDecimal(half)); item.setSgstAmount(new BigDecimal(total).subtract(new BigDecimal(taxable)).subtract(new BigDecimal(half)));
+        item.setTotalTax(new BigDecimal(total).subtract(new BigDecimal(taxable))); item.setTotalCustomerPrice(new BigDecimal(total));
+        return item;
+    }
+
+    @Test
     void fssaiLicenseIsOmittedWhenDisabled() throws Exception {
         String text = renderPartyText(InvoiceConfiguration.builder()
                 .businessName("Configured Bro Foods")

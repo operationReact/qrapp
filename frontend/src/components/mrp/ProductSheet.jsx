@@ -7,7 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { rupees } from "@/lib/expenseBills";
 import { profitOn } from "@/lib/itemCosts";
-import { countMovement, mrpError, packText } from "@/lib/mrpProduct";
+import { countMovement, mrpError, packText, priceWithoutGst } from "@/lib/mrpProduct";
 import { getCatalogHistory, recordCatalogMovement, setCatalogProductActive, updateCatalogLocationSettings, uploadCatalogImage } from "@/services/mrp-product-service";
 import { PhotoButton, ProductThumb } from "./ProductPhoto";
 
@@ -18,7 +18,7 @@ const when = date => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "
 export function ProductSheet({ product, locationId, locationName, onEdit, onAi, onChanged, onClose }) {
   const [panel, setPanel] = useState(null); // null | ADD_STOCK | REDUCE_STOCK | count | alert | history
   const [amount, setAmount] = useState(""), [reason, setReason] = useState("");
-  const { assignment } = product, profit = profitOn(product.mrp, Number(product.costPrice) > 0 ? product.costPrice : "");
+  const { assignment } = product, profit = profitOn(priceWithoutGst(product), Number(product.costPrice) > 0 ? product.costPrice : "");
   const open = next => { setPanel(next); setReason(REASONS[next]?.[0] || ""); setAmount(next === "alert" ? String(product.alertAt) : ""); change.reset(); };
 
   const history = useQuery({ queryKey: ["mrp-stock-history", product.id, locationId], queryFn: () => getCatalogHistory(product.id, locationId), enabled: panel === "history" });

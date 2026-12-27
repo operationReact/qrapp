@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/services";
+import { StatementLines } from "./StatementLines";
 
 const money = amount => amount == null ? "Not available" : new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(Number(amount));
 export default function OperatorSettlementPanel({locationId,userId}) {
@@ -17,9 +18,7 @@ export default function OperatorSettlementPanel({locationId,userId}) {
       <p className="text-xs text-stone-500">{statement.periodFrom} – {statement.periodTo}</p>
       <p className="mt-2 text-lg font-semibold">{money(statement.approvedAmount)}</p>
       <p className="text-sm">Payout: {String(statement.payoutState||"Unknown").replaceAll("_"," ")}</p>
-      <dl className="mt-2 grid gap-1 text-xs text-stone-600">
-        {[["Gateway charges",statement.gatewayCharges],["Refund deduction",statement.refundDeduction],["Collection adjustment",statement.collectionAdjustment]].map(([label,value])=><div key={label} className="flex justify-between gap-2"><dt>{label}</dt><dd>{money(value)}</dd></div>)}
-      </dl>
+      <StatementLines statement={statement}/>
     </article>)}</div>}
   </section>;
 }

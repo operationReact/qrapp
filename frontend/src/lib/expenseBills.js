@@ -1,4 +1,4 @@
-export const EXPENSE_CATEGORIES = { INGREDIENTS: "Ingredients", PACKAGING: "Packaging", SALARIES: "Salaries", UTILITIES: "Utilities", RENT: "Rent", MAINTENANCE: "Maintenance", TRANSPORT: "Transport", COMMISSION: "Commission", OTHER: "Other" };
+export const EXPENSE_CATEGORIES = { INGREDIENTS: "Ingredients", MRP_STOCK: "MRP stock", PACKAGING: "Packaging", SALARIES: "Salaries", UTILITIES: "Utilities", RENT: "Rent", MAINTENANCE: "Maintenance", TRANSPORT: "Transport", COMMISSION: "Commission", OTHER: "Other" };
 export const BILL_ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";
 const MAX_BYTES = 8 * 1024 * 1024;
 
@@ -21,6 +21,8 @@ const UPLOAD_ERRORS = {
   bill_already_handled: "Someone already approved or discarded this bill.",
   bill_not_found: "This bill was already handled.",
   invalid_expense: "Check the date, category and amount.",
+  invalid_bill_tax: "Enter the GST printed on the bill. It must be less than the total.",
+  company_buys_mrp_stock: "Bro & Bro buys the MRP stock here, so only a super admin can approve this bill.",
   invalid_bill_item: "Check the items: each needs a name, and amounts above zero.",
 };
 export function billError(error, fallback) {
@@ -41,6 +43,7 @@ export function billForm(bill) {
   return {
     vendorName: bill.vendorName || "", amount: bill.totalAmount == null ? "" : String(bill.totalAmount), billDate: bill.billDate || "",
     category: bill.category || "", summary: bill.summary || "", billNumber: bill.billNumber || "",
+    tax: bill.taxAmount == null ? "" : String(bill.taxAmount), gstCredit: null,
     items: (bill.items || []).map(itemForm),
   };
 }
@@ -53,13 +56,22 @@ export function missingField(form, today) {
   if (form.billDate > today) return "The bill date can't be in the future.";
   if (!form.category) return "Choose a category.";
   if (!form.vendorName.trim() && !form.summary.trim()) return "Enter the supplier or what was bought.";
+  if (form.category === MRP_STOCK && form.tax && (!/^\d{1,12}(\.\d{1,2})?$/.test(String(form.tax)) || Number(form.tax) >= amount)) return "Check the GST on this bill.";
   return itemProblem(form.items);
 }
 
-export const approvalBody = form => ({
+export const MRP_STOCK = "MRP_STOCK";
+/** GST is claimed only on stock bills that show GST. Until someone answers, a matching GST number on the bill decides. */
+export function claimsGst(form, bill, buyer) {
+  if (form.category !== MRP_STOCK || !(Number(form.tax) > 0)) return false;
+  return form.gstCredit ?? Boolean(buyer?.gstin && bill?.buyerGstin === buyer.gstin);
+}
+
+export const approvalBody = (form, gstCredit = false) => ({
   vendorName: form.vendorName.trim(), amount: form.amount, billDate: form.billDate, category: form.category,
   summary: form.summary.trim(), billNumber: form.billNumber.trim(),
   items: filledItems(form.items).map(i => ({ name: i.name.trim(), quantity: i.quantity || null, unit: i.unit.trim() || null, rate: i.rate || null, amount: i.amount || null })),
+  ...(form.category === MRP_STOCK && { taxAmount: form.tax || null, gstCredit }),
 });
 
 // Items on a bill

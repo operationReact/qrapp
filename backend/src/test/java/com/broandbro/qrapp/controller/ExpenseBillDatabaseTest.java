@@ -41,7 +41,7 @@ class ExpenseBillDatabaseTest extends OperatingModelDatabaseTest {
   // A bill read before items had their own rows.
   db.update("INSERT INTO expense_bill(location_id,status,file_name,content_type,file_bytes,file_hash,uploaded_by,line_items) VALUES(2,'REVIEW','old.jpg','image/jpeg','x',repeat('a',64),1,?)",
    "[{\"name\":\"Oranges\",\"quantity\":\"2 dozens\",\"amount\":22.0},{\"name\":\"Tea\",\"quantity\":null,\"amount\":null},{\"name\":\"Cheeses\",\"quantity\":\"500 g\",\"amount\":32.5}]");
-  migrate("V194__expense_bill_items.sql");migrate("V195__expense_item_weights_per_kg.sql");
+  migrate("V194__expense_bill_items.sql");migrate("V195__expense_item_weights_per_kg.sql");migrate("V212__mrp_stock_bills.sql");
   bills=new ExpenseBillService(db,new DataSourceTransactionManager(db.getDataSource()),reader);
   ledger=new LocationOperatingExpenseController(db);
   history=new ExpenseHistoryService(db,new DataSourceTransactionManager(db.getDataSource()));
@@ -87,6 +87,33 @@ class ExpenseBillDatabaseTest extends OperatingModelDatabaseTest {
   assertNotEquals(id,upload(1));
   assertArrayEquals(photo(1),bills.file(admin,1L,id).bytes());
  }
+ @Test void gstOnPackedStockIsClaimedOnlyWhenConfirmed() throws Exception {
+  when(reader.read(any(),anyString())).thenReturn(draft("1"),draft("2"),draft("3"));
+  Long first=upload(1);settled(first);
+  status(400,()->bills.approve(admin,1L,first,stock(null,true)));
+  status(400,()->bills.approve(admin,1L,first,stock("816.00",true)));
+  bills.approve(admin,1L,first,stock("233.14",true));
+  assertEquals(0,new BigDecimal("233.14").compareTo(db.queryForObject("SELECT tax_amount FROM expense_bill WHERE id=? AND gst_credit AND operator_id IS NULL",BigDecimal.class,first)));
+  Long second=upload(2);settled(second);
+  bills.approve(admin,1L,second,stock("233.14",false));
+  assertEquals(false,db.queryForObject("SELECT gst_credit FROM expense_bill WHERE id=?",Boolean.class,second));
+  // GST on ingredients is never claimed: restaurant food at 5% has no credit.
+  Long third=upload(3);settled(third);
+  bills.approve(admin,1L,third,new Approval(day,"INGREDIENTS",new BigDecimal("816.00"),"Metro","1",null,null,new BigDecimal("233.14"),true));
+  assertEquals(false,db.queryForObject("SELECT gst_credit FROM expense_bill WHERE id=?",Boolean.class,third));
+ }
+ @Test void ourStockAtAnOperatorsCounterIsOurExpense() throws Exception {
+  agreement(1,7,10);db.execute("UPDATE location_operating_model_revision SET mrp_seller='COMPANY',mrp_commission=5");
+  db.execute("INSERT INTO food_court_operator_user(user_id,operator_id,created_by) VALUES(1,1,'test')");
+  db.execute("INSERT INTO users VALUES(3,'boss',true,false,'SUPER_ADMIN',false)");var boss=user("boss");
+  when(reader.read(any(),anyString())).thenReturn(draft("1"));
+  Long id=upload(1);settled(id);
+  status(403,()->bills.approve(admin,1L,id,stock("233.14",true)));
+  assertEquals(true,bills.approve(boss,1L,id,stock("233.14",true)).get("companyStock"));
+  assertEquals(0,BigDecimal.ZERO.compareTo(total()));
+  assertEquals(1,db.queryForObject("SELECT count(*) FROM food_court_operating_expense WHERE operator_id IS NULL AND category='MRP_STOCK'",Integer.class));
+ }
+ private Approval stock(String tax,boolean credit){return new Approval(day,"MRP_STOCK",new BigDecimal("816.00"),"Metro","1","Cola",null,tax==null?null:new BigDecimal(tax),credit);}
  @Test void otherLocationsAdminsCannotSeeOrChangeABill() throws Exception {
   when(reader.read(any(),anyString())).thenReturn(draft("104"));
   Long id=upload(1);settled(id);

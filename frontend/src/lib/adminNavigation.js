@@ -15,6 +15,7 @@ import {
   MicrosoftExcelLogoIcon,
   TrashIcon,
   ChatsCircleIcon,
+  ReceiptIcon,
 } from "@phosphor-icons/react";
 import { ROLE } from "./roles.js";
 
@@ -54,6 +55,7 @@ export const ADMIN_NAVIGATION = [
   ] },
   { section: "Finance", icon: WalletIcon, items: [
     { to: "/admin/earnings", label: "Revenue & Profit", icon: ChartLineUpIcon, roles: [ROLE.SUPER_ADMIN] },
+    { to: "/admin/mrp-gst", label: "MRP GST & Share", icon: ReceiptIcon, roles: [ROLE.SUPER_ADMIN] },
     { to: "/admin/financial-review", label: "Financial Review", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/location-expenses", label: "Bills & Expenses", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/cost-expenses", label: "Cost & Expenses", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN] },

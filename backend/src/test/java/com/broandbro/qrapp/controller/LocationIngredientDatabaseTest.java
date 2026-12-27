@@ -20,8 +20,6 @@ class LocationIngredientDatabaseTest extends OperatingModelDatabaseTest {
  @BeforeEach void ingredientSchema() throws Exception {
   db.execute("ALTER TABLE users ADD COLUMN phone TEXT, ADD COLUMN active BOOLEAN, ADD COLUMN must_change_password BOOLEAN, ADD COLUMN role TEXT, ADD COLUMN is_super_user BOOLEAN");
   db.execute("CREATE TABLE user_location_access(user_id BIGINT,location_id BIGINT,role TEXT,active BOOLEAN)");
-  db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY,location_id BIGINT,name TEXT)");
-  db.execute("CREATE TABLE order_item(id BIGINT PRIMARY KEY,order_id BIGINT,item_id BIGINT,quantity INTEGER)");
   for(String migration:java.util.List.of("V184__location_admin_staff_delegation.sql","V185__location_staff_attendance.sql","V186__location_ingredient_inventory.sql","V187__operator_financial_payroll_review.sql")){
    try(var in=new ClassPathResource("db/migration/"+migration).getInputStream()){db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));}
   }

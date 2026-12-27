@@ -72,7 +72,7 @@ public class ItemPricingController {
         terms.put("defaultGstRate", defaultGst);
         var items = db.queryForList("""
             SELECT m.id, m.target_profit_percent AS "targetProfitPercent",
-                   CASE WHEN t.active AND t.gst_rate > 0 THEN t.gst_rate ELSE CAST(? AS NUMERIC) END AS "gstRate"
+                   CASE WHEN t.active AND (t.gst_rate > 0 OR t.code = 'GST_0') THEN t.gst_rate ELSE CAST(? AS NUMERIC) END AS "gstRate"
             FROM menu_item m LEFT JOIN tax_profile t ON t.id = m.tax_profile_id
             WHERE m.location_id = ? AND NOT m.is_deleted ORDER BY m.id
             """, defaultGst, locationId);
@@ -129,30 +129,47 @@ public class ItemPricingController {
     // One row per order line. An order's money is shared over its lines by what each line cost the customer,
     // so discounts and extra charges are spread and the lines add up to the order. The rates are those agreed
     // when the order was placed. An order with no lines still counts, as one unnamed line.
+    // Where a packed-product share is agreed, food lines carry only the food fees and packed lines only that share;
+    // packed stock that Bro & Bro owns at an operator's counter ("ours") earns for Bro & Bro.
     private static final String LINES = """
         WITH eligible AS (
           SELECT o.id, o.location_id, o.created_at::date AS day, r.operator_id, coalesce(r.operating_model, 'NOT_SET') AS model,
                  o.grand_total AS sales, o.tax AS gst,
-                 round((o.grand_total - o.tax) * coalesce(r.platform_commission, 0) / 100, 2) AS platform_fee,
-                 round((o.grand_total - o.tax) * coalesce(r.space_commission, 0) / 100, 2) AS revenue_share,
+                 r.mrp_seller, coalesce(v.app_commission, 0) AS platform_fee, coalesce(v.space_commission_amount, 0) AS revenue_share,
+                 coalesce(v.mrp_share, 0) AS mrp_share, coalesce(v.mrp_handling, 0) AS mrp_handling,
                  CASE WHEN o.payment_method IN ('RAZORPAY', 'PHONEPE')
                       THEN coalesce(g.fee_including_tax, round(o.grand_total * ? / 100 * (1 + ? / 100), 2)) ELSE 0 END AS gateway,
                  (o.payment_method IN ('RAZORPAY', 'PHONEPE') AND g.order_id IS NULL) AS gateway_estimated
           FROM orders o
           LEFT JOIN operating_order_attribution a ON a.order_id = o.id
           LEFT JOIN location_operating_model_revision r ON r.id = a.revision_id AND r.location_id = o.location_id
+          LEFT JOIN operating_order_commission_review v ON v.order_id = o.id
           LEFT JOIN operator_gateway_reconciliation g ON g.order_id = o.id
           WHERE o.created_at >= ? AND o.created_at < ? AND (CAST(? AS BIGINT) IS NULL OR o.location_id = ?)
             AND %s
         ), charged AS (
-          SELECT e.*, round((platform_fee + revenue_share) * ? / 100, 2) AS commission_tax FROM eligible e
-        ), lines AS (
+          SELECT e.*, round((platform_fee + revenue_share + mrp_share) * ? / 100, 2) AS commission_tax FROM eligible e
+        ), priced AS (
           SELECT c.*, oi.item_id, coalesce(oi.quantity, 0) AS quantity,
                  coalesce(coalesce(oi.total_customer_price, oi.line_total) / nullif(sum(coalesce(oi.total_customer_price, oi.line_total)) OVER (PARTITION BY c.id), 0),
                           1.0 / count(*) OVER (PARTITION BY c.id)) AS part,
                  nullif(coalesce(oi.cost_price_snapshot, mi.estimated_cost), 0) AS unit_cost, mi.name AS item_name,
-                 coalesce(mi.product_type = 'RETAIL_PRODUCT', false) AS packed, oi.total_tax AS line_tax
+                 coalesce(mi.product_type = 'RETAIL_PRODUCT', false) AS packed, oi.total_tax AS line_tax,
+                 coalesce(oi.total_customer_price, oi.line_total, 0) AS price
           FROM charged c LEFT JOIN order_item oi ON oi.order_id = c.id LEFT JOIN menu_item mi ON mi.id = oi.item_id
+        ), shares AS (
+          SELECT p.*, (p.model = 'OPERATOR_MANAGED' AND p.mrp_seller IS NOT DISTINCT FROM 'COMPANY' AND p.packed) AS ours,
+                 -- Each line's own GST when all of them have it; otherwise its part of the order's.
+                 CASE WHEN count(*) OVER o = count(p.line_tax) OVER o AND sum(p.line_tax) OVER o = p.gst THEN p.line_tax ELSE p.gst * p.part END AS line_gst,
+                 CASE WHEN p.mrp_seller IS NULL THEN p.part ELSE coalesce(CASE WHEN p.packed THEN 0 ELSE p.price END
+                      / nullif(sum(CASE WHEN p.packed THEN 0 ELSE p.price END) OVER o, 0), 0) END AS food_part,
+                 CASE WHEN p.mrp_seller IS NULL THEN 0 ELSE coalesce(CASE WHEN p.packed THEN p.price ELSE 0 END
+                      / nullif(sum(CASE WHEN p.packed THEN p.price ELSE 0 END) OVER o, 0), 0) END AS packed_part
+          FROM priced p WINDOW o AS (PARTITION BY p.id)
+        ), lines AS (
+          SELECT s.*, coalesce(s.commission_tax * ((s.platform_fee + s.revenue_share) * s.food_part + s.mrp_share * s.packed_part)
+                      / nullif(s.platform_fee + s.revenue_share + s.mrp_share, 0), 0) AS line_fees_tax
+          FROM shares s
         )
         """;
     private static final String FINISHED = """
@@ -160,11 +177,15 @@ public class ItemPricingController {
           AND o.grand_total IS NOT NULL AND o.tax IS NOT NULL AND o.tax >= 0 AND o.grand_total >= o.tax
           AND coalesce(o.refund_amount, 0) = 0 AND NOT EXISTS (SELECT 1 FROM order_refunds rf WHERE rf.order_id = o.id))""";
     private static final String SUMS = """
-        round(sum(x.sales * x.part), 2) AS "sales", round(sum(x.gst * x.part), 2) AS "gst",
-        round(sum(x.platform_fee * x.part), 2) AS "platformFee", round(sum(x.revenue_share * x.part), 2) AS "revenueShare",
-        round(sum(x.commission_tax * x.part), 2) AS "commissionTax", round(sum(x.gateway * x.part), 2) AS "gateway",
+        round(sum(x.sales * x.part), 2) AS "sales", round(sum(x.line_gst), 2) AS "gst",
+        round(sum(x.platform_fee * x.food_part), 2) AS "platformFee", round(sum(x.revenue_share * x.food_part), 2) AS "revenueShare",
+        round(sum(x.mrp_share * x.packed_part), 2) AS "mrpShare", round(sum(x.mrp_handling * x.packed_part), 2) AS "mrpHandling",
+        round(coalesce(sum(x.line_gst) FILTER (WHERE x.packed AND x.mrp_seller = 'OPERATOR'), 0), 2) AS "operatorPackedGst",
+        round(coalesce(sum(x.sales * x.part - x.line_gst - x.gateway * x.part - x.mrp_handling * x.packed_part) FILTER (WHERE x.ours), 0), 2) AS "ourPackedLeft",
+        round(coalesce(sum(x.quantity * coalesce(x.unit_cost, 0)) FILTER (WHERE x.ours), 0), 2) AS "ourPackedCost",
+        round(sum(x.line_fees_tax), 2) AS "commissionTax", round(sum(x.gateway * x.part), 2) AS "gateway",
         round(coalesce(sum(x.sales * x.part) FILTER (WHERE x.packed), 0), 2) AS "packedSales",
-        round(coalesce(sum(coalesce(x.line_tax, x.gst * x.part)) FILTER (WHERE x.packed), 0), 2) AS "packedGst",
+        round(coalesce(sum(x.line_gst) FILTER (WHERE x.packed), 0), 2) AS "packedGst",
         round(sum(x.quantity * coalesce(x.unit_cost, 0)), 2) AS "foodCost",
         sum(x.quantity) AS "quantity", count(DISTINCT x.id) AS "orders",
         coalesce(sum(x.quantity) FILTER (WHERE x.unit_cost IS NULL), 0) AS "quantityWithoutCost",
@@ -211,13 +232,14 @@ public class ItemPricingController {
             // Orders placed before a location's type was chosen: who earned what is unknown, so it is not guessed.
             if ("NOT_SET".equals(r.get("operatingModel"))) { out.add(r); continue; }
             boolean vendor = "OPERATOR_MANAGED".equals(r.get("operatingModel"));
-            BigDecimal fees = money(r, "platformFee").add(money(r, "revenueShare"));
+            BigDecimal fees = money(r, "platformFee").add(money(r, "revenueShare")).add(money(r, "mrpShare"));
+            BigDecimal ours = money(r, "ourPackedLeft"), ourCost = money(r, "ourPackedCost");
             BigDecimal left = money(r, "sales").subtract(money(r, "gst")).subtract(money(r, "gateway"))
-                    .subtract(fees).subtract(money(r, "commissionTax"));
-            BigDecimal profit = left.subtract(money(r, "foodCost"));
+                    .subtract(fees).subtract(money(r, "commissionTax")).subtract(ours);
+            BigDecimal profit = left.subtract(money(r, "foodCost").subtract(ourCost));
             r.put("vendorReceives", vendor ? left : zero());
             r.put("vendorProfit", vendor ? profit : zero());
-            r.put("broEarns", vendor ? fees : profit);
+            r.put("broEarns", vendor ? fees.add(ours).subtract(ourCost) : profit);
             out.add(r);
         }
         return out;

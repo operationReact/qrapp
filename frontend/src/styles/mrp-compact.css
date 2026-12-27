@@ -97,3 +97,8 @@
 .mx-list .as-edit input{height:40px}
 .mx-list .as-edit .as-count{width:78px}
 @media(max-width:350px){.mx-count .kh-btn{padding:0 10px}.mx-price dl{gap:14px}}
+
+.mx-gstrow{display:grid;grid-template-columns:minmax(0,1fr) 104px;gap:8px}
+.mx-gst .pf-seg{margin:0}
+.mx-gst .pf-seg button{min-width:0;padding:0 4px}
+.mx-gst>.kh-sub{display:block;margin-top:5px;font-size:13px;color:var(--kh-warn)}

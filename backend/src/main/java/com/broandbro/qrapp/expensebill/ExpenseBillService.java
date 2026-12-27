@@ -33,7 +33,12 @@ import java.util.concurrent.*;
 public class ExpenseBillService {
     private static final ObjectMapper JSON = new ObjectMapper();
     static final int MAX_ATTEMPTS = 3;
-    public record Approval(LocalDate billDate, String category, BigDecimal amount, String vendorName, String billNumber, String summary, List<BillReader.Item> items) {}
+    public record Approval(LocalDate billDate, String category, BigDecimal amount, String vendorName, String billNumber, String summary, List<BillReader.Item> items,
+                           BigDecimal taxAmount, Boolean gstCredit) {
+        public Approval(LocalDate billDate, String category, BigDecimal amount, String vendorName, String billNumber, String summary, List<BillReader.Item> items) {
+            this(billDate, category, amount, vendorName, billNumber, summary, items, null, null);
+        }
+    }
     static final int MAX_ITEMS = 100;
     static final String ITEMS = """
             (SELECT coalesce(json_agg(json_build_object('name',i.name,'key',i.name_key,'quantity',i.quantity,'unit',i.unit,'rate',i.rate,'amount',i.amount) ORDER BY i.position),'[]')::text
@@ -81,7 +86,7 @@ public class ExpenseBillService {
             Scope s = LocationOperatingExpenseController.scope(db, auth, locationId, false);
             var rows = db.queryForList("""
                 SELECT b.id,b.status,b.file_name AS "fileName",b.content_type AS "contentType",b.page_count AS "pages",b.vendor_name AS "vendorName",
-                  b.vendor_gstin AS "vendorGstin",b.bill_number AS "billNumber",b.bill_date::text AS "billDate",b.category,b.total_amount AS "totalAmount",
+                  b.vendor_gstin AS "vendorGstin",b.buyer_gstin AS "buyerGstin",b.bill_number AS "billNumber",b.bill_date::text AS "billDate",b.category,b.total_amount AS "totalAmount",
                   b.tax_amount AS "taxAmount",b.summary,b.warnings,b.read_error AS "readError",b.uploaded_at AS "uploadedAt",""" + ITEMS + """
                   ,
                   (SELECT o.status||'|'||coalesce(o.bill_date::text,'') FROM expense_bill o
@@ -128,23 +133,38 @@ public class ExpenseBillService {
         List<BillReader.Item> items = checked(a == null ? null : a.items());
         ExpenseRequest expense = a == null ? null : new ExpenseRequest(a.billDate(), a.category(), a.amount(), description);
         LocationOperatingExpenseController.validateExpense(expense);
+        boolean stock = "MRP_STOCK".equals(a.category()), credit = stock && Boolean.TRUE.equals(a.gstCredit());
+        BigDecimal tax = a.taxAmount();
+        if (tax != null && (tax.signum() < 0 || tax.scale() > 2 || tax.compareTo(a.amount()) >= 0) || credit && (tax == null || tax.signum() == 0))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid_bill_tax");
         return tx.execute(t -> {
             Scope s = LocationOperatingExpenseController.scope(db, auth, locationId, true);
             var found = db.queryForList("SELECT status FROM expense_bill WHERE id=? AND location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT) FOR UPDATE",
                     String.class, id, locationId, s.operatorId());
             if (found.isEmpty()) throw missing();
             if (!Set.of("REVIEW", "FAILED").contains(found.get(0))) throw new ResponseStatusException(HttpStatus.CONFLICT, "bill_already_handled");
+            Long buyer = stock ? stockBuyer(auth, locationId, s) : s.operatorId();
             Long expenseId = db.queryForObject("""
                 INSERT INTO food_court_operating_expense(location_id,operator_id,expense_date,category,amount,description,created_by)
                 VALUES(?,?,?,?,?,?,?) RETURNING id
-                """, Long.class, locationId, s.operatorId(), a.billDate(), a.category(), a.amount(), description, s.userId());
+                """, Long.class, locationId, buyer, a.billDate(), a.category(), a.amount(), description, s.userId());
             db.update("""
-                UPDATE expense_bill SET status='APPROVED',expense_id=?,vendor_name=?,bill_number=?,summary=?,bill_date=?,category=?,total_amount=?,
+                UPDATE expense_bill SET status='APPROVED',operator_id=?,tax_amount=coalesce(?,tax_amount),gst_credit=?,expense_id=?,vendor_name=?,bill_number=?,summary=?,bill_date=?,category=?,total_amount=?,
                   reviewed_by=?,reviewed_at=now() WHERE id=?
-                """, expenseId, vendor, number, summary, a.billDate(), a.category(), a.amount(), s.userId(), id);
+                """, buyer, tax, credit, expenseId, vendor, number, summary, a.billDate(), a.category(), a.amount(), s.userId(), id);
             if (items != null) replaceItems(id, items);
-            return Map.of("expenseId", expenseId);
+            return Map.of("expenseId", expenseId, "billId", id, "companyStock", stock && s.operatorId() != null && buyer == null);
         });
+    }
+
+    /** Whose stock it is follows the location's agreement: the operator's, or Bro & Bro's even at an operator's counter. */
+    private Long stockBuyer(Authentication auth, Long locationId, Scope s) {
+        if (s.operatorId() == null) return null;
+        var seller = db.queryForList("SELECT mrp_seller FROM location_operating_model_revision WHERE location_id=? ORDER BY id DESC LIMIT 1", String.class, locationId);
+        if (seller.isEmpty() || !"COMPANY".equals(seller.get(0))) return s.operatorId();
+        if (!Boolean.TRUE.equals(db.queryForObject("SELECT role='SUPER_ADMIN' OR is_super_user FROM users WHERE id=?", Boolean.class, s.userId())))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "company_buys_mrp_stock");
+        return null;
     }
 
     public void discard(Authentication auth, Long locationId, Long id) {
@@ -205,9 +225,9 @@ public class ExpenseBillService {
     }
     private void save(Long id, BillReader.Draft d) {
         tx.executeWithoutResult(t -> { if (db.update("""
-            UPDATE expense_bill SET status='REVIEW',vendor_name=?,vendor_gstin=?,bill_number=?,bill_date=?,category=?,total_amount=?,tax_amount=?,
+            UPDATE expense_bill SET status='REVIEW',vendor_name=?,vendor_gstin=?,buyer_gstin=?,bill_number=?,bill_date=?,category=?,total_amount=?,tax_amount=?,
               summary=?,warnings=?,read_error=NULL WHERE id=? AND status='READING'
-            """, d.vendor(), d.gstin(), d.billNumber(), d.date(), d.category(), d.total(), d.tax(), d.summary(), write(d.warnings()), id) == 1) replaceItems(id, d.items()); });
+            """, d.vendor(), d.gstin(), d.buyerGstin(), d.billNumber(), d.date(), d.category(), d.total(), d.tax(), d.summary(), write(d.warnings()), id) == 1) replaceItems(id, d.items()); });
     }
     private void replaceItems(Long id, List<BillReader.Item> items) {
         db.update("DELETE FROM expense_bill_item WHERE bill_id=?", id);

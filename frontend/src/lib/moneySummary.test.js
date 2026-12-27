@@ -12,6 +12,12 @@ test("the lines under each figure add up to it", () => {
   assert.equal(view(report, "earns").value, 745.34); assert.equal(view(report, "gst").value, 130.6); assert.equal(view(report, "operators").value, 774.74);
   assert.deepEqual(view(report, "gst").rows.map(row => row.value), [90, 10, 30.6]);
 });
+test("an operator's own packed products add a share, and their GST is not ours", () => {
+  const report = { locations: [{ ...operator, mrpShare: 10, operatorPackedGst: 10, broEarns: 180 }], days: [] };
+  for (const { value, rows } of moneySummary(report).views) assert.equal(Math.round(rows.reduce((sum, row) => sum + row.value, 0) * 100), Math.round(value * 100));
+  assert.deepEqual(view(report, "gst").rows.map(row => row.key), ["food", "fees"]); assert.equal(view(report, "gst").value, 70.6);
+  assert.match(view(report, "operators").note, /pass on ₹10\.00/);
+});
 test("days are summed over locations, in order", () => {
   const report = { locations: [operator, own], days: [{ ...own, day: "2026-12-25" }, { ...operator, day: "2026-12-24" }, { ...operator, day: "2026-12-25" }, { operatingModel: "NOT_SET", day: "2026-12-23", sales: 9 }] };
   assert.deepEqual(view(report, "earns").days, [{ day: "2026-12-24", value: 170 }, { day: "2026-12-25", value: 745.34 }]);

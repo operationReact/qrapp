@@ -22,7 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class LocationOperatingExpenseController {
     private final JdbcTemplate jdbc;
     public LocationOperatingExpenseController(JdbcTemplate jdbc) { this.jdbc=jdbc; }
-    static final Set<String> CATEGORIES=Set.of("INGREDIENTS","PACKAGING","SALARIES","UTILITIES","RENT","MAINTENANCE","TRANSPORT","COMMISSION","OTHER");
+    static final Set<String> CATEGORIES=Set.of("INGREDIENTS","MRP_STOCK","PACKAGING","SALARIES","UTILITIES","RENT","MAINTENANCE","TRANSPORT","COMMISSION","OTHER");
     public record Scope(long userId, Long operatorId) {}
     private Scope scope(Authentication auth, Long locationId) { return scope(jdbc,auth,locationId,true); }
     /** The caller's access to one location's ledger; also used for the bills that feed it. */
@@ -83,7 +83,9 @@ public class LocationOperatingExpenseController {
         validateRange(from,to); Scope s=scope(auth,locationId);
         var sales=jdbc.queryForMap("""
             WITH scoped AS (
-                SELECT order_id,eligible_sales,platform_commission,space_commission
+                SELECT order_id,mrp_seller,
+                       eligible_sales-CASE WHEN mrp_seller='COMPANY' THEN mrp_sales ELSE 0 END AS eligible_sales,
+                       app_commission,space_commission_amount,mrp_share,mrp_handling
                 FROM operating_order_commission_review
                 WHERE location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
                   AND created_at>=? AND created_at<?
@@ -93,21 +95,25 @@ public class LocationOperatingExpenseController {
                     count(*) FILTER (WHERE oi.cost_price_snapshot IS NULL) AS estimated
                 FROM scoped s JOIN order_item oi ON oi.order_id=s.order_id
                 LEFT JOIN menu_item mi ON mi.id=oi.item_id
-                WHERE s.eligible_sales IS NOT NULL GROUP BY oi.order_id
+                WHERE s.eligible_sales IS NOT NULL
+                  -- Bro & Bro's own packed stock is not this operator's cost.
+                  AND NOT (s.mrp_seller IS NOT DISTINCT FROM 'COMPANY' AND mi.product_type IS NOT DISTINCT FROM 'RETAIL_PRODUCT')
+                GROUP BY oi.order_id
             )
             SELECT count(*) AS "attributedOrders",count(s.eligible_sales) AS "eligibleOrders",
                    count(*) FILTER (WHERE s.eligible_sales IS NULL) AS "excludedOrders",
                    coalesce(sum(s.eligible_sales),0) AS "eligibleSales",
-                   coalesce(sum(round(s.eligible_sales*s.platform_commission/100,2)),0) AS "platformCommission",
-                   coalesce(sum(round(s.eligible_sales*s.space_commission/100,2)),0) AS "spaceCommission",
+                   coalesce(sum(s.app_commission),0) AS "platformCommission",
+                   coalesce(sum(s.space_commission_amount),0) AS "spaceCommission",
+                   coalesce(sum(s.mrp_share-s.mrp_handling),0) AS "mrpShare",
                    coalesce(sum(i.cost),0) AS "estimatedItemCost",
                    coalesce(sum(i.missing),0)+count(*) FILTER(WHERE s.eligible_sales IS NOT NULL AND i.order_id IS NULL) AS "missingCostLines",
                    coalesce(sum(i.estimated),0) AS "estimatedCostLines"
             FROM scoped s LEFT JOIN items i ON i.order_id=s.order_id
             """,locationId,s.operatorId(),from.atStartOfDay(),to.plusDays(1).atStartOfDay());
         var expense=jdbc.queryForMap("""
-            SELECT coalesce(sum(amount) FILTER(WHERE category NOT IN ('INGREDIENTS','PACKAGING','COMMISSION')),0) AS "recordedOverhead",
-                   coalesce(sum(amount) FILTER(WHERE category IN ('INGREDIENTS','PACKAGING','COMMISSION')),0) AS "potentiallyOverlappingExpenses"
+            SELECT coalesce(sum(amount) FILTER(WHERE category NOT IN ('INGREDIENTS','MRP_STOCK','PACKAGING','COMMISSION')),0) AS "recordedOverhead",
+                   coalesce(sum(amount) FILTER(WHERE category IN ('INGREDIENTS','MRP_STOCK','PACKAGING','COMMISSION')),0) AS "potentiallyOverlappingExpenses"
             FROM food_court_operating_expense
             WHERE location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
               AND expense_date BETWEEN ? AND ? AND voided_at IS NULL
@@ -116,7 +122,7 @@ public class LocationOperatingExpenseController {
         result.putAll(expense);
         boolean available=((Number)sales.get("eligibleOrders")).longValue()>0 && ((Number)sales.get("missingCostLines")).longValue()==0;
         result.put("estimateAvailable",available);
-        result.put("estimatedContribution",available?contribution((BigDecimal)sales.get("eligibleSales"),(BigDecimal)sales.get("estimatedItemCost"),(BigDecimal)sales.get("platformCommission"),(BigDecimal)sales.get("spaceCommission"),(BigDecimal)expense.get("recordedOverhead")):null);
+        result.put("estimatedContribution",available?contribution((BigDecimal)sales.get("eligibleSales"),(BigDecimal)sales.get("estimatedItemCost"),(BigDecimal)sales.get("platformCommission"),((BigDecimal)sales.get("spaceCommission")).add((BigDecimal)sales.get("mrpShare")),(BigDecimal)expense.get("recordedOverhead")):null);
         return result;
     }
     static BigDecimal contribution(BigDecimal sales,BigDecimal itemCost,BigDecimal platformCommission,BigDecimal spaceCommission,BigDecimal overhead) {
@@ -133,7 +139,8 @@ public class LocationOperatingExpenseController {
               WHERE location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
                 AND approved_at IS NOT NULL AND voided_at IS NULL AND period_from>=? AND period_to<=?
             ), lines AS (
-              SELECT coalesce(sum(l.eligible_sales),0) AS sales,coalesce(sum(l.app_commission),0) AS app,
+              SELECT coalesce(sum(l.eligible_sales-CASE WHEN l.mrp_seller='COMPANY' THEN l.mrp_sales ELSE 0 END),0) AS sales,coalesce(sum(l.app_commission),0) AS app,
+                coalesce(sum(l.mrp_share-l.mrp_handling),0) AS mrp,coalesce(sum(l.mrp_tax) FILTER(WHERE l.mrp_seller='OPERATOR'),0) AS mrp_tax,
                 coalesce(sum(l.space_commission),0) AS space,count(*) AS orders
               FROM drafts d JOIN operator_settlement_draft_line l ON l.draft_id=d.id AND NOT l.voided
             ), refunds AS (
@@ -148,7 +155,7 @@ public class LocationOperatingExpenseController {
               FROM drafts
             )
             SELECT l.sales AS "settledSales",r.sales AS "refundSalesReversal",l.app-r.app AS "netPlatformCommission",
-                l.space-r.space AS "netSpaceCommission",l.orders AS "settledOrders",a.drafts AS "approvedStatements",
+                l.space-r.space AS "netSpaceCommission",l.mrp AS "mrpShare",l.mrp_tax AS "mrpTaxPassedOn",l.orders AS "settledOrders",a.drafts AS "approvedStatements",
                 a.gateway AS "gatewayFees",a.tax AS "commissionTax",a.withholding AS "withholding",a.collection AS "collectionAdjustment",
                 a.payable AS "approvedPayable",a.unknown_gateway AS "unknownGatewayStatements"
             FROM lines l CROSS JOIN refunds r CROSS JOIN amounts a
@@ -177,7 +184,7 @@ public class LocationOperatingExpenseController {
         var overhead=jdbc.queryForObject("""
             SELECT coalesce(sum(amount),0) FROM food_court_operating_expense
             WHERE location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT) AND expense_date BETWEEN ? AND ?
-              AND voided_at IS NULL AND category NOT IN ('INGREDIENTS','PACKAGING','COMMISSION')
+              AND voided_at IS NULL AND category NOT IN ('INGREDIENTS','MRP_STOCK','PACKAGING','COMMISSION')
             """,BigDecimal.class,locationId,s.operatorId(),from,to);
         var result=new java.util.LinkedHashMap<String,Object>(settled);
         result.putAll(costs);result.putAll(gaps);result.putAll(coverage);result.put("recordedOverhead",overhead);

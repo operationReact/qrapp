@@ -34,7 +34,7 @@ import java.util.Set;
 public class ProductCatalogService {
     private static final long MAX_IMAGE_BYTES = 5L * 1024 * 1024;
     private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
-    private static final Set<String> NEGATIVE_MOVEMENTS = Set.of("SALE", "DAMAGE", "WASTAGE");
+    private static final Set<String> NEGATIVE_MOVEMENTS = Set.of("SALE", "DAMAGE", "WASTAGE", "REDUCE_STOCK");
 
     private final ProductRepository productRepository;
     private final LocationProductRepository locationProductRepository;

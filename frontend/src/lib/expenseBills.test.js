@@ -1,12 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { approvalBody, billError, billForm, comparisonRange, comparisonText, editItem, fileProblem, groupByDate, itemForm, itemsCheck, lineText, missingField, monthRange, periodLabel, periodRange, priceChange, quantityText, readError, shiftMonth } from "./expenseBills.js";
+import { approvalBody, claimsGst, billError, billForm, comparisonRange, comparisonText, editItem, fileProblem, groupByDate, itemForm, itemsCheck, lineText, missingField, monthRange, periodLabel, periodRange, priceChange, quantityText, readError, shiftMonth } from "./expenseBills.js";
 
 const bill = { vendorName: "Balaji", totalAmount: 1240, billDate: "2026-12-20", category: "INGREDIENTS", summary: "Rice", billNumber: null };
 
 test("a fully read bill is ready to approve as it is", () => {
   assert.equal(missingField(billForm(bill), "2026-12-22"), null);
   assert.deepEqual(approvalBody(billForm(bill)), { vendorName: "Balaji", amount: "1240", billDate: "2026-12-20", category: "INGREDIENTS", summary: "Rice", billNumber: "", items: [] });
+});
+test("GST on a stock bill is claimed when our number is on it, or when someone says so", () => {
+  const stock = billForm({ ...bill, category: "MRP_STOCK", totalAmount: 816, taxAmount: 233.14 }), buyer = { gstin: "36ABCDE1234F1Z5" };
+  assert.equal(claimsGst(stock, { buyerGstin: buyer.gstin }, buyer), true); assert.equal(claimsGst(stock, { buyerGstin: null }, buyer), false);
+  assert.equal(claimsGst({ ...stock, gstCredit: true }, {}, buyer), true); assert.equal(claimsGst({ ...stock, tax: "" }, { buyerGstin: buyer.gstin }, buyer), false);
+  assert.equal(claimsGst({ ...stock, category: "INGREDIENTS", gstCredit: true }, {}, buyer), false);
+  assert.deepEqual([approvalBody(stock, true).taxAmount, approvalBody(stock, true).gstCredit], ["233.14", true]);
+  assert.match(missingField({ ...stock, tax: "900" }, "2026-12-22"), /GST/);
 });
 test("missing or impossible details stop approval", () => {
   const check = change => missingField({ ...billForm(bill), ...change }, "2026-12-22");

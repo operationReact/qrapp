@@ -100,7 +100,7 @@ public class ExpenseHistoryService {
         return scoped(auth, locationId, operator -> {
             var rows = db.queryForList("""
                 SELECT b.id,b.file_name AS "fileName",b.content_type AS "contentType",b.page_count AS "pages",b.vendor_name AS "vendorName",b.vendor_gstin AS "vendorGstin",
-                  b.bill_number AS "billNumber",b.bill_date::text AS "billDate",b.category,b.total_amount AS "totalAmount",b.tax_amount AS "taxAmount",b.summary,
+                  b.bill_number AS "billNumber",b.bill_date::text AS "billDate",b.category,b.total_amount AS "totalAmount",b.tax_amount AS "taxAmount",b.gst_credit AS "gstCredit",(b.stocked_at IS NOT NULL) AS "stocked",b.summary,
                 """ + ExpenseBillService.ITEMS + """
                 FROM expense_bill b WHERE b.id=? AND b.location_id=? AND b.operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
                 """, id, locationId, operator);

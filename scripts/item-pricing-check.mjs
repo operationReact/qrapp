@@ -124,7 +124,7 @@ try {
     await money.getByRole("button", { name: /We earn/ }).getByText("₹4,026").waitFor();
     await fits(money, "Money panel"); assert.equal(await home.page.locator("[data-metric='Est. profit'], [data-metric='Total GST']").count(), 0, "Two different profit or GST figures are shown");
     await money.scrollIntoViewIfNeeded(); await home.page.screenshot({ path: `${out}/${width}-dashboard.png`, fullPage: true, animations: "disabled" });
-    await money.getByRole("button", { name: /GST to pay/ }).click(); await money.getByText("GST on our fees").waitFor(); await money.getByText("GST on MRP products").waitFor();
+    await money.getByRole("button", { name: /GST to pay/ }).click(); await money.getByText("GST on our fees").waitFor(); await money.getByText("GST on our MRP products").waitFor();
     await money.getByRole("button", { name: /^24 Dec/ }).click(); await money.screenshot({ path: `${out}/${width}-dashboard-gst.png`, animations: "disabled" });
     await money.getByRole("button", { name: /Operators get/ }).click(); await money.getByText("Spicy Kitchen").waitFor(); await home.context.close();
     const ops = await open(1, width, "/admin/operators");

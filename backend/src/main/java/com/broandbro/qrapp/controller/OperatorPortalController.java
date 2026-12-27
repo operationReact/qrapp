@@ -110,13 +110,28 @@ public class OperatorPortalController {
             SELECT count(*) AS "attributedOrders", count(eligible_sales) AS "eligibleOrders",
                    count(*) - count(eligible_sales) AS "excludedOrders",
                    coalesce(sum(eligible_sales),0) AS "eligibleSales",
-                   coalesce(sum(round(eligible_sales * platform_commission / 100,2)),0) AS "appCommission",
-                   coalesce(sum(round(eligible_sales * space_commission / 100,2)),0) AS "spaceCommission"
+                   coalesce(sum(food_sales),0) AS "foodSales",
+                   coalesce(sum(mrp_sales) FILTER (WHERE eligible_sales IS NOT NULL),0) AS "mrpSales",
+                   coalesce(sum(app_commission),0) AS "appCommission",
+                   coalesce(sum(space_commission_amount),0) AS "spaceCommission",
+                   coalesce(sum(mrp_share),0) AS "mrpShare", coalesce(sum(mrp_handling),0) AS "mrpHandling"
             FROM operating_order_commission_review
             WHERE location_id = ? AND operator_id = ? AND operating_model = 'OPERATOR_MANAGED'
               AND created_at >= ? AND created_at < ?
             """, id, scope.operatorId(), from.atStartOfDay(), to.plusDays(1).atStartOfDay());
     }
+    /** What each statement is made of. Packed products are shown apart because their GST is the operator's to pay. */
+    private static final String PARTS = """
+            CROSS JOIN LATERAL (
+              SELECT count(*) AS "orders",
+                coalesce(sum(x.eligible_sales-CASE WHEN x.mrp_seller IS NULL THEN 0 ELSE x.mrp_sales END),0) AS "foodSales",
+                coalesce(sum(x.mrp_sales) FILTER(WHERE x.mrp_seller='OPERATOR'),0) AS "mrpSales",
+                coalesce(sum(x.mrp_tax) FILTER(WHERE x.mrp_seller='OPERATOR'),0) AS "mrpTax",
+                coalesce(sum(x.app_commission),0) AS "platformFee",coalesce(sum(x.space_commission),0) AS "revenueShare",
+                coalesce(sum(x.mrp_share),0) AS "mrpShare",coalesce(sum(x.mrp_handling),0) AS "mrpHandling"
+              FROM operator_settlement_draft_line x WHERE x.draft_id=d.id AND NOT x.voided
+            ) s
+            """;
     @GetMapping("/settlements")
     public List<Map<String,Object>> settlements(Authentication auth) {
         Scope scope=scope(auth);
@@ -126,9 +141,11 @@ public class OperatorPortalController {
             SELECT d.id,l.name AS "locationName",d.period_from AS "periodFrom",d.period_to AS "periodTo",
               d.approved_amount AS "approvedAmount",d.approved_gateway_charges AS "gatewayCharges",
               d.refund_deduction AS "refundDeduction",d.collection_adjustment AS "collectionAdjustment",
-              d.approved_at AS "approvedAt",coalesce(p.state,'APPROVED') AS "payoutState",p.confirmed_at AS "confirmedAt"
+              d.approved_at AS "approvedAt",coalesce(p.state,'APPROVED') AS "payoutState",p.confirmed_at AS "confirmedAt",
+              d.commission_tax AS "commissionTax",d.withholding,s.*
             FROM operator_settlement_draft d JOIN locations l ON l.id=d.location_id
             LEFT JOIN operator_payout p ON p.draft_id=d.id
+            """+PARTS+"""
             WHERE d.operator_id=? AND d.approved_at IS NOT NULL AND d.voided_at IS NULL
             ORDER BY d.id DESC LIMIT 100
             """,scope.operatorId());
@@ -145,7 +162,8 @@ public class OperatorPortalController {
             SELECT d.id,l.name AS "locationName",d.period_from AS "periodFrom",d.period_to AS "periodTo",
               d.approved_amount AS "approvedAmount",d.approved_gateway_charges AS "gatewayCharges",
               d.refund_deduction AS "refundDeduction",d.collection_adjustment AS "collectionAdjustment",
-              d.approved_at AS "approvedAt",coalesce(p.state,'APPROVED') AS "payoutState",p.confirmed_at AS "confirmedAt"
+              d.approved_at AS "approvedAt",coalesce(p.state,'APPROVED') AS "payoutState",p.confirmed_at AS "confirmedAt",
+              d.commission_tax AS "commissionTax",d.withholding,s.*
             FROM users u
             JOIN user_location_access g ON g.user_id=u.id AND g.active AND g.role='ADMIN'
             JOIN locations l ON l.id=g.location_id AND l.is_active
@@ -156,6 +174,7 @@ public class OperatorPortalController {
             ) r ON r.operator_id=m.operator_id AND r.operating_model='OPERATOR_MANAGED'
             JOIN operator_settlement_draft d ON d.location_id=l.id AND d.operator_id=m.operator_id
             LEFT JOIN operator_payout p ON p.draft_id=d.id
+            """+PARTS+"""
             WHERE u.phone=? AND l.id=? AND u.active AND u.role='ADMIN' AND NOT u.is_super_user
               AND NOT u.must_change_password AND d.approved_at IS NOT NULL AND d.voided_at IS NULL
             ORDER BY d.id DESC LIMIT 100
