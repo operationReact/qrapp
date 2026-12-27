@@ -75,6 +75,7 @@ import { Route as AdminMyAgreementsRouteImport } from './routes/admin/my-agreeme
 import { Route as AdminMenuVisibilityRouteImport } from './routes/admin/menu-visibility'
 import { Route as AdminLocationStaffRouteImport } from './routes/admin/location-staff'
 import { Route as AdminLocationExpensesRouteImport } from './routes/admin/location-expenses'
+import { Route as AdminLetterheadRouteImport } from './routes/admin/letterhead'
 import { Route as AdminIngredientsRouteImport } from './routes/admin/ingredients'
 import { Route as AdminGstSalesRouteImport } from './routes/admin/gst-sales'
 import { Route as AdminFinancialReviewRouteImport } from './routes/admin/financial-review'
@@ -473,6 +474,11 @@ const AdminLocationStaffRoute = AdminLocationStaffRouteImport.update({
 const AdminLocationExpensesRoute = AdminLocationExpensesRouteImport.update({
   id: '/location-expenses',
   path: '/location-expenses',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminLetterheadRoute = AdminLetterheadRouteImport.update({
+  id: '/letterhead',
+  path: '/letterhead',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminIngredientsRoute = AdminIngredientsRouteImport.update({
@@ -888,6 +894,7 @@ export interface FileRoutesByFullPath {
   '/admin/financial-review': typeof AdminFinancialReviewRoute
   '/admin/gst-sales': typeof AdminGstSalesRoute
   '/admin/ingredients': typeof AdminIngredientsRoute
+  '/admin/letterhead': typeof AdminLetterheadRoute
   '/admin/location-expenses': typeof AdminLocationExpensesRoute
   '/admin/location-staff': typeof AdminLocationStaffRoute
   '/admin/menu-visibility': typeof AdminMenuVisibilityRoute
@@ -1021,6 +1028,7 @@ export interface FileRoutesByTo {
   '/admin/financial-review': typeof AdminFinancialReviewRoute
   '/admin/gst-sales': typeof AdminGstSalesRoute
   '/admin/ingredients': typeof AdminIngredientsRoute
+  '/admin/letterhead': typeof AdminLetterheadRoute
   '/admin/location-expenses': typeof AdminLocationExpensesRoute
   '/admin/location-staff': typeof AdminLocationStaffRoute
   '/admin/menu-visibility': typeof AdminMenuVisibilityRoute
@@ -1158,6 +1166,7 @@ export interface FileRoutesById {
   '/admin/financial-review': typeof AdminFinancialReviewRoute
   '/admin/gst-sales': typeof AdminGstSalesRoute
   '/admin/ingredients': typeof AdminIngredientsRoute
+  '/admin/letterhead': typeof AdminLetterheadRoute
   '/admin/location-expenses': typeof AdminLocationExpensesRoute
   '/admin/location-staff': typeof AdminLocationStaffRoute
   '/admin/menu-visibility': typeof AdminMenuVisibilityRoute
@@ -1296,6 +1305,7 @@ export interface FileRouteTypes {
     | '/admin/financial-review'
     | '/admin/gst-sales'
     | '/admin/ingredients'
+    | '/admin/letterhead'
     | '/admin/location-expenses'
     | '/admin/location-staff'
     | '/admin/menu-visibility'
@@ -1429,6 +1439,7 @@ export interface FileRouteTypes {
     | '/admin/financial-review'
     | '/admin/gst-sales'
     | '/admin/ingredients'
+    | '/admin/letterhead'
     | '/admin/location-expenses'
     | '/admin/location-staff'
     | '/admin/menu-visibility'
@@ -1565,6 +1576,7 @@ export interface FileRouteTypes {
     | '/admin/financial-review'
     | '/admin/gst-sales'
     | '/admin/ingredients'
+    | '/admin/letterhead'
     | '/admin/location-expenses'
     | '/admin/location-staff'
     | '/admin/menu-visibility'
@@ -2164,6 +2176,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminLocationExpensesRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/letterhead': {
+      id: '/admin/letterhead'
+      path: '/letterhead'
+      fullPath: '/admin/letterhead'
+      preLoaderRoute: typeof AdminLetterheadRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/ingredients': {
       id: '/admin/ingredients'
       path: '/ingredients'
@@ -2652,6 +2671,7 @@ interface AdminRouteChildren {
   AdminFinancialReviewRoute: typeof AdminFinancialReviewRoute
   AdminGstSalesRoute: typeof AdminGstSalesRoute
   AdminIngredientsRoute: typeof AdminIngredientsRoute
+  AdminLetterheadRoute: typeof AdminLetterheadRoute
   AdminLocationExpensesRoute: typeof AdminLocationExpensesRoute
   AdminLocationStaffRoute: typeof AdminLocationStaffRoute
   AdminMenuVisibilityRoute: typeof AdminMenuVisibilityRoute
@@ -2728,6 +2748,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminFinancialReviewRoute: AdminFinancialReviewRoute,
   AdminGstSalesRoute: AdminGstSalesRoute,
   AdminIngredientsRoute: AdminIngredientsRoute,
+  AdminLetterheadRoute: AdminLetterheadRoute,
   AdminLocationExpensesRoute: AdminLocationExpensesRoute,
   AdminLocationStaffRoute: AdminLocationStaffRoute,
   AdminMenuVisibilityRoute: AdminMenuVisibilityRoute,

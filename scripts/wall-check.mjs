@@ -1,5 +1,5 @@
 import { chromium } from "playwright";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile, stat } from "node:fs/promises";
 import assert from "node:assert/strict";
 // Looks at the wall, books a party from a post, shares a party, looks after the wall, and sets menus as the super admin. No real API is called.
 const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:4173", out = process.env.SCREENSHOT_DIR;
@@ -21,6 +21,8 @@ async function open(path, width, { role = "CUSTOMER", signedIn = true, menuList 
     const request = route.request(), url = new URL(request.url()), p = url.pathname, method = request.method(), headers = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS", "access-control-allow-headers": "*" };
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
     if (method !== "GET") sent.push({ method, p, body: request.headers()["content-type"]?.includes("json") ? request.postDataJSON() : request.postData() });
+    const letterhead = { pdf: "letterhead.pdf", word: "letterhead.docx", preview: "preview.png" }[p.split("/api/admin/letterhead/")[1]];
+    if (letterhead) return route.fulfill({ body: await readFile(`${process.env.LETTERHEAD_DIR || new URL("../backend/src/main/resources/letterhead", import.meta.url).pathname}/${letterhead}`), contentType: letterhead.endsWith("png") ? "image/png" : "application/octet-stream", headers });
     const type = url.searchParams.get("type");
     const json = extra(method, p, url, request) ?? (p === "/auth/me" ? profile : p.startsWith("/api/locations") ? [location] : p === "/api/hall-of-happiness/config" ? { enabled: true }
       : p === "/api/wall/posts" ? { posts: type ? posts.filter(x => x.eventType === type) : posts, types: ["Birthday", "Housewarming"], more: false } : p === "/api/wall/posts/10" ? posts[0]
@@ -74,6 +76,9 @@ try {
 
     const boss = await open("/admin/party-menus", width, { role: "SUPER_ADMIN" }), prices = boss.page.getByTestId("party-menus"); await prices.getByText("Reward for hosts").waitFor(); await fits(boss.page, "Prices"); await shot(boss.page, `${width}-prices`);
     const item = prices.locator(".pa-item").nth(1); await item.getByLabel("₹ a guest").fill("260"); await item.getByRole("button", { name: "Save" }).click(); await boss.page.getByText("Saved.").waitFor(); assert.equal(boss.sent.find(s => s.p === "/api/admin/wall/menus").body.price, 260); await boss.context.close();
+    const paper = await open("/admin/letterhead", width, { role: "SUPER_ADMIN" }), sheet = paper.page.getByTestId("letterhead"); await sheet.getByRole("img").waitFor(); await fits(paper.page, "Letterhead"); await tappable(sheet, "Letterhead"); await shot(paper.page, `${width}-letterhead`);
+    for (const [name, saved] of [["Download PDF", "BroAndBro-Letterhead.pdf"], ["Download Word file", "BroAndBro-Letterhead.docx"]]) { const [got] = await Promise.all([paper.page.waitForEvent("download"), sheet.getByRole("button", { name }).click()]); assert.equal(got.suggestedFilename(), saved); assert((await stat(await got.path())).size > 10000, saved); }
+    assert.deepEqual(paper.problems, []); await paper.context.close(); const clerk = await open("/admin/letterhead", width, { role: "ADMIN" }); await clerk.page.waitForTimeout(600); assert.equal(await clerk.page.getByTestId("letterhead").count(), 0, "Only the super admin sees the letterhead"); await clerk.context.close();
     const report = await open("/admin/wall-results", width, { role: "SUPER_ADMIN" }), main = report.page.getByTestId("wall-results"); await main.getByText("₹48,600").waitFor(); await fits(report.page, "Results"); await shot(report.page, `${width}-results`);
     await main.getByRole("button", { name: "Pay ₹500" }).click(); assert.equal(report.sent.filter(s => s.p.endsWith("/pay")).length, 0, "Nothing is paid on the first tap"); await main.getByRole("button", { name: "Yes, pay ₹500" }).click(); await report.page.getByText("Paid into the host's wallet.").waitFor(); assert.deepEqual(report.problems, []); await report.context.close();
     console.log("Wall of Happiness passed: " + width);

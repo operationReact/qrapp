@@ -169,7 +169,7 @@ jobs:
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/after" node "$RUNNER_TEMP/sidebar-browser/admin-sidebar-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/onboarding" node "$RUNNER_TEMP/sidebar-browser/operator-onboarding-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/item-pricing" node "$RUNNER_TEMP/sidebar-browser/item-pricing-check.mjs"
-          SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/wall" node "$RUNNER_TEMP/sidebar-browser/wall-check.mjs"
+          LETTERHEAD_DIR="$GITHUB_WORKSPACE/backend/src/main/resources/letterhead" SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/wall" node "$RUNNER_TEMP/sidebar-browser/wall-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/kitchen-queue" node "$RUNNER_TEMP/sidebar-browser/kitchen-queue-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/order-screens" node "$RUNNER_TEMP/sidebar-browser/order-screens-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/party-flow" node "$RUNNER_TEMP/sidebar-browser/party-flow-check.mjs"
