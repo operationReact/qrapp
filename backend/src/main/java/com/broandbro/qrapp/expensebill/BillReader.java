@@ -27,9 +27,16 @@ public class BillReader {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final BigDecimal MAX = new BigDecimal("999999999999.99");
 
-    public record Item(String name, BigDecimal quantity, String unit, BigDecimal rate, BigDecimal amount) {}
+    public record Item(String name, BigDecimal quantity, String unit, BigDecimal rate, BigDecimal amount, BigDecimal gstRate, String hsn) {
+        public Item(String name, BigDecimal quantity, String unit, BigDecimal rate, BigDecimal amount) { this(name, quantity, unit, rate, amount, null, null); }
+    }
     public record Draft(boolean bill, String vendor, String gstin, String billNumber, LocalDate date, String category,
-                        BigDecimal total, BigDecimal tax, String summary, List<Item> items, List<String> warnings) {}
+                        BigDecimal total, BigDecimal tax, String summary, List<Item> items, List<String> warnings, String buyerGstin) {
+        public Draft(boolean bill, String vendor, String gstin, String billNumber, LocalDate date, String category,
+                     BigDecimal total, BigDecimal tax, String summary, List<Item> items, List<String> warnings) {
+            this(bill, vendor, gstin, billNumber, date, category, total, tax, summary, items, warnings, null);
+        }
+    }
 
     /** retry: a passing problem, worth trying again. Otherwise the person enters the details. */
     public static class ReadFailure extends RuntimeException {
@@ -45,6 +52,7 @@ public class BillReader {
             - is_bill: false when the picture is not a bill, receipt, invoice or payment record.
             - vendor_name: the business that issued the bill (the seller), not the customer.
             - vendor_gstin: the seller's 15-character GSTIN, not the customer's.
+            - buyer_gstin: the customer's 15-character GSTIN, printed under Bill To, Buyer or Customer. Null when only the seller's is printed.
             - bill_date: the date of the bill as YYYY-MM-DD. Dates on Indian bills are day first: 05/12/2026 is 5 December 2026.
             - total_amount: the final amount payable for this bill, after tax, discount and round-off. Exclude any previous balance.
             - tax_amount: all tax on the bill together (CGST + SGST, or IGST).
@@ -55,6 +63,7 @@ public class BillReader {
             - summary: what was bought, in under 12 plain English words, such as "Rice, sunflower oil and toor dal".
             - line_items: every printed item, in order, one entry each. name: the product as printed, in English letters. quantity: the number only.
               unit: kg, g, litre, ml, dozen, pc, box, packet or as printed. rate: price for one unit. amount: the line total.
+              gst_rate: the total GST percentage of that item (2.5% CGST + 2.5% SGST is 5), from its line or the tax group it is printed under. hsn: its HSN code.
               Leave out subtotal, tax, discount and round-off lines.
             - unclear: which of total_amount, bill_date, vendor_name were hard to read or could be read another way.
             """;
@@ -104,7 +113,7 @@ public class BillReader {
         Map<String, Object> text = Map.of("type", List.of("string", "null")), number = Map.of("type", List.of("number", "null"));
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("is_bill", Map.of("type", "boolean"));
-        for (String f : List.of("vendor_name", "vendor_gstin", "bill_number", "bill_date")) fields.put(f, text);
+        for (String f : List.of("vendor_name", "vendor_gstin", "buyer_gstin", "bill_number", "bill_date")) fields.put(f, text);
         fields.put("currency", text);
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("name", Map.of("type", "string"));
@@ -112,6 +121,8 @@ public class BillReader {
         item.put("unit", text);
         item.put("rate", number);
         item.put("amount", number);
+        item.put("gst_rate", number);
+        item.put("hsn", text);
         fields.put("line_items", Map.of("type", "array", "items", object(item)));
         fields.put("tax_amount", number);
         fields.put("total_amount", number);
@@ -167,6 +178,7 @@ public class BillReader {
             String name = text(i.path("name"), 120);
             if (name == null) continue;
             Item item = item(name, i.path("quantity").isNumber() ? i.path("quantity").decimalValue() : null, text(i.path("unit"), 20), amount(i.path("rate")), amount(i.path("amount")));
+            item = new Item(item.name(), item.quantity(), item.unit(), item.rate(), item.amount(), gstRate(i.path("gst_rate")), hsn(i.path("hsn")));
             BigDecimal value = item.amount();
             items.add(item);
             if (value == null) complete = false; else sum = sum.add(value);
@@ -176,12 +188,25 @@ public class BillReader {
             if (!near(sum, total) && !near(withTax, total))
                 warnings.add("The items add up to ₹" + sum.toPlainString() + ", but the total reads ₹" + total.toPlainString() + ". Please check.");
         }
-        String gstin = text(n.path("vendor_gstin"), 20);
-        gstin = gstin == null ? null : gstin.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
-        if (gstin != null && !gstin.matches("[0-9]{2}[A-Z0-9]{13}")) gstin = null;
+        String gstin = gstin(n.path("vendor_gstin")), buyer = gstin(n.path("buyer_gstin"));
         String category = n.path("category").asText();
         return new Draft(n.path("is_bill").asBoolean(false), vendor, gstin, text(n.path("bill_number"), 60), date,
-                CATEGORIES.contains(category) ? category : "OTHER", total, tax, text(n.path("summary"), 160), items, warnings);
+                CATEGORIES.contains(category) ? category : "OTHER", total, tax, text(n.path("summary"), 160), items, warnings, buyer);
+    }
+    private static String gstin(JsonNode n) {
+        String value = text(n, 20);
+        value = value == null ? null : value.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
+        return value != null && value.matches("[0-9]{2}[A-Z0-9]{13}") ? value : null;
+    }
+    private static BigDecimal gstRate(JsonNode n) {
+        if (!n.isNumber()) return null;
+        BigDecimal rate = n.decimalValue();
+        return rate.signum() >= 0 && rate.compareTo(new BigDecimal("40")) <= 0 ? rate : null;
+    }
+    private static String hsn(JsonNode n) {
+        String value = text(n, 20);
+        value = value == null ? "" : value.replaceAll("\\D", "");
+        return value.matches("[0-9]{4,8}") ? value : null;
     }
     private static final Map<String, String> UNITS = Map.ofEntries(Map.entry("kgs", "kg"), Map.entry("kilo", "kg"), Map.entry("kilos", "kg"),
             Map.entry("gm", "g"), Map.entry("gms", "g"), Map.entry("gram", "g"), Map.entry("grams", "g"), Map.entry("dozens", "dozen"), Map.entry("doz", "dozen"),

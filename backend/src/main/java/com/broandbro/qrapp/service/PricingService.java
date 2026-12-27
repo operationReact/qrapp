@@ -199,6 +199,8 @@ public class PricingService {
 
     private TaxProfile effectiveTaxProfile(MenuItem menuItem) {
         TaxProfile configured = menuItem.getTaxProfile();
+        // Exempt packed products (such as plain milk) really are 0%; an unset rate still falls back to 5%.
+        if (configured != null && "GST_0".equals(configured.getCode())) return configured;
         if (configured != null && Boolean.TRUE.equals(configured.getActive())
                 && configured.getGstRate() != null
                 && configured.getGstRate().compareTo(BigDecimal.ZERO) > 0) {
