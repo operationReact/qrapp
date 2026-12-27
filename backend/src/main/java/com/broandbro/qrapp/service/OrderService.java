@@ -108,6 +108,8 @@ public class OrderService {
     private final OrderItemAddonRepository orderItemAddonRepository;
     @Autowired
     private InventoryService inventoryService;
+    @Autowired(required = false)
+    private com.broandbro.qrapp.mrp.MrpSaleLedger mrpSaleLedger;
     @Autowired
     private PreOrderScheduleService preOrderScheduleService;
 
@@ -376,6 +378,7 @@ public class OrderService {
             if (orderedItem.getProductType() == ProductType.RETAIL_PRODUCT) {
                 inventoryService.deductInventory(i.getItemId(), (long) i.getQuantity(),
                         order.getOrderNumber());
+                if (mrpSaleLedger != null) mrpSaleLedger.capture(orderedItem, savedItem);
             }
         }
         invoiceService.createIfAbsent(order);
@@ -933,6 +936,7 @@ public class OrderService {
                     if (menuItem.getProductType() == ProductType.RETAIL_PRODUCT) {
                         inventoryService.restoreInventory(item.getItemId(), (long) item.getQuantity(),
                                 order.getOrderNumber());
+                        if (mrpSaleLedger != null) mrpSaleLedger.reverse(item.getId());
                     }
                 }));
     }

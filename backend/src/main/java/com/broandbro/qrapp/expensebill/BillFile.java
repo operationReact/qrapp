@@ -19,7 +19,7 @@ public record BillFile(String name, String contentType, byte[] bytes, String has
     static final int MAX_BYTES = 8 * 1024 * 1024;
     static final int MAX_PAGES = 10;
 
-    static BillFile of(String originalName, byte[] bytes) {
+    public static BillFile of(String originalName, byte[] bytes) {
         if (bytes == null || bytes.length == 0) throw rejected("bill_file_empty");
         if (bytes.length > MAX_BYTES) throw rejected("bill_file_too_large");
         String type = type(bytes);

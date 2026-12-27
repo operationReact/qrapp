@@ -13,6 +13,7 @@ import { PackPhotoAi } from "@/components/mrp/PackPhotoAi";
 import { ProductForm } from "@/components/mrp/ProductForm";
 import { ProductThumb } from "@/components/mrp/ProductPhoto";
 import { ProductSheet } from "@/components/mrp/ProductSheet";
+import MrpMarginEngine from "@/components/mrp/MrpMarginEngine";
 import { StockCount } from "@/components/mrp/StockCount";
 import "@/styles/expense-khata.css";
 import "@/styles/promotion-form.css";
@@ -35,6 +36,7 @@ const NEW = { view: "all", category: "", sortBy: "name", search: "", page: 0 };
 function Products({ locationId, locationName }) {
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState(NEW);
+  const [tab, setTab] = useState("products");
   const [screen, setScreen] = useState(null); // null | { name: "view" | "edit" | "add" | "ai" | "count", id? }
   const narrow = patch => setFilter(current => ({ ...current, page: 0, ...patch }));
   const products = useQuery({
@@ -58,6 +60,8 @@ function Products({ locationId, locationName }) {
   const close = () => setScreen(null), filtered = filter.view !== "all" || filter.category || filter.search;
 
   return <main className="kh kh-page mx mx-page">
+    <nav className="kh-tabs mrpe-tabs" aria-label="MRP products workspace">{[["products","Products"],["purchases","Purchases"],["gst","GST & ITC"],["margin","Margin"],["rules","Sharing rules"]].map(([key,label])=><button key={key} type="button" aria-selected={tab===key} onClick={()=>setTab(key)}>{label}</button>)}</nav>
+    {tab!=="products"?<MrpMarginEngine locationId={locationId} tab={tab}/>:<>
     <div className="kh-dock iv-dock">
       <button type="button" className="kh-scan" onClick={() => open("add")}><PlusIcon weight="bold" />Add product</button>
       <button type="button" onClick={() => open("count")}><ClipboardTextIcon />Count stock</button>
@@ -74,7 +78,7 @@ function Products({ locationId, locationName }) {
       {products.isSuccess && !rows.length && <p className="kh-empty">{filtered ? <><b>No products match</b><button type="button" className="kh-link" onClick={() => setFilter(NEW)}>Show all products</button></> : <><b>No products yet</b>Add the packed snacks and drinks you sell at {locationName}.</>}</p>}
       {rows.length > 0 && <ul className="as-cards" style={{ marginTop: 14 }}>{rows.map(product => <li key={product.id}><Row product={product} onOpen={() => open("view", product)} /></li>)}</ul>}
       {pages > 1 && <div className="iv-pages"><button type="button" className="kh-btn" disabled={filter.page === 0} onClick={() => setFilter(f => ({ ...f, page: f.page - 1 }))}>Back</button><span>Page {filter.page + 1} of {pages}</span><button type="button" className="kh-btn" disabled={filter.page + 1 >= pages} onClick={() => setFilter(f => ({ ...f, page: f.page + 1 }))}>Next</button></div>}
-      {summary.data?.averageProfitMarginPercent != null && <p className="kh-note" style={{ marginTop: 14 }}>You keep {Math.round(Number(summary.data.averageProfitMarginPercent))}% on average, counting only products where you've entered what you pay.</p>}
+      {summary.data?.averageProfitMarginPercent != null && <p className="kh-note" style={{ marginTop: 14 }}>Estimated catalogue markup before tax adjustments: {Math.round(Number(summary.data.averageProfitMarginPercent))}% of MRP. See Margin for verified actual sales.</p>}
       <Link to="/admin/mrp-categories" className="kh-link">Edit categories and their pictures</Link>
     </section>
     {screen?.name === "add" && <ProductForm locationId={locationId} categories={names} onSaved={() => { refresh(); close(); }} onClose={close} />}
@@ -82,6 +86,7 @@ function Products({ locationId, locationName }) {
     {screen?.name === "view" && chosen && <ProductSheet product={chosen} locationId={locationId} locationName={locationName} onEdit={() => open("edit", chosen)} onAi={() => open("ai", chosen)} onChanged={saved => { if (saved?.id === chosen.id) setHeld(atLocation(saved, locationId)); refresh(); }} onClose={close} />}
     {screen?.name === "edit" && chosen && <ProductForm product={chosen} locationId={locationId} categories={names} onSaved={() => { refresh(); close(); }} onClose={close} />}
     {screen?.name === "ai" && chosen && <PackPhotoAi product={chosen} onChanged={refresh} onClose={close} />}
+    </>}
   </main>;
 }
 Products.propTypes = { locationId: PropTypes.string.isRequired, locationName: PropTypes.string.isRequired };
