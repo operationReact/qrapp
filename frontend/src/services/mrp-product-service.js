@@ -95,3 +95,21 @@ export const regenerateProductAiImage = (id, sessionId) =>
 export const discardProductAiImage = (id, sessionId) =>
   apiClient.delete(`/api/mrp-product/products/${id}/ai-image/sessions/${sessionId}`)
     .then((response) => response.data);
+
+const engine = "/api/mrp-product/engine";
+const engineGet = (path, locationId, params = {}) => apiClient.get(engine + path, { params: { locationId, ...params } }).then(r => r.data);
+export const getMrpPurchases = locationId => engineGet("/purchases", locationId);
+export const getMrpBatches = locationId => engineGet("/batches", locationId);
+export const getMrpTerms = locationId => engineGet("/terms", locationId);
+export const getMrpMargins = (locationId, from, to) => engineGet("/margins", locationId, { from, to });
+export const readMrpBill = (locationId, file) => {
+  const form = new FormData(); form.append("file", file);
+  return apiClient.post(engine + "/read", form, { params: { locationId } }).then(r => r.data);
+};
+export const receiveMrpPurchase = (locationId, receipt, file) => {
+  const form = new FormData(); form.append("receipt", new Blob([JSON.stringify(receipt)], { type: "application/json" }));
+  if (file) form.append("file", file);
+  return apiClient.post(engine + "/purchases", form, { params: { locationId } }).then(r => r.data);
+};
+export const reviewMrpItc = (locationId, id, body) => apiClient.put(engine + "/batches/" + id + "/itc", body, { params: { locationId } });
+export const saveMrpTerms = (locationId, body) => apiClient.post(engine + "/terms", body, { params: { locationId } });
