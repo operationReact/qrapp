@@ -169,14 +169,14 @@ jobs:
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/after" node "$RUNNER_TEMP/sidebar-browser/admin-sidebar-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/onboarding" node "$RUNNER_TEMP/sidebar-browser/operator-onboarding-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/item-pricing" node "$RUNNER_TEMP/sidebar-browser/item-pricing-check.mjs"
-          SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/wall" node "$RUNNER_TEMP/sidebar-browser/wall-check.mjs"
+          LETTERHEAD_DIR="$GITHUB_WORKSPACE/backend/src/main/resources/letterhead" SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/wall" node "$RUNNER_TEMP/sidebar-browser/wall-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/kitchen-queue" node "$RUNNER_TEMP/sidebar-browser/kitchen-queue-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/order-screens" node "$RUNNER_TEMP/sidebar-browser/order-screens-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/party-flow" node "$RUNNER_TEMP/sidebar-browser/party-flow-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/forms-and-party-entrance" node "$RUNNER_TEMP/sidebar-browser/forms-and-party-entrance-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/order-placed" node "$RUNNER_TEMP/sidebar-browser/order-placed-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/my-orders" node "$RUNNER_TEMP/sidebar-browser/my-orders-check.mjs"
-          node --test src/lib/itemPricing.test.js src/lib/moneySummary.test.js src/lib/wall.test.js src/lib/wallAdmin.test.js src/lib/partyOrders.test.js src/lib/celebrations.test.js src/lib/dashboardRange.test.js src/lib/menuEditPayload.test.js src/lib/adminNavigation.test.js
+          node --test src/lib/itemPricing.test.js src/lib/moneySummary.test.js src/lib/wall.test.js src/lib/wallAdmin.test.js src/lib/partyOrders.test.js src/lib/partyPhones.test.js src/lib/celebrations.test.js src/lib/dashboardRange.test.js src/lib/menuEditPayload.test.js src/lib/adminNavigation.test.js
       - name: Capture base screenshots
         if: github.event_name == 'pull_request'
         env:

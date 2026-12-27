@@ -1,18 +1,18 @@
 import PropTypes from "prop-types";
 import { useEffect, useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CaretDownIcon, CheckCircleIcon, ConfettiIcon, HourglassIcon, PhoneCallIcon, PhoneIcon } from "@phosphor-icons/react";
-import { acceptPartyOrderEstimate, cancelMyPartyOrder, payPartyOrderAdvance, payPartyOrderBalance, rejectPartyOrderEstimate, requestPartyOrderCallback } from "@/services/party-order-service";
+import { acceptPartyOrderEstimate, cancelMyPartyOrder, getPartyPhones, payPartyOrderAdvance, payPartyOrderBalance, rejectPartyOrderEstimate, requestPartyOrderCallback } from "@/services/party-order-service";
 import { useCountdown } from "@/hooks/useCountdown";
 import CustomerHallPhotoUpload from "@/components/CustomerHallPhotoUpload";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Confetti, EventScene, FoodRow, PartyFlags } from "@/components/party/Celebration";
 import { hasPhotoSharing } from "@/lib/loginOptions";
 import { partyName, sceneOf } from "@/lib/celebrations";
+import { spaced } from "@/lib/partyPhones";
 import { advanceOf, balanceOf, dayOf, isClaimed, rupees, statusOf, totalOf } from "@/lib/partyOrders";
 
-const ADMIN_PHONE = import.meta.env.VITE_ADMIN_PHONE || "";
 const PAY_FIRST = "Pay our team first, then tap here. No money is taken in the app.";
 
 function HeldFor({ until }) {
@@ -24,6 +24,7 @@ HeldFor.propTypes = { until: PropTypes.string.isRequired };
 /** One party, dressed for its event: when it is, what is cooking and the one thing to do next. */
 export default function UserPartyOrderCard({ order }) {
   const client = useQueryClient(), [asking, setAsking] = useState(null), [party, setParty] = useState(0);
+  const { data: phones = [] } = useQuery({ queryKey: ["party-phones"], queryFn: getPartyPhones, staleTime: 60_000 });
   useEffect(() => { if (!party) return; const timer = setTimeout(() => setParty(0), 2000); return () => clearTimeout(timer); }, [party]);
   const options = (call, done, failed, cheer) => ({
     mutationFn: () => call(order.id),
@@ -73,8 +74,9 @@ export default function UserPartyOrderCard({ order }) {
               : status === "DELIVERED" ? <><button type="button" className="cl-go" disabled={busy || balance == null} onClick={() => setAsking("balance")}>I paid the {rupees(balance)} balance</button><p className="cl-hint">{PAY_FIRST}</p></>
                 : status === "CONFIRMED" ? <p className="cl-said"><ConfettiIcon size={22} weight="fill" aria-hidden="true" />{info.mine}</p>
                   : quoted > 0 || total != null ? <p className="cl-hint">{info.mine}</p> : null}
+      {phones.length > 1 && <div className="cl-row cl-calls">{phones.map((phone) => <a key={phone} href={`tel:+91${phone}`} aria-label={`Call us on ${spaced(phone)}`}><PhoneIcon size={18} weight="fill" aria-hidden="true" />{spaced(phone)}</a>)}</div>}
       <div className="cl-row">
-        {ADMIN_PHONE && <a href={`tel:${ADMIN_PHONE}`}><PhoneIcon size={19} weight="fill" aria-hidden="true" />Call us</a>}
+        {phones.length === 1 && <a href={`tel:+91${phones[0]}`}><PhoneIcon size={19} weight="fill" aria-hidden="true" />Call us</a>}
         {order.callbackRequested ? <span><CheckCircleIcon size={19} weight="fill" aria-hidden="true" />We’ll call you</span> : status !== "ESTIMATE_EXPIRED" && <button type="button" disabled={busy} onClick={() => callback.mutate()}><PhoneCallIcon size={19} weight="fill" aria-hidden="true" />Call me back</button>}
       </div>
       {status === "ESTIMATE_SENT" ? <button type="button" className="cl-quiet" disabled={busy} onClick={() => setAsking("reject")}>No thanks</button> : canCancel && <button type="button" className="cl-quiet" disabled={busy} onClick={() => setAsking("cancel")}>Cancel</button>}

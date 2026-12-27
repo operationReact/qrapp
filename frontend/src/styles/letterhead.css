@@ -1,0 +1,10 @@
+/* The company letterhead, for the super admin. */
+.lh{--wine:#5a0f28;display:grid;gap:20px;width:100%;max-width:980px;margin:0 auto;padding:18px 14px 48px;color:#1d1518;font-size:15px;line-height:21px}
+.lh :is(h1,p){margin:0}.lh h1{font-size:24px;line-height:30px;font-weight:750;letter-spacing:-.02em}.lh-side{display:grid;align-content:start;gap:12px}.lh-side p{color:#6b5a60}
+.lh-side button{display:flex;align-items:center;gap:13px;min-height:62px;padding:8px 18px;border:1px solid #dccfd3;border-radius:16px;background:#fff;color:var(--wine);text-align:left;transition:transform .12s}.lh-side button:active{transform:scale(.985)}.lh-side button:disabled{opacity:.6}
+.lh-side svg{flex:none}.lh-side b{display:block;font-size:16px;font-weight:700}.lh-side small{display:block;font-size:13px;line-height:18px;color:#6b5a60}
+.lh-side .lh-main{border-color:var(--wine);background:var(--wine);color:#fff;box-shadow:inset 0 -3px #c49a45}.lh-main small{color:#f0d9b0}
+.lh-page{display:grid;place-items:center;aspect-ratio:210/297;border-radius:6px;background:#fff;box-shadow:0 0 0 1px #eadfe2,0 18px 40px -18px #5a0f2866;overflow:hidden}.lh-page img{display:block;width:100%;height:100%}.lh-page p{color:#6b5a60;text-align:center}.lh-page button{min-height:44px;color:var(--wine);font-weight:700;text-decoration:underline}
+.lh button:focus-visible{outline:3px solid #f2a93b;outline-offset:2px}
+@media(min-width:900px){.lh{grid-template-columns:300px minmax(0,1fr);gap:36px;padding-top:28px}.lh-page{max-width:560px}}
+@media(prefers-reduced-motion:reduce){.lh button{transition:none}}
