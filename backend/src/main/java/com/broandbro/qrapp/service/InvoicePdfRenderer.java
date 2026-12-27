@@ -53,6 +53,18 @@ public class InvoicePdfRenderer {
         }
     }
 
+    /** Two bills in one file. */
+    static byte[] join(byte[] first, byte[] second) {
+        try (PDDocument a = org.apache.pdfbox.Loader.loadPDF(first); PDDocument b = org.apache.pdfbox.Loader.loadPDF(second);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            new org.apache.pdfbox.multipdf.PDFMergerUtility().appendDocument(a, b);
+            a.save(output);
+            return output.toByteArray();
+        } catch (IOException ex) {
+            throw new IllegalStateException("Invoice PDF generation failed", ex);
+        }
+    }
+
     private float drawHeader(PDDocument document, PDPageContentStream content,
                              InvoicePdfModel model, InvoiceConfiguration config, boolean continued) throws IOException {
         Color primary = color(config.getPrimaryColor(), "#171717");

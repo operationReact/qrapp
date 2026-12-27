@@ -36,7 +36,7 @@ class ItemPricingDatabaseTest {
         db.execute("CREATE TABLE order_item(id BIGSERIAL PRIMARY KEY, order_id BIGINT, item_id BIGINT, quantity INT, cost_price_snapshot NUMERIC(19,2), line_total NUMERIC(19,2), total_customer_price NUMERIC(19,2), total_tax NUMERIC(19,2))");
         db.execute("CREATE TABLE operator_gateway_reconciliation(order_id BIGINT PRIMARY KEY, fee_including_tax NUMERIC(19,2))");
         db.execute("CREATE TABLE app_settings(key VARCHAR(128) PRIMARY KEY, value VARCHAR(1024) NOT NULL, description VARCHAR(512), updated_at TIMESTAMPTZ DEFAULT now())");
-        for (String file : List.of("V178__food_court_operating_models.sql", "V207__item_pricing.sql"))
+        for (String file : List.of("V178__food_court_operating_models.sql", "V210__mrp_revenue_share.sql", "V207__item_pricing.sql"))
             try (var in = new ClassPathResource("db/migration/" + file).getInputStream()) {
                 db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             }
@@ -118,6 +118,30 @@ class ItemPricingDatabaseTest {
         @SuppressWarnings("unchecked") var days = (List<Map<String, Object>>) ItemPricingController.earnings(db, day.minusDays(1), day, null).get("days");
         assertEquals(List.of("2026-12-19", "2026-12-20"), days.stream().map(d -> d.get("day")).toList());
         is("0", days.get(1), "packedSales"); is("30.71", days.get(1), "broEarns");
+    }
+
+    void mrpTerms(String seller, String percent) {
+        db.update("INSERT INTO location_operating_model_revision(location_id,operating_model,operator_id,platform_commission,space_commission,settlement_cycle,created_by,mrp_seller,mrp_commission) VALUES (1,'OPERATOR_MANAGED',1,7,10,'WEEKLY','test',?,CAST(? AS NUMERIC))", seller, percent);
+        db.execute("INSERT INTO menu_item(id,location_id,name,product_type,estimated_cost) VALUES (13,1,'Cola','RETAIL_PRODUCT',24)");
+        order(1, 1, "PAY_AT_STALL", "145", "16.43"); line(1, 11, 1, "105"); line(1, 13, 1, "40");
+        db.execute("UPDATE order_item SET total_tax = CASE item_id WHEN 13 THEN 11.43 ELSE 5 END");
+    }
+
+    @Test void anOperatorsPackedProductsPayTheirOwnShare() {
+        mrpTerms("OPERATOR", "5");
+        var row = rows("locations").get(0);
+        // Food: 17% of 100. Cola: 5% of 28.57, and its GST is the operator's to pay.
+        is("7", row, "platformFee"); is("10", row, "revenueShare"); is("1.43", row, "mrpShare"); is("18.43", row, "broEarns");
+        is("11.43", row, "operatorPackedGst"); is("110.14", row, "vendorReceives"); is("51.14", row, "vendorProfit");
+        var cola = rows("items").stream().filter(i -> "Cola".equals(i.get("itemName"))).findFirst().orElseThrow();
+        is("0", cola, "platformFee"); is("1.43", cola, "mrpShare"); is("11.43", cola, "gst");
+    }
+
+    @Test void ourPackedStockAtAnOperatorsCounterEarnsForUs() {
+        mrpTerms("COMPANY", "5");
+        var row = rows("locations").get(0);
+        // Operator: 100 - 17 + 1.43 for selling our cola. Us: 17 in fees, plus 28.57 - 1.43 - 24 on the cola.
+        is("1.43", row, "mrpHandling"); is("0", row, "operatorPackedGst"); is("84.43", row, "vendorReceives"); is("49.43", row, "vendorProfit"); is("20.14", row, "broEarns");
     }
 
     @Test void unfinishedRefundedAndUnclassifiedOrdersAreNotGuessed() {

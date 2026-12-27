@@ -44,7 +44,8 @@ class GstSalesReportControllerTest {
         assertEquals(200,response.getStatusCode().value());
         assertNotNull(response.getBody());
         try(var wb=new XSSFWorkbook(new ByteArrayInputStream(response.getBody()))){
-            assertEquals(11,wb.getNumberOfSheets());
+            assertEquals(12,wb.getNumberOfSheets());
+            assertNotNull(wb.getSheet("GSTR8 TCS preparation"));
             assertNotNull(wb.getSheet("GSTR3B preparation"));
             assertNotNull(wb.getSheet("GSTR1 HSN preparation"));
             assertEquals(5.0,wb.getSheet("Invoice totals").getRow(1).getCell(6).getNumericCellValue());

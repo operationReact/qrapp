@@ -27,6 +27,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.awt.Color;
 
@@ -40,6 +41,20 @@ public class InvoiceService {
     private final InvoiceConfigurationService configurationService;
     private final ImageStorageService imageStorage;
     private final InvoicePdfRenderer pdfRenderer;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.jdbc.core.JdbcTemplate db;
+
+    /** An operator who sells its own packed products through the app. Those lines are the operator's sale, not Bro & Bro's. */
+    public record PackedSeller(String name, String gstin, String address) {}
+
+    private PackedSeller packedSeller(Long orderId) {
+        if (db == null || orderId == null) return null;
+        return db.query("""
+            SELECT o.legal_name,o.gstin,o.business_address FROM operating_order_attribution a
+            JOIN location_operating_model_revision r ON r.id=a.revision_id AND r.mrp_seller='OPERATOR'
+            JOIN food_court_operator o ON o.id=r.operator_id WHERE a.order_id=?
+            """, (rs, n) -> new PackedSeller(rs.getString(1), rs.getString(2), rs.getString(3)), orderId).stream().findFirst().orElse(null);
+    }
 
     @Transactional
     public Invoice createIfAbsent(Order order) {
@@ -354,9 +369,26 @@ public class InvoiceService {
     @Transactional(readOnly = true)
     public byte[] renderPdf(Invoice invoice, Order order, List<OrderItem> items) {
         InvoiceConfiguration config = configurationService.findGlobal();
-        Map<Long, String> itemNames = menuRepository == null ? Map.of() : menuRepository.findAllById(
-                items.stream().map(OrderItem::getItemId).distinct().toList()).stream()
+        List<MenuItem> menuItems = menuRepository == null ? List.of() : menuRepository.findAllById(
+                items.stream().map(OrderItem::getItemId).distinct().toList());
+        Map<Long, String> itemNames = menuItems.stream()
                 .collect(Collectors.toMap(MenuItem::getId, MenuItem::getName, (first, ignored) -> first));
+        PackedSeller seller = packedSeller(invoice.getOrderId());
+        if (seller != null) {
+            Set<Long> packedIds = menuItems.stream().filter(m -> m.getProductType() == com.broandbro.qrapp.enums.ProductType.RETAIL_PRODUCT)
+                    .map(MenuItem::getId).collect(Collectors.toSet());
+            List<OrderItem> packed = items.stream().filter(i -> packedIds.contains(i.getItemId())).toList();
+            List<OrderItem> food = items.stream().filter(i -> !packedIds.contains(i.getItemId())).toList();
+            // Food and packed products have different sellers for GST, so each gets its own bill in the same PDF.
+            if (!packed.isEmpty() && packed.stream().allMatch(i -> i.getTotalTax() != null && i.getTaxableAmount() != null && i.getTotalCustomerPrice() != null)) {
+                byte[] packedBill = pdfRenderer.render(part(invoice, packed, itemNames, invoice.getInvoiceNumber() + "M",
+                        seller.name(), seller.gstin(), seller.address(), null, stateCode(seller.gstin())), operatorConfiguration(config, seller));
+                if (food.isEmpty()) return packedBill;
+                return InvoicePdfRenderer.join(pdfRenderer.render(part(invoice, food, itemNames, invoice.getInvoiceNumber(),
+                        invoice.getSupplierName(), invoice.getSupplierGstin(), invoice.getSupplierAddress(),
+                        invoice.getSupplierState(), invoice.getSupplierStateCode()), config), packedBill);
+            }
+        }
         BigDecimal fallbackTaxable = nonZero(invoice.getTaxableAmount(), fallbackTaxableAmount(order));
         List<InvoicePdfRenderer.InvoicePdfModel.Line> lines = items.stream()
                 .map(item -> new InvoicePdfRenderer.InvoicePdfModel.Line(
@@ -378,6 +410,31 @@ public class InvoiceService {
                 fallbackTaxable, invoice.getCgstAmount(), invoice.getSgstAmount(), invoice.getIgstAmount(),
                 null, // An order's taxable amount is already net of its coupon.
                 invoice.getGrandTotal(), lines), config);
+    }
+
+    /** One seller's lines as a bill of their own; its totals are the sum of those lines. */
+    static InvoicePdfRenderer.InvoicePdfModel part(Invoice invoice, List<OrderItem> items, Map<Long, String> names, String number,
+                                                   String supplier, String gstin, String address, String state, String stateCode) {
+        BigDecimal igst = sum(items, OrderItem::getIgstAmount);
+        return new InvoicePdfRenderer.InvoicePdfModel(null, number, String.valueOf(invoice.getInvoiceDate()),
+                supplier, gstin, address, state, stateCode,
+                invoice.getCustomerName(), invoice.getCustomerPhone(), invoice.getCustomerEmail(), null, null,
+                invoice.getPlaceOfSupply(), null, invoice.getPaymentMethod(), igst.signum() > 0,
+                sum(items, OrderItem::getTaxableAmount), sum(items, OrderItem::getCgstAmount), sum(items, OrderItem::getSgstAmount), igst, null,
+                sum(items, OrderItem::getTotalCustomerPrice),
+                items.stream().map(item -> new InvoicePdfRenderer.InvoicePdfModel.Line(names.getOrDefault(item.getItemId(), "Item " + item.getItemId()),
+                        item.getHsnSac(), BigDecimal.valueOf(item.getQuantity()), item.getGstRate(), null,
+                        item.getTaxableAmount(), item.getTotalCustomerPrice())).toList());
+    }
+
+    private static String stateCode(String gstin) { return gstin == null || gstin.length() < 2 ? null : gstin.substring(0, 2); }
+
+    /** The operator's bill carries the operator's details only: none of Bro & Bro's licences, signature or payment code. */
+    static InvoiceConfiguration operatorConfiguration(InvoiceConfiguration config, PackedSeller seller) {
+        return InvoiceConfiguration.builder().businessName(seller.name()).tradeName("Sold through the Bro & Bro app").gstin(seller.gstin())
+                .registeredAddress(seller.address()).showFssai(false).showPan(false).showPaymentQr(false).showSignature(false)
+                .showHsnSac(true).primaryColor(config.getPrimaryColor()).accentColor(config.getAccentColor())
+                .footerText("Packed products sold by " + seller.name() + ". Payment collected by Bro & Bro on the seller's behalf.").build();
     }
 
     private static String financialYear(LocalDate date) {

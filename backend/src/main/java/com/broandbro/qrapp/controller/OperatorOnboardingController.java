@@ -286,7 +286,7 @@ public class OperatorOnboardingController {
         String phone=(String)a.get("phone");assertPhoneAvailable(phone);
         if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM food_court_operator WHERE lower(trim(legal_name))=lower(trim(?)))",Boolean.class,a.get("legal_name"))))
             throw conflict("operator_already_registered_contact_super_admin");
-        Long operator=db.queryForObject("INSERT INTO food_court_operator(legal_name,contact_name,contact_phone,created_by) VALUES (?,?,?,?) RETURNING id",Long.class,a.get("legal_name"),a.get("contact_name"),phone,a.get("approved_by"));
+        Long operator=db.queryForObject("INSERT INTO food_court_operator(legal_name,contact_name,contact_phone,created_by,gstin,business_address) VALUES (?,?,?,?,upper(?),?) RETURNING id",Long.class,a.get("legal_name"),a.get("contact_name"),phone,a.get("approved_by"),a.get("gstin"),a.get("business_address"));
         User u=users.saveAndFlush(User.builder().name((String)a.get("contact_name")).phone(phone).password(encoder.encode(request.password())).role(UserRole.ADMIN).isAdmin(true).isSuperUser(false).active(true).termsAccepted(false).mustChangePassword(false).build());
         db.update("INSERT INTO food_court_operator_user(user_id,operator_id,created_by) VALUES (?,?,?)",u.getId(),operator,a.get("approved_by"));
         db.update("""

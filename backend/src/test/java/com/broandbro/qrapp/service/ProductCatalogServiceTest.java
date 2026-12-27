@@ -107,6 +107,33 @@ class ProductCatalogServiceTest {
     }
 
     @Test
+    void takingOutPackedStockLowersIt() {
+        LocationProduct assignment = new LocationProduct();
+        assignment.setId(44L);
+        assignment.setLocation(location);
+        Product product = new Product();
+        product.setId(3L);
+        product.setName("Soap");
+        product.setSku("SOAP");
+        assignment.setProduct(product);
+        ProductInventory inventory = new ProductInventory();
+        inventory.setAvailableQuantity(1L);
+        when(locationProductRepository.findByProductIdAndLocationId(3L, 11L)).thenReturn(Optional.of(assignment));
+        when(inventoryRepository.findByLocationProductIdForUpdate(44L)).thenReturn(Optional.of(inventory));
+
+        ProductInventoryMovementRequest request = new ProductInventoryMovementRequest();
+        request.setLocationId(11L);
+        request.setMovementType("REDUCE_STOCK");
+        request.setQuantity(2L);
+        request.setReason("Damaged stock");
+
+        assertThrows(IllegalArgumentException.class, () -> service.recordMovement(3L, request, authentication));
+        verify(inventoryRepository).findByLocationProductIdForUpdate(44L);
+        verify(inventoryRepository, never()).save(any());
+        verify(movementRepository, never()).save(any());
+    }
+
+    @Test
     void updatesExactStockAndRecordsCatalogueAdjustment() {
         org.springframework.test.util.ReflectionTestUtils.setField(service, "menuRepository", null);
         Product product = new Product();

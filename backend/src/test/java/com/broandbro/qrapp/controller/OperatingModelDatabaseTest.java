@@ -25,11 +25,15 @@ class OperatingModelDatabaseTest {
         db.execute("CREATE TABLE users(id BIGINT PRIMARY KEY)");
         db.execute("CREATE TABLE orders(id BIGINT PRIMARY KEY,order_number TEXT,location_id BIGINT,created_at TIMESTAMP,status TEXT,payment_status TEXT,pre_order BOOLEAN,grand_total NUMERIC(19,2),tax NUMERIC(19,2),refund_amount NUMERIC(19,2))");
         db.execute("CREATE TABLE order_refunds(id BIGINT PRIMARY KEY,order_id BIGINT)");
-        try(var in=new ClassPathResource("db/migration/V178__food_court_operating_models.sql").getInputStream()) {
-            db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
-        }
+        db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY,location_id BIGINT,name TEXT,product_type TEXT DEFAULT 'PREPARED_FOOD',estimated_cost NUMERIC(19,2),tax_profile_id BIGINT,hsn_sac TEXT,product_id BIGINT)");
+        db.execute("CREATE TABLE order_item(id BIGSERIAL PRIMARY KEY,order_id BIGINT,item_id BIGINT,quantity INTEGER,cost_price_snapshot NUMERIC(19,2),total_customer_price NUMERIC(19,2),total_tax NUMERIC(19,2),gst_rate NUMERIC(7,4))");
+        migration("V178__food_court_operating_models.sql");
+        migration("V210__mrp_revenue_share.sql");
         db.execute("INSERT INTO locations VALUES (1,'One',true),(2,'Two',true)");
         db.execute("INSERT INTO food_court_operator(id,legal_name,created_by) VALUES (1,'Operator A','test'),(2,'Operator B','test')");
+    }
+    void migration(String file) throws Exception {
+        try(var in=new ClassPathResource("db/migration/"+file).getInputStream()){db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));}
     }
     @AfterEach void cleanup(){if(root!=null&&schema!=null)root.execute("DROP SCHEMA "+schema+" CASCADE");}
     void agreement(int operator,int app,int space){

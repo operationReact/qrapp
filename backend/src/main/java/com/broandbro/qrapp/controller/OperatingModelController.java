@@ -99,8 +99,12 @@ public class OperatingModelController {
                    count(*) AS "attributedOrders", count(r.eligible_sales) AS "eligibleOrders",
                    count(*) - count(r.eligible_sales) AS "excludedOrders",
                    coalesce(sum(r.eligible_sales),0) AS "eligibleSales",
-                   coalesce(sum(round(r.eligible_sales * r.platform_commission / 100,2)),0) AS "appCommission",
-                   coalesce(sum(round(r.eligible_sales * r.space_commission / 100,2)),0) AS "spaceCommission"
+                   coalesce(sum(r.food_sales),0) AS "foodSales",
+                   coalesce(sum(r.mrp_sales) FILTER (WHERE r.eligible_sales IS NOT NULL),0) AS "mrpSales",
+                   coalesce(sum(r.mrp_tax) FILTER (WHERE r.eligible_sales IS NOT NULL),0) AS "mrpTax",
+                   coalesce(sum(r.app_commission),0) AS "appCommission",
+                   coalesce(sum(r.space_commission_amount),0) AS "spaceCommission",
+                   coalesce(sum(r.mrp_share),0) AS "mrpShare", coalesce(sum(r.mrp_handling),0) AS "mrpHandling"
             FROM operating_order_commission_review r JOIN locations l ON l.id = r.location_id
             LEFT JOIN food_court_operator op ON op.id = r.operator_id
             WHERE r.created_at >= ? AND r.created_at < ?
@@ -140,7 +144,8 @@ public class OperatingModelController {
                    r.id AS "revisionId", r.operating_model AS "operatingModel",
                    r.operator_id AS "operatorId", o.legal_name AS "operatorName",
                    r.platform_commission AS "platformCommission", r.space_commission AS "spaceCommission",
-                   r.settlement_cycle AS "settlementCycle", r.created_at AS "updatedAt"
+                   r.settlement_cycle AS "settlementCycle", r.created_at AS "updatedAt",
+                   r.mrp_seller AS "mrpSeller", r.mrp_commission AS "mrpCommission", o.gstin AS "operatorGstin"
             FROM locations l
             LEFT JOIN LATERAL (SELECT * FROM location_operating_model_revision
                 WHERE location_id = l.id ORDER BY id DESC LIMIT 1) r ON true
@@ -162,12 +167,17 @@ public class OperatingModelController {
         if (request.operatorId() != null && !Boolean.TRUE.equals(jdbc.queryForObject(
             "SELECT EXISTS (SELECT 1 FROM food_court_operator WHERE id = ?)", Boolean.class, request.operatorId())))
             throw bad("operator_not_found");
+        // The MRP share is agreed with one operator, so it stays while that operator stays and never passes to the next.
         Long revision = jdbc.queryForObject("""
             INSERT INTO location_operating_model_revision(location_id, operating_model, operator_id,
-                platform_commission, space_commission, settlement_cycle, created_by)
-            VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id
-            """, Long.class, id, request.operatingModel(), request.operatorId(), request.platformCommission(),
-            request.spaceCommission(), request.settlementCycle(), auth.getName());
+                platform_commission, space_commission, settlement_cycle, created_by, mrp_seller, mrp_commission)
+            SELECT ?, n.model, n.operator, ?, ?, ?, ?, c.mrp_seller, c.mrp_commission
+            FROM (SELECT CAST(? AS VARCHAR) AS model, CAST(? AS BIGINT) AS operator) n
+            LEFT JOIN location_operating_model_revision c ON c.id = CAST(? AS BIGINT) AND c.operator_id = n.operator
+              AND n.model = 'OPERATOR_MANAGED'
+            RETURNING id
+            """, Long.class, id, request.platformCommission(), request.spaceCommission(), request.settlementCycle(), auth.getName(),
+            request.operatingModel(), request.operatorId(), current);
         // Do not leave a former operator with admin access after reassignment.
         jdbc.update("""
             UPDATE user_location_access g SET active=false
@@ -231,7 +241,11 @@ public class OperatingModelController {
               count(dl.order_id) AS "orders",coalesce(sum(dl.eligible_sales),0) AS "eligibleSales",
               coalesce(sum(dl.customer_tax),0) AS "customerTax",coalesce(sum(dl.app_commission),0) AS "appCommission",
               coalesce(sum(dl.space_commission),0) AS "spaceCommission",
-              coalesce(sum(dl.eligible_sales-dl.app_commission-dl.space_commission),0)
+              coalesce(sum(dl.mrp_sales) FILTER (WHERE dl.mrp_seller='OPERATOR'),0) AS "mrpSales",
+              coalesce(sum(dl.mrp_tax) FILTER (WHERE dl.mrp_seller='OPERATOR'),0) AS "mrpTax",
+              coalesce(sum(dl.mrp_sales) FILTER (WHERE dl.mrp_seller='COMPANY'),0) AS "companyMrpSales",
+              coalesce(sum(dl.mrp_share),0) AS "mrpShare",coalesce(sum(dl.mrp_handling),0) AS "mrpHandling",
+              coalesce(sum(dl.operator_due),0)
                   -d.gateway_charges-d.commission_tax-d.withholding AS "reviewAmount"
             FROM operator_settlement_draft d JOIN food_court_operator op ON op.id=d.operator_id
             JOIN locations l ON l.id=d.location_id LEFT JOIN operator_settlement_draft_line dl ON dl.draft_id=d.id
@@ -258,16 +272,57 @@ public class OperatingModelController {
             """,Long.class,request.operatorId(),request.locationId(),request.from(),request.to(),request.gatewayCharges(),
             request.commissionTax(),request.withholding(),reference,auth.getName());
         int lines=jdbc.update("""
-            INSERT INTO operator_settlement_draft_line(draft_id,order_id,revision_id,eligible_sales,customer_tax,app_commission,space_commission)
-            SELECT ?,r.order_id,r.revision_id,r.eligible_sales,r.tax,
-              round(r.eligible_sales*r.platform_commission/100,2),round(r.eligible_sales*r.space_commission/100,2)
+            INSERT INTO operator_settlement_draft_line(draft_id,order_id,revision_id,eligible_sales,customer_tax,app_commission,space_commission,
+              mrp_seller,mrp_sales,mrp_tax,mrp_share,mrp_handling)
+            SELECT ?,r.order_id,r.revision_id,r.eligible_sales,r.tax,r.app_commission,r.space_commission_amount,
+              r.mrp_seller,r.mrp_sales,r.mrp_tax,r.mrp_share,r.mrp_handling
+            """+UNSETTLED,draftId,request.operatorId(),request.locationId(),request.from().atStartOfDay(),request.to().plusDays(1).atStartOfDay());
+        if (lines==0) throw new ResponseStatusException(HttpStatus.CONFLICT,"no_unallocated_eligible_orders");
+        return Map.of("id",draftId,"orders",lines);
+    }
+
+    private static final String UNSETTLED = """
             FROM operating_order_commission_review r
             WHERE r.operator_id=? AND r.location_id=? AND r.eligible_sales IS NOT NULL
               AND r.created_at>=? AND r.created_at<?
               AND NOT EXISTS (SELECT 1 FROM operator_settlement_draft_line x WHERE x.order_id=r.order_id AND NOT x.voided)
-            """,draftId,request.operatorId(),request.locationId(),request.from().atStartOfDay(),request.to().plusDays(1).atStartOfDay());
-        if (lines==0) throw new ResponseStatusException(HttpStatus.CONFLICT,"no_unallocated_eligible_orders");
-        return Map.of("id",draftId,"orders",lines);
+            """;
+
+    /** Everything a new draft would hold, with the deductions worked out, so finance checks figures instead of typing them. */
+    @GetMapping("/settlement-preview")
+    @Transactional(readOnly = true)
+    public Map<String,Object> preview(@RequestParam Long operatorId, @RequestParam Long locationId,
+            @RequestParam java.time.LocalDate from, @RequestParam java.time.LocalDate to) {
+        OperatorPortalController.validateDates(from, to);
+        var rates = ItemPricingController.rates(jdbc);
+        BigDecimal tcsRate = MrpGstController.tcsPercent(jdbc);
+        var row = new java.util.LinkedHashMap<String,Object>(jdbc.queryForMap("""
+            SELECT count(*) AS "orders", coalesce(sum(r.grand_total),0) AS "collected", coalesce(sum(r.food_sales),0) AS "foodSales",
+              coalesce(sum(r.tax-CASE WHEN r.mrp_seller IS NULL THEN 0 ELSE r.mrp_tax END),0) AS "foodTax",
+              coalesce(sum(r.mrp_sales) FILTER(WHERE r.mrp_seller='OPERATOR'),0) AS "mrpSales",
+              coalesce(sum(r.mrp_tax) FILTER(WHERE r.mrp_seller='OPERATOR'),0) AS "mrpTax",
+              coalesce(sum(r.mrp_sales+r.mrp_tax) FILTER(WHERE r.mrp_seller='COMPANY'),0) AS "companyMrpCollected",
+              coalesce(sum(r.app_commission),0) AS "appCommission",coalesce(sum(r.space_commission_amount),0) AS "spaceCommission",
+              coalesce(sum(r.mrp_share),0) AS "mrpShare",coalesce(sum(r.mrp_handling),0) AS "mrpHandling",
+              coalesce(sum(r.operator_due),0) AS "operatorDue",
+              coalesce(sum(CASE WHEN o.payment_method IN ('RAZORPAY','PHONEPE') THEN
+                round(coalesce(g.fee_including_tax, round(o.grand_total * ? / 100 * (1 + ? / 100), 2))
+                 * (1 - CASE WHEN r.mrp_seller='COMPANY' THEN (r.mrp_sales+r.mrp_tax)/nullif(r.grand_total,0) ELSE 0 END), 2) ELSE 0 END),0) AS "gatewayCharges",
+              count(*) FILTER(WHERE o.payment_method IN ('RAZORPAY','PHONEPE') AND g.order_id IS NULL) AS "gatewayEstimatedOrders"
+            FROM operating_order_commission_review r JOIN orders o ON o.id=r.order_id
+            LEFT JOIN operator_gateway_reconciliation g ON g.order_id=r.order_id
+            WHERE r.operator_id=? AND r.location_id=? AND r.eligible_sales IS NOT NULL AND r.created_at>=? AND r.created_at<?
+              AND NOT EXISTS (SELECT 1 FROM operator_settlement_draft_line x WHERE x.order_id=r.order_id AND NOT x.voided)
+            """, rates.gatewayFee(), rates.gatewayTax(), operatorId, locationId, from.atStartOfDay(), to.plusDays(1).atStartOfDay()));
+        BigDecimal fees = ((BigDecimal) row.get("appCommission")).add((BigDecimal) row.get("spaceCommission")).add((BigDecimal) row.get("mrpShare"));
+        BigDecimal feesTax = percent(fees, rates.commissionTax()), tcs = percent((BigDecimal) row.get("mrpSales"), tcsRate);
+        row.put("commissionTaxRate", rates.commissionTax()); row.put("commissionTax", feesTax);
+        row.put("tcsRate", tcsRate); row.put("withholding", tcs);
+        row.put("payable", ((BigDecimal) row.get("operatorDue")).subtract(feesTax).subtract(tcs).subtract((BigDecimal) row.get("gatewayCharges")));
+        return row;
+    }
+    static BigDecimal percent(BigDecimal amount, BigDecimal rate) {
+        return amount.multiply(rate).divide(BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP);
     }
 
     @GetMapping("/settlement-drafts/{id}/lines")
@@ -275,7 +330,8 @@ public class OperatingModelController {
         return jdbc.queryForList("""
             SELECT dl.order_id AS "orderId",o.order_number AS "orderNumber",dl.revision_id AS "revisionId",
               dl.eligible_sales AS "eligibleSales",dl.customer_tax AS "customerTax",dl.app_commission AS "appCommission",
-              dl.space_commission AS "spaceCommission",
+              dl.space_commission AS "spaceCommission",dl.mrp_seller AS "mrpSeller",dl.mrp_sales AS "mrpSales",dl.mrp_tax AS "mrpTax",
+              dl.mrp_share AS "mrpShare",dl.mrp_handling AS "mrpHandling",dl.operator_due AS "operatorDue",
               (r.eligible_sales IS DISTINCT FROM dl.eligible_sales) AS "requiresReconciliation"
             FROM operator_settlement_draft_line dl JOIN orders o ON o.id=dl.order_id
             LEFT JOIN operating_order_commission_review r ON r.order_id=dl.order_id
