@@ -32,9 +32,15 @@ public class CompanySignature {
     /** A null picture means no signature is saved anywhere yet. */
     record Signer(String name, String title, byte[] picture) {}
 
-    Signer current() {
+    /** The director chosen in Company documents, who agreed to sign agreements; null when nobody is chosen. */
+    Signer chosen() {
         var rows = db.queryForList("SELECT name, title, signature FROM company_director WHERE signs");
-        return rows.isEmpty() ? new Signer(NAME, TITLE, picture()) : new Signer((String) rows.get(0).get("name"), (String) rows.get(0).get("title"), (byte[]) rows.get(0).get("signature"));
+        return rows.isEmpty() ? null : new Signer((String) rows.get(0).get("name"), (String) rows.get(0).get("title"), (byte[]) rows.get(0).get("signature"));
+    }
+
+    Signer current() {
+        var director = chosen();
+        return director == null ? new Signer(NAME, TITLE, picture()) : director;
     }
 
     /** The picture from the invoice settings, or null when there isn't one that can be read. */

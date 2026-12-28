@@ -24,7 +24,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Transactional
 public class OperatorAgreementController {
  private final JdbcTemplate db;
- public OperatorAgreementController(JdbcTemplate db){this.db=db;}
+ private final CompanySignature company;
+ public OperatorAgreementController(JdbcTemplate db,CompanySignature company){this.db=db;this.company=company;}
  private static ResponseStatusException bad(String reason){return new ResponseStatusException(HttpStatus.BAD_REQUEST,reason);}
  private static ResponseStatusException conflict(String reason){return new ResponseStatusException(HttpStatus.CONFLICT,reason);}
  private static ResponseStatusException missing(){return new ResponseStatusException(HttpStatus.NOT_FOUND,"agreement_not_found");}
@@ -79,9 +80,12 @@ public class OperatorAgreementController {
   var t=templates.get(0);
   String loc=db.queryForObject("SELECT name FROM locations WHERE id=?",String.class,((Number)a.get("location_id")).longValue());
   String terms=(String)t.get("terms");
+  // The chosen director's own signature, only where their name is the one on this agreement. Agreements that give rights to space are signed on paper.
+  var director="OPERATING_SERVICES".equals(r.instrumentType())?company.chosen():null;
+  var signer=director!=null&&director.name().equalsIgnoreCase(companySigner)?director:null;
   String document="FOOD COURT AGREEMENT\nReference: "+reference(id)+" | Revision "+revision+"\nTemplate: "+t.get("title")+" / "+t.get("version")+"\n\n"
-   +"Company: "+company+"\nRegistered address: "+address+"\nAuthorized representative: "+companySigner+"\n\nOperator: "+a.get("legal_name")+"\nBusiness address: "+a.get("business_address")+"\nAuthorized representative: "+operatorSigner+"\nFood court: "+loc+"\nInstrument classification: "+r.instrumentType()+"\nJurisdiction: "+jurisdiction+"\nTerm: "+r.effectiveFrom()+" to "+r.effectiveTo()+"\nPlatform commission: "+r.platformCommission().toPlainString()+"%\nSpace commission: "+r.spaceCommission().toPlainString()+"%\nSettlement cycle: "+r.settlementCycle()+"\n\n"+t.get("body")+"\n\nTERMS AND CONDITIONS\n"+terms+"\n\nEXECUTION\nCompany authorized signature: ____________________\nOperator authorized signature: ____________________\nExecution date: ____________________\n";
-  byte[] pdf=pdf(document);
+   +"Company: "+company+"\nRegistered address: "+address+"\nAuthorized representative: "+companySigner+"\n\nOperator: "+a.get("legal_name")+"\nBusiness address: "+a.get("business_address")+"\nAuthorized representative: "+operatorSigner+"\nFood court: "+loc+"\nInstrument classification: "+r.instrumentType()+"\nJurisdiction: "+jurisdiction+"\nTerm: "+r.effectiveFrom()+" to "+r.effectiveTo()+"\nPlatform commission: "+r.platformCommission().toPlainString()+"%\nSpace commission: "+r.spaceCommission().toPlainString()+"%\nSettlement cycle: "+r.settlementCycle()+"\n\n"+t.get("body")+"\n\nTERMS AND CONDITIONS\n"+terms+"\n\nEXECUTION\n"+(signer==null?"Company authorized signature: ____________________":"\n\n\n"+SIGNED+signer.name()+", "+signer.title()+", "+LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")))+"\nOperator authorized signature: ____________________\nExecution date: ____________________\n";
+  byte[] pdf=pdf(document,signer==null?null:signer.picture());
   db.update("""
    INSERT INTO operator_agreement(id,onboarding_id,template_id,revision,state,company_name,company_address,company_signer,operator_signer,jurisdiction,instrument_type,effective_from,effective_to,platform_commission,space_commission,settlement_cycle,document_text,terms_text,unsigned_pdf,unsigned_hash,created_by)
    VALUES(?,?,?,?,'ISSUED',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
@@ -90,7 +94,10 @@ public class OperatorAgreementController {
   audit(id,"ISSUED",auth.getName(),hash(pdf));return Map.of("id",id,"reference",reference(id));
  }
  // PDFBox standard fonts support Latin-script agreement text. Refuse unsupported glyphs rather than silently altering legal language.
- static byte[] pdf(String text){
+ private static final String SIGNED="Company authorized signature: ";
+ static byte[] pdf(String text){return pdf(text,null);}
+ /** The picture stands on the line that names who signed for the company, in the empty lines above it. */
+ static byte[] pdf(String text,byte[] signature){
   try(PDDocument doc=new PDDocument();ByteArrayOutputStream out=new ByteArrayOutputStream()){
    var font=new PDType1Font(Standard14Fonts.FontName.HELVETICA);
    List<String> lines=new ArrayList<>();
@@ -103,18 +110,26 @@ public class OperatorAgreementController {
     }
     lines.add(rest);
    }
+   int signed=signature==null?-1:lastSigned(lines);
+   if(signed>=0){while(signed%47<4){lines.add(signed-3,"");signed++;}} // Keeps the signature and its line on one page.
    for(int offset=0;offset<lines.size();offset+=47){
     PDPage page=new PDPage(PDRectangle.A4);doc.addPage(page);
     try(PDPageContentStream cs=new PDPageContentStream(doc,page)){
      cs.beginText();cs.setFont(font,11);cs.setLeading(15);cs.newLineAtOffset(46,790);
      for(int i=offset;i<Math.min(offset+47,lines.size());i++){cs.showText(lines.get(i));cs.newLine();}
      cs.endText();
+     if(signed>=offset&&signed<offset+47){
+      var picture=org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject.createFromByteArray(doc,signature,"signature");
+      float scale=Math.min(150f/picture.getWidth(),42f/picture.getHeight());
+      cs.drawImage(picture,46,790-15*(signed-offset)+13,picture.getWidth()*scale,picture.getHeight()*scale);
+     }
      cs.beginText();cs.setFont(font,9);cs.newLineAtOffset(46,45);cs.showText("Bro & Bro | Agreement document | Page "+(offset/47+1));cs.endText();
     }
    }
    doc.save(out);return out.toByteArray();
   }catch(IllegalArgumentException e){throw bad("unsupported_pdf_character_use_latin_script");}catch(IOException e){throw new IllegalStateException("agreement_pdf_generation_failed",e);}
  }
+ private static int lastSigned(List<String> lines){for(int i=lines.size()-1;i>=3;i--)if(lines.get(i).startsWith(SIGNED))return i;return -1;}
  @PostMapping("/{id}/signing-link") @PreAuthorize("hasRole('SUPER_ADMIN')")
  public Map<String,Object> signingLink(@PathVariable long id,Authentication auth){
   var g=agreement(id);var a=onboarding(((Number)g.get("onboarding_id")).longValue());

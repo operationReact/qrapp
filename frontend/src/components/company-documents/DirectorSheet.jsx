@@ -44,7 +44,7 @@ export function SignerSheet({ director, onDone, onClose }) {
       <div className="pf-body cd-signer">
         <div className="cd-paper"><img src={director.signature} alt={`Signature of ${director.name}`} /></div>
         <p className="cd-name"><b>{director.name}</b>{director.title}</p>
-        <ul><li><b>Invoices</b>Every invoice you make or download from now on</li><li><b>Partner agreements</b>Every invitation you send from now on. Links already sent don&apos;t change.</li></ul>
+        <ul><li><b>Invoices</b>Every invoice you make or download from now on</li><li><b>Partner agreements</b>Every invitation you send from now on. Links already sent don&apos;t change.</li><li><b>Food court operator agreements</b>Every operating agreement you issue in their name from now on</li></ul>
         <label className="cd-agree"><input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} /><span>{director.name} has agreed to this</span></label>
       </div>
       {sign.isError && <p role="alert" className="iv-alert">{documentsError(sign.error, "It wasn't changed. Try again.")}</p>}
