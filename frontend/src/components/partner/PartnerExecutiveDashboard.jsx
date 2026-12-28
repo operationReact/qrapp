@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { partnerFinancePreviewOptions, partnerSettlementsOptions } from "@/query/options/partner-finance";
+import { partnerFinancePreviewOptions,usePartnerEarns, partnerSettlementsOptions } from "@/query/options/partner-finance";
 import { recentPeriods, formatPeriod } from "@/lib/partnerFinance";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -80,7 +80,7 @@ export function ExecutiveIntelligence(){
  const locationId=analyticsLocationId||undefined,params={...range,locationId};
  const current=useQuery({queryKey:["bb-bi-current",locationId,range.startDate,range.endDate],queryFn:()=>getPartnerAnalyticsOverview(params),enabled:!error,retry:false});
  const engagement=useQuery({queryKey:["bb-bi-engagement",locationId,range.startDate,range.endDate],queryFn:()=>getPartnerInsightsOverview(params),enabled:!error,retry:false});
- const periods=recentPeriods(3,today),preview=useQuery(partnerFinancePreviewOptions(periods[0])),settlements=useQuery(partnerSettlementsOptions({page:0,size:12}));
+ const periods=recentPeriods(3,today),earns=usePartnerEarns(),preview=useQuery({...partnerFinancePreviewOptions(periods[0]),enabled:earns}),settlements=useQuery({...partnerSettlementsOptions({page:0,size:12}),enabled:earns});
  const p=preview.data,commission=p?.agreementCoverage===true?finiteNumber(p.commissionAmount):null;
  const historic=periods.slice(1).map(period=>({period,row:(settlements.data?.content||[]).find(r=>r.period===period&&r.status!=="VOID"&&r.status!=="DRAFT")}));
  const data=current.data,s=data?.summary,cmp=data?.comparison,emp=engagement.data?.summary;
@@ -88,13 +88,13 @@ export function ExecutiveIntelligence(){
  const scope=locations.find(l=>String(l.locationId)===analyticsLocationId)?.locationName||"All authorized locations";
  return <section className="bb-bi bb-mobile-home bb-growth-home" aria-label="Partner growth">
    <div className="bb-mobile-title"><div><h1>Partner growth</h1><p>{scope}</p></div></div>
-   <Link to="/partner/finance" className="bb-growth-earnings" aria-label="View earnings details">
+   {earns&&<Link to="/partner/finance" className="bb-growth-earnings" aria-label="View earnings details">
      <div className="bb-growth-earnings-top"><span><Wallet size={15}/> Your commission</span><span>{formatPeriod(periods[0])} <ChevronRight size={15}/></span></div>
      <strong>{preview.isLoading?"…":money(commission)}</strong>
      <small>{preview.isError?"Commission preview unavailable":p?.agreementCoverage===false?"No agreement covers this period":commission==null?"Commission not available":"Month-to-date preview · not a payout"}</small>
      <div className="bb-growth-history">{historic.map(({period,row})=><div key={period}><span>{formatPeriod(period)}</span><b>{settlements.isLoading?"…":money(row?.commissionAmount)}</b><small>{settlements.isError?"Unavailable":row?String(row.status).toLowerCase():"No recorded settlement"}</small></div>)}</div>
      <span className="bb-growth-scope">Partner-wide · all authorized locations</span>
-   </Link>
+   </Link>}
    <div className="bb-growth-section-title"><div><h2>Workplace impact</h2><p>{formatRangeLabel(range)}</p></div><InsightFilter icon={CalendarDays} label="Date range" value={analyticsPreset} options={REPORT_PRESETS} onChange={selectPreset}/></div>
    {analyticsPreset==="custom"&&<div className="partner-custom-dates"><input type="date" aria-label="Start date" max={range.endDate} value={range.startDate} onChange={e=>setAnalyticsCustom({...range,startDate:e.target.value})}/><span>to</span><input type="date" aria-label="End date" min={range.startDate} max={today} value={range.endDate} onChange={e=>setAnalyticsCustom({...range,endDate:e.target.value})}/></div>}
    {error&&<p role="alert">{error}</p>}

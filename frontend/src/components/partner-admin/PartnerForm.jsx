@@ -49,7 +49,7 @@ export function PartnerForm({ partner, locations, saving, error, onSave, onClose
           {field("primaryContactEmail", "Email", { full: true, type: "email", inputMode: "email", maxLength: 254 })}
           {partner && field("alternateContactPhone", "Other phone", { full: true, type: "tel", inputMode: "tel", maxLength: 20 })}
           {!partner && locations?.length > 0 && <div className="mx-full"><span className="mx-label">Location</span><div className="pf-chips" role="group" aria-label="Location">{locations.map(location => <button key={location.id} type="button" className="pf-chip" aria-pressed={place?.id === location.id} onClick={() => { setDirty(true); setPlace(place?.id === location.id ? null : location); }}>{location.name}</button>)}</div></div>}
-          {!partner && <p className="kh-note mx-full pa-next">Next, you invite them by email. They add their own company, tax and bank details.</p>}
+          {!partner && <p className="kh-note mx-full pa-next">Next, you invite them by email. They add their own company details.</p>}
         </>}
         {section === "company" && <>
           {field("legalName", "Registered company name", { full: true, maxLength: 200 })}

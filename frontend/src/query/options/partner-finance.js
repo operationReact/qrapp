@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import {
   getPartnerFinanceAgreements,
   getPartnerFinanceCurrentAgreement,
@@ -54,3 +54,9 @@ export const partnerSettlementAuditOptions = (id) => queryOptions({
   queryFn: () => getPartnerSettlementAudit(id),
   retry: false,
 });
+
+/** Money screens are only for partners who earn something. Hidden until that is known, and kept if it can't be checked. */
+export function usePartnerEarns() {
+  const { data, isError } = useQuery(partnerFinanceAgreementsOptions());
+  return isError || (data || []).some(agreement => agreement.status !== "VOID");
+}

@@ -196,9 +196,9 @@ class PartnerOnboardingDatabaseTest {
             assertTrue(text.contains("Fixture Owner"), text);
             assertTrue(text.contains("Director"), text);
             int pictures = 0;
-            var resources = pdf.getPage(pdf.getNumberOfPages() - 1).getResources();
-            for (var name : resources.getXObjectNames()) if (resources.isImageXObject(name)) pictures++;
-            assertEquals(2, pictures);
+            for (var page : pdf.getPages()) for (var name : page.getResources().getXObjectNames()) if (page.getResources().isImageXObject(name)) pictures++;
+            assertEquals(3, pictures, "our logo and both signatures");
+            assertFalse(text.contains("BB-PRT") || text.contains("version"), text);
             assertTrue(text.contains("203.0.113.9"), text);
             assertTrue(text.contains("ending 3456"), text);
             assertTrue(text.contains("code sent on WhatsApp to the number ending 3210"), text);
@@ -271,6 +271,69 @@ class PartnerOnboardingDatabaseTest {
         verifyNoInteractions(commissions);
         controller.check(7, new Checks(List.of("company", "signer")));
         controller.approve(7, admin);
+    }
+
+    private static final String BODY = """
+            1. About this agreement
+            This agreement is between Bro & Bro (we, us) and the partner named in it (you).
+
+            2. What we do
+            At each location we:
+            - collect customer payments;
+            - prepare your sales and commission statements.
+
+            3. Your commission
+            If a commission is shown at the top, we calculate it on completed orders.
+
+            4. Statements and payment
+            We prepare a statement for each calendar month and pay the amount due.
+
+            5. Taxes
+            If GST applies to your commission, send us a valid tax invoice.
+
+            6. Confidentiality
+            Neither of us shares the other's business information, including commission and sales figures, except with advisers.
+
+            7. Ending the agreement
+            Either of us can end this agreement with 30 days' written notice, by email. We pay the commission earned up to the last day.""";
+
+    @Test
+    void withoutCommissionNothingAboutMoneyIsSaid() throws Exception {
+        db.execute("INSERT INTO partner_location VALUES (1, 7, 3, 'ACTIVE')");
+        controller.approveTerms(new Terms(BODY, true, "Fixture Owner", "Designated Partner", picture(true)), admin);
+        assertTrue(((String) controller.terms().get("body")).contains("3. Your commission"), "the full wording is kept for partners who earn one");
+        String token = invite(null);
+        var opened = controller.open(new Token(token)).getBody();
+        String terms = (String) opened.get("terms");
+        assertTrue(terms.contains("2. What we do") && terms.contains("- collect customer payments;") && terms.contains("3. Confidentiality") && terms.contains("including sales figures, except") && terms.contains("4. Ending the agreement"), terms);
+        silent(terms);
+        silent(text(controller.document(new Token(token)).getBody()));
+        controller.accept(new Acceptance(token, (String) opened.get("offerHash"), true, "Asha Rao", "Director", picture(true), "Fixture Spaces", null, "Plot 1", "Hyderabad", "Telangana", "500081",
+                null, null, null, null, null, null, null, "long-password", null, "123456"), new MockHttpServletRequest());
+        String signed = text(controller.agreement(7).getBody());
+        silent(signed);
+        assertTrue(signed.contains("Asha Rao") && signed.contains("Fixture Owner") && signed.contains("Mindspace"), signed);
+        verify(email).sendSignedAgreement(argThat(mail -> mail.fileName().equals("Bro and Bro partner agreement.pdf")));
+    }
+
+    @Test
+    void linksSentWithTheOldWordingAreCleanedBeforeSigning() throws Exception {
+        db.execute("INSERT INTO partner_location VALUES (1, 7, 3, 'ACTIVE')");
+        controller.approveTerms(new Terms(BODY, true, "Fixture Owner", "Designated Partner", picture(true)), admin);
+        String token = invite(null);
+        db.update("UPDATE partner_onboarding SET offer_text = ?, offer_hash = ?", "Locations: Mindspace\nCommission: none agreed.\n\nTERMS AND CONDITIONS (version 1)\n\n" + BODY, "a".repeat(64));
+        assertEquals("terms_changed_reload", reason(() -> controller.accept(form(token, "a".repeat(64), true, "000000123456", "long-password"), new MockHttpServletRequest())));
+        silent((String) controller.open(new Token(token)).getBody().get("terms"));
+        silent(text(controller.document(new Token(token)).getBody()));
+        assertNotEquals("a".repeat(64), offer(token));
+        assertEquals(offer(token), offer(token));
+    }
+
+    private static String text(byte[] file) throws Exception {
+        try (var pdf = Loader.loadPDF(file)) { return new PDFTextStripper().getText(pdf).replaceAll("\\s+", " "); }
+    }
+    private static void silent(String text) {
+        for (String word : List.of("commission", "statement", "tax", "version", "bb-prt", "reference", "none agreed", "payout")) assertFalse(text.toLowerCase(java.util.Locale.ROOT).contains(word), word + " in: " + text);
     }
 
     @Test

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EMPTY_PARTNER, addEmails, assignmentProblem, assignmentText, commissionProblem, commissionWords, goodEmail, locationChoices, onboardingState, partnerBody, partnerError, partnerFacts, partnerProblem } from "./partnerAdmin.js";
+import { EMPTY_PARTNER, addEmails, assignmentProblem, assignmentText, commissionProblem, commissionWords, goodEmail, locationChoices, nextStep, onboardingState, partnerBody, partnerError, partnerFacts, partnerProblem } from "./partnerAdmin.js";
 
 const link = (id, locationId, status = "ACTIVE", extra = {}) => ({ id, locationId, status, relationshipType: "PRIMARY", effectiveFrom: "2026-12-03", ...extra });
 
@@ -69,4 +69,20 @@ test("onboarding state follows the invitation", () => {
 test("copied emails can be typed or pasted with commas, and a wrong one is caught", () => {
   assert.deepEqual(addEmails(["a@b.in"], "C@d.in, a@b.in;e@f.in\n , "), ["a@b.in", "c@d.in", "e@f.in"]);
   assert.deepEqual(["a@b.in", "a.b+c@d-e.co.in", "a@b", "a b@c.in", "a@@b.in", "@b.in"].map(goodEmail), [true, true, false, false, false, false]);
+});
+
+test("each partner in the list says what happens next and whose turn it is", () => {
+  const partner = { status: "ACTIVE", locationCount: 2, primaryContactName: "Asha Rao" }, now = Date.parse("2026-12-28T10:00:00Z");
+  const sent = { status: "INVITED", emailState: "SENT", expiresAt: "2026-12-31T09:00:00Z" }, signed = { status: "COMPLETED", needed: ["company", "signer"], checks: ["company"] };
+  const say = (row, more) => { const { stage, ours, text } = nextStep({ ...partner, ...more }, row, now); return [stage, ours, text]; };
+  assert.deepEqual(say(undefined), ["new", true, "Send the invitation"]);
+  assert.deepEqual(say(undefined, { locationCount: 0 }), ["new", true, "Give them a location"]);
+  assert.deepEqual(say(sent), ["invited", false, "Waiting for Asha to open it, 3 days left"]);
+  assert.deepEqual(say({ ...sent, openedAt: "x", expiresAt: "2026-12-28T12:00:00Z" }), ["opened", false, "Waiting for Asha to sign, last day"]);
+  assert.deepEqual(say({ ...sent, expired: true }), ["invited", true, "Link expired. Send it again"]);
+  assert.deepEqual(say(signed), ["signed", true, "1 detail to check"]);
+  assert.deepEqual(say({ ...signed, checks: ["company", "signer"] }), ["checked", true, "Make them live"]);
+  assert.deepEqual(say({ ...signed, approvedAt: "x" }), ["live", false, "2 locations"]);
+  assert.deepEqual(say(signed, { status: "INACTIVE" }), ["off", false, "Turned off"]);
+  assert.deepEqual(partnerFacts({}, false).missing, ["address", "GSTIN"].sort((a) => a === "address" ? -1 : 1));
 });
