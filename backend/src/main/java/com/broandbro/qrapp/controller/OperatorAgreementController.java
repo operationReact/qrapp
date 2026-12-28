@@ -81,7 +81,7 @@ public class OperatorAgreementController {
   String loc=db.queryForObject("SELECT name FROM locations WHERE id=?",String.class,((Number)a.get("location_id")).longValue());
   String terms=(String)t.get("terms");
   // The chosen director's own signature, only where their name is the one on this agreement. Agreements that give rights to space are signed on paper.
-  var director="OPERATING_SERVICES".equals(r.instrumentType())?company.chosen():null;
+  var director="OPERATING_SERVICES".equals(r.instrumentType())?this.company.chosen():null;
   var signer=director!=null&&director.name().equalsIgnoreCase(companySigner)?director:null;
   String document="FOOD COURT AGREEMENT\nReference: "+reference(id)+" | Revision "+revision+"\nTemplate: "+t.get("title")+" / "+t.get("version")+"\n\n"
    +"Company: "+company+"\nRegistered address: "+address+"\nAuthorized representative: "+companySigner+"\n\nOperator: "+a.get("legal_name")+"\nBusiness address: "+a.get("business_address")+"\nAuthorized representative: "+operatorSigner+"\nFood court: "+loc+"\nInstrument classification: "+r.instrumentType()+"\nJurisdiction: "+jurisdiction+"\nTerm: "+r.effectiveFrom()+" to "+r.effectiveTo()+"\nPlatform commission: "+r.platformCommission().toPlainString()+"%\nSpace commission: "+r.spaceCommission().toPlainString()+"%\nSettlement cycle: "+r.settlementCycle()+"\n\n"+t.get("body")+"\n\nTERMS AND CONDITIONS\n"+terms+"\n\nEXECUTION\n"+(signer==null?"Company authorized signature: ____________________":"\n\n\n"+SIGNED+signer.name()+", "+signer.title()+", "+LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")))+"\nOperator authorized signature: ____________________\nExecution date: ____________________\n";
