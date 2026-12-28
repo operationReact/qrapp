@@ -1,11 +1,10 @@
 /** Checks for the page a partner opens from the invitation email. The server repeats all of them. */
-export const EMPTY_ACCEPTANCE = { legalName: "", businessType: "", address: "", city: "", state: "", pincode: "", gstin: "", pan: "", accountHolder: "", bankName: "", accountNumber: "", confirmAccountNumber: "", ifsc: "", acceptedName: "", acceptedTitle: "", signature: "", cheque: "", code: "", accepted: false, password: "" };
+export const EMPTY_ACCEPTANCE = { legalName: "", businessType: "", address: "", city: "", state: "", pincode: "", gstin: "", pan: "", accountHolder: "", bankName: "", accountNumber: "", confirmAccountNumber: "", ifsc: "", acceptedName: "", acceptedTitle: "", signature: "", cheque: "", code: "", accepted: false };
 
 const MESSAGES = {
   invitation_invalid_or_expired: "This link has expired or was replaced by a newer one. Ask Bro & Bro to send it again.",
   terms_changed_reload: "The terms have changed. Open the link from your email again.",
   already_accepted: "This agreement was already signed. Open the link from your email again to download it.",
-  phone_taken: "Your mobile number already has another Bro & Bro login. Please email admin@broandbro.in.",
   partner_inactive: "This invitation is on hold. Please email admin@broandbro.in.",
   commission_changed_ask_for_new_link: "The terms have changed since this was sent. Ask Bro & Bro for a new link.",
   ask_for_new_link: "Ask Bro & Bro to send a new link.",
@@ -36,7 +35,6 @@ const RULES = {
   ],
   accept: [
     ["acceptedName", need("Enter your full name.")], ["acceptedTitle", need("Enter your role in the company.")], ["signature", need("Add your signature.")],
-    ["password", (value, form, data) => !data.hasLogin && (form.password.length < 10 ? "Use at least 10 characters." : new TextEncoder().encode(form.password).length > 72 && "Use a shorter password.")],
     ["accepted", (value, form) => !form.accepted && "Tick the box to continue."],
   ],
 };
@@ -44,11 +42,11 @@ const RULES = {
 /** The steps this partner goes through. Bank details are only for partners we pay, and never asked for twice. */
 export const stepsFor = (data) => ["terms", "company", ...(data.bankRequired ? ["bank"] : []), "accept"];
 
-/** How far the building in the picture has come: 0 is the plan, 4 is ready to open, 5 is open. */
-export const buildingStage = (step) => ({ welcome: 0, terms: 1, company: 2, bank: 3, accept: 4, done: 5 }[step] ?? 0);
+/** The partner's own colours for the picture, or calm ones until theirs are known. */
+export const themeOf = ({ logoUrl, art, partnerName }) => ({ name: partnerName, logo: logoUrl || null, ...(art && { ratio: Number(art.ratio), main: art.colours[0], accent: art.colours[1], dark: art.colours[2], board: art.colours[3] }) });
 
 const DRAFT = ["legalName", "address", "city", "state", "pincode", "gstin"];
-/** What may be kept on this phone until they come back: company details only, never bank, PAN, password or signature. */
+/** What may be kept on this phone until they come back: company details only, never bank, PAN or signature. */
 export const draftOf = (form) => Object.fromEntries(DRAFT.filter((key) => form[key]).map((key) => [key, form[key]]));
 
 export const joined = (names) => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);

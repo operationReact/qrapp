@@ -33,6 +33,9 @@ const MESSAGES = {
   invalid_cc: "One of the copied emails isn't right.",
   too_many_cc: "Copy up to 10 people.",
   partner_checks_left: "Finish the checks first.",
+  nothing_to_send: "There's no login to send yet.",
+  login_already_used: "They've already chosen their own password. They can use Forgot password if they need a new one.",
+  invalid_picture: "The welcome picture couldn't be saved. Try again.",
   nothing_to_check: "This was already done. Refresh the page.",
   terms_need_more_than_money: "Add the terms that apply to every partner first.",
   partner_code_taken: "That didn't save because of a clash. Try again.",
@@ -114,9 +117,9 @@ export function commissionProblem(value) {
   return /^\d{1,3}(\.\d{1,2})?$/.test(text) && Number(text) <= 100 ? null : "Enter a number from 0 to 100.";
 }
 
-const APPROVED_LOOK = { new: 0, invited: 1, opened: 2, signed: 3, checked: 4, live: 5 };
-/** The same building the partner sees, as far along as they are. */
-export const adminBuilding = stage => APPROVED_LOOK[stage] ?? 0;
+
+/** The same picture the partner sees, as far along as they are. */
+export const SCENES = { new: "plan", invited: "plan", opened: "terms", signed: "company", checked: "soon", live: "open" };
 
 const daysLeft = (at, now) => Math.ceil((new Date(at) - now) / 86400000);
 /** What happens next for one partner in the list, and whether it is our turn. */
@@ -126,8 +129,9 @@ export function nextStep(partner, row, now = Date.now()) {
   if (!places) return { stage: onboardingStage(row) || "new", ours: true, text: "Give them a location" };
   const stage = onboardingStage(row);
   if (!stage) return { stage: "new", ours: true, text: "Send the invitation" };
+  if (stage === "live" && row.loginEmailState && row.loginEmailState !== "SENT") return { stage, ours: true, text: "Login email didn't go out. Send it again" };
   if (stage === "live") return { stage, ours: false, text: `${places} ${places === 1 ? "location" : "locations"}` };
-  if (stage === "checked") return { stage, ours: true, text: "Make them live" };
+  if (stage === "checked") return { stage, ours: false, text: "Waiting for the food court to open" };
   if (stage === "signed") { const left = (row.needed || []).filter(key => !(row.checks || []).includes(key)).length; return { stage, ours: true, text: `${left} ${left === 1 ? "detail" : "details"} to check` }; }
   if (row.expired) return { stage, ours: true, text: "Link expired. Send it again" };
   if (row.emailState !== "SENT") return { stage, ours: true, text: "Email didn't go out. Send it again" };
@@ -157,9 +161,9 @@ export const CHECKS = {
 export function onboardingState(invitation) {
   if (!invitation) return { key: "new", title: "Invite them by email", text: "They read your agreement, add their details and sign online." };
   const stage = onboardingStage(invitation);
-  if (stage === "live") return { key: "live", stage, title: "Signed, checked and live", text: `${invitation.acceptedName} signed on ${moment(invitation.acceptedAt)}` };
-  if (stage === "checked") return { key: "checked", stage, title: "Checked. Ready to go live", text: "Make them live to open their login and email them." };
-  if (stage === "signed") return { key: "signed", stage, title: "Signed. Please check", text: `${invitation.acceptedName}, ${invitation.acceptedTitle ? `${invitation.acceptedTitle}, ` : ""}${moment(invitation.acceptedAt)}. They can sign in once you approve.` };
+  if (stage === "live") return { key: "live", stage, title: "The food court is open", text: `${invitation.acceptedName} signed on ${moment(invitation.acceptedAt)}` };
+  if (stage === "checked") return { key: "checked", stage, title: "Ready. Waiting to open", text: `${invitation.acceptedName.split(" ")[0]} has no login yet. Send it when the food court opens.` };
+  if (stage === "signed") return { key: "signed", stage, title: "Signed. Please check", text: `${invitation.acceptedName}, ${invitation.acceptedTitle ? `${invitation.acceptedTitle}, ` : ""}${moment(invitation.acceptedAt)}.` };
   if (invitation.expired) return { key: "expired", title: "The link has expired", text: "Send a new one to continue." };
   if (invitation.emailState !== "SENT") return { key: "unsent", title: invitation.emailState === "FAILED" ? "The email didn't go out" : "The email may not have gone out", text: "Send it again, or copy the link and share it on WhatsApp." };
   const until = `Link works until ${moment(invitation.expiresAt)}.`;

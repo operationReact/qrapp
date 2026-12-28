@@ -88,6 +88,16 @@ public class User {
     @Builder.Default
     private Boolean mustChangePassword = false;
 
+    /** Set while the password we emailed is still in use. That password stops working at this time. */
+    @Column(name = "first_password_until")
+    private Instant firstPasswordUntil;
+
+    /** Any new password ends the emailed one. */
+    public void setPassword(String password) {
+        this.password = password;
+        this.firstPasswordUntil = null;
+    }
+
     @PrePersist
     public void prePersist() {
         if (createdAt == null) createdAt = Instant.now();

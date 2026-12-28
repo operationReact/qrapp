@@ -48,7 +48,7 @@ export const Route = createFileRoute("/(auth)/login")({
     const [password, setPassword] = useState("");
     const [foodMotionPaused, setFoodMotionPaused] = useState(false);
     const [selectedPortal, setSelectedPortal] = useState(() =>
-      customerOnly || getPendingGoogleLink() || isCustomerCheckout(from) ? "customer" : null,
+      customerOnly || getPendingGoogleLink() || isCustomerCheckout(from) ? "customer" : new URLSearchParams(window.location.search).get("portal") === "partner" ? "partner" : null,
     );
     
     const [otpOpen, setOtpOpen] = useState(false);

@@ -48,9 +48,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Online onboarding for corporate partners. The super admin emails one private link; the partner reads the
- * terms, fills in company and bank details, signs, and gets a login. Bro & Bro's saved signature is already on
+ * terms, fills in company details and signs. Bro & Bro's saved signature is already on
  * the agreement. Only the hash of a link is stored. Signing needs a code sent to the partner's own number, since others may be
- * copied on the email. A new login starts working once Bro & Bro has checked the details.
+ * copied on the email. The login is made and emailed later, when the food court opens.
  */
 @RestController
 @RequestMapping("/api")
@@ -60,7 +60,7 @@ public class PartnerOnboardingController {
     static final String LINK = "https://broandbro.in/partner-onboarding#token=";
     /** The file name people see. Agreement numbers stay inside the system. */
     private static final String FILE = "Bro and Bro partner agreement";
-    private static final int LINK_DAYS = 7, MAX_COPIES = 10, MAX_CHEQUE = 4_000_000;
+    private static final int LINK_DAYS = 7, FIRST_PASSWORD_DAYS = 7, MAX_COPIES = 10, MAX_CHEQUE = 4_000_000;
     private static final String SUPER_ADMIN = "hasRole('SUPER_ADMIN')";
 
     private static final Logger log = LoggerFactory.getLogger(PartnerOnboardingController.class);
@@ -92,7 +92,7 @@ public class PartnerOnboardingController {
                              String signature, String legalName,
                              String businessType, String address, String city, String state, String pincode,
                              String gstin, String pan, String accountHolder, String bankName, String accountNumber,
-                             String confirmAccountNumber, String ifsc, String password, String cheque, String code) {}
+                             String confirmAccountNumber, String ifsc, String cheque, String code) {}
 
     // ---- Terms -------------------------------------------------------------------------------------------
 
@@ -132,7 +132,8 @@ public class PartnerOnboardingController {
                 SELECT id, status, contact_name AS "contactName", email, terms_id AS "termsVersion", email_state AS "emailState",
                   created_at AS "sentAt", expires_at AS "expiresAt", expires_at <= now() AS expired, opened_at AS "openedAt",
                   accepted_at AS "acceptedAt", accepted_name AS "acceptedName", accepted_title AS "acceptedTitle", approved_at AS "approvedAt",
-                  cc, checks, cheque IS NOT NULL AS "hasCheque", reminders_sent AS "remindersSent", rate_percent AS "ratePercent", commission_basis AS basis
+                  cc, checks, cheque IS NOT NULL AS "hasCheque", reminders_sent AS "remindersSent", rate_percent AS "ratePercent", commission_basis AS basis,
+                  login_sent_at AS "loginSentAt", login_email_state AS "loginEmailState", login_user_id AS "loginUserId"
                 FROM partner_onboarding WHERE partner_id = ? AND status <> 'REVOKED' ORDER BY id DESC LIMIT 1
                 """, partnerId);
         if (!rows.isEmpty()) {
@@ -140,11 +141,15 @@ public class PartnerOnboardingController {
             row.put("cc", list((String) row.get("cc")));
             row.put("checks", list((String) row.get("checks")));
             row.put("needed", needed(row.get("ratePercent") != null));
+            // They haven't chosen their own password yet, so the login can be sent once more.
+            Object login = row.remove("loginUserId");
+            row.put("loginWaiting", login != null && exists("SELECT EXISTS(SELECT 1 FROM users WHERE id = ? AND first_password_until IS NOT NULL)", login));
         }
         result.put("invitation", rows.isEmpty() ? null : rows.get(0));
         result.put("signedBefore", exists("SELECT EXISTS(SELECT 1 FROM partner_onboarding WHERE partner_id = ? AND status = 'COMPLETED')", partnerId));
         result.put("defaultCc", list(db.queryForObject("SELECT cc FROM partner_onboarding_settings WHERE id = 1", String.class)));
         result.put("commission", currentCommission(partnerId));
+        result.put("art", PartnerArtController.latest(db, partnerId));
         return result;
     }
 
@@ -199,7 +204,8 @@ public class PartnerOnboardingController {
         // Kept in the fragment so the token never reaches server logs or other sites.
         String link = LINK + token;
         var mail = new OperatorEmailService.PartnerMail((String) partner.get("primary_contact_email"), cc,
-                (String) partner.get("primary_contact_name"), (String) partner.get("display_name"), locations, link, day(ZonedDateTime.now(BusinessTime.ZONE).plusDays(LINK_DAYS)), false);
+                (String) partner.get("primary_contact_name"), (String) partner.get("display_name"), locations, link, day(ZonedDateTime.now(BusinessTime.ZONE).plusDays(LINK_DAYS)), false,
+                look(db, partnerId, terms.get("signerName"), terms.get("signerTitle")));
         String state = send(() -> email.sendPartnerInvitation(mail));
         db.update("UPDATE partner_onboarding SET email_state = ? WHERE id = ?", state, id);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("link", link, "emailState", state));
@@ -264,20 +270,84 @@ public class PartnerOnboardingController {
         return status(partnerId);
     }
 
-    /** Opens the partner's login. Everything has to be checked first. */
+    /** The food court is open: makes the partner's login and emails it to them alone. Everything has to be checked first. */
     @PostMapping("/v1/partners/{partnerId}/onboarding/approve")
     @PreAuthorize(SUPER_ADMIN)
     @Transactional
-    public Map<String, Object> approve(@PathVariable long partnerId, Authentication auth) {
+    public ResponseEntity<Map<String, Object>> approve(@PathVariable long partnerId, Authentication auth) {
         if (!"ACTIVE".equals(lockPartner(partnerId).get("status"))) throw conflict("partner_inactive");
         var row = waiting(partnerId);
         if (!list((String) row.get("checks")).containsAll(needed(row.get("rate_percent") != null))) throw conflict("partner_checks_left");
+        String phone = (String) row.get("phone"), password = null;
+        if (row.get("login_user_id") != null) {
+            db.update("UPDATE users SET active = true WHERE id = ?", row.get("login_user_id")); // Signed when partners still chose a password then.
+        } else if (!login(partnerId, phone)) {
+            password = firstPassword();
+            User user = users.saveAndFlush(User.builder().name((String) row.get("contact_name")).phone(phone)
+                    .password(encoder.encode(password)).role(UserRole.PARTNER_ADMIN).isAdmin(false).isSuperUser(false)
+                    .active(true).termsAccepted(false).mustChangePassword(false).firstPasswordUntil(firstPasswordEnd()).build());
+            db.update("""
+                    UPDATE users SET default_location_id = (SELECT location_id FROM partner_location
+                      WHERE partner_id = ? AND status = 'ACTIVE' ORDER BY id LIMIT 1) WHERE id = ?
+                    """, partnerId, user.getId());
+            db.update("INSERT INTO partner_user(partner_id, user_id, active, created_at, updated_at, created_by, updated_by) VALUES (?, ?, true, now(), now(), ?, ?)",
+                    partnerId, user.getId(), auth.getName(), auth.getName());
+            db.update("UPDATE partner_onboarding SET login_user_id = ? WHERE id = ?", user.getId(), row.get("id"));
+        }
         db.update("UPDATE partner_onboarding SET approved_at = now(), approved_by = ? WHERE id = ?", auth.getName(), row.get("id"));
-        if (row.get("login_user_id") != null) db.update("UPDATE users SET active = true WHERE id = ?", row.get("login_user_id"));
-        var mail = new OperatorEmailService.ApprovedMail((String) row.get("email"), list((String) row.get("cc")), (String) row.get("contact_name"),
-                list((String) row.get("locations")), (String) row.get("phone"));
-        afterCommit("Approval", () -> email.sendApproved(mail));
-        return status(partnerId);
+        return sendLogin(partnerId, row, password);
+    }
+
+    /** Sends the login again with a new first password, while they haven't chosen their own. */
+    @PostMapping("/v1/partners/{partnerId}/onboarding/login")
+    @PreAuthorize(SUPER_ADMIN)
+    @Transactional
+    public ResponseEntity<Map<String, Object>> loginAgain(@PathVariable long partnerId) {
+        if (!"ACTIVE".equals(lockPartner(partnerId).get("status"))) throw conflict("partner_inactive");
+        var rows = db.queryForList("SELECT * FROM partner_onboarding WHERE partner_id = ? AND status = 'COMPLETED' AND approved_at IS NOT NULL AND login_sent_at IS NOT NULL ORDER BY id DESC LIMIT 1", partnerId);
+        if (rows.isEmpty()) throw conflict("nothing_to_send");
+        var row = rows.get(0);
+        if (exists("SELECT login_sent_at > now() - interval '30 seconds' FROM partner_onboarding WHERE id = ?", row.get("id")))
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "invitation_just_sent");
+        String password = null;
+        var user = row.get("login_user_id") == null ? null : users.findById(number(row, "login_user_id")).orElse(null);
+        if (user != null && user.getFirstPasswordUntil() != null) {
+            password = firstPassword();
+            user.setPassword(encoder.encode(password));
+            user.setFirstPasswordUntil(firstPasswordEnd());
+            user.setToken(null);
+            users.saveAndFlush(user);
+        } else if ("SENT".equals(row.get("login_email_state"))) throw conflict("login_already_used");
+        return sendLogin(partnerId, row, password);
+    }
+
+    private ResponseEntity<Map<String, Object>> sendLogin(long partnerId, Map<String, Object> row, String password) {
+        var terms = db.queryForList("SELECT signer_name, signer_title FROM partner_terms WHERE id = ?", row.get("terms_id")).get(0);
+        var mail = new OperatorEmailService.LoginMail((String) row.get("email"), (String) row.get("contact_name"), partnerName(partnerId),
+                list((String) row.get("locations")), (String) row.get("phone"), password, FIRST_PASSWORD_DAYS, look(db, partnerId, terms.get("signer_name"), terms.get("signer_title")));
+        String state = send(() -> email.sendLogin(mail));
+        db.update("UPDATE partner_onboarding SET login_sent_at = now(), login_email_state = ? WHERE id = ?", state, row.get("id"));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(status(partnerId));
+    }
+
+    private static java.time.Instant firstPasswordEnd() { return java.time.Instant.now().plus(java.time.Duration.ofDays(FIRST_PASSWORD_DAYS)); }
+
+    /** Easy to read out and type, without letters and digits that look alike. */
+    private static String firstPassword() {
+        String letters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
+        var random = new java.security.SecureRandom();
+        var password = new StringBuilder();
+        for (int i = 0; i < 12; i++) {
+            if (i > 0 && i % 4 == 0) password.append('-');
+            password.append(letters.charAt(random.nextInt(letters.length())));
+        }
+        return password.toString();
+    }
+
+    /** Whose pictures and whose name go on this partner's emails. */
+    static OperatorEmailService.Look look(JdbcTemplate db, long partnerId, Object signer, Object title) {
+        var art = PartnerArtController.latest(db, partnerId);
+        return new OperatorEmailService.Look(art == null ? null : (String) art.get("pictures"), (String) signer, (String) title);
     }
 
     /** Asks the partner about something in their details, by email. */
@@ -285,7 +355,7 @@ public class PartnerOnboardingController {
     @PreAuthorize(SUPER_ADMIN)
     public Map<String, Object> askToFix(@PathVariable long partnerId, @RequestBody Fix request) {
         var row = waiting(partnerId);
-        var mail = new OperatorEmailService.FixMail((String) row.get("email"), (String) row.get("contact_name"), required(request.note(), 1000));
+        var mail = new OperatorEmailService.FixMail((String) row.get("email"), (String) row.get("contact_name"), required(request.note(), 1000), look(db, partnerId, null, null));
         String state = send(() -> email.sendFix(mail));
         return Map.of("emailState", state);
     }
@@ -321,6 +391,9 @@ public class PartnerOnboardingController {
         result.put("contactName", row.get("contact_name"));
         result.put("approved", row.get("approved_at") != null);
         result.put("ratePercent", row.get("rate_percent"));
+        result.put("logoUrl", row.get("logo_url"));
+        var art = PartnerArtController.latest(db, number(row, "partner_id"));
+        if (art != null) result.put("art", Map.of("colours", art.get("colours"), "ratio", art.get("ratio")));
         if (!"COMPLETED".equals(row.get("status"))) {
             db.update("UPDATE partner_onboarding SET opened_at = now() WHERE id = ? AND opened_at IS NULL", row.get("id"));
             result.put("email", row.get("email"));
@@ -330,7 +403,6 @@ public class PartnerOnboardingController {
             result.put("offerHash", row.get("offer_hash"));
             if (row.get("signer_name") != null) result.put("companySigner", Map.of("name", row.get("signer_name"), "title", row.get("signer_title"),
                     "signature", PartnerAgreementSignatures.dataUrl((byte[]) row.get("company_signature")), "signedAt", row.get("created_at")));
-            result.put("hasLogin", login(number(row, "partner_id"), (String) row.get("phone")));
             result.put("bankRequired", bankRequired(row));
             result.put("bankKnown", row.get("account_number") != null);
             var details = new LinkedHashMap<String, Object>();
@@ -420,9 +492,6 @@ public class PartnerOnboardingController {
         }
 
         String phone = (String) row.get("phone");
-        boolean hasLogin = login(partnerId, phone);
-        if (!hasLogin && (request.password() == null || request.password().length() < 10
-                || request.password().getBytes(StandardCharsets.UTF_8).length > 72)) throw bad("password_10_to_72");
         if (Boolean.TRUE.equals(row.get("new_commission")) && currentCommission(partnerId) != null) throw conflict("commission_changed_ask_for_new_link");
         // Last, so a mistake above never uses up the code.
         codes.verifyPartnerSigningOtp(phone, matching(required(request.code(), 6), "[0-9]{6}", "invalid_otp"));
@@ -452,29 +521,16 @@ public class PartnerOnboardingController {
                 WHERE id = ?
                 """, legalName, type, address, city, state, pincode, gstin, gstin != null, pan, holder, bank, account, ifsc, partnerId);
         String actor = (String) row.get("created_by");
-        Long loginId = null;
-        if (!hasLogin) {
-            User user = users.saveAndFlush(User.builder().name((String) row.get("contact_name")).phone(phone)
-                    .password(encoder.encode(request.password())).role(UserRole.PARTNER_ADMIN).isAdmin(false).isSuperUser(false)
-                    .active(false).termsAccepted(false).mustChangePassword(false).build()); // Switched on when Bro & Bro has checked the details.
-            loginId = user.getId();
-            db.update("""
-                    UPDATE users SET default_location_id = (SELECT location_id FROM partner_location
-                      WHERE partner_id = ? AND status = 'ACTIVE' ORDER BY id LIMIT 1) WHERE id = ?
-                    """, partnerId, user.getId());
-            db.update("INSERT INTO partner_user(partner_id, user_id, active, created_at, updated_at, created_by, updated_by) VALUES (?, ?, true, now(), now(), ?, ?)",
-                    partnerId, user.getId(), actor, actor);
-        }
         if (Boolean.TRUE.equals(row.get("new_commission"))) {
             commissions.createAccepted(partnerId, (BigDecimal) row.get("rate_percent"), CommissionBasis.valueOf((String) row.get("commission_basis")),
                     users.findByPhone(actor).orElseThrow(() -> conflict("ask_for_new_link")), "Accepted online: " + reference(row));
         }
         db.update("""
                 UPDATE partner_onboarding SET status = 'COMPLETED', accepted_at = now(), accepted_name = ?, accepted_title = ?, signature = ?, accepted_ip = ?, agreement_pdf = ?,
-                  agreement_hash = ?, cheque = ?, login_user_id = ?, expires_at = greatest(expires_at, now() + interval '7 days') WHERE id = ?
-                """, signer, title, signature, ip, file, OperatorAgreementController.hash(file), cheque, loginId, row.get("id"));
+                  agreement_hash = ?, cheque = ?, expires_at = greatest(expires_at, now() + interval '7 days') WHERE id = ?
+                """, signer, title, signature, ip, file, OperatorAgreementController.hash(file), cheque, row.get("id"));
         var mail = new OperatorEmailService.SignedAgreementMail((String) row.get("email"), list((String) row.get("cc")), (String) row.get("contact_name"),
-                (String) row.get("display_name"), FILE + ".pdf", file, true);
+                (String) row.get("display_name"), list((String) row.get("locations")), FILE + ".pdf", file, look(db, partnerId, row.get("signer_name"), row.get("signer_title")));
         afterCommit("Signed agreement " + mail.fileName(), () -> email.sendSignedAgreement(mail));
         return Map.of("completed", true);
     }
@@ -510,7 +566,7 @@ public class PartnerOnboardingController {
     private Map<String, Object> byToken(String token) {
         String digest = OperatorOnboardingController.digest(token);
         var rows = db.queryForList("""
-                SELECT o.*, t.body, t.signer_name, t.signer_title, t.signature AS company_signature, p.display_name, p.legal_name, p.business_type, p.registered_address, p.city, p.state, p.pincode,
+                SELECT o.*, t.body, t.signer_name, t.signer_title, t.signature AS company_signature, p.display_name, p.logo_url, p.legal_name, p.business_type, p.registered_address, p.city, p.state, p.pincode,
                   p.gstin, p.pan, p.account_number
                 FROM partner_onboarding o JOIN partner_terms t ON t.id = o.terms_id JOIN partner p ON p.id = o.partner_id
                 WHERE (o.token_hash = ? OR o.reminder_token_hash = ?) AND o.expires_at > now() AND o.status IN ('INVITED', 'COMPLETED')
@@ -530,6 +586,8 @@ public class PartnerOnboardingController {
         row.put("offer_hash", hash(offer));
         return row;
     }
+
+    private String partnerName(long id) { return db.queryForObject("SELECT display_name FROM partner WHERE id = ?", String.class, id); }
 
     private Map<String, Object> lockPartner(long id) {
         var rows = db.queryForList("SELECT * FROM partner WHERE id = ? FOR UPDATE", id);

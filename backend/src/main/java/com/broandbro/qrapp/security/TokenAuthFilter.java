@@ -51,6 +51,10 @@ public class TokenAuthFilter extends OncePerRequestFilter {
                 if (operator && Boolean.TRUE.equals(u.getMustChangePassword()) && path.startsWith("/api/operator/")) {
                     response.sendError(403, "password_change_required"); return;
                 }
+                // Someone who only has the password we emailed chooses their own before seeing anything.
+                if (u.getFirstPasswordUntil() != null && path.startsWith("/api/v1/partner/")) {
+                    response.sendError(403, "password_change_required"); return;
+                }
                 boolean setupRoute = (path.equals("/auth/me") && ("GET".equals(request.getMethod()) || "PUT".equals(request.getMethod())))
                         || ("GET".equals(request.getMethod()) && (path.equals("/api/locations/public") || path.equals("/api/locations/public/search")
                         || path.matches("/api/locations/[0-9]+/customer-companies")));

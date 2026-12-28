@@ -236,6 +236,7 @@ public class UserAuthController {
                 case "invalid_phone" -> loginError(400, "invalid_phone", "Enter a valid 10-digit Indian mobile number.");
                 case "invalid_portal" -> loginError(400, "invalid_portal", "Choose a valid sign-in option.");
                 case "portal_access_denied" -> loginError(403, "portal_access_denied", "Your account is not authorized for this portal. Choose another sign-in option.");
+                case "first_password_expired" -> loginError(403, "first_password_expired", "This first password has expired. Use Forgot password to set your own.");
                 case "account_inactive" -> loginError(403, "account_inactive", "Your account is inactive. Contact your administrator.");
                 default -> loginError(401, "invalid_credentials", "WhatsApp number or password is incorrect.");
             };

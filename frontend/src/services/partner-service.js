@@ -26,8 +26,17 @@ export const cancelPartnerInvitation = (id) => apiClient.post(`${path}/${id}/onb
 export const getPartnerAgreementPdf = (id) => apiClient.get(`${path}/${id}/onboarding/agreement`, { responseType: "blob" }).then((response) => response.data);
 export const getOnboardingOverview = () => apiClient.get("/api/admin/partner-onboarding").then((response) => response.data);
 export const saveOnboardingChecks = (id, done) => apiClient.post(`${path}/${id}/onboarding/checks`, { done }).then((response) => response.data);
-export const approvePartner = (id) => apiClient.post(`${path}/${id}/onboarding/approve`).then((response) => response.data);
+export const approvePartner = (id) => apiClient.post(`${path}/${id}/onboarding/approve`, null, { timeout: 45000 }).then((response) => response.data);
 export const askPartnerToFix = (id, note) => apiClient.post(`${path}/${id}/onboarding/fix`, { note }, { timeout: 45000 }).then((response) => response.data);
 export const getPartnerCheque = (id) => apiClient.get(`${path}/${id}/onboarding/cheque`, { responseType: "blob" }).then((response) => response.data);
 export const getPartnerTerms = () => apiClient.get("/api/admin/partner-terms").then((response) => response.data);
 export const approvePartnerTerms = (terms) => apiClient.post("/api/admin/partner-terms", { ...terms, confirmed: true }).then((response) => response.data);
+export const sendPartnerLogin = (id) => apiClient.post(`${path}/${id}/onboarding/login`, null, { timeout: 45000 }).then((response) => response.data);
+export const getPartnerLogoFile = (id) => apiClient.get(`${path}/${id}/onboarding/logo`, { responseType: "blob" }).then((response) => response.data);
+export const savePartnerArt = (id, { madeFrom, theme, films }) => {
+  const data = new FormData();
+  data.append("madeFrom", madeFrom); data.append("ratio", theme.ratio); data.append("colours", [theme.main, theme.accent, theme.dark, theme.board].join(","));
+  for (const [name, film] of Object.entries(films)) data.append(name, film, `${name}.gif`);
+  return apiClient.post(`${path}/${id}/onboarding/art`, data, { timeout: 60000 }).then((response) => response.data);
+};
+export const getPartnerWelcome = () => apiClient.get("/api/v1/partner-welcome").then((response) => response.data);

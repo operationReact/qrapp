@@ -81,7 +81,7 @@ test("each partner in the list says what happens next and whose turn it is", () 
   assert.deepEqual(say({ ...sent, openedAt: "x", expiresAt: "2026-12-28T12:00:00Z" }), ["opened", false, "Waiting for Asha to sign, last day"]);
   assert.deepEqual(say({ ...sent, expired: true }), ["invited", true, "Link expired. Send it again"]);
   assert.deepEqual(say(signed), ["signed", true, "1 detail to check"]);
-  assert.deepEqual(say({ ...signed, checks: ["company", "signer"] }), ["checked", true, "Make them live"]);
+  assert.deepEqual(say({ ...signed, checks: ["company", "signer"] }), ["checked", false, "Waiting for the food court to open"]);
   assert.deepEqual(say({ ...signed, approvedAt: "x" }), ["live", false, "2 locations"]);
   assert.deepEqual(say(signed, { status: "INACTIVE" }), ["off", false, "Turned off"]);
   assert.deepEqual(partnerFacts({}, false).missing, ["address", "GSTIN"].sort((a) => a === "address" ? -1 : 1));
