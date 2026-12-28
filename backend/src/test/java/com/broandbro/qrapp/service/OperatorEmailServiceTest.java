@@ -37,6 +37,17 @@ class OperatorEmailServiceTest {
         assertThrows(OperatorEmailService.NotConfigured.class,()->service.send(null));
     }
     private static final OperatorEmailService.Look LOOK=new OperatorEmailService.Look("https://api.example.invalid/art/abc/","Fixture <Owner>","Designated Partner");
+    @Test void suggestionsComeToUsAndTheAnswerGoesBackWithALink(){
+        var ours=OperatorEmailService.message(new OperatorEmailService.SuggestionsMail("Fixture\nSpaces","Asha Rao","asha@example.invalid",java.util.List.<String[]>of(new String[]{"1. Notice","60 days please"})));
+        assertEquals("admin@broandbro.in",ours.recipient());
+        assertEquals("asha@example.invalid",ours.replyTo());
+        assertFalse(ours.subject().contains("\n"));
+        assertTrue(ours.text().contains("1. Notice\n60 days please"));
+        var answer=OperatorEmailService.message(new OperatorEmailService.AnswerMail("asha@example.invalid",java.util.List.of("legal@example.invalid"),"Asha <Rao>","Fixture","https://broandbro.in/partner-onboarding#token=abc","4 January",1,1,LOOK));
+        assertTrue(answer.text().contains("We agreed to 1")&&answer.text().contains("#token=abc")&&answer.html().contains("#token=abc"));
+        assertTrue(answer.text().contains("We've signed the new wording."));
+        assertFalse(answer.html().contains("<Owner>"));
+    }
     @Test void partnerInvitationHasALinkInBothFormatsAndEscapesNames(){
         var link="https://broandbro.in/partner-onboarding#token=fixture";
         var mail=OperatorEmailService.message(new OperatorEmailService.PartnerMail("fixture@example.invalid",java.util.List.of("accounts@example.invalid"),"Asha Rao","A <b>& Co",java.util.List.of("Mindspace","Tower B"),link,"3 January",false,LOOK));

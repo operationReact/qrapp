@@ -64,7 +64,7 @@ class PartnerOnboardingDatabaseTest {
         db.execute("CREATE TABLE partner_location(id BIGINT PRIMARY KEY, partner_id BIGINT, location_id BIGINT, status TEXT)");
         db.execute("CREATE TABLE partner_user(partner_id BIGINT, user_id BIGINT, active BOOLEAN, created_at TIMESTAMPTZ, updated_at TIMESTAMPTZ, created_by TEXT, updated_by TEXT)");
         db.execute("CREATE TABLE partner_commission_agreement(partner_id BIGINT, rate_percent NUMERIC(7,4), commission_basis TEXT, status TEXT, effective_from DATE, effective_to DATE)");
-        for (String migration : List.of("V198__partner_online_onboarding.sql", "V200__partner_agreement_signatures.sql", "V212__partner_onboarding_check_and_copies.sql", "V214__partner_pictures_and_first_login.sql")) {
+        for (String migration : List.of("V198__partner_online_onboarding.sql", "V200__partner_agreement_signatures.sql", "V212__partner_onboarding_check_and_copies.sql", "V214__partner_pictures_and_first_login.sql", "V215__partner_agreement_suggestions.sql")) {
             try (var in = new ClassPathResource("db/migration/" + migration).getInputStream()) {
                 db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             }
@@ -432,5 +432,99 @@ class PartnerOnboardingDatabaseTest {
         verify(email, times(2)).sendPartnerInvitation(any());
         controller.cancel(7);
         assertEquals("invitation_invalid_or_expired", reason(() -> controller.open(new Token(first))));
+    }
+
+    private static final String WORDING = "1. Notice\nEither of us can end this with 30 days' notice.\n\n2. Internet\nYou provide the internet.\n\nThank you.";
+    private String inviteWith(String wording) {
+        db.execute("INSERT INTO partner_location VALUES (1, 7, 3, 'ACTIVE')");
+        controller.approveTerms(new Terms(wording, true, "Fixture Owner", "Designated Partner", picture(true)), admin);
+        return invite(null);
+    }
+    private ResponseEntityBody ask(String token, Suggestion... items) { return new ResponseEntityBody(controller.suggest(new Suggestions(token, offer(token), List.of(items))).getBody()); }
+    private record ResponseEntityBody(java.util.Map<String, Object> body) {}
+    @SuppressWarnings("unchecked")
+    private static List<java.util.Map<String, Object>> suggestions(java.util.Map<String, Object> body) { return (List<java.util.Map<String, Object>>) body.get("suggestions"); }
+    private long asked(int at) { return db.queryForList("SELECT id FROM partner_suggestion ORDER BY id", Long.class).get(at); }
+
+    @Test
+    void aPartnerSuggestsChangesAndSignsWhatWasAgreed() throws Exception {
+        String token = inviteWith(WORDING), before = offer(token);
+        assertEquals("suggestions_required", reason(() -> controller.suggest(new Suggestions(token, before, List.of()))));
+        assertEquals("terms_changed_reload", reason(() -> controller.suggest(new Suggestions(token, "other", List.of(new Suggestion(0, "x", null))))));
+        assertEquals("invalid_suggestion", reason(() -> ask(token, new Suggestion(3, "x", null))));
+        db.execute("DELETE FROM partner_suggestion");
+        var waiting = ask(token, new Suggestion(0, " Make it 60 days ", "We meet monthly"), new Suggestion(1, "You arrange it", null), new Suggestion(null, "Close on Sundays", null)).body();
+        assertEquals(true, waiting.get("waiting"));
+        assertEquals(List.of("SENT", "SENT", "SENT"), suggestions(waiting).stream().map(item -> item.get("status")).toList());
+        verify(email).sendSuggestions(argThat(mail -> mail.partner().equals("Fixture Spaces") && mail.changes().size() == 3 && mail.changes().get(0)[0].equals("1. Notice") && mail.changes().get(0)[1].equals("Make it 60 days")));
+        assertTrue(db.queryForObject("SELECT expires_at > now() + interval '50 days' FROM partner_onboarding", Boolean.class), "the link stays open while they wait");
+
+        // Nothing can be signed, sent again or invited over while we owe an answer.
+        assertEquals("suggestions_already_sent", reason(() -> ask(token, new Suggestion(0, "x", null))));
+        assertEquals("suggestions_waiting", reason(() -> controller.code(new Token(token))));
+        assertEquals("suggestions_waiting", reason(() -> controller.accept(form(token, before, true, "000000123456"), new MockHttpServletRequest())));
+        assertEquals("answer_suggestions_first", reason(() -> invite(null)));
+        assertNotNull(controller.overview().get(0).get("suggestionsAt"));
+
+        var yes = new Answer(asked(0), true, null, "Either of us can end this with 60 days' notice.\n\nBy email.", null);
+        var no = new Answer(asked(1), false, null, null, "Ordering needs it.");
+        var added = new Answer(asked(2), true, "Sundays", "The food court is closed on Sundays.", null);
+        assertEquals("answer_every_suggestion", reason(() -> controller.answer(7, new Answers(List.of(yes, no), true), admin)));
+        assertEquals("signature_confirmation_required", reason(() -> controller.answer(7, new Answers(List.of(yes, no, added), false), admin)));
+        db.execute("UPDATE partner_suggestion SET status = 'SENT'"); // Rolled back by the transaction outside this test.
+        var answered = controller.answer(7, new Answers(List.of(yes, no, added), true), admin).getBody();
+        String link = (String) answered.get("link"), fresh = link.substring(link.indexOf("#token=") + 7);
+        verify(email).sendAnswer(argThat(mail -> mail.agreed() == 2 && mail.kept() == 1 && mail.link().equals(link) && mail.recipient().equals("asha@example.invalid")));
+        assertEquals("nothing_to_answer", reason(() -> controller.answer(7, new Answers(List.of(yes), true), admin)));
+
+        // Both the first link and the one in the reply open the new wording.
+        for (String each : List.of(token, fresh)) {
+            var opened = controller.open(new Token(each)).getBody();
+            assertEquals("1. Notice\nEither of us can end this with 60 days' notice.\nBy email.\n\n2. Internet\nYou provide the internet.\n\nThank you.\n\n3. Sundays\nThe food court is closed on Sundays.", opened.get("terms"));
+            assertEquals(false, opened.get("waiting"));
+            assertEquals(List.of("AGREED", "KEPT", "AGREED"), suggestions(opened).stream().map(item -> item.get("status")).toList());
+        }
+        assertEquals("terms_changed_reload", reason(() -> controller.accept(form(fresh, before, true, "000000123456"), new MockHttpServletRequest())), "the old wording can't be signed any more");
+        assertEquals(WORDING, controller.terms().get("body"), "other partners keep the usual agreement");
+
+        // Sent again: the agreed wording and the answers go along.
+        String again = invite(null);
+        assertTrue(((String) controller.open(new Token(again)).getBody().get("terms")).contains("60 days'"));
+        assertEquals(3, suggestions(controller.open(new Token(again)).getBody()).size());
+        assertEquals("agreed_changes_would_be_lost", reason(() -> invite("10")));
+
+        controller.accept(form(again, offer(again), true, "000000123456"), new MockHttpServletRequest());
+        try (var pdf = Loader.loadPDF(controller.agreement(7).getBody())) {
+            String text = new PDFTextStripper().getText(pdf).replaceAll("\\s+", " ");
+            assertTrue(text.contains("60 days' notice") && text.contains("closed on Sundays") && !text.contains("30 days' notice"), text);
+            assertTrue(text.contains("changes the partner asked for"), text);
+        }
+    }
+
+    @Test
+    void suggestionsCanBeTakenBackAndNothingChangesWhenWeKeepOurs() {
+        String token = inviteWith(WORDING), before = offer(token);
+        ask(token, new Suggestion(0, "60 days", null));
+        var back = controller.withdraw(new Token(token)).getBody();
+        assertEquals(false, back.get("waiting"));
+        assertTrue(suggestions(back).isEmpty());
+        assertEquals("suggestions_answered", reason(() -> controller.withdraw(new Token(token))));
+        controller.code(new Token(token)); // Signing is open again.
+
+        ask(token, new Suggestion(0, "60 days", null));
+        db.execute("UPDATE partner_onboarding SET created_at = now() - interval '7 days'");
+        var reminders = new PartnerOnboardingReminders(db, email);
+        clearInvocations(email);
+        reminders.send();
+        verifyNoInteractions(email); // They wait for us, so no nudge.
+        long id = asked(1);
+        assertEquals("wording_not_changed", reason(() -> controller.answer(7, new Answers(List.of(new Answer(id, true, null, "Either of us can end this with 30 days' notice.", null)), true), admin)));
+        controller.answer(7, new Answers(List.of(new Answer(id, false, null, null, "It suits both of us.")), false), admin);
+        assertEquals(before, offer(token));
+        reminders.send();
+        verify(email, never()).sendPartnerInvitation(any()); // The days count from our answer.
+        assertEquals(false, db.queryForObject("SELECT tailored FROM partner_onboarding", Boolean.class));
+        for (int i = 0; i < 3; i++) { ask(token, new Suggestion(null, "More " + i, null)); controller.withdraw(new Token(token)); }
+        assertEquals("too_many_suggestions", reason(() -> ask(token, new Suggestion(null, "again", null))));
     }
 }
