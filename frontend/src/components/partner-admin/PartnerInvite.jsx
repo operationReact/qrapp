@@ -1,7 +1,7 @@
 import { useState } from "react";
 import PropTypes from "prop-types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircleIcon, CopyIcon, DownloadSimpleIcon, EnvelopeSimpleIcon, SealCheckIcon, XIcon } from "@phosphor-icons/react";
+import { CheckIcon, CopyIcon, DownloadSimpleIcon, PaperPlaneTiltIcon, PencilSimpleIcon, XIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { SignaturePad } from "@/components/SignaturePad";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -29,18 +29,16 @@ export function PartnerInvite({ partner, links, start, onSeen, onEdit, onGoToLoc
   const { invitation, commission, signedBefore, defaultCc } = status.data, state = onboardingState(invitation), signed = invitation?.status === "COMPLETED", waiting = signed && !invitation.approvedAt;
 
   return <section className={`pa-invite is-${state.key}`} aria-label="Online onboarding">
-    <span className="pa-state">{state.key === "live" ? <CheckCircleIcon weight="fill" /> : signed ? <SealCheckIcon weight="fill" /> : <EnvelopeSimpleIcon weight="fill" />}</span>
     <div><h3>{state.title}</h3><p>{state.text}</p>{!signed && invitation?.cc?.length > 0 && <p>Copied: {invitation.cc.join(", ")}</p>}</div>
-    {state.stage && <ol className="pa-track" aria-label={`Now: ${STAGES[state.stage]}`}>{Object.entries(STAGES).map(([key, label], n) => { const at = Object.keys(STAGES).indexOf(state.stage); return <li key={key} data-stage={key} className={n < at ? "was" : n === at ? "now" : ""}>{label}</li>; })}</ol>}
+    {state.stage && <ol className="pa-track" aria-label={`Now: ${STAGES[state.stage]}`}>{Object.entries(STAGES).map(([key, label], n) => { const at = Object.keys(STAGES).indexOf(state.stage); return <li key={key} data-stage={key} className={n < at || state.stage === "live" ? "was" : n === at ? "now" : ""}><i aria-hidden="true">{(n < at || state.stage === "live") && <CheckIcon weight="bold" />}</i>{label}</li>; })}</ol>}
     {waiting && <PartnerChecks key={invitation.id} partner={partner} invitation={invitation} onSaved={fresh} onEdit={onEdit} />}
-    <div className="pa-acts">{signed && <button type="button" className="kh-btn" disabled={download.isPending} onClick={() => download.mutate()}><DownloadSimpleIcon weight="bold" />Agreement</button>}
+    <div className="pa-acts">{!signed && <button type="button" className={`kh-btn ${["invited", "opened"].includes(state.key) ? "" : "kh-go"}`} onClick={() => setOpen(true)}><PaperPlaneTiltIcon weight="fill" />{invitation ? "Send again" : "Invite"}</button>}
+      {!signed && link && !invitation?.expired && <button type="button" className="kh-btn" onClick={copy}><CopyIcon weight="bold" />Copy link</button>}
+      {(signed || signedBefore) && <button type="button" className="kh-btn" disabled={download.isPending} onClick={() => download.mutate()}><DownloadSimpleIcon weight="bold" />{signed ? "Agreement" : "Earlier agreement"}</button>}
       {state.key === "live" && <button type="button" className="kh-btn" onClick={() => setOpen(true)}>New agreement</button>}
-      {!signed && <>{link && !invitation?.expired && <button type="button" className="kh-btn" onClick={copy}><CopyIcon />Copy link</button>}
-        {invitation && <button type="button" className="kh-btn" onClick={() => { cancel.reset(); setCancelling(!cancelling); }}>Cancel</button>}
-        <button type="button" className={`kh-btn ${["invited", "opened"].includes(state.key) ? "" : "kh-go"}`} onClick={() => setOpen(true)}>{invitation ? "Send again" : "Invite"}</button>
-        {signedBefore && <button type="button" className="kh-btn" disabled={download.isPending} onClick={() => download.mutate()}><DownloadSimpleIcon weight="bold" />Earlier agreement</button>}</>}</div>
+      {!signed && invitation && <button type="button" className="kh-link" aria-expanded={cancelling} onClick={() => { cancel.reset(); setCancelling(!cancelling); }}>Cancel invitation</button>}</div>
     {cancelling && <div className="pa-cancel"><p>Their link will stop working.</p>{cancel.isError && <p role="alert" className="kh-error">{partnerError(cancel.error, "It wasn't cancelled. Try again.")}</p>}
-      <div className="iv-duo"><button type="button" className="kh-btn" onClick={() => setCancelling(false)}>Keep it</button><button type="button" className="kh-btn kh-danger" disabled={cancel.isPending} onClick={() => cancel.mutate()}>Cancel invitation</button></div></div>}
+      <div className="iv-duo"><button type="button" className="kh-btn" onClick={() => setCancelling(false)}>Keep it</button><button type="button" className="kh-btn kh-danger" disabled={cancel.isPending} onClick={() => cancel.mutate()}>Stop the link</button></div></div>}
     {open && <InviteSheet partner={partner} links={links} commission={commission} previous={invitation} renew={Boolean(signedBefore)} defaultCc={defaultCc} onClose={close} onEdit={() => { close(); onEdit(); }} onGoToLocations={() => { close(); onGoToLocations(); }}
       onSent={data => { setLink(data.link); close(); queryClient.invalidateQueries({ queryKey }); queryClient.invalidateQueries({ queryKey: ["partner-onboarding"] }); if (data.emailState === "SENT") toast.success(`Invitation emailed to ${partner.primaryContactEmail}`); else toast.error("The email didn't go out. Copy the link and send it yourself."); }} />}
   </section>;
@@ -61,7 +59,6 @@ function PartnerChecks({ partner, invitation, onSaved, onEdit }) {
   return <div className="pa-checks">
     {invitation.needed.map(key => <div key={key}><label><input type="checkbox" checked={done.includes(key)} disabled={save.isPending || approve.isPending} onChange={e => save.mutate(e.target.checked ? [...done, key] : done.filter(item => item !== key))} /><span><b>{CHECKS[key][0]}</b><small>{CHECKS[key][1]}</small>{values[key].filter(Boolean).map(value => <span key={value} className="pa-value">{value}</span>)}</span></label>
       {key === "bank" && invitation.hasCheque && <button type="button" className="kh-link" disabled={cheque.isPending} onClick={() => cheque.mutate()}>See cheque</button>}</div>)}
-    {!invitation.needed.includes("bank") && <p className="kh-note">No commission, so PAN and bank aren&apos;t needed.{partner.maskedAccountNumber ? " They shared bank details anyway." : ""}</p>}
     {approve.isError && <p role="alert" className="kh-error">{partnerError(approve.error, "That didn't work. Try again.")}</p>}
     {asking ? <form className="pa-fix" onSubmit={e => { e.preventDefault(); if (note.trim() && !fix.isPending) fix.mutate(); }}><label>What should they send or correct?<textarea rows={3} maxLength={1000} value={note} onChange={e => setNote(e.target.value)} /></label>{fix.isError && <p role="alert" className="kh-error">{partnerError(fix.error, "It wasn't sent. Try again.")}</p>}<div className="iv-duo"><button type="button" className="kh-btn" onClick={() => setAsking(false)}>Not now</button><button type="submit" className="kh-btn kh-go" disabled={!note.trim() || fix.isPending}>{fix.isPending ? "Sending…" : "Email them"}</button></div></form>
       : <div className="iv-duo"><button type="button" className="kh-btn" onClick={() => setAsking(true)}>Ask to fix</button><button type="button" className="kh-btn kh-go" disabled={left > 0 || save.isPending || approve.isPending} onClick={() => approve.mutate()}>{approve.isPending ? "Opening…" : left ? `${left} ${left === 1 ? "check" : "checks"} left` : "Make live"}</button></div>}
@@ -85,12 +82,12 @@ CopyList.propTypes = { value: PropTypes.arrayOf(PropTypes.string).isRequired, on
 
 function InviteSheet({ partner, links, commission, previous, renew, defaultCc, onSent, onClose, onEdit, onGoToLocations }) {
   const terms = useQuery({ queryKey: ["partner-terms"], queryFn: getPartnerTerms });
-  const [paid, setPaid] = useState(() => previous ? previous.ratePercent != null : null), [rate, setRate] = useState(() => previous?.ratePercent ? String(Number(previous.ratePercent)) : ""), [basis, setBasis] = useState(previous?.basis || "NET_SALES"), [tried, setTried] = useState(false), [editing, setEditing] = useState(false), [preview, setPreview] = useState(false);
+  const [paid, setPaid] = useState(() => previous?.ratePercent != null), [rate, setRate] = useState(() => previous?.ratePercent ? String(Number(previous.ratePercent)) : ""), [basis, setBasis] = useState(previous?.basis || "NET_SALES"), [tried, setTried] = useState(false), [editing, setEditing] = useState(false), [preview, setPreview] = useState(false);
   const [cc, setCc] = useState(() => [...new Set([...(defaultCc || []), ...(previous?.cc || [])])]), [always, setAlways] = useState(false);
   const places = (links || []).filter(link => link.status === "ACTIVE"), approved = Boolean(terms.data?.signerName), badCc = cc.some(email => !goodEmail(email)) || cc.length > 10;
-  const problem = commission ? null : paid === null ? "Choose if they earn a commission." : paid ? (Number(rate) > 0 ? commissionProblem(rate) : "Enter the commission, more than 0.") : null;
+  const problem = commission ? null : paid ? (Number(rate) > 0 ? commissionProblem(rate) : "Enter the commission, more than 0.") : null;
   const send = useMutation({ gcTime: 0, mutationFn: () => invitePartner(partner.id, { ...(commission ? {} : { ratePercent: paid ? Number(rate) : 0, basis }), cc, rememberCc: always, renew }), onSuccess: onSent });
-  if (editing) return <TermsSheet terms={terms.data} onClose={() => setEditing(false)} />;
+  if (editing) return <TermsSheet terms={terms.data} paid={Boolean(commission || paid)} onClose={() => setEditing(false)} />;
   if (preview) return <EmailPreview partner={partner} places={places.map(link => link.locationName)} cc={cc} onClose={() => setPreview(false)} />;
   return <Dialog open onOpenChange={o => { if (!o && !send.isPending) onClose(); }}>
     <DialogContent className="kh kh-sheet mx mx-sheet pa sm:max-w-md" initialFocus={false}>
@@ -100,14 +97,14 @@ function InviteSheet({ partner, links, commission, previous, renew, defaultCc, o
           <div><dt>To</dt><dd>{partner.primaryContactName}<small>{partner.primaryContactEmail}<br />{partner.primaryContactPhone}</small></dd><button type="button" className="kh-link" onClick={onEdit}>Edit</button></div>
           <div><dt>Cc</dt><dd><CopyList value={cc} onChange={setCc} />{badCc && <span className="pf-bad" role="alert">{cc.length > 10 ? "Copy up to 10 people." : "Check the email in red."}</span>}{cc.length > 0 && <label className="pa-check"><input type="checkbox" checked={always} onChange={e => setAlways(e.target.checked)} />Copy these people every time</label>}</dd></div>
           <div><dt>For</dt><dd>{places.length ? places.map(link => link.locationName).join(", ") : <span className="pf-bad">No location yet</span>}</dd>{!places.length && <button type="button" className="kh-link" onClick={onGoToLocations}>Assign</button>}</div>
-          <div><dt>Agreement</dt><dd>{approved ? <>Signed by {terms.data.signerName}<small>Version {terms.data.version}</small></> : terms.isPending ? "Loading…" : terms.isError ? <span className="pf-bad">Couldn&apos;t be loaded</span> : <span className="pf-bad">{terms.data.version ? "Needs your signature" : "Not ready yet"}</span>}</dd>{terms.isError ? <button type="button" className="kh-link" onClick={() => terms.refetch()}>Try again</button> : terms.isSuccess && <button type="button" className="kh-link" onClick={() => setEditing(true)}>{approved ? "Read or edit" : "Read and sign"}</button>}</div>
+          <div><dt>Agreement</dt><dd>{approved ? <>Signed by {terms.data.signerName}</> : terms.isPending ? "Loading…" : terms.isError ? <span className="pf-bad">Couldn&apos;t be loaded</span> : <span className="pf-bad">{terms.data.version ? "Needs your signature" : "Not ready yet"}</span>}</dd>{terms.isError ? <button type="button" className="kh-link" onClick={() => terms.refetch()}>Try again</button> : terms.isSuccess && <button type="button" className="kh-link" onClick={() => setEditing(true)}>{approved ? "Read" : "Read and sign"}</button>}</div>
           {commission && <div><dt>They earn</dt><dd>{commissionWords(commission.ratePercent, commission.basis)}</dd></div>}
         </dl>
-        {!commission && <><div className="pf-seg pa-paid" role="group" aria-label="Commission"><button type="button" aria-pressed={paid === true} onClick={() => setPaid(true)}>Earns commission</button><button type="button" aria-pressed={paid === false} onClick={() => setPaid(false)}>No commission</button></div>
-          {paid && <><label className="pa-rate"><span>Their commission</span><span className="pa-percent"><input type="text" inputMode="decimal" maxLength={6} aria-label="Commission percent" value={rate} onChange={e => setRate(e.target.value)} />%</span></label>
+        {!commission && <><label className="pr-switch"><span>Pay them a commission</span><input type="checkbox" role="switch" checked={paid} onChange={e => setPaid(e.target.checked)} /></label>
+          {paid && <><label className="pa-rate"><span>Percent</span><span className="pa-percent"><input type="text" inputMode="decimal" maxLength={6} aria-label="Commission percent" value={rate} onChange={e => setRate(e.target.value)} />%</span></label>
             <div className="pa-basis" role="radiogroup" aria-label="Commission is worked out on">{Object.entries(BASES).map(([key, label]) => <label key={key}><input type="radio" name="basis" checked={basis === key} onChange={() => setBasis(key)} />{label}</label>)}</div></>}
           {tried && problem && <p role="alert" className="pf-bad" style={{ margin: 0 }}>{problem}</p>}
-          {paid !== null && <p className="kh-note">{paid ? "They'll add their PAN, bank account and a cheque photo. The commission starts the day they sign." : "They can skip bank details and PAN."}</p>}</>}
+          {paid && <p className="kh-note">They&apos;ll add their PAN, bank account and a cheque photo. It starts the day they sign.</p>}</>}
         {send.isError && <p role="alert" className="kh-error">{partnerError(send.error, "It wasn't sent. Try again.")}</p>}
         <div className="iv-duo"><button type="button" className="kh-btn" onClick={() => setPreview(true)}>See the email</button><button type="submit" className="kh-btn kh-go" disabled={send.isPending || !places.length || !approved}>{send.isPending ? "Sending…" : "Send invitation"}</button></div>
         <p className="kh-note">{previous && previous.status !== "COMPLETED" ? "The earlier link stops working. " : ""}The link works for 7 days. We remind them on day 3 and day 6.</p>
@@ -132,19 +129,28 @@ function EmailPreview({ partner, places, cc, onClose }) {
 EmailPreview.propTypes = { partner: PropTypes.object.isRequired, places: PropTypes.arrayOf(PropTypes.string).isRequired, cc: PropTypes.arrayOf(PropTypes.string).isRequired, onClose: PropTypes.func.isRequired };
 
 /** The owner's own wording and signature. Nothing goes to a partner until both are saved here. */
-function TermsSheet({ terms, onClose }) {
+function TermsSheet({ terms, paid, onClose }) {
   const queryClient = useQueryClient(), saved = { body: terms?.body || "", signerName: terms?.signerName || "", signerTitle: terms?.signerTitle || "", signature: terms?.signature || "" };
-  const [form, setForm] = useState({ ...saved, body: saved.body || PARTNER_TERMS_DRAFT }), [signing, setSigning] = useState(false), [read, setRead] = useState(false), [tried, setTried] = useState(false);
+  const [form, setForm] = useState({ ...saved, body: saved.body || PARTNER_TERMS_DRAFT }), [signing, setSigning] = useState(false), [reading, setReading] = useState(Boolean(terms?.signerName)), [read, setRead] = useState(false), [tried, setTried] = useState(false);
   const change = patch => setForm(current => ({ ...current, ...patch })), changed = Object.keys(saved).some(key => form[key].trim() !== saved[key].trim());
   const missing = !form.signerName.trim() ? "signerName" : !form.signerTitle.trim() ? "signerTitle" : !form.signature ? "signature" : null;
   const approve = useMutation({ mutationFn: () => approvePartnerTerms(form), onSuccess: data => { queryClient.setQueryData(["partner-terms"], data); toast.success("Agreement saved and signed"); onClose(); } });
   const save = () => { setTried(true); if (!missing && read) approve.mutate(); };
+  if (reading) return <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
+    <DialogContent className="kh kh-sheet pf mx pa pa-terms sm:max-w-2xl" initialFocus={false}>
+      <header className="iv-head"><DialogTitle className="kh-title">What they sign</DialogTitle></header>
+      <article className="pa-read" tabIndex={0} aria-label="Agreement">{((paid ? null : terms.plainBody) || terms.body).split(/\n{2,}/).map((block, n) => { const [head, ...rest] = block.split("\n"); return rest.length && head.length < 80 ? <section key={n}><h3>{head}</h3><p>{rest.join("\n")}</p></section> : <p key={n}>{block}</p>; })}
+        <figure><img src={terms.signature} alt={`Signature of ${terms.signerName}`} /><figcaption><b>{terms.signerName}</b>{terms.signerTitle}, for Bro &amp; Bro</figcaption></figure></article>
+      <footer className="iv-foot"><button type="button" className="kh-btn" onClick={() => setReading(false)}><PencilSimpleIcon weight="bold" />Edit</button><button type="button" className="kh-btn kh-go" style={{ flex: 1 }} onClick={onClose}>Done</button></footer>
+    </DialogContent>
+  </Dialog>;
   return <Dialog open onOpenChange={o => { if (!o && !approve.isPending) onClose(); }}>
     <DialogContent className={`kh kh-sheet pf mx pa ${signing ? "pa-signing" : "pa-terms"} sm:max-w-2xl`} initialFocus={false}>
-      <header className="iv-head"><DialogTitle className="kh-title">{signing ? "Sign for Bro & Bro" : "Partner agreement"}</DialogTitle></header>
+      <header className="iv-head"><DialogTitle className="kh-title">{signing ? "Sign for Bro & Bro" : "Your agreement, for every partner"}</DialogTitle></header>
       {!signing ? <>
         {form.body === PARTNER_TERMS_DRAFT && form.body !== saved.body ? <p className="pa-draft"><b>This is a starting draft, not legal advice.</b> Check the responsibilities, payment time and notice period, and have a lawyer read it.</p>
           : saved.body && saved.body !== PARTNER_TERMS_DRAFT && form.body === saved.body && <p className="pa-draft">There&apos;s a newer draft that covers food operators and each side&apos;s responsibilities. <button type="button" className="kh-link" onClick={() => change({ body: PARTNER_TERMS_DRAFT })}>Use the new draft</button></p>}
+        <p className="pa-draft is-calm">Parts about money are left out for partners you don&apos;t pay.</p>
         <textarea aria-label="Terms and conditions" value={form.body} maxLength={30000} onChange={e => change({ body: e.target.value })} />
         <footer className="iv-foot"><button type="button" className="kh-btn kh-go" style={{ flex: 1 }} disabled={!form.body.trim()} onClick={() => setSigning(true)}>{saved.signature ? "Next: check signature" : "Next: sign"}</button></footer></>
         : <><div className="pf-body">
@@ -159,4 +165,4 @@ function TermsSheet({ terms, onClose }) {
     </DialogContent>
   </Dialog>;
 }
-TermsSheet.propTypes = { terms: PropTypes.object, onClose: PropTypes.func.isRequired };
+TermsSheet.propTypes = { terms: PropTypes.object, paid: PropTypes.bool, onClose: PropTypes.func.isRequired };

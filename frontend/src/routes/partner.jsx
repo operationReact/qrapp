@@ -29,6 +29,7 @@ import { PartnerRouteGuard } from "@/components/PartnerRouteGuard";
 import { NotificationBell } from "@/components/partner/PartnerNotificationBell";
 import { PartnerProvider, usePartner } from "@/context/PartnerContext";
 import { useAuth } from "@/context/AuthContext";
+import { usePartnerEarns } from "@/query/options/partner-finance";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   getPartnerDisplayName,
@@ -82,7 +83,7 @@ function PartnerShell() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { setUser } = useAuth();
-  const portal = usePartner();
+  const portal = usePartner(), earns = usePartnerEarns();
   const demoMode = isPartnerDemoMode();
   const demoAvailability = useQuery({queryKey:["partner-demo-availability"], queryFn:getPartnerDemoAvailability, retry:false, refetchInterval:15000, refetchOnWindowFocus:true});
   useEffect(()=>{ if(demoMode && (demoAvailability.data?.available === false || demoAvailability.isError)) switchPartnerDemoMode(false); },[demoMode,demoAvailability.data?.available,demoAvailability.isError]);
@@ -122,7 +123,7 @@ function PartnerShell() {
         </div>
         <div className="partner-sidebar-scroll">
           <SidebarGroup label="Business" items={primaryNavigation} active={active} />
-          <SidebarGroup label="Earnings" items={financeNavigation} active={active} />
+          {earns && <SidebarGroup label="Earnings" items={financeNavigation} active={active} />}
           <SidebarGroup label="Operations" items={operationsNavigation} active={active} />
           <SidebarGroup
             label="Account"
@@ -180,7 +181,7 @@ function PartnerShell() {
       <nav className="partner-mobile-nav" aria-label="Partner navigation">
         <MobileNavLink to="/partner" label="Home" icon={LayoutDashboard} active={!moreOpen && active("/partner")} />
         <MobileNavLink to="/partner/performance" label="Business" icon={BarChart3} active={!moreOpen && ["/partner/performance","/partner/insights","/partner/reports","/partner/orders","/partner/menu","/partner/feedback"].includes(page)} />
-        <MobileNavLink to="/partner/finance" label="Earnings" icon={Wallet} active={!moreOpen && active("/partner/finance",true)} />
+        {earns && <MobileNavLink to="/partner/finance" label="Earnings" icon={Wallet} active={!moreOpen && active("/partner/finance",true)} />}
         <button
           type="button"
           className={`partner-mobile-nav-item ${moreOpen || ["/partner/profile","/partner/locations","/partner/users","/partner/notifications"].some(path=>active(path,true)) ? "is-active" : ""}`}

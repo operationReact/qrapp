@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -57,6 +58,8 @@ public class PartnerOnboardingController {
     static final String COMPANY = "BRO&BRO HOSPITALITY LLP (LLPIN ADA-6061)";
     static final String COMPANY_ADDRESS = "G-1 Satish Residency, Vasanth Nagar Colony, Pragatinagar, Hyderabad - 500090, Telangana, India";
     static final String LINK = "https://broandbro.in/partner-onboarding#token=";
+    /** The file name people see. Agreement numbers stay inside the system. */
+    private static final String FILE = "Bro and Bro partner agreement";
     private static final int LINK_DAYS = 7, MAX_COPIES = 10, MAX_CHEQUE = 4_000_000;
     private static final String SUPER_ADMIN = "hasRole('SUPER_ADMIN')";
 
@@ -99,6 +102,7 @@ public class PartnerOnboardingController {
         var rows = db.queryForList("SELECT id AS version, body, approved_at AS \"approvedAt\", signer_name AS \"signerName\", signer_title AS \"signerTitle\", signature FROM partner_terms ORDER BY id DESC LIMIT 1");
         if (rows.isEmpty()) return Map.of();
         rows.get(0).computeIfPresent("signature", (key, picture) -> PartnerAgreementSignatures.dataUrl((byte[]) picture));
+        rows.get(0).put("plainBody", PartnerTerms.withoutMoney((String) rows.get(0).get("body"))); // What a partner without a commission reads.
         return rows.get(0);
     }
 
@@ -110,6 +114,7 @@ public class PartnerOnboardingController {
         if (!request.confirmed()) throw bad("terms_confirmation_required");
         String body = required(request.body(), 30000).replace("\r\n", "\n");
         printable(body);
+        if (PartnerTerms.withoutMoney(body).isBlank()) throw bad("terms_need_more_than_money");
         String name = required(request.signerName(), 160), title = required(request.signerTitle(), 120);
         printable(name + title);
         db.update("INSERT INTO partner_terms(body, approved_by, signer_name, signer_title, signature) VALUES (?, ?, ?, ?, ?)",
@@ -178,8 +183,7 @@ public class PartnerOnboardingController {
             basis = request.basis().name();
         }
 
-        String offer = "Locations: " + String.join(", ", locations) + "\n" + commissionText(rate, basis)
-                + "\n\nTERMS AND CONDITIONS (version " + terms.get("version") + ")\n\n" + terms.get("body");
+        String offer = PartnerTerms.offer(locations, rate, commissionText(rate, basis), (String) terms.get("body"));
         printable(offer);
         db.update("UPDATE partner_onboarding SET status = 'REVOKED', token_hash = NULL, reminder_token_hash = NULL WHERE partner_id = ? AND status = 'INVITED'", partnerId);
         String token = OperatorOnboardingController.issueToken();
@@ -227,7 +231,7 @@ public class PartnerOnboardingController {
     public ResponseEntity<byte[]> agreement(@PathVariable long partnerId) {
         var rows = db.queryForList("SELECT id, agreement_pdf FROM partner_onboarding WHERE partner_id = ? AND status = 'COMPLETED' ORDER BY id DESC LIMIT 1", partnerId);
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "agreement_not_found");
-        return pdf(reference(rows.get(0)), (byte[]) rows.get(0).get("agreement_pdf"));
+        return pdf(FILE, (byte[]) rows.get(0).get("agreement_pdf"));
     }
 
     // ---- Bro & Bro's check --------------------------------------------------------------------------------
@@ -238,7 +242,7 @@ public class PartnerOnboardingController {
     public List<Map<String, Object>> overview() {
         var rows = db.queryForList("""
                 SELECT DISTINCT ON (partner_id) partner_id AS "partnerId", status, opened_at AS "openedAt", expires_at <= now() AS expired, email_state AS "emailState",
-                  accepted_at AS "acceptedAt", approved_at AS "approvedAt", checks, rate_percent AS "ratePercent"
+                  accepted_at AS "acceptedAt", approved_at AS "approvedAt", checks, rate_percent AS "ratePercent", expires_at AS "expiresAt", contact_name AS "contactName"
                 FROM partner_onboarding WHERE status <> 'REVOKED' ORDER BY partner_id, id DESC
                 """);
         for (var row : rows) {
@@ -322,7 +326,7 @@ public class PartnerOnboardingController {
             result.put("email", row.get("email"));
             result.put("locations", List.of(((String) row.get("locations")).split("\n")));
             result.put("basis", row.get("commission_basis"));
-            result.put("terms", row.get("body"));
+            result.put("terms", wording(row));
             result.put("offerHash", row.get("offer_hash"));
             if (row.get("signer_name") != null) result.put("companySigner", Map.of("name", row.get("signer_name"), "title", row.get("signer_title"),
                     "signature", PartnerAgreementSignatures.dataUrl((byte[]) row.get("company_signature")), "signedAt", row.get("created_at")));
@@ -343,11 +347,26 @@ public class PartnerOnboardingController {
     @PostMapping("/public/partner-onboarding/document")
     public ResponseEntity<byte[]> document(@RequestBody Token request) {
         var row = byToken(request.token());
-        if ("COMPLETED".equals(row.get("status"))) return pdf(reference(row), (byte[]) row.get("agreement_pdf"));
-        byte[] offer = OperatorAgreementController.pdf("PARTNER AGREEMENT - FOR REVIEW, NOT YET SIGNED BY THE PARTNER\nReference: "
-                + reference(row) + "\n\nCompany: " + COMPANY + "\nPartner: " + row.get("display_name") + "\n\n" + row.get("offer_text"));
-        return pdf(reference(row) + "-for-review", PartnerAgreementSignatures.addPage(offer, reference(row), company(row),
+        if ("COMPLETED".equals(row.get("status"))) return pdf(FILE, (byte[]) row.get("agreement_pdf"));
+        var facts = new ArrayList<PartnerAgreementPdf.Fact>();
+        facts.add(new PartnerAgreementPdf.Fact("Company", COMPANY));
+        facts.add(new PartnerAgreementPdf.Fact("Partner", (String) row.get("display_name")));
+        offered(row, facts);
+        return pdf(FILE + " for review", PartnerAgreementPdf.write(false, facts, wording(row), company(row),
                 new PartnerAgreementSignatures.Party((String) row.get("display_name"), null, null, null, null), List.of()));
+    }
+
+    /** What was offered: the places, and the commission when there is one. */
+    private static void offered(Map<String, Object> row, List<PartnerAgreementPdf.Fact> facts) {
+        facts.add(new PartnerAgreementPdf.Fact("Locations", ((String) row.get("locations")).replace("\n", ", ")));
+        if (row.get("rate_percent") != null) facts.add(new PartnerAgreementPdf.Fact("Commission", commissionText((BigDecimal) row.get("rate_percent"), (String) row.get("commission_basis"))));
+    }
+
+    /** The terms exactly as they were offered. */
+    private static String wording(Map<String, Object> row) {
+        String offer = (String) row.get("offer_text");
+        int start = offer.indexOf("\n\nTERMS AND CONDITIONS");
+        return start < 0 ? offer : offer.substring(offer.indexOf("\n\n", start + 2) + 2);
     }
 
     /** Sends the signing code to the number on the invitation, whoever opened the link. */
@@ -410,19 +429,21 @@ public class PartnerOnboardingController {
 
         String when = moment(ZonedDateTime.now(BusinessTime.ZONE));
         String ip = address(http);
-        String document = "PARTNER AGREEMENT\nReference: " + reference(row) + "\nSigned: " + when
-                + "\n\nCompany: " + COMPANY + "\nRegistered address: " + COMPANY_ADDRESS
-                + "\n\nPartner: " + legalName + (legalName.equalsIgnoreCase((String) row.get("display_name")) ? "" : " (" + row.get("display_name") + ")")
-                + "\nRegistered address: " + address + ", " + city + ", " + state + " - " + pincode
-                + (gstin == null ? "" : "\nGSTIN: " + gstin) + (pan == null ? "" : "\nPAN: " + pan)
-                + "\nContact: " + row.get("contact_name") + ", " + phone + ", " + row.get("email")
-                + (account == null ? "" : "\nPayout account: " + bank + ", ending " + account.substring(account.length() - 4) + ", " + ifsc)
-                + "\n\n" + row.get("offer_text") + "\n";
-        byte[] file = PartnerAgreementSignatures.addPage(printable(document), reference(row), company(row),
+        String place = address + ", " + city + ", " + state + " - " + pincode, shown = (String) row.get("display_name");
+        var facts = new ArrayList<PartnerAgreementPdf.Fact>();
+        facts.add(new PartnerAgreementPdf.Fact("Company", COMPANY));
+        facts.add(new PartnerAgreementPdf.Fact("Address", COMPANY_ADDRESS));
+        facts.add(new PartnerAgreementPdf.Fact("Partner", legalName.equalsIgnoreCase(shown) ? legalName : legalName + " (" + shown + ")"));
+        facts.add(new PartnerAgreementPdf.Fact("Address", place.replaceAll("\\s+", " ")));
+        if (gstin != null) facts.add(new PartnerAgreementPdf.Fact("GSTIN", gstin));
+        if (pan != null) facts.add(new PartnerAgreementPdf.Fact("PAN", pan));
+        facts.add(new PartnerAgreementPdf.Fact("Contact", row.get("contact_name") + ", " + phone + ", " + row.get("email")));
+        if (paid && account != null) facts.add(new PartnerAgreementPdf.Fact("Payout account", bank + ", ending " + account.substring(account.length() - 4) + ", " + ifsc));
+        offered(row, facts);
+        byte[] file = PartnerAgreementPdf.write(true, facts, wording(row), company(row),
                 new PartnerAgreementSignatures.Party(legalName, signer, title, signature, when),
                 List.of("The partner signed through the private link sent for " + row.get("email") + (ip == null ? "." : ", from internet address " + ip + "."),
-                        "Confirmed with a one-time code sent on WhatsApp to the number ending " + phone.substring(phone.length() - 4) + ".",
-                        "Fingerprint of the terms shown (SHA-256): " + row.get("offer_hash")));
+                        "Confirmed with a one-time code sent on WhatsApp to the number ending " + phone.substring(phone.length() - 4) + "."));
 
         db.update("""
                 UPDATE partner SET legal_name = ?, business_type = coalesce(?, business_type), registered_address = ?, city = ?, state = ?, pincode = ?,
@@ -453,7 +474,7 @@ public class PartnerOnboardingController {
                   agreement_hash = ?, cheque = ?, login_user_id = ?, expires_at = greatest(expires_at, now() + interval '7 days') WHERE id = ?
                 """, signer, title, signature, ip, file, OperatorAgreementController.hash(file), cheque, loginId, row.get("id"));
         var mail = new OperatorEmailService.SignedAgreementMail((String) row.get("email"), list((String) row.get("cc")), (String) row.get("contact_name"),
-                (String) row.get("display_name"), reference(row) + ".pdf", file, true);
+                (String) row.get("display_name"), FILE + ".pdf", file, true);
         afterCommit("Signed agreement " + mail.fileName(), () -> email.sendSignedAgreement(mail));
         return Map.of("completed", true);
     }
@@ -495,7 +516,19 @@ public class PartnerOnboardingController {
                 WHERE (o.token_hash = ? OR o.reminder_token_hash = ?) AND o.expires_at > now() AND o.status IN ('INVITED', 'COMPLETED')
                 """, digest, digest);
         if (rows.size() != 1) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "invitation_invalid_or_expired");
-        return rows.get(0);
+        return cleaned(rows.get(0));
+    }
+
+    /** Links sent before the wording was cleaned up, and not signed yet, read the same as new ones. */
+    private Map<String, Object> cleaned(Map<String, Object> row) {
+        String old = (String) row.get("offer_text");
+        if (!"INVITED".equals(row.get("status")) || !old.contains(PartnerTerms.OLD_HEADING)) return row;
+        var rate = (BigDecimal) row.get("rate_percent");
+        String offer = PartnerTerms.offer(List.of(((String) row.get("locations")).split("\n")), rate, commissionText(rate, (String) row.get("commission_basis")), (String) row.get("body"));
+        db.update("UPDATE partner_onboarding SET offer_text = ?, offer_hash = ? WHERE id = ? AND status = 'INVITED'", offer, hash(offer), row.get("id"));
+        row.put("offer_text", offer);
+        row.put("offer_hash", hash(offer));
+        return row;
     }
 
     private Map<String, Object> lockPartner(long id) {
@@ -560,13 +593,13 @@ public class PartnerOnboardingController {
     }
 
     static String commissionText(BigDecimal rate, String basis) {
-        if (rate == null) return "Commission: none agreed.";
+        if (rate == null) return null;
         String of = switch (CommissionBasis.valueOf(basis)) {
             case GROSS_SALES -> "the menu value of completed orders, before discounts";
             case NET_SALES -> "the amount customers paid for completed orders, after removing tax and refunds";
             case ELIGIBLE_SALES -> "the amount customers paid for completed orders, after removing tax and refunds and leaving out pre-orders";
         };
-        return "Commission payable to the partner: " + rate.stripTrailingZeros().toPlainString() + "% of " + of + ", at the locations above.";
+        return rate.stripTrailingZeros().toPlainString() + "% of " + of + ", at the locations above.";
     }
 
     private static String reference(Map<String, Object> row) { return "BB-PRT-" + row.get("partner_id") + "-" + row.get("id"); }

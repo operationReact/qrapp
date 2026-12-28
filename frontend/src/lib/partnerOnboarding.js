@@ -7,7 +7,7 @@ const MESSAGES = {
   already_accepted: "This agreement was already signed. Open the link from your email again to download it.",
   phone_taken: "Your mobile number already has another Bro & Bro login. Please email admin@broandbro.in.",
   partner_inactive: "This invitation is on hold. Please email admin@broandbro.in.",
-  commission_changed_ask_for_new_link: "The commission has changed since this was sent. Ask Bro & Bro for a new link.",
+  commission_changed_ask_for_new_link: "The terms have changed since this was sent. Ask Bro & Bro for a new link.",
   ask_for_new_link: "Ask Bro & Bro to send a new link.",
   unsupported_pdf_character_use_latin_script: "Please use English letters in your name, company and address.",
   invalid_gstin: "Check the GSTIN.", invalid_pan: "Check the PAN.", invalid_ifsc: "Check the IFSC.", invalid_pincode: "Check the PIN code.",
@@ -41,15 +41,11 @@ const RULES = {
   ],
 };
 
-/** The steps this partner goes through. Bank details already on file aren't asked for again. */
-export const stepsFor = (data) => ["terms", "company", ...(data.bankKnown ? [] : ["bank"]), "accept"];
+/** The steps this partner goes through. Bank details are only for partners we pay, and never asked for twice. */
+export const stepsFor = (data) => ["terms", "company", ...(data.bankRequired ? ["bank"] : []), "accept"];
 
 /** How far the building in the picture has come: 0 is the plan, 4 is ready to open, 5 is open. */
 export const buildingStage = (step) => ({ welcome: 0, terms: 1, company: 2, bank: 3, accept: 4, done: 5 }[step] ?? 0);
-
-const BANK = ["accountHolder", "accountNumber", "confirmAccountNumber", "bankName", "ifsc", "cheque"];
-/** Bank details are all or nothing: skipping leaves none of them behind. */
-export const withoutBank = (form) => ({ ...form, ...Object.fromEntries(BANK.map((key) => [key, ""])) });
 
 const DRAFT = ["legalName", "address", "city", "state", "pincode", "gstin"];
 /** What may be kept on this phone until they come back: company details only, never bank, PAN, password or signature. */

@@ -7,7 +7,7 @@ import { SignaturePad } from "@/components/SignaturePad";
 import { Building } from "@/components/partner-onboarding/Building";
 import { baseURL } from "@/services";
 import { commissionWords } from "@/lib/partnerAdmin";
-import { buildingStage, checkStep, chequePhoto, draftOf, EMPTY_ACCEPTANCE, joined, onboardingError, stepsFor, withoutBank } from "@/lib/partnerOnboarding";
+import { buildingStage, checkStep, chequePhoto, draftOf, EMPTY_ACCEPTANCE, joined, onboardingError, stepsFor } from "@/lib/partnerOnboarding";
 import "@/styles/partner-onboarding.css";
 import "@/styles/signature-pad.css";
 
@@ -112,7 +112,7 @@ function PartnerOnboarding() {
       <p className="po-lead">You give the space. We run the food court at <b>{joined(data.locations)}</b>.</p>
       {paid ? <div className="po-offer"><strong>{Number(data.ratePercent)}%</strong><span>is what you earn, {commissionWords(data.ratePercent, data.basis).replace(/^\S+ /, "")}.</span></div>
         : <div className="po-offer is-free"><b>What your people get</b><span>Fresh food, ordered and paid by phone. You get sales reports and one team to call.</span></div>}
-      <ol className="po-plan"><li><b>Read the agreement</b><span>{data.companySigner ? "Already signed by us" : "Plain English"}</span></li><li><b>{data.bankKnown ? "Check your company" : "Add your company and bank"}</b><span>{data.bankKnown ? "One short page" : "Two short pages"}</span></li><li><b>Sign</b><span>With a WhatsApp code</span></li></ol></div>
+      <ol className="po-plan"><li><b>Read the agreement</b><span>{data.companySigner ? "Already signed by us" : "Plain English"}</span></li><li><b>{data.bankRequired ? "Add your company and bank" : "Check your company"}</b><span>{data.bankRequired ? "Two short pages" : "One short page"}</span></li><li><b>Sign</b><span>With a WhatsApp code</span></li></ol></div>
       <footer className="po-foot"><button type="button" className="po-main" onClick={() => go("terms")}>Let&apos;s begin</button></footer></section>
 
       : view === "done" ? <section className="po-sheet"><div className="po-body">
@@ -125,24 +125,24 @@ function PartnerOnboarding() {
           {step === "terms" && <>
             <h2>In short</h2>
             <dl className="po-short"><div><dt>Where</dt><dd>{joined(data.locations)}</dd></div><div><dt>We do</dt><dd>Run the food court, the food, the staff and the app</dd></div>
-              {paid ? <div><dt>You earn</dt><dd>{commissionWords(data.ratePercent, data.basis)}</dd></div> : <div><dt>You get</dt><dd>A food court for your people and sales reports. No commission is agreed.</dd></div>}
+              {paid ? <div><dt>You earn</dt><dd>{commissionWords(data.ratePercent, data.basis)}</dd></div> : <div><dt>You get</dt><dd>A food court for your people, and sales reports</dd></div>}
               <div><dt>You speak to</dt><dd>One team, Bro &amp; Bro, for everything</dd></div></dl>
             <div className="po-terms-head"><h2>Full agreement</h2><button type="button" className="po-link" onClick={download}><DownloadSimpleIcon weight="bold" />PDF</button></div>
             <article className="po-terms">{data.terms.split(/\n{2,}/).map((block, n) => { const [head, ...rest] = block.split("\n"); return rest.length && head.length < 80 ? <section key={n}><h3>{head}</h3><p>{rest.join("\n")}</p></section> : <p key={n}>{block}</p>; })}</article>
             {data.companySigner && <CompanySignature signer={data.companySigner} />}</>}
-          {step === "company" && <><p>These go on your agreement and statements.</p><div className="po-grid">
+          {step === "company" && <><p>These go on your agreement{paid && " and statements"}.</p><div className="po-grid">
             {field("legalName", "Registered company name", { full: true, maxLength: 200, autoComplete: "organization" })}
             {field("address", "Registered address", { full: true, maxLength: 1000, autoComplete: "street-address" })}
             {field("city", "City", { maxLength: 120 })}{field("pincode", "PIN code", { inputMode: "numeric", maxLength: 6 })}
             {field("state", "State", { full: true, maxLength: 120 })}
             {field("gstin", "GSTIN", { upper: true, full: true, maxLength: 15, hint: "Leave empty if you aren't registered." })}
             {field("pan", paid ? "PAN" : "PAN (optional)", { upper: true, full: true, maxLength: 10 })}</div></>}
-          {step === "bank" && <><p>{data.bankRequired ? "We send your commission here." : <><b>This is optional.</b> We&apos;ll use it only if we ever need to pay you.</>} We never ask for a PIN, OTP or card number.</p><div className="po-grid">
+          {step === "bank" && <><p>We send your commission here. We never ask for a PIN, OTP or card number.</p><div className="po-grid">
             {field("accountHolder", "Name on the account", { full: true, maxLength: 160 })}
             {field("accountNumber", "Account number", { full: true, inputMode: "numeric", maxLength: 34 })}
             {field("confirmAccountNumber", "Account number again", { full: true, inputMode: "numeric", maxLength: 34 })}
             {field("bankName", "Bank", { maxLength: 160 })}{field("ifsc", "IFSC", { upper: true, maxLength: 11 })}
-            <div className="po-full po-field"><label className={`po-photo ${form.cheque ? "has" : ""}`}><input id="po-cheque" type="file" accept="image/*" onChange={pickCheque} />{form.cheque ? <><img src={form.cheque} alt="Your cheque or passbook" /><span>Change photo</span></> : <><CameraIcon weight="fill" /><span>Photo of a cancelled cheque or passbook{!data.bankRequired && " (optional)"}</span></>}</label>{problem?.field === "cheque" && <span className="po-bad" role="alert">{problem.message}</span>}</div></div></>}
+            <div className="po-full po-field"><label className={`po-photo ${form.cheque ? "has" : ""}`}><input id="po-cheque" type="file" accept="image/*" onChange={pickCheque} />{form.cheque ? <><img src={form.cheque} alt="Your cheque or passbook" /><span>Change photo</span></> : <><CameraIcon weight="fill" /><span>Photo of a cancelled cheque or passbook</span></>}</label>{problem?.field === "cheque" && <span className="po-bad" role="alert">{problem.message}</span>}</div></div></>}
           {step === "accept" && <><div className="po-grid">
             {field("acceptedName", "Your full name", { maxLength: 160, autoComplete: "name" })}
             {field("acceptedTitle", "Your role", { maxLength: 120, autoComplete: "organization-title", placeholder: "Director" })}
@@ -153,8 +153,7 @@ function PartnerOnboarding() {
             <p className="po-small">We record your name, the time and your internet address with this agreement. <button type="button" className="po-link" onClick={() => go("terms")}>Read it again</button></p></>}
           {wrong}</div>
           <footer className="po-foot"><button type="button" className="po-back" aria-label="Back" disabled={busy} onClick={() => go(steps[index - 1] || "welcome")}><ArrowLeftIcon weight="bold" /></button>
-            {step === "bank" && !data.bankRequired && <button type="button" className="po-second" onClick={() => { setForm(withoutBank); go(steps[index + 1]); }}>Skip for now</button>}
-            <button type="submit" className="po-main" disabled={busy}>{busy ? "Sending code…" : step === "accept" ? "Sign agreement" : step === "bank" && !data.bankRequired ? "Save" : NEXT[steps[index + 1]]}</button></footer>
+            <button type="submit" className="po-main" disabled={busy}>{busy ? "Sending code…" : step === "accept" ? "Sign agreement" : NEXT[steps[index + 1]]}</button></footer>
         </form>}
 
     {asking && !data.completed && <CodeDialog first={first} ending={data.phone?.slice(-2)} code={form.code} busy={busy} problem={problem?.message} onCode={value => set("code", value)} onSign={sign} onResend={sendCode} onClose={() => { setAsking(false); setProblem(null); }} />}
