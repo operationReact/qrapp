@@ -49,7 +49,7 @@ class MrpEngineDatabaseTest {
         db.execute("INSERT INTO tax_profile(code,gst_rate,active) VALUES('GST_5_INTRA',5,true)");
         db.execute("CREATE TABLE invoice_configurations(id BIGINT,gstin TEXT)");
         db.execute("CREATE TABLE location_operating_model_revision(id BIGINT,location_id BIGINT,operating_model TEXT)");
-        try(var in=new ClassPathResource("db/migration/V212__mrp_engine_corrections.sql").getInputStream()){db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));}
+        try(var in=new ClassPathResource("db/migration/V213__mrp_engine_corrections.sql").getInputStream()){db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));}
         db.execute("INSERT INTO locations VALUES(1),(2)");
         db.execute("INSERT INTO product_master VALUES(1,'Biscuit',1,'1905')");
         db.execute("INSERT INTO location_product VALUES(1,1,1)");
