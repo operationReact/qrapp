@@ -23,6 +23,7 @@ const MESSAGES = {
   partner_terms_required: "Read and sign your agreement first.",
   partner_terms_signature_required: "Add your signature to the agreement first.",
   signature_required: "Add your signature.",
+  company_signature_missing: "The invoice signature couldn't be read. Upload it again in Invoice settings, or choose Someone else signs.",
   invalid_signature: "That signature couldn't be read. Clear it and sign again.",
   partner_already_onboarded: "This partner has already signed online.",
   invitation_just_sent: "An invitation was sent a moment ago. Wait 30 seconds and try again.",

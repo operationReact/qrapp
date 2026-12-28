@@ -40,6 +40,7 @@ class PartnerOnboardingDatabaseTest {
     private String schema;
     private UserRepository users;
     private OperatorEmailService email;
+    private com.broandbro.qrapp.service.InvoiceConfigurationService invoices;
     private PartnerAgreementService commissions;
     private com.broandbro.qrapp.storage.ImageStorageService storage;
     private PartnerArtController art;
@@ -93,7 +94,9 @@ class PartnerOnboardingDatabaseTest {
         });
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(encoder.encode(anyString())).thenReturn("encoded");
-        controller = new PartnerOnboardingController(db, users, encoder, email, commissions, codes);
+        invoices = mock(com.broandbro.qrapp.service.InvoiceConfigurationService.class);
+        controller = new PartnerOnboardingController(db, users, encoder, email, commissions, codes, new CompanySignature(invoices));
+        when(invoices.readAsset("signature")).thenReturn(Optional.empty());
         storage = mock(com.broandbro.qrapp.storage.ImageStorageService.class);
         art = new PartnerArtController(db, storage);
     }
@@ -104,7 +107,7 @@ class PartnerOnboardingDatabaseTest {
     private static String reason(org.junit.jupiter.api.function.Executable action) { return assertThrows(ResponseStatusException.class, action).getReason(); }
     private void ready() {
         db.execute("INSERT INTO partner_location VALUES (1, 7, 3, 'ACTIVE')");
-        controller.approveTerms(new Terms("1. Fixture clause", true, "Fixture Owner", "Designated Partner", picture(true)), admin);
+        controller.approveTerms(new Terms("1. Fixture clause", true, "Fixture Owner", "Designated Partner", picture(true), false), admin);
     }
     private String invite(String rate) {
         db.update("UPDATE partner_onboarding SET created_at = now() - interval '1 hour'");
@@ -134,16 +137,46 @@ class PartnerOnboardingDatabaseTest {
     private static final List<String> COPIES = List.of(" Accounts@example.invalid", "legal@example.invalid", "accounts@example.invalid", "ASHA@example.invalid", "");
     private String offer(String token) { return (String) controller.open(new Token(token)).getBody().get("offerHash"); }
 
+    /** Partner agreements carry the director's signature from the invoices. */
+    @Test
+    void usesTheSignatureFromTheInvoices() throws Exception {
+        db.execute("INSERT INTO partner_location VALUES (1, 7, 3, 'ACTIVE')");
+        var usual = (java.util.Map<?, ?>) controller.terms().get("company");
+        assertEquals("VANGAPANDU PEDDIRAJU", usual.get("name"));
+        assertNull(usual.get("signature"));
+        assertEquals("company_signature_missing", reason(() -> controller.approveTerms(new Terms("1. Fixture clause", true, null, "Director", null, true), admin)));
+        // A big photo of blue ink on greyish paper, as it might be saved for invoices.
+        var photo = new java.awt.image.BufferedImage(2400, 1600, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var canvas = photo.createGraphics();
+        canvas.setColor(new java.awt.Color(232, 230, 226));
+        canvas.fillRect(0, 0, 2400, 1600);
+        canvas.setColor(new java.awt.Color(30, 50, 190));
+        canvas.fillRect(400, 700, 1600, 40);
+        canvas.fillRect(1100, 500, 40, 400);
+        canvas.dispose();
+        var file = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(photo, "jpg", file);
+        when(invoices.readAsset("signature")).thenReturn(Optional.of(new com.broandbro.qrapp.storage.ImageStorageService.StoredContent(file.toByteArray(), "image/jpeg")));
+        var saved = controller.approveTerms(new Terms("1. Fixture clause", true, "Someone Else", "Director", null, true), admin);
+        assertEquals("VANGAPANDU PEDDIRAJU", saved.get("signerName"), "The name always belongs to the signature");
+        assertEquals("Director", saved.get("signerTitle"));
+        assertEquals(((java.util.Map<?, ?>) saved.get("company")).get("signature"), saved.get("signature"));
+        var picture = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(db.queryForObject("SELECT signature FROM partner_terms ORDER BY id DESC LIMIT 1", byte[].class)));
+        assertTrue(picture.getWidth() <= 900 && picture.getHeight() <= 300 && picture.getWidth() > 600, "Cut to the signature and made smaller");
+        assertEquals(0xFFFFFF, picture.getRGB(2, 2) & 0xFFFFFF, "On white paper");
+        assertNotNull(invite("10"));
+    }
+
     @Test
     void invitationNeedsLocationAndApprovedTerms() {
         assertEquals("partner_location_required", reason(() -> invite("10")));
         db.execute("INSERT INTO partner_location VALUES (1, 7, 3, 'ACTIVE')");
         assertEquals("partner_terms_required", reason(() -> invite("10")));
-        assertEquals("signature_required", reason(() -> controller.approveTerms(new Terms("x", true, "Owner", "Partner", picture(false)), admin)));
-        assertEquals("invalid_signature", reason(() -> controller.approveTerms(new Terms("x", true, "Owner", "Partner", "data:image/png;base64,AAAA"), admin)));
+        assertEquals("signature_required", reason(() -> controller.approveTerms(new Terms("x", true, "Owner", "Partner", picture(false), false), admin)));
+        assertEquals("invalid_signature", reason(() -> controller.approveTerms(new Terms("x", true, "Owner", "Partner", "data:image/png;base64,AAAA", false), admin)));
         db.execute("INSERT INTO partner_terms(body, approved_by) VALUES ('Approved before signatures', 'owner')");
         assertEquals("partner_terms_signature_required", reason(() -> invite("10")));
-        assertEquals("terms_confirmation_required", reason(() -> controller.approveTerms(new Terms("x", false, null, null, null), admin)));
+        assertEquals("terms_confirmation_required", reason(() -> controller.approveTerms(new Terms("x", false, null, null, null, false), admin)));
         verifyNoInteractions(email);
     }
 
@@ -364,7 +397,7 @@ class PartnerOnboardingDatabaseTest {
     @Test
     void withoutCommissionNothingAboutMoneyIsSaid() throws Exception {
         db.execute("INSERT INTO partner_location VALUES (1, 7, 3, 'ACTIVE')");
-        controller.approveTerms(new Terms(BODY, true, "Fixture Owner", "Designated Partner", picture(true)), admin);
+        controller.approveTerms(new Terms(BODY, true, "Fixture Owner", "Designated Partner", picture(true), false), admin);
         assertTrue(((String) controller.terms().get("body")).contains("3. Your commission"), "the full wording is kept for partners who earn one");
         String token = invite(null);
         var opened = controller.open(new Token(token)).getBody();
@@ -383,7 +416,7 @@ class PartnerOnboardingDatabaseTest {
     @Test
     void linksSentWithTheOldWordingAreCleanedBeforeSigning() throws Exception {
         db.execute("INSERT INTO partner_location VALUES (1, 7, 3, 'ACTIVE')");
-        controller.approveTerms(new Terms(BODY, true, "Fixture Owner", "Designated Partner", picture(true)), admin);
+        controller.approveTerms(new Terms(BODY, true, "Fixture Owner", "Designated Partner", picture(true), false), admin);
         String token = invite(null);
         db.update("UPDATE partner_onboarding SET offer_text = ?, offer_hash = ?", "Locations: Mindspace\nCommission: none agreed.\n\nTERMS AND CONDITIONS (version 1)\n\n" + BODY, "a".repeat(64));
         assertEquals("terms_changed_reload", reason(() -> controller.accept(form(token, "a".repeat(64), true, "000000123456"), new MockHttpServletRequest())));
@@ -437,7 +470,7 @@ class PartnerOnboardingDatabaseTest {
     private static final String WORDING = "1. Notice\nEither of us can end this with 30 days' notice.\n\n2. Internet\nYou provide the internet.\n\nThank you.";
     private String inviteWith(String wording) {
         db.execute("INSERT INTO partner_location VALUES (1, 7, 3, 'ACTIVE')");
-        controller.approveTerms(new Terms(wording, true, "Fixture Owner", "Designated Partner", picture(true)), admin);
+        controller.approveTerms(new Terms(wording, true, "Fixture Owner", "Designated Partner", picture(true), false), admin);
         return invite(null);
     }
     private ResponseEntityBody ask(String token, Suggestion... items) { return new ResponseEntityBody(controller.suggest(new Suggestions(token, offer(token), List.of(items))).getBody()); }

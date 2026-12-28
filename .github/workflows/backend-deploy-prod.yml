@@ -50,6 +50,7 @@ on:
       - 'backend/src/main/resources/db/migration/V215__partner_agreement_suggestions.sql'
       - 'backend/src/main/java/com/broandbro/qrapp/entity/User.java'
       - 'backend/src/main/java/com/broandbro/qrapp/controller/PartnerAgreementPdf.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/controller/CompanySignature.java'
       - 'backend/src/main/java/com/broandbro/qrapp/controller/PartnerAgreementSignatures.java'
       - 'backend/src/main/resources/letterhead/logo-white.png'
       - 'backend/src/main/resources/db/migration/V212__partner_onboarding_check_and_copies.sql'
