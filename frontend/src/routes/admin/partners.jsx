@@ -69,9 +69,9 @@ function PartnersPage() {
   </main>;
 
   return <main className="kh mx pa pa-screen">
-    <section className="pr-hero is-list">
+    <section className="ptn-hero is-list">
       <div className="pa-bar"><button type="button" className="pa-glass pa-menu" aria-label="Open admin menu" onClick={toggleSidebar}><ListIcon weight="bold" /></button></div>
-      <div className="pr-hero-text"><h1>Corporate partners</h1><p>{partners.isSuccess && onboarding.isSuccess ? !cards.length ? "The companies whose buildings you serve" : waiting ? `${waiting} ${waiting === 1 ? "needs" : "need"} you today` : "Nothing is waiting for you" : "\u00a0"}</p>
+      <div className="ptn-hero-text"><h1>Corporate partners</h1><p>{partners.isSuccess && onboarding.isSuccess ? !cards.length ? "The companies whose buildings you serve" : waiting ? `${waiting} ${waiting === 1 ? "needs" : "need"} you today` : "Nothing is waiting for you" : "\u00a0"}</p>
         <button type="button" className="pa-gold" onClick={() => openForm()}><PlusIcon weight="bold" />Add partner</button></div>
       <Building stage={5} />
     </section>

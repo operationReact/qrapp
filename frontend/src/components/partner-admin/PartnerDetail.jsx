@@ -30,10 +30,10 @@ export function PartnerDetail({ partner, credentials, onCredential, onForget, on
   const phone = normalizePartnerPhone(partner.primaryContactPhone), places = (locations.data || []).filter(link => link.status === "ACTIVE").map(link => link.locationName), name = getPartnerDisplayName(partner);
 
   return <>
-    <section className="pr-hero" data-stage={stage || "new"}>
+    <section className="ptn-hero" data-stage={stage || "new"}>
       <div className="pa-bar"><button type="button" className="pa-glass" aria-label="All partners" onClick={onBack}><ArrowLeftIcon weight="bold" /></button><span />
         <button type="button" className="pa-glass is-wide" onClick={onEdit}><PencilSimpleIcon weight="bold" />Edit</button><button type="button" className="pa-glass" aria-label={active ? "Turn off partner" : "Turn on partner"} aria-expanded={asking} onClick={() => { power.reset(); setAsking(!asking); }}><PowerIcon weight="bold" /></button></div>
-      <div className="pr-hero-text"><span className="pa-stage">{!active ? "Turned off" : stage ? STAGES[stage] : "New"}</span><h1>{name}</h1><p>{places.length ? joined(places) : locations.isSuccess ? "No location yet" : "\u00a0"}</p></div>
+      <div className="ptn-hero-text"><span className="pa-stage">{!active ? "Turned off" : stage ? STAGES[stage] : "New"}</span><h1>{name}</h1><p>{places.length ? joined(places) : locations.isSuccess ? "No location yet" : "\u00a0"}</p></div>
       <Building stage={active ? adminBuilding(stage) : 0} />
     </section>
     <section className="pa-body">
@@ -43,7 +43,7 @@ export function PartnerDetail({ partner, credentials, onCredential, onForget, on
       {power.isError && <p role="alert" className="kh-error">{partnerError(power.error, "That didn't work. Try again.")}</p>}
       <div className="iv-duo"><button type="button" className="kh-btn" disabled={power.isPending} onClick={() => setAsking(false)}>Cancel</button><button type="button" className={`kh-btn ${active ? "kh-danger" : "kh-go"}`} disabled={power.isPending} onClick={() => power.mutate()}>{power.isPending ? "Saving…" : active ? "Turn off" : "Turn on"}</button></div></div>}
     {active && <PartnerInvite partner={partner} links={locations.data} start={startInvite} onSeen={onInviteSeen} onEdit={onEdit} onGoToLocations={() => setTab("locations")} />}
-    <div className="pf-seg pr-tabs" role="group" aria-label="Partner sections">{[["locations", "Locations", locations.isSuccess && count], ["people", "People", users.isSuccess && people], ["details", "Details", false]].map(([key, label, n]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}{n !== false && <b>{n}</b>}</button>)}</div>
+    <div className="pf-seg ptn-tabs" role="group" aria-label="Partner sections">{[["locations", "Locations", locations.isSuccess && count], ["people", "People", users.isSuccess && people], ["details", "Details", false]].map(([key, label, n]) => <button key={key} type="button" aria-pressed={tab === key} onClick={() => setTab(key)}>{label}{n !== false && <b>{n}</b>}</button>)}</div>
     {tab === "details" ? <><dl className="pa-facts"><div><dt>Partner ID</dt><dd>{getPartnerReference(partner)}</dd></div>{filled.map(([label, value, link]) => <div key={label}><dt>{label}</dt><dd>{link ? <a href={link + value}>{value}</a> : value}</dd></div>)}</dl>
       {missing.length > 0 && <p className="kh-note">Not added yet: {missing.join(", ")}. <button type="button" className="kh-link" onClick={onEdit}>Add now</button></p>}</>
       : query.isPending || (tab === "people" && locations.isPending) ? <p className="kh-note" role="status">Loading…</p>
