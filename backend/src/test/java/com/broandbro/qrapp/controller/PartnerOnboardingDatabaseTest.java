@@ -64,7 +64,7 @@ class PartnerOnboardingDatabaseTest {
         db.execute("CREATE TABLE partner_location(id BIGINT PRIMARY KEY, partner_id BIGINT, location_id BIGINT, status TEXT)");
         db.execute("CREATE TABLE partner_user(partner_id BIGINT, user_id BIGINT, active BOOLEAN, created_at TIMESTAMPTZ, updated_at TIMESTAMPTZ, created_by TEXT, updated_by TEXT)");
         db.execute("CREATE TABLE partner_commission_agreement(partner_id BIGINT, rate_percent NUMERIC(7,4), commission_basis TEXT, status TEXT, effective_from DATE, effective_to DATE)");
-        for (String migration : List.of("V198__partner_online_onboarding.sql", "V200__partner_agreement_signatures.sql", "V212__partner_onboarding_check_and_copies.sql", "V213__partner_pictures_and_first_login.sql")) {
+        for (String migration : List.of("V198__partner_online_onboarding.sql", "V200__partner_agreement_signatures.sql", "V212__partner_onboarding_check_and_copies.sql", "V214__partner_pictures_and_first_login.sql")) {
             try (var in = new ClassPathResource("db/migration/" + migration).getInputStream()) {
                 db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             }
