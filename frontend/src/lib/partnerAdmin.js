@@ -32,6 +32,12 @@ const MESSAGES = {
   field_too_long: "That's too long.",
   invalid_cc: "One of the copied emails isn't right.",
   too_many_cc: "Copy up to 10 people.",
+  answer_suggestions_first: "Reply to their suggestions first.",
+  agreed_changes_would_be_lost: "You agreed changes with this partner. To switch the commission on or off, cancel the invitation first and start again.",
+  nothing_to_answer: "They took their suggestions back, or someone already replied. Refresh the page.",
+  answer_every_suggestion: "Their suggestions have changed. Refresh the page.",
+  wording_not_changed: "Change the wording of each part you agreed to.",
+  signature_confirmation_required: "Tick the box to sign the new wording.",
   partner_checks_left: "Finish the checks first.",
   nothing_to_send: "There's no login to send yet.",
   login_already_used: "They've already chosen their own password. They can use Forgot password if they need a new one.",
@@ -133,6 +139,7 @@ export function nextStep(partner, row, now = Date.now()) {
   if (stage === "live") return { stage, ours: false, text: `${places} ${places === 1 ? "location" : "locations"}` };
   if (stage === "checked") return { stage, ours: false, text: "Waiting for the food court to open" };
   if (stage === "signed") { const left = (row.needed || []).filter(key => !(row.checks || []).includes(key)).length; return { stage, ours: true, text: `${left} ${left === 1 ? "detail" : "details"} to check` }; }
+  if (row.suggestionsAt) return { stage, ours: true, text: "Reply to their suggestions" };
   if (row.expired) return { stage, ours: true, text: "Link expired. Send it again" };
   if (row.emailState !== "SENT") return { stage, ours: true, text: "Email didn't go out. Send it again" };
   const left = row.expiresAt ? daysLeft(row.expiresAt, now) : null;
@@ -164,10 +171,11 @@ export function onboardingState(invitation) {
   if (stage === "live") return { key: "live", stage, title: "The food court is open", text: `${invitation.acceptedName} signed on ${moment(invitation.acceptedAt)}` };
   if (stage === "checked") return { key: "checked", stage, title: "Ready. Waiting to open", text: `${invitation.acceptedName.split(" ")[0]} has no login yet. Send it when the food court opens.` };
   if (stage === "signed") return { key: "signed", stage, title: "Signed. Please check", text: `${invitation.acceptedName}, ${invitation.acceptedTitle ? `${invitation.acceptedTitle}, ` : ""}${moment(invitation.acceptedAt)}.` };
+  if (invitation.suggestionsAt) return { key: "asked", stage, title: `${invitation.contactName.trim().split(/\s+/)[0]} suggested changes`, text: `Sent ${moment(invitation.suggestionsAt)}. They can sign after you reply.` };
   if (invitation.expired) return { key: "expired", title: "The link has expired", text: "Send a new one to continue." };
   if (invitation.emailState !== "SENT") return { key: "unsent", title: invitation.emailState === "FAILED" ? "The email didn't go out" : "The email may not have gone out", text: "Send it again, or copy the link and share it on WhatsApp." };
   const until = `Link works until ${moment(invitation.expiresAt)}.`;
-  return { key: stage, stage, title: stage === "opened" ? "Opened, not signed yet" : "Invitation sent", text: stage === "opened" ? `Opened ${moment(invitation.openedAt)}. ${until}` : `To ${invitation.email}. ${until}` };
+  return { key: stage, stage, title: stage === "opened" ? "Opened, not signed yet" : "Invitation sent", text: stage === "opened" ? `${invitation.answeredAt ? `You replied ${moment(invitation.answeredAt)}` : `Opened ${moment(invitation.openedAt)}`}. ${until}` : `To ${invitation.email}. ${until}` };
 }
 
 const EMAIL = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>".]{2,}$/;

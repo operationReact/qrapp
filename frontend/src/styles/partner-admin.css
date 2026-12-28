@@ -272,3 +272,29 @@
 .pa-login-sent .kh-link{flex:none;min-height:44px}
 @media(max-width:999px){.ptn-hero:not(.is-list) .ps{right:0;width:min(52%,224px)}.ptn-hero:not(.is-list) .ptn-hero-text{width:calc(100% - min(52%,224px) - 2px);min-height:150px}}
 @media(max-width:359px){.ptn-hero:not(.is-list) .ps{width:158px!important}.ptn-hero:not(.is-list) .ptn-hero-text{width:calc(100% - 158px)}}
+
+/* A partner's suggested changes and our reply */
+.pa-asks,.pa-past{grid-column:1/-1;margin-top:14px;padding-top:14px;border-top:1px solid var(--kh-line)}
+.pa-asks{display:grid;gap:12px}
+.pa-screen .pa-asks-head{display:flex;justify-content:space-between;gap:10px;margin:0;font-size:15px;color:var(--kh-ink)}
+.pa-asks-head span{font-weight:600;color:#7a4b00}
+.pa-asks-head .is-done{color:#0f5c36}
+.pa-asks article{display:grid;gap:10px;padding-bottom:16px;border-bottom:1px solid var(--kh-line)}
+.pa-asks h4{margin:0;font-size:16px;font-weight:700;overflow-wrap:anywhere}
+.pa-want{display:grid;gap:2px;padding:10px 12px;border-radius:12px;background:#fbe9c8;color:#4a2d00;font-size:15px;line-height:1.4;white-space:pre-line;overflow-wrap:anywhere}
+.pa-want b{font-weight:600}.pa-want span{font-size:14px}
+.pa-screen .pa-now{margin:0;font-size:14px;line-height:1.5;white-space:pre-line;color:#43363a}
+.pa-choice{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pa-choice button{min-height:46px;border:1px solid var(--kh-line);border-radius:12px;background:#fff;color:var(--kh-ink);font:inherit;font-weight:600;cursor:pointer}
+.pa-choice .is-yes[aria-pressed=true]{border-color:#0f5c36;background:#0f5c36;color:#fff}
+.pa-choice .is-no[aria-pressed=true]{border-color:#1f4596;background:#1f4596;color:#fff}
+.pa-asks article label{display:grid;gap:5px;font-size:14px;font-weight:600}
+.pa-asks :is(textarea,input[type=text]){width:100%;padding:10px 12px;border:1px solid #cdbabe;border-radius:12px;background:#fff;font:inherit;font-size:16px;line-height:1.4;font-weight:400;color:var(--kh-ink);resize:none}
+.pa-asks textarea{min-height:92px;max-height:60dvh;field-sizing:content}
+.pa-screen .pa-asks label.pa-sign{display:flex;flex-direction:row;gap:12px;align-items:center;font-size:15px;color:var(--kh-ink);line-height:1.4;cursor:pointer}
+.pa-sign input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--kh-act)}
+.pa-asks .pf-bad{margin:0}
+.pa .pa-asks .pa-wide{height:52px;border-radius:14px;font-size:16px!important}
+.pa-past summary{min-height:32px;font-size:15px;font-weight:600;cursor:pointer}
+.pa-past article{padding:10px 0;border-top:1px solid var(--kh-line);font-size:14px}
+.pa-screen .pa-past p{margin:3px 0 0;white-space:pre-line;color:#43363a}

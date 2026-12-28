@@ -28,6 +28,7 @@ export const getOnboardingOverview = () => apiClient.get("/api/admin/partner-onb
 export const saveOnboardingChecks = (id, done) => apiClient.post(`${path}/${id}/onboarding/checks`, { done }).then((response) => response.data);
 export const approvePartner = (id) => apiClient.post(`${path}/${id}/onboarding/approve`, null, { timeout: 45000 }).then((response) => response.data);
 export const askPartnerToFix = (id, note) => apiClient.post(`${path}/${id}/onboarding/fix`, { note }, { timeout: 45000 }).then((response) => response.data);
+export const answerPartnerSuggestions = (id, payload) => apiClient.post(`${path}/${id}/onboarding/suggestions`, payload, { timeout: 45000 }).then((response) => response.data);
 export const getPartnerCheque = (id) => apiClient.get(`${path}/${id}/onboarding/cheque`, { responseType: "blob" }).then((response) => response.data);
 export const getPartnerTerms = () => apiClient.get("/api/admin/partner-terms").then((response) => response.data);
 export const approvePartnerTerms = (terms) => apiClient.post("/api/admin/partner-terms", { ...terms, confirmed: true }).then((response) => response.data);

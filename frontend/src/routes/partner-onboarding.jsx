@@ -6,7 +6,9 @@ import { ArrowLeftIcon, CameraIcon, DownloadSimpleIcon, XIcon } from "@phosphor-
 import { SignaturePad } from "@/components/SignaturePad";
 import { Building } from "@/components/partner-onboarding/Building";
 import { PartnerScene } from "@/components/partner-onboarding/PartnerScene";
+import { Agreement, OurReply, ReviewSuggestions, SuggestDialog, WaitingForReply } from "@/components/partner-onboarding/Suggestions";
 import { baseURL } from "@/services";
+import { countOf, keep, newKey, partsOf, toSend } from "@/lib/partnerSuggestions";
 import { commissionWords } from "@/lib/partnerAdmin";
 import { checkStep, chequePhoto, draftOf, EMPTY_ACCEPTANCE, joined, onboardingError, stepsFor, themeOf } from "@/lib/partnerOnboarding";
 import "@/styles/partner-onboarding.css";
@@ -15,11 +17,14 @@ import "@/styles/signature-pad.css";
 export const Route = createFileRoute("/partner-onboarding")({ component: PartnerOnboarding });
 // Its own client: this page works without signing in and must never send someone else's session.
 const client = axios.create({ baseURL, timeout: 30000 }), prefix = "/api/public/partner-onboarding/";
-const HEADINGS = { terms: "The agreement", company: "Your company", bank: "Bank details", accept: "Sign the agreement" };
+const HEADINGS = { terms: "The agreement", review: "Your suggestions", waiting: "We’ve got your suggestions", company: "Your company", bank: "Bank details", accept: "Sign the agreement" };
 const NEXT = { company: "Next: company", bank: "Next: bank", accept: "Next: sign" };
 const day = value => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(value));
 const draftKey = data => `partner-onboarding-${data.offerHash?.slice(0, 16)}`;
 const savedDraft = data => { try { return JSON.parse(localStorage.getItem(draftKey(data))) || {}; } catch { return {}; } };
+/** Suggestions not sent yet, kept on this phone for this exact wording. */
+const asksKey = data => `partner-suggestions-${data.offerHash?.slice(0, 16)}`;
+const savedAsks = data => { try { const saved = JSON.parse(localStorage.getItem(asksKey(data))); return Array.isArray(saved) ? saved : []; } catch { return []; } };
 
 function PartnerOnboarding() {
   const [token] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get("token") || "");
@@ -27,6 +32,7 @@ function PartnerOnboarding() {
   const [data, setData] = useState(null), [failure, setFailure] = useState(valid ? "" : "This link isn't complete. Open it again from the email."), [attempt, setAttempt] = useState(0);
   const [form, setForm] = useState(EMPTY_ACCEPTANCE), [step, setStep] = useState("welcome"), [problem, setProblem] = useState(null), [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false), [justSigned, setJustSigned] = useState(false);
+  const [items, setItems] = useState([]), [writing, setWriting] = useState(null);
   const heading = useRef(null), moved = useRef(false);
 
   useEffect(() => {
@@ -37,13 +43,30 @@ function PartnerOnboarding() {
       // Kept in memory only, so the link isn't left in the address bar or history.
       window.history.replaceState(window.history.state, "", window.location.pathname);
       setData(found);
+      // Back for our reply: straight to it.
+      if (found.suggestions?.length && !found.waiting) setStep("terms");
+      if (!found.completed && !found.waiting) setItems(savedAsks(found));
       if (!found.completed) setForm(current => ({ ...current, ...Object.fromEntries(Object.entries(found.details).filter(([, value]) => value)), ...savedDraft(found), acceptedName: found.contactName || "" }));
     }).catch(error => { if (live) setFailure(onboardingError(error, "This page couldn't be loaded. Check your internet and try again.")); });
     return () => { live = false; };
   }, [token, valid, attempt]);
-  useEffect(() => { if (moved.current) { window.scrollTo(0, 0); heading.current?.focus({ preventScroll: true }); } }, [step, justSigned]);
+  useEffect(() => { if (moved.current) { window.scrollTo(0, 0); heading.current?.focus({ preventScroll: true }); } }, [step, justSigned, data?.waiting]);
 
-  const steps = data && !data.completed ? stepsFor(data) : [], index = steps.indexOf(step), paid = data?.ratePercent != null;
+  const steps = data && !data.completed ? stepsFor(data) : [], index = step === "review" ? 0 : steps.indexOf(step), paid = data?.ratePercent != null;
+  const asks = next => { setItems(next); if (!next.length && step === "review") go("terms"); try { if (next.length) localStorage.setItem(asksKey(data), JSON.stringify(next)); else localStorage.removeItem(asksKey(data)); } catch { /* Only a convenience. */ } };
+  const parts = data?.terms ? partsOf(data.terms) : [], replied = data?.waiting ? [] : data?.suggestions || [];
+  const writeNew = entry => setWriting({ key: entry?.key || newKey(items), part: null, entry });
+  const writeOn = part => setWriting({ key: String(part.index), part, entry: items.find(entry => entry.key === String(part.index)) });
+  async function sendAsks() {
+    setBusy(true); setProblem(null);
+    try { const { data: found } = await client.post(`${prefix}suggest`, { token, offerHash: data.offerHash, items: toSend(items) }); asks([]); moved.current = true; setData(found); }
+    catch (error) { setProblem({ message: onboardingError(error, "Your suggestions weren't sent. Try again.") }); } finally { setBusy(false); }
+  }
+  async function takeBack() {
+    setBusy(true); setProblem(null);
+    try { const { data: found } = await client.post(`${prefix}withdraw`, { token }); setData(found); go("terms"); }
+    catch (error) { setProblem({ message: onboardingError(error, "That didn't work. Try again.") }); } finally { setBusy(false); }
+  }
   const go = next => { moved.current = true; setProblem(null); setStep(next); };
   const set = (key, value) => { setProblem(null); setForm(current => ({ ...current, [key]: value })); };
   const field = (name, label, { full, hint, upper, ...input } = {}) => { const bad = problem?.field === name; return <label className={`po-field ${full ? "po-full" : ""}`}>{label}<input id={`po-${name}`} type="text" autoComplete="off" aria-invalid={bad || undefined} value={form[name]} onChange={e => set(name, upper ? e.target.value.toUpperCase() : e.target.value)} {...input} />{bad ? <span className="po-bad" role="alert">{problem.message}</span> : hint && <span>{hint}</span>}</label>; };
@@ -71,6 +94,8 @@ function PartnerOnboarding() {
   async function next(event) {
     event.preventDefault();
     if (busy) return;
+    if (step === "review") { await sendAsks(); return; }
+    if (step === "terms" && items.length) { go("review"); return; }
     const found = checkStep(step, form, data);
     if (found) { setProblem(found); document.getElementById(`po-${found.field}`)?.focus(); return; }
     if (step === "company") try { localStorage.setItem(draftKey(data), JSON.stringify(draftOf(form))); } catch { /* Only a convenience. */ }
@@ -92,7 +117,7 @@ function PartnerOnboarding() {
     <section className="po-sheet" role={failure ? undefined : "status"}>{failure ? <div className="po-body"><h1>We couldn&apos;t open this</h1><p>{failure}</p><p>Need help? Email <a href="mailto:admin@broandbro.in">admin@broandbro.in</a></p>{valid && <button type="button" className="po-main" onClick={() => { setFailure(""); setAttempt(n => n + 1); }}>Try again</button>}</div> : <div className="po-body"><p>Opening your invitation…</p></div>}</section></main>;
 
   const first = (data.contactName || "").trim().split(/\s+/)[0], name = first ? `, ${first}` : "";
-  const view = data.completed ? "done" : step, big = view === "welcome" || view === "done", film = view === "welcome" ? "invite" : view === "done" ? (data.approved ? "open" : "soon") : undefined;
+  const view = data.completed ? "done" : data.waiting ? "waiting" : step, big = view === "welcome" || view === "done", film = view === "welcome" ? "invite" : view === "done" ? (data.approved ? "open" : "soon") : undefined;
   const label = `The Bro & Bro building and the ${data.partnerName} building, joined by a food court${film === "soon" ? " that opens soon" : film === "open" ? " that is now open" : ""}`;
   const wrong = problem && !problem.field && <p role="alert" className="po-bad">{problem.message}</p>;
 
@@ -100,10 +125,10 @@ function PartnerOnboarding() {
     <section className="po-stage">
       <header className="po-top"><img className="po-logo" src="/email/logo-white.png" alt="Bro & Bro" />{view === "welcome" && data.contactName && <span>For {data.contactName}</span>}</header>
       <div className="po-title">
-        {!big && <><div className="po-dots" aria-hidden="true">{steps.map((key, n) => <i key={key} className={`${n <= index ? "on" : ""} ${n === index ? "now" : ""}`} />)}</div><p>Step {index + 1} of {steps.length}</p></>}
-        <h1 ref={heading} tabIndex={-1}>{view === "welcome" ? `Welcome, ${data.partnerName}. We’re so glad you’re here.` : view === "done" ? (data.approved ? "Your food court is open." : `We’re partners${name}.`) : HEADINGS[step]}</h1>
+        {!big && view !== "waiting" && <><div className="po-dots" aria-hidden="true">{steps.map((key, n) => <i key={key} className={`${n <= index ? "on" : ""} ${n === index ? "now" : ""}`} />)}</div><p>Step {index + 1} of {steps.length}</p></>}
+        <h1 ref={heading} tabIndex={-1}>{view === "welcome" ? `Welcome, ${data.partnerName}. We’re so glad you’re here.` : view === "done" ? (data.approved ? "Your food court is open." : `We’re partners${name}.`) : HEADINGS[view]}</h1>
       </div>
-      <PartnerScene film={film} scene={film ? undefined : step} theme={themeOf(data)} label={label} />
+      <PartnerScene film={film} scene={film ? undefined : ["review", "waiting"].includes(view) ? "terms" : step} theme={themeOf(data)} label={label} />
     </section>
 
     {view === "welcome" ? <section className="po-sheet"><div className="po-body">
@@ -119,14 +144,19 @@ function PartnerOnboarding() {
         {!data.approved && <div className="po-offer is-free"><b>Login details coming soon</b><span>We&apos;re getting your food court ready. We&apos;ll email your login details once it&apos;s open.</span></div>}{wrong}</div>
         <footer className="po-foot">{data.approved && <a className="po-main" href="/login?portal=partner">Sign in</a>}<button type="button" className={data.approved ? "po-second" : "po-main"} onClick={download}><DownloadSimpleIcon weight="bold" />{data.approved ? "Agreement" : "Download signed agreement"}</button></footer></section>
 
+      : view === "waiting" ? <section className="po-sheet"><div className="po-body"><WaitingForReply first={first} email={data.email} suggestions={data.suggestions} />{wrong}</div>
+        <footer className="po-foot"><button type="button" className="po-second" disabled={busy} onClick={takeBack}>{busy ? "One moment…" : "Sign it as it is instead"}</button></footer></section>
+
         : <form className="po-sheet" noValidate onSubmit={next}><div className="po-body">
+          {step === "review" && <ReviewSuggestions items={items} parts={parts} onEdit={entry => entry.part == null ? writeNew(entry) : writeOn(parts[entry.part])} onRemove={key => asks(items.filter(entry => entry.key !== key))} />}
           {step === "terms" && <>
-            <h2>In short</h2>
+            {replied.length > 0 ? <OurReply suggestions={replied} /> : <div><h2>In short</h2>
             <dl className="po-short"><div><dt>Where</dt><dd>{joined(data.locations)}</dd></div><div><dt>We do</dt><dd>Run the food court, the food, the staff and the app</dd></div>
               {paid ? <div><dt>You earn</dt><dd>{commissionWords(data.ratePercent, data.basis)}</dd></div> : <div><dt>You get</dt><dd>A food court for your people, and one team for everything</dd></div>}
-              <div><dt>You speak to</dt><dd>One team, Bro &amp; Bro, for everything</dd></div></dl>
+              <div><dt>You speak to</dt><dd>One team, Bro &amp; Bro, for everything</dd></div></dl></div>}
             <div className="po-terms-head"><h2>Full agreement</h2><button type="button" className="po-link" onClick={download}><DownloadSimpleIcon weight="bold" />PDF</button></div>
-            <article className="po-terms">{data.terms.split(/\n{2,}/).map((block, n) => { const [head, ...rest] = block.split("\n"); return rest.length && head.length < 80 ? <section key={n}><h3>{head}</h3><p>{rest.join("\n")}</p></section> : <p key={n}>{block}</p>; })}</article>
+            {!replied.length && <p className="po-tip"><b>Want something different?</b> Tap Suggest next to that part. Nothing is final until you sign.</p>}
+            <Agreement parts={parts} items={items} changed={replied.filter(entry => entry.status === "AGREED").map(entry => entry.newText)} onOpen={writeOn} onAdd={writeNew} onRemove={key => asks(items.filter(entry => entry.key !== key))} />
             {data.companySigner && <CompanySignature signer={data.companySigner} />}</>}
           {step === "company" && <><p>These go on your agreement{paid && " and statements"}.</p><div className="po-grid">
             {field("legalName", "Registered company name", { full: true, maxLength: 200, autoComplete: "organization" })}
@@ -149,10 +179,11 @@ function PartnerOnboarding() {
             {problem?.field === "accepted" && <p role="alert" className="po-bad">{problem.message}</p>}
             <p className="po-small">We record your name, the time and your internet address with this agreement. <button type="button" className="po-link" onClick={() => go("terms")}>Read it again</button></p></>}
           {wrong}</div>
-          <footer className="po-foot"><button type="button" className="po-back" aria-label="Back" disabled={busy} onClick={() => go(steps[index - 1] || "welcome")}><ArrowLeftIcon weight="bold" /></button>
-            <button type="submit" className="po-main" disabled={busy}>{busy ? "Sending code…" : step === "accept" ? "Sign agreement" : NEXT[steps[index + 1]]}</button></footer>
+          <footer className="po-foot"><button type="button" className="po-back" aria-label="Back" disabled={busy} onClick={() => go(step === "review" ? "terms" : steps[index - 1] || "welcome")}><ArrowLeftIcon weight="bold" /></button>
+            <button type="submit" className="po-main" disabled={busy}>{busy ? step === "review" ? "Sending…" : "Sending code…" : step === "review" ? `Send ${countOf(items.length)}` : step === "terms" && items.length ? `Check ${countOf(items.length)}` : step === "accept" ? "Sign agreement" : NEXT[steps[index + 1]]}</button></footer>
         </form>}
 
+    {writing && <SuggestDialog key={writing.key} part={writing.part} entry={writing.entry} onClose={() => setWriting(null)} onSave={(want, why) => { asks(keep(items, { key: writing.key, part: writing.part?.index ?? null, want, why })); setWriting(null); }} />}
     {asking && !data.completed && <CodeDialog first={first} ending={data.phone?.slice(-2)} code={form.code} busy={busy} problem={problem?.message} onCode={value => set("code", value)} onSign={sign} onResend={sendCode} onClose={() => { setAsking(false); setProblem(null); }} />}
   </main>;
 }

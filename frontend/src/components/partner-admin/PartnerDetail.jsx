@@ -34,7 +34,7 @@ export function PartnerDetail({ partner, credentials, onCredential, onForget, on
     <section className="ptn-hero" data-stage={stage || "new"}>
       <div className="pa-bar"><button type="button" className="pa-glass" aria-label="All partners" onClick={onBack}><ArrowLeftIcon weight="bold" /></button><span />
         <button type="button" className="pa-glass is-wide" onClick={onEdit}><PencilSimpleIcon weight="bold" />Edit</button><button type="button" className="pa-glass" aria-label={active ? "Turn off partner" : "Turn on partner"} aria-expanded={asking} onClick={() => { power.reset(); setAsking(!asking); }}><PowerIcon weight="bold" /></button></div>
-      <div className="ptn-hero-text"><span className="pa-stage">{!active ? "Turned off" : stage ? STAGES[stage] : "New"}</span><h1>{name}</h1><p>{places.length ? joined(places) : locations.isSuccess ? "No location yet" : "\u00a0"}</p></div>
+      <div className="ptn-hero-text"><span className="pa-stage">{!active ? "Turned off" : onboarding.data?.invitation?.suggestionsAt ? "Suggested changes" : stage ? STAGES[stage] : "New"}</span><h1>{name}</h1><p>{places.length ? joined(places) : locations.isSuccess ? "No location yet" : "\u00a0"}</p></div>
       <PartnerScene scene={active ? SCENES[stage || "new"] : "plan"} theme={art.theme} />
     </section>
     <section className="pa-body">

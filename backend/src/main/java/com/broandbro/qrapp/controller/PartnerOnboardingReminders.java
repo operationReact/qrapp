@@ -28,16 +28,16 @@ public class PartnerOnboardingReminders {
     public void send() {
         var rows = db.queryForList("""
                 SELECT o.id, o.partner_id, t.signer_name, t.signer_title, o.email, o.cc, o.contact_name, o.locations, o.expires_at, p.display_name,
-                  CASE WHEN o.created_at <= now() - interval '6 days' THEN 2 ELSE 1 END AS due
+                  CASE WHEN coalesce(o.answered_at, o.created_at) <= now() - interval '6 days' THEN 2 ELSE 1 END AS due
                 FROM partner_onboarding o JOIN partner p ON p.id = o.partner_id JOIN partner_terms t ON t.id = o.terms_id
                 WHERE o.status = 'INVITED' AND o.email_state = 'SENT' AND p.status = 'ACTIVE' AND o.expires_at > now() + interval '6 hours'
-                  AND o.created_at <= now() - interval '3 days'
-                  AND o.reminders_sent < CASE WHEN o.created_at <= now() - interval '6 days' THEN 2 ELSE 1 END
+                  AND o.suggestions_at IS NULL AND coalesce(o.answered_at, o.created_at) <= now() - interval '3 days'
+                  AND o.reminders_sent < CASE WHEN coalesce(o.answered_at, o.created_at) <= now() - interval '6 days' THEN 2 ELSE 1 END
                 """);
         for (var row : rows) {
             String token = OperatorOnboardingController.issueToken();
             // Claimed first: a reminder is better missed than sent twice.
-            if (db.update("UPDATE partner_onboarding SET reminders_sent = ?, reminder_token_hash = ? WHERE id = ? AND status = 'INVITED' AND reminders_sent < ?",
+            if (db.update("UPDATE partner_onboarding SET reminders_sent = ?, reminder_token_hash = ? WHERE id = ? AND status = 'INVITED' AND suggestions_at IS NULL AND reminders_sent < ?",
                     row.get("due"), OperatorOnboardingController.digest(token), row.get("id"), row.get("due")) != 1) continue;
             String cc = (String) row.get("cc");
             String until = ((Timestamp) row.get("expires_at")).toInstant().atZone(BusinessTime.ZONE).format(DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH));

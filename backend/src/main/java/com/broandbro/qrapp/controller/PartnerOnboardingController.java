@@ -60,6 +60,8 @@ public class PartnerOnboardingController {
     static final String LINK = "https://broandbro.in/partner-onboarding#token=";
     /** The file name people see. Agreement numbers stay inside the system. */
     private static final String FILE = "Bro and Bro partner agreement";
+    /** While a partner waits for our answer their link stays open this long. */
+    private static final int WAITING_DAYS = 60, MAX_SUGGESTIONS = 20;
     private static final int LINK_DAYS = 7, FIRST_PASSWORD_DAYS = 7, MAX_COPIES = 10, MAX_CHEQUE = 4_000_000;
     private static final String SUPER_ADMIN = "hasRole('SUPER_ADMIN')";
 
@@ -88,6 +90,12 @@ public class PartnerOnboardingController {
     public record Checks(List<String> done) {}
     public record Fix(String note) {}
     public record Token(String token) {}
+    /** part: which part of the agreement, counted from 0. Without one it asks for a new point. */
+    public record Suggestion(Integer part, String want, String why) {}
+    public record Suggestions(String token, String offerHash, List<Suggestion> items) {}
+    /** Agreed: text is the final wording, with a heading for a new point. Kept as it was: reply says why. */
+    public record Answer(long id, boolean agree, String heading, String text, String reply) {}
+    public record Answers(List<Answer> answers, boolean signed) {}
     public record Acceptance(String token, String offerHash, boolean accepted, String acceptedName, String acceptedTitle,
                              String signature, String legalName,
                              String businessType, String address, String city, String state, String pincode,
@@ -133,7 +141,8 @@ public class PartnerOnboardingController {
                   created_at AS "sentAt", expires_at AS "expiresAt", expires_at <= now() AS expired, opened_at AS "openedAt",
                   accepted_at AS "acceptedAt", accepted_name AS "acceptedName", accepted_title AS "acceptedTitle", approved_at AS "approvedAt",
                   cc, checks, cheque IS NOT NULL AS "hasCheque", reminders_sent AS "remindersSent", rate_percent AS "ratePercent", commission_basis AS basis,
-                  login_sent_at AS "loginSentAt", login_email_state AS "loginEmailState", login_user_id AS "loginUserId"
+                  login_sent_at AS "loginSentAt", login_email_state AS "loginEmailState", login_user_id AS "loginUserId",
+                  suggestions_at AS "suggestionsAt", answered_at AS "answeredAt", tailored
                 FROM partner_onboarding WHERE partner_id = ? AND status <> 'REVOKED' ORDER BY id DESC LIMIT 1
                 """, partnerId);
         if (!rows.isEmpty()) {
@@ -146,6 +155,10 @@ public class PartnerOnboardingController {
             row.put("loginWaiting", login != null && exists("SELECT EXISTS(SELECT 1 FROM users WHERE id = ? AND first_password_until IS NOT NULL)", login));
         }
         result.put("invitation", rows.isEmpty() ? null : rows.get(0));
+        result.put("suggestions", rows.isEmpty() ? List.of() : db.queryForList("""
+                SELECT id, round, part, heading, old_text AS "oldText", want, why, status, new_text AS "newText", reply FROM partner_suggestion
+                WHERE onboarding_id = ? AND status <> 'WITHDRAWN' ORDER BY round, id
+                """, rows.get(0).get("id")));
         result.put("signedBefore", exists("SELECT EXISTS(SELECT 1 FROM partner_onboarding WHERE partner_id = ? AND status = 'COMPLETED')", partnerId));
         result.put("defaultCc", list(db.queryForObject("SELECT cc FROM partner_onboarding_settings WHERE id = 1", String.class)));
         result.put("commission", currentCommission(partnerId));
@@ -188,17 +201,25 @@ public class PartnerOnboardingController {
             basis = request.basis().name();
         }
 
-        String offer = PartnerTerms.offer(locations, rate, commissionText(rate, basis), (String) terms.get("body"));
+        var open = db.queryForList("SELECT * FROM partner_onboarding WHERE partner_id = ? AND status = 'INVITED'", partnerId);
+        var earlier = open.isEmpty() ? null : open.get(0);
+        if (earlier != null && earlier.get("suggestions_at") != null) throw conflict("answer_suggestions_first");
+        // What was agreed with this partner stays agreed when the invitation is sent again.
+        boolean tailored = earlier != null && Boolean.TRUE.equals(earlier.get("tailored"));
+        if (tailored && (earlier.get("rate_percent") == null) != (rate == null)) throw conflict("agreed_changes_would_be_lost");
+        String offer = tailored ? PartnerTerms.offerOf(locations, rate, commissionText(rate, basis), wording(earlier))
+                : PartnerTerms.offer(locations, rate, commissionText(rate, basis), (String) terms.get("body"));
         printable(offer);
         db.update("UPDATE partner_onboarding SET status = 'REVOKED', token_hash = NULL, reminder_token_hash = NULL WHERE partner_id = ? AND status = 'INVITED'", partnerId);
         String token = OperatorOnboardingController.issueToken();
         Long id = db.queryForObject("""
                 INSERT INTO partner_onboarding(partner_id, terms_id, status, token_hash, expires_at, contact_name, email, phone, locations,
-                  rate_percent, commission_basis, new_commission, offer_text, offer_hash, created_by, cc)
-                VALUES (?, ?, 'INVITED', ?, now() + make_interval(days => ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
-                """, Long.class, partnerId, terms.get("version"), OperatorOnboardingController.digest(token), LINK_DAYS,
+                  rate_percent, commission_basis, new_commission, offer_text, offer_hash, created_by, cc, tailored)
+                VALUES (?, ?, 'INVITED', ?, now() + make_interval(days => ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+                """, Long.class, partnerId, tailored ? earlier.get("terms_id") : terms.get("version"), OperatorOnboardingController.digest(token), LINK_DAYS,
                 partner.get("primary_contact_name"), partner.get("primary_contact_email"), phone, String.join("\n", locations),
-                rate, basis, rate != null && current == null, offer, hash(offer), auth.getName(), String.join("\n", cc));
+                rate, basis, rate != null && current == null, offer, hash(offer), auth.getName(), String.join("\n", cc), tailored);
+        if (earlier != null) db.update("UPDATE partner_suggestion SET onboarding_id = ? WHERE onboarding_id = ?", id, earlier.get("id"));
         if (request.rememberCc()) db.update("UPDATE partner_onboarding_settings SET cc = ? WHERE id = 1", String.join("\n", cc));
 
         // Kept in the fragment so the token never reaches server logs or other sites.
@@ -248,7 +269,7 @@ public class PartnerOnboardingController {
     public List<Map<String, Object>> overview() {
         var rows = db.queryForList("""
                 SELECT DISTINCT ON (partner_id) partner_id AS "partnerId", status, opened_at AS "openedAt", expires_at <= now() AS expired, email_state AS "emailState",
-                  accepted_at AS "acceptedAt", approved_at AS "approvedAt", checks, rate_percent AS "ratePercent", expires_at AS "expiresAt", contact_name AS "contactName"
+                  accepted_at AS "acceptedAt", approved_at AS "approvedAt", checks, rate_percent AS "ratePercent", expires_at AS "expiresAt", contact_name AS "contactName", suggestions_at AS "suggestionsAt"
                 FROM partner_onboarding WHERE status <> 'REVOKED' ORDER BY partner_id, id DESC
                 """);
         for (var row : rows) {
@@ -400,9 +421,15 @@ public class PartnerOnboardingController {
             result.put("locations", List.of(((String) row.get("locations")).split("\n")));
             result.put("basis", row.get("commission_basis"));
             result.put("terms", wording(row));
+            result.put("waiting", row.get("suggestions_at") != null);
+            // Their last suggestions: what they wait for, or what we answered. Nothing when they took them back.
+            result.put("suggestions", db.queryForList("""
+                    SELECT id, part, heading, old_text AS "oldText", want, why, status, new_text AS "newText", reply FROM partner_suggestion
+                    WHERE onboarding_id = ? AND status <> 'WITHDRAWN' AND round = (SELECT max(round) FROM partner_suggestion WHERE onboarding_id = ?) ORDER BY id
+                    """, row.get("id"), row.get("id")));
             result.put("offerHash", row.get("offer_hash"));
             if (row.get("signer_name") != null) result.put("companySigner", Map.of("name", row.get("signer_name"), "title", row.get("signer_title"),
-                    "signature", PartnerAgreementSignatures.dataUrl((byte[]) row.get("company_signature")), "signedAt", row.get("created_at")));
+                    "signature", PartnerAgreementSignatures.dataUrl((byte[]) row.get("company_signature")), "signedAt", companySigned(row)));
             result.put("bankRequired", bankRequired(row));
             result.put("bankKnown", row.get("account_number") != null);
             var details = new LinkedHashMap<String, Object>();
@@ -441,11 +468,124 @@ public class PartnerOnboardingController {
         return start < 0 ? offer : offer.substring(offer.indexOf("\n\n", start + 2) + 2);
     }
 
+    // ---- Changes the partner asks for ---------------------------------------------------------------------
+
+    /** Everything the partner wants changed, sent together. Signing waits until we have answered. */
+    @PostMapping("/public/partner-onboarding/suggest")
+    @Transactional
+    public ResponseEntity<Map<String, Object>> suggest(@RequestBody Suggestions request) {
+        var row = lockedInvitation(request.token());
+        if (!Objects.equals(request.offerHash(), row.get("offer_hash"))) throw conflict("terms_changed_reload");
+        if (row.get("suggestions_at") != null) throw conflict("suggestions_already_sent");
+        var items = request.items() == null ? List.<Suggestion>of() : request.items();
+        if (items.isEmpty() || items.size() > MAX_SUGGESTIONS) throw bad("suggestions_required");
+        if (exists("SELECT count(DISTINCT round) >= 5 FROM partner_suggestion WHERE onboarding_id = ? AND created_at > now() - interval '1 hour'", row.get("id")))
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "too_many_suggestions");
+        var parts = PartnerTerms.parts(wording(row));
+        int round = db.queryForObject("SELECT coalesce(max(round), 0) + 1 FROM partner_suggestion WHERE onboarding_id = ?", Integer.class, row.get("id"));
+        var used = new java.util.HashSet<Integer>();
+        var changes = new ArrayList<String[]>();
+        for (var item : items) {
+            if (item == null || item.part() != null && (item.part() < 0 || item.part() >= parts.size() || !used.add(item.part()))) throw bad("invalid_suggestion");
+            var part = item.part() == null ? null : parts.get(item.part());
+            String want = required(item.want(), 1000), name = part == null ? null : part.name();
+            db.update("INSERT INTO partner_suggestion(onboarding_id, round, part, heading, old_text, want, why) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    row.get("id"), round, item.part(), name, part == null ? null : part.text(), want, optional(item.why(), 500));
+            changes.add(new String[]{name == null ? "A new point" : name, want});
+        }
+        db.update("UPDATE partner_onboarding SET suggestions_at = now(), expires_at = now() + make_interval(days => ?) WHERE id = ?", WAITING_DAYS, row.get("id"));
+        var mail = new OperatorEmailService.SuggestionsMail((String) row.get("display_name"), (String) row.get("contact_name"), (String) row.get("email"), changes);
+        afterCommit("Suggestions for invitation " + row.get("id"), () -> email.sendSuggestions(mail));
+        return open(new Token(request.token()));
+    }
+
+    /** The partner would rather sign the agreement as it is. */
+    @PostMapping("/public/partner-onboarding/withdraw")
+    @Transactional
+    public ResponseEntity<Map<String, Object>> withdraw(@RequestBody Token request) {
+        var row = lockedInvitation(request.token());
+        if (row.get("suggestions_at") == null) throw conflict("suggestions_answered");
+        db.update("UPDATE partner_suggestion SET status = 'WITHDRAWN' WHERE onboarding_id = ? AND status = 'SENT'", row.get("id"));
+        db.update("UPDATE partner_onboarding SET suggestions_at = NULL, expires_at = now() + make_interval(days => ?) WHERE id = ?", LINK_DAYS, row.get("id"));
+        return open(request);
+    }
+
+    /** Partner first, then the invitation: the same order the admin actions lock in. */
+    private Map<String, Object> lockedInvitation(String token) {
+        var found = byToken(token);
+        if (!"ACTIVE".equals(lockPartner(number(found, "partner_id")).get("status"))) throw conflict("partner_inactive");
+        db.queryForList("SELECT id FROM partner_onboarding WHERE id = ? FOR UPDATE", found.get("id"));
+        var row = byToken(token);
+        if (!"INVITED".equals(row.get("status"))) throw conflict("already_accepted");
+        return row;
+    }
+
+    /** Our answer to every suggestion at once. Agreed wording changes this partner's agreement only, signed again for Bro & Bro. */
+    @PostMapping("/v1/partners/{partnerId}/onboarding/suggestions")
+    @PreAuthorize(SUPER_ADMIN)
+    @Transactional
+    public ResponseEntity<Map<String, Object>> answer(@PathVariable long partnerId, @RequestBody Answers request, Authentication auth) {
+        if (!"ACTIVE".equals(lockPartner(partnerId).get("status"))) throw conflict("partner_inactive");
+        var rows = db.queryForList("""
+                SELECT o.*, t.signer_name, t.signer_title FROM partner_onboarding o JOIN partner_terms t ON t.id = o.terms_id
+                WHERE o.partner_id = ? AND o.status = 'INVITED' AND o.suggestions_at IS NOT NULL FOR UPDATE OF o
+                """, partnerId);
+        if (rows.isEmpty()) throw conflict("nothing_to_answer");
+        var row = rows.get(0);
+        var asked = db.queryForList("SELECT * FROM partner_suggestion WHERE onboarding_id = ? AND status = 'SENT' ORDER BY id", row.get("id"));
+        var answers = new java.util.HashMap<Long, Answer>();
+        for (var answer : request.answers() == null ? List.<Answer>of() : request.answers()) if (answer != null) answers.put(answer.id(), answer);
+        if (answers.size() != asked.size() || !asked.stream().allMatch(item -> answers.containsKey(number(item, "id")))) throw bad("answer_every_suggestion");
+
+        String old = wording(row);
+        var parts = PartnerTerms.parts(old);
+        int agreed = 0;
+        for (var item : asked) {
+            var answer = answers.get(number(item, "id"));
+            String heading = (String) item.get("heading"), text = null, reply = null;
+            if (answer.agree()) {
+                // A blank line starts a new part, so a part never has one inside.
+                text = required(answer.text(), 8000).replace("\r\n", "\n").replaceAll("\n\\s*\n", "\n").strip();
+                if (item.get("part") != null) {
+                    int at = ((Number) item.get("part")).intValue();
+                    if (text.equals(parts.get(at).text())) throw bad("wording_not_changed");
+                    parts.set(at, new PartnerTerms.Part(parts.get(at).heading(), text));
+                } else {
+                    int next = PartnerTerms.nextNumber(parts);
+                    heading = (next == 0 ? "" : next + ". ") + required(answer.heading(), 70).replaceAll("\\s+", " ");
+                    parts.add(new PartnerTerms.Part(heading, text));
+                }
+                agreed++;
+            } else reply = required(answer.reply(), 1000);
+            db.update("UPDATE partner_suggestion SET status = ?, heading = ?, new_text = ?, reply = ?, answered_at = now(), answered_by = ? WHERE id = ?",
+                    answer.agree() ? "AGREED" : "KEPT", heading, text, reply, auth.getName(), item.get("id"));
+        }
+        if (agreed > 0) {
+            if (!request.signed()) throw bad("signature_confirmation_required");
+            String offer = (String) row.get("offer_text");
+            offer = offer.substring(0, offer.length() - old.length()) + PartnerTerms.join(parts);
+            printable(offer);
+            db.update("UPDATE partner_onboarding SET offer_text = ?, offer_hash = ?, tailored = true, offer_signed_at = now() WHERE id = ?", offer, hash(offer), row.get("id"));
+        }
+        String token = OperatorOnboardingController.issueToken(), link = LINK + token;
+        var mail = new OperatorEmailService.AnswerMail((String) row.get("email"), list((String) row.get("cc")), (String) row.get("contact_name"), partnerName(partnerId), link,
+                day(ZonedDateTime.now(BusinessTime.ZONE).plusDays(LINK_DAYS)), agreed, asked.size() - agreed, look(db, partnerId, row.get("signer_name"), row.get("signer_title")));
+        String state = send(() -> email.sendAnswer(mail));
+        db.update("""
+                UPDATE partner_onboarding SET suggestions_at = NULL, answered_at = now(), reminders_sent = 0, answer_token_hash = ?, email_state = ?,
+                  expires_at = now() + make_interval(days => ?) WHERE id = ?
+                """, OperatorOnboardingController.digest(token), state, LINK_DAYS, row.get("id"));
+        var result = new LinkedHashMap<>(status(partnerId));
+        result.put("link", link);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
+    }
+
     /** Sends the signing code to the number on the invitation, whoever opened the link. */
     @PostMapping("/public/partner-onboarding/code")
     public Map<String, Object> code(@RequestBody Token request) {
         var row = byToken(request.token());
         if (!"INVITED".equals(row.get("status"))) throw conflict("already_accepted");
+        if (row.get("suggestions_at") != null) throw conflict("suggestions_waiting");
         try {
             codes.requestPartnerSigningOtp((String) row.get("phone"));
         } catch (WhatsAppDeliveryException ex) {
@@ -466,6 +606,7 @@ public class PartnerOnboardingController {
         db.queryForList("SELECT id FROM partner_onboarding WHERE id = ? FOR UPDATE", found.get("id"));
         var row = byToken(request.token());
         if (!"INVITED".equals(row.get("status"))) throw conflict("already_accepted");
+        if (row.get("suggestions_at") != null) throw conflict("suggestions_waiting");
         if (!request.accepted()) throw bad("acceptance_required");
         if (!Objects.equals(request.offerHash(), row.get("offer_hash"))) throw conflict("terms_changed_reload");
 
@@ -509,10 +650,12 @@ public class PartnerOnboardingController {
         facts.add(new PartnerAgreementPdf.Fact("Contact", row.get("contact_name") + ", " + phone + ", " + row.get("email")));
         if (paid && account != null) facts.add(new PartnerAgreementPdf.Fact("Payout account", bank + ", ending " + account.substring(account.length() - 4) + ", " + ifsc));
         offered(row, facts);
+        var record = new ArrayList<>(List.of("The partner signed through the private link sent for " + row.get("email") + (ip == null ? "." : ", from internet address " + ip + "."),
+                "Confirmed with a one-time code sent on WhatsApp to the number ending " + phone.substring(phone.length() - 4) + "."));
+        if (Boolean.TRUE.equals(row.get("tailored"))) record.add("The wording includes changes the partner asked for and Bro & Bro agreed to before signing.");
         byte[] file = PartnerAgreementPdf.write(true, facts, wording(row), company(row),
                 new PartnerAgreementSignatures.Party(legalName, signer, title, signature, when),
-                List.of("The partner signed through the private link sent for " + row.get("email") + (ip == null ? "." : ", from internet address " + ip + "."),
-                        "Confirmed with a one-time code sent on WhatsApp to the number ending " + phone.substring(phone.length() - 4) + "."));
+                record);
 
         db.update("""
                 UPDATE partner SET legal_name = ?, business_type = coalesce(?, business_type), registered_address = ?, city = ?, state = ?, pincode = ?,
@@ -569,8 +712,8 @@ public class PartnerOnboardingController {
                 SELECT o.*, t.body, t.signer_name, t.signer_title, t.signature AS company_signature, p.display_name, p.logo_url, p.legal_name, p.business_type, p.registered_address, p.city, p.state, p.pincode,
                   p.gstin, p.pan, p.account_number
                 FROM partner_onboarding o JOIN partner_terms t ON t.id = o.terms_id JOIN partner p ON p.id = o.partner_id
-                WHERE (o.token_hash = ? OR o.reminder_token_hash = ?) AND o.expires_at > now() AND o.status IN ('INVITED', 'COMPLETED')
-                """, digest, digest);
+                WHERE (o.token_hash = ? OR o.reminder_token_hash = ? OR o.answer_token_hash = ?) AND o.expires_at > now() AND o.status IN ('INVITED', 'COMPLETED')
+                """, digest, digest, digest);
         if (rows.size() != 1) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "invitation_invalid_or_expired");
         return cleaned(rows.get(0));
     }
@@ -666,8 +809,9 @@ public class PartnerOnboardingController {
     private static PartnerAgreementSignatures.Party company(Map<String, Object> row) {
         return new PartnerAgreementSignatures.Party(COMPANY, row.get("signer_name") == null ? "Issued electronically by Bro & Bro" : (String) row.get("signer_name"),
                 (String) row.get("signer_title"), (byte[]) row.get("company_signature"),
-                moment(((java.sql.Timestamp) row.get("created_at")).toInstant().atZone(BusinessTime.ZONE)));
+                moment(((java.sql.Timestamp) companySigned(row)).toInstant().atZone(BusinessTime.ZONE)));
     }
+    private static Object companySigned(Map<String, Object> row) { return row.get("offer_signed_at") != null ? row.get("offer_signed_at") : row.get("created_at"); }
     private static String hash(String text) { return OperatorAgreementController.hash(text.getBytes(StandardCharsets.UTF_8)); }
     /** Makes sure the wording can be printed before anyone relies on it. */
     private static byte[] printable(String text) { return OperatorAgreementController.pdf(text); }

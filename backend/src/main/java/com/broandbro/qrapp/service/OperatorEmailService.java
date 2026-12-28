@@ -42,6 +42,10 @@ public class OperatorEmailService {
     public record LoginMail(String recipient,String contact,String partner,List<String> locations,String phone,String password,int days,Look look){}
     /** Something in the details needs the partner's attention. Only for the partner, never copied. */
     public record FixMail(String recipient,String contact,String note,Look look){}
+    /** For us: a partner wants something changed before signing. Each change is a part of the agreement and what they want. */
+    public record SuggestionsMail(String partner,String contact,String partnerEmail,List<String[]> changes){}
+    /** Our answer to a partner's suggestions, with a new link to read and sign. */
+    public record AnswerMail(String recipient,List<String> cc,String contact,String partner,String link,String openUntil,int agreed,int kept,Look look){}
     record Message(String from,String replyTo,String recipient,List<String> cc,String subject,String text,String html,String fileName,byte[] file){}
     public String send(InvitationMail mail){return deliver(()->message(mail));}
     public String sendPartnerInvitation(PartnerMail mail){return deliver(()->message(mail));}
@@ -51,6 +55,8 @@ public class OperatorEmailService {
     }
     public String sendLogin(LoginMail mail){return deliver(()->message(mail));}
     public String sendFix(FixMail mail){return deliver(()->message(mail));}
+    public String sendSuggestions(SuggestionsMail mail){return deliver(()->message(mail));}
+    public String sendAnswer(AnswerMail mail){return deliver(()->message(mail));}
     private String deliver(java.util.function.Supplier<Message> mail){
         if(!enabled())throw new NotConfigured();
         return switch(provider()){
@@ -151,6 +157,23 @@ public class OperatorEmailService {
         String body=section("#ffffff",paragraph("Dear "+escape(first)+",")+paragraph(escape(ask))+"<p style=\"margin:0 0 20px;padding:16px 18px;border-radius:14px;background:#fdf3f4;font-size:17px;line-height:1.5\">"+escape(mail.note()).replace("\n","<br>")+"</p>"+paragraph("Please reply to this email. Never send a PIN, OTP or password."));
         return partner(mail.recipient(),List.of(),"One thing to check, "+first,"Dear "+first+",\n\n"+ask+"\n\n"+mail.note()+"\n\nPlease reply to this email. Never send a PIN, OTP or password.\n\nBro & Bro",
             layout(picture(mail.look(),"soon","partner-start"),BUILDINGS,"One thing to check.",body,"Only you received this email."),null,null);
+    }
+    static Message message(SuggestionsMail mail){
+        int count=mail.changes().size();
+        String changes=count==1?"a change":count+" changes";
+        var list=new StringBuilder();
+        for(String[] change:mail.changes())list.append("\n\n").append(change[0]).append("\n").append(change[1]);
+        String text=mail.contact()+" from "+mail.partner()+" suggested "+changes+" to the agreement. They can sign after you reply."+list+"\n\nReply here:\nhttps://broandbro.in/admin/partners";
+        return new Message(FROM,mail.partnerEmail(),PARTNER_REPLY_TO,List.of(),(mail.partner()+" suggested "+changes+" to the agreement").replaceAll("[\\r\\n]"," "),text,null,null,null);
+    }
+    static Message message(AnswerMail mail){
+        String first=first(mail.contact()),name=mail.partner();
+        String thanks="Thank you for reading the agreement so carefully. We've replied to "+(mail.agreed()+mail.kept()==1?"your suggestion":"each of your suggestions")+".";
+        String result=mail.kept()==0?"We agreed, and the agreement now says so.":mail.agreed()==0?"We've kept the wording as it was, and explained why.":"We agreed to "+mail.agreed()+" and explained why we kept the rest as it was.";
+        String time="Read our reply, then sign when you're happy with it. The link is open until "+mail.openUntil()+".";
+        String text="Dear "+first+",\n\n"+thanks+"\n\n"+result+(mail.agreed()>0?" We've signed the new wording.":"")+"\n\nSee our reply:\n"+mail.link()+"\n\n"+time+"\n\n"+signOff(mail.look(),"\n")+"\n\nQuestions? Just reply to this email.";
+        String body=section("#ffffff",paragraph("Dear "+escape(first)+",")+paragraph(escape(thanks))+paragraph(escape(result+(mail.agreed()>0?" We've signed the new wording.":"")))+button(mail.link(),"See our reply")+small(bold(time,mail.openUntil()))+signature(mail.look()));
+        return partner(mail.recipient(),mail.cc(),"Our reply to your suggestions, "+first,text,layout(picture(mail.look(),"invite","partner-start"),BUILDINGS,"We've replied to your suggestions.",body,"Only you can sign. We'll send a code to your WhatsApp to confirm it's you."),null,null);
     }
     private static Message partner(String to,List<String> cc,String subject,String text,String html,String fileName,byte[] file){
         return new Message(PARTNER_FROM,PARTNER_REPLY_TO,to,cc,subject.replaceAll("[\\r\\n]"," "),text,html,fileName,file);

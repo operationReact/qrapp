@@ -23,8 +23,41 @@ final class PartnerTerms {
     private PartnerTerms() {}
 
     static String offer(List<String> locations, BigDecimal rate, String commission, String body) {
-        return "Locations: " + String.join(", ", locations) + (rate == null ? "" : "\n" + commission)
-                + "\n\nTERMS AND CONDITIONS\n\n" + wording(body, rate);
+        return offerOf(locations, rate, commission, wording(body, rate));
+    }
+
+    /** With this exact wording, such as one already agreed with the partner. */
+    static String offerOf(List<String> locations, BigDecimal rate, String commission, String wording) {
+        return "Locations: " + String.join(", ", locations) + (rate == null ? "" : "\n" + commission) + "\n\nTERMS AND CONDITIONS\n\n" + wording;
+    }
+
+    /** One part of the agreement as people see it. A part without a heading is a plain paragraph. */
+    record Part(String heading, String text) {
+        /** Something to call it by. */
+        String name() { return heading != null ? heading : text.length() <= 60 ? text.replace('\n', ' ') : text.substring(0, 57).replace('\n', ' ').strip() + "…"; }
+    }
+
+    static List<Part> parts(String wording) {
+        var parts = new ArrayList<Part>();
+        for (String block : wording.replace("\r\n", "\n").strip().split("\n{2,}")) {
+            int end = block.indexOf('\n');
+            parts.add(end > 0 && end < 80 ? new Part(block.substring(0, end), block.substring(end + 1)) : new Part(null, block));
+        }
+        return parts;
+    }
+
+    static String join(List<Part> parts) {
+        return String.join("\n\n", parts.stream().map(part -> part.heading() == null ? part.text() : part.heading() + "\n" + part.text()).toList());
+    }
+
+    /** The number a new point at the end gets, or 0 when the agreement isn't numbered. */
+    static int nextNumber(List<Part> parts) {
+        int last = 0;
+        for (var part : parts) {
+            var number = Pattern.compile("^(\\d{1,2})\\.\\s").matcher(part.heading() == null ? part.text() : part.heading());
+            if (number.find()) last = Math.max(last, Integer.parseInt(number.group(1)));
+        }
+        return last == 0 ? 0 : last + 1;
     }
 
     static String wording(String body, BigDecimal rate) { return rate == null ? withoutMoney(body) : body; }
