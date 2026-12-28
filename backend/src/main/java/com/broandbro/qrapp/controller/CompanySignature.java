@@ -10,9 +10,10 @@ import java.io.IOException;
 import javax.imageio.ImageIO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-/** The director's signature that is already on Bro & Bro's invoices. Partner agreements use it too, so it is kept in one place. */
+/** Who signs for Bro & Bro: the director chosen in Company documents or, until one is chosen, the signature already on the invoices. */
 @Component
 public class CompanySignature {
     static final String NAME = "VANGAPANDU PEDDIRAJU", TITLE = "Director";
@@ -20,12 +21,24 @@ public class CompanySignature {
     private static final long MAX_PIXELS = 40_000_000;
     private static final Logger log = LoggerFactory.getLogger(CompanySignature.class);
 
+    private final JdbcTemplate db;
     private final InvoiceConfigurationService invoices;
 
-    public CompanySignature(InvoiceConfigurationService invoices) { this.invoices = invoices; }
+    public CompanySignature(JdbcTemplate db, InvoiceConfigurationService invoices) {
+        this.db = db;
+        this.invoices = invoices;
+    }
+
+    /** A null picture means no signature is saved anywhere yet. */
+    record Signer(String name, String title, byte[] picture) {}
+
+    Signer current() {
+        var rows = db.queryForList("SELECT name, title, signature FROM company_director WHERE signs");
+        return rows.isEmpty() ? new Signer(NAME, TITLE, picture()) : new Signer((String) rows.get(0).get("name"), (String) rows.get(0).get("title"), (byte[]) rows.get(0).get("signature"));
+    }
 
     /** The picture from the invoice settings, or null when there isn't one that can be read. */
-    byte[] picture() {
+    private byte[] picture() {
         try {
             var stored = invoices.readAsset("signature");
             return stored.isEmpty() ? null : tidy(stored.get().bytes());

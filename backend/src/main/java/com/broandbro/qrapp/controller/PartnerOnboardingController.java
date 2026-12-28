@@ -111,9 +111,9 @@ public class PartnerOnboardingController {
     @PreAuthorize(SUPER_ADMIN)
     public Map<String, Object> terms() {
         var result = new LinkedHashMap<String, Object>(latestTerms());
-        var usual = new LinkedHashMap<String, Object>(Map.of("name", CompanySignature.NAME, "title", CompanySignature.TITLE));
-        byte[] picture = company.picture();
-        if (picture != null) usual.put("signature", PartnerAgreementSignatures.dataUrl(picture));
+        var signer = company.current();
+        var usual = new LinkedHashMap<String, Object>(Map.of("name", signer.name(), "title", signer.title()));
+        if (signer.picture() != null) usual.put("signature", PartnerAgreementSignatures.dataUrl(signer.picture()));
         result.put("company", usual); // Who signs unless the admin chooses otherwise.
         return result;
     }
@@ -135,9 +135,10 @@ public class PartnerOnboardingController {
         String body = required(request.body(), 30000).replace("\r\n", "\n");
         printable(body);
         if (PartnerTerms.withoutMoney(body).isBlank()) throw bad("terms_need_more_than_money");
-        String name = request.useCompanySignature() ? CompanySignature.NAME : required(request.signerName(), 160), title = required(request.signerTitle(), 120);
+        var signer = request.useCompanySignature() ? company.current() : null;
+        String name = signer != null ? signer.name() : required(request.signerName(), 160), title = required(request.signerTitle(), 120);
         printable(name + title);
-        byte[] picture = request.useCompanySignature() ? company.picture() : PartnerAgreementSignatures.read(request.signature());
+        byte[] picture = signer != null ? signer.picture() : PartnerAgreementSignatures.read(request.signature());
         if (picture == null) throw conflict("company_signature_missing");
         db.update("INSERT INTO partner_terms(body, approved_by, signer_name, signer_title, signature) VALUES (?, ?, ?, ?, ?)",
                 body, auth.getName(), name, title, picture);

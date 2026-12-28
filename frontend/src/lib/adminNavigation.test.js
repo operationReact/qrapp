@@ -8,9 +8,9 @@ const visible = role => ADMIN_NAVIGATION.map(group => ({
   ...group, items: group.items.filter(item => hasRole({role}, item.roles))
 })).filter(group => group.items.length);
 
-test("all 53 existing admin routes are unique and assigned to a section", () => {
-  assert.equal(all.length, 53);
-  assert.equal(new Set(all.map(item => item.to)).size, 53);
+test("all 54 existing admin routes are unique and assigned to a section", () => {
+  assert.equal(all.length, 54);
+  assert.equal(new Set(all.map(item => item.to)).size, 54);
   assert.equal(ADMIN_NAVIGATION.length, 10);
   assert.equal(recommendationWorkspacePath("/admin/cart-rules"), "/admin/recommendations");
 });
@@ -25,6 +25,8 @@ test("role filtering retains admin boundaries and limited kitchen / manager navi
   assert.ok(paths(ROLE.SUPER_ADMIN).includes("/admin/control-center"));
   assert.ok(paths(ROLE.SUPER_ADMIN).includes("/admin/letterhead"));
   assert.ok(!paths(ROLE.ADMIN).includes("/admin/letterhead"));
+  assert.ok(paths(ROLE.SUPER_ADMIN).includes("/admin/company-documents"));
+  assert.ok(!paths(ROLE.ADMIN).includes("/admin/company-documents"));
   assert.deepEqual(paths(ROLE.CUSTOMER), []);
 });
 test("section membership matches task workflow", () => {

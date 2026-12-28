@@ -24,6 +24,11 @@ on:
       - "scripts/order-placed-check.mjs"
       - "scripts/my-orders-check.mjs"
       - "scripts/partner-onboarding-check.mjs"
+      - "scripts/company-documents-check.mjs"
+      - "frontend/src/routes/admin/company-documents.jsx"
+      - "frontend/src/components/company-documents/**"
+      - "frontend/src/lib/companyDocuments.js"
+      - "frontend/src/styles/company-documents.css"
       - "frontend/src/routes/partner-onboarding.jsx"
       - "frontend/src/components/partner-onboarding/**"
       - "frontend/src/components/partner-admin/**"
@@ -98,6 +103,11 @@ on:
       - "scripts/order-placed-check.mjs"
       - "scripts/my-orders-check.mjs"
       - "scripts/partner-onboarding-check.mjs"
+      - "scripts/company-documents-check.mjs"
+      - "frontend/src/routes/admin/company-documents.jsx"
+      - "frontend/src/components/company-documents/**"
+      - "frontend/src/lib/companyDocuments.js"
+      - "frontend/src/styles/company-documents.css"
       - "frontend/src/routes/partner-onboarding.jsx"
       - "frontend/src/components/partner-onboarding/**"
       - "frontend/src/components/partner-admin/**"
@@ -169,7 +179,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/sidebar-browser"
           npm install --prefix "$RUNNER_TEMP/sidebar-browser" --no-audit --no-fund --save-exact playwright@1.56.1
-          cp scripts/admin-sidebar-check.mjs scripts/operator-onboarding-check.mjs scripts/item-pricing-check.mjs scripts/wall-check.mjs scripts/kitchen-queue-check.mjs scripts/order-screens-check.mjs scripts/party-flow-check.mjs scripts/forms-and-party-entrance-check.mjs scripts/order-placed-check.mjs scripts/my-orders-check.mjs scripts/partner-onboarding-check.mjs "$RUNNER_TEMP/sidebar-browser/"
+          cp scripts/admin-sidebar-check.mjs scripts/operator-onboarding-check.mjs scripts/item-pricing-check.mjs scripts/wall-check.mjs scripts/kitchen-queue-check.mjs scripts/order-screens-check.mjs scripts/party-flow-check.mjs scripts/forms-and-party-entrance-check.mjs scripts/order-placed-check.mjs scripts/my-orders-check.mjs scripts/partner-onboarding-check.mjs scripts/company-documents-check.mjs "$RUNNER_TEMP/sidebar-browser/"
           "$RUNNER_TEMP/sidebar-browser/node_modules/.bin/playwright" install --with-deps chromium
       - name: Build and test candidate
         working-directory: frontend
@@ -197,6 +207,7 @@ jobs:
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/order-placed" node "$RUNNER_TEMP/sidebar-browser/order-placed-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/my-orders" node "$RUNNER_TEMP/sidebar-browser/my-orders-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/partner-onboarding" node "$RUNNER_TEMP/sidebar-browser/partner-onboarding-check.mjs"
+          SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/company-documents" node "$RUNNER_TEMP/sidebar-browser/company-documents-check.mjs"
           node --test src/lib/itemPricing.test.js src/lib/moneySummary.test.js src/lib/wall.test.js src/lib/wallAdmin.test.js src/lib/partyOrders.test.js src/lib/partyPhones.test.js src/lib/celebrations.test.js src/lib/dashboardRange.test.js src/lib/menuEditPayload.test.js src/lib/adminNavigation.test.js
       - name: Capture base screenshots
         if: github.event_name == 'pull_request'

@@ -197,7 +197,7 @@ function TermsSheet({ terms, paid, sign, onClose }) {
         : <><div className="pf-body">
           <p className="kh-note mx-full">{other ? "Your" : "This"} signature goes on every agreement you send, dated when you send it. The partner signs next to it.</p>
           {!other && <figure className="ptn-signer mx-full"><img src={form.signature} alt={`Signature of ${form.signerName}`} /><figcaption><b>{form.signerName}</b><span>{form.signerTitle}, for Bro &amp; Bro</span></figcaption></figure>}
-          {!other && <p className="ptn-signer-from mx-full">From your invoices<button type="button" className="kh-link" onClick={() => { setOther(true); setRead(false); change({ signerName: "", signerTitle: "", signature: "" }); }}>Someone else signs</button></p>}
+          {!other && <p className="ptn-signer-from mx-full">Company signature<button type="button" className="kh-link" onClick={() => { setOther(true); setRead(false); change({ signerName: "", signerTitle: "", signature: "" }); }}>Someone else signs</button></p>}
           {other && usual && <button type="button" className="kh-link ptn-signer-back mx-full" onClick={() => { setOther(false); setTried(false); setRead(false); change(usual); }}>Use {usual.signerName}&apos;s signature</button>}
           {other && <>
           <label className="kh-field mx-full">Your name<input type="text" autoComplete="name" maxLength={160} value={form.signerName} onChange={e => change({ signerName: e.target.value })} />{tried && missing === "signerName" && <span className="pf-bad">Enter your name.</span>}</label>
