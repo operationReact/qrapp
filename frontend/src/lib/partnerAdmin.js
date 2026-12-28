@@ -30,6 +30,11 @@ const MESSAGES = {
   no_open_invitation: "There's no open invitation to cancel.",
   unsupported_pdf_character_use_latin_script: "Use English letters only. Write amounts as Rs or INR instead of the rupee sign.",
   field_too_long: "That's too long.",
+  invalid_cc: "One of the copied emails isn't right.",
+  too_many_cc: "Copy up to 10 people.",
+  partner_checks_left: "Finish the checks first.",
+  nothing_to_check: "This was already done. Refresh the page.",
+  terms_need_more_than_money: "Add the terms that apply to every partner first.",
   partner_code_taken: "That didn't save because of a clash. Try again.",
 };
 
@@ -109,19 +114,67 @@ export function commissionProblem(value) {
   return /^\d{1,3}(\.\d{1,2})?$/.test(text) && Number(text) <= 100 ? null : "Enter a number from 0 to 100.";
 }
 
+const APPROVED_LOOK = { new: 0, invited: 1, opened: 2, signed: 3, checked: 4, live: 5 };
+/** The same building the partner sees, as far along as they are. */
+export const adminBuilding = stage => APPROVED_LOOK[stage] ?? 0;
+
+const daysLeft = (at, now) => Math.ceil((new Date(at) - now) / 86400000);
+/** What happens next for one partner in the list, and whether it is our turn. */
+export function nextStep(partner, row, now = Date.now()) {
+  const who = (row?.contactName || partner.primaryContactName || "them").trim().split(/\s+/)[0], places = partner.locationCount || 0;
+  if (partner.status !== "ACTIVE") return { stage: "off", ours: false, text: "Turned off" };
+  if (!places) return { stage: onboardingStage(row) || "new", ours: true, text: "Give them a location" };
+  const stage = onboardingStage(row);
+  if (!stage) return { stage: "new", ours: true, text: "Send the invitation" };
+  if (stage === "live") return { stage, ours: false, text: `${places} ${places === 1 ? "location" : "locations"}` };
+  if (stage === "checked") return { stage, ours: true, text: "Make them live" };
+  if (stage === "signed") { const left = (row.needed || []).filter(key => !(row.checks || []).includes(key)).length; return { stage, ours: true, text: `${left} ${left === 1 ? "detail" : "details"} to check` }; }
+  if (row.expired) return { stage, ours: true, text: "Link expired. Send it again" };
+  if (row.emailState !== "SENT") return { stage, ours: true, text: "Email didn't go out. Send it again" };
+  const left = row.expiresAt ? daysLeft(row.expiresAt, now) : null;
+  return { stage, ours: false, text: `Waiting for ${who} to ${stage === "opened" ? "sign" : "open it"}${left == null ? "" : left <= 1 ? ", last day" : `, ${left} days left`}` };
+}
+
 const moment = value => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(value));
+
+/** The five places a partner can be, each with its own colour. */
+export const STAGES = { invited: "Invited", opened: "Opened", signed: "Signed", checked: "Checked", live: "Live" };
+export function onboardingStage(row) {
+  if (!row) return null;
+  if (row.status !== "COMPLETED") return row.openedAt ? "opened" : "invited";
+  if (row.approvedAt) return "live";
+  return (row.needed || []).every(key => (row.checks || []).includes(key)) ? "checked" : "signed";
+}
+
+export const CHECKS = {
+  company: ["Company", "The name and address match the GST record, or their other papers"],
+  signer: ["Who signed", "This person can sign for the company"],
+  pan: ["PAN", "The name on the PAN matches the company"],
+  bank: ["Bank account", "The name and number match the cheque"],
+};
 
 /** Where online onboarding stands, in one title and one line. */
 export function onboardingState(invitation) {
-  if (!invitation) return { key: "new", title: "Invite them by email", text: "They read your agreement, add their company and bank details, and sign online." };
-  if (invitation.status === "COMPLETED") return { key: "done", title: "Signed by both sides", text: `${invitation.acceptedName}, ${moment(invitation.acceptedAt)}` };
+  if (!invitation) return { key: "new", title: "Invite them by email", text: "They read your agreement, add their details and sign online." };
+  const stage = onboardingStage(invitation);
+  if (stage === "live") return { key: "live", stage, title: "Signed, checked and live", text: `${invitation.acceptedName} signed on ${moment(invitation.acceptedAt)}` };
+  if (stage === "checked") return { key: "checked", stage, title: "Checked. Ready to go live", text: "Make them live to open their login and email them." };
+  if (stage === "signed") return { key: "signed", stage, title: "Signed. Please check", text: `${invitation.acceptedName}, ${invitation.acceptedTitle ? `${invitation.acceptedTitle}, ` : ""}${moment(invitation.acceptedAt)}. They can sign in once you approve.` };
   if (invitation.expired) return { key: "expired", title: "The link has expired", text: "Send a new one to continue." };
   if (invitation.emailState !== "SENT") return { key: "unsent", title: invitation.emailState === "FAILED" ? "The email didn't go out" : "The email may not have gone out", text: "Send it again, or copy the link and share it on WhatsApp." };
-  return { key: "waiting", title: invitation.openedAt ? "Opened, not signed yet" : "Invitation sent", text: invitation.openedAt ? `Opened ${moment(invitation.openedAt)}. Link works until ${moment(invitation.expiresAt)}.` : `To ${invitation.email}. Link works until ${moment(invitation.expiresAt)}.` };
+  const until = `Link works until ${moment(invitation.expiresAt)}.`;
+  return { key: stage, stage, title: stage === "opened" ? "Opened, not signed yet" : "Invitation sent", text: stage === "opened" ? `Opened ${moment(invitation.openedAt)}. ${until}` : `To ${invitation.email}. ${until}` };
+}
+
+const EMAIL = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>".]{2,}$/;
+export const goodEmail = value => EMAIL.test(value);
+/** Emails typed or pasted with commas, semicolons, spaces or new lines between them, each once. */
+export function addEmails(list, text) {
+  return [...new Set([...list, ...text.split(/[,;\s]+/).map(entry => entry.toLowerCase()).filter(Boolean)])];
 }
 
 /** The details worth showing, and the names of the ones nobody has filled in. */
-export function partnerFacts(partner) {
+export function partnerFacts(partner, paid = true) {
   const address = [partner.registeredAddress, partner.city, partner.state, partner.pincode].filter(Boolean).join(", ");
   const all = [
     ["Contact", partner.primaryContactName], ["Phone", partner.primaryContactPhone, "tel:"], ["Other phone", partner.alternateContactPhone, "tel:"], ["Email", partner.primaryContactEmail, "mailto:"],
@@ -129,5 +182,5 @@ export function partnerFacts(partner) {
     ["GSTIN", partner.gstin], ["PAN", partner.pan], ["TAN", partner.tan], ["FSSAI", partner.fssai],
     ["Bank", [partner.bankName, partner.maskedAccountNumber].filter(Boolean).join(", ")], ["Account name", partner.accountHolderName], ["IFSC", partner.ifsc], ["UPI", partner.upiId],
   ];
-  return { filled: all.filter(([, value]) => value), missing: all.filter(([label, value]) => !value && ["GSTIN", "PAN", "Bank", "Address"].includes(label)).map(([label]) => label === "Bank" ? "bank account" : label === "Address" ? "address" : label) };
+  return { filled: all.filter(([, value]) => value), missing: all.filter(([label, value]) => !value && (paid ? ["GSTIN", "PAN", "Bank", "Address"] : ["GSTIN", "Address"]).includes(label)).map(([label]) => label === "Bank" ? "bank account" : label === "Address" ? "address" : label) };
 }

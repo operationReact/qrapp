@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -28,8 +29,9 @@ export function PartnerForm({ partner, locations, saving, error, onSave, onClose
     if (saving) return;
     setTried(true);
     if (!problem) { onSave(partnerBody(form, partner), logo?.file, place); return; }
-    setSection(COMPANY.includes(problem.field) ? "company" : BANK.includes(problem.field) ? "bank" : "basics");
-    requestAnimationFrame(() => { const input = document.getElementById(`partner-${problem.field}`); input?.scrollIntoView({ block: "center" }); input?.focus({ preventScroll: true }); });
+    // Open the section and move there at once. A moment later could pull the cursor away from what is being typed.
+    flushSync(() => setSection(COMPANY.includes(problem.field) ? "company" : BANK.includes(problem.field) ? "bank" : "basics"));
+    const input = document.getElementById(`partner-${problem.field}`); input?.scrollIntoView({ block: "center" }); input?.focus({ preventScroll: true });
   }
   const field = (name, label, { full, ...input } = {}) => { const bad = tried && problem?.field === name; return <label className={`kh-field ${full ? "mx-full" : ""}`}>{label}<input id={`partner-${name}`} type="text" autoComplete="off" value={form[name] ?? ""} aria-invalid={bad || undefined} onChange={e => change({ [name]: CAPITALS.includes(name) ? e.target.value.toUpperCase() : e.target.value })} {...input} />{bad && <span className="pf-bad">{problem.message}</span>}</label>; };
   const close = () => { if (saving) return; if (dirty) setLeaving(true); else onClose(); };
@@ -47,7 +49,7 @@ export function PartnerForm({ partner, locations, saving, error, onSave, onClose
           {field("primaryContactEmail", "Email", { full: true, type: "email", inputMode: "email", maxLength: 254 })}
           {partner && field("alternateContactPhone", "Other phone", { full: true, type: "tel", inputMode: "tel", maxLength: 20 })}
           {!partner && locations?.length > 0 && <div className="mx-full"><span className="mx-label">Location</span><div className="pf-chips" role="group" aria-label="Location">{locations.map(location => <button key={location.id} type="button" className="pf-chip" aria-pressed={place?.id === location.id} onClick={() => { setDirty(true); setPlace(place?.id === location.id ? null : location); }}>{location.name}</button>)}</div></div>}
-          {!partner && <p className="kh-note mx-full pa-next">Next, you invite them by email. They add their own company, tax and bank details.</p>}
+          {!partner && <p className="kh-note mx-full pa-next">Next, you invite them by email. They add their own company details.</p>}
         </>}
         {section === "company" && <>
           {field("legalName", "Registered company name", { full: true, maxLength: 200 })}

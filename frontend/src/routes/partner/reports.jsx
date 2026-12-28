@@ -7,6 +7,7 @@ import { usePartner } from "@/context/PartnerContext";
 import { InsightLoading } from "@/components/partner/PartnerInsightsComponents";
 import { ExecutivePdfButton, ReportCard, ReportFilters, useReportExports } from "@/components/partner/PartnerReportsComponents";
 import { businessToday, REPORT_MAX_RANGE_DAYS, reportErrorMessage, REPORT_META, reportParams, resolveRange, validateRange } from "@/lib/partnerReports";
+import { usePartnerEarns } from "@/query/options/partner-finance";
 import { partnerReportCatalogOptions, partnerReportSummaryOptions } from "@/query/options/partner-reports";
 
 export const Route = createFileRoute("/partner/reports")({ component: PartnerReports });
@@ -21,7 +22,8 @@ function PartnerReports() {
   const catalog = useQuery(partnerReportCatalogOptions());
   const rangeError = validateRange(range, today, catalog.data?.maxRangeDays || REPORT_MAX_RANGE_DAYS);
   const filters = { locationId: location, ...range };
-  const descriptors = useMemo(() => catalog.data?.reports || [], [catalog.data?.reports]);
+  const earns = usePartnerEarns();
+  const descriptors = useMemo(() => (catalog.data?.reports || []).filter(({ type }) => earns || type !== "finance"), [catalog.data?.reports, earns]);
   const summaries = useQueries({
     queries: descriptors.map((descriptor) => partnerReportSummaryOptions(
       descriptor.type,

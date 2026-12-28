@@ -105,6 +105,7 @@ public class SecurityConfig {
                                 "/api/public/partner-onboarding/open",
                                 "/api/public/partner-onboarding/document",
                                 "/api/public/partner-onboarding/accept",
+                                "/api/public/partner-onboarding/code",
                                 "/api/public/operator-agreement/review",
                                 "/api/public/operator-agreement/pdf",
                                 "/api/public/operator-agreement/return",

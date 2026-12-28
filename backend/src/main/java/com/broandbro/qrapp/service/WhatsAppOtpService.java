@@ -275,6 +275,17 @@ public class WhatsAppOtpService {
         consume(PhoneNumberNormalizer.normalize(accountPhone), submittedOtp, OtpPurpose.ACCOUNT_DELETION);
     }
 
+    /** Sent to the invited partner's own number, so a colleague copied on the email cannot sign. */
+    public void requestPartnerSigningOtp(String partnerPhone) {
+        requestOtp(PhoneNumberNormalizer.normalize(partnerPhone), OtpPurpose.PARTNER_SIGNING, null, null, null);
+    }
+
+    // Wrong attempts must be counted even though the caller sees an error.
+    @Transactional(noRollbackFor = OtpException.class)
+    public void verifyPartnerSigningOtp(String partnerPhone, String submittedOtp) {
+        consume(PhoneNumberNormalizer.normalize(partnerPhone), submittedOtp, OtpPurpose.PARTNER_SIGNING);
+    }
+
     private java.util.Optional<com.broandbro.qrapp.entity.User> findPasswordRecoveryAccount(String phone) {
         // Legacy seeded accounts store the national number; OTPs remain canonical E.164.
         var canonical = userRepository.findByPhone(phone);
