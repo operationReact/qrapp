@@ -34,7 +34,7 @@ import java.util.Set;
 public class ProductCatalogService {
     private static final long MAX_IMAGE_BYTES = 5L * 1024 * 1024;
     private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
-    private static final Set<String> NEGATIVE_MOVEMENTS = Set.of("SALE", "DAMAGE", "WASTAGE");
+    private static final Set<String> NEGATIVE_MOVEMENTS = Set.of("SALE", "DAMAGE", "WASTAGE", "REDUCE_STOCK");
 
     private final ProductRepository productRepository;
     private final LocationProductRepository locationProductRepository;
@@ -58,6 +58,8 @@ public class ProductCatalogService {
     private MenuRepository menuRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private InventoryRepository legacyInventoryRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.broandbro.qrapp.mrp.MrpBatchBook mrpBatchBook;
 
     @Transactional(readOnly = true)
     public List<ProductResponse> publicProducts(Long locationId) {
@@ -185,6 +187,7 @@ public class ProductCatalogService {
             movement.setReason("Catalogue edit stock adjustment");
             movement.setChangedBy(actor.getId());
             movementRepository.save(movement);
+            if (delta < 0 && mrpBatchBook != null) mrpBatchBook.writeOffMissing(assignment.getId(), after);
         }
         inventory.setLowStockThreshold(request.getLowStockThreshold() == null ? 5L : request.getLowStockThreshold());
         inventoryRepository.save(inventory);
@@ -716,8 +719,32 @@ public class ProductCatalogService {
         movement.setReferenceId(request.getReferenceId());
         movement.setChangedBy(actor.getId());
         movementRepository.save(movement);
+        if (delta < 0 && mrpBatchBook != null) mrpBatchBook.writeOffMissing(assignment.getId(), after);
         syncProjection(assignment);
         return toResponse(assignment);
+    }
+
+    /**
+     * What the supplier's bill says about a product: what one unit costs, and its HSN and GST rate when the product
+     * has none yet. A rate already chosen is kept.
+     */
+    @Transactional
+    public void applyPurchase(Long productId, Long locationId, java.math.BigDecimal unitCost, String hsn,
+                              java.math.BigDecimal gstRate, Authentication authentication) {
+        requireLocation(actor(authentication), locationId);
+        LocationProduct assignment = assignment(productId, locationId);
+        assignment.setCostPrice(unitCost);
+        Product product = assignment.getProduct();
+        boolean changed = false;
+        if (hsn != null && (product.getHsnSac() == null || product.getHsnSac().isBlank())) { product.setHsnSac(hsn); changed = true; }
+        if (gstRate != null && product.getTaxProfile() == null) {
+            String code = switch (gstRate.stripTrailingZeros().toPlainString()) {
+                case "0" -> "GST_0"; case "5" -> "GST_5_INTRA"; case "18" -> "GST_18_INTRA"; case "40" -> "GST_40_INTRA"; default -> null; };
+            var profile = code == null ? java.util.Optional.<com.broandbro.qrapp.entity.TaxProfile>empty() : taxProfileRepository.findByCode(code);
+            if (profile.isPresent()) { product.setTaxProfile(profile.get()); changed = true; }
+        }
+        locationProductRepository.save(assignment);
+        if (changed) { productRepository.save(product); syncProjections(product); } else syncProjection(assignment);
     }
 
     @Transactional(readOnly = true)

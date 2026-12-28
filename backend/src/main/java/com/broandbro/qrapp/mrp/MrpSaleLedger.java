@@ -21,6 +21,7 @@ public class MrpSaleLedger {
     private final JdbcTemplate db;
     private final EntityManager em;
     private final MrpPurchaseService purchases;
+    private final MrpBatchBook book;
     private record Batch(long id,long remaining,LocalDate expiry) {}
     @Transactional
     public void capture(MenuItem menu,OrderItem item) {
@@ -35,15 +36,18 @@ public class MrpSaleLedger {
         if(rows.isEmpty())return;
         var row=rows.get(0);long assignment=((Number)row.get("id")).longValue(),qty=item.getQuantity();
         long before=((Number)row.get("available_quantity")).longValue()+qty;
+        // Stock that left the shelf without a record must not block the cost of every later sale.
+        book.writeOffMissing(assignment,before);
         List<Batch> batches=db.query("""
             SELECT id,remaining,expiry_date FROM mrp_purchase_batch WHERE location_product_id=? AND remaining>0
               ORDER BY expiry_date NULLS LAST,id FOR UPDATE
             """,(rs,n)->new Batch(rs.getLong("id"),rs.getLong("remaining"),rs.getObject("expiry_date",LocalDate.class)),assignment);
-        // FEFO is safe for accounting only when the tracked stock reconciles with actual stock.
+        // Units sold are counted from stock without a bill first, then from the batch that expires first.
         long tracked=batches.stream().mapToLong(Batch::remaining).sum();
-        boolean reconcilable=tracked<=before&&before>=qty
-                &&batches.stream().noneMatch(b->b.expiry()!=null&&b.expiry().isBefore(BusinessTime.today()));
-        long allocatable=reconcilable?Math.max(0,qty-(before-tracked)):0;
+        LocalDate today=BusinessTime.today();
+        batches=batches.stream().filter(b->b.expiry()==null||!b.expiry().isBefore(today)).toList();
+        long sellable=batches.stream().mapToLong(Batch::remaining).sum();
+        long allocatable=before<qty?0:Math.min(sellable,Math.max(0,qty-(before-tracked)));
         boolean known=allocatable==qty;
         boolean taxVerified=row.get("tax_profile_id")!=null&&Objects.equals(((Number)row.get("tax_profile_id")).longValue(),item.getTaxProfileId())
                 &&row.get("hsn_sac")!=null&&Objects.equals(row.get("hsn_sac"),item.getHsnSac())&&item.getTaxableAmount()!=null&&item.getTotalTax()!=null;
@@ -77,7 +81,9 @@ public class MrpSaleLedger {
             SELECT a.order_item_id,round(sum(b.gross_cost*a.quantity/b.quantity),2) gross_cost,
              round(sum(CASE WHEN b.itc_status='ELIGIBLE' THEN b.input_tax*a.quantity/b.quantity ELSE 0 END),2) credit,
              bool_or(b.itc_status='PENDING') pending
-            FROM mrp_sale_batch a JOIN mrp_purchase_batch b ON b.id=a.batch_id GROUP BY a.order_item_id
+            FROM mrp_sale_batch a JOIN mrp_purchase_batch b ON b.id=a.batch_id
+            WHERE a.order_item_id IN (SELECT i.id FROM orders x JOIN order_item i ON i.order_id=x.id WHERE x.location_id=? AND x.created_at>=? AND x.created_at<?)
+            GROUP BY a.order_item_id
           ), lines AS (
             SELECT oi.id, o.order_number, o.created_at::date AS sale_date, mi.name,oi.quantity,
               oi.total_customer_price AS sales,oi.total_tax AS gst,oi.taxable_amount AS taxable,
@@ -105,6 +111,6 @@ public class MrpSaleLedger {
             margin,status,venue_share AS "venueShare",platform_share AS "platformShare",
             CASE WHEN margin IS NOT NULL AND operator_pct IS NOT NULL THEN margin-venue_share-platform_share END AS "operatorShare"
           FROM shares ORDER BY sale_date DESC,id DESC
-          """,location,from.atStartOfDay(),to.plusDays(1).atStartOfDay());
+          """,location,from.atStartOfDay(),to.plusDays(1).atStartOfDay(),location,from.atStartOfDay(),to.plusDays(1).atStartOfDay());
     }
 }

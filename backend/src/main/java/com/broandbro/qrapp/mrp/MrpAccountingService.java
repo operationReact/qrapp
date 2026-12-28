@@ -28,7 +28,7 @@ public class MrpAccountingService {
     private final ObjectMapper json;
 
     static final String[] HEADERS={"buyer_gstin","supplier_gstin","invoice_number","invoice_date","invoice_total","input_tax","availability"};
-    static final String[] PURCHASE_COLUMNS={"receipt_id","invoice_date","supplier","supplier_gstin","buyer_gstin","invoice_number","invoice_total","product","batch_id","batch_code","hsn","expiry_date","quantity","remaining","gross_cost","input_tax","itc_status","itc_evidence","reviewed_by","reviewed_at","invoice_file"};
+    static final String[] PURCHASE_COLUMNS={"receipt_id","invoice_date","supplier","supplier_gstin","buyer_gstin","invoice_number","invoice_total","product","batch_id","batch_code","hsn","expiry_date","quantity","remaining","written_off","gross_cost","input_tax","itc_status","itc_evidence","reviewed_by","reviewed_at","invoice_file","other_amount","other_tax"};
     static final String[] SALES_COLUMNS={"id","orderNumber","saleDate","name","quantity","sales","gst","taxable","grossCost","credit","margin","status","operatorShare","venueShare","platformShare"};
     static final String[] RECON_COLUMNS={"reconciliationId","buyerGstin","statementPeriod","sourceSha256","supplierGstin","invoiceNumber","invoiceDate","receiptId","bookTotal","bookTax","statementTotal","statementTax","availability","status"};
     record Invoice(String buyer,String supplier,String number,LocalDate date,BigDecimal total,BigDecimal tax,String availability) {
@@ -74,11 +74,11 @@ public class MrpAccountingService {
         List<Invoice> invoices=parse(file,buyer,period);
         var books=db.queryForList("""
             SELECT r.id,r.supplier_gstin AS "supplierGstin",r.invoice_number AS "invoiceNumber",r.invoice_date AS "invoiceDate",
-              r.invoice_total AS "bookTotal",sum(b.input_tax) AS "bookTax",
-              EXISTS(SELECT 1 FROM mrp_purchase_receipt x WHERE x.id<>r.id AND x.buyer_gstin=r.buyer_gstin
+              r.invoice_total AS "bookTotal",sum(b.input_tax)+r.other_tax AS "bookTax",
+              EXISTS(SELECT 1 FROM mrp_purchase_receipt x WHERE x.id<>r.id AND x.cancelled_at IS NULL AND x.buyer_gstin=r.buyer_gstin
                 AND x.supplier_gstin=r.supplier_gstin AND lower(x.invoice_number)=lower(r.invoice_number) AND x.invoice_date=r.invoice_date) AS duplicate
             FROM mrp_purchase_receipt r JOIN mrp_purchase_batch b ON b.receipt_id=r.id
-            WHERE r.location_id=? AND r.buyer_gstin=? AND r.invoice_date<=?
+            WHERE r.location_id=? AND r.cancelled_at IS NULL AND r.buyer_gstin=? AND r.invoice_date<=?
             GROUP BY r.id ORDER BY r.id LIMIT 20001
             """,location,buyer,period.atEndOfMonth());
         if(books.size()>20000)throw MrpPurchaseService.bad("reconciliation_too_many_receipts");
@@ -133,11 +133,11 @@ public class MrpAccountingService {
         if(!"purchases".equals(kind))throw MrpPurchaseService.bad("invalid_export_kind");
         return csv(PURCHASE_COLUMNS,db.queryForList("""
             SELECT r.id receipt_id,r.invoice_date,r.supplier,r.supplier_gstin,r.buyer_gstin,r.invoice_number,r.invoice_total,
-              p.name product,b.id batch_id,b.batch_code,b.hsn,b.expiry_date,b.quantity,b.remaining,b.gross_cost,b.input_tax,b.itc_status,
-              b.itc_evidence,b.itc_reviewed_by reviewed_by,b.itc_reviewed_at reviewed_at,r.file_name invoice_file
+              p.name product,b.id batch_id,b.batch_code,b.hsn,b.expiry_date,b.quantity,b.remaining,b.written_off,b.gross_cost,b.input_tax,b.itc_status,
+              b.itc_evidence,b.itc_reviewed_by reviewed_by,b.itc_reviewed_at reviewed_at,r.file_name invoice_file,r.other_amount,r.other_tax
             FROM mrp_purchase_receipt r JOIN mrp_purchase_batch b ON b.receipt_id=r.id
             JOIN location_product lp ON lp.id=b.location_product_id JOIN product_master p ON p.id=lp.product_id
-            WHERE r.location_id=? AND r.invoice_date BETWEEN ? AND ? ORDER BY r.invoice_date,r.id,b.id
+            WHERE r.location_id=? AND r.cancelled_at IS NULL AND r.invoice_date BETWEEN ? AND ? ORDER BY r.invoice_date,r.id,b.id
             """,location,from,to));
     }
     static byte[] reconciliationCsv(Snapshot snapshot){

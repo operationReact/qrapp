@@ -75,9 +75,20 @@ class BillReaderTest {
         assertThat(first.path("image_url").asText()).isEqualTo("data:image/jpeg;base64,AQ==");
         assertThat(photo.path("store").asBoolean(true)).isFalse();
         JsonNode schema = photo.at("/text/format/schema");
-        assertThat(schema.at("/properties/line_items/items/required").size()).isEqualTo(5);
+        assertThat(schema.at("/properties/line_items/items/required").size()).isEqualTo(7);
         assertThat(schema.path("required").size()).isEqualTo(schema.path("properties").size());
         assertThat(JSON.<JsonNode>valueToTree(BillReader.request("m", new byte[]{1}, "application/pdf")).at("/input/0/content/0/type").asText()).isEqualTo("input_file");
+    }
+
+    @Test
+    void readsEachItemsOwnGstRateAndTheBuyersNumber() throws Exception {
+        var d = read(GOOD.replace("\"amount\":2800}", "\"amount\":2800,\"gst_rate\":40,\"hsn\":\"2202 10\"}")
+                .replace("\"amount\":750.5}", "\"amount\":750.5,\"gst_rate\":90,\"hsn\":\"12\"}").replace("\"bill_number\"", "\"buyer_gstin\":\"36 pqrsx1234f1z9\",\"bill_number\""));
+        assertThat(d.buyerGstin()).isEqualTo("36PQRSX1234F1Z9");
+        assertThat(d.items().get(0).gstRate()).isEqualByComparingTo("40");
+        assertThat(d.items().get(0).hsn()).isEqualTo("220210");
+        assertThat(d.items().get(1).gstRate()).isNull();
+        assertThat(d.items().get(1).hsn()).isNull();
     }
 
     @Test

@@ -7,7 +7,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { rupees } from "@/lib/expenseBills";
 import { profitOn } from "@/lib/itemCosts";
 import { createBody, mrpError, packText, productForm, productProblem, updateBody } from "@/lib/mrpProduct";
-import { assignCatalogProduct, createCatalogProduct, getSimilarCatalogProducts, reuseCatalogProductImage, updateCatalogProduct, uploadCatalogImage } from "@/services/mrp-product-service";
+import { withoutGst } from "@/lib/mrpGst";
+import { assignCatalogProduct, createCatalogProduct, getMrpSetup, getSimilarCatalogProducts, reuseCatalogProductImage, updateCatalogProduct, uploadCatalogImage } from "@/services/mrp-product-service";
 import { productImage, ProductPhoto, ProductThumb } from "./ProductPhoto";
 
 /** Adds a product to one location, or edits the one given. */
@@ -19,7 +20,9 @@ export function ProductForm({ product, locationId, categories, onSaved, onClose 
   // A category that isn't offered as a button is typed instead.
   const [naming, setNaming] = useState(() => Boolean(product?.categoryName) && !categories.includes(product.categoryName));
   const change = patch => { setDirty(true); setForm(current => ({ ...current, ...patch })); };
-  const problem = productProblem(form, isNew), profit = profitOn(form.mrp, form.costPrice);
+  const gstRates = useQuery({ queryKey: ["mrp-setup", locationId], queryFn: () => getMrpSetup(locationId), select: setup => setup.rates });
+  const gst = gstRates.data?.find(rate => String(rate.id) === form.taxProfileId), price = gst && Number(form.mrp) > 0 ? withoutGst(form.mrp, gst.rate) : null;
+  const problem = productProblem(form, isNew), profit = profitOn(price?.sales ?? form.mrp, form.costPrice);
 
   const [similarName, setSimilarName] = useState("");
   useEffect(() => { const timer = setTimeout(() => setSimilarName(form.name.trim()), 350); return () => clearTimeout(timer); }, [form.name]);
@@ -70,7 +73,11 @@ export function ProductForm({ product, locationId, categories, onSaved, onClose 
         <label className="kh-field">Pack size<input type="text" maxLength={120} autoComplete="off" placeholder="300 ml" {...field("variantIdentity")} /></label>
         <label className="kh-field">MRP<span className="pf-money pf-pre"><i>₹</i><input type="number" inputMode="decimal" min="0" step="any" placeholder="0" {...field("mrp")} /></span>{note("mrp")}</label>
         <label className="kh-field">You pay<span className="pf-money pf-pre"><i>₹</i><input type="number" inputMode="decimal" min="0" step="any" placeholder="Not set" {...field("costPrice")} /></span>{note("costPrice")}</label>
-        {profit && <p className={`mx-profit mx-full ${profit.amount < 0 ? "as-lossy" : ""}`}>{profit.amount < 0 ? `You'd lose ${rupees(-profit.amount)} on each one.` : <>You keep <b>{rupees(profit.amount)}</b> on each one ({profit.percent}%).</>}</p>}
+        <div className="mx-full mx-gst"><span className="mx-label">GST and HSN on the supplier’s bill</span>
+          <div className="mx-gstrow"><div className="pf-seg" role="group" aria-label="GST rate">{(gstRates.data || []).map(rate => <button key={rate.id} type="button" aria-pressed={form.taxProfileId === String(rate.id)} onClick={() => change({ taxProfileId: String(rate.id) })}>{Number(rate.rate)}%</button>)}</div>
+            <label className="kh-field"><span className="kh-sr">HSN code</span><input type="text" inputMode="numeric" maxLength={11} autoComplete="off" placeholder="HSN" {...field("hsnSac")} /></label></div>{note("hsnSac")}
+          {!gst && gstRates.isSuccess && <span className="kh-sub">Not chosen yet, so it’s billed at 5%.</span>}</div>
+        {profit && <p className={`mx-profit mx-full ${profit.amount < 0 ? "as-lossy" : ""}`}>{price?.gst > 0 && `${rupees(price.gst)} of the MRP is GST. `}{profit.amount < 0 ? `You'd lose ${rupees(-profit.amount)} on each one.` : <>You keep <b>{rupees(profit.amount)}</b> on each one ({profit.percent}%).</>}{price?.gst > 0 && " Enter what you pay without GST if your GST number is on the bill."}</p>}
         {isNew && <><label className="kh-field">Stock now<input type="number" inputMode="numeric" min="0" step="1" placeholder="0" {...field("initialStock")} />{note("initialStock")}</label>
           <label className="kh-field">Warn me at<input type="number" inputMode="numeric" min="0" step="1" {...field("lowStockThreshold")} />{note("lowStockThreshold")}</label></>}
 

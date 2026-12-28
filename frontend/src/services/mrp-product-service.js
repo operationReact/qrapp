@@ -99,6 +99,10 @@ export const discardProductAiImage = (id, sessionId) =>
 const engine = "/api/mrp-product/engine";
 const engineGet = (path, locationId, params = {}) => apiClient.get(engine + path, { params: { locationId, ...params } }).then(r => r.data);
 export const getMrpPurchases = locationId => engineGet("/purchases", locationId);
+export const getMrpSetup = locationId => engineGet("/setup", locationId);
+export const saveMrpProductGst = (locationId, body) => apiClient.put(engine + "/product-gst", body, { params: { locationId } });
+export const undoMrpPurchase = (locationId, id) => apiClient.post(engine + "/purchases/" + id + "/cancel", null, { params: { locationId } });
+export const getMrpPurchaseFile = (locationId, id) => apiClient.get(engine + "/purchases/" + id + "/file", { params: { locationId }, responseType: "blob" }).then(r => r.data);
 export const getMrpBatches = locationId => engineGet("/batches", locationId);
 export const getMrpTerms = locationId => engineGet("/terms", locationId);
 export const getMrpMargins = (locationId, from, to) => engineGet("/margins", locationId, { from, to });

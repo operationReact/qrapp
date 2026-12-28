@@ -42,6 +42,22 @@ public class MrpEngineController {
     }
     @GetMapping("/purchases")
     public List<Map<String,Object>> purchases(Authentication auth,@RequestParam Long locationId){return purchases.purchases(auth,locationId);}
+    @GetMapping("/setup")
+    public Map<String,Object> setup(Authentication auth,@RequestParam Long locationId){return purchases.setup(auth,locationId);}
+    @PutMapping("/product-gst")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPERUSER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void productGst(Authentication auth,@RequestParam Long locationId,@RequestBody MrpPurchaseService.ProductGst request){purchases.saveProductGst(auth,locationId,request);}
+    @PostMapping("/purchases/{id}/cancel")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','SUPERUSER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cancel(Authentication auth,@RequestParam Long locationId,@PathVariable Long id){purchases.cancel(auth,locationId,id);}
+    @GetMapping("/purchases/{id}/file")
+    public ResponseEntity<byte[]> file(Authentication auth,@RequestParam Long locationId,@PathVariable Long id){
+        var file=purchases.file(auth,locationId,id);
+        return ResponseEntity.ok().header("X-Content-Type-Options","nosniff").header(HttpHeaders.CACHE_CONTROL,"private, no-store")
+            .contentType(MediaType.parseMediaType(file.type())).body(file.bytes());
+    }
     @GetMapping("/batches")
     public List<Map<String,Object>> batches(Authentication auth,@RequestParam Long locationId){return purchases.batches(auth,locationId);}
     @PutMapping("/batches/{id}/itc")

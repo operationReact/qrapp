@@ -25,12 +25,13 @@ export const productForm = product => ({
   mrp: product?.mrp == null ? "" : String(Number(product.mrp)),
   // The server stores an unknown cost as zero.
   costPrice: Number(product?.costPrice) > 0 ? String(Number(product.costPrice)) : "",
-  initialStock: "", lowStockThreshold: "5",
+  initialStock: "", lowStockThreshold: "5", taxProfileId: product?.taxProfileId == null ? "" : String(product.taxProfileId), hsnSac: product?.hsnSac || "",
 });
 
 const details = (form, locationId) => ({
   name: form.name.trim(), brand: form.brand.trim(), description: form.description.trim(), variantIdentity: form.variantIdentity.trim(),
   categoryName: form.categoryName.trim(), isVeg: form.isVeg, mrp: Number(form.mrp), costPrice: Number(form.costPrice || 0), locationId: Number(locationId),
+  taxProfileId: form.taxProfileId ? Number(form.taxProfileId) : null, hsnSac: form.hsnSac.replace(/\s/g, "") || null,
 });
 
 export const createBody = (form, locationId) => ({ ...details(form, locationId), initialStock: Number(form.initialStock || 0), lowStockThreshold: Number(form.lowStockThreshold || 0) });
@@ -38,8 +39,11 @@ export const createBody = (form, locationId) => ({ ...details(form, locationId),
 /** Sends back everything the form doesn't show, and never stock: that only changes through stock movements. */
 export const updateBody = (form, locationId, product, assignment) => ({
   ...details(form, locationId), active: product.active, visible: assignment.visible, available: assignment.available,
-  taxProfileId: product.taxProfileId, hsnSac: product.hsnSac, lowStockThreshold: assignment.lowStockThreshold ?? 5,
+  lowStockThreshold: assignment.lowStockThreshold ?? 5,
 });
+
+/** What one sale leaves before costs: the MRP without its GST, once the product has a GST rate. */
+export const priceWithoutGst = product => (product?.taxProfileId != null && Number(product.taxableAmount) > 0 ? Number(product.taxableAmount) : product?.mrp);
 
 const whole = value => /^\d+$/.test(String(value).trim());
 
@@ -47,6 +51,7 @@ export function productProblem(form, isNew) {
   if (!form.name.trim()) return { field: "name", message: "Enter the product's name." };
   if (!(Number(form.mrp) > 0)) return { field: "mrp", message: "Enter the MRP on the pack." };
   if (form.costPrice !== "" && !(Number(form.costPrice) >= 0)) return { field: "costPrice", message: "Enter what you pay for one." };
+  if (form.hsnSac && !/^\d{4}(\d{2}){0,2}$/.test(form.hsnSac.replace(/\s/g, ""))) return { field: "hsnSac", message: "HSN has 4, 6 or 8 digits." };
   if (isNew && form.initialStock !== "" && !whole(form.initialStock)) return { field: "initialStock", message: "Enter a whole number." };
   if (isNew && !whole(form.lowStockThreshold)) return { field: "lowStockThreshold", message: "Enter a whole number." };
   return null;
