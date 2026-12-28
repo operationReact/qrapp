@@ -82,6 +82,7 @@ import { Route as AdminFinancialReviewRouteImport } from './routes/admin/financi
 import { Route as AdminEarningsRouteImport } from './routes/admin/earnings'
 import { Route as AdminCustomerCompaniesRouteImport } from './routes/admin/customer-companies'
 import { Route as AdminCostExpensesRouteImport } from './routes/admin/cost-expenses'
+import { Route as AdminCompanyDocumentsRouteImport } from './routes/admin/company-documents'
 import { Route as AdminBackgroundTasksRouteImport } from './routes/admin/background-tasks'
 import { Route as AdminAgreementsRouteImport } from './routes/admin/agreements'
 import { Route as authRegisterRouteImport } from './routes/(auth)/register'
@@ -511,6 +512,11 @@ const AdminCostExpensesRoute = AdminCostExpensesRouteImport.update({
   path: '/cost-expenses',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminCompanyDocumentsRoute = AdminCompanyDocumentsRouteImport.update({
+  id: '/company-documents',
+  path: '/company-documents',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminBackgroundTasksRoute = AdminBackgroundTasksRouteImport.update({
   id: '/background-tasks',
   path: '/background-tasks',
@@ -888,6 +894,7 @@ export interface FileRoutesByFullPath {
   '/register': typeof authRegisterRoute
   '/admin/agreements': typeof AdminAgreementsRoute
   '/admin/background-tasks': typeof AdminBackgroundTasksRoute
+  '/admin/company-documents': typeof AdminCompanyDocumentsRoute
   '/admin/cost-expenses': typeof AdminCostExpensesRoute
   '/admin/customer-companies': typeof AdminCustomerCompaniesRoute
   '/admin/earnings': typeof AdminEarningsRoute
@@ -1022,6 +1029,7 @@ export interface FileRoutesByTo {
   '/register': typeof authRegisterRoute
   '/admin/agreements': typeof AdminAgreementsRoute
   '/admin/background-tasks': typeof AdminBackgroundTasksRoute
+  '/admin/company-documents': typeof AdminCompanyDocumentsRoute
   '/admin/cost-expenses': typeof AdminCostExpensesRoute
   '/admin/customer-companies': typeof AdminCustomerCompaniesRoute
   '/admin/earnings': typeof AdminEarningsRoute
@@ -1160,6 +1168,7 @@ export interface FileRoutesById {
   '/(auth)/register': typeof authRegisterRoute
   '/admin/agreements': typeof AdminAgreementsRoute
   '/admin/background-tasks': typeof AdminBackgroundTasksRoute
+  '/admin/company-documents': typeof AdminCompanyDocumentsRoute
   '/admin/cost-expenses': typeof AdminCostExpensesRoute
   '/admin/customer-companies': typeof AdminCustomerCompaniesRoute
   '/admin/earnings': typeof AdminEarningsRoute
@@ -1299,6 +1308,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/admin/agreements'
     | '/admin/background-tasks'
+    | '/admin/company-documents'
     | '/admin/cost-expenses'
     | '/admin/customer-companies'
     | '/admin/earnings'
@@ -1433,6 +1443,7 @@ export interface FileRouteTypes {
     | '/register'
     | '/admin/agreements'
     | '/admin/background-tasks'
+    | '/admin/company-documents'
     | '/admin/cost-expenses'
     | '/admin/customer-companies'
     | '/admin/earnings'
@@ -1570,6 +1581,7 @@ export interface FileRouteTypes {
     | '/(auth)/register'
     | '/admin/agreements'
     | '/admin/background-tasks'
+    | '/admin/company-documents'
     | '/admin/cost-expenses'
     | '/admin/customer-companies'
     | '/admin/earnings'
@@ -2225,6 +2237,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCostExpensesRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/company-documents': {
+      id: '/admin/company-documents'
+      path: '/company-documents'
+      fullPath: '/admin/company-documents'
+      preLoaderRoute: typeof AdminCompanyDocumentsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/background-tasks': {
       id: '/admin/background-tasks'
       path: '/background-tasks'
@@ -2665,6 +2684,7 @@ declare module '@tanstack/react-router' {
 interface AdminRouteChildren {
   AdminAgreementsRoute: typeof AdminAgreementsRoute
   AdminBackgroundTasksRoute: typeof AdminBackgroundTasksRoute
+  AdminCompanyDocumentsRoute: typeof AdminCompanyDocumentsRoute
   AdminCostExpensesRoute: typeof AdminCostExpensesRoute
   AdminCustomerCompaniesRoute: typeof AdminCustomerCompaniesRoute
   AdminEarningsRoute: typeof AdminEarningsRoute
@@ -2742,6 +2762,7 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminAgreementsRoute: AdminAgreementsRoute,
   AdminBackgroundTasksRoute: AdminBackgroundTasksRoute,
+  AdminCompanyDocumentsRoute: AdminCompanyDocumentsRoute,
   AdminCostExpensesRoute: AdminCostExpensesRoute,
   AdminCustomerCompaniesRoute: AdminCustomerCompaniesRoute,
   AdminEarningsRoute: AdminEarningsRoute,

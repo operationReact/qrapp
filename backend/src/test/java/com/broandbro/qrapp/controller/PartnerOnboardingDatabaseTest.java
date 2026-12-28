@@ -65,7 +65,7 @@ class PartnerOnboardingDatabaseTest {
         db.execute("CREATE TABLE partner_location(id BIGINT PRIMARY KEY, partner_id BIGINT, location_id BIGINT, status TEXT)");
         db.execute("CREATE TABLE partner_user(partner_id BIGINT, user_id BIGINT, active BOOLEAN, created_at TIMESTAMPTZ, updated_at TIMESTAMPTZ, created_by TEXT, updated_by TEXT)");
         db.execute("CREATE TABLE partner_commission_agreement(partner_id BIGINT, rate_percent NUMERIC(7,4), commission_basis TEXT, status TEXT, effective_from DATE, effective_to DATE)");
-        for (String migration : List.of("V198__partner_online_onboarding.sql", "V200__partner_agreement_signatures.sql", "V212__partner_onboarding_check_and_copies.sql", "V214__partner_pictures_and_first_login.sql", "V215__partner_agreement_suggestions.sql")) {
+        for (String migration : List.of("V198__partner_online_onboarding.sql", "V200__partner_agreement_signatures.sql", "V212__partner_onboarding_check_and_copies.sql", "V214__partner_pictures_and_first_login.sql", "V215__partner_agreement_suggestions.sql", "V216__company_documents.sql")) {
             try (var in = new ClassPathResource("db/migration/" + migration).getInputStream()) {
                 db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             }
@@ -95,7 +95,7 @@ class PartnerOnboardingDatabaseTest {
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(encoder.encode(anyString())).thenReturn("encoded");
         invoices = mock(com.broandbro.qrapp.service.InvoiceConfigurationService.class);
-        controller = new PartnerOnboardingController(db, users, encoder, email, commissions, codes, new CompanySignature(invoices));
+        controller = new PartnerOnboardingController(db, users, encoder, email, commissions, codes, new CompanySignature(db, invoices));
         when(invoices.readAsset("signature")).thenReturn(Optional.empty());
         storage = mock(com.broandbro.qrapp.storage.ImageStorageService.class);
         art = new PartnerArtController(db, storage);
@@ -165,6 +165,17 @@ class PartnerOnboardingDatabaseTest {
         assertTrue(picture.getWidth() <= 900 && picture.getHeight() <= 300 && picture.getWidth() > 600, "Cut to the signature and made smaller");
         assertEquals(0xFFFFFF, picture.getRGB(2, 2) & 0xFFFFFF, "On white paper");
         assertNotNull(invite("10"));
+
+        // Choosing a director in Company documents changes who signs, with the same wording.
+        var papers = new CompanyDocumentsController(db, invoices);
+        long id = (Long) papers.addDirector("Second Director", "Director", new org.springframework.mock.web.MockMultipartFile("signature", "s.jpg", "image/jpeg", file.toByteArray()), admin).get("id");
+        assertEquals("director_consent_required", reason(() -> papers.sign(id, new CompanyDocumentsController.Consent(false), admin)));
+        assertEquals(true, papers.sign(id, new CompanyDocumentsController.Consent(true), admin).get("agreements"));
+        var now = controller.terms();
+        assertEquals("Second Director", now.get("signerName"));
+        assertEquals("1. Fixture clause", now.get("body"));
+        assertEquals(((java.util.Map<?, ?>) now.get("company")).get("signature"), now.get("signature"));
+        verify(invoices).signWith(any(byte[].class), eq("Second Director"), eq("Director"), eq("+919000000001"));
     }
 
     @Test

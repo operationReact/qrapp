@@ -68,6 +68,22 @@ public class InvoiceConfigurationService {
         }
     }
 
+    /** Puts a director's name and signature on every invoice made from now on. */
+    @Transactional
+    public void signWith(byte[] signature, String name, String designation, String by) {
+        var stored = storage.uploadLocationImageWithKey(signature, 0L, "invoice-signature", "image/png");
+        InvoiceConfiguration config = repository.findTopByOrderByIdAsc().orElseGet(() -> InvoiceConfiguration.builder().createdBy(by).build());
+        config.setSignatureAssetUrl(stored.url());
+        config.setSignatureAssetKey(stored.key());
+        config.setSignatureType("UPLOADED");
+        config.setSignatureEnabled(true);
+        config.setShowSignature(true);
+        config.setSignatoryName(name);
+        config.setSignatoryDesignation(designation);
+        config.setUpdatedBy(by);
+        repository.save(config);
+    }
+
     @Transactional(readOnly = true)
     public Optional<ImageStorageService.StoredContent> readAsset(String assetType) {
         InvoiceConfiguration config = findGlobal();

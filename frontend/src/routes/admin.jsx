@@ -56,7 +56,7 @@ function AdminLayoutContent() {
   const { setOpenMobile } = useSidebar();
   useEffect(() => { setOpenMobile(false); }, [pathname, setOpenMobile]);
   const isDashboard = pathname === "/admin" || pathname === "/admin/";
-  const isPartnerManagement = pathname === "/admin/partners" || pathname.startsWith("/admin/partners/");
+  const isPartnerManagement = pathname === "/admin/partners" || pathname.startsWith("/admin/partners/") || pathname === "/admin/company-documents"; // Full-page screens with their own heading.
   const isControlCenterHome = pathname === "/admin/control-center" || pathname === "/admin/control-center/";
   const hasControlCenterShell = isControlCenterHome || pathname.startsWith("/admin/control-center/");
   const isInvoiceManagement = pathname.startsWith("/admin/control-center/invoice-management");
