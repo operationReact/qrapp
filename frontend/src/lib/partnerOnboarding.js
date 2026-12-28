@@ -15,6 +15,11 @@ const MESSAGES = {
   resend_cooldown: "A code was sent a moment ago. Wait a minute before asking for another.", code_not_sent: "The WhatsApp code didn't go out. Try again in a minute.",
   pan_required: "Add the PAN so we can pay you.", cheque_required: "Add a photo of a cancelled cheque or passbook.", cheque_too_big: "That photo is too big. Take another one.", invalid_cheque: "That photo couldn't be read. Take another one.",
   signature_required: "Add your signature.", invalid_signature: "That signature couldn't be read. Clear it and sign again.",
+  suggestions_waiting: "We're still replying to your suggestions. You can sign after that.",
+  suggestions_already_sent: "Your suggestions were already sent. Open the link from your email again.",
+  suggestions_answered: "We've already replied. Open the link from your email again.",
+  too_many_suggestions: "You've sent several in the last hour. Wait a while and try again.",
+  field_too_long: "One of the answers is too long. Make it shorter.",
   account_numbers_do_not_match: "The two account numbers don't match.",
 };
 export const onboardingError = (error, fallback) => MESSAGES[error?.response?.data?.message] || fallback;

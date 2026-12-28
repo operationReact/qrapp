@@ -9,6 +9,7 @@ import { PARTNER_TERMS_DRAFT } from "@/content/partnerTermsDraft";
 import { addEmails, BASES, CHECKS, commissionProblem, commissionWords, goodEmail, onboardingState, partnerError, STAGES } from "@/lib/partnerAdmin";
 import { joined } from "@/lib/partnerOnboarding";
 import { PartnerScene } from "@/components/partner-onboarding/PartnerScene";
+import { PartnerSuggestions, PastSuggestions } from "./PartnerSuggestions";
 import { approvePartner, approvePartnerTerms, askPartnerToFix, cancelPartnerInvitation, getPartnerAgreementPdf, getPartnerCheque, getPartnerOnboarding, getPartnerTerms, invitePartner, saveOnboardingChecks, sendPartnerLogin } from "@/services/partner-service";
 
 /** Online onboarding for one partner: invite, follow, check what they sent, and open their login. */
@@ -28,15 +29,17 @@ export function PartnerInvite({ partner, art, links, start, onSeen, onEdit, onGo
   const copy = async () => { try { await navigator.clipboard.writeText(link); toast.success("Link copied"); } catch { toast.error("Couldn't copy the link."); } };
   if (status.isPending) return null;
   if (status.isError) return <p className="kh-error">Onboarding couldn&apos;t be loaded. <button type="button" className="kh-link" onClick={() => status.refetch()}>Try again</button></p>;
-  const { invitation, commission, signedBefore, defaultCc, art: made } = status.data, state = onboardingState(invitation), signed = invitation?.status === "COMPLETED", waiting = signed && !invitation.approvedAt;
+  const { invitation, commission, signedBefore, defaultCc, art: made, suggestions = [] } = status.data, asked = Boolean(invitation?.suggestionsAt), state = onboardingState(invitation), signed = invitation?.status === "COMPLETED", waiting = signed && !invitation.approvedAt;
 
   return <section className={`pa-invite is-${state.key}`} aria-label="Online onboarding">
     <div><h3>{state.title}</h3><p>{state.text}</p>{!signed && invitation?.cc?.length > 0 && <p>Copied: {invitation.cc.join(", ")}</p>}</div>
     {state.stage && <ol className="pa-track" aria-label={`Now: ${STAGES[state.stage]}`}>{Object.entries(STAGES).map(([key, label], n) => { const at = Object.keys(STAGES).indexOf(state.stage); return <li key={key} data-stage={key} className={n < at || state.stage === "live" ? "was" : n === at ? "now" : ""}><i aria-hidden="true">{(n < at || state.stage === "live") && <CheckIcon weight="bold" />}</i>{label}</li>; })}</ol>}
+    {asked && <PartnerSuggestions key={invitation.suggestionsAt} partner={partner} invitation={invitation} suggestions={suggestions} onAnswered={({ link: made, ...data }) => { fresh(data); setLink(made); if (data.invitation.emailState === "SENT") toast.success(`Reply emailed to ${invitation.email}`); else toast.error("Your reply is saved, but the email didn't go out. Copy the link and send it yourself."); }} />}
+    <PastSuggestions suggestions={suggestions} />
     {state.key === "live" && invitation.loginSentAt && <LoginSent invitation={invitation} busy={again.isPending} onAgain={() => again.mutate()} />}
     {waiting && <PartnerChecks key={invitation.id} partner={partner} art={art} made={made} places={(links || []).filter(link => link.status === "ACTIVE").map(link => link.locationName)} invitation={invitation} onSaved={fresh} onEdit={onEdit} />}
-    <div className="pa-acts">{!signed && <button type="button" className={`kh-btn ${["invited", "opened"].includes(state.key) ? "" : "kh-go"}`} onClick={() => setOpen(true)}><PaperPlaneTiltIcon weight="fill" />{invitation ? "Send again" : "Invite"}</button>}
-      {!signed && link && !invitation?.expired && <button type="button" className="kh-btn" onClick={copy}><CopyIcon weight="bold" />Copy link</button>}
+    <div className="pa-acts">{!signed && !asked && <button type="button" className={`kh-btn ${["invited", "opened"].includes(state.key) ? "" : "kh-go"}`} onClick={() => setOpen(true)}><PaperPlaneTiltIcon weight="fill" />{invitation ? "Send again" : "Invite"}</button>}
+      {!signed && !asked && link && !invitation?.expired && <button type="button" className="kh-btn" onClick={copy}><CopyIcon weight="bold" />Copy link</button>}
       {(signed || signedBefore) && <button type="button" className="kh-btn" disabled={download.isPending} onClick={() => download.mutate()}><DownloadSimpleIcon weight="bold" />{signed ? "Agreement" : "Earlier agreement"}</button>}
       {state.key === "live" && <button type="button" className="kh-btn" onClick={() => setOpen(true)}>New agreement</button>}
       {!signed && invitation && <button type="button" className="kh-link" aria-expanded={cancelling} onClick={() => { cancel.reset(); setCancelling(!cancelling); }}>Cancel invitation</button>}</div>
@@ -140,6 +143,7 @@ function InviteSheet({ partner, art, made, links, commission, previous, renew, d
           {paid && <p className="kh-note">They&apos;ll add their PAN, bank account and a cheque photo. It starts the day they sign.</p>}</>}
         {send.isError && <p role="alert" className="kh-error">{partnerError(send.error, "It wasn't sent. Try again.")}</p>}
         <div className="iv-duo"><button type="button" className="kh-btn" onClick={() => setPreview(true)}>See the email</button><button type="submit" className="kh-btn kh-go" disabled={send.isPending || !places.length || !approved}>{art.progress != null ? `Drawing ${art.progress}%` : send.isPending ? "Sending…" : "Send invitation"}</button></div>
+        {previous?.tailored && previous.status !== "COMPLETED" && <p className="kh-note">It includes the changes you agreed with {partner.primaryContactName}.</p>}
         <p className="kh-note">{previous && previous.status !== "COMPLETED" ? "The earlier link stops working. " : ""}The link works for 7 days. We remind them on day 3 and day 6.</p>
       </form>
     </DialogContent>
