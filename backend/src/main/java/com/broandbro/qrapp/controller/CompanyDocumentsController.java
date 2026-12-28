@@ -139,7 +139,7 @@ public class CompanyDocumentsController {
     @Transactional
     public Map<String, Object> sign(@PathVariable long id, @RequestBody Consent request, Authentication auth) {
         if (!request.agreed()) throw bad("director_consent_required");
-        db.execute("LOCK TABLE company_director IN SHARE ROW EXCLUSIVE MODE");
+        db.queryForList("SELECT id FROM company_director ORDER BY id FOR UPDATE"); // Two admins choosing at once wait for each other.
         var director = lockDirector(id);
         byte[] picture = (byte[]) director.get("signature");
         if (picture == null) throw conflict("director_signature_missing");
