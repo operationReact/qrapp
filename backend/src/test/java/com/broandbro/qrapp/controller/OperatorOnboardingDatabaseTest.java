@@ -69,7 +69,7 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         assertEquals("000000123456",controller.bank(id,admin).getBody().get("accountNumber"));
         controller.verifyBank(id,new OperatorOnboardingController.BankVerification("verified-fixture"),admin);
         assertThrows(ResponseStatusException.class,()->controller.approve(id,approval(),admin));
-        var agreements=new OperatorAgreementController(db);
+        var agreements=new OperatorAgreementController(db,org.mockito.Mockito.mock(CompanySignature.class));
         long templateId=((Number)agreements.template(new OperatorAgreementController.Template("Fixture operating agreement","1","Fixture clauses","Fixture terms"),admin).get("id")).longValue();
         var today=com.broandbro.qrapp.time.BusinessTime.today();
         var issue=new OperatorAgreementController.Issue(id,templateId,"Fixture company","Fixture address","Company representative","Operator representative","Fixture jurisdiction","OPERATING_SERVICES",today,today.plusYears(1),new BigDecimal("5.00"),new BigDecimal("8.00"),"WEEKLY");
