@@ -138,6 +138,7 @@ public class SecurityConfig {
                         ).permitAll()
 
                         .requestMatchers("/uploads/**", "/api/public/location-images/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/public/partner-art/*/*").permitAll()
 
                         // The published customer gallery is intentionally public. Uploads,
                         // customer-owned data, and moderation remain protected by their

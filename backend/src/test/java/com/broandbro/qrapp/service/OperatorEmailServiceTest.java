@@ -36,25 +36,39 @@ class OperatorEmailServiceTest {
         assertFalse(service.enabled());
         assertThrows(OperatorEmailService.NotConfigured.class,()->service.send(null));
     }
+    private static final OperatorEmailService.Look LOOK=new OperatorEmailService.Look("https://api.example.invalid/art/abc/","Fixture <Owner>","Designated Partner");
     @Test void partnerInvitationHasALinkInBothFormatsAndEscapesNames(){
         var link="https://broandbro.in/partner-onboarding#token=fixture";
-        var mail=OperatorEmailService.message(new OperatorEmailService.PartnerMail("fixture@example.invalid",java.util.List.of("accounts@example.invalid"),"Asha Rao","A <b>& Co",java.util.List.of("Mindspace","Tower B"),link,"3 January",false));
+        var mail=OperatorEmailService.message(new OperatorEmailService.PartnerMail("fixture@example.invalid",java.util.List.of("accounts@example.invalid"),"Asha Rao","A <b>& Co",java.util.List.of("Mindspace","Tower B"),link,"3 January",false,LOOK));
         var payload=OperatorEmailService.resendPayload(mail);
-        assertTrue(payload.get("text").toString().contains(link));
-        assertTrue(payload.get("html").toString().contains("href=\""+link+"\""));
-        assertTrue(payload.get("html").toString().contains("A &lt;b&gt;&amp; Co"));
-        assertTrue(payload.get("html").toString().contains("<b>Mindspace and Tower B</b>"));
+        String html=payload.get("html").toString(),text=payload.get("text").toString();
+        assertTrue(text.contains(link)&&text.contains("Fixture <Owner>")&&text.contains("3 January"));
+        assertTrue(html.contains("href=\""+link+"\""));
+        assertTrue(html.contains("A &lt;b&gt;&amp; Co")&&!html.contains("A <b>& Co"));
+        assertTrue(html.contains("Fixture &lt;Owner&gt;"));
+        assertTrue(html.contains("<b>Mindspace and Tower B</b>"));
+        assertTrue(html.contains("src=\"https://api.example.invalid/art/abc/invite.gif\""));
+        for(String word:java.util.List.of("commission","payout","statement"))assertFalse((html+text).toLowerCase().contains(word),word);
         assertEquals("Bro & Bro <onboarding@broandbro.in>",payload.get("from"));
         assertEquals("admin@broandbro.in",payload.get("reply_to"));
         assertEquals(java.util.List.of("accounts@example.invalid"),payload.get("cc"));
-        assertTrue(payload.get("text").toString().contains("3 January"));
-        assertEquals("Asha, your Bro & Bro invitation is ready",payload.get("subject"));
+        assertEquals("Asha, we're excited to partner with A <b>& Co",payload.get("subject"));
         assertNotNull(OperatorEmailService.request(mail).content().simple().body().html());
         assertFalse(payload.containsKey("attachments"));
     }
-    @Test void signedAgreementIsAttached(){
-        var payload=OperatorEmailService.resendPayload(OperatorEmailService.message(new OperatorEmailService.SignedAgreementMail("fixture@example.invalid",java.util.List.of(),"Asha","A","BB-PRT-1-1.pdf",new byte[]{1,2,3},true)));
-        assertEquals(java.util.List.of(java.util.Map.of("filename","BB-PRT-1-1.pdf","content","AQID")),payload.get("attachments"));
+    @Test void signedAgreementIsAttachedAndSaysTheLoginComesLater(){
+        var payload=OperatorEmailService.resendPayload(OperatorEmailService.message(new OperatorEmailService.SignedAgreementMail("fixture@example.invalid",java.util.List.of(),"Asha","A",java.util.List.of("Mindspace"),"agreement.pdf",new byte[]{1,2,3},new OperatorEmailService.Look(null,null,null))));
+        assertEquals(java.util.List.of(java.util.Map.of("filename","agreement.pdf","content","AQID")),payload.get("attachments"));
         assertFalse(payload.containsKey("cc"));
+        assertTrue(payload.get("text").toString().contains("once the food court is open"));
+        assertTrue(payload.get("html").toString().contains("https://broandbro.in/email/partner-open.png"),"a plain picture when none was drawn");
+    }
+    @Test void theLoginEmailIsNeverCopied(){
+        var payload=OperatorEmailService.resendPayload(OperatorEmailService.message(new OperatorEmailService.LoginMail("fixture@example.invalid","Asha","A",java.util.List.of("Mindspace"),"+910000000021","abCd-efGh-jkMn",7,LOOK)));
+        assertFalse(payload.containsKey("cc"));
+        assertTrue(payload.get("html").toString().contains("abCd-efGh-jkMn")&&payload.get("text").toString().contains("abCd-efGh-jkMn"));
+        assertFalse(payload.get("subject").toString().contains("abCd"));
+        var own=OperatorEmailService.resendPayload(OperatorEmailService.message(new OperatorEmailService.LoginMail("fixture@example.invalid","Asha","A",java.util.List.of("Mindspace"),"+910000000021",null,7,LOOK)));
+        assertFalse(own.get("text").toString().contains("First password"));
     }
 }

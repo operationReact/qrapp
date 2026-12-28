@@ -10,14 +10,14 @@
 .po-title p{font-size:14px;color:#f0cfd6}
 .is-big .po-title{padding:20px 24px 0}
 .is-big h1{font-size:clamp(29px,9vw,36px);line-height:1.07;letter-spacing:-.036em}
-.pb{display:block;width:100%;height:auto}
-.is-big .pb{width:min(86%,340px);margin:10px auto 0}
+.pb,.ps{display:block;width:100%;height:auto}
+.is-big .ps{width:min(100%,460px);margin:14px auto 0}
 
 .po:not(.is-big):not(.po-plain) .po-top{display:none}
-.po:not(.is-big):not(.po-plain) .po-stage{min-height:calc(150px + env(safe-area-inset-top))}
-.po:not(.is-big) .po-title{position:relative;z-index:1;width:calc(100% - 176px);padding:26px 0 26px 24px}
+.po:not(.is-big):not(.po-plain) .po-stage{min-height:calc(158px + env(safe-area-inset-top))}
+.po:not(.is-big) .po-title{position:relative;z-index:1;width:calc(100% - min(53%,214px) + 4px);padding:26px 0 26px 24px}
 .po:not(.is-big):not(.po-plain) h1{margin-top:2px;font-size:clamp(23px,7vw,28px);line-height:1.08;letter-spacing:-.032em}
-.po:not(.is-big):not(.po-plain) .pb{position:absolute;right:10px;bottom:0;width:164px}
+.po:not(.is-big):not(.po-plain) .ps{position:absolute;right:0;bottom:0;width:min(53%,214px)}
 .po-dots{display:flex;gap:5px;margin-bottom:14px}
 .po-dots i{width:14px;height:6px;border-radius:3px;background:#87394c;transition:width .4s,background .4s}
 .po-dots .on{background:var(--gold)}
@@ -106,7 +106,7 @@
 @media(max-width:899px) and (max-height:700px){
   .po-top{padding-top:14px}
   .is-big .po-title{padding-top:12px}
-  .is-big .pb{width:min(62%,220px);margin-top:0}
+  .is-big .ps{width:min(74%,270px);margin-top:4px}
 }
 @media(min-width:900px){
   .po{flex-direction:row;gap:28px;padding:24px;height:100dvh;min-height:640px}
@@ -116,7 +116,7 @@
   .is-big .po-title,.po:not(.is-big) .po-title{width:auto;padding:30px 28px 0}
   .is-big h1,.po:not(.is-big):not(.po-plain) h1{max-width:560px;font-size:clamp(38px,4.1vw,58px);line-height:1.04;letter-spacing:-.04em}
   .po-title p{font-size:16px}
-  .po .pb,.is-big .pb,.po:not(.is-big):not(.po-plain) .pb{position:static;flex:1 1 0;width:100%;min-height:0;margin:20px 0 0}
+  .po .pb,.po .ps,.is-big .ps,.po:not(.is-big):not(.po-plain) .ps{position:static;flex:1 1 0;width:100%;min-height:0;margin:20px 0 0}
   .po-sheet{flex:1 1 50%;max-width:660px;border-radius:32px;overflow:hidden}
   .po-body{overflow-y:auto;gap:20px;padding:44px 48px 28px}
   .po-lead{font-size:23px;line-height:1.35;letter-spacing:-.015em}
@@ -131,3 +131,4 @@
   .po-code form{padding:32px 32px 24px}
 }
 @media(prefers-reduced-motion:reduce){.po *,.pb *{transition:none!important;animation:none!important}}
+.ps-space{aspect-ratio:600/440;width:min(100%,460px);margin:14px auto 0}

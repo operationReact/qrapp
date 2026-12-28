@@ -121,10 +121,6 @@
 .pa-mail{gap:0!important}
 .pa-mail header{padding-bottom:12px}
 .pa-mail header p{margin:4px 0 0;font-size:13.5px;line-height:1.45;color:var(--kh-soft);overflow-wrap:anywhere}
-.pa-mail-top{padding:22px 0 0;border-radius:18px 18px 0 0;background:#4d0b1c;color:#fff;overflow:hidden}
-.pa-mail-top img{display:block;width:100%}
-.pa-mail-top img:first-child{width:52px;margin:0 22px}
-.pa-mail-top p{margin:16px 22px 8px;font-size:27px;line-height:1.1;letter-spacing:-.03em;font-weight:650}
 .pa-mail-body{display:grid;gap:12px;padding:20px 22px;margin-bottom:12px;border-radius:0 0 18px 18px;background:#fff;font-size:15.5px;line-height:1.5}
 .pa-mail-body p{margin:0}
 .pa-mail-body small{font-size:14px;color:var(--kh-soft)}
@@ -140,7 +136,7 @@
 .pa [data-stage=off]{--tint:#e6e1df;--ink2:#5a5053}
 .pa [data-stage=all]{--tint:#fff;--ink2:#4d0b1c}
 .ptn-hero{position:relative;flex:none;overflow:hidden;padding:calc(12px + env(safe-area-inset-top)) 16px 0;color:#fff;background:var(--wine)}
-.ptn-hero .pb{position:absolute;right:8px;bottom:0;width:min(44%,178px)}
+.ptn-hero :is(.pb,.ps){position:absolute;right:8px;bottom:0;width:min(44%,178px)}
 .pa-bar{position:relative;z-index:1;display:flex;align-items:center;gap:8px}
 .pa-bar>span{flex:1}
 .kh .pa-glass{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:44px;height:44px;border:0;border-radius:14px;background:#6c1f33;color:#fff;font-size:14px;font-weight:600}
@@ -231,7 +227,7 @@
   .ptn-hero-text{width:100%;min-height:0;padding:30px 0 0}
   .ptn-hero h1{font-size:38px}
   .ptn-hero p{font-size:16px}
-  .ptn-hero .pb{position:static;width:min(100%,400px);margin:auto auto 0}
+  .ptn-hero :is(.pb,.ps){position:static;width:min(100%,400px);margin:auto auto 0}
   .pa-body{margin:0;padding:30px 34px 60px;border-radius:0;gap:18px}
   .pa-body>*{width:100%;max-width:820px}
   .pa-stages{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -246,13 +242,31 @@
 .pa-screen .pa-checks :is(small,.pa-value){font-weight:400}
 .pa-screen .pa-checks .pa-value{color:var(--kh-ink)}
 @media(max-width:999px){
-  .ptn-hero:not(.is-list) .pb{width:min(38%,160px)}
+  .ptn-hero:not(.is-list) .ps{width:min(38%,160px)}
   .ptn-hero:not(.is-list) .ptn-hero-text{width:calc(100% - min(38%,160px) - 4px)}
 }
 @media(max-width:359px){
   .pa-stages button{padding:0 8px;font-size:12px;letter-spacing:-.02em}
   .pa-track li{font-size:12px;letter-spacing:-.025em}
-  .ptn-hero .pb{width:118px!important}
+  .ptn-hero :is(.pb,.ps){width:118px!important}
   .ptn-hero .ptn-hero-text{width:calc(100% - 122px)}
   .kh .pa-gold{padding:0 12px;font-size:14px}
 }
+.pa-mail-top{border-radius:18px 18px 0 0;background:#4d0b1c;color:#fff;overflow:hidden}
+.pa-mail-top p{margin:0;padding:18px 22px 24px;font-size:27px;line-height:1.1;letter-spacing:-.03em;font-weight:650}
+.pa-mail-body{margin-bottom:0;border-radius:0}
+.pa-mail-body.is-last{margin-bottom:12px;border-radius:0 0 18px 18px}
+.pa-mail h3{margin:0;font-size:20px;line-height:1.2;letter-spacing:-.02em;font-weight:650}
+.pa-mail-gets{display:grid;gap:14px;padding:22px;background:#0f3b30;color:#fff;font-size:15px;line-height:1.45}
+.pa-mail-gets h3{color:#f0c97a}
+.pa-mail-gets p{margin:0;padding-top:10px;border-top:2px solid #f0c97a}
+.pa-mail-gets b{display:block;font-size:16px}
+.ps{display:block;width:100%;height:auto}
+.pa-checks.is-ready{padding-top:14px}
+.pa .is-ready .pa-wide{height:52px;border-radius:16px;font-size:16px!important}
+.pa-login-sent{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding:4px 14px;border-radius:14px;background:#eef6f0}
+.pa-login-sent.is-bad{background:#fdecee}
+.pa-screen .pa-login-sent p{margin:0;color:var(--kh-ink)}
+.pa-login-sent .kh-link{flex:none;min-height:44px}
+@media(max-width:999px){.ptn-hero:not(.is-list) .ps{right:0;width:min(52%,224px)}.ptn-hero:not(.is-list) .ptn-hero-text{width:calc(100% - min(52%,224px) - 2px);min-height:150px}}
+@media(max-width:359px){.ptn-hero:not(.is-list) .ps{width:158px!important}.ptn-hero:not(.is-list) .ptn-hero-text{width:calc(100% - 158px)}}

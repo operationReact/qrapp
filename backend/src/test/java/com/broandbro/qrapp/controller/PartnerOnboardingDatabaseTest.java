@@ -41,6 +41,8 @@ class PartnerOnboardingDatabaseTest {
     private UserRepository users;
     private OperatorEmailService email;
     private PartnerAgreementService commissions;
+    private com.broandbro.qrapp.storage.ImageStorageService storage;
+    private PartnerArtController art;
     private WhatsAppOtpService codes;
     private Authentication admin;
     private PartnerOnboardingController controller;
@@ -55,14 +57,14 @@ class PartnerOnboardingDatabaseTest {
         db.execute("CREATE TABLE locations(id BIGINT PRIMARY KEY, name TEXT)");
         db.execute("CREATE TABLE users(id BIGINT PRIMARY KEY, phone TEXT, default_location_id BIGINT, active BOOLEAN)");
         db.execute("""
-                CREATE TABLE partner(id BIGINT PRIMARY KEY, display_name TEXT, legal_name TEXT, status TEXT, primary_contact_name TEXT, primary_contact_email TEXT,
+                CREATE TABLE partner(id BIGINT PRIMARY KEY, display_name TEXT, legal_name TEXT, status TEXT, primary_contact_name TEXT, primary_contact_email TEXT, logo_url TEXT,
                   primary_contact_phone TEXT, business_type TEXT, registered_address TEXT, city TEXT, state TEXT, pincode TEXT, gstin TEXT, gst_registered BOOLEAN,
                   pan TEXT, account_holder_name TEXT, bank_name TEXT, account_number TEXT, ifsc TEXT, updated_at TIMESTAMPTZ, updated_by TEXT, version BIGINT DEFAULT 0)
                 """);
         db.execute("CREATE TABLE partner_location(id BIGINT PRIMARY KEY, partner_id BIGINT, location_id BIGINT, status TEXT)");
         db.execute("CREATE TABLE partner_user(partner_id BIGINT, user_id BIGINT, active BOOLEAN, created_at TIMESTAMPTZ, updated_at TIMESTAMPTZ, created_by TEXT, updated_by TEXT)");
         db.execute("CREATE TABLE partner_commission_agreement(partner_id BIGINT, rate_percent NUMERIC(7,4), commission_basis TEXT, status TEXT, effective_from DATE, effective_to DATE)");
-        for (String migration : List.of("V198__partner_online_onboarding.sql", "V200__partner_agreement_signatures.sql", "V212__partner_onboarding_check_and_copies.sql")) {
+        for (String migration : List.of("V198__partner_online_onboarding.sql", "V200__partner_agreement_signatures.sql", "V212__partner_onboarding_check_and_copies.sql", "V213__partner_pictures_and_first_login.sql")) {
             try (var in = new ClassPathResource("db/migration/" + migration).getInputStream()) {
                 db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             }
@@ -84,12 +86,16 @@ class PartnerOnboardingDatabaseTest {
             assertFalse(user.getIsAdmin());
             assertFalse(user.getIsSuperUser());
             user.setId(50L);
-            db.update("INSERT INTO users(id, phone, active) VALUES (50, ?, ?)", user.getPhone(), user.getActive());
+            db.update("INSERT INTO users(id, phone, active, first_password_until) VALUES (50, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET first_password_until = excluded.first_password_until",
+                    user.getPhone(), user.getActive(), user.getFirstPasswordUntil() == null ? null : java.sql.Timestamp.from(user.getFirstPasswordUntil()));
+            when(users.findById(50L)).thenReturn(Optional.of(user));
             return user;
         });
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(encoder.encode(anyString())).thenReturn("encoded");
         controller = new PartnerOnboardingController(db, users, encoder, email, commissions, codes);
+        storage = mock(com.broandbro.qrapp.storage.ImageStorageService.class);
+        art = new PartnerArtController(db, storage);
     }
 
     @AfterEach
@@ -105,12 +111,12 @@ class PartnerOnboardingDatabaseTest {
         String link = (String) controller.invite(7, new Invite(rate == null ? null : new BigDecimal(rate), CommissionBasis.NET_SALES, COPIES, true, false), admin).getBody().get("link");
         return link.substring(link.indexOf("#token=") + 7);
     }
-    private Acceptance form(String token, String hash, boolean accepted, String confirmAccount, String password) {
-        return form(token, hash, accepted, confirmAccount, password, "123456", "aabcu9603r", picture(true));
+    private Acceptance form(String token, String hash, boolean accepted, String confirmAccount) {
+        return form(token, hash, accepted, confirmAccount, "123456", "aabcu9603r", picture(true));
     }
-    private Acceptance form(String token, String hash, boolean accepted, String confirmAccount, String password, String code, String pan, String cheque) {
+    private Acceptance form(String token, String hash, boolean accepted, String confirmAccount, String code, String pan, String cheque) {
         return new Acceptance(token, hash, accepted, "Asha Rao", "Director", picture(true), "Fixture Spaces Private Limited", "Private limited", "Plot 1", "Hyderabad", "Telangana", "500081",
-                "36aabcu9603r1zx", pan, "Fixture Spaces", "Fixture Bank", "000000123456", confirmAccount, "test0123456", password, cheque, code);
+                "36aabcu9603r1zx", pan, "Fixture Spaces", "Fixture Bank", "000000123456", confirmAccount, "test0123456", cheque, code);
     }
     /** A small drawn line, or an empty picture. */
     private static String picture(boolean drawn) {
@@ -160,28 +166,27 @@ class PartnerOnboardingDatabaseTest {
         var http = new MockHttpServletRequest();
         http.addHeader("X-Forwarded-For", "6.6.6.6, 203.0.113.9");
 
-        assertEquals("acceptance_required", reason(() -> controller.accept(form(token, hash, false, "000000123456", "long-password"), http)));
-        assertEquals("terms_changed_reload", reason(() -> controller.accept(form(token, "other", true, "000000123456", "long-password"), http)));
-        assertEquals("account_numbers_do_not_match", reason(() -> controller.accept(form(token, hash, true, "1", "long-password"), http)));
-        assertEquals("password_10_to_72", reason(() -> controller.accept(form(token, hash, true, "000000123456", "short"), http)));
+        assertEquals("acceptance_required", reason(() -> controller.accept(form(token, hash, false, "000000123456"), http)));
+        assertEquals("terms_changed_reload", reason(() -> controller.accept(form(token, "other", true, "000000123456"), http)));
+        assertEquals("account_numbers_do_not_match", reason(() -> controller.accept(form(token, hash, true, "1"), http)));
         verify(codes, never()).verifyPartnerSigningOtp(anyString(), anyString());
         controller.code(new Token(token));
         verify(codes).requestPartnerSigningOtp("+919876543210");
-        var wrong = form(token, hash, true, "000000123456", "long-password", "000000", "AABCU9603R", picture(true));
+        var wrong = form(token, hash, true, "000000123456", "000000", "AABCU9603R", picture(true));
         assertEquals("invalid_otp", assertThrows(OtpException.class, () -> controller.accept(wrong, http)).getMessage());
-        assertEquals("pan_required", reason(() -> controller.accept(form(token, hash, true, "000000123456", "long-password", "123456", null, picture(true)), http)));
-        assertEquals("cheque_required", reason(() -> controller.accept(form(token, hash, true, "000000123456", "long-password", "123456", "AABCU9603R", null), http)));
-        assertEquals("invalid_cheque", reason(() -> controller.accept(form(token, hash, true, "000000123456", "long-password", "123456", "AABCU9603R", "data:image/png;base64,AAAA"), http)));
+        assertEquals("pan_required", reason(() -> controller.accept(form(token, hash, true, "000000123456", "123456", null, picture(true)), http)));
+        assertEquals("cheque_required", reason(() -> controller.accept(form(token, hash, true, "000000123456", "123456", "AABCU9603R", null), http)));
+        assertEquals("invalid_cheque", reason(() -> controller.accept(form(token, hash, true, "000000123456", "123456", "AABCU9603R", "data:image/png;base64,AAAA"), http)));
         verify(users, never()).saveAndFlush(any());
         verifyNoInteractions(commissions);
 
-        controller.accept(form(token, hash, true, "000000123456", "long-password"), http);
+        controller.accept(form(token, hash, true, "000000123456"), http);
         verify(commissions).createAccepted(eq(7L), argThat(rate -> rate.compareTo(BigDecimal.TEN) == 0), eq(CommissionBasis.NET_SALES), any(User.class), anyString());
-        assertEquals(1, db.queryForObject("SELECT count(*) FROM partner_user WHERE partner_id = 7 AND user_id = 50 AND active", Integer.class));
-        assertEquals(3L, db.queryForObject("SELECT default_location_id FROM users WHERE id = 50", Long.class));
+        verify(users, never()).saveAndFlush(any());
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM partner_user", Integer.class), "signing makes no login");
         assertEquals("Fixture Spaces Private Limited", db.queryForObject("SELECT legal_name FROM partner", String.class));
         assertEquals("36AABCU9603R1ZX", db.queryForObject("SELECT gstin FROM partner", String.class));
-        assertEquals("already_accepted", reason(() -> controller.accept(form(token, hash, true, "000000123456", "long-password"), http)));
+        assertEquals("already_accepted", reason(() -> controller.accept(form(token, hash, true, "000000123456"), http)));
         assertEquals(true, controller.open(new Token(token)).getBody().get("completed"));
         assertFalse(controller.open(new Token(token)).getBody().containsKey("details"));
         assertEquals("partner_already_onboarded", reason(() -> invite("10")));
@@ -232,33 +237,92 @@ class PartnerOnboardingDatabaseTest {
         db.execute("INSERT INTO partner_commission_agreement VALUES (7, 12.5, 'GROSS_SALES', 'ACTIVE', current_date - 30, NULL)");
         String token = invite("99");
         var opened = controller.open(new Token(token)).getBody();
-        assertEquals(true, opened.get("hasLogin"));
         assertEquals(0, new BigDecimal("12.5").compareTo((BigDecimal) opened.get("ratePercent")));
-        controller.accept(form(token, (String) opened.get("offerHash"), true, "000000123456", null), new MockHttpServletRequest());
+        controller.accept(form(token, (String) opened.get("offerHash"), true, "000000123456"), new MockHttpServletRequest());
         verify(users, never()).saveAndFlush(any());
         verifyNoInteractions(commissions);
     }
 
     @Test
-    void theLoginOpensOnlyAfterEverythingIsChecked() {
+    void theLoginIsMadeAndEmailedOnlyWhenTheFoodCourtOpens() {
         ready();
         String token = invite("10");
-        controller.accept(form(token, offer(token), true, "000000123456", "long-password"), new MockHttpServletRequest());
-        assertEquals(false, db.queryForObject("SELECT active FROM users WHERE id = 50", Boolean.class));
+        controller.accept(form(token, offer(token), true, "000000123456"), new MockHttpServletRequest());
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM users WHERE id = 50", Integer.class));
         assertEquals(false, controller.open(new Token(token)).getBody().get("approved"));
         assertNotNull(controller.cheque(7).getBody());
         controller.check(7, new Checks(List.of("company", "signer", "pan", "made-up")));
         assertEquals("partner_checks_left", reason(() -> controller.approve(7, admin)));
+        assertEquals("nothing_to_send", reason(() -> controller.loginAgain(7)));
         controller.check(7, new Checks(List.of("company", "signer", "pan", "bank")));
         assertEquals(1, controller.overview().size());
-        controller.approve(7, admin);
-        assertEquals(true, db.queryForObject("SELECT active FROM users WHERE id = 50", Boolean.class));
-        verify(email).sendApproved(argThat(mail -> mail.locations().equals(List.of("Mindspace")) && mail.cc().size() == 2));
+        verify(email, never()).sendLogin(any());
+
+        when(email.sendLogin(any())).thenThrow(new OperatorEmailService.ProviderRejected()).thenReturn("id");
+        var opened = (java.util.Map<?, ?>) controller.approve(7, admin).getBody().get("invitation");
+        assertEquals("FAILED", opened.get("loginEmailState"));
+        assertEquals(true, opened.get("loginWaiting"));
+        assertEquals(true, db.queryForObject("SELECT active AND first_password_until > now() + interval '6 days' FROM users WHERE id = 50", Boolean.class));
+        assertEquals(1, db.queryForObject("SELECT count(*) FROM partner_user WHERE partner_id = 7 AND user_id = 50 AND active", Integer.class));
+        assertEquals(3L, db.queryForObject("SELECT default_location_id FROM users WHERE id = 50", Long.class));
         assertEquals("nothing_to_check", reason(() -> controller.approve(7, admin)));
+        assertEquals("invitation_just_sent", reason(() -> controller.loginAgain(7)));
+        db.update("UPDATE partner_onboarding SET login_sent_at = now() - interval '1 minute'");
+        controller.loginAgain(7);
+        var sent = org.mockito.ArgumentCaptor.forClass(OperatorEmailService.LoginMail.class);
+        verify(email, times(2)).sendLogin(sent.capture());
+        var mails = sent.getAllValues();
+        assertTrue(mails.get(0).password().matches("[A-Za-z2-9]{4}(-[A-Za-z2-9]{4}){2}"), "a first password that can be read out");
+        assertNotEquals(mails.get(0).password(), mails.get(1).password());
+        assertEquals("Fixture Owner", mails.get(1).look().signer());
+        assertEquals(List.of("Mindspace"), mails.get(1).locations());
+
+        users.findById(50L).get().setPassword("their own");
+        db.update("UPDATE users SET first_password_until = NULL WHERE id = 50");
+        db.update("UPDATE partner_onboarding SET login_sent_at = now() - interval '1 minute'");
+        assertEquals("login_already_used", reason(() -> controller.loginAgain(7)), "never replaces a password they chose");
         assertEquals("partner_already_onboarded", reason(() -> invite("10")));
         db.update("UPDATE partner_onboarding SET created_at = now() - interval '1 hour'");
         assertNotNull(controller.invite(7, new Invite(null, null, null, false, true), admin).getBody().get("link"));
         assertNotNull(controller.agreement(7).getBody(), "the first agreement stays while the new one is unsigned");
+    }
+
+    @Test
+    void aPartnerWhoAlreadySignsInGetsNoNewPassword() {
+        ready();
+        String token = invite(null);
+        controller.accept(form(token, offer(token), true, "000000123456"), new MockHttpServletRequest());
+        db.execute("INSERT INTO users(id, phone, active) VALUES (61, '+919876543210', false)");
+        db.update("UPDATE partner_onboarding SET login_user_id = 61, checks = E'company\\nsigner'"); // Signed before logins moved to opening day.
+        controller.approve(7, admin);
+        assertEquals(true, db.queryForObject("SELECT active FROM users WHERE id = 61", Boolean.class));
+        verify(users, never()).saveAndFlush(any());
+        verify(email).sendLogin(argThat(mail -> mail.password() == null));
+    }
+
+    @Test
+    void picturesAreCheckedServedAndUsedInEmails() throws Exception {
+        ready();
+        var gif = new org.springframework.mock.web.MockMultipartFile("invite", "GIF89a and some more bytes".getBytes(StandardCharsets.US_ASCII));
+        var text = new org.springframework.mock.web.MockMultipartFile("invite", "<script>alert(1)</script>".getBytes(StandardCharsets.US_ASCII));
+        String colours = "#883125,#b37c27,#1a1a18,#ffffff";
+        assertEquals("invalid_picture", reason(() -> art.save(7, "logo", colours, new BigDecimal("3.6"), text, gif, gif)));
+        assertEquals("invalid_picture", reason(() -> art.save(7, "logo", "red", new BigDecimal("3.6"), gif, gif, gif)));
+        assertEquals("partner_not_found", reason(() -> art.save(8, "logo", colours, new BigDecimal("3.6"), gif, gif, gif)));
+        String pictures = (String) art.save(7, "logo", colours, new BigDecimal("3.6"), gif, gif, gif).get("pictures");
+        String key = pictures.substring(PartnerArtController.PUBLIC.length(), pictures.length() - 1);
+        assertArrayEquals(gif.getBytes(), art.picture(key, "open").getBody());
+        assertEquals(404, art.picture(key, "token").getStatusCode().value());
+        assertEquals(404, art.picture("made-up", "invite").getStatusCode().value());
+        String token = invite(null);
+        verify(email).sendPartnerInvitation(argThat(mail -> pictures.equals(mail.look().pictures()) && "Fixture Owner".equals(mail.look().signer())));
+        assertEquals(List.of("#883125", "#b37c27", "#1a1a18", "#ffffff"), ((java.util.Map<?, ?>) controller.open(new Token(token)).getBody().get("art")).get("colours"));
+
+        db.update("UPDATE partner SET logo_url = 'https://media.example.invalid/locations/partner-logos/a-1.png'");
+        when(storage.readImage("locations/partner-logos/a-1.png")).thenReturn(new com.broandbro.qrapp.storage.ImageStorageService.StoredContent(new byte[]{1}, "image/png"));
+        assertEquals(1, art.logo(7).getBody().length);
+        db.update("UPDATE partner SET logo_url = 'https://media.example.invalid/locations/partner-logos/../secret.png'");
+        assertEquals("logo_not_found", reason(() -> art.logo(7)));
     }
 
     @Test
@@ -267,7 +331,7 @@ class PartnerOnboardingDatabaseTest {
         String token = invite(null);
         assertEquals(false, controller.open(new Token(token)).getBody().get("bankRequired"));
         controller.accept(new Acceptance(token, offer(token), true, "Asha Rao", "Director", picture(true), "Fixture Spaces", null, "Plot 1", "Hyderabad", "Telangana", "500081",
-                null, null, null, null, null, null, null, "long-password", null, "123456"), new MockHttpServletRequest());
+                null, null, null, null, null, null, null, null, "123456"), new MockHttpServletRequest());
         verifyNoInteractions(commissions);
         controller.check(7, new Checks(List.of("company", "signer")));
         controller.approve(7, admin);
@@ -309,7 +373,7 @@ class PartnerOnboardingDatabaseTest {
         silent(terms);
         silent(text(controller.document(new Token(token)).getBody()));
         controller.accept(new Acceptance(token, (String) opened.get("offerHash"), true, "Asha Rao", "Director", picture(true), "Fixture Spaces", null, "Plot 1", "Hyderabad", "Telangana", "500081",
-                null, null, null, null, null, null, null, "long-password", null, "123456"), new MockHttpServletRequest());
+                null, null, null, null, null, null, null, null, "123456"), new MockHttpServletRequest());
         String signed = text(controller.agreement(7).getBody());
         silent(signed);
         assertTrue(signed.contains("Asha Rao") && signed.contains("Fixture Owner") && signed.contains("Mindspace"), signed);
@@ -322,7 +386,7 @@ class PartnerOnboardingDatabaseTest {
         controller.approveTerms(new Terms(BODY, true, "Fixture Owner", "Designated Partner", picture(true)), admin);
         String token = invite(null);
         db.update("UPDATE partner_onboarding SET offer_text = ?, offer_hash = ?", "Locations: Mindspace\nCommission: none agreed.\n\nTERMS AND CONDITIONS (version 1)\n\n" + BODY, "a".repeat(64));
-        assertEquals("terms_changed_reload", reason(() -> controller.accept(form(token, "a".repeat(64), true, "000000123456", "long-password"), new MockHttpServletRequest())));
+        assertEquals("terms_changed_reload", reason(() -> controller.accept(form(token, "a".repeat(64), true, "000000123456"), new MockHttpServletRequest())));
         silent((String) controller.open(new Token(token)).getBody().get("terms"));
         silent(text(controller.document(new Token(token)).getBody()));
         assertNotEquals("a".repeat(64), offer(token));

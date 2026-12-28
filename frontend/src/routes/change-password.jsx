@@ -7,8 +7,14 @@ import { useAuth } from "@/context/AuthContext";
 import { allowsPortal } from "@/lib/portalLoginErrors";
 import { FormNotice } from "@/components/ui/form-notice";
 import { workspaceHome } from "@/lib/roles";
+import { FirstPassword } from "@/components/partner-onboarding/FirstPassword";
 
-export const Route = createFileRoute("/change-password")({ component: ChangePassword });
+export const Route = createFileRoute("/change-password")({ component: () => firstLogin() ? <FirstPassword /> : <ChangePassword /> });
+
+/** A partner who signed in with the password we emailed on opening day. */
+function firstLogin() {
+  try { const user = JSON.parse(localStorage.getItem("user") || "null"); return Boolean(user?.mustChangePassword && user.role?.startsWith("PARTNER_")); } catch { return false; }
+}
 
 function ChangePassword() {
   const navigate = useNavigate();

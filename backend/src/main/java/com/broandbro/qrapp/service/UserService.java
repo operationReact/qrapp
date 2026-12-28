@@ -149,6 +149,7 @@ public class UserService {
         User u = o.get();
         if (Boolean.FALSE.equals(u.getActive())) return null;
         if (!passwordEncoder.matches(password, u.getPassword())) return null;
+        if (firstPasswordExpired(u)) return null;
         // Older clients without an explicit portal must not issue staff sessions.
         if (usesOperatorLogin(effectiveRole(u))) throw new PortalLoginException("portal_access_denied");
         return issueSession(u);
@@ -190,7 +191,12 @@ public class UserService {
             default -> false;
         };
         if (!allowed) throw new PortalLoginException("portal_access_denied");
+        if (firstPasswordExpired(user)) throw new PortalLoginException("first_password_expired");
         return issueSession(user);
+    }
+
+    private static boolean firstPasswordExpired(User user) {
+        return user.getFirstPasswordUntil() != null && user.getFirstPasswordUntil().isBefore(Instant.now());
     }
 
     private static boolean usesOperatorLogin(UserRole role) {
@@ -533,9 +539,14 @@ public class UserService {
         String newPassword = trimToNull(req.getNewPassword());
         if (newPassword != null) {
             String currentPassword = trimToNull(req.getCurrentPassword());
-            if (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPassword())) {
+            // They signed in with the emailed password a moment ago, so it isn't asked for again.
+            boolean first = user.getFirstPasswordUntil() != null;
+            if (!first && (currentPassword == null || !passwordEncoder.matches(currentPassword, user.getPassword()))) {
                 throw new IllegalArgumentException("invalid_current_password");
             }
+            if (first && (newPassword.length() < 10 || passwordEncoder.matches(newPassword, user.getPassword())
+                    || newPassword.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72))
+                throw new IllegalArgumentException("strong_password_required");
             user.setPassword(passwordEncoder.encode(newPassword));
             user.setMustChangePassword(false);
         }
@@ -597,7 +608,7 @@ public class UserService {
     }
 
     private boolean requiresPasswordChange(User u) {
-        return !doesNotRequireFirstLoginPasswordChange(u)
+        return u.getFirstPasswordUntil() != null || !doesNotRequireFirstLoginPasswordChange(u)
                 && Boolean.TRUE.equals(u.getMustChangePassword());
     }
 }

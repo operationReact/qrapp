@@ -27,9 +27,9 @@ public class PartnerOnboardingReminders {
     @Scheduled(cron = "0 12 10 * * *", zone = "Asia/Kolkata")
     public void send() {
         var rows = db.queryForList("""
-                SELECT o.id, o.email, o.cc, o.contact_name, o.locations, o.expires_at, p.display_name,
+                SELECT o.id, o.partner_id, t.signer_name, t.signer_title, o.email, o.cc, o.contact_name, o.locations, o.expires_at, p.display_name,
                   CASE WHEN o.created_at <= now() - interval '6 days' THEN 2 ELSE 1 END AS due
-                FROM partner_onboarding o JOIN partner p ON p.id = o.partner_id
+                FROM partner_onboarding o JOIN partner p ON p.id = o.partner_id JOIN partner_terms t ON t.id = o.terms_id
                 WHERE o.status = 'INVITED' AND o.email_state = 'SENT' AND p.status = 'ACTIVE' AND o.expires_at > now() + interval '6 hours'
                   AND o.created_at <= now() - interval '3 days'
                   AND o.reminders_sent < CASE WHEN o.created_at <= now() - interval '6 days' THEN 2 ELSE 1 END
@@ -44,7 +44,7 @@ public class PartnerOnboardingReminders {
             try {
                 email.sendPartnerInvitation(new OperatorEmailService.PartnerMail((String) row.get("email"), cc.isBlank() ? List.of() : List.of(cc.split("\n")),
                         (String) row.get("contact_name"), (String) row.get("display_name"), List.of(((String) row.get("locations")).split("\n")),
-                        PartnerOnboardingController.LINK + token, until, true));
+                        PartnerOnboardingController.LINK + token, until, true, PartnerOnboardingController.look(db, ((Number) row.get("partner_id")).longValue(), row.get("signer_name"), row.get("signer_title"))));
             } catch (RuntimeException ex) {
                 log.warn("Partner reminder for invitation {} was not emailed: {}", row.get("id"), ex.getClass().getSimpleName());
             }
