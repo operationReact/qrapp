@@ -298,3 +298,12 @@
 .pa-past summary{min-height:32px;font-size:15px;font-weight:600;cursor:pointer}
 .pa-past article{padding:10px 0;border-top:1px solid var(--kh-line);font-size:14px}
 .pa-screen .pa-past p{margin:3px 0 0;white-space:pre-line;color:#43363a}
+.pa .ptn-signer{display:grid;gap:10px;margin:0;padding:16px;border:1px solid var(--kh-line);border-radius:16px;background:#fff}
+.pa .ptn-signer img{display:block;height:92px;max-width:100%;object-fit:contain;object-position:left center;mix-blend-mode:multiply}
+.pa .ptn-signer figcaption{display:grid;gap:1px;padding-top:10px;border-top:1px dashed #cbbfc2;font-size:14px;color:var(--kh-soft)}
+.pa .ptn-signer b{font-size:16px;font-weight:650;color:var(--kh-ink)}
+.pa .ptn-signer-from{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0;font-size:14px;color:var(--kh-soft)}
+.pa .ptn-signer-back{justify-self:start}
+.kh.pa.pa-signing .pf-body label.pa-check{display:flex;flex-direction:row;align-items:flex-start;gap:11px;padding:6px 0;font-size:14.5px;line-height:1.4;color:var(--kh-ink)}
+.kh.pa.pa-signing .pf-body label.pa-check input{flex:none;width:22px;height:22px;margin:0}
+.pa .pa-check-list dd small .kh-link{text-align:left}

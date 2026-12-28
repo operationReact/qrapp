@@ -117,12 +117,12 @@ CopyList.propTypes = { value: PropTypes.arrayOf(PropTypes.string).isRequired, on
 
 function InviteSheet({ partner, art, made, links, commission, previous, renew, defaultCc, onSent, onClose, onEdit, onGoToLocations }) {
   const terms = useQuery({ queryKey: ["partner-terms"], queryFn: getPartnerTerms });
-  const [paid, setPaid] = useState(() => previous?.ratePercent != null), [rate, setRate] = useState(() => previous?.ratePercent ? String(Number(previous.ratePercent)) : ""), [basis, setBasis] = useState(previous?.basis || "NET_SALES"), [tried, setTried] = useState(false), [editing, setEditing] = useState(false), [preview, setPreview] = useState(false);
+  const [paid, setPaid] = useState(() => previous?.ratePercent != null), [rate, setRate] = useState(() => previous?.ratePercent ? String(Number(previous.ratePercent)) : ""), [basis, setBasis] = useState(previous?.basis || "NET_SALES"), [tried, setTried] = useState(false), [editing, setEditing] = useState(null), [preview, setPreview] = useState(false);
   const [cc, setCc] = useState(() => [...new Set([...(defaultCc || []), ...(previous?.cc || [])])]), [always, setAlways] = useState(false);
-  const places = (links || []).filter(link => link.status === "ACTIVE"), approved = Boolean(terms.data?.signerName), badCc = cc.some(email => !goodEmail(email)) || cc.length > 10;
+  const places = (links || []).filter(link => link.status === "ACTIVE"), approved = Boolean(terms.data?.signerName), usual = terms.data?.company, otherSigner = approved && usual?.signature && terms.data.signature !== usual.signature, badCc = cc.some(email => !goodEmail(email)) || cc.length > 10;
   const problem = commission ? null : paid ? (Number(rate) > 0 ? commissionProblem(rate) : "Enter the commission, more than 0.") : null;
   const send = useMutation({ gcTime: 0, mutationFn: async () => { if (!await art.prepare(made)) toast.message("The animation couldn't be made on this phone, so the email has a plain picture."); return invitePartner(partner.id, { ...(commission ? {} : { ratePercent: paid ? Number(rate) : 0, basis }), cc, rememberCc: always, renew }); }, onSuccess: onSent });
-  if (editing) return <TermsSheet terms={terms.data} paid={Boolean(commission || paid)} onClose={() => setEditing(false)} />;
+  if (editing) return <TermsSheet terms={terms.data} paid={Boolean(commission || paid)} sign={editing === "sign"} onClose={() => setEditing(null)} />;
   if (preview) return <EmailPreview partner={partner} theme={art.theme} signer={terms.data} places={places.map(link => link.locationName)} cc={cc} onClose={() => setPreview(false)} />;
   return <Dialog open onOpenChange={o => { if (!o && !send.isPending) onClose(); }}>
     <DialogContent className="kh kh-sheet mx mx-sheet pa sm:max-w-md" initialFocus={false}>
@@ -133,7 +133,7 @@ function InviteSheet({ partner, art, made, links, commission, previous, renew, d
           {!art.hasLogo && <div><dt>Logo</dt><dd>Not added<small>Their building shows their name instead</small></dd><button type="button" className="kh-link" onClick={onEdit}>Add</button></div>}
           <div><dt>Cc</dt><dd><CopyList value={cc} onChange={setCc} />{badCc && <span className="pf-bad" role="alert">{cc.length > 10 ? "Copy up to 10 people." : "Check the email in red."}</span>}{cc.length > 0 && <label className="pa-check"><input type="checkbox" checked={always} onChange={e => setAlways(e.target.checked)} />Copy these people every time</label>}</dd></div>
           <div><dt>For</dt><dd>{places.length ? places.map(link => link.locationName).join(", ") : <span className="pf-bad">No location yet</span>}</dd>{!places.length && <button type="button" className="kh-link" onClick={onGoToLocations}>Assign</button>}</div>
-          <div><dt>Agreement</dt><dd>{approved ? <>Signed by {terms.data.signerName}</> : terms.isPending ? "Loading…" : terms.isError ? <span className="pf-bad">Couldn&apos;t be loaded</span> : <span className="pf-bad">{terms.data.version ? "Needs your signature" : "Not ready yet"}</span>}</dd>{terms.isError ? <button type="button" className="kh-link" onClick={() => terms.refetch()}>Try again</button> : terms.isSuccess && <button type="button" className="kh-link" onClick={() => setEditing(true)}>{approved ? "Read" : "Read and sign"}</button>}</div>
+          <div><dt>Agreement</dt><dd>{approved ? <>Signed by {terms.data.signerName}{otherSigner && <small><button type="button" className="kh-link" onClick={() => setEditing("sign")}>Use {usual.name}&apos;s signature</button></small>}</> : terms.isPending ? "Loading…" : terms.isError ? <span className="pf-bad">Couldn&apos;t be loaded</span> : <span className="pf-bad">{terms.data.version ? "Needs your signature" : "Not ready yet"}</span>}</dd>{terms.isError ? <button type="button" className="kh-link" onClick={() => terms.refetch()}>Try again</button> : terms.isSuccess && <button type="button" className="kh-link" onClick={() => setEditing("read")}>{approved ? "Read" : "Read and sign"}</button>}</div>
           {commission && <div><dt>They earn</dt><dd>{commissionWords(commission.ratePercent, commission.basis)}</dd></div>}
         </dl>
         {!commission && <><label className="ptn-switch"><span>Pay them a commission</span><input type="checkbox" role="switch" checked={paid} onChange={e => setPaid(e.target.checked)} /></label>
@@ -168,12 +168,14 @@ function EmailPreview({ partner, theme, signer, places, cc, onClose }) {
 EmailPreview.propTypes = { partner: PropTypes.object.isRequired, theme: PropTypes.object.isRequired, signer: PropTypes.object, places: PropTypes.arrayOf(PropTypes.string).isRequired, cc: PropTypes.arrayOf(PropTypes.string).isRequired, onClose: PropTypes.func.isRequired };
 
 /** The owner's own wording and signature. Nothing goes to a partner until both are saved here. */
-function TermsSheet({ terms, paid, onClose }) {
+function TermsSheet({ terms, paid, sign, onClose }) {
   const queryClient = useQueryClient(), saved = { body: terms?.body || "", signerName: terms?.signerName || "", signerTitle: terms?.signerTitle || "", signature: terms?.signature || "" };
-  const [form, setForm] = useState({ ...saved, body: saved.body || PARTNER_TERMS_DRAFT }), [signing, setSigning] = useState(false), [reading, setReading] = useState(Boolean(terms?.signerName)), [read, setRead] = useState(false), [tried, setTried] = useState(false);
+  // The director's signature from the invoices is used unless someone else signs.
+  const usual = terms?.company?.signature ? { signerName: terms.company.name, signerTitle: saved.signerName === terms.company.name && saved.signerTitle ? saved.signerTitle : terms.company.title, signature: terms.company.signature } : null;
+  const [form, setForm] = useState({ ...saved, ...(terms?.company && !saved.signerName ? { signerName: terms.company.name, signerTitle: terms.company.title } : {}), ...usual, body: saved.body || PARTNER_TERMS_DRAFT }), [other, setOther] = useState(!usual), [signing, setSigning] = useState(Boolean(sign)), [reading, setReading] = useState(Boolean(terms?.signerName) && !sign), [read, setRead] = useState(false), [tried, setTried] = useState(false);
   const change = patch => setForm(current => ({ ...current, ...patch })), changed = Object.keys(saved).some(key => form[key].trim() !== saved[key].trim());
   const missing = !form.signerName.trim() ? "signerName" : !form.signerTitle.trim() ? "signerTitle" : !form.signature ? "signature" : null;
-  const approve = useMutation({ mutationFn: () => approvePartnerTerms(form), onSuccess: data => { queryClient.setQueryData(["partner-terms"], data); toast.success("Agreement saved and signed"); onClose(); } });
+  const approve = useMutation({ mutationFn: () => approvePartnerTerms(other ? form : { ...form, signature: null, useCompanySignature: true }), onSuccess: data => { queryClient.setQueryData(["partner-terms"], data); toast.success("Agreement saved and signed"); onClose(); } });
   const save = () => { setTried(true); if (!missing && read) approve.mutate(); };
   if (reading) return <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
     <DialogContent className="kh kh-sheet pf mx pa pa-terms sm:max-w-2xl" initialFocus={false}>
@@ -193,15 +195,19 @@ function TermsSheet({ terms, paid, onClose }) {
         <textarea aria-label="Terms and conditions" value={form.body} maxLength={30000} onChange={e => change({ body: e.target.value })} />
         <footer className="iv-foot"><button type="button" className="kh-btn kh-go" style={{ flex: 1 }} disabled={!form.body.trim()} onClick={() => setSigning(true)}>{saved.signature ? "Next: check signature" : "Next: sign"}</button></footer></>
         : <><div className="pf-body">
-          <p className="kh-note mx-full">Your signature goes on every agreement you send, dated when you send it. The partner signs next to it.</p>
+          <p className="kh-note mx-full">{other ? "Your" : "This"} signature goes on every agreement you send, dated when you send it. The partner signs next to it.</p>
+          {!other && <figure className="ptn-signer mx-full"><img src={form.signature} alt={`Signature of ${form.signerName}`} /><figcaption><b>{form.signerName}</b><span>{form.signerTitle}, for Bro &amp; Bro</span></figcaption></figure>}
+          {!other && <p className="ptn-signer-from mx-full">From your invoices<button type="button" className="kh-link" onClick={() => { setOther(true); setRead(false); change({ signerName: "", signerTitle: "", signature: "" }); }}>Someone else signs</button></p>}
+          {other && usual && <button type="button" className="kh-link ptn-signer-back mx-full" onClick={() => { setOther(false); setTried(false); setRead(false); change(usual); }}>Use {usual.signerName}&apos;s signature</button>}
+          {other && <>
           <label className="kh-field mx-full">Your name<input type="text" autoComplete="name" maxLength={160} value={form.signerName} onChange={e => change({ signerName: e.target.value })} />{tried && missing === "signerName" && <span className="pf-bad">Enter your name.</span>}</label>
           <label className="kh-field mx-full">Your role<input type="text" autoComplete="off" maxLength={120} placeholder="Designated Partner" value={form.signerTitle} onChange={e => change({ signerTitle: e.target.value })} />{tried && missing === "signerTitle" && <span className="pf-bad">Enter your role.</span>}</label>
-          <div className="mx-full"><span className="mx-label">Your signature</span><SignaturePad label="Your signature" name={form.signerName} value={form.signature} invalid={tried && missing === "signature"} onChange={signature => change({ signature })} />{tried && missing === "signature" && <span className="pf-bad" role="alert">Add your signature.</span>}</div>
-          {changed && <label className="pa-check mx-full"><input type="checkbox" checked={read} onChange={e => setRead(e.target.checked)} />I&apos;ve read the agreement and can sign for Bro &amp; Bro</label>}
+          <div className="mx-full"><span className="mx-label">Your signature</span><SignaturePad label="Your signature" name={form.signerName} value={form.signature} invalid={tried && missing === "signature"} onChange={signature => change({ signature })} />{tried && missing === "signature" && <span className="pf-bad" role="alert">Add your signature.</span>}</div></>}
+          {changed && <label className="pa-check mx-full"><input type="checkbox" checked={read} onChange={e => setRead(e.target.checked)} /><span>{other ? <>I&apos;ve read the agreement and can sign for Bro &amp; Bro</> : <>I&apos;ve read the agreement, and {form.signerName} agrees to sign it</>}</span></label>}
         </div>
           {approve.isError && <p role="alert" className="iv-alert">{partnerError(approve.error, "It wasn't saved. Try again.")}</p>}
           <footer className="iv-foot"><button type="button" className="kh-btn" disabled={approve.isPending} onClick={() => setSigning(false)}>Back</button><button type="button" className="kh-btn kh-go" style={{ flex: 1 }} disabled={approve.isPending || (changed && !read)} onClick={() => changed ? save() : onClose()}>{approve.isPending ? "Saving…" : changed ? "Save and sign" : "Done"}</button></footer></>}
     </DialogContent>
   </Dialog>;
 }
-TermsSheet.propTypes = { terms: PropTypes.object, paid: PropTypes.bool, onClose: PropTypes.func.isRequired };
+TermsSheet.propTypes = { terms: PropTypes.object, paid: PropTypes.bool, sign: PropTypes.bool, onClose: PropTypes.func.isRequired };

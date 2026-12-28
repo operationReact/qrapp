@@ -73,18 +73,21 @@ public class PartnerOnboardingController {
     private final OperatorEmailService email;
     private final PartnerAgreementService commissions;
     private final WhatsAppOtpService codes;
+    private final CompanySignature company;
 
     public PartnerOnboardingController(JdbcTemplate db, UserRepository users, PasswordEncoder encoder,
-                                       OperatorEmailService email, PartnerAgreementService commissions, WhatsAppOtpService codes) {
+                                       OperatorEmailService email, PartnerAgreementService commissions, WhatsAppOtpService codes, CompanySignature company) {
         this.db = db;
         this.users = users;
         this.encoder = encoder;
         this.email = email;
         this.commissions = commissions;
         this.codes = codes;
+        this.company = company;
     }
 
-    public record Terms(String body, boolean confirmed, String signerName, String signerTitle, String signature) {}
+    /** useCompanySignature: sign with the director's signature from the invoices, instead of one drawn here. */
+    public record Terms(String body, boolean confirmed, String signerName, String signerTitle, String signature, boolean useCompanySignature) {}
     /** cc: people copied on every email. rememberCc: copy them on future invitations too. renew: a new agreement for a partner who already signed one. */
     public record Invite(BigDecimal ratePercent, CommissionBasis basis, List<String> cc, boolean rememberCc, boolean renew) {}
     public record Checks(List<String> done) {}
@@ -107,6 +110,15 @@ public class PartnerOnboardingController {
     @GetMapping("/admin/partner-terms")
     @PreAuthorize(SUPER_ADMIN)
     public Map<String, Object> terms() {
+        var result = new LinkedHashMap<String, Object>(latestTerms());
+        var usual = new LinkedHashMap<String, Object>(Map.of("name", CompanySignature.NAME, "title", CompanySignature.TITLE));
+        byte[] picture = company.picture();
+        if (picture != null) usual.put("signature", PartnerAgreementSignatures.dataUrl(picture));
+        result.put("company", usual); // Who signs unless the admin chooses otherwise.
+        return result;
+    }
+
+    private Map<String, Object> latestTerms() {
         var rows = db.queryForList("SELECT id AS version, body, approved_at AS \"approvedAt\", signer_name AS \"signerName\", signer_title AS \"signerTitle\", signature FROM partner_terms ORDER BY id DESC LIMIT 1");
         if (rows.isEmpty()) return Map.of();
         rows.get(0).computeIfPresent("signature", (key, picture) -> PartnerAgreementSignatures.dataUrl((byte[]) picture));
@@ -123,10 +135,12 @@ public class PartnerOnboardingController {
         String body = required(request.body(), 30000).replace("\r\n", "\n");
         printable(body);
         if (PartnerTerms.withoutMoney(body).isBlank()) throw bad("terms_need_more_than_money");
-        String name = required(request.signerName(), 160), title = required(request.signerTitle(), 120);
+        String name = request.useCompanySignature() ? CompanySignature.NAME : required(request.signerName(), 160), title = required(request.signerTitle(), 120);
         printable(name + title);
+        byte[] picture = request.useCompanySignature() ? company.picture() : PartnerAgreementSignatures.read(request.signature());
+        if (picture == null) throw conflict("company_signature_missing");
         db.update("INSERT INTO partner_terms(body, approved_by, signer_name, signer_title, signature) VALUES (?, ?, ?, ?, ?)",
-                body, auth.getName(), name, title, PartnerAgreementSignatures.read(request.signature()));
+                body, auth.getName(), name, title, picture);
         return terms();
     }
 
@@ -181,7 +195,7 @@ public class PartnerOnboardingController {
                 WHERE pl.partner_id = ? AND pl.status = 'ACTIVE' ORDER BY l.name
                 """, String.class, partnerId);
         if (locations.isEmpty()) throw conflict("partner_location_required");
-        var terms = terms();
+        var terms = latestTerms();
         if (terms.isEmpty()) throw conflict("partner_terms_required");
         if (terms.get("signerName") == null) throw conflict("partner_terms_signature_required");
         List<String> cc = copies(request.cc(), (String) partner.get("primary_contact_email"));
