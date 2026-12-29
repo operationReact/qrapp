@@ -49,6 +49,7 @@ jobs:
           import re
           import urllib.request
           from pathlib import Path
+          from scripts.upload_android_release import canonical_assetlinks
 
           def public_get(path):
               req = urllib.request.Request(
@@ -62,7 +63,8 @@ jobs:
           content_type, live_data = public_get("/.well-known/assetlinks.json")
           live = json.loads(live_data)
           assert content_type == "application/json", f"Android assetlinks served as {content_type}"
-          assert live == approved, "Public assetlinks differ from approved GitHub release"
+          # The order of fingerprints means nothing to Android, so it is not a difference.
+          assert canonical_assetlinks(live) == canonical_assetlinks(approved), "Public assetlinks differ from approved GitHub release"
           assert isinstance(live, list) and live, "Android Digital Asset Links cannot be empty"
           valid_fp = re.compile(r"(?:[0-9A-F]{2}:){31}[0-9A-F]{2}\Z")
           matches = [
