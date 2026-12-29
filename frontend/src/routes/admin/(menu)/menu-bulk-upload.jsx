@@ -11,7 +11,6 @@ export const Route = createFileRoute("/admin/(menu)/menu-bulk-upload")({
       <main className="bb-tool-page-wrap" data-testid="bulk-menu-upload-page">
         <BulkMenuUploadModal
           asPage
-          open
           onClose={() => navigate({ to: "/admin/menu" })}
           onSuccess={() => {
             queryClient.invalidateQueries({ queryKey: ["menu"] });
