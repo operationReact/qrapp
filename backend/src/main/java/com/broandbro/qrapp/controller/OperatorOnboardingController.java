@@ -34,9 +34,10 @@ public class OperatorOnboardingController {
     public OperatorOnboardingController(JdbcTemplate db,UserRepository users,PasswordEncoder encoder){
         this.db=db;this.users=users;this.encoder=encoder;
     }
-    /** cc: people copied on the invitation and the signed agreement. The rates are ours to know; the operator only sees how often they are paid. */
+    /** cc: people copied on the invitation and the signed agreement. No percentage is agreed with an operator: they give a cost and a profit for each item, and we decide the price. */
+    static final BigDecimal PLATFORM_FEE=new BigDecimal("7"),REVENUE_SHARE=new BigDecimal("10"); // Only where our own selling prices start from.
     public record Invitation(Long locationId,String businessName,String contactName,String email,String phone,Integer validityDays,
-        List<String> cc,Boolean rememberCc,BigDecimal platformCommission,BigDecimal spaceCommission,String settlementCycle){}
+        List<String> cc,Boolean rememberCc,String settlementCycle){}
     public record Token(String token){}
     public record Application(String token,String legalName,String tradeName,String businessType,String businessAddress,String gstin,String fssai,boolean declaration,String accountHolder,String bankName,String accountNumber,String confirmAccountNumber,String ifsc){
         public Application(String token,String legalName,String tradeName,String businessType,String businessAddress,String gstin,String fssai,boolean declaration){this(token,legalName,tradeName,businessType,businessAddress,gstin,fssai,declaration,null,null,null,null,null);}
@@ -87,9 +88,8 @@ public class OperatorOnboardingController {
         if(!Set.of(1,3,7).contains(days))throw bad("invalid_invitation_validity");
         return days;
     }
-    private static void rates(Invitation request){
-        if(request.platformCommission()==null||request.spaceCommission()==null)throw bad("rates_required");
-        OperatingModelController.validate(new OperatingModelController.ModelRequest("OPERATOR_MANAGED",1L,request.platformCommission(),request.spaceCommission(),request.settlementCycle(),null));
+    private static void cycle(Invitation request){
+        OperatingModelController.validate(new OperatingModelController.ModelRequest("OPERATOR_MANAGED",1L,PLATFORM_FEE,REVENUE_SHARE,request.settlementCycle(),null));
     }
     private void remember(Invitation request,List<String> cc){
         if(Boolean.TRUE.equals(request.rememberCc()))db.update("UPDATE operator_onboarding_settings SET cc=? WHERE id=1",String.join("\n",cc));
@@ -143,7 +143,7 @@ public class OperatorOnboardingController {
         if(request.locationId()==null)throw bad("food_court_required");
         int days=days(request);
         String email=email(request.email()),phone=phone(request.phone());
-        rates(request);
+        cycle(request);
         List<String> cc=PartnerOnboardingController.copies(request.cc(),email);
         long terms=latestTerms();
         assertPhoneAvailable(phone);
@@ -156,7 +156,7 @@ public class OperatorOnboardingController {
               terms_id,offered_at,agreement_required,cc,platform_commission,space_commission,settlement_cycle)
             VALUES (?,?,?,?,?,?,'INVITED',?,now()+make_interval(days => ?),?,?,now(),false,?,?,?,?) RETURNING id
             """,Long.class,request.locationId(),revision,required(request.businessName(),200),required(request.contactName(),160),email,phone,digest(token),days,auth.getName(),
-            terms,String.join("\n",cc),request.platformCommission(),request.spaceCommission(),request.settlementCycle());
+            terms,String.join("\n",cc),PLATFORM_FEE,REVENUE_SHARE,request.settlementCycle());
         remember(request,cc);
         audit(id,"INVITED",auth.getName());return Map.of("id",id,"token",token);
     }
@@ -171,12 +171,12 @@ public class OperatorOnboardingController {
             // Sent again with today's wording, and with any detail that was corrected.
             if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM operator_agreement WHERE onboarding_id=? AND state IN ('ISSUED','EXECUTION_RECORDED'))",Boolean.class,id)))throw conflict("cancel_unsigned_agreement_before_changing_application");
             String email=email(request.email()),phone=phone(request.phone());
-            assertPhoneAvailable(phone);rates(request);
+            assertPhoneAvailable(phone);cycle(request);
             List<String> cc=PartnerOnboardingController.copies(request.cc(),email);
             db.update("""
-                UPDATE operator_onboarding SET invited_business=?,contact_name=?,email=?,phone=?,cc=?,platform_commission=?,space_commission=?,settlement_cycle=?,
+                UPDATE operator_onboarding SET invited_business=?,contact_name=?,email=?,phone=?,cc=?,platform_commission=coalesce(platform_commission,?),space_commission=coalesce(space_commission,?),settlement_cycle=?,
                   terms_id=?,offered_at=now(),opened_at=NULL,agreement_required=false,invite_hash=?,invite_expires_at=now()+make_interval(days => ?),updated_at=now() WHERE id=?
-                """,required(request.businessName(),200),required(request.contactName(),160),email,phone,String.join("\n",cc),request.platformCommission(),request.spaceCommission(),request.settlementCycle(),
+                """,required(request.businessName(),200),required(request.contactName(),160),email,phone,String.join("\n",cc),PLATFORM_FEE,REVENUE_SHARE,request.settlementCycle(),
                 latestTerms(),digest(token),days(request),id);
             remember(request,cc);
         }
@@ -339,7 +339,7 @@ public class OperatorOnboardingController {
         result.putAll(Map.of("legalName",a.get("legal_name"),"contactName",a.get("contact_name"),"phone",a.get("phone"),"locationName",db.queryForObject("SELECT name FROM locations WHERE id=?",String.class,number(a,"location_id")),
             "signedOnline",a.get("terms_id")!=null));
         if(a.get("terms_id")!=null)return result;
-        result.putAll(Map.of("platformCommission",a.get("platform_commission"),"spaceCommission",a.get("space_commission"),"settlementCycle",a.get("settlement_cycle"),"agreementReference",a.get("agreement_reference")));
+        result.putAll(Map.of("settlementCycle",a.get("settlement_cycle"),"agreementReference",a.get("agreement_reference")));
         if(Boolean.TRUE.equals(a.get("agreement_required"))){
             var g=verifiedAgreement(number(a,"id"));
             result.put("agreementHash",g.get("executed_hash"));result.put("terms",g.get("terms_text"));

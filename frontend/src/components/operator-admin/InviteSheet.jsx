@@ -7,16 +7,15 @@ import { goodEmail } from "@/lib/partnerAdmin";
 import { CYCLES, EMPTY_INVITE, inviteError, inviteProblem } from "@/lib/operatorAdmin";
 import { inviteOperator, sendOperatorLinkAgain } from "@/services/operator-onboarding-service";
 
-const known = (value, usual) => value == null ? usual : String(Number(value));
 
 /** Everything one invitation needs. Sending again can also correct a wrong email or number. */
 export function InviteSheet({ locations, previous, terms, onSign, onSent, onClose }) {
-  const [form, setForm] = useState(() => previous ? { ...EMPTY_INVITE, locationId: String(previous.locationId), businessName: previous.businessName || "", contactName: previous.contactName || "", email: previous.email || "", phone: previous.phone || "", settlementCycle: previous.settlementCycle || "WEEKLY", platformCommission: known(previous.platformCommission, "7"), spaceCommission: known(previous.spaceCommission, "10") } : EMPTY_INVITE);
+  const [form, setForm] = useState(() => previous ? { ...EMPTY_INVITE, locationId: String(previous.locationId), businessName: previous.businessName || "", contactName: previous.contactName || "", email: previous.email || "", phone: previous.phone || "", settlementCycle: previous.settlementCycle || "WEEKLY" } : EMPTY_INVITE);
   const [typedCc, setCc] = useState(null), [always, setAlways] = useState(false), [tried, setTried] = useState(false);
   const cc = typedCc ?? [...new Set([...(terms.data?.cc || []), ...(previous?.cc || "").split("\n").filter(Boolean)])];
   const signed = Boolean(terms.data?.signerName), free = locations.filter(place => place.active && place.operatingModel !== "OPERATOR_MANAGED"), badCc = cc.some(email => !goodEmail(email)) || cc.length > 10, problem = inviteProblem(form);
   const change = (key, value) => setForm(current => ({ ...current, [key]: value }));
-  const body = () => ({ ...form, locationId: Number(form.locationId), validityDays: Number(form.validityDays), platformCommission: Number(form.platformCommission), spaceCommission: Number(form.spaceCommission), cc, rememberCc: always });
+  const body = () => ({ ...form, locationId: Number(form.locationId), validityDays: Number(form.validityDays), cc, rememberCc: always });
   const send = useMutation({ mutationFn: () => previous ? sendOperatorLinkAgain(previous.id, body()) : inviteOperator(body()), onSuccess: result => onSent(result, form.email.trim()) });
   const submit = event => { event.preventDefault(); setTried(true); if (problem) { document.getElementById(`oa-${problem.field}`)?.focus(); return; } if (!badCc && signed && !send.isPending) send.mutate(); };
   const bad = name => tried && problem?.field === name && <span className="pf-bad" role="alert">{problem.message}</span>;
@@ -34,7 +33,6 @@ export function InviteSheet({ locations, previous, terms, onSign, onSent, onClos
         {field("phone", "WhatsApp number", { type: "tel", inputMode: "tel", maxLength: 20 })}
         {field("email", "Email address", { full: true, type: "email", inputMode: "email", autoCapitalize: "none", maxLength: 254 })}
         {segments("settlementCycle", "They are paid", CYCLES)}
-        <fieldset className="oa-ours oa-full"><legend>Our fees</legend><div>{field("platformCommission", "Platform fee %", { inputMode: "decimal", maxLength: 6 })}{field("spaceCommission", "Revenue share %", { inputMode: "decimal", maxLength: 6 })}</div><p>Only you see these. The operator is told what they receive, not what we take.</p></fieldset>
         <div className="oa-full oa-cc"><span className="oa-label">Copy to</span><CopyList value={cc} onChange={setCc} />{badCc && <span className="pf-bad" role="alert">{cc.length > 10 ? "Copy up to 10 people." : "Check the email in red."}</span>}{cc.length > 0 && <label className="pa-check"><input type="checkbox" checked={always} onChange={event => setAlways(event.target.checked)} />Copy these people every time</label>}</div>
         {segments("validityDays", "Link works for", { 1: "1 day", 3: "3 days", 7: "7 days" })}
         {send.isError && <p role="alert" className="kh-error oa-full">{inviteError(send.error, "It wasn't sent. Try again.")}</p>}

@@ -99,24 +99,6 @@ public class OperatorPortalController {
         return Map.of("status", next);
     }
 
-    @GetMapping("/locations/{id}/commission-review")
-    public Map<String,Object> commissions(Authentication auth, @PathVariable Long id,
-            @RequestParam LocalDate from, @RequestParam LocalDate to) {
-        Scope scope = scope(auth);
-        requireLocation(scope, id);
-        if (!scope.finance()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "operator_finance_access_denied");
-        validateDates(from, to);
-        return jdbc.queryForMap("""
-            SELECT count(*) AS "attributedOrders", count(eligible_sales) AS "eligibleOrders",
-                   count(*) - count(eligible_sales) AS "excludedOrders",
-                   coalesce(sum(eligible_sales),0) AS "eligibleSales",
-                   coalesce(sum(round(eligible_sales * platform_commission / 100,2)),0) AS "appCommission",
-                   coalesce(sum(round(eligible_sales * space_commission / 100,2)),0) AS "spaceCommission"
-            FROM operating_order_commission_review
-            WHERE location_id = ? AND operator_id = ? AND operating_model = 'OPERATOR_MANAGED'
-              AND created_at >= ? AND created_at < ?
-            """, id, scope.operatorId(), from.atStartOfDay(), to.plusDays(1).atStartOfDay());
-    }
     @GetMapping("/settlements")
     public List<Map<String,Object>> settlements(Authentication auth) {
         Scope scope=scope(auth);
