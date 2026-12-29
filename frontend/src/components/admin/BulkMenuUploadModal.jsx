@@ -1,574 +1,96 @@
 import { useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import PropTypes from "prop-types";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { DIALOG_SURFACE, PAGE_SURFACE } from "@/components/admin/toolSurface";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  bulkMenuValidate,
-  bulkMenuCommit,
-  bulkMenuDownloadTemplate,
-} from "../../services/menu-service";
-import { CheckCircleIcon, CircleNotchIcon, DownloadIcon, MicrosoftExcelLogoIcon, UploadIcon, XCircleIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, CheckCircleIcon, CircleNotchIcon, DownloadSimpleIcon, MicrosoftExcelLogoIcon, UploadSimpleIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { Art } from "@/components/menu-reviews/Art";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { useItemPricing } from "@/hooks/useItemPricing";
 import { money, operatorPaid, reviewError } from "@/lib/menuReviews";
+import { bulkMenuCommit, bulkMenuDownloadTemplate, bulkMenuValidate } from "@/services/menu-service";
 import { MENU_REVIEW_KEYS, sendItemsForApproval } from "@/services/menu-review-service";
+import "@/styles/menu-upload.css";
 
-const STEP = {
-  IDLE: "IDLE",
-  VALIDATING: "VALIDATING",
-  PREVIEW: "PREVIEW",
-  COMMITTING: "COMMITTING",
-  DONE: "DONE",
-  SENT: "SENT",
-};
+const MODES = { UPSERT: "Add new and update old", INSERT_ONLY: "Only add new", UPDATE_ONLY: "Only update old" };
+const things = count => `${count} ${count === 1 ? "item" : "items"}`;
 
-export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage = false }) {
-  const S = asPage ? PAGE_SURFACE : DIALOG_SURFACE;
-  const fileInputRef = useRef(null);
-  const [step, setStep] = useState(STEP.IDLE);
-  const [dragOver, setDragOver] = useState(false);
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [preview, setPreview] = useState(null); // BulkMenuPreviewResponse
-  const [summary, setSummary] = useState(null); // BulkMenuUploadSummary
-  const [uploadMode, setUploadMode] = useState("UPSERT");
-  const [error, setError] = useState(null);
-  const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
-  const { activeLocationId } = useActiveLocation();
-  const own = !useItemPricing(activeLocationId).operatorView;
-  const queryClient = useQueryClient(), navigate = useNavigate();
-  const [sent, setSent] = useState(null); // { items, alreadyApproved }
-
-  // ---- helpers ----
-  const reset = () => {
-    setStep(STEP.IDLE);
-    setSelectedFile(null);
-    setPreview(null);
-    setSummary(null);
-    setError(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  };
-
-  const handleClose = () => {
-    reset();
-    onClose();
-  };
-
-  const pickFile = (file) => {
-    if (!file) return;
-    const name = file.name.toLowerCase();
-    if (!name.endsWith(".xlsx") && !name.endsWith(".xls")) {
-      setError("Please upload an Excel file (.xlsx or .xls).");
-      return;
-    }
-    setError(null);
-    setSelectedFile(file);
-  };
-
-  const handleDrop = (e) => {
-    e.preventDefault();
-    setDragOver(false);
-    pickFile(e.dataTransfer.files[0]);
-  };
-
-  const handleValidate = async () => {
-    if (!selectedFile) return;
-    setStep(STEP.VALIDATING);
-    setError(null);
-    try {
-      const preview = await bulkMenuValidate(selectedFile, activeLocationId);
-      setPreview(preview);
-      setStep(STEP.PREVIEW);
-    } catch (err) {
-      setError(
-        reviewError(err, err?.message || "Validation failed."),
-      );
-      setStep(STEP.IDLE);
-    }
-  };
-
-  const handleCommit = async () => {
-    if (!preview) return;
-    const validRows = preview.rows.filter((r) => r.status === "ROW_OK");
-    if (validRows.length === 0) return;
-    setStep(STEP.COMMITTING);
-    setError(null);
-    try {
-      const summary = await bulkMenuCommit(validRows, uploadMode, activeLocationId);
-      setSummary(summary);
-      setStep(STEP.DONE);
-      onSuccess?.();
-    } catch (err) {
-      setError(
-        err?.response?.data?.message || err?.message || "Commit failed.",
-      );
-      setStep(STEP.PREVIEW);
-    }
-  };
-
-  // An operator's menu waits for Bro & Bro. A super admin goes straight on to check it.
-  const handleSendForReview = async () => {
-    setStep(STEP.COMMITTING);
-    setError(null);
-    try {
-      const result = await sendItemsForApproval({ locationId: activeLocationId, fileName: selectedFile?.name, rows: preview.rows });
-      MENU_REVIEW_KEYS.forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
-      setSent(result);
-      if (preview.reviewOnly) setStep(STEP.SENT);
-      else navigate({ to: "/admin/menu-reviews", search: { review: result.id } });
-    } catch (err) {
-      setError(reviewError(err, "The menu wasn't sent. Try again."));
-      setStep(STEP.PREVIEW);
-    }
-  };
-
-  const handleDownloadTemplate = async () => {
-    if (isDownloadingTemplate) return;
-    setIsDownloadingTemplate(true);
-    setError(null);
-    try {
-      const response = await bulkMenuDownloadTemplate();
-      const blob = response.data;
-      const contentType = response.headers?.["content-type"] || blob?.type || "";
-      console.debug("[BulkMenuUpload] Template response", {
-        status: response.status,
-        contentType,
-        size: blob?.size || 0,
-      });
-      if (response.status !== 200 || !(blob instanceof Blob) || blob.size === 0) {
-        throw new Error("Template response was empty or invalid.");
-      }
-      if (contentType.includes("application/json")) {
-        const message = await blob.text();
-        throw new Error(message || "Template endpoint returned an error.");
-      }
-      const disposition = response.headers?.["content-disposition"] || "";
-      const filenameMatch = disposition.match(/filename="?([^";]+)"?/i);
-      const filename = filenameMatch?.[1] || "menu-upload-template.xlsx";
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      console.error("[BulkMenuUpload] Template download failed", {
-        status: err?.response?.status,
-        contentType: err?.response?.headers?.["content-type"],
-        message: err?.message,
-      });
-      setError("Unable to download the template. Please try again.");
-    } finally {
-      setIsDownloadingTemplate(false);
-    }
-  };
-
-  const hasErrors = preview && preview.invalidRows > 0;
-  const canCommit =
-    preview && preview.invalidRows === 0 && preview.validRows > 0;
-
-  return (
-    <S.Root open={open} onOpenChange={(v) => !v && handleClose()}>
-      <S.Content className="max-w-3xl max-h-[90vh] flex flex-col gap-0 p-0 overflow-hidden">
-        <S.Header className="px-6 pt-6 pb-4 border-b shrink-0">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <S.Title className="text-lg font-semibold flex items-center gap-2">
-                <MicrosoftExcelLogoIcon weight="fill" className="size-5 text-primary" />
-                Bulk Menu Upload
-              </S.Title>
-              <S.Description className="mt-1 text-sm text-muted-foreground">
-                Fill in what each item costs to make and the profit you expect.
-                Bro &amp; Bro sets the selling price from them.
-              </S.Description>
-            </div>
-          </div>
-        </S.Header>
-
-        {/* Body – scrollable */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-          {/* ---- IDLE / file picker ---- */}
-          {(step === STEP.IDLE || step === STEP.VALIDATING) && (
-            <>
-              {/* Download template hint */}
-              <div className="flex items-center gap-3 rounded-xl border border-dashed border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700">
-                <DownloadIcon className="size-4 shrink-0" />
-                <span>
-                  Don't have the template?{" "}
-                  <button
-                    type="button"
-                    onClick={handleDownloadTemplate}
-                    disabled={isDownloadingTemplate}
-                    className="font-semibold underline underline-offset-2 hover:text-blue-900"
-                  >
-                    {isDownloadingTemplate
-                      ? "Downloading template..."
-                      : "Download the Excel template"}
-                  </button>{" "}
-                  and fill it in before uploading.
-                </span>
-              </div>
-
-              {/* Drop zone */}
-              <div
-                className={`relative flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed transition-colors cursor-pointer py-12 ${
-                  dragOver
-                    ? "border-primary bg-primary/5"
-                    : selectedFile
-                      ? "border-green-400 bg-green-50"
-                      : "border-slate-200 bg-slate-50 hover:border-primary/50"
-                }`}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragOver(true);
-                }}
-                onDragLeave={() => setDragOver(false)}
-                onDrop={handleDrop}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".xlsx,.xls"
-                  className="hidden"
-                  onChange={(e) => pickFile(e.target.files[0])}
-                />
-                {selectedFile ? (
-                  <>
-                    <CheckCircleIcon className="size-10 text-green-500" />
-                    <div className="text-center">
-                      <p className="font-semibold text-green-700">
-                        {selectedFile.name}
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {(selectedFile.size / 1024).toFixed(1)} KB — click to
-                        change
-                      </p>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <UploadIcon className="size-10 text-slate-400" />
-                    <div className="text-center">
-                      <p className="font-semibold text-slate-700">
-                        Drop your Excel file here
-                      </p>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        or click to browse (.xlsx / .xls, max 10 MB)
-                      </p>
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {error && (
-                <div className="flex items-center gap-2 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
-                  <XCircleIcon className="size-4 shrink-0" />
-                  {error}
-                </div>
-              )}
-            </>
-          )}
-
-          {/* ---- PREVIEW ---- */}
-          {(step === STEP.PREVIEW || step === STEP.COMMITTING) && preview && (
-            <>
-              {/* Summary cards */}
-              <div className="grid grid-cols-3 gap-3">
-                <StatCard
-                  label="Total Rows"
-                  value={preview.totalRows}
-                  color="slate"
-                />
-                <StatCard
-                  label="Valid"
-                  value={preview.validRows}
-                  color="green"
-                />
-                <StatCard
-                  label="Errors"
-                  value={preview.invalidRows}
-                  color={preview.invalidRows > 0 ? "red" : "green"}
-                />
-              </div>
-
-              {/* Error banner */}
-              {hasErrors && (
-                <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                  <XCircleIcon className="size-4 mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-semibold">
-                      Fix these rows first
-                    </p>
-                    <p className="text-xs mt-0.5">
-                      Correct the highlighted rows in your Excel file and
-                      re-upload.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {canCommit && (
-                <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
-                  <CheckCircleIcon className="size-4 shrink-0" />
-                  <span>
-                    <span className="font-semibold">{preview.validRows} items</span>{" "}
-                    {preview.reviewOnly
-                      ? "are ready to send. Each one goes on the menu once Bro & Bro approves it."
-                      : "are ready. Check the prices one by one, or put them straight on the menu."}
-                  </span>
-                </div>
-              )}
-
-              {/* Upload mode selector */}
-              {canCommit && !preview.reviewOnly && (
-                <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <span className="text-muted-foreground font-medium">
-                    Upload mode:
-                  </span>
-                  {["UPSERT", "INSERT_ONLY", "UPDATE_ONLY"].map((mode) => (
-                    <label
-                      key={mode}
-                      className="flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <input
-                        type="radio"
-                        name="uploadMode"
-                        value={mode}
-                        checked={uploadMode === mode}
-                        onChange={() => setUploadMode(mode)}
-                        className="accent-primary"
-                      />
-                      <span
-                        className={
-                          uploadMode === mode
-                            ? "font-semibold text-primary"
-                            : "text-slate-600"
-                        }
-                      >
-                        {mode === "UPSERT"
-                          ? "Upsert"
-                          : mode === "INSERT_ONLY"
-                            ? "Insert only"
-                            : "Update only"}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              )}
-
-              {/* Row table */}
-              <div className="rounded-xl border overflow-hidden text-sm">
-                <div className="overflow-x-auto max-h-64">
-                  <table className="w-full text-left">
-                    <thead className="bg-slate-50 sticky top-0 z-10">
-                      <tr>
-                        <th className="px-3 py-2 text-xs font-semibold text-muted-foreground w-12">
-                          #
-                        </th>
-                        <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">
-                          Name
-                        </th>
-                        <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">
-                          Cost
-                        </th>
-                        <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">
-                          Profit
-                        </th>
-                        <th className="px-3 py-2 text-xs font-semibold text-muted-foreground whitespace-nowrap">
-                          {!preview.reviewOnly ? "Selling price" : own ? "Cost + profit" : "You receive"}
-                        </th>
-                        <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">
-                          Status
-                        </th>
-                        <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">
-                          Errors
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {preview.rows.map((row) => (
-                        <tr
-                          key={row.rowNumber}
-                          className={
-                            row.status === "ROW_ERROR"
-                              ? "bg-red-50"
-                              : "bg-white"
-                          }
-                        >
-                          <td className="px-3 py-2 text-muted-foreground">
-                            {row.rowNumber}
-                          </td>
-                          <td className="px-3 py-2 font-medium">
-                            {row.name || (
-                              <span className="text-muted-foreground italic">
-                                —
-                              </span>
-                            )}
-                            <span className="block text-xs font-normal text-muted-foreground">{row.categoryName || "—"}</span>
-                          </td>
-                          <td className="px-3 py-2">
-                            {row.cost != null ? money(row.cost) : "—"}
-                          </td>
-                          <td className="px-3 py-2">
-                            {row.profitPercent != null ? `${Number(row.profitPercent)}%` : "—"}
-                          </td>
-                          <td className="px-3 py-2 font-semibold">
-                            {preview.reviewOnly
-                              ? row.cost != null && row.profitPercent != null ? money(operatorPaid(row.cost, row.profitPercent)) : "—"
-                              : row.price != null ? money(row.price) : "—"}
-                          </td>
-                          <td className="px-3 py-2">
-                            {row.status === "ROW_OK" ? (
-                              <Badge className="bg-green-100 text-green-700 border-green-200 hover:bg-green-100 text-xs">
-                                OK
-                              </Badge>
-                            ) : (
-                              <Badge className="bg-red-100 text-red-700 border-red-200 hover:bg-red-100 text-xs">
-                                Error
-                              </Badge>
-                            )}
-                          </td>
-                          <td className="px-3 py-2 text-xs text-red-600">
-                            {row.errors && row.errors.length > 0 ? (
-                              <ul className="space-y-0.5">
-                                {row.errors.map((e, i) => (
-                                  <li key={i}>
-                                    <span className="font-semibold">
-                                      {e.column}:
-                                    </span>{" "}
-                                    {e.message}
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : null}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {error && (
-                <div className="flex items-center gap-2 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
-                  <XCircleIcon className="size-4 shrink-0" />
-                  {error}
-                </div>
-              )}
-            </>
-          )}
-
-          {step === STEP.SENT && (
-            <div className="flex flex-col items-center gap-4 py-8 text-center">
-              <CheckCircleIcon className="size-14 text-green-500" />
-              <div>
-                <h3 className="text-lg font-semibold">Sent to Bro &amp; Bro</h3>
-                <p className="text-sm text-muted-foreground mt-1">
-                  {sent?.items} {sent?.items === 1 ? "item is" : "items are"} waiting for approval.
-                  {sent?.alreadyApproved > 0 && ` ${sent.alreadyApproved} already approved with the same numbers, so ${sent.alreadyApproved === 1 ? "it wasn't" : "they weren't"} sent again.`}
-                </p>
-                <Link to="/admin/menu-reviews" className="mt-3 inline-block font-semibold text-primary underline underline-offset-2">See your items</Link>
-              </div>
-            </div>
-          )}
-
-          {/* ---- DONE ---- */}
-          {step === STEP.DONE && summary && (
-            <div className="flex flex-col items-center gap-4 py-8 text-center">
-              <CheckCircleIcon className="size-14 text-green-500" />
-              <div>
-                <h3 className="text-lg font-semibold">Upload Complete!</h3>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Your menu has been updated successfully.
-                </p>
-              </div>
-              <div className="grid grid-cols-3 gap-4 w-full max-w-sm mt-2">
-                <StatCard
-                  label="Inserted"
-                  value={summary.insertedCount}
-                  color="green"
-                />
-                <StatCard
-                  label="Updated"
-                  value={summary.updatedCount}
-                  color="blue"
-                />
-                <StatCard
-                  label="Skipped"
-                  value={summary.skippedCount}
-                  color="slate"
-                />
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="px-6 py-4 border-t bg-slate-50/60 shrink-0 flex flex-wrap items-center justify-between gap-3">
-          <Button
-            variant="outline"
-            onClick={step === STEP.DONE || step === STEP.SENT ? handleClose : reset}
-            disabled={step === STEP.VALIDATING || step === STEP.COMMITTING}
-          >
-            {step === STEP.DONE || step === STEP.SENT ? "Close" : step === STEP.PREVIEW || step === STEP.COMMITTING ? "Re-upload" : "Reset"}
-          </Button>
-
-          <div className="flex flex-wrap gap-2">
-            {step === STEP.DONE || step === STEP.SENT ? null : step === STEP.PREVIEW ||
-              step === STEP.COMMITTING ? (
-              <>
-                {!preview?.reviewOnly && (
-                  <Button variant="outline" onClick={handleCommit} disabled={!canCommit || step === STEP.COMMITTING}>
-                    Put on menu
-                  </Button>
-                )}
-                <Button
-                  onClick={handleSendForReview}
-                  disabled={!canCommit || step === STEP.COMMITTING}
-                  className="gap-2"
-                >
-                  {step === STEP.COMMITTING && (
-                    <CircleNotchIcon className="size-4 animate-spin" />
-                  )}
-                  {step === STEP.COMMITTING ? "Saving…" : preview?.reviewOnly ? "Send to Bro & Bro" : "Check prices"}
-                </Button>
-              </>
-            ) : (
-              <Button
-                onClick={handleValidate}
-                disabled={!selectedFile || step === STEP.VALIDATING}
-                className="gap-2"
-              >
-                {step === STEP.VALIDATING && (
-                  <CircleNotchIcon className="size-4 animate-spin" />
-                )}
-                {step === STEP.VALIDATING ? "Validating…" : "Validate File"}
-              </Button>
-            )}
-          </div>
-        </div>
-      </S.Content>
-    </S.Root>
-  );
+async function saveTemplate() {
+  const response = await bulkMenuDownloadTemplate(), blob = response.data, type = response.headers?.["content-type"] || blob?.type || "";
+  if (!(blob instanceof Blob) || !blob.size || type.includes("application/json")) throw new Error("no template");
+  const url = URL.createObjectURL(blob), link = document.createElement("a");
+  link.href = url;
+  link.download = (response.headers?.["content-disposition"] || "").match(/filename="?([^";]+)"?/i)?.[1] || "menu-upload-template.xlsx";
+  document.body.appendChild(link); link.click(); link.remove();
+  URL.revokeObjectURL(url);
 }
 
-function StatCard({ label, value, color }) {
-  const colors = {
-    slate: "bg-slate-50 border-slate-200 text-slate-700",
-    green: "bg-green-50 border-green-200 text-green-700",
-    red: "bg-red-50 border-red-200 text-red-700",
-    blue: "bg-blue-50 border-blue-200 text-blue-700",
+/** A whole menu from one Excel sheet: get the sheet, choose the filled one, check it, send it. */
+export default function BulkMenuUploadModal({ onClose, onSuccess }) {
+  const { activeLocationId } = useActiveLocation(), own = !useItemPricing(activeLocationId).operatorView, queryClient = useQueryClient(), navigate = useNavigate(), input = useRef(null);
+  const [file, setFile] = useState(null), [over, setOver] = useState(false), [wrong, setWrong] = useState(""), [mode, setMode] = useState("UPSERT"), [onlyWrong, setOnlyWrong] = useState(false);
+  const template = useMutation({ mutationFn: saveTemplate });
+  const check = useMutation({ mutationFn: chosen => bulkMenuValidate(chosen, activeLocationId), onSuccess: result => setOnlyWrong(result.invalidRows > 0) }), preview = check.data;
+  // An operator's menu waits for Bro & Bro. A super admin goes straight on to check it, or skips that.
+  const send = useMutation({ mutationFn: () => sendItemsForApproval({ locationId: activeLocationId, fileName: file?.name, rows: preview.rows }), onSuccess: result => {
+    MENU_REVIEW_KEYS.forEach(key => queryClient.invalidateQueries({ queryKey: [key] }));
+    if (!preview.reviewOnly) navigate({ to: "/admin/menu-reviews", search: { review: result.id } });
+  } });
+  const put = useMutation({ mutationFn: () => bulkMenuCommit(preview.rows, mode, activeLocationId), onSuccess: () => onSuccess?.() });
+  const busy = send.isPending || put.isPending, bad = preview?.invalidRows || 0, ready = preview && !bad && preview.validRows > 0;
+  const again = () => { setFile(null); setWrong(""); check.reset(); send.reset(); put.reset(); };
+  const pick = chosen => {
+    if (input.current) input.current.value = ""; // So that the same file, once corrected, can be chosen again.
+    if (!chosen) return;
+    if (!/\.xlsx?$/i.test(chosen.name)) { setWrong("Choose an Excel file. Its name ends in .xlsx or .xls."); return; }
+    setWrong(""); setFile(chosen); send.reset(); put.reset(); check.mutate(chosen);
   };
-  return (
-    <div
-      className={`rounded-xl border px-4 py-3 text-center ${colors[color] || colors.slate}`}
-    >
-      <div className="text-2xl font-bold">{value}</div>
-      <div className="text-xs mt-0.5 font-medium">{label}</div>
-    </div>
-  );
+
+  if (send.isSuccess && preview.reviewOnly) return <Done title="Sent to Bro & Bro" onAgain={again}
+    text={<>{things(send.data.items)} {send.data.items === 1 ? "is" : "are"} waiting for approval.{send.data.alreadyApproved > 0 && ` ${send.data.alreadyApproved} already approved with the same numbers, so ${send.data.alreadyApproved === 1 ? "it wasn't" : "they weren't"} sent again.`}</>}><Link to="/admin/menu-reviews" className="mu-go">See your items</Link></Done>;
+  if (put.isSuccess) return <Done title="Your menu is updated" text={`${put.data.insertedCount} added, ${put.data.updatedCount} updated, ${put.data.skippedCount} skipped.`} onAgain={again}><button type="button" className="mu-go" onClick={onClose}>See the menu</button></Done>;
+
+  return <div className="mu">
+    <input ref={input} type="file" accept=".xlsx,.xls" hidden onChange={event => pick(event.target.files[0])} />
+    {!preview ? <>
+      <header className="mu-top"><button type="button" onClick={onClose} aria-label="Back to the menu"><ArrowLeftIcon weight="bold" /></button><h2>Upload your whole menu</h2><p>Bro &amp; Bro sets the selling price from your cost and profit.</p><Art /></header>
+      <ol className="mu-steps">
+        <li><i>1</i><div><b>Fill in our Excel sheet</b><p>One row for each item: name, category, cost to make and the profit you expect.</p>
+          <button type="button" className="mu-get" disabled={template.isPending} onClick={() => template.mutate()}><DownloadSimpleIcon weight="bold" />{template.isPending ? "Getting it…" : "Get the sheet"}</button>
+          {template.isError && <p role="alert" className="mu-wrong">The sheet couldn&apos;t be downloaded. Try again.</p>}</div></li>
+        <li><i>2</i><div><b>Choose the filled sheet</b><p>We check every row before anything is sent.</p>
+          <button type="button" className="mu-drop" data-over={over || undefined} disabled={check.isPending} onClick={() => input.current?.click()}
+            onDragOver={event => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={event => { event.preventDefault(); setOver(false); pick(event.dataTransfer.files[0]); }}>
+            {check.isPending ? <><CircleNotchIcon className="animate-spin" /><span><b>Checking {file?.name}</b></span></> : <><UploadSimpleIcon weight="bold" /><span><b>Choose Excel file</b><small>.xlsx or .xls, up to 10 MB</small></span></>}</button>
+          {(wrong || check.isError) && <p role="alert" className="mu-wrong">{wrong || reviewError(check.error, "This file couldn't be checked. Try again.")}</p>}</div></li>
+      </ol>
+    </> : <>
+      <header className="mu-result" data-bad={bad > 0 || undefined}>{bad ? <WarningCircleIcon weight="fill" /> : <CheckCircleIcon weight="fill" />}
+        <div><h2>{bad ? `Fix ${bad} ${bad === 1 ? "row" : "rows"} first` : preview.validRows ? `${things(preview.validRows)} ready` : "This sheet is empty"}</h2>
+          <p>{bad ? `Correct ${bad === 1 ? "it" : "them"} in your Excel sheet, then choose the sheet again.` : !preview.validRows ? "Add your items to it, then choose it again." : preview.reviewOnly ? "Each one goes on the menu once Bro & Bro approves it." : "Check the prices one by one, or put them straight on the menu."}</p>
+          <small><MicrosoftExcelLogoIcon weight="fill" />{file?.name}</small></div></header>
+      {ready && !preview.reviewOnly && <fieldset className="mu-modes"><legend>When you put them straight on the menu</legend>{Object.entries(MODES).map(([key, label]) => <label key={key}><input type="radio" name="uploadMode" checked={mode === key} onChange={() => setMode(key)} />{label}</label>)}</fieldset>}
+      {bad > 0 && preview.validRows > 0 && <div className="mu-tabs" role="group" aria-label="Show"><button type="button" aria-pressed={onlyWrong} onClick={() => setOnlyWrong(true)}>To fix <b>{bad}</b></button><button type="button" aria-pressed={!onlyWrong} onClick={() => setOnlyWrong(false)}>All rows <b>{preview.totalRows}</b></button></div>}
+      <ul className="mu-rows">{preview.rows.filter(row => !onlyWrong || row.status === "ROW_ERROR").map(row => <Row key={row.rowNumber} row={row} operator={preview.reviewOnly} own={own} />)}</ul>
+      <footer className="mu-foot">
+        {(send.isError || put.isError) && <p role="alert" className="mu-wrong">{reviewError(send.error || put.error, "It wasn't saved. Try again.")}</p>}
+        <button type="button" className={ready ? "mu-other" : "mu-go"} disabled={busy} onClick={() => input.current?.click()}>{ready ? "Change file" : "Choose the corrected sheet"}</button>
+        {ready && !preview.reviewOnly && <button type="button" className="mu-other" disabled={busy} onClick={() => put.mutate()}>{put.isPending ? "Saving…" : "Put on menu"}</button>}
+        {ready && <button type="button" className="mu-go" disabled={busy} onClick={() => send.mutate()}>{send.isPending ? "Sending…" : preview.reviewOnly ? "Send to Bro & Bro" : "Check prices"}</button>}
+      </footer>
+    </>}
+  </div>;
 }
+BulkMenuUploadModal.propTypes = { onClose: PropTypes.func.isRequired, onSuccess: PropTypes.func };
+
+function Row({ row, operator, own }) {
+  const known = row.cost != null && row.profitPercent != null, sum = operator ? known && operatorPaid(row.cost, row.profitPercent) : row.price;
+  return <li data-bad={row.status === "ROW_ERROR" || undefined}>
+    <span><b>{row.name || `Item ${row.rowNumber} in the sheet has no name`}</b><small>{[row.categoryName, row.cost != null && `cost ${money(row.cost)}`, row.profitPercent != null && `${Number(row.profitPercent)}% profit`].filter(Boolean).join(", ")}</small></span>
+    {sum != null && sum !== false && <span className="mu-sum"><b>{money(sum)}</b><small>{!operator ? "selling price" : own ? "cost + profit" : "you receive"}</small></span>}
+    {row.errors?.length > 0 && <ul>{row.errors.map((error, index) => <li key={index}>{error.column}: {error.message}</li>)}</ul>}
+  </li>;
+}
+Row.propTypes = { row: PropTypes.object.isRequired, operator: PropTypes.bool, own: PropTypes.bool };
+
+const Done = ({ title, text, onAgain, children }) => <div className="mu"><section className="mu-done"><CheckCircleIcon weight="fill" /><h2>{title}</h2><p>{text}</p>{children}<button type="button" className="mu-other" onClick={onAgain}>Upload another sheet</button></section></div>;
+Done.propTypes = { title: PropTypes.string.isRequired, text: PropTypes.node.isRequired, onAgain: PropTypes.func.isRequired, children: PropTypes.node };
