@@ -2,13 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { ArrowLeftIcon, DownloadSimpleIcon } from "@phosphor-icons/react";
+import { AgreementPaper } from "@/components/agreement/AgreementPaper";
 import { SignaturePad } from "@/components/SignaturePad";
 import { Building } from "@/components/partner-onboarding/Building";
 import { CodeDialog, CompanySignature } from "@/components/partner-onboarding/CodeDialog";
 import { hasExtras, PayExample, PayRules } from "@/components/operator-onboarding/PayExample";
 import { SetPassword } from "@/components/operator-onboarding/SetPassword";
 import { baseURL } from "@/services";
-import { partsOf } from "@/lib/partnerSuggestions";
 import { BUSINESS_TYPES, checkStep, draftOf, EMPTY_SIGNING, operatorError, PAID, STEPS } from "@/lib/operatorOnboarding";
 import "@/styles/partner-onboarding.css";
 import "@/styles/operator-journey.css";
@@ -121,9 +121,9 @@ function OperatorOnboarding() {
           {data.reviewNote && ["business", "bank"].includes(step) && <div className="oj-note" role="note"><b>Please correct this</b><p>{data.reviewNote}</p></div>}
           {step === "pay" && <><PayExample /><PayRules terms={data.terms} /></>}
           {step === "terms" && <><div><h2>In short</h2>
-            <dl className="po-short"><div><dt>Where</dt><dd>{data.locationName}</dd></div><div><dt>You do</dt><dd>Buy, prepare and serve the food</dd></div><div><dt>We decide</dt><dd>The menu and the selling prices</dd></div><div><dt>You receive</dt><dd>{hasExtras(data.terms) ? "The making cost and profit we approve for each item sold" : "Making cost plus the profit you expect. We aim for this on every item"}</dd></div>{hasExtras(data.terms) && <div className="is-extra"><dt>Extra income</dt><dd>A part of the profit on Bro &amp; Bro products, and party orders you accept</dd></div>}<div><dt>Paid</dt><dd>To your bank account, {PAID[data.settlementCycle] || PAID.WEEKLY}</dd></div></dl></div>
+            <dl className="po-short"><div><dt>Where</dt><dd>{data.locationName}</dd></div><div><dt>You do</dt><dd>Buy, prepare and serve the food</dd></div><div><dt>We decide</dt><dd>The menu and the selling prices</dd></div><div><dt>You receive</dt><dd>{hasExtras(data.terms) ? "The making cost and profit we approve for each item sold" : "Making cost plus the profit you expect. We aim for this on every item"}</dd></div>{hasExtras(data.terms) && <div className="is-extra"><dt>Extra income</dt><dd>A part of the profit on Bro &amp; Bro products, and party orders you accept</dd></div>}{/offers and milestone rewards/i.test(data.terms) && <div><dt>Offers</dt><dd>Bro &amp; Bro pays for them. The amount you receive stays the same</dd></div>}<div><dt>Paid</dt><dd>To your bank account, {PAID[data.settlementCycle] || PAID.WEEKLY}</dd></div></dl></div>
             <div className="po-terms-head"><h2>Full agreement</h2><button type="button" className="po-link" onClick={download}><DownloadSimpleIcon weight="bold" />PDF</button></div>
-            <article className="po-terms">{partsOf(data.terms).map(part => <section key={part.index}>{part.heading && <h3>{part.heading}</h3>}<p>{part.text}</p></section>)}</article>
+            <AgreementPaper title="Food court operator agreement" between={`Between Bro & Bro Hospitality LLP and ${data.businessName || "you"}, for ${data.locationName}`} status="Already signed by Bro & Bro" body={data.terms} />
             <CompanySignature signer={data.companySigner} /></>}
           {step === "business" && <><p>These go on your agreement.</p><div className="po-grid">
             {field("legalName", "Registered business name", { full: true, maxLength: 200, autoComplete: "organization" })}

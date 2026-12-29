@@ -1,0 +1,66 @@
+/* An agreement, as paper: a wine cover with a gold edge, then numbered parts. The same design as its PDF. */
+.ag{--w:#4d0b1c;--g:#a8751c;--gold:#c9973a;--cream:#fbf6ee;--rule:#e8ded6;--in:#2a1d20;--so:#6a5b5e;background:#fff;color:var(--in);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ag :is(h2,h3,p,ul,dl,dd){margin:0}
+.ag-cover{position:relative;padding:26px 22px 24px;color:#fff;background:radial-gradient(130% 150% at 100% 0,#8f1230 0,#5c0e22 45%,#3c0815 100%);border-bottom:3px solid var(--gold)}
+.ag-cover img{width:58px;height:auto;display:block;margin-bottom:22px}
+.ag .ag-cover h2{font-size:clamp(25px,7.4vw,34px);line-height:1.12;font-weight:650;letter-spacing:-.028em;text-wrap:balance}
+.ag .ag-cover p{margin-top:9px;font-size:15px;line-height:1.45;color:#f3dbe0!important}
+.ag-cover span{display:inline-block;margin-top:15px;padding:5px 11px;border:1px solid #f0c97a80;border-radius:9px;font-size:14px;font-weight:600;color:#f6d896}
+.ag-bar{position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid var(--rule)}
+.ag-bar>i{position:absolute;left:0;bottom:-1px;height:3px;background:var(--gold);border-radius:0 3px 3px 0;transition:width .2s}
+.ag .ag-bar label{position:relative;display:flex!important;flex-direction:row;flex-wrap:nowrap;align-items:center;margin:0;gap:12px;min-height:50px;padding:0 20px 0 22px}
+.ag-bar b{flex:none;font-size:15px;font-weight:700;color:var(--g)}
+.ag-bar small{font-size:14px;font-weight:500;color:var(--so)}
+.ag .ag-bar select{flex:1;width:auto;min-width:0;height:50px;padding:0 26px 0 0;border:0;background:none;appearance:none;-webkit-appearance:none;font:inherit;font-size:16px;font-weight:600;color:var(--in);text-overflow:ellipsis;cursor:pointer}
+.ag-bar svg{position:absolute;right:20px;width:15px;height:15px;color:var(--so);pointer-events:none}
+.ag-body{padding:6px 22px 26px}
+.ag-body>p{margin-top:16px}
+.ag-part{position:relative;padding:24px 0 24px 42px;scroll-margin-top:52px;outline:0}
+.ag-part+.ag-part{border-top:1px solid var(--rule)}
+.ag-number{position:absolute;left:0;top:23px;font-size:23px;line-height:1.2;font-weight:650;letter-spacing:-.03em;color:var(--gold)}
+.ag .ag-part>h3{padding-right:40px;font-size:18.5px;line-height:1.3;font-weight:650;letter-spacing:-.014em;color:var(--w);text-wrap:balance}
+.ag-body :is(p,li){font-size:16px;line-height:1.6}
+.ag-part>:is(p,ul,.ag-examples){margin-top:10px}
+.ag-body ul{list-style:none;padding:0;display:grid;gap:8px}
+.ag-body li{position:relative;padding-left:18px}
+.ag-body li::before{content:"";position:absolute;left:2px;top:.66em;width:6px;height:6px;border-radius:50%;background:var(--gold)}
+.ag .ag-sum{padding:14px 16px;border-left:3px solid var(--gold);border-radius:0 12px 12px 0;background:var(--cream);font-size:17px;line-height:1.4;font-weight:650;color:var(--w)}
+.ag-examples{display:grid;gap:10px}
+.ag-examples dl{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;align-items:end;gap:10px 12px;padding:14px 16px;border-radius:14px;background:var(--cream)}
+.ag-examples dt{font-size:14px;color:var(--so)}
+.ag-examples dd{font-size:16px;font-weight:600}
+.ag-examples .ag-dish{grid-column:1/-1;display:flex;justify-content:space-between;gap:12px;padding-bottom:10px;border-bottom:1px dashed #dccbb2}
+.ag-dish dt{font-size:17px;font-weight:650;color:var(--in)}
+.ag-dish dd{text-align:right;font-size:22px;line-height:1.15;font-weight:700;letter-spacing:-.02em;color:#12633f}
+.ag-dish small{display:block;margin-top:3px;font-size:13.5px;font-weight:500;letter-spacing:0;color:var(--so)}
+.ag button{font:inherit;cursor:pointer}
+.ag .ag-edit{position:absolute;right:-10px;top:14px;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:12px;background:none;color:var(--so)}
+.ag-edit svg{width:18px;height:18px}
+.ag .ag-edit:hover{background:var(--cream);color:var(--w)}
+.ag .ag-add{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;border:1.5px dashed #d9c7a6;border-radius:14px;background:none;font-size:15px;font-weight:600;color:var(--w)}
+.ag-form{display:grid;gap:12px}
+.ag-form label{display:grid;gap:6px;font-size:14px;font-weight:600;color:var(--so)}
+.ag-form :is(input,textarea){width:100%;min-width:0;border:1px solid #d9cfca;border-radius:11px;background:#fff;padding:11px 12px;font:inherit;font-size:16px;font-weight:400;line-height:1.55;color:var(--in);resize:none}
+.ag-form :is(input,textarea):focus{outline:2px solid var(--gold);outline-offset:0;border-color:transparent}
+.ag-form [aria-invalid=true]{border-color:#b3261e}
+.ag .ag-hint{margin-top:-4px;font-size:14px;color:var(--so)}
+.ag .ag-bad{margin-top:-6px;font-size:14px;color:#a30f2d}
+.ag-acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;font-size:15px}
+.ag-acts span{margin-right:auto}
+.ag .ag-acts button{min-height:44px;padding:0 15px;border:1px solid #dcd3ce;border-radius:12px;background:#fff;font-size:15px;font-weight:600}
+.ag .ag-acts .is-main{border-color:var(--w);background:var(--w);color:#fff}
+.ag .ag-acts .is-bad{color:#a30f2d}.ag-acts .is-bad:first-child{margin-right:auto}
+.ag-signed{margin:22px 0 0;padding:18px 18px 16px;border-radius:16px;background:var(--cream)}
+.ag-signed img{display:block;max-width:190px;max-height:74px;margin-bottom:10px;padding-bottom:8px;mix-blend-mode:multiply}
+.ag-signed figcaption{padding-top:10px;border-top:1px solid #d9c7a6;font-size:15px;line-height:1.4;color:var(--so)}
+.ag-signed b{display:block;font-weight:650;color:var(--in)}
+@media(min-width:640px){.ag-cover{padding:34px 40px 32px}.ag .ag-bar label{padding:0 38px 0 40px}.ag-bar svg{right:38px}.ag-body{padding:8px 40px 34px}.ag-part{padding-left:54px}.ag-number{font-size:27px;top:21px}}
+@media(prefers-reduced-motion:reduce){.ag-bar>i{transition:none}}
+
+/* In the admin sheet the paper scrolls between the title and the button. */
+.ag-sheet-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;background:#fff}
+.ag-notes{display:grid}
+/* On the page the operator signs, the paper fills the sheet from edge to edge. */
+.po .ag{margin:0 -24px}
+.po .ag-cover{background:linear-gradient(160deg,#5c0e22,#3c0815)}
+@media(min-width:960px){.po .ag{margin:0 -48px}.po .ag-bar{top:-44px}.po .ag-part{scroll-margin-top:52px}}

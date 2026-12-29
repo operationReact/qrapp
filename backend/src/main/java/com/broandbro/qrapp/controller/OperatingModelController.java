@@ -258,11 +258,12 @@ public class OperatingModelController {
             VALUES (?,?,?,?,?,?,?,?,?) RETURNING id
             """,Long.class,request.operatorId(),request.locationId(),request.from(),request.to(),request.gatewayCharges(),
             request.commissionTax(),request.withholding(),reference,auth.getName());
+        // Offers are ours to pay for: percentages are taken on the price before the offer, and the offer comes out of our fee.
         int lines=jdbc.update("""
             INSERT INTO operator_settlement_draft_line(draft_id,order_id,revision_id,eligible_sales,customer_tax,app_commission,space_commission,operator_credit)
             SELECT ?,r.order_id,r.revision_id,r.eligible_sales,r.tax,
-              coalesce(r.eligible_sales-c.amount,round(r.eligible_sales*r.platform_commission/100,2)),
-              CASE WHEN c.amount IS NULL THEN round(r.eligible_sales*r.space_commission/100,2) ELSE 0 END,c.amount
+              coalesce(r.eligible_sales-c.amount,round((r.eligible_sales+r.offer_discount)*r.platform_commission/100,2)-r.offer_discount),
+              CASE WHEN c.amount IS NULL THEN round((r.eligible_sales+r.offer_discount)*r.space_commission/100,2) ELSE 0 END,c.amount
             FROM operating_order_commission_review r LEFT JOIN operator_order_credit c ON c.order_id=r.order_id
             WHERE r.operator_id=? AND r.location_id=? AND r.eligible_sales IS NOT NULL
               AND r.created_at>=? AND r.created_at<?

@@ -212,13 +212,6 @@
 .pa-check-list>div:last-child{border-bottom:0}
 .kh.pf.pa-signing{height:auto}
 .pa-draft.is-calm{background:#f6f2ef;color:var(--kh-soft)}
-.pa-read{flex:1;min-height:0;overflow-y:auto;display:grid;align-content:start;gap:15px;padding:16px;overflow-wrap:anywhere}
-.pa-read h3{margin:0 0 2px;font-size:16px;font-weight:650}
-.pa-read p{margin:0;white-space:pre-line;font-size:15.5px;line-height:1.55;color:#43363a}
-.pa-read figure{margin:0;padding-top:12px;border-top:1px solid var(--kh-line)}
-.pa-read img{display:block;width:170px;max-width:100%;mix-blend-mode:multiply}
-.pa-read figcaption{display:grid;font-size:14px;color:var(--kh-soft)}
-.pa-read figcaption b{color:var(--kh-ink)}
 
 @media(max-height:620px) and (max-width:899px){.ptn-hero-text{min-height:104px;padding-top:10px}}
 @media(min-width:640px){.pa-stages{grid-template-columns:repeat(8,minmax(0,1fr))}.pa-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}

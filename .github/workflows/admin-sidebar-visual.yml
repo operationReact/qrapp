@@ -14,6 +14,9 @@ on:
       - "frontend/src/components/operator-onboarding/**"
       - "frontend/src/styles/operator-*.css"
       - "scripts/operator-onboarding-check.mjs"
+      - "frontend/src/components/agreement/**"
+      - "frontend/src/styles/agreement.css"
+      - "frontend/src/content/operatorTermsDraft.js"
       - "frontend/src/components/admin/dashboard/CostCenterPanel.jsx"
       - "frontend/src/styles/admin-cost-expenses.css"
       - "frontend/src/routes/admin/index.jsx"
@@ -226,7 +229,7 @@ jobs:
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/company-documents" node "$RUNNER_TEMP/sidebar-browser/company-documents-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/menu-reviews" node "$RUNNER_TEMP/sidebar-browser/menu-reviews-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/promotions" node "$RUNNER_TEMP/sidebar-browser/promotions-check.mjs"
-          node --test src/lib/promotions.test.js src/lib/promotionForm.test.js src/lib/itemPricing.test.js src/lib/operatorOnboarding.test.js src/lib/menuReviews.test.js src/lib/moneySummary.test.js src/lib/wall.test.js src/lib/wallAdmin.test.js src/lib/partyOrders.test.js src/lib/partyPhones.test.js src/lib/celebrations.test.js src/lib/dashboardRange.test.js src/lib/menuEditPayload.test.js src/lib/adminNavigation.test.js
+          node --test src/lib/agreement.test.js src/lib/promotions.test.js src/lib/promotionForm.test.js src/lib/itemPricing.test.js src/lib/operatorOnboarding.test.js src/lib/menuReviews.test.js src/lib/moneySummary.test.js src/lib/wall.test.js src/lib/wallAdmin.test.js src/lib/partyOrders.test.js src/lib/partyPhones.test.js src/lib/celebrations.test.js src/lib/dashboardRange.test.js src/lib/menuEditPayload.test.js src/lib/adminNavigation.test.js
       - name: Capture base screenshots
         if: github.event_name == 'pull_request'
         env:

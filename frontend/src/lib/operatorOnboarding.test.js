@@ -23,7 +23,8 @@ test("the agreement covers party orders and the share of our products, and its p
   const parts = [...OPERATOR_TERMS_DRAFT.matchAll(/^(\d+)\. (.+)$/gm)];
   assert.deepEqual(parts.map(part => Number(part[1])), parts.map((_, n) => n + 1));
   assert.match(OPERATOR_TERMS_DRAFT, /There is no fixed percentage\. Bro & Bro alone decides your share/); assert.match(OPERATOR_TERMS_DRAFT, /Once you accept, you must prepare the full order and deliver it on time/); assert.doesNotMatch(OPERATOR_TERMS_DRAFT, /consequence|penalt/i);
-  for (const title of [/^Party orders/, /^Extra income from Bro & Bro products/]) assert.ok(parts.some(part => title.test(part[2])));
+  assert.match(OPERATOR_TERMS_DRAFT, /We decide them, and we pay for them in full\.\n- They never reduce the amount we credit to you\./);
+  for (const title of [/^Bro & Bro pays for offers and milestone rewards$/, /^Party orders/, /^Extra income from Bro & Bro products/]) assert.ok(parts.some(part => title.test(part[2])));
 });
 test("a bank account already given may be left empty", () => {
   assert.equal(checkStep("bank", EMPTY_SIGNING, {}).field, "accountHolder");
