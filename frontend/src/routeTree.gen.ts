@@ -79,6 +79,7 @@ import { Route as AdminLetterheadRouteImport } from './routes/admin/letterhead'
 import { Route as AdminIngredientsRouteImport } from './routes/admin/ingredients'
 import { Route as AdminGstSalesRouteImport } from './routes/admin/gst-sales'
 import { Route as AdminFinancialReviewRouteImport } from './routes/admin/financial-review'
+import { Route as AdminExtraIncomeRouteImport } from './routes/admin/extra-income'
 import { Route as AdminEarningsRouteImport } from './routes/admin/earnings'
 import { Route as AdminCustomerCompaniesRouteImport } from './routes/admin/customer-companies'
 import { Route as AdminCostExpensesRouteImport } from './routes/admin/cost-expenses'
@@ -498,6 +499,11 @@ const AdminFinancialReviewRoute = AdminFinancialReviewRouteImport.update({
   path: '/financial-review',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminExtraIncomeRoute = AdminExtraIncomeRouteImport.update({
+  id: '/extra-income',
+  path: '/extra-income',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminEarningsRoute = AdminEarningsRouteImport.update({
   id: '/earnings',
   path: '/earnings',
@@ -904,6 +910,7 @@ export interface FileRoutesByFullPath {
   '/admin/cost-expenses': typeof AdminCostExpensesRoute
   '/admin/customer-companies': typeof AdminCustomerCompaniesRoute
   '/admin/earnings': typeof AdminEarningsRoute
+  '/admin/extra-income': typeof AdminExtraIncomeRoute
   '/admin/financial-review': typeof AdminFinancialReviewRoute
   '/admin/gst-sales': typeof AdminGstSalesRoute
   '/admin/ingredients': typeof AdminIngredientsRoute
@@ -1040,6 +1047,7 @@ export interface FileRoutesByTo {
   '/admin/cost-expenses': typeof AdminCostExpensesRoute
   '/admin/customer-companies': typeof AdminCustomerCompaniesRoute
   '/admin/earnings': typeof AdminEarningsRoute
+  '/admin/extra-income': typeof AdminExtraIncomeRoute
   '/admin/financial-review': typeof AdminFinancialReviewRoute
   '/admin/gst-sales': typeof AdminGstSalesRoute
   '/admin/ingredients': typeof AdminIngredientsRoute
@@ -1180,6 +1188,7 @@ export interface FileRoutesById {
   '/admin/cost-expenses': typeof AdminCostExpensesRoute
   '/admin/customer-companies': typeof AdminCustomerCompaniesRoute
   '/admin/earnings': typeof AdminEarningsRoute
+  '/admin/extra-income': typeof AdminExtraIncomeRoute
   '/admin/financial-review': typeof AdminFinancialReviewRoute
   '/admin/gst-sales': typeof AdminGstSalesRoute
   '/admin/ingredients': typeof AdminIngredientsRoute
@@ -1321,6 +1330,7 @@ export interface FileRouteTypes {
     | '/admin/cost-expenses'
     | '/admin/customer-companies'
     | '/admin/earnings'
+    | '/admin/extra-income'
     | '/admin/financial-review'
     | '/admin/gst-sales'
     | '/admin/ingredients'
@@ -1457,6 +1467,7 @@ export interface FileRouteTypes {
     | '/admin/cost-expenses'
     | '/admin/customer-companies'
     | '/admin/earnings'
+    | '/admin/extra-income'
     | '/admin/financial-review'
     | '/admin/gst-sales'
     | '/admin/ingredients'
@@ -1596,6 +1607,7 @@ export interface FileRouteTypes {
     | '/admin/cost-expenses'
     | '/admin/customer-companies'
     | '/admin/earnings'
+    | '/admin/extra-income'
     | '/admin/financial-review'
     | '/admin/gst-sales'
     | '/admin/ingredients'
@@ -2228,6 +2240,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminFinancialReviewRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/extra-income': {
+      id: '/admin/extra-income'
+      path: '/extra-income'
+      fullPath: '/admin/extra-income'
+      preLoaderRoute: typeof AdminExtraIncomeRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/earnings': {
       id: '/admin/earnings'
       path: '/earnings'
@@ -2707,6 +2726,7 @@ interface AdminRouteChildren {
   AdminCostExpensesRoute: typeof AdminCostExpensesRoute
   AdminCustomerCompaniesRoute: typeof AdminCustomerCompaniesRoute
   AdminEarningsRoute: typeof AdminEarningsRoute
+  AdminExtraIncomeRoute: typeof AdminExtraIncomeRoute
   AdminFinancialReviewRoute: typeof AdminFinancialReviewRoute
   AdminGstSalesRoute: typeof AdminGstSalesRoute
   AdminIngredientsRoute: typeof AdminIngredientsRoute
@@ -2786,6 +2806,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminCostExpensesRoute: AdminCostExpensesRoute,
   AdminCustomerCompaniesRoute: AdminCustomerCompaniesRoute,
   AdminEarningsRoute: AdminEarningsRoute,
+  AdminExtraIncomeRoute: AdminExtraIncomeRoute,
   AdminFinancialReviewRoute: AdminFinancialReviewRoute,
   AdminGstSalesRoute: AdminGstSalesRoute,
   AdminIngredientsRoute: AdminIngredientsRoute,

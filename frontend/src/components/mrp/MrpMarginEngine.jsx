@@ -4,10 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/AuthContext";
 import { hasRole, ROLE } from "@/lib/roles";
 import { rupees } from "@/lib/expenseBills";
-import { getMrpBatches, getMrpMargins, getMrpPurchaseFile, getMrpPurchases, getMrpSetup, getMrpTerms, readMrpBill, receiveMrpPurchase, reviewMrpItc, saveMrpTerms, undoMrpPurchase } from "@/services/mrp-product-service";
+import { getMrpBatches, getMrpMargins, getMrpPurchaseFile, getMrpPurchases, getMrpSetup, readMrpBill, receiveMrpPurchase, reviewMrpItc, undoMrpPurchase } from "@/services/mrp-product-service";
 import { billLines, gstInside, gstinOk, mrpGstError as error } from "@/lib/mrpGst";
 import MrpAccounting from "./MrpAccounting";
 import { ProductRates } from "./ProductRates";
+import ProductShares from "./ProductShares";
 import "@/styles/mrp-margin-engine.css";
 
 const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
@@ -28,7 +29,7 @@ Field.propTypes={label:PropTypes.string.isRequired,value:PropTypes.oneOfType([Pr
 
 export default function MrpMarginEngine({locationId,tab}) {
  const {user}=useAuth(),admin=hasRole(user,ROLE.SUPER_ADMIN,locationId);
- return <div className="mrpe">{tab==="purchases"?<Purchases locationId={locationId} admin={admin}/>:tab==="gst"?<Batches locationId={locationId} admin={admin}/>:tab==="margin"?<Margins locationId={locationId}/>:tab==="accounting"?<MrpAccounting key={locationId} locationId={locationId}/>:<Terms locationId={locationId} admin={admin}/>}</div>;
+ return <div className="mrpe">{tab==="purchases"?<Purchases locationId={locationId} admin={admin}/>:tab==="gst"?<Batches locationId={locationId} admin={admin}/>:tab==="margin"?<Margins locationId={locationId}/>:tab==="accounting"?<MrpAccounting key={locationId} locationId={locationId}/>:<ProductShares key={locationId} locationId={locationId} admin={admin}/>}</div>;
 }
 MrpMarginEngine.propTypes={locationId:PropTypes.string.isRequired,tab:PropTypes.string.isRequired};
 
@@ -108,18 +109,7 @@ function Margins({locationId}) {
  const rows=q.data||[],ready=rows.filter(r=>r.margin!=null),shared=ready.filter(r=>r.platformShare!=null),sum=(rs,key)=>rs.reduce((s,r)=>s+Number(r[key]||0),0);
  return <><div><h2 className="kh-h">Profit on MRP products</h2><p className="kh-note">Counts paid and completed orders. Refunded orders and pre-orders are left out.</p></div><div className="mrpe-fields"><Field label="From" type="date" value={from} change={setFrom}/><Field label="To" type="date" value={to} change={setTo}/></div><QueryState q={q}/>
  {q.isSuccess&&<><div className="kh-cover"><div className="kh-compare">Confirmed profit</div><div className="kh-total">{cash(sum(ready,"margin"))}</div><div className="kh-compare">{ready.length} confirmed{rows.length>ready.length?`, ${rows.length-ready.length} need something first`:""}</div></div>
- <div className="mrpe-card"><Total label="Customers paid" value={sum(rows,"sales")}/><Total label="GST in that" value={sum(rows,"gst")}/><Total label="Your cost of the confirmed ones" value={sum(ready,"grossCost")-sum(ready,"credit")}/>{shared.length>0?<><Total label="Operator's share" value={sum(shared,"operatorShare")}/><Total label="Venue's share" value={sum(shared,"venueShare")}/><Total label="Bro & Bro's share" value={sum(shared,"platformShare")}/></>:ready.length>0&&<p className="kh-note">No sharing rule covers these days, so nothing is split.</p>}<p className="kh-note">Profit is the price without GST, less your cost. The online payment fee is not taken out. This is a preview: no payout uses it yet.</p></div>
+ <div className="mrpe-card"><Total label="Customers paid" value={sum(rows,"sales")}/><Total label="GST in that" value={sum(rows,"gst")}/><Total label="Your cost of the confirmed ones" value={sum(ready,"grossCost")-sum(ready,"credit")}/>{shared.length>0?<><Total label="Operator's share" value={sum(shared,"operatorShare")}/>{sum(shared,"venueShare")>0&&<Total label="Venue's share" value={sum(shared,"venueShare")}/>}<Total label="Bro & Bro's share" value={sum(shared,"platformShare")}/></>:ready.length>0&&<p className="kh-note">No operator's share was set for these sales.</p>}<p className="kh-note">Profit is the price without GST, less your cost. The online payment fee is not taken out. An operator is paid the share shown when the product was sold, worked out from its cost at that time.</p></div>
  {rows.length>0&&<div className="as-cards">{rows.map(r=><div className="kh-row" key={r.id}><span className="kh-main"><span className="kh-name">{r.name}</span><span className="kh-sub">{r.orderNumber}, {r.saleDate}, {r.quantity} {Number(r.quantity)===1?"pack":"packs"}</span></span><span className="kh-end"><b>{cash(r.margin)}</b><span className={"as-tag "+(r.status==="READY"?"as-good":"as-warn")}>{STATUS[r.status]||r.status}</span></span></div>)}</div>}{rows.some(r=>r.status==="STOCK REVIEW")&&<p className="kh-note">“Cost not known” means the pack was in stock before its bill was entered. Add the bill under Purchases and tick “already in stock”; later sales will then count.</p>}{!rows.length&&<p className="kh-empty">No MRP products sold in these days.</p>}</>}</>;
 }
 Margins.propTypes={locationId:PropTypes.string.isRequired};
-
-function Terms({locationId,admin}) {
- const client=useQueryClient(),[t,setT]=useState({effectiveDate:"",operatorPct:"",venuePct:"",platformPct:"",reference:""});
- const q=useQuery({queryKey:["mrp-terms",locationId],queryFn:()=>getMrpTerms(locationId)});
- const total=paise(t.operatorPct)+paise(t.venuePct)+paise(t.platformPct);
- const save=useMutation({mutationFn:()=>saveMrpTerms(locationId,{...t,operatorPct:Number(t.operatorPct),venuePct:Number(t.venuePct),platformPct:Number(t.platformPct)}),onSuccess:()=>{client.invalidateQueries({queryKey:["mrp-terms",locationId]});setT({effectiveDate:"",operatorPct:"",venuePct:"",platformPct:"",reference:""})}});
- return <><div><h2 className="kh-h">Who shares the profit</h2><p className="kh-note">Splits the profit on MRP products, not the sale price. It shows in the Profit tab only: operators are still paid by their current agreement.</p></div>
- {admin&&<form className="mrpe-card" onSubmit={e=>{e.preventDefault();if(total===10000)save.mutate()}}><div className="mrpe-fields">{[["effectiveDate","Starts on","date"],["operatorPct","Operator (%)","number"],["venuePct","Venue (%)","number"],["platformPct","Bro & Bro (%)","number"],["reference","Agreement name or number"]].map(([k,label,type])=><Field key={k} wide={k==="reference"} label={label} type={type} step={type==="number"?"0.01":undefined} value={t[k]} change={v=>setT(old=>({...old,[k]:v}))}/>)}</div><p className="kh-note">{total===10000?"Adds up to 100%.":`Adds up to ${total/100}%. It must be 100%.`} Starts tomorrow or later.</p>{save.isError&&<p className="kh-error" role="alert">{error(save.error)}</p>}{save.isSuccess&&<p className="kh-ok">Rule saved.</p>}<button className="kh-btn kh-go" disabled={total!==10000||save.isPending}>Save rule</button></form>}
- <QueryState q={q}/>{q.isSuccess&&!q.data.length&&<p className="kh-empty"><b>No rule yet</b>{admin?"Until you add one, the profit is not split.":"Only the super admin can add one."}</p>}{(q.data||[]).map(r=><div className="mrpe-card" key={r.effectiveDate}><b>From {r.effectiveDate}</b><div className="mrpe-row"><span>Operator {r.operatorPct}%</span><span>Venue {r.venuePct}%</span><span>Bro &amp; Bro {r.platformPct}%</span></div><p className="kh-note">{r.reference}</p></div>)}</>;
-}
-Terms.propTypes={locationId:PropTypes.string.isRequired,admin:PropTypes.bool.isRequired};

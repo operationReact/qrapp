@@ -16,6 +16,10 @@ public record PartyOrderEstimateRequest(
         @DecimalMin(value = "1.00", message = "Estimated amount must be greater than zero")
         BigDecimal estimatedAmount,
 
+        /** What the whole party costs us, such as the operator's agreed price. Used instead of adding up each dish's cost. */
+        @DecimalMin(value = "0.00", message = "The cost can't be less than zero")
+        BigDecimal estimatedExpense,
+
         @Size(max = 10)
         String currency,
 

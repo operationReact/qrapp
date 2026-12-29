@@ -17,14 +17,13 @@ const batch = { id: 9, name: "Coca-Cola Can 300ml", invoiceNumber: "M-70", batch
 const batches = [batch, { ...batch, id: 10, invoiceNumber: "D-4", itcStatus: "INELIGIBLE", itcEvidence: "Our GST number is not on the bill", buyerGstin: null, writtenOff: 0 }];
 const margins = [{ id: 1, orderNumber: "MT-101", saleDate: today, name: "Coca-Cola Can 300ml", quantity: 2, sales: 80, gst: 22.86, taxable: 57.14, grossCost: 68, credit: 19.43, margin: 8.57, status: "READY", operatorShare: 0, venueShare: 0.86, platformShare: 7.71 }, { id: 2, orderNumber: "MT-102", saleDate: today, name: "Bisleri", quantity: 1, sales: 20, gst: 0.95, status: "STOCK REVIEW" }];
 const shelf = [{ id: 1, name: "Coca-Cola Can 300ml", variantIdentity: "DEFAULT", mrp: 40, costPrice: 24.29, taxProfileId: 4, taxableAmount: 28.57, hsnSac: "2202", active: true, categoryName: "Cool drinks", isVeg: true, assignments: [{ locationId: 1, availableQuantity: 15, lowStockThreshold: 5, visible: true, available: true }] }];
-let sent = [], terms = [];
+let sent = [];
 function read(p) {
   const engine = "/api/mrp-product/engine";
   if (p === engine + "/setup") return setup;
   if (p === engine + "/purchases") return bought;
   if (p === engine + "/batches") return batches;
   if (p === engine + "/margins") return margins;
-  if (p === engine + "/terms") return terms;
   if (p === engine + "/reconciliation") return { id: 3, buyerGstin: setup.companyGstin, period: today.slice(0, 7), rows: [{ supplierGstin: "36PQRSX1234F1Z9", invoiceNumber: "M-70", invoiceDate: today, bookTotal: 816, bookTax: 233.14, statementTotal: 816, statementTax: 233.14, status: "MATCHED_REVIEW_REQUIRED" }] };
   if (p === "/api/mrp-product/admin/products") return { content: shelf, totalPages: 1 };
   return p.startsWith("/api/locations") ? [place] : [];
@@ -48,7 +47,7 @@ const fits = async (page, name) => { const wide = await page.evaluate(() => { co
 const engine = "/api/mrp-product/engine";
 try {
   for (const width of [320, 390, 1280]) {
-    sent = []; terms = [];
+    sent = [];
     const { page, context, problems } = await open(width, "/admin/mrp-product"), sheet = page.getByRole("dialog"), tab = name => page.getByRole("button", { name, exact: true }).click();
     await page.getByText("Coca-Cola Can 300ml").waitFor(); await page.getByText("15% profit").waitFor(); await fits(page, "products");
     // The product form shows its GST rate and the profit after GST.
@@ -71,8 +70,12 @@ try {
     const saved = sent[0][2]; assert.deepEqual([saved.buyerGstin, saved.otherAmount, saved.lines.map(l => [l.productId, l.quantity, l.grossCost, l.gstRate, l.inputTax, l.hsn, l.batchCode])], ["36ABCDE1234F1Z5", 42.99, [[1, 24, 816, 40, 233.14, "2202", null], [3, 24, 408, 5, 19.43, "2201", null]]]); sent = [];
     await page.getByRole("button", { name: "Undo", exact: true }).click(); await fits(page, "undo"); await shot(page, `${width}-4-purchases`); await page.getByRole("button", { name: "Undo this bill" }).click(); await page.getByRole("button", { name: "Undo this bill" }).waitFor({ state: "hidden" }); assert.deepEqual(sent, [["POST", engine + "/purchases/7/cancel", null]]); sent = [];
     await tab("Profit"); await page.getByText("1 confirmed, 1 need something first").waitFor(); await page.getByText("Cost not known", { exact: true }).waitFor(); await fits(page, "profit"); await shot(page, `${width}-5-profit`);
-    await tab("Sharing"); await page.getByText("No rule yet").waitFor(); await page.getByLabel("Starts on").fill("2027-01-05"); await page.getByLabel("Operator (%)").fill("60"); await page.getByLabel("Venue (%)").fill("10"); await page.getByText("It must be 100%.").waitFor(); await page.getByLabel("Bro & Bro (%)").fill("30"); await page.getByLabel("Agreement name or number").fill("A-1"); await fits(page, "sharing"); await shot(page, `${width}-6-sharing`);
-    await page.getByRole("button", { name: "Save rule" }).click(); await page.getByText("Rule saved.").waitFor(); assert.equal(sent[0][2].operatorPct, 60);
+    // Our own food court shares nothing. An operator's one gets a share for each product, worked out as it is typed.
+    await tab("Operator’s share"); await page.getByText("Nothing to share here").waitFor(); setup.operatingModel = "OPERATOR_MANAGED"; await page.reload(); await page.getByText(/operator’s share not set/).waitFor();
+    await tab("Operator’s share"); const share = page.getByLabel("Share of Coca-Cola Can 300ml (%)"); await share.fill("120"); assert.ok(await page.getByRole("button", { name: "Check the marked shares" }).isDisabled()); await share.fill("20"); await page.getByText("₹0.86", { exact: true }).waitFor(); await page.getByText("you ₹3.42").waitFor(); await fits(page, "sharing"); await shot(page, `${width}-6-sharing`);
+    await page.getByRole("button", { name: "Save 1 share" }).click(); await page.getByText("Share saved.").waitFor(); assert.deepEqual(sent, [["PATCH", "/api/mrp-product/products/1/assignments/1/settings", { operatorSharePercent: 20 }]]); sent = [];
+    await tab("Products"); await page.getByRole("button", { name: "Add product" }).click(); await sheet.getByLabel("Name", { exact: true }).fill("Our Cookies"); await sheet.getByLabel(/^MRP/).fill("105"); await sheet.getByLabel(/^You pay/).fill("60"); await sheet.getByRole("button", { name: "5%", exact: true }).click(); await sheet.getByRole("button", { name: "Add product" }).click(); await sheet.getByText("Enter the operator's share, from 0 to 100%.").waitFor();
+    await sheet.getByLabel(/^Operator's share/).fill("25"); await sheet.getByText("₹10.00").waitFor(); await sheet.getByText("₹30.00").waitFor(); await fits(page, "new product"); await shot(page, `${width}-6-new-product`, false); await sheet.getByRole("button", { name: "Add product" }).click(); await sheet.waitFor({ state: "hidden" }); assert.equal(sent[0][2].operatorSharePercent, 25); setup.operatingModel = "SELF_OPERATED";
     await tab("For your CA"); await page.getByText("Matches", { exact: true }).waitFor(); assert.equal(await page.getByLabel("Our GST number").inputValue(), "36ABCDE1234F1Z5"); await fits(page, "accounts"); await shot(page, `${width}-7-accounts`);
     assert.deepEqual(problems, []); await context.close(); console.log(width, "ok");
   }

@@ -271,6 +271,10 @@ public class PartyOrderServiceImpl implements PartyOrderService {
         if ((req.menuItems() == null || req.menuItems().isEmpty()) && req.estimatedAmount() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a price first");
         }
+        BigDecimal wholeCost = req.estimatedExpense() == null ? null : req.estimatedExpense().setScale(2, RoundingMode.HALF_UP);
+        if (wholeCost == null && req.menuItems() != null && req.menuItems().stream().anyMatch(item -> item.estimatedCost() == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter what each dish costs, or one cost for the whole party");
+        }
 
         // Handle per-item estimate
         if (req.menuItems() != null && !req.menuItems().isEmpty()) {
@@ -286,7 +290,7 @@ public class PartyOrderServiceImpl implements PartyOrderService {
 
             List<PartyOrderMenuItem> pricedItems = req.menuItems().stream().map(itemReq -> {
                 // quotedPrice and estimatedCost are stored as PER-PERSON values
-                BigDecimal perPersonProfit = itemReq.quotedPrice()
+                BigDecimal perPersonProfit = itemReq.estimatedCost() == null ? null : itemReq.quotedPrice()
                         .subtract(itemReq.estimatedCost())
                         .setScale(2, RoundingMode.HALF_UP);
                 return PartyOrderMenuItem.builder()
@@ -294,7 +298,7 @@ public class PartyOrderServiceImpl implements PartyOrderService {
                         .itemName(itemReq.itemName().trim())
                         .notes(itemReq.notes())
                         .quotedPrice(itemReq.quotedPrice().setScale(2, RoundingMode.HALF_UP))        // per person
-                        .estimatedCost(itemReq.estimatedCost().setScale(2, RoundingMode.HALF_UP))   // per person
+                        .estimatedCost(itemReq.estimatedCost() == null ? null : itemReq.estimatedCost().setScale(2, RoundingMode.HALF_UP))   // per person
                         .estimatedProfit(perPersonProfit)                                            // per person
                         .build();
             }).collect(Collectors.toList());
@@ -302,10 +306,10 @@ public class PartyOrderServiceImpl implements PartyOrderService {
             // Totals = per-person price × number of people
             for (PartyOrderMenuItemEstimate itemReq : req.menuItems()) {
                 totalAmount = totalAmount.add(itemReq.quotedPrice().multiply(peopleMultiplier));
-                totalExpense = totalExpense.add(itemReq.estimatedCost().multiply(peopleMultiplier));
+                if (itemReq.estimatedCost() != null) totalExpense = totalExpense.add(itemReq.estimatedCost().multiply(peopleMultiplier));
             }
             totalAmount = totalAmount.setScale(2, RoundingMode.HALF_UP);
-            totalExpense = totalExpense.setScale(2, RoundingMode.HALF_UP);
+            totalExpense = wholeCost != null ? wholeCost : totalExpense.setScale(2, RoundingMode.HALF_UP);
             BigDecimal totalProfit = totalAmount.subtract(totalExpense).setScale(2, RoundingMode.HALF_UP);
 
             menuItemRepo.saveAll(pricedItems);
@@ -319,6 +323,8 @@ public class PartyOrderServiceImpl implements PartyOrderService {
             // Backward-compat: single amount
             po.setEstimatedAmount(req.estimatedAmount().setScale(2, RoundingMode.HALF_UP));
             po.setEstimatedTotalAmount(req.estimatedAmount().setScale(2, RoundingMode.HALF_UP));
+            po.setEstimatedTotalExpense(wholeCost);
+            po.setEstimatedTotalProfit(wholeCost == null ? null : po.getEstimatedTotalAmount().subtract(wholeCost));
         }
 
         int expiryHours = (req.estimateExpiryHours() != null && req.estimateExpiryHours() > 0)

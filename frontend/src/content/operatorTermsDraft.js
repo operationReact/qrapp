@@ -50,21 +50,23 @@ We may not agree to the profit you first ask for, because the price must also su
 We credit your money to the bank account in this agreement, as often as shown at the top. Only completed orders are paid. Cancelled and refunded orders are not. If an order is refunded after we have paid you, we adjust your next payment. If you collected cash for an order yourself, we count that as already paid to you. Tell us about any mistake within 30 days.
 
 10. Party orders: extra business for you
-A party order is a large order for an event. We may offer one to you and to other operators.
-- We tell you the menu, the number of guests, the date, the time, the place and the customer's budget.
-- You tell us the price at which you can do it. You are free to say no.
-- We choose the operator. This is usually the lowest price that suits the order, but we also look at quality, capacity and past work.
-- Once you accept an order we give you, you must prepare it in full and hand it over on time, as agreed in the app.
-- The price you accepted is the final amount we credit to you for that order.
-- If anything could stop you, tell us at once. We may then give the order to another operator.
-- If you drop out after accepting, or do not do the work, we do not pay you for the part not done. Unless the reason was outside your reasonable control, we may also recover the reasonable extra cost of getting it done by someone else.
-- If the customer cancels or changes the order after you accept it, we pay you the reasonable cost of ingredients that you already bought for it and cannot use elsewhere. Show us the bills.
-- If something happens that is not covered here, we will talk and agree what is fair before either of us acts, except where the food or the event cannot wait.
+A party order is a large order for an event. Bro & Bro alone decides which operator does each party order.
+- We may ask you and other operators for a price in the app. We show you the menu, the number of guests, the date, the time and the place.
+- You send us your price for the whole party. You are free to say no.
+- We compare the prices and give the order to the operator we choose. This is usually the lowest price that suits the order, but the choice is ours. We may also offer you the order at a price we decide.
+- You accept the order in the app. The price you accept is the final amount we credit to you for it, after all deductions.
+- Once you accept, you must prepare the full order and deliver it on time, as shown in the app.
+- If anything could stop you from delivering, tell us at once, so that we can look after the customer.
+- If the customer cancels after you accepted, we will agree a fair amount with you for ingredients that you already bought for it and cannot use elsewhere.
 
 11. Extra income from Bro & Bro products
 We also sell our own exclusive products at the food court. We buy them, own them, set their prices and are responsible for them. You do not buy them, stock them or deal with them, and you spend nothing on them.
 We still share a part of our profit on these products with you. This is extra income for you, on top of what you receive for your own items.
-Profit here means the selling price without GST, less what the product cost us, payment charges, discounts and refunds. We tell you your share, as a percentage of this profit, in writing before it starts. We can change it with 30 days' written notice. We pay it with your regular payment and show it separately.
+- There is no fixed percentage. Bro & Bro alone decides your share, product by product, and can change it at any time.
+- You always see it. The app shows your share of each product, as a percentage and in rupees, before customers can buy it.
+- When a share changes, the app shows you the new share. Each sale pays the share that was shown when it was sold.
+- Profit here means the selling price without GST, less what the product cost us.
+We pay it with your regular payment.
 
 12. Food safety and complaints
 If a customer complains about the food, you help us look into it the same day. We may visit and check the kitchen, the food and your papers at any time. If the food is not safe, we may stop an item or close the counter until it is put right.

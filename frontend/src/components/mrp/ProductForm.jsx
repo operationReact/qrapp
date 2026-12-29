@@ -7,7 +7,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { rupees } from "@/lib/expenseBills";
 import { profitOn } from "@/lib/itemCosts";
 import { createBody, mrpError, packText, productForm, productProblem, updateBody } from "@/lib/mrpProduct";
-import { withoutGst } from "@/lib/mrpGst";
+import { exact, withoutGst } from "@/lib/mrpGst";
+import { shareSplit } from "@/lib/operatorShare";
 import { assignCatalogProduct, createCatalogProduct, getMrpSetup, getSimilarCatalogProducts, reuseCatalogProductImage, updateCatalogProduct, uploadCatalogImage } from "@/services/mrp-product-service";
 import { productImage, ProductPhoto, ProductThumb } from "./ProductPhoto";
 
@@ -20,9 +21,9 @@ export function ProductForm({ product, locationId, categories, onSaved, onClose 
   // A category that isn't offered as a button is typed instead.
   const [naming, setNaming] = useState(() => Boolean(product?.categoryName) && !categories.includes(product.categoryName));
   const change = patch => { setDirty(true); setForm(current => ({ ...current, ...patch })); };
-  const gstRates = useQuery({ queryKey: ["mrp-setup", locationId], queryFn: () => getMrpSetup(locationId), select: setup => setup.rates });
+  const gstRates = useQuery({ queryKey: ["mrp-setup", locationId], queryFn: () => getMrpSetup(locationId), select: setup => setup.rates }), model = useQuery({ queryKey: ["mrp-setup", locationId], queryFn: () => getMrpSetup(locationId), select: setup => setup.operatingModel }), shared = model.data === "OPERATOR_MANAGED";
   const gst = gstRates.data?.find(rate => String(rate.id) === form.taxProfileId), price = gst && Number(form.mrp) > 0 ? withoutGst(form.mrp, gst.rate) : null;
-  const problem = productProblem(form, isNew), profit = profitOn(price?.sales ?? form.mrp, form.costPrice);
+  const problem = productProblem(form, isNew, shared), split = shared ? shareSplit(form.mrp, form.costPrice, form.operatorSharePercent, gst?.rate) : null, profit = profitOn(price?.sales ?? form.mrp, form.costPrice);
 
   const [similarName, setSimilarName] = useState("");
   useEffect(() => { const timer = setTimeout(() => setSimilarName(form.name.trim()), 350); return () => clearTimeout(timer); }, [form.name]);
@@ -42,8 +43,8 @@ export function ProductForm({ product, locationId, categories, onSaved, onClose 
     onSuccess: () => done(isNew ? "Product added" : "Product saved"),
   });
   const addExisting = useMutation({
-    mutationFn: id => assignCatalogProduct(id, { locationId: Number(locationId), mrp: Number(form.mrp), costPrice: Number(form.costPrice || 0), categoryName: form.categoryName.trim() || null, visible: true, available: true, lowStockThreshold: Number(form.lowStockThreshold || 5), initialStock: Number(form.initialStock || 0) }),
-    onSuccess: () => done("Product added to this location"),
+    mutationFn: id => assignCatalogProduct(id, { locationId: Number(locationId), mrp: Number(form.mrp), costPrice: Number(form.costPrice || 0), categoryName: form.categoryName.trim() || null, visible: true, available: true, lowStockThreshold: Number(form.lowStockThreshold || 5), initialStock: Number(form.initialStock || 0), operatorSharePercent: form.operatorSharePercent.trim() === "" ? null : Number(form.operatorSharePercent) }),
+    onSuccess: saved => done(saved?.visible === false ? "Added, but hidden until you set the operator's share" : "Product added to this location"),
   });
   const borrow = useMutation({ mutationFn: id => reuseCatalogProductImage(product.id, locationId, id), onSuccess: () => done("Photo added") });
   const error = save.error || addExisting.error || borrow.error, busy = save.isPending || addExisting.isPending || borrow.isPending;
@@ -78,6 +79,8 @@ export function ProductForm({ product, locationId, categories, onSaved, onClose 
             <label className="kh-field"><span className="kh-sr">HSN code</span><input type="text" inputMode="numeric" maxLength={11} autoComplete="off" placeholder="HSN" {...field("hsnSac")} /></label></div>{note("hsnSac")}
           {!gst && gstRates.isSuccess && <span className="kh-sub">Not chosen yet, so it’s billed at 5%.</span>}</div>
         {profit && <p className={`mx-profit mx-full ${profit.amount < 0 ? "as-lossy" : ""}`}>{price?.gst > 0 && `${rupees(price.gst)} of the MRP is GST. `}{profit.amount < 0 ? `You'd lose ${rupees(-profit.amount)} on each one.` : <>You keep <b>{rupees(profit.amount)}</b> on each one ({profit.percent}%).</>}{price?.gst > 0 && " Enter what you pay without GST if your GST number is on the bill."}</p>}
+        {shared && <div className="mx-full mx-share"><label className="kh-field">Operator&apos;s share of the profit (%)<input type="text" inputMode="decimal" maxLength={6} autoComplete="off" placeholder="0 to 100" {...field("operatorSharePercent")} />{note("operatorSharePercent")}</label>
+          <p aria-live="polite">{split?.operator != null && split.profit > 0 ? <>The operator gets <b>{exact(split.operator)}</b> and you keep <b>{exact(split.ours)}</b> of the {exact(split.profit)} profit on each one.</> : "The operator sees this before customers can buy the product. You can change it at any time."}</p></div>}
         {isNew && <><label className="kh-field">Stock now<input type="number" inputMode="numeric" min="0" step="1" placeholder="0" {...field("initialStock")} />{note("initialStock")}</label>
           <label className="kh-field">Warn me at<input type="number" inputMode="numeric" min="0" step="1" {...field("lowStockThreshold")} />{note("lowStockThreshold")}</label></>}
 

@@ -38,6 +38,10 @@ public class LocationProduct {
     @Column(name = "selling_price", nullable = false, precision = 19, scale = 2)
     private BigDecimal sellingPrice;
 
+    /** The operator's part of our profit on this product. Null until Bro &amp; Bro decides it. */
+    @Column(name = "operator_share_percent", precision = 5, scale = 2)
+    private BigDecimal operatorSharePercent;
+
     @Column(name = "is_visible", nullable = false)
     private Boolean visible = true;
 
