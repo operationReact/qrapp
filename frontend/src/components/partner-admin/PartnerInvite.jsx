@@ -193,7 +193,6 @@ export function TermsSheet({ terms, paid, sign, onClose, agreement = PARTNER_AGR
       {!signing ? <>
         {form.body === agreement.draft && form.body !== saved.body ? <p className="pa-draft"><b>This is a starting draft, not legal advice.</b> {agreement.check}</p>
           : saved.body && saved.body !== agreement.draft && form.body === saved.body && <p className="pa-draft">{agreement.newer} <button type="button" className="kh-link" onClick={() => change({ body: agreement.draft })}>Use the new draft</button></p>}
-        {agreement.note && <p className="pa-draft is-calm">{agreement.note}</p>}
         <textarea aria-label="Terms and conditions" value={form.body} maxLength={30000} onChange={e => change({ body: e.target.value })} />
         <footer className="iv-foot"><button type="button" className="kh-btn kh-go" style={{ flex: 1 }} disabled={!form.body.trim()} onClick={() => setSigning(true)}>{saved.signature ? "Next: check signature" : "Next: sign"}</button></footer></>
         : <><div className="pf-body">

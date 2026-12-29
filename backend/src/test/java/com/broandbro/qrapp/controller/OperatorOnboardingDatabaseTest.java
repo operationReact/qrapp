@@ -37,6 +37,7 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
         db.execute("ALTER TABLE users ADD COLUMN default_location_id BIGINT, ADD COLUMN role TEXT, ADD COLUMN active BOOLEAN DEFAULT true, ADD COLUMN token TEXT, ADD COLUMN is_admin BOOLEAN DEFAULT false, ADD COLUMN is_super_user BOOLEAN DEFAULT false, ADD COLUMN phone TEXT, ADD COLUMN must_change_password BOOLEAN DEFAULT false");
+        db.execute("CREATE TABLE IF NOT EXISTS app_settings(key VARCHAR(128) PRIMARY KEY, value VARCHAR(1024) NOT NULL, description VARCHAR(512), updated_at TIMESTAMPTZ DEFAULT now())");
         db.execute("CREATE TABLE user_location_access(user_id BIGINT NOT NULL REFERENCES users(id),location_id BIGINT NOT NULL REFERENCES locations(id),role TEXT NOT NULL,active BOOLEAN NOT NULL,UNIQUE(user_id,location_id))");
         db.queryForObject("SELECT setval(pg_get_serial_sequence('food_court_operator','id'),2)",Long.class);
         users=mock(UserRepository.class);PasswordEncoder encoder=mock(PasswordEncoder.class);admin=mock(Authentication.class);
@@ -256,9 +257,10 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         String activation=(String)controller.approve(id,new OperatorOnboardingController.Approval(null,null,null,null,true),admin).get("token");
         var welcome=controller.activation(new OperatorOnboardingController.Token(activation));
         assertEquals(true,welcome.get("signedOnline"));assertFalse(welcome.containsKey("platformCommission"));
+        db.update("INSERT INTO app_settings(key,value) VALUES ('pricing_platform_fee_percent','8')"); // Changed after they were invited.
         assertEquals("ACTIVE",controller.activate(new OperatorOnboardingController.Activation(activation,"long-fixture-password",true)).get("status"));
         var model=db.queryForMap("SELECT platform_commission,space_commission,settlement_cycle FROM location_operating_model_revision WHERE location_id=1");
-        assertEquals(0,new BigDecimal("7").compareTo((BigDecimal)model.get("platform_commission")));
+        assertEquals(0,new BigDecimal("8").compareTo((BigDecimal)model.get("platform_commission")));
         assertEquals(0,new BigDecimal("10").compareTo((BigDecimal)model.get("space_commission")));
         assertEquals("WEEKLY",model.get("settlement_cycle"));
         Authentication operator=mock(Authentication.class);when(operator.getName()).thenReturn("+919876543210");
