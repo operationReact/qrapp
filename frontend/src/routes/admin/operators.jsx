@@ -100,7 +100,7 @@ function OperatorsPage() {
 function ModelForm({location,operators,onSaved}) {
   const [model,setModel]=useState(location.operatingModel||"");
   const [operatorId,setOperatorId]=useState(location.operatorId?String(location.operatorId):"");
-  // A new vendor location starts from the standard 7% + 10%; a saved one keeps its own agreed rates.
+  // A new vendor location starts from the standard 7% + 10%; a saved one keeps its own.
   const [app,setApp]=useState(location.operatingModel==="OPERATOR_MANAGED"?String(location.platformCommission):"7");
   const [space,setSpace]=useState(location.operatingModel==="OPERATOR_MANAGED"?String(location.spaceCommission):"10");
   const [cycle,setCycle]=useState(location.settlementCycle||"");
@@ -111,6 +111,7 @@ function ModelForm({location,operators,onSaved}) {
   return <form className="mt-3 space-y-3" onSubmit={e=>{e.preventDefault();if(valid)save.mutate();}}>
     <label className="block text-sm">Operating model<select required className={field} value={model} onChange={e=>setModel(e.target.value)}><option value="">Select operating model</option><option value="SELF_OPERATED">Self-operated by Bro & Bro</option><option value="OPERATOR_MANAGED">Vendor operated</option></select></label>
     {external&&<><label className="block text-sm">Food Court Operator<select required className={field} value={operatorId} onChange={e=>setOperatorId(e.target.value)}><option value="">Select registered operator</option>{operators.map(o=><option key={o.id} value={o.id}>{o.legalName}</option>)}</select></label>
+      <p className="text-sm font-medium">For working out your selling prices<span className="block text-xs font-normal text-stone-500">Only super admins see these. They are not agreed with the operator, who gives a making cost and expected profit for each item.</span></p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><label className="block text-sm">Platform fee (%)<Input type="number" min="0" max="100" step=".01" required value={app} onChange={e=>setApp(e.target.value)}/></label><label className="block text-sm">Revenue share (%)<Input type="number" min="0" max="100" step=".01" required value={space} onChange={e=>setSpace(e.target.value)}/></label></div>
       <label className="block text-sm">Settlement cycle<select required className={field} value={cycle} onChange={e=>setCycle(e.target.value)}><option value="">Select cycle</option><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option><option value="MONTHLY">Monthly</option></select></label>
       <p className="rounded-lg bg-stone-100 p-3 text-sm">Bro &amp; Bro earns <strong>{total.toFixed(2)}%</strong> of sales before GST, not of profit.</p></>}
