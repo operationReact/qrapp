@@ -28,6 +28,8 @@ class MenuItemUpdateRegressionTest {
     UserService users = mock(UserService.class);
     Authentication auth = mock(Authentication.class);
     MenuItem item = new MenuItem();
+    DishPriceRequests requests = mock(DishPriceRequests.class);
+    User user = new User();
     MenuController controller;
 
     @BeforeEach void setup() {
@@ -35,7 +37,8 @@ class MenuItemUpdateRegressionTest {
         location.setActive(true);
         when(locations.findById(1L)).thenReturn(Optional.of(location));
         when(auth.getName()).thenReturn("test-admin");
-        when(users.findByPhone("test-admin")).thenReturn(Optional.of(new User()));
+        when(users.findByPhone("test-admin")).thenReturn(Optional.of(user));
+        user.setRole(UserRole.SUPER_ADMIN);
         item.setId(7L);
         item.setName("Original");
         item.setAvailable(false);
@@ -45,6 +48,40 @@ class MenuItemUpdateRegressionTest {
                 mock(InventoryService.class), pricing, mock(ApplicationEventPublisher.class),
                 mock(MenuItemAnalyticsRepository.class), locations, mock(LocationAccessService.class), users);
         ReflectionTestUtils.setField(controller, "uploadDir", uploads.toString());
+        ReflectionTestUtils.setField(controller, "priceRequests", requests);
+    }
+
+    @Test void anAdminsNumbersAreSentForAPriceAndNothingTheySendSetsOne() {
+        user.setRole(UserRole.ADMIN);
+        item.setAvailable(true);
+        item.setEstimatedCost(new BigDecimal("20"));
+        assertThat(controller.updateMenuItemFlexible(7L, json("{\"name\":\"Dosa\",\"price\":999,\"estimatedCost\":25,\"targetProfitPercent\":60}"), null, 1L, auth).getStatusCode().value()).isEqualTo(200);
+        assertThat(item.getName()).isEqualTo("Dosa");
+        assertThat(item.getEstimatedCost()).isEqualByComparingTo("20");
+        assertThat(item.getTargetProfitPercent()).isNull();
+        verify(requests).ask(1L, 7L, "Dosa", null, new BigDecimal("25"), new BigDecimal("60"), false, "test-admin");
+        MockMultipartHttpServletRequest request = new MockMultipartHttpServletRequest();
+        request.setContentType("multipart/form-data");
+        request.addParameter("price", "999");
+        request.addParameter("description", "Crisp");
+        assertThat(controller.updateMenuItemFlexible(7L, request, null, 1L, auth).getStatusCode().value()).isEqualTo(200);
+        verify(pricing, never()).setSellingPrice(any());
+        verifyNoMoreInteractions(requests);
+        assertThat(controller.updateMenuItemFlexible(7L, json("{\"estimatedCost\":0}"), null, 1L, auth).getStatusCode().value()).isEqualTo(400);
+    }
+
+    @Test void anAdminCannotShowADishThatHasNoPrice() {
+        user.setRole(UserRole.ADMIN);
+        item.setEstimatedCost(new BigDecimal("20"));
+        when(pricing.getCurrentSellingPrices(java.util.List.of(7L))).thenReturn(java.util.Map.of());
+        assertThat(controller.updateMenuItemFlexible(7L, json("{\"available\":true}"), null, 1L, auth).getStatusCode().value()).isEqualTo(409);
+        // With its numbers, it is shown as soon as it has its price.
+        assertThat(controller.updateMenuItemFlexible(7L, json("{\"available\":true,\"estimatedCost\":20,\"targetProfitPercent\":50}"), null, 1L, auth).getStatusCode().value()).isEqualTo(200);
+        assertThat(item.getAvailable()).isFalse();
+        verify(requests).ask(1L, 7L, "Original", null, new BigDecimal("20"), new BigDecimal("50"), true, "test-admin");
+        when(pricing.getCurrentSellingPrices(java.util.List.of(7L))).thenReturn(java.util.Map.of(7L, new BigDecimal("40")));
+        assertThat(controller.updateMenuItemFlexible(7L, json("{\"available\":true}"), null, 1L, auth).getStatusCode().value()).isEqualTo(200);
+        assertThat(item.getAvailable()).isTrue();
     }
 
     @Test void multipartSavesImageCostAndAvailabilityTogether() {

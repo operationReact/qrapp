@@ -36,6 +36,11 @@ public class BulkMenuRowDto {
     private Long taxProfileId;
     private String isHidden;
 
+    /** The dish itself, when an admin changed it on the menu instead of in a file. */
+    private Long menuItemId;
+    /** A new dish that customers see as soon as it has its price. */
+    private Boolean showWhenLive;
+
     // ---- inventory fields ----
     private Long initialQuantity;
     private Long lowStockThreshold;

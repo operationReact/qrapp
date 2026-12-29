@@ -23,6 +23,8 @@ import AdminMenuItem from "@/components/admin/AdminMenuItem";
 import MenuItemEditModal from "@/components/MenuItemEditModal";
 import { Button } from "@/components/ui/button";
 import AdminMenuFilters from "@/components/admin/AdminMenuFilters";
+import BulkDishPaySheet from "@/components/admin/BulkDishPaySheet";
+import { averageProfit, needsCost } from "@/lib/dishPay";
 import BulkCostEditSheet from "@/components/admin/BulkCostEditSheet";
 import MissingImagesSheet from "@/components/admin/MissingImagesSheet";
 import MenuImageBatchPanel from "@/components/admin/MenuImageBatchPanel";
@@ -83,7 +85,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
       isVeg: search.veg === "true" ? true : null,
     });
     const queryClient = useQueryClient();
-    const [editingItem, setEditingItem] = useState(null);
+    const [editingItem, setEditingItem] = useState(null), [editorTab, setEditorTab] = useState("details");
     const [bulkCostOpen, setBulkCostOpen] = useState(false);
     const [missingImagesOpen, setMissingImagesOpen] = useState(false);
     const [filterSheetOpen, setFilterSheetOpen] = useState(false);
@@ -146,8 +148,8 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
     }, [activeLocationId, menu]);
 
     const missingCostCount = useMemo(
-      () => menu.filter((m) => m.available && m.estimatedCost == null).length,
-      [menu],
+      () => menu.filter((m) => pricing.hidden ? pricing.ready && needsCost(pricing.dish(m.id)) : m.available && m.estimatedCost == null).length,
+      [menu, pricing],
     );
 
     const missingImageCount = useMemo(
@@ -160,6 +162,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
     );
 
     const avgProfit = useMemo(() => {
+      if (pricing.hidden) return averageProfit(pricing.dishes);
       const costed = menu.filter(
         (m) => m.estimatedCost != null && Number(m.estimatedCost) > 0 && Number(m.price) > 0,
       );
@@ -316,7 +319,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
 
       // MISSING_COST quick-filter
       if (quickFilter === "MISSING_COST") {
-        return item.available && item.estimatedCost == null;
+        return pricing.hidden ? needsCost(pricing.dish(item.id)) : item.available && item.estimatedCost == null;
       }
 
       // MISSING_IMAGE quick-filter
@@ -425,7 +428,10 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
                   item={item}
                   terms={pricing.terms}
                   gstRate={pricing.gstRate(item.id)}
-                  onEdit={() => setEditingItem(item)}
+                  priceHidden={pricing.hidden}
+                  dish={pricing.dish(item.id)}
+                  onEditPay={() => { setEditorTab("pricing"); setEditingItem(item); }}
+                  onEdit={() => { setEditorTab("details"); setEditingItem(item); }}
                   onDelete={handleDeleteConfirm}
                   onQuickUpdate={handleQuickUpdate}
                   onSetCost={handleSetCost}
@@ -516,16 +522,17 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
 
         <MenuItemEditModal
           item={editingItem}
+          startTab={editorTab}
           onClose={() => setEditingItem(null)}
           onSuccess={handleEditSuccess}
         />
 
-        <BulkCostEditSheet
+        {pricing.hidden ? <BulkDishPaySheet open={bulkCostOpen} onOpenChange={setBulkCostOpen} items={menu} dishOf={pricing.dish} /> : <BulkCostEditSheet
           open={bulkCostOpen}
           onOpenChange={setBulkCostOpen}
           items={menu}
           pricing={pricing}
-        />
+        />}
 
         <MissingImagesSheet
           open={missingImagesOpen}

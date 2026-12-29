@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 @RestController
 @RequestMapping("/api/admin/curated-combos")
-@PreAuthorize("hasAnyRole('ADMIN','SUPER_ADMIN','SUPERUSER')")
+@PreAuthorize("hasRole('SUPER_ADMIN')") // A combo is made of selling prices.
 @RequiredArgsConstructor
 public class CuratedComboAdminController {
     private final CuratedComboAdminService service;

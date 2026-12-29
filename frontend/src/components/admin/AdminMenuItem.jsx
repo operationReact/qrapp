@@ -36,6 +36,9 @@ import {
 import { cn } from "@/lib/utils";
 import { getMarginClass } from "@/lib/menuMargin";
 import { profitAfterCharges, profitWords } from "@/lib/itemPricing";
+import { isWaiting, needsCost } from "@/lib/dishPay";
+import { rupees } from "@/lib/expenseBills";
+import "@/styles/dish-pay.css";
 
 // ── Quality score ──────────────────────────────────────────────────────────
 function computeQuality(item) {
@@ -70,7 +73,7 @@ function qualityTier(score) {
 
 // ── Main component ─────────────────────────────────────────────────────────
 export default function AdminMenuItem({
-  item, terms, gstRate, onEdit, onDelete, onQuickUpdate, onSetCost, onImageError, isUpdating, isSavingCost,
+  item, terms, gstRate, priceHidden = false, dish, onEditPay, onEdit, onDelete, onQuickUpdate, onSetCost, onImageError, isUpdating, isSavingCost,
 }) {
   const [imgError,         setImgError]         = useState(false);
   const [costOpen,         setCostOpen]         = useState(false);
@@ -193,13 +196,19 @@ export default function AdminMenuItem({
               )}
             </div>
 
-            <div className="bb-catalog-price-line">
+            {priceHidden ? <div className="bb-catalog-price-line">
+              {dish?.receives != null && <p className="bb-catalog-price">{rupees(dish.receives)}</p>}
+              <span className={cn("bb-catalog-margin", needsCost(dish) ? "text-amber-700" : Number(dish?.profitPercent) < 0 ? "text-red-700" : "text-emerald-700")}>
+                {needsCost(dish) ? "Cost missing" : dish.receives == null ? "On its way to the menu" : dish.profitPercent == null ? "You receive" : `You receive, ${Number(dish.profitPercent)}% profit`}
+              </span>
+            </div> : <div className="bb-catalog-price-line">
               <p className="bb-catalog-price">₹{item.price}</p>
               <span className={cn("bb-catalog-margin", hasCost ? getMarginClass(profit?.amount) : "text-amber-700")}>
                 {hasCost ? profitWords(profit) ?? "Profit —" : "Cost missing"}
               </span>
-            </div>
+            </div>}
             <div className="bb-catalog-product-status">
+              {priceHidden && isWaiting(dish) && <span className="dp-wait">With Bro &amp; Bro</span>}
               <span className={cn("bb-row-status",isActive?"text-emerald-700":"text-zinc-500")}><span className={cn("size-1.5 rounded-full",isActive?"bg-emerald-500":"bg-zinc-400")}/>{isActive?"Live":"Hidden"}</span>
               <span className={veg?"text-emerald-700":"text-red-700"}>{veg?"Veg":"Non-veg"}</span>
               {item.recommended&&<span title="Recommended" className="text-amber-700"><StarIcon weight="fill" size={12}/> Recommended</span>}
@@ -216,19 +225,21 @@ export default function AdminMenuItem({
             {/* Cost / Profit button */}
             <button
               type="button"
-              onClick={openCostEditor}
+              onClick={priceHidden ? () => onEditPay(item) : openCostEditor}
               disabled={isSavingCost}
               title={hasCost ? "Edit cost price" : "Set cost to see the profit"}
               className={cn(
                 "bb-catalog-cost-action",
-                hasCost
+                (priceHidden ? !needsCost(dish) : hasCost)
                   ? "bb-catalog-secondary"
                   : "bb-catalog-secondary bb-cost-needed",
                 isSavingCost && "opacity-50 pointer-events-none",
               )}
             >
               <CurrencyInrIcon className="size-3 shrink-0" />
-              {hasCost
+              {priceHidden
+                ? <span>{needsCost(dish) ? "Set cost" : `Cost ${rupees(isWaiting(dish) ? dish.waitingCost : dish.cost)}`}</span>
+                : hasCost
                 ? <span>Cost ₹{Number(item.estimatedCost).toFixed(2)}</span>
                 : <span>Set cost</span>
               }
@@ -382,6 +393,9 @@ export default function AdminMenuItem({
 AdminMenuItem.propTypes = {
   item:          PropTypes.object.isRequired,
   terms:         PropTypes.object,
+  priceHidden:   PropTypes.bool,
+  dish:          PropTypes.object,
+  onEditPay:     PropTypes.func,
   gstRate:       PropTypes.number,
   onEdit:        PropTypes.func.isRequired,
   onDelete:      PropTypes.func.isRequired,

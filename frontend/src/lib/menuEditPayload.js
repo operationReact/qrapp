@@ -16,6 +16,11 @@ export function buildMenuEditPayload(form, selectedAiImage = null) {
     // Left out when it was never loaded, so that saving cannot clear it by accident.
     ...(typeof form.targetProfit === "string" ? { targetProfitPercent: profitToSave(form.targetProfit) } : {}),
   };
+  // `asksForPrice` is only on a form whose user doesn't set prices: the numbers go to Bro & Bro when true, and stay out when false.
+  if (typeof form.asksForPrice === "boolean") {
+    delete payload.price;
+    if (!form.asksForPrice) { delete payload.estimatedCost; delete payload.targetProfitPercent; }
+  }
   if (!form.imageFile) {
     return { ...payload, imageUrl: (selectedAiImage || form.imageUrl || "").trim() };
   }

@@ -37,7 +37,7 @@ import java.util.List;
 @RequestMapping("/api/v1/analytics/profitability")
 @RequiredArgsConstructor
 @Validated
-@PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')")
+@PreAuthorize("hasRole('SUPER_ADMIN')") // Built from selling prices.
 @Tag(name = "Analytics — Profitability",
      description = "Profit, margin, and cost analytics to drive smarter pricing and menu decisions")
 public class ProfitabilityController {

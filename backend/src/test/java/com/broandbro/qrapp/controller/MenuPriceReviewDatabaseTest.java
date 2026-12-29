@@ -15,6 +15,7 @@ import com.broandbro.qrapp.entity.UserRole;
 import com.broandbro.qrapp.repository.CategoryRepository;
 import com.broandbro.qrapp.repository.LocationRepository;
 import com.broandbro.qrapp.repository.MenuRepository;
+import com.broandbro.qrapp.service.DishPriceRequests;
 import com.broandbro.qrapp.service.LocationAccessService;
 import com.broandbro.qrapp.service.OperatorEmailService;
 import com.broandbro.qrapp.service.PricingService;
@@ -67,9 +68,10 @@ class MenuPriceReviewDatabaseTest {
         db.execute("CREATE TABLE orders(id BIGINT PRIMARY KEY, order_number TEXT, location_id BIGINT, created_at TIMESTAMP, status TEXT, payment_status TEXT, payment_method TEXT, pre_order BOOLEAN, grand_total NUMERIC(10,2), tax NUMERIC(10,2), refund_amount NUMERIC(10,2))");
         db.execute("CREATE TABLE order_refunds(id BIGINT PRIMARY KEY, order_id BIGINT)");
         db.execute("CREATE TABLE tax_profile(id BIGINT PRIMARY KEY, code TEXT, active BOOLEAN, gst_rate NUMERIC(7,4))");
-        db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY, location_id BIGINT, name TEXT, tax_profile_id BIGINT, is_deleted BOOLEAN DEFAULT false)");
+        db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY, location_id BIGINT, name TEXT, tax_profile_id BIGINT, is_deleted BOOLEAN DEFAULT false, estimated_cost NUMERIC(12,2), target_profit_percent NUMERIC(7,2))");
         db.execute("CREATE TABLE app_settings(key VARCHAR(128) PRIMARY KEY, value VARCHAR(1024) NOT NULL, description VARCHAR(512), updated_at TIMESTAMPTZ DEFAULT now())");
-        for (String file : List.of("V178__food_court_operating_models.sql", "V180__operator_invitation_onboarding.sql", "V207__item_pricing.sql", "V217__menu_price_reviews.sql"))
+        db.execute("CREATE TABLE menu_item_selling_price_history(id BIGSERIAL PRIMARY KEY, menu_item_id BIGINT, selling_price NUMERIC(19,2), effective_from TIMESTAMPTZ, effective_to TIMESTAMPTZ)");
+        for (String file : List.of("V178__food_court_operating_models.sql", "V180__operator_invitation_onboarding.sql", "V207__item_pricing.sql", "V217__menu_price_reviews.sql", "V219__dish_price_requests.sql"))
             try (var in = new ClassPathResource("db/migration/" + file).getInputStream()) {
                 db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             }
@@ -165,6 +167,52 @@ class MenuPriceReviewDatabaseTest {
         assertEquals("WAITING", reviews.list().get(0).get("status"));
         reviews.close(id, who);
         assertEquals("CLOSED", reviews.list().get(0).get("status"));
+    }
+
+    Map<String, Object> dish(DishPriceRequests requests, long id) { return requests.dishes(1L).stream().filter(d -> d.get("id").equals(id)).findFirst().orElseThrow(); }
+
+    @Test void aChangedDishWaitsForItsPriceAndIsPutOnTheMenuById() {
+        var requests = new DishPriceRequests(db, new ObjectMapper());
+        db.execute("INSERT INTO menu_item(id,location_id,name,tax_profile_id,estimated_cost,target_profit_percent) VALUES (11,1,'Biryani',1,50,50),(12,1,'Pulao',1,NULL,NULL)");
+        db.execute("INSERT INTO menu_item_selling_price_history(menu_item_id,selling_price,effective_from) VALUES (11,100,now() - interval '1 day')");
+        var seen = dish(requests, 11);
+        assertEquals(java.util.Set.of("id", "cost", "profitPercent", "receives", "waitingCost", "waitingProfitPercent"), seen.keySet(), "No price, fee or GST");
+        is("50", seen.get("cost")); is("50", seen.get("profitPercent")); assertNull(seen.get("waitingCost"));
+        assertTrue(((BigDecimal) seen.get("receives")).doubleValue() >= 74 && ((BigDecimal) seen.get("receives")).doubleValue() < 77, "was " + seen.get("receives"));
+        assertNull(dish(requests, 12).get("receives"));
+
+        assertFalse(requests.ask(1L, 11L, "Biryani", "Rice", n("50"), n("50"), false, "admin"), "Nothing changed");
+        assertEquals(0, reviews.list().size());
+        assertTrue(requests.ask(1L, 11L, "Biryani", "Rice", n("60"), null, false, "admin"));
+        assertTrue(requests.ask(1L, 11L, "Biryani", "Rice", n("70"), n("40"), false, "admin"));
+        assertThrows(ResponseStatusException.class, () -> requests.ask(1L, 12L, "Pulao", "Rice", n("30"), null, true, "admin"), "No profit to go by");
+        assertTrue(requests.ask(1L, 12L, "Pulao", "Rice", n("30"), n("50"), true, "admin"));
+        assertTrue(requests.ask(1L, 12L, "Pulao", "Rice", n("35"), null, false, "admin"), "Keeps the profit asked for, and that it should be shown");
+        assertEquals(1, reviews.list().size(), "One review holds every changed dish");
+        assertEquals(DishPriceRequests.FILE, reviews.list().get(0).get("fileName"));
+        long id = (Long) reviews.list().get(0).get("id");
+        assertEquals(2, items(id).size());
+        is("50", dish(requests, 11).get("cost")); is("70", dish(requests, 11).get("waitingCost")); is("40", dish(requests, 11).get("waitingProfitPercent"));
+
+        MenuItem biryani = new MenuItem(), pulao = new MenuItem();
+        biryani.setId(11L); biryani.setName("Hyderabadi Biryani"); biryani.setAvailable(false); pulao.setId(12L); pulao.setName("Pulao"); pulao.setAvailable(false);
+        when(menu.findByIdAndLocationId(11L, 1L)).thenReturn(Optional.of(biryani)); when(menu.findByIdAndLocationId(12L, 1L)).thenReturn(Optional.of(pulao));
+        assertEquals(2, reviews.putLive(id, who).getUpdatedCount());
+        assertEquals("Hyderabadi Biryani", biryani.getName()); assertFalse(biryani.getAvailable()); is("70", biryani.getEstimatedCost()); is("40", biryani.getTargetProfitPercent());
+        assertTrue(pulao.getAvailable()); is("35", pulao.getEstimatedCost());
+        assertEquals(List.of(11L, 12L), pricesSet(2).stream().map(PriceSetRequest::menuItemId).toList());
+        assertNull(dish(requests, 11).get("waitingCost"), "Nothing waits once it is live");
+    }
+
+    @Test void puttingADishBackLeavesNothingToReview() {
+        var requests = new DishPriceRequests(db, new ObjectMapper());
+        db.execute("INSERT INTO menu_item(id,location_id,name,tax_profile_id,estimated_cost,target_profit_percent) VALUES (11,1,'Biryani',1,50,50)");
+        db.execute("INSERT INTO menu_item_selling_price_history(menu_item_id,selling_price,effective_from) VALUES (11,100,now() - interval '1 day')");
+        requests.ask(1L, 11L, "Biryani", "Rice", n("60"), n("50"), false, "admin");
+        assertEquals(1, reviews.list().size());
+        assertFalse(requests.ask(1L, 11L, "Biryani", "Rice", n("50"), n("50"), false, "admin"));
+        assertEquals(0, reviews.list().size());
+        assertThrows(ResponseStatusException.class, () -> requests.ask(2L, 11L, "Biryani", "Rice", n("60"), n("50"), false, "admin"), "Another location's dish");
     }
 
     @Test void aMenuWithMistakesIsNotAccepted() {

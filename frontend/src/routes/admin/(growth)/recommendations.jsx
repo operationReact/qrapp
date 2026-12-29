@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useSeesPrices } from "@/hooks/useSeesPrices";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { SparkleIcon, ForkKnifeIcon, LightningIcon, MagicWandIcon, CaretRightIcon } from "@phosphor-icons/react";
@@ -28,6 +29,7 @@ function Workspace(){
  </main>;
 }
 function LocationWorkspace({locationId}){
+ const seesPrices=useSeesPrices();
  const menuQuery=useQuery(menuOptions({locationId}));
  const rules=useQuery(recommendationRulesOptions(locationId));
  const learned=useQuery(autoSuggestionsOptions(locationId));
@@ -149,12 +151,12 @@ function LocationWorkspace({locationId}){
     {menuQuery.isError&&<p role="alert" className="text-sm text-destructive">Could not load products.</p>}
     <div className="max-h-52 overflow-y-auto divide-y rounded-lg border">
       {items.filter(i=>String(i.name||"").toLowerCase().includes(search.toLowerCase())).map(i=><label key={i.id} className="flex items-center gap-2 px-3 py-2.5 text-sm">
-        <input type="checkbox" checked={selected.includes(i.id)} onChange={()=>toggle(i.id)} className="size-4 accent-primary"/><span className="min-w-0 flex-1">{i.name}</span><span className="shrink-0 tabular-nums">{formatCurrency(i.price)}</span>
+        <input type="checkbox" checked={selected.includes(i.id)} onChange={()=>toggle(i.id)} className="size-4 accent-primary"/><span className="min-w-0 flex-1">{i.name}</span>{seesPrices&&<span className="shrink-0 tabular-nums">{formatCurrency(i.price)}</span>}
       </label>)}
       {!items.length&&!menuQuery.isLoading&&<p className="p-3 text-sm text-muted-foreground">No priced, available products returned.</p>}
     </div>
     <div className="flex flex-wrap gap-1.5">{chosen.map(i=><button type="button" key={i.id} onClick={()=>toggle(i.id)} className="rounded-full border px-2 py-1 text-xs" aria-label={"Remove "+i.name+" from preview"}>{i.name} ×</button>)}</div>
-    <div className="flex items-center justify-between gap-2 text-sm"><span>{chosen.length} selected</span><strong>{formatCurrency(total)}</strong></div>
+    <div className="flex items-center justify-between gap-2 text-sm"><span>{chosen.length} selected</span>{seesPrices&&<strong>{formatCurrency(total)}</strong>}</div>
     <button type="button" disabled={!chosen.length||preview.isFetching} onClick={()=>{const next={itemIds:chosen.map(i=>i.id),cartTotal:total,locationId,maxResults:2};if(request&&JSON.stringify(request)===JSON.stringify(next))preview.refetch();else setRequest(next);}} className="w-full rounded-lg bg-primary px-3 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">{preview.isFetching?"Checking…":"Preview recommendations"}</button>
     {request&&preview.isError&&<p role="alert" className="text-sm text-destructive">Preview failed. Try again.</p>}
     {request&&preview.isSuccess&&!preview.isFetching&&<div aria-live="polite" className="rounded-lg border p-3">

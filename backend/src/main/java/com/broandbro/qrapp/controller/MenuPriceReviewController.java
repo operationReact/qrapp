@@ -67,7 +67,11 @@ public class MenuPriceReviewController {
         requireLocation(request.locationId(), auth);
         List<BulkMenuRowDto> rows = request.rows();
         if (rows == null || rows.isEmpty() || rows.size() > MAX_ROWS) throw bad("Send between 1 and " + MAX_ROWS + " items at a time.");
-        for (int i = 0; i < rows.size(); i++) rows.get(i).setRowNumber(i + 1);
+        for (int i = 0; i < rows.size(); i++) {
+            rows.get(i).setRowNumber(i + 1);
+            rows.get(i).setMenuItemId(null); // A file is matched by name and category.
+            rows.get(i).setShowWhenLive(null);
+        }
         uploads.recheck(rows);
         if (rows.stream().anyMatch(BulkMenuRowDto::hasErrors)) throw bad("Some items need fixing. Upload the sheet again.");
         String file = request.fileName() == null || request.fileName().isBlank() ? "Menu" : request.fileName().trim();

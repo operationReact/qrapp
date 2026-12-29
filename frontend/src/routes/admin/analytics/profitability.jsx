@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { RoleGuard } from "@/components/RoleGuard";
+import { ROLE } from "@/lib/roles";
 import { useState } from "react";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import {
@@ -326,7 +328,7 @@ function MissingCostGroup({ insights, onCostSaved }) {
 }
 
 export const Route = createFileRoute("/admin/analytics/profitability")({
-  component: ProfitabilityPage,
+  component: () => <RoleGuard roles={[ROLE.SUPER_ADMIN]}><ProfitabilityPage /></RoleGuard>,
 });
 
 function ProfitabilityPage() {

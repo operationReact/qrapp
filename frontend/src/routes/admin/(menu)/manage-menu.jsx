@@ -1,5 +1,7 @@
 import OrderingAvailabilityField from "@/components/OrderingAvailabilityField";
 import ItemPricing from "@/components/admin/ItemPricing";
+import DishPay from "@/components/admin/DishPay";
+import { numbersProblem } from "@/lib/dishPay";
 import { useItemPricing } from "@/hooks/useItemPricing";
 import { pricingChange, profitToSave } from "@/lib/itemPricing";
 import { createFileRoute, Link, Navigate, useLocation, useNavigate } from "@tanstack/react-router";
@@ -118,7 +120,7 @@ function AdminCreateMenuPage() {
     setError("");
     setSuccess("");
     const value = event.target ? event.target.value : event;
-    setForm((f) => pricingChange(f, key, value, pricing.gstRate(), pricing.terms));
+    setForm((f) => pricing.hidden ? { ...f, [key]: value } : pricingChange(f, key, value, pricing.gstRate(), pricing.terms));
   };
   const handleSwitchChange = (key) => (checked) => {
     setError("");
@@ -160,6 +162,7 @@ function AdminCreateMenuPage() {
   // ── Validation ────────────────────────────────────────────────────────────
   const validate = () => {
     if (!form.name.trim()) return "Name is required.";
+    if (pricing.hidden) return numbersProblem(form.estimatedCost, form.targetProfit);
     if (!form.price || Number.isNaN(Number(form.price))) return "Valid price is required.";
     if (Number(form.price) <= 0) return "Price must be greater than 0.";
     return null;
@@ -178,7 +181,7 @@ function AdminCreateMenuPage() {
 
     const fd = new FormData();
     fd.append("name",        form.name.trim());
-    fd.append("price",       String(Number(form.price)));
+    if (!pricing.hidden) fd.append("price", String(Number(form.price)));
     fd.append("available",   String(form.available));
     fd.append("recommended", String(form.recommended));
     fd.append("isVeg",       String(Boolean(form.isVeg)));
@@ -212,6 +215,7 @@ function AdminCreateMenuPage() {
       setShowClassification(false);        // always start with the prompt, not expanded
       resetForm();
       queryClient.invalidateQueries({ queryKey: ["menu", activeLocationId] });
+      queryClient.invalidateQueries({ queryKey: ["item-pricing", activeLocationId] });
     },
     onError: (err) => {
       setError(err?.response?.data?.message || err?.response?.data || "Failed to create menu item");
@@ -251,6 +255,7 @@ function AdminCreateMenuPage() {
         itemId = saved.id;
         setCreatedItemId(itemId);
         queryClient.invalidateQueries({ queryKey: ["menu", activeLocationId] });
+      queryClient.invalidateQueries({ queryKey: ["item-pricing", activeLocationId] });
       }
 
       setAiPhase("generating");
@@ -289,6 +294,7 @@ function AdminCreateMenuPage() {
       setShowClassification(false);
       resetForm();
       queryClient.invalidateQueries({ queryKey: ["menu", activeLocationId] });
+      queryClient.invalidateQueries({ queryKey: ["item-pricing", activeLocationId] });
     } catch {
       setAiError("Failed to apply selected image (non-critical). Item was still saved.");
       setAiPhase("options");
@@ -310,8 +316,8 @@ function AdminCreateMenuPage() {
     return (
       <>
         <AdminHeader
-          title="Item Created!"
-          description="Your menu item is live. You can optionally set up classification and pairings below."
+          title={pricing.hidden ? "Sent to Bro & Bro" : "Item Created!"}
+          description={pricing.hidden ? "They check new dishes before they go on the menu. You can set up classification and pairings below while you wait." : "Your menu item is live. You can optionally set up classification and pairings below."}
           className="mb-4"
         />
 
@@ -323,8 +329,8 @@ function AdminCreateMenuPage() {
               <Check className="size-4 text-green-600" />
             </div>
             <div>
-              <p className="text-sm font-semibold text-green-800">Menu item created successfully!</p>
-              <p className="text-xs text-green-600 mt-0.5">It is now visible to customers on the menu.</p>
+              <p className="text-sm font-semibold text-green-800">{pricing.hidden ? "Your dish is saved" : "Menu item created successfully!"}</p>
+              <p className="text-xs text-green-600 mt-0.5">{pricing.hidden ? "Customers see it once Bro & Bro approves it." : "It is now visible to customers on the menu."}</p>
             </div>
           </div>
 
@@ -611,8 +617,9 @@ function AdminCreateMenuPage() {
                   </Field>
 
                   <div className="md:col-span-2 md:order-last">
-                    <ItemPricing form={form} terms={pricing.terms} gstRate={pricing.gstRate()} failed={pricing.isError}
-                      onPrice={handlePricing("price")} onCost={handlePricing("estimatedCost")} onProfit={handlePricing("targetProfit")} />
+                    {pricing.hidden ? <DishPay form={form} onCost={handlePricing("estimatedCost")} onProfit={handlePricing("targetProfit")} />
+                    : <ItemPricing form={form} terms={pricing.terms} gstRate={pricing.gstRate()} failed={pricing.isError}
+                      onPrice={handlePricing("price")} onCost={handlePricing("estimatedCost")} onProfit={handlePricing("targetProfit")} />}
                   </div>
 
                   <Field>

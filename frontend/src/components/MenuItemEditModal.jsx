@@ -3,7 +3,10 @@ import "@/styles/menu-catalog-premium.css";
 import OrderingAvailabilityField from "@/components/OrderingAvailabilityField";
 import {orderingAvailability} from "@/lib/preOrderFlow";
 import { useEffect, useState, useRef } from "react";
+import { toast } from "sonner";
 import ItemPricing from "@/components/admin/ItemPricing";
+import DishPay from "@/components/admin/DishPay";
+import { dishNumbers, mustAsk, numbersChanged, numbersProblem } from "@/lib/dishPay";
 import { useItemPricing } from "@/hooks/useItemPricing";
 import { pricingChange, savedPricing } from "@/lib/itemPricing";
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
@@ -39,6 +42,7 @@ import { useLocation as useActiveLocation } from "@/context/LocationContext";
 
 export default function MenuItemEditModal({
   item,
+  startTab = "details",
   onClose,
   onSuccess,
   onPreviewChange,
@@ -175,7 +179,7 @@ export default function MenuItemEditModal({
       pricedItemRef.current = null;
       previewRef.current = initialPreview || null;
       setError(null);
-      setEditTab("details");
+      setEditTab(startTab);
       setAiImageOptions([]);
       setSelectedAiImage(null);
       setAiError(null);
@@ -189,7 +193,14 @@ export default function MenuItemEditModal({
   // Runs after the reset above. Loads once per dish, so a later refetch never overwrites what is being typed.
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      if (!item || !pricing.terms || pricedItemRef.current === item.id) return;
+      if (!item || pricedItemRef.current === item.id) return;
+      if (pricing.hidden) {
+        if (!pricing.ready) return;
+        pricedItemRef.current = item.id;
+        setForm((f) => ({ ...f, ...dishNumbers(pricing.dish(item.id)) }));
+        return;
+      }
+      if (!pricing.terms) return;
       pricedItemRef.current = item.id;
       setForm((f) => (f.targetProfit === "" ? { ...f, ...savedPricing(item, pricing.saved(item.id), pricing.terms) } : f));
     }, 0);
@@ -216,15 +227,20 @@ export default function MenuItemEditModal({
       if (onPreviewChange) onPreviewChange(value);
       return;
     }
-    if (["price", "estimatedCost", "targetProfit"].includes(key)) {
+    if (!pricing.hidden && ["price", "estimatedCost", "targetProfit"].includes(key)) {
       setForm((f) => pricingChange(f, key, value, pricing.gstRate(item.id), pricing.terms));
       return;
     }
     setForm((f) => ({ ...f, [key]: value }));
   };
 
+  const dish = pricing.hidden && item ? pricing.dish(item.id) : undefined;
+  // Numbers that never loaded are never sent, so a slow connection can't ask for a change nobody made.
+  const asksForPrice = () => pricedItemRef.current === item.id && mustAsk(dish, formRef.current.estimatedCost, formRef.current.targetProfit) && !numbersProblem(formRef.current.estimatedCost, formRef.current.targetProfit);
+
   const validate = () => {
     if (!form.name.trim()) return "Name is required";
+    if (pricing.hidden) return pricedItemRef.current === item.id && numbersChanged(dish, form.estimatedCost, form.targetProfit) ? numbersProblem(form.estimatedCost, form.targetProfit) : null;
     if (form.price.trim() === "" || !Number.isFinite(Number(form.price)) || Number(form.price) < 0)
       return "Valid price is required";
     // Profitability gate: cannot activate without an estimated cost
@@ -314,7 +330,7 @@ export default function MenuItemEditModal({
 
   const updateMutation = useMutation({
     mutationFn: () => {
-      const f = formRef.current; // read latest form — never stale
+      const f = pricing.hidden ? { ...formRef.current, asksForPrice: asksForPrice() } : formRef.current; // read latest form — never stale
       return updateMenuItem(item.id, buildMenuEditPayload(pricedItemRef.current === item.id ? f : { ...f, targetProfit: undefined }, selectedAiImageRef.current), activeLocationId);
     },
     onSuccess: async (data) => {
@@ -327,6 +343,7 @@ export default function MenuItemEditModal({
           // Non-critical — image URL is already saved; only S3 cleanup may be incomplete
         }
       }
+      if (pricing.hidden && numbersChanged(dish, formRef.current.estimatedCost, formRef.current.targetProfit)) toast.success("Sent to Bro & Bro. Nothing changes on the menu until they approve it.");
       onSuccess(data);
       onClose?.();
       queryClient.invalidateQueries({ queryKey: ["item-pricing", activeLocationId] });
@@ -353,7 +370,7 @@ export default function MenuItemEditModal({
       return;
     }
     if (v) {
-      setEditTab(v === "Valid price is required" || v === "Valid estimated cost is required" || v === "Valid profit percentage is required" ? "pricing" : "details");
+      setEditTab(pricing.hidden && v !== "Name is required" || v === "Valid price is required" || v === "Valid estimated cost is required" || v === "Valid profit percentage is required" ? "pricing" : "details");
       setError(v);
       return;
     }
@@ -379,7 +396,7 @@ export default function MenuItemEditModal({
           <p className="truncate text-xs text-muted-foreground">{item.name}</p>
         </SheetHeader>
         <nav aria-label="Edit menu item sections" className="bb-menu-editor-tabs grid shrink-0 grid-cols-4 gap-1 border-b px-2 py-2">
-          {[["details", "Details"], ["pricing", "Pricing"], ["media", "Media"], ["settings", "Settings"]].map(([id, label]) => (
+          {[["details", "Details"], ["pricing", pricing.hidden ? "Your pay" : "Pricing"], ["media", "Media"], ["settings", "Settings"]].map(([id, label]) => (
             <button key={id} type="button" aria-pressed={editTab === id}
               onClick={() => setEditTab(id)}
               className={"min-h-10 rounded-md px-1 text-xs font-medium transition-colors " + (editTab === id ? "bg-background text-primary shadow-sm ring-1 ring-border" : "text-muted-foreground hover:bg-background")}>
@@ -454,8 +471,9 @@ export default function MenuItemEditModal({
             </div>
             <div data-edit-panel="pricing" className={editTab === "pricing" ? "" : "hidden"}>
               <FieldSet className="gap-3">
-                <ItemPricing form={form} terms={pricing.terms} gstRate={pricing.gstRate(item.id)} failed={pricing.isError}
-                  onPrice={handleChange("price")} onCost={handleChange("estimatedCost")} onProfit={handleChange("targetProfit")} />
+                {pricing.hidden ? <DishPay form={form} dish={dish} failed={pricing.isError} onCost={handleChange("estimatedCost")} onProfit={handleChange("targetProfit")} />
+                : <ItemPricing form={form} terms={pricing.terms} gstRate={pricing.gstRate(item.id)} failed={pricing.isError}
+                  onPrice={handleChange("price")} onCost={handleChange("estimatedCost")} onProfit={handleChange("targetProfit")} />}
               </FieldSet>
             </div>
             <div data-edit-panel="media" className={editTab === "media" ? "" : "hidden"}>

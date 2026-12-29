@@ -90,6 +90,7 @@ public class BulkMenuUploadService {
 
         /** The dish already on this menu under the same name and category, if there is one. */
         public Optional<MenuItem> onMenu(BulkMenuRowDto row) {
+            if (row.getMenuItemId() != null) return menuRepository.findByIdAndLocationId(row.getMenuItemId(), locationId);
             return categoryRepository.findByLocationIdAndNameAndIsDeletedFalse(locationId, row.getCategoryName())
                     .flatMap(c -> menuRepository.findByNameIgnoreCaseAndCategoryIdAndLocationId(row.getName(), c.getId(), locationId));
         }
@@ -173,6 +174,22 @@ public class BulkMenuUploadService {
             if (row.hasErrors()) {
                 skipped++;
                 skippedErrors.addAll(row.getErrors());
+                continue;
+            }
+
+            if (row.getMenuItemId() != null) {
+                // One dish changed on the menu: only its numbers move, whatever it is called now.
+                MenuItem dish = menuRepository.findByIdAndLocationId(row.getMenuItemId(), location.getId()).filter(m -> !Boolean.TRUE.equals(m.getIsDeleted())).orElse(null);
+                if (dish == null) {
+                    skipped++;
+                    skippedErrors.add(new RowValidationError(row.getRowNumber(), "Item Name", row.getName() + " is no longer on the menu"));
+                    continue;
+                }
+                dish.setEstimatedCost(row.getCost());
+                dish.setTargetProfitPercent(row.getProfitPercent());
+                if (Boolean.TRUE.equals(row.getShowWhenLive())) dish.setAvailable(true);
+                toUpdate.add(dish);
+                updateRowByItemId.put(dish.getId(), row);
                 continue;
             }
 

@@ -1,5 +1,6 @@
 package com.broandbro.qrapp.controller;
 
+import com.broandbro.qrapp.service.DishPriceRequests;
 import com.broandbro.qrapp.service.LocationAccessService;
 import com.broandbro.qrapp.service.UserService;
 import java.math.BigDecimal;
@@ -32,9 +33,10 @@ public class ItemPricingController {
     private final JdbcTemplate db;
     private final UserService users;
     private final LocationAccessService access;
+    private final DishPriceRequests requests;
 
-    public ItemPricingController(JdbcTemplate db, UserService users, LocationAccessService access) {
-        this.db = db; this.users = users; this.access = access;
+    public ItemPricingController(JdbcTemplate db, UserService users, LocationAccessService access, DishPriceRequests requests) {
+        this.db = db; this.users = users; this.access = access; this.requests = requests;
     }
 
     public record Rates(BigDecimal gatewayFee, BigDecimal gatewayTax, BigDecimal commissionTax) {}
@@ -44,8 +46,10 @@ public class ItemPricingController {
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')")
     @Transactional(readOnly = true)
     public Map<String, Object> itemPricing(@RequestParam Long locationId, Authentication auth) {
-        access.requireLocationAccess(users.findByPhone(auth.getName()).orElseThrow(), locationId);
-        return pricing(db, locationId);
+        var user = users.findByPhone(auth.getName()).orElseThrow();
+        access.requireLocationAccess(user, locationId);
+        // Only a super admin sees prices and charges. Everyone else sees what each dish costs and brings in.
+        return DishPriceRequests.decidesPrices(user) ? pricing(db, locationId) : Map.of("pricesHidden", true, "dishes", requests.dishes(locationId));
     }
 
     public static Map<String, Object> pricing(JdbcTemplate db, Long locationId) {

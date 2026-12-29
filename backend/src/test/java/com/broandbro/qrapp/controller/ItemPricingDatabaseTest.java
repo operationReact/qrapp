@@ -132,7 +132,7 @@ class ItemPricingDatabaseTest {
     }
 
     @Test void ratesAreCheckedAndSaved() {
-        var controller = new ItemPricingController(db, null, null);
+        var controller = new ItemPricingController(db, null, null, null);
         var saved = controller.saveRates(new ItemPricingController.Rates(new BigDecimal("2"), new BigDecimal("18"), new BigDecimal("18")));
         assertEquals(0, new BigDecimal("2").compareTo(saved.gatewayFee()));
         order(1, 1, "RAZORPAY", "69", "3.29"); line(1, 11, 1, "69");

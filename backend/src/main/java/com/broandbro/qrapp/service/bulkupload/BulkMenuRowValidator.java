@@ -112,7 +112,7 @@ public class BulkMenuRowValidator {
 
     private void detectDuplicates(BulkMenuRowDto row, Set<String> seenNameCategory) {
         if (!isBlank(row.getName()) && !isBlank(row.getCategoryName())) {
-            String key = row.getName().trim().toLowerCase() + "||" + row.getCategoryName().trim().toLowerCase();
+            String key = (row.getMenuItemId() == null ? "" : row.getMenuItemId() + "||") + row.getName().trim().toLowerCase() + "||" + row.getCategoryName().trim().toLowerCase();
             if (!seenNameCategory.add(key)) {
                 row.addError("Item Name", "Duplicate row: same item name + category appears more than once in this file");
             }

@@ -1,0 +1,22 @@
+/* What an operator gets for a dish: cost, profit and the amount they receive. Sits on item-pricing.css. */
+.dp-get{padding:14px;background:#1d6f5c;color:#fff}
+.dp-get p{font-size:13px;line-height:18px}
+.dp-get>strong{display:block;font-size:34px;line-height:42px;font-weight:700;font-variant-numeric:tabular-nums}
+.dp-bar{display:flex;gap:2px;height:10px;margin:10px 0 8px;border-radius:5px;overflow:hidden}
+.dp-bar i:first-child{background:#f3d9a4}.dp-bar i:last-child{background:#7fd1b9}
+.dp-get dl{display:flex;justify-content:space-between;gap:12px;margin:0;font-size:14px;line-height:20px}
+.dp-get dl div{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}
+.dp-get dt::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:3px;background:#f3d9a4}.dp-get dl div:last-child dt::before{background:#7fd1b9}
+.dp-get dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+.dp-get[data-loss]{background:#8a4b00}
+.ip .dp-next{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border-radius:12px;background:#f5f2ef;font-size:14px;line-height:20px;color:#44403c}
+.dp-next svg{flex:none;width:20px;height:20px}.dp-next b{display:block;font-weight:600;color:#1c1917}
+.dp-next[data-waiting]{background:#ede9fe;color:#4c1d95}.dp-next[data-waiting] b{color:#4c1d95}
+.dp-wait{display:inline-flex;align-items:center;gap:4px;border-radius:99px;background:#ede9fe;padding:1px 8px;color:#5b21b6!important;font-weight:600}
+.dp-row{display:grid!important;grid-template-columns:minmax(0,1fr) 92px 84px;gap:8px;align-items:center}
+.dp-row .pf-money{width:auto;min-width:0}.dp-row input{width:100%;min-width:0}
+.dp-pct{position:relative;display:block}.dp-pct i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;color:#57534e;pointer-events:none}
+.dp-pct input{min-height:44px;border:1px solid #dad7d3;border-radius:10px;background:#fff;padding:0 26px 0 10px;font-size:16px;text-align:right}
+.dp-pct input:focus-visible{outline:2px solid #9f1b32;outline-offset:1px}
+.dp-pct input::-webkit-outer-spin-button,.dp-pct input::-webkit-inner-spin-button{-webkit-appearance:none}.dp-pct input{appearance:textfield;-moz-appearance:textfield}
+.dp-heads{display:grid;grid-template-columns:minmax(0,1fr) 92px 84px;gap:8px;font-size:12px;line-height:16px;color:#57534e}.dp-heads span:not(:first-child){text-align:center}

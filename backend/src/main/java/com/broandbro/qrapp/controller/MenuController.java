@@ -16,6 +16,7 @@ import com.broandbro.qrapp.service.LocationAccessService;
 import com.broandbro.qrapp.service.UserService;
 import com.broandbro.qrapp.service.TaxCalculationService;
 import com.broandbro.qrapp.enums.ProductType;
+import com.broandbro.qrapp.service.DishPriceRequests;
 import com.broandbro.qrapp.enums.OrderingAvailability;
 import com.broandbro.qrapp.repository.LocationRepository;
 import com.broandbro.qrapp.repository.TaxProfileRepository;
@@ -89,6 +90,8 @@ public class MenuController {
     private final TaxProfileRepository taxProfileRepository;
     @Autowired
     private com.broandbro.qrapp.service.PreOrderScheduleService preOrderScheduleService;
+    @Autowired
+    private DishPriceRequests priceRequests;
     @Autowired
     private InventoryRepository inventoryRepository;
     @Autowired
@@ -223,7 +226,7 @@ public class MenuController {
             @RequestParam Long locationId,
             @Valid @RequestBody MenuItem item,
             org.springframework.security.core.Authentication authentication) {
-        requireManagementLocation(locationId, authentication);
+        if (!DishPriceRequests.decidesPrices(requireManagementLocation(locationId, authentication))) item.setAvailable(false); // It has no price yet.
         item.setLocation(locationRepository.findById(locationId).orElseThrow());
         item.setCategory(resolveCategory(item.getCategory(), locationId));
         // Ensure id is null so a new entity is created rather than updated
@@ -264,7 +267,13 @@ public class MenuController {
             org.springframework.security.core.Authentication authentication
     ) {
         try {
-            requireManagementLocation(locationId, authentication);
+            boolean decidesPrices = DishPriceRequests.decidesPrices(requireManagementLocation(locationId, authentication));
+            if (!decidesPrices) {
+                if (productTypeStr != null && !productTypeStr.isBlank() && !ProductType.PREPARED_FOOD.name().equalsIgnoreCase(productTypeStr.trim()))
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Add packaged products in MRP Product."));
+                DishPriceRequests.check(parseMoney(estimatedCostStr, "estimatedCost"), parseTargetProfit(targetProfitStr, true, null));
+                priceStr = null; // Bro & Bro decides it.
+            }
             MenuItem item = new MenuItem();
             item.setId(null);
             item.setLocation(locationRepository.findById(locationId).orElseThrow());
@@ -314,6 +323,8 @@ public class MenuController {
             } else {
                 item.setAvailable(true);
             }
+            boolean showWhenLive = !decidesPrices && Boolean.TRUE.equals(item.getAvailable());
+            if (!decidesPrices) item.setAvailable(false); // Until it has a price.
 
             // Set inventory fields with proper defaults
             item.setIsHidden(isHiddenStr != null && Boolean.parseBoolean(isHiddenStr));
@@ -392,12 +403,15 @@ public class MenuController {
                         "Initial price set on creation"
                 ));
             }
+            if (!decidesPrices) askForPrice(saved, locationId, saved.getEstimatedCost(), saved.getTargetProfitPercent(), showWhenLive, authentication);
             // Publish event to trigger async AI image generation (only when no image was uploaded)
             if (image == null || image.isEmpty()) {
                 String catName = saved.getCategory() != null ? saved.getCategory().getName() : null;
                 eventPublisher.publishEvent(new MenuItemCreatedEvent(this, saved.getId(), saved.getName(), catName, saved.getIsVeg()));
             }
             return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+        } catch (org.springframework.web.server.ResponseStatusException ex) {
+            return refused(ex);
         } catch (RuntimeException ex) {
             log.error("Failed to create menu item (multipart)", ex);
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getMessage());
@@ -457,7 +471,7 @@ public class MenuController {
             , @RequestParam Long locationId,
             org.springframework.security.core.Authentication authentication
     ) {
-        requireManagementLocation(locationId, authentication);
+        boolean decidesPrices = DishPriceRequests.decidesPrices(requireManagementLocation(locationId, authentication));
         Optional<MenuItem> o = repo.findByIdAndLocationId(id, locationId);
         if (o.isEmpty()) return ResponseEntity.notFound().build();
         MenuItem existing = o.get();
@@ -491,15 +505,21 @@ public class MenuController {
                     BigDecimal nextCost = parseMenuUpdateCost(mreq.getParameter("estimatedCost"), costProvided, existing.getEstimatedCost());
                     BigDecimal nextProfit = parseTargetProfit(mreq.getParameter("targetProfitPercent"),
                             mreq.getParameterMap().containsKey("targetProfitPercent"), existing.getTargetProfitPercent());
-                    BigDecimal nextPrice = parseMenuUpdatePrice(priceStr);
+                    BigDecimal nextPrice = decidesPrices ? parseMenuUpdatePrice(priceStr) : null;
                     Boolean nextAvailable = availableStr == null ? null : Boolean.parseBoolean(availableStr);
                     if (Boolean.TRUE.equals(nextAvailable) && nextCost == null) return missingEstimatedCost();
+                    boolean firstPrice = !decidesPrices && waitsForPrice(existing, nextAvailable); // Shown once it has its price.
+                    boolean asksForPrice = !decidesPrices && costProvided && nextCost != null;
+                    if (firstPrice && !asksForPrice) return priceComing();
+                    if (asksForPrice) DishPriceRequests.check(nextCost, nextProfit == null ? BigDecimal.ZERO : nextProfit);
 
                     // Store the file before applying any database mutations.
                     MultipartFile file = mreq.getFile("image");
                     String uploadedUrl = file != null && !file.isEmpty() ? storeUploadedFile(file) : null;
-                    if (costProvided) existing.setEstimatedCost(nextCost);
-                    existing.setTargetProfitPercent(nextProfit);
+                    if (decidesPrices) {
+                        if (costProvided) existing.setEstimatedCost(nextCost);
+                        existing.setTargetProfitPercent(nextProfit);
+                    }
                     if (nextAvailable != null) existing.setAvailable(nextAvailable);
 
                     if (name != null) existing.setName(name);
@@ -538,7 +558,9 @@ public class MenuController {
                     if (uploadedUrl != null) existing.setImageUrl(uploadedUrl);
                     existing.setOrderingAvailability(nextMode);
 
+                    if (firstPrice) existing.setAvailable(false);
                     MenuItem saved = repo.save(existing);
+                    if (asksForPrice) askForPrice(saved, locationId, nextCost, parseTargetProfit(mreq.getParameter("targetProfitPercent"), true, null), firstPrice, authentication);
                     return ResponseEntity.ok(saved);
                 } else {
                     // If multipart resolver didn't wrap it, fall back to attempting parsing as multipart is not available
@@ -556,10 +578,14 @@ public class MenuController {
                 BigDecimal nextCost = parseMenuUpdateCost(payload.get("estimatedCost"), costProvided, existing.getEstimatedCost());
                 BigDecimal nextProfit = parseTargetProfit(payload.get("targetProfitPercent"),
                         payload.containsKey("targetProfitPercent"), existing.getTargetProfitPercent());
-                BigDecimal nextPrice = parseMenuUpdatePrice(payload.get("price"));
+                BigDecimal nextPrice = decidesPrices ? parseMenuUpdatePrice(payload.get("price")) : null;
                 Boolean nextAvailable = payload.containsKey("available")
                         ? Boolean.parseBoolean(String.valueOf(payload.get("available"))) : null;
                 if (Boolean.TRUE.equals(nextAvailable) && nextCost == null) return missingEstimatedCost();
+                boolean firstPrice = !decidesPrices && waitsForPrice(existing, nextAvailable); // Shown once it has its price.
+                boolean asksForPrice = !decidesPrices && costProvided && nextCost != null;
+                if (firstPrice && !asksForPrice) return priceComing();
+                if (asksForPrice) DishPriceRequests.check(nextCost, nextProfit == null ? BigDecimal.ZERO : nextProfit);
 
                 // ── Payload audit log ──────────────────────────────────────────────────────
                 log.info("[MenuUpdate] PUT /menu/{} — received payload keys: {}", id, payload.keySet());
@@ -627,8 +653,10 @@ public class MenuController {
                 }
                 existing.setOrderingAvailability(nextMode);
                 if (nextAvailable != null) existing.setAvailable(nextAvailable);
-                if (costProvided) existing.setEstimatedCost(nextCost);
-                existing.setTargetProfitPercent(nextProfit);
+                if (decidesPrices) {
+                    if (costProvided) existing.setEstimatedCost(nextCost);
+                    existing.setTargetProfitPercent(nextProfit);
+                }
                 if (payload.containsKey("imageUrl") && payload.get("imageUrl") != null) {
                     String newUrl = ((String) payload.get("imageUrl")).trim();
                     String oldUrl = existing.getImageUrl();
@@ -646,7 +674,9 @@ public class MenuController {
                     log.debug("[MenuUpdate] imageUrl not in payload or null for menuItemId={} — keeping existing '{}'", id, existing.getImageUrl());
                 }
 
+                if (firstPrice) existing.setAvailable(false);
                 MenuItem saved = repo.save(existing);
+                if (asksForPrice) askForPrice(saved, locationId, nextCost, parseTargetProfit(payload.get("targetProfitPercent"), true, null), firstPrice, authentication);
                 return ResponseEntity.ok(saved);
             }
 
@@ -667,6 +697,8 @@ public class MenuController {
                 return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to store image");
             }
 
+        } catch (org.springframework.web.server.ResponseStatusException ex) {
+            return refused(ex);
         } catch (InvalidMenuUpdateValue ex) {
             return ResponseEntity.badRequest().body(Map.of("error", "INVALID_MENU_VALUE", "message", ex.getMessage()));
         } catch (IOException ex) {
@@ -800,7 +832,7 @@ public class MenuController {
     }
 
     @PatchMapping("/{id}/tax")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')") // It changes the price split, and answers with the price.
     @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> updateTaxConfiguration(
             @PathVariable Long id,
@@ -926,7 +958,7 @@ public ResponseEntity<?> updateEstimatedCost(
             @RequestBody java.util.Map<String, BigDecimal> body,
             org.springframework.security.core.Authentication authentication) {
 
-        requireManagementLocation(locationId, authentication);
+        User who = requireManagementLocation(locationId, authentication);
         Optional<MenuItem> optItem = repo.findByIdAndLocationId(id, locationId);
         if (optItem.isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -940,6 +972,10 @@ public ResponseEntity<?> updateEstimatedCost(
         BigDecimal cost = body.get("estimatedCost");
         if (cost != null && cost.compareTo(BigDecimal.ZERO) < 0) {
             return ResponseEntity.badRequest().body("estimatedCost must be >= 0");
+        }
+        if (!DishPriceRequests.decidesPrices(who)) {
+            try { return ResponseEntity.ok(Map.of("id", id, "waiting", askForPrice(item, locationId, cost, body.get("targetProfitPercent"), false, authentication))); }
+            catch (org.springframework.web.server.ResponseStatusException ex) { return refused(ex); }
         }
         BigDecimal previousCost = item.getEstimatedCost();
         item.setEstimatedCost(cost);
@@ -977,7 +1013,7 @@ public ResponseEntity<?> updateEstimatedCost(
             @RequestParam Long locationId,
             @RequestBody List<java.util.Map<String, Object>> updates,
             org.springframework.security.core.Authentication authentication) {
-        requireManagementLocation(locationId, authentication);
+        boolean decidesPrices = DishPriceRequests.decidesPrices(requireManagementLocation(locationId, authentication));
 
         int updated = 0;
         List<java.util.Map<String, Object>> errors = new java.util.ArrayList<>();
@@ -1014,6 +1050,24 @@ public ResponseEntity<?> updateEstimatedCost(
 
             }
 
+            if (!decidesPrices) {
+                if (item.getCatalogProduct() != null) { errors.add(Map.of("id", itemId, "error", "Change it in MRP Product")); continue; }
+                BigDecimal profit;
+                try {
+                    profit = entry.get("targetProfitPercent") == null ? null : new BigDecimal(String.valueOf(entry.get("targetProfitPercent")));
+                    DishPriceRequests.check(newCost, profit == null ? BigDecimal.ZERO : profit);
+                } catch (NumberFormatException e) {
+                    errors.add(Map.of("id", itemId, "error", "Invalid profit format"));
+                    continue;
+                } catch (org.springframework.web.server.ResponseStatusException e) {
+                    errors.add(Map.of("id", itemId, "error", String.valueOf(e.getReason())));
+                    continue;
+                }
+                askForPrice(item, locationId, newCost, profit, false, authentication);
+                updated++;
+                continue;
+            }
+
             BigDecimal previousCost = item.getEstimatedCost();
             item.setEstimatedCost(newCost);
             repo.save(item);
@@ -1039,11 +1093,36 @@ public ResponseEntity<?> updateEstimatedCost(
                 .orElseThrow(() -> new IllegalArgumentException("location_not_found_or_inactive"));
     }
 
-    private void requireManagementLocation(
+    private User requireManagementLocation(
             Long locationId, org.springframework.security.core.Authentication authentication) {
         requireActiveLocation(locationId);
         User user = userService.findByPhone(authentication.getName()).orElseThrow();
         locationAccessService.requireLocationAccess(user, locationId);
+        return user;
+    }
+
+    private static ResponseEntity<?> refused(org.springframework.web.server.ResponseStatusException ex) {
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
+            org.springframework.transaction.interceptor.TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        return ResponseEntity.status(ex.getStatusCode()).body(Map.of("message", String.valueOf(ex.getReason())));
+    }
+
+    /** Sends one dish's cost and profit to a super admin, who decides its price. Says whether it now waits for them. */
+    private boolean askForPrice(MenuItem item, Long locationId, BigDecimal cost, BigDecimal profit, boolean showWhenLive,
+                                org.springframework.security.core.Authentication authentication) {
+        return priceRequests.ask(locationId, item.getId(), item.getName(), item.getCategory() == null ? null : item.getCategory().getName(),
+                cost, profit, showWhenLive, authentication.getName());
+    }
+
+    /** A dish with no price yet can't be shown to customers by anyone but a super admin. */
+    private boolean waitsForPrice(MenuItem item, Boolean nextAvailable) {
+        return Boolean.TRUE.equals(nextAvailable) && !Boolean.TRUE.equals(item.getAvailable())
+                && pricingService.getCurrentSellingPrices(List.of(item.getId())).get(item.getId()) == null;
+    }
+
+    private static ResponseEntity<?> priceComing() {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "WAITING_FOR_PRICE",
+                "message", "Bro & Bro is checking this dish. You can show it once it has a price."));
     }
 
     private Category resolveCategory(Category category, Long locationId) {

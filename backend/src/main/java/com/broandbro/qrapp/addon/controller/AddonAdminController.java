@@ -43,12 +43,14 @@ public class AddonAdminController {
     private final UserService userService;
 
     @GetMapping
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<List<GroupResponse>> list(@RequestParam Long locationId, Authentication auth) {
         requireLocation(locationId, auth);
         return ResponseEntity.ok(addonService.listGroups(locationId));
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<?> create(@Valid @RequestBody GroupRequest req,
                                     @RequestParam Long locationId, Authentication auth) {
         requireLocation(locationId, auth);
@@ -62,6 +64,7 @@ public class AddonAdminController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<?> update(@PathVariable Long id, @Valid @RequestBody GroupRequest req,
                                     @RequestParam Long locationId, Authentication auth) {
         requireLocation(locationId, auth);
@@ -75,6 +78,7 @@ public class AddonAdminController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<Void> delete(@PathVariable Long id,
                                        @RequestParam Long locationId, Authentication auth) {
         requireLocation(locationId, auth);
@@ -94,6 +98,7 @@ public class AddonAdminController {
     }
 
     @PostMapping("/menu-items/{itemId}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<?> attach(@PathVariable Long itemId, @Valid @RequestBody AttachRequest req,
                                     @RequestParam Long locationId, Authentication auth) {
         requireLocation(locationId, auth);
@@ -108,6 +113,7 @@ public class AddonAdminController {
     }
 
     @DeleteMapping("/menu-items/{itemId}/{groupId}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<Void> detach(@PathVariable Long itemId, @PathVariable Long groupId,
                                        @RequestParam Long locationId, Authentication auth) {
         requireLocation(locationId, auth);
