@@ -40,7 +40,6 @@ function SubPageHeader({ title, caption, showBack = false, trailing, mobileOnly 
             <div className="min-w-0 flex-1">
               {caption && (
                 <p className="flex items-center gap-1.5 truncate text-[10px] font-semibold uppercase tracking-[0.14em] text-orange-600/80 md:hidden">
-                  <span className="size-1.5 shrink-0 rounded-full bg-orange-400" aria-hidden="true" />
                   {caption}
                 </p>
               )}
