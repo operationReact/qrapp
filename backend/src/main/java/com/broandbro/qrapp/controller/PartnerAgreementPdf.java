@@ -17,7 +17,7 @@ import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
-/** The partner agreement as a document: who it is between, the terms, and both signatures. */
+/** An agreement signed online, with a partner or an operator, as a document: who it is between, the terms, and both signatures. */
 final class PartnerAgreementPdf implements AutoCloseable {
     /** One label and its value at the top. */
     record Fact(String label, String value) {}
@@ -28,18 +28,24 @@ final class PartnerAgreementPdf implements AutoCloseable {
     private final PDType1Font plain = new PDType1Font(Standard14Fonts.FontName.HELVETICA), bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
     private PDPageContentStream content;
     private float y;
+    private final String title, other;
 
-    private PartnerAgreementPdf() {}
+    private PartnerAgreementPdf(String title, String other) { this.title = title; this.other = other; }
 
     static byte[] write(boolean signed, List<Fact> facts, String terms, PartnerAgreementSignatures.Party us, PartnerAgreementSignatures.Party them, List<String> record) {
-        try (var pdf = new PartnerAgreementPdf(); var out = new ByteArrayOutputStream()) {
+        return write("Partner agreement", "For the partner", signed, facts, terms, us, them, record);
+    }
+
+    /** other: whose signature stands next to ours. */
+    static byte[] write(String title, String other, boolean signed, List<Fact> facts, String terms, PartnerAgreementSignatures.Party us, PartnerAgreementSignatures.Party them, List<String> record) {
+        try (var pdf = new PartnerAgreementPdf(title, other); var out = new ByteArrayOutputStream()) {
             pdf.head(signed);
             pdf.facts(facts);
             pdf.terms(terms);
             pdf.signatures(us, them, record);
             pdf.content.close();
             pdf.footers();
-            pdf.document.getDocumentInformation().setTitle("Partner agreement");
+            pdf.document.getDocumentInformation().setTitle(title);
             pdf.document.getDocumentInformation().setAuthor("Bro & Bro");
             pdf.document.save(out);
             return out.toByteArray();
@@ -71,7 +77,7 @@ final class PartnerAgreementPdf implements AutoCloseable {
                 content.drawImage(picture, RIGHT - width, 764, width, height);
             }
         }
-        line(bold, 23, LEFT, 788, Color.WHITE, "Partner agreement");
+        line(bold, 23, LEFT, 788, Color.WHITE, title);
         line(plain, 11, LEFT, 768, new Color(0xF0, 0xC9, 0x7A), signed ? "Signed by both sides" : "For you to read. Not signed by you yet.");
         y = 706;
     }
@@ -122,7 +128,7 @@ final class PartnerAgreementPdf implements AutoCloseable {
         y -= 18;
         line(plain, 10.5f, LEFT, y, SOFT, "Both sides sign this agreement electronically.");
         float top = y - 26, half = (WIDTH - 28) / 2;
-        y = Math.min(party(LEFT, half, top, "For Bro & Bro", us), party(LEFT + half + 28, half, top, "For the partner", them)) - 16;
+        y = Math.min(party(LEFT, half, top, "For Bro & Bro", us), party(LEFT + half + 28, half, top, other, them)) - 16;
         for (String text : record) for (String part : wrap(plain, 8.5f, WIDTH, text)) { line(plain, 8.5f, LEFT, y, SOFT, part); y -= 12; }
     }
 

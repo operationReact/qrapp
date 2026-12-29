@@ -6,6 +6,9 @@ import java.util.Optional;
 import com.broandbro.qrapp.entity.User;
 import com.broandbro.qrapp.entity.UserRole;
 import com.broandbro.qrapp.repository.UserRepository;
+import com.broandbro.qrapp.exception.OtpException;
+import com.broandbro.qrapp.service.OperatorEmailService;
+import com.broandbro.qrapp.service.WhatsAppOtpService;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.core.io.ClassPathResource;
@@ -30,6 +33,9 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         try(var in=new ClassPathResource("db/migration/V188__operator_agreement_management.sql").getInputStream()){
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
+        try(var in=new ClassPathResource("db/migration/V217__operator_online_agreement.sql").getInputStream()){
+            db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
+        }
         db.execute("ALTER TABLE users ADD COLUMN default_location_id BIGINT, ADD COLUMN role TEXT, ADD COLUMN active BOOLEAN DEFAULT true, ADD COLUMN token TEXT, ADD COLUMN is_admin BOOLEAN DEFAULT false, ADD COLUMN is_super_user BOOLEAN DEFAULT false, ADD COLUMN phone TEXT, ADD COLUMN must_change_password BOOLEAN DEFAULT false");
         db.execute("CREATE TABLE user_location_access(user_id BIGINT NOT NULL REFERENCES users(id),location_id BIGINT NOT NULL REFERENCES locations(id),role TEXT NOT NULL,active BOOLEAN NOT NULL,UNIQUE(user_id,location_id))");
         db.queryForObject("SELECT setval(pg_get_serial_sequence('food_court_operator','id'),2)",Long.class);
@@ -44,9 +50,34 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
             user.setId(100L);db.update("INSERT INTO users(id,role,is_admin,is_super_user,phone) VALUES (?,'ADMIN',true,false,?)",user.getId(),user.getPhone());return user;
         });
         controller=new OperatorOnboardingController(db,users,encoder);
+        company=mock(CompanySignature.class);email=mock(OperatorEmailService.class);codes=mock(WhatsAppOtpService.class);
+        doThrow(new OtpException("invalid_otp")).when(codes).verifyPartnerSigningOtp(anyString(),eq("000000"));
+        online=new OperatorOnlineAgreementController(db,email,codes,company);
+        when(company.current()).thenReturn(new CompanySignature.Signer("Fixture Director","Director",null));
+        online.approveTerms(new OperatorOnlineAgreementController.Terms(TERMS,true,"Fixture Director","Director",picture(),false),admin);
     }
+    private static final String TERMS="1. Menu\nBro & Bro decides the menu.\n\n2. What you receive\nMaking cost Rs 20, expected profit 100%, credited Rs 40.";
+    private CompanySignature company;
+    private OperatorEmailService email;
+    private WhatsAppOtpService codes;
+    private OperatorOnlineAgreementController online;
+    private static String picture(){
+        try{
+            var image=new java.awt.image.BufferedImage(300,100,java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            var canvas=image.createGraphics();canvas.setColor(java.awt.Color.BLACK);canvas.fillRect(20,40,200,4);canvas.dispose();
+            var out=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(image,"png",out);
+            return "data:image/png;base64,"+java.util.Base64.getEncoder().encodeToString(out.toByteArray());
+        }catch(java.io.IOException e){throw new IllegalStateException(e);}
+    }
+    /** An invitation from before agreements were signed online. */
+    private java.util.Map<String,Object> paperInvite(){
+        var invite=controller.invite(request(),admin);
+        db.update("UPDATE operator_onboarding SET terms_id=NULL,offered_at=NULL,agreement_required=true,platform_commission=NULL,space_commission=NULL,settlement_cycle=NULL WHERE id=?",invite.get("id"));
+        return invite;
+    }
+    private static String reason(org.junit.jupiter.api.function.Executable action){return assertThrows(ResponseStatusException.class,action).getReason();}
     private OperatorOnboardingController.Invitation request(){
-        return new OperatorOnboardingController.Invitation(1L,"Fixture Services","Fixture Contact","test@example.invalid","9876543210",7);
+        return new OperatorOnboardingController.Invitation(1L,"Fixture Services","Fixture Contact","test@example.invalid","9876543210",7,java.util.List.of("Accounts@example.invalid"),true,new BigDecimal("7"),new BigDecimal("10"),"WEEKLY");
     }
     private OperatorOnboardingController.Application form(String token){
         return new OperatorOnboardingController.Application(token,"Fixture Services","Fixture","LLP","Fixture address",null,"12345678901234",true,"Fixture Services","Fixture Bank","000000123456","000000123456","TEST0123456");
@@ -55,7 +86,7 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         return new OperatorOnboardingController.Approval(new BigDecimal("5.00"),new BigDecimal("8.00"),"WEEKLY","AGREEMENT-TEST",true);
     }
     @Test void invitationReviewActivationAndLocationAssignment(){
-        var invite=controller.invite(request(),admin);long id=((Number)invite.get("id")).longValue();String token=(String)invite.get("token");
+        var invite=paperInvite();long id=((Number)invite.get("id")).longValue();String token=(String)invite.get("token");
         assertNotEquals(token,db.queryForObject("SELECT invite_hash FROM operator_onboarding WHERE id=?",String.class,id));
         assertEquals("One",controller.application(new OperatorOnboardingController.Token(token)).get("locationName"));
         assertThrows(ResponseStatusException.class,()->controller.invite(request(),admin));
@@ -160,10 +191,10 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         assertEquals(0,db.queryForObject("SELECT count(*) FROM user_location_access WHERE user_id=102",Integer.class));
     }
     @Test void expiredRevokedAndReissuedLinksCannotBeUsed(){
-        var invite=controller.invite(request(),admin);long id=((Number)invite.get("id")).longValue();String first=(String)invite.get("token");
+        var invite=paperInvite();long id=((Number)invite.get("id")).longValue();String first=(String)invite.get("token");
         db.update("UPDATE operator_onboarding SET invite_expires_at=now()-interval '1 hour' WHERE id=?",id);
         assertThrows(ResponseStatusException.class,()->controller.submit(form(first)));
-        String second=(String)controller.reissue(id,admin).get("token");
+        String second=(String)controller.reissue(id,null,admin).get("token");
         controller.submit(form(second));
         String correction=(String)controller.changes(id,new OperatorOnboardingController.Review("Correct registration"),admin).get("token");
         assertEquals("Correct registration",controller.application(new OperatorOnboardingController.Token(correction)).get("review_note"));
@@ -172,10 +203,85 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         verify(users,never()).saveAndFlush(any(User.class));
     }
     @Test void staleLocationCannotBeApproved(){
-        var invite=controller.invite(request(),admin);long id=((Number)invite.get("id")).longValue();
+        var invite=paperInvite();long id=((Number)invite.get("id")).longValue();
         controller.submit(form((String)invite.get("token")));controller.verifyBank(id,new OperatorOnboardingController.BankVerification("verified-fixture"),admin);agreement(1,8,5);
         assertThrows(ResponseStatusException.class,()->controller.approve(id,approval(),admin));
         verify(users,never()).saveAndFlush(any(User.class));
+    }
+    private OperatorOnlineAgreementController.Signing signing(String token,String hash,String code,String account){
+        return new OperatorOnlineAgreementController.Signing(token,hash,true,"Fixture Contact","Owner",picture(),code,"Fixture Services","Fixture","LLP","Fixture address",null,"12345678901234",
+            "Fixture Services","Fixture Bank",account,account,"TEST0123456");
+    }
+    private OperatorOnlineAgreementController.Token open(String token){return new OperatorOnlineAgreementController.Token(token);}
+    private static String text(byte[] pdf) throws Exception {
+        try(var document=org.apache.pdfbox.Loader.loadPDF(pdf)){return new org.apache.pdfbox.text.PDFTextStripper().getText(document).replaceAll("\\s+"," ");}
+    }
+    @Test void operatorSignsOnlineAndStartsWithTheRatesFromTheInvitation() throws Exception {
+        var http=new org.springframework.mock.web.MockHttpServletRequest();
+        var invite=controller.invite(request(),admin);long id=((Number)invite.get("id")).longValue();String token=(String)invite.get("token");
+        assertEquals(java.util.List.of("accounts@example.invalid"),online.terms().get("cc"));
+        var page=online.open(open(token)).getBody();String hash=(String)page.get("offerHash");
+        assertEquals(TERMS,page.get("terms"));assertEquals("WEEKLY",page.get("settlementCycle"));
+        // Our own fees are never told to the operator, on the page or in the document.
+        assertFalse(page.toString().toLowerCase().contains("commission"));
+        String review=text(online.document(open(token)).getBody());
+        assertTrue(review.contains("Every week")&&review.contains("credited Rs 40")&&review.contains("Not signed by you yet"),review);
+        assertFalse(review.contains("7%")||review.contains("10%")&&!review.contains("100%"),review);
+        assertEquals("sign_agreement_to_submit",reason(()->controller.submit(form(token))));
+        assertEquals("terms_changed_reload",reason(()->online.sign(signing(token,"other","123456","000000123456"),http)));
+        assertEquals("invalid_or_mismatched_account_number",reason(()->online.sign(signing(token,hash,"123456","12"),http)));
+        verify(codes,never()).verifyPartnerSigningOtp(anyString(),anyString());
+        assertThrows(OtpException.class,()->online.sign(signing(token,hash,"000000","000000123456"),http));
+        assertEquals("INVITED",db.queryForObject("SELECT status FROM operator_onboarding WHERE id=?",String.class,id));
+        assertEquals(0,db.queryForObject("SELECT count(*) FROM operator_onboarding_bank",Integer.class));
+
+        online.sign(signing(token,hash,"123456","000000123456"),http);
+        verify(email).sendOperatorSigned(argThat(mail->mail.cc().equals(java.util.List.of("accounts@example.invalid"))&&mail.pdf().length>0));
+        assertEquals(true,online.open(open(token)).getBody().get("signed"));
+        assertEquals("already_accepted",reason(()->online.sign(signing(token,hash,"123456","000000123456"),http)));
+        String signed=text(online.signed(id).getBody());
+        assertTrue(signed.contains("Signed by both sides")&&signed.contains("ending 3456")&&signed.contains("Fixture Director")&&signed.contains("For the operator"),signed);
+        assertFalse(signed.contains("000000123456"));
+
+        // A correction keeps the bank account and needs a new signature.
+        String again=(String)controller.changes(id,new OperatorOnboardingController.Review("Correct the address"),admin).get("token");
+        var corrected=online.open(open(again)).getBody();
+        assertEquals("3456",corrected.get("bankEnding"));assertEquals("Correct the address",corrected.get("reviewNote"));
+        assertEquals("application_not_submitted",reason(()->controller.approve(id,approval(),admin)));
+        online.sign(signing(again,(String)corrected.get("offerHash"),"123456",null),http);
+        assertEquals(2,db.queryForObject("SELECT count(*) FROM operator_signed_agreement WHERE onboarding_id=?",Integer.class,id));
+
+        assertEquals("verify_payout_bank_account_first",reason(()->controller.approve(id,approval(),admin)));
+        controller.verifyBank(id,new OperatorOnboardingController.BankVerification("verified-fixture"),admin);
+        String activation=(String)controller.approve(id,new OperatorOnboardingController.Approval(null,null,null,null,true),admin).get("token");
+        var welcome=controller.activation(new OperatorOnboardingController.Token(activation));
+        assertEquals(true,welcome.get("signedOnline"));assertFalse(welcome.containsKey("platformCommission"));
+        assertEquals("ACTIVE",controller.activate(new OperatorOnboardingController.Activation(activation,"long-fixture-password",true)).get("status"));
+        var model=db.queryForMap("SELECT platform_commission,space_commission,settlement_cycle FROM location_operating_model_revision WHERE location_id=1");
+        assertEquals(0,new BigDecimal("7").compareTo((BigDecimal)model.get("platform_commission")));
+        assertEquals(0,new BigDecimal("10").compareTo((BigDecimal)model.get("space_commission")));
+        assertEquals("WEEKLY",model.get("settlement_cycle"));
+        Authentication operator=mock(Authentication.class);when(operator.getName()).thenReturn("+919876543210");
+        var mine=online.mine(1L,operator);assertEquals(1,mine.size());assertTrue(online.mine(2L,operator).isEmpty());
+        long copy=((Number)mine.get(0).get("id")).longValue();
+        assertTrue(online.minePdf(copy,1L,operator).getBody().length>0);
+        assertEquals("agreement_not_found",reason(()->online.minePdf(copy,2L,operator)));
+        assertEquals("agreement_not_found",reason(()->online.minePdf(copy,1L,admin)));
+    }
+    @Test void aLinkKeepsItsWordingUntilItIsSentAgain(){
+        var invite=controller.invite(request(),admin);long id=((Number)invite.get("id")).longValue();String token=(String)invite.get("token");
+        online.approveTerms(new OperatorOnlineAgreementController.Terms("1. New\nNew wording.",true,"Fixture Director","Director",picture(),false),admin);
+        assertEquals(TERMS,online.open(open(token)).getBody().get("terms"));
+        String again=(String)controller.reissue(id,request(),admin).get("token");
+        assertEquals("invitation_invalid_or_expired",reason(()->online.open(open(token))));
+        assertEquals("1. New\nNew wording.",online.open(open(again)).getBody().get("terms"));
+    }
+    @Test void olderInvitationsAskForANewLinkAndNothingGoesOutUnsigned(){
+        String old=(String)paperInvite().get("token");
+        assertEquals("ask_for_new_link",reason(()->online.open(open(old))));
+        db.update("DELETE FROM operator_terms");
+        var other=new OperatorOnboardingController.Invitation(2L,"Other","Other Contact","other@example.invalid","9876543211",7,null,false,new BigDecimal("7"),new BigDecimal("10"),"DAILY");
+        assertEquals("operator_terms_required",reason(()->controller.invite(other,admin)));
     }
     @Test void tokenIsRandomAndDigestIsNotTheBearer(){
         String a=OperatorOnboardingController.issueToken(),b=OperatorOnboardingController.issueToken();

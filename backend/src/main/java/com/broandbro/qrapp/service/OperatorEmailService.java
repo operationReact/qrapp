@@ -31,7 +31,9 @@ public class OperatorEmailService {
     public OperatorEmailService(Environment environment){this.environment=environment;}
     public boolean enabled(){return environment.matchesProfiles("prod");}
     public String provider(){return environment.getProperty("app.email.provider","resend").trim().toLowerCase(java.util.Locale.ROOT);}
-    public record InvitationMail(String recipient,String location,String contact,String link,boolean activation){}
+    /** To a food court operator. activation: they were approved and choose a password, so nobody is copied. note: what they have to correct. */
+    public record InvitationMail(String recipient,String location,String contact,String link,boolean activation,List<String> cc,String business,String openUntil,String note,Look look){}
+    public record OperatorSignedMail(String recipient,List<String> cc,String contact,String business,String location,String fileName,byte[] pdf,Look look){}
     public static final class NotConfigured extends RuntimeException {}
     public static final class ProviderRejected extends RuntimeException {}
     /** The partner's own pictures, when they were drawn, and who signs off the email. */
@@ -48,6 +50,10 @@ public class OperatorEmailService {
     public record AnswerMail(String recipient,List<String> cc,String contact,String partner,String link,String openUntil,int agreed,int kept,Look look){}
     record Message(String from,String replyTo,String recipient,List<String> cc,String subject,String text,String html,String fileName,byte[] file){}
     public String send(InvitationMail mail){return deliver(()->message(mail));}
+    public String sendOperatorSigned(OperatorSignedMail mail){
+        if(!"resend".equals(provider()))throw new NotConfigured(); // Only this provider is set up for attachments.
+        return deliver(()->message(mail));
+    }
     public String sendPartnerInvitation(PartnerMail mail){return deliver(()->message(mail));}
     public String sendSignedAgreement(SignedAgreementMail mail){
         if(!"resend".equals(provider()))throw new NotConfigured(); // Only this provider is set up for attachments.
@@ -101,7 +107,6 @@ public class OperatorEmailService {
             return response.messageId();
         }
     }
-    static Map<String,Object> resendPayload(InvitationMail mail){return resendPayload(message(mail));}
     static Map<String,Object> resendPayload(Message mail){
         var payload=new java.util.LinkedHashMap<String,Object>(Map.of("from",mail.from(),"to",List.of(mail.recipient()),"subject",mail.subject(),"text",mail.text()));
         if(!mail.cc().isEmpty())payload.put("cc",mail.cc());
@@ -110,7 +115,40 @@ public class OperatorEmailService {
         if(mail.file()!=null)payload.put("attachments",List.of(Map.of("filename",mail.fileName(),"content",java.util.Base64.getEncoder().encodeToString(mail.file()))));
         return payload;
     }
-    private static Message message(InvitationMail mail){return new Message(FROM,null,mail.recipient(),List.of(),subject(mail),body(mail),null,null,null);}
+    private static final String FOOD_COURT="A food court run together with Bro & Bro";
+    static Message message(InvitationMail mail){
+        String first=first(mail.contact()),place=mail.location(),dear="Dear "+first+",\n\n",end="\n\n"+signOff(mail.look(),"\n")+"\n\nQuestions? Just reply to this email.";
+        if(mail.activation()){
+            String good="Your details are checked and everything is ready. Choose a password to open your account for "+place+".";
+            String then="Sign in with this WhatsApp number and your new password to see orders, your menu and your payments.",time="This link is only for you and works until "+mail.openUntil()+". Please don't forward it.";
+            return partner(mail.recipient(),List.of(),"You're approved, "+first+". Set your password",dear+good+"\n\nSet your password:\n"+mail.link()+"\n\n"+then+"\n"+time+end,
+                layout(PICTURES+"operator-open.png",FOOD_COURT+", open","You're approved, "+first+".",section("#ffffff",paragraph("Dear "+escape(first)+",")+paragraph(bold(good,place))+button(mail.link(),"Set your password")+paragraph(escape(then))+small(bold(time,mail.openUntil()))+signature(mail.look())),"Only you received this email. We never ask for your password."),null,null);
+        }
+        if(mail.note()!=null){
+            String ask="We checked your details and one thing needs correcting:",then="Correct it and sign the agreement once more. Everything else you gave us is still filled in. The link is open until "+mail.openUntil()+".";
+            return partner(mail.recipient(),mail.cc(),"One thing to correct, "+first,dear+ask+"\n\n"+mail.note()+"\n\nCorrect it here:\n"+mail.link()+"\n\n"+then+end,
+                layout(PICTURES+"operator-start.png",FOOD_COURT,"One thing to correct.",section("#ffffff",paragraph("Dear "+escape(first)+",")+paragraph(ask)+"<p style=\"margin:0 0 20px;padding:16px 18px;border-radius:14px;background:#fdf3f4;font-size:17px;line-height:1.5\">"+escape(mail.note()).replace("\n","<br>")+"</p>"+button(mail.link(),"Correct it")+small(bold(then,mail.openUntil()))+signature(mail.look())),"Only you can sign. We'll send a code to your WhatsApp to confirm it's you."),null,null);
+        }
+        String ask="We'd love "+mail.business()+" to run the food court at "+place+" with Bro & Bro.",you="You make and serve the food. We bring the app, look after customer payments and pay you.";
+        String time="Read the agreement, add your business and bank details, and sign online. It takes about 10 minutes, and we've already signed our side. The link is open until "+mail.openUntil()+".";
+        String only="Only you can sign. We'll send a code to your WhatsApp to confirm it's you.";
+        String[][] paid={{"You tell us two things","What an item costs you to make, and the profit you expect on it."},{"We set the selling price","Our fees, GST and payment charges are covered in it. You don't work them out or pay them."},
+            {"You get your cost plus your profit","An item costs you \u20B920 to make and you expect 100% profit. We aim to credit \u20B940 to your account each time it sells."}};
+        var list=new StringBuilder();
+        for(String[] point:paid)list.append("\n- ").append(point[0]).append(": ").append(point[1]);
+        return partner(mail.recipient(),mail.cc(),first+", run the food court at "+place+" with us",dear+ask+"\n\n"+you+"\n\nHow you're paid"+list+"\n\nSee the agreement:\n"+mail.link()+"\n\n"+time+"\n"+only+end+" If you weren't expecting it, you can ignore it.",
+            layout(PICTURES+"operator-start.png",FOOD_COURT,"Let's run this food court together.",section("#ffffff",paragraph("Dear "+escape(first)+",")+paragraph(bold(ask,place))+paragraph(you))+points("How you're paid",paid)
+                +section("#ffffff",button(mail.link(),"See the agreement")+small(bold(time,mail.openUntil()))+signature(mail.look())),only+" If you weren't expecting this, you can ignore it."),null,null);
+    }
+    static Message message(OperatorSignedMail mail){
+        String first=first(mail.contact()),thanks="Thank you for signing. We're glad to have "+mail.business()+" with us at "+mail.location()+".",attached="Your signed agreement is attached.";
+        String[][] steps={{"Agreement signed","Done by both of us"},{"We check your details","Your business papers and bank account"},{"You set your password","We'll email you a link"},{"You tell us your menu","For each item, its making cost and the profit you expect"}};
+        var list=new StringBuilder();
+        for(int i=0;i<steps.length;i++)list.append("\n").append(i+1).append(". ").append(steps[i][0]).append(": ").append(steps[i][1]);
+        String end="You don't need to do anything now.";
+        return partner(mail.recipient(),mail.cc(),"Your signed agreement with Bro & Bro","Dear "+first+",\n\n"+thanks+"\n\n"+attached+"\n\nWhat happens next"+list+"\n\n"+end+"\n\n"+signOff(mail.look(),"\n")+"\n\nQuestions? Just reply to this email.",
+            layout(PICTURES+"operator-open.png",FOOD_COURT,"It's signed, "+first+".",section("#ffffff",paragraph("Dear "+escape(first)+",")+paragraph(bold(thanks,mail.location()))+paragraph(attached)+heading("What happens next")+steps(steps,1)+paragraph(end)+signature(mail.look())),"You're getting this because "+mail.business()+" is a Bro & Bro food court operator."),mail.fileName(),mail.pdf());
+    }
     private static final String BUILDINGS="The Bro & Bro building and your building, joined by a new food court";
     static Message message(PartnerMail mail){
         String places=and(mail.locations()),first=first(mail.contact()),name=mail.partner();
@@ -194,11 +232,12 @@ public class OperatorEmailService {
     private static String picture(Look look,String own,String usual){return look==null||look.pictures()==null?PICTURES+usual+".png":look.pictures()+own+".gif";}
     private static String section(String colour,String html){return "<tr><td bgcolor=\""+colour+"\" style=\"padding:30px 28px 14px;background:"+colour+"\">"+html+"</td></tr>";}
     /** Short promises, two in a row where there's room and stacked on a phone. An odd last one takes the whole row. */
-    private static String gets(String name,String[][] gets){
+    private static String gets(String name,String[][] gets){return points("What "+name+" gets",gets);}
+    private static String points(String title,String[][] gets){
         var cells=new StringBuilder();
         for(String[] get:gets)cells.append("<div style=\"display:inline-block;width:100%;max-width:").append(get==gets[gets.length-1]&&gets.length%2==1?"100%":"290px").append(";min-width:176px;vertical-align:top;box-sizing:border-box;padding:0 8px 18px\"><div style=\"border-top:2px solid #f0c97a;padding-top:12px;font-size:15px;line-height:1.5;color:#ffffff\"><b style=\"font-size:17px;line-height:1.35\">")
             .append(get[0]).append("</b><br>").append(get[1]).append("</div></div>");
-        return "<tr><td bgcolor=\"#0f3b30\" style=\"padding:28px 20px 12px;background:#0f3b30;font-size:0\"><h2 style=\"margin:0 8px 18px;font-size:24px;line-height:1.2;letter-spacing:-.5px;font-weight:bold;color:#f0c97a\">What "+escape(name)+" gets</h2>"+cells+"</td></tr>";
+        return "<tr><td bgcolor=\"#0f3b30\" style=\"padding:28px 20px 12px;background:#0f3b30;font-size:0\"><h2 style=\"margin:0 8px 18px;font-size:24px;line-height:1.2;letter-spacing:-.5px;font-weight:bold;color:#f0c97a\">"+escape(title)+"</h2>"+cells+"</td></tr>";
     }
     private static String steps(String[][] steps,int now){
         var rows=new StringBuilder("<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 20px\">");
@@ -227,14 +266,6 @@ public class OperatorEmailService {
             +"<tr><td bgcolor=\"#4d0b1c\" style=\"padding:22px 28px 26px;background:#4d0b1c;border-top:5px solid #f0c97a;border-radius:0 0 20px 20px;font-size:14px;line-height:1.55;color:#f6dde2\">"+escape(foot)+"<br><br>BRO&amp;BRO HOSPITALITY LLP, Hyderabad<br>Questions? Just reply to this email.</td></tr></table></td></tr></table>";
     }
     private static String escape(String value){return org.springframework.web.util.HtmlUtils.htmlEscape(value,"UTF-8");}
-    private static String subject(InvitationMail mail){
-        return mail.activation()?"Bro & Bro | Activate your location admin account":"Bro & Bro | Food court operator invitation";
-    }
-    private static String body(InvitationMail mail){
-        String action=mail.activation()?"Your operator application has been approved. Set your own password using the secure link below. After activation, use Operator Login to access the standard admin dashboard for your assigned food court.":"You have been invited to complete the operator onboarding application for the food court below. Approval and activation will grant location Admin access only for that food court.";
-        return "Hello "+mail.contact()+",\n\n"+action+"\n\nFood court: "+mail.location()+"\n\n"+mail.link()+"\n\nThis private link expires and can only be used for its intended purpose. Do not forward it or share your password. If you were not expecting this email, please disregard it.\n\nBro & Bro";
-    }
-    static SendEmailRequest request(InvitationMail mail){return request(message(mail));}
     static SendEmailRequest request(Message mail){
         return SendEmailRequest.builder().fromEmailAddress(mail.from())
             .replyToAddresses(mail.replyTo()==null?List.of():List.of(mail.replyTo()))
