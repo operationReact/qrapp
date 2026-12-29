@@ -16,16 +16,18 @@ const words = value => (value == null ? "" : String(Number(value)));
 
 /** An operator's new item, or a new cost or profit for one they already sell. Bro & Bro approves it before anything changes. */
 export function RequestSheet({ item, profit: approvedProfit, own, locationId, onClose }) {
+  // `waiting`: they correct a request that Bro & Bro has not decided yet.
+  const waiting = Boolean(item?.waiting);
   const queryClient = useQueryClient(), [form, setForm] = useState({ name: "", categoryName: "", description: "", isVeg: "YES" }), [cost, setCost] = useState(words(item?.estimatedCost)), [profit, setProfit] = useState(words(approvedProfit)), [note, setNote] = useState(""), [problem, setProblem] = useState("");
   const categories = useQuery({ queryKey: ["categories", locationId], queryFn: () => apiClient.get("/categories", { params: { locationId } }).then(r => r.data), enabled: !item, staleTime: 300_000 });
   const set = (key, value) => { setProblem(""); setForm(current => ({ ...current, [key]: value })); };
-  const send = useMutation({ mutationFn: row => sendItemsForApproval({ locationId, fileName: item ? "Price change" : "New item", rows: [row], note }), onSuccess: () => {
-    MENU_REVIEW_KEYS.forEach(key => queryClient.invalidateQueries({ queryKey: [key] })); toast.success("Sent to Bro & Bro"); onClose();
+  const send = useMutation({ mutationFn: row => sendItemsForApproval({ locationId, fileName: item ? "Price change" : "New item", rows: [row], note }), onSuccess: result => {
+    MENU_REVIEW_KEYS.forEach(key => queryClient.invalidateQueries({ queryKey: [key] })); toast.success(result?.items === 0 ? "Request taken back. Your approved numbers stay." : "Sent to Bro & Bro"); onClose();
   } });
   const submit = event => {
     event.preventDefault();
     const { numbers, problem: wrong } = readNumbers(cost, profit);
-    const missing = item ? !note.trim() && "Tell us why the numbers changed." : !form.name.trim() ? "Enter the item's name." : !form.categoryName.trim() && "Choose or type a category.";
+    const missing = item ? !waiting && !note.trim() && "Tell us why the numbers changed." : !form.name.trim() ? "Enter the item's name." : !form.categoryName.trim() && "Choose or type a category.";
     setProblem(missing || wrong || "");
     if (!missing && numbers) send.mutate(item ? { name: item.name, categoryName: item.category?.name, ...item.sent, ...numbers } : { ...form, name: form.name.trim(), categoryName: form.categoryName.trim(), ...numbers });
   };
@@ -37,8 +39,9 @@ export function RequestSheet({ item, profit: approvedProfit, own, locationId, on
       <Numbers cost={cost} profit={profit} onCost={value => { setProblem(""); setCost(value); }} onProfit={value => { setProblem(""); setProfit(value); }} />
       <Payout own={own} cost={cost} profit={profit} />
       {!item && <label className="kh-field">Description (optional)<input type="text" maxLength={250} autoComplete="off" value={form.description} onChange={e => set("description", e.target.value)} /></label>}
-      <label className="kh-field">{item ? "Why did it change?" : "Anything Bro & Bro should know? (optional)"}<textarea maxLength={1000} placeholder={item ? "Such as: chicken went up by ₹40 a kilo" : ""} value={note} onChange={e => { setProblem(""); setNote(e.target.value); }} /></label>
-      {item && <p className="kh-note">It stays on sale with the numbers you have now until this is approved.</p>}
+      <label className="kh-field">{item ? (waiting ? "Why did it change? (optional)" : "Why did it change?") : "Anything Bro & Bro should know? (optional)"}<textarea maxLength={1000} placeholder={item ? "Such as: chicken went up by ₹40 a kilo" : ""} value={note} onChange={e => { setProblem(""); setNote(e.target.value); }} /></label>
+      {waiting && <p className="kh-note">Bro &amp; Bro will see these numbers instead of the ones you sent before.</p>}
+      {item && item.onMenu !== false && <p className="kh-note">It stays on sale with the numbers you have now until this is approved.</p>}
     </form>
     {(problem || send.isError) && <p role="alert" className="iv-alert">{problem || reviewError(send.error, "It wasn't sent. Try again.")}</p>}
     <footer className="iv-foot"><button type="submit" form="menu-request" className="kh-btn kh-go" disabled={send.isPending}>{send.isPending ? "Sending…" : "Send for approval"}</button></footer>

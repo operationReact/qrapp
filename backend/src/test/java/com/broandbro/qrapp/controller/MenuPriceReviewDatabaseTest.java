@@ -181,7 +181,10 @@ class MenuPriceReviewDatabaseTest {
         when(menu.findByNameIgnoreCaseAndCategoryIdAndLocationId("Khichdi", 5L, 1L)).thenReturn(Optional.of(live));
         send(row("Khichdi", "20", "40")); // On the menu from before approvals, so it still needs one.
         live.agreeOperatorCredit(true);
-        assertThrows(ResponseStatusException.class, () -> send(row("Khichdi", "20", "40")));
+        long change = send(row("Khichdi", "25", "40"));
+        var back = reviews.create(new MenuPriceReviewController.NewReview(1L, "m", new ArrayList<>(List.of(row("Khichdi", "20", "40"))), null), who);
+        assertEquals(0, back.get("items")); assertEquals(0, items(change).size(), "Going back to the approved numbers takes the request back");
+        assertThrows(ResponseStatusException.class, () -> send(row("Khichdi", "20", "40")), "Nothing left to take back");
         assertEquals(1, reviews.create(new MenuPriceReviewController.NewReview(1L, "m", new ArrayList<>(List.of(row("Khichdi", "20", "40"), row("Pulao", "35", "50"))), "Festival menu"), who).get("alreadyApproved"));
     }
 
