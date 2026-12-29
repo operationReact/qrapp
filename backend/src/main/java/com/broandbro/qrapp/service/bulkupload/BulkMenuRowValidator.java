@@ -22,6 +22,8 @@ public class BulkMenuRowValidator {
 
     private static final Set<String> VALID_BOOL = Set.of("true", "false", "yes", "no", "1", "0");
 
+    private static final BigDecimal MAX_COST = BigDecimal.valueOf(100_000), MAX_PROFIT = BigDecimal.valueOf(1000);
+
     public List<BulkMenuRowDto> validate(List<BulkMenuRowDto> rows) {
         Set<String> seenNameCategory = new HashSet<>();
 
@@ -38,16 +40,26 @@ public class BulkMenuRowValidator {
     private void validateRow(BulkMenuRowDto row) {
         if (isBlank(row.getName())) {
             row.addError("Item Name", "Item name is required");
+        } else if (row.getName().length() > 200) {
+            row.addError("Item Name", "Keep it under 200 letters");
         }
 
         if (isBlank(row.getCategoryName())) {
             row.addError("Category", "Category is required");
+        } else if (row.getCategoryName().length() > 200) {
+            row.addError("Category", "Keep it under 200 letters");
         }
 
-        if (row.getPrice() == null) {
-            row.addError("Price", "Price is required and must be a valid number");
-        } else if (row.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
-            row.addError("Price", "Price must be greater than 0");
+        if (row.getCost() == null) {
+            row.addError("Cost to make", "Enter what it costs to make, as a number");
+        } else if (row.getCost().signum() <= 0 || row.getCost().compareTo(MAX_COST) > 0) {
+            row.addError("Cost to make", "Must be more than 0 and up to 100000");
+        }
+
+        if (row.getProfitPercent() == null) {
+            row.addError("Profit you expect", "Enter the profit you expect as a % of the cost, such as 50");
+        } else if (row.getProfitPercent().signum() < 0 || row.getProfitPercent().compareTo(MAX_PROFIT) > 0) {
+            row.addError("Profit you expect", "Must be from 0 to 1000%");
         }
 
         if (!isBlank(row.getIsVeg()) && !isValidBoolean(row.getIsVeg())) {

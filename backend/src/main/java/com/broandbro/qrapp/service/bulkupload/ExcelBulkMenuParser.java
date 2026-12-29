@@ -3,11 +3,14 @@ package com.broandbro.qrapp.service.bulkupload;
 import com.broandbro.qrapp.dto.bulkupload.BulkMenuRowDto;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -36,6 +39,7 @@ public class ExcelBulkMenuParser implements BulkMenuFileParser {
              Workbook workbook = WorkbookFactory.create(is)) {
 
             Sheet sheet = workbook.getSheetAt(0);
+            requireCostAndProfitColumns(sheet.getRow(1));
             Iterator<Row> rowIter = sheet.iterator();
 
             // Template structure:
@@ -60,6 +64,14 @@ public class ExcelBulkMenuParser implements BulkMenuFileParser {
         return rows;
     }
 
+    /** The sheet used to ask for a selling price in the cost column. Read by position, it would shift every column after it. */
+    private void requireCostAndProfitColumns(Row header) {
+        String cost = header == null ? null : getString(header, 5), profit = header == null ? null : getString(header, 6);
+        if (cost == null || profit == null || !cost.toLowerCase().contains("cost") || !profit.toLowerCase().contains("profit"))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "This isn't the latest Excel template. Download the new one, which asks for the cost and profit of each item.");
+    }
+
     private boolean isBlankRow(Row row) {
         if (row == null) return true;
         for (Cell cell : row) {
@@ -76,17 +88,18 @@ public class ExcelBulkMenuParser implements BulkMenuFileParser {
         dto.setCategoryName(getString(row, 2));
         dto.setIsVeg(getString(row, 3));
         dto.setRecommended(getString(row, 4));
-        dto.setPrice(getBigDecimal(row, 5));
-        dto.setFulfillmentType(getString(row, 6));
-        dto.setInventoryMode(getString(row, 7));
-        dto.setIsHidden(getString(row, 8));
-        dto.setInitialQuantity(getLong(row, 9));
-        dto.setLowStockThreshold(getLong(row, 10));
-        dto.setProductType(getString(row, 11));
-        dto.setMrp(getBigDecimal(row, 12));
-        dto.setPurchaseCost(getBigDecimal(row, 13));
-        dto.setBarcode(getString(row, 14));
-        dto.setTaxProfileId(getLong(row, 15));
+        dto.setCost(getAmount(row, 5));
+        dto.setProfitPercent(getAmount(row, 6));
+        dto.setFulfillmentType(getString(row, 7));
+        dto.setInventoryMode(getString(row, 8));
+        dto.setIsHidden(getString(row, 9));
+        dto.setInitialQuantity(getLong(row, 10));
+        dto.setLowStockThreshold(getLong(row, 11));
+        dto.setProductType(getString(row, 12));
+        dto.setMrp(getBigDecimal(row, 13));
+        dto.setPurchaseCost(getBigDecimal(row, 14));
+        dto.setBarcode(getString(row, 15));
+        dto.setTaxProfileId(getLong(row, 16));
         return dto;
     }
 
@@ -105,6 +118,26 @@ public class ExcelBulkMenuParser implements BulkMenuFileParser {
                     : cell.getStringCellValue().trim();
             default -> null;
         };
+    }
+
+    /** A cost or a profit %, however it was typed: 50, ₹50, 50% or a formula. Excel keeps a typed "50%" as 0.5. */
+    private BigDecimal getAmount(Row row, int col) {
+        Cell cell = row.getCell(col, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL);
+        if (cell == null) return null;
+        CellType type = cell.getCellType() == CellType.FORMULA ? cell.getCachedFormulaResultType() : cell.getCellType();
+        try {
+            BigDecimal value;
+            if (type == CellType.NUMERIC) {
+                value = BigDecimal.valueOf(cell.getNumericCellValue());
+                String format = cell.getCellStyle().getDataFormatString();
+                if (format != null && format.contains("%")) value = value.movePointRight(2);
+            } else if (type == CellType.STRING) {
+                value = new BigDecimal(cell.getStringCellValue().replaceAll("(?i)rs\\.?|[₹,%\\s]", ""));
+            } else return null;
+            return value.setScale(2, RoundingMode.HALF_UP);
+        } catch (NumberFormatException e) {
+            return null; // the validator says what to fix
+        }
     }
 
     private BigDecimal getBigDecimal(Row row, int col) {

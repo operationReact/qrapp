@@ -48,7 +48,7 @@ public class ItemPricingController {
         return pricing(db, locationId);
     }
 
-    static Map<String, Object> pricing(JdbcTemplate db, Long locationId) {
+    public static Map<String, Object> pricing(JdbcTemplate db, Long locationId) {
         var terms = new LinkedHashMap<String, Object>();
         var model = db.queryForList("""
             SELECT r.operating_model AS "operatingModel", o.legal_name AS "operatorName",
