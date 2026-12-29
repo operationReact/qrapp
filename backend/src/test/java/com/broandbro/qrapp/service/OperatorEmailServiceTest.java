@@ -56,6 +56,23 @@ class OperatorEmailServiceTest {
         assertTrue(answer.text().contains("We've signed the new wording."));
         assertFalse(answer.html().contains("<Owner>"));
     }
+    private static OperatorEmailService.PriceChange change(String name,String cost,String profit,String newCost,String newProfit,String note){
+        return new OperatorEmailService.PriceChange(name,new java.math.BigDecimal(cost),new java.math.BigDecimal(profit),new java.math.BigDecimal(newCost),new java.math.BigDecimal(newProfit),note);
+    }
+    @Test void menuReviewListsEachChangeInCostAndProfitOnly(){
+        var mail=OperatorEmailService.message(new OperatorEmailService.MenuReviewMail("cook@example.invalid","Ravi Kumar","Mindspace\n",12,java.util.List.of(
+            change("Veg <Biryani>","50.00","60.00","45.00","40.00","Similar counters\nsell this for less"),change("Tea","10.50","50.00","10.50","50.00","Is this 100 ml?"))));
+        assertEquals("cook@example.invalid",mail.recipient());
+        assertEquals("admin@broandbro.in",mail.replyTo());
+        assertFalse(mail.subject().contains("\n"));
+        assertTrue(mail.subject().contains("2 items"));
+        assertTrue(mail.text().contains("Hello Ravi,"));
+        assertTrue(mail.text().contains("You sent: Cost ₹50, profit 60% (₹30)\nWe suggest: Cost ₹45, profit 40% (₹18)\nWhy: Similar counters"));
+        assertTrue(mail.text().contains("The other 10 items are fine as they are."));
+        assertEquals(1,mail.text().split("We suggest:",-1).length-1,"A note alone is not shown as a change of numbers");
+        assertTrue(mail.html().contains("Veg &lt;Biryani&gt;")&&!mail.html().contains("<img"));
+        assertFalse(mail.text().toLowerCase().contains("selling price"));
+    }
     @Test void partnerInvitationHasALinkInBothFormatsAndEscapesNames(){
         var link="https://broandbro.in/partner-onboarding#token=fixture";
         var mail=OperatorEmailService.message(new OperatorEmailService.PartnerMail("fixture@example.invalid",java.util.List.of("accounts@example.invalid"),"Asha Rao","A <b>& Co",java.util.List.of("Mindspace","Tower B"),link,"3 January",false,LOOK));

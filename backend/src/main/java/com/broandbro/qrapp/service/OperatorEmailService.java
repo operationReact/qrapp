@@ -1,5 +1,7 @@
 package com.broandbro.qrapp.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -48,6 +50,10 @@ public class OperatorEmailService {
     public record SuggestionsMail(String partner,String contact,String partnerEmail,List<String[]> changes){}
     /** Our answer to a partner's suggestions, with a new link to read and sign. */
     public record AnswerMail(String recipient,List<String> cc,String contact,String partner,String link,String openUntil,int agreed,int kept,Look look){}
+    /** One dish as the operator wrote it, what we suggest, and why. The two are the same when there is only a note. */
+    public record PriceChange(String name,BigDecimal cost,BigDecimal profit,BigDecimal newCost,BigDecimal newProfit,String note){}
+    /** For the operator: what to change in the menu they sent. Never carries a selling price or our charges. */
+    public record MenuReviewMail(String recipient,String contact,String location,int items,List<PriceChange> changes){}
     record Message(String from,String replyTo,String recipient,List<String> cc,String subject,String text,String html,String fileName,byte[] file){}
     public String send(InvitationMail mail){return deliver(()->message(mail));}
     public String sendOperatorSigned(OperatorSignedMail mail){
@@ -63,6 +69,7 @@ public class OperatorEmailService {
     public String sendFix(FixMail mail){return deliver(()->message(mail));}
     public String sendSuggestions(SuggestionsMail mail){return deliver(()->message(mail));}
     public String sendAnswer(AnswerMail mail){return deliver(()->message(mail));}
+    public String sendMenuReview(MenuReviewMail mail){return deliver(()->message(mail));}
     private String deliver(java.util.function.Supplier<Message> mail){
         if(!enabled())throw new NotConfigured();
         return switch(provider()){
@@ -213,6 +220,38 @@ public class OperatorEmailService {
         String body=section("#ffffff",paragraph("Dear "+escape(first)+",")+paragraph(escape(thanks))+paragraph(escape(result+(mail.agreed()>0?" We've signed the new wording.":"")))+button(mail.link(),"See our reply")+small(bold(time,mail.openUntil()))+signature(mail.look()));
         return partner(mail.recipient(),mail.cc(),"Our reply to your suggestions, "+first,text,layout(picture(mail.look(),"invite","partner-start"),BUILDINGS,"We've replied to your suggestions.",body,"Only you can sign. We'll send a code to your WhatsApp to confirm it's you."),null,null);
     }
+    static Message message(MenuReviewMail mail){
+        String first=first(mail.contact()),place=mail.location();
+        int count=mail.changes().size(),fine=mail.items()-count;
+        String some=count==1?"1 item":count+" items";
+        String thanks="Thank you for sending your menu for "+place+". We've checked it, and we suggest a change to "+some+".";
+        String rest=fine==0?"":fine==1?"The other item is fine as it is.":"The other "+fine+" items are fine as they are.";
+        String agree="If you agree, reply to this email and we'll put them on the menu. If you'd like different numbers, change them in your Excel sheet and upload it again.";
+        var list=new StringBuilder();
+        var cards=new StringBuilder();
+        for(PriceChange c:mail.changes()){
+            boolean same=c.cost().compareTo(c.newCost())==0&&c.profit().compareTo(c.newProfit())==0;
+            list.append("\n\n").append(c.name()).append("\nYou sent: ").append(numbers(c.cost(),c.profit()));
+            if(!same)list.append("\nWe suggest: ").append(numbers(c.newCost(),c.newProfit()));
+            if(c.note()!=null)list.append("\nWhy: ").append(c.note());
+            cards.append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 14px\"><tr><td bgcolor=\"#faf5f1\" style=\"padding:16px 18px;border-radius:14px;background:#faf5f1;font-size:15px;line-height:1.5;color:#5f5255\"><b style=\"font-size:18px;line-height:1.35;color:#241a1c\">").append(escape(c.name())).append("</b><br>You sent: ").append(escape(numbers(c.cost(),c.profit())));
+            if(!same)cards.append("<br><b style=\"color:#0f6b50\">We suggest: ").append(escape(numbers(c.newCost(),c.newProfit()))).append("</b>");
+            if(c.note()!=null)cards.append("<br><span style=\"color:#241a1c\">").append(escape(c.note()).replace("\n","<br>")).append("</span>");
+            cards.append("</td></tr></table>");
+        }
+        String text="Hello "+first+",\n\n"+thanks+(rest.isEmpty()?"":" "+rest)+list+"\n\n"+agree+"\n\nWarm regards,\nBro & Bro";
+        String body=section("#ffffff",paragraph("Hello "+escape(first)+",")+paragraph(bold(thanks,place)+(rest.isEmpty()?"":" "+rest))+cards+paragraph(escape(agree))+signature(null));
+        return new Message(FROM,PARTNER_REPLY_TO,mail.recipient(),List.of(),("Your "+place+" menu: "+some+" to check").replaceAll("[\\r\\n]"," "),text,
+            layout(null,"","Your menu, checked.",body,"You're receiving this because a menu was sent to us for "+place+"."),null,null);
+    }
+    /** "Cost ₹50, profit 40% (₹20)" */
+    private static String numbers(BigDecimal cost,BigDecimal profit){
+        return "Cost ₹"+plain(cost)+", profit "+plain(profit)+"% (₹"+plain(cost.multiply(profit).divide(BigDecimal.valueOf(100),2,RoundingMode.HALF_UP))+")";
+    }
+    private static String plain(BigDecimal number){
+        BigDecimal tidy=number.stripTrailingZeros();
+        return tidy.scale()<=0?tidy.toPlainString():number.setScale(2,RoundingMode.HALF_UP).toPlainString();
+    }
     private static Message partner(String to,List<String> cc,String subject,String text,String html,String fileName,byte[] file){
         return new Message(PARTNER_FROM,PARTNER_REPLY_TO,to,cc,subject.replaceAll("[\\r\\n]"," "),text,html,fileName,file);
     }
@@ -260,8 +299,8 @@ public class OperatorEmailService {
     private static String layout(String picture,String description,String title,String rows,String foot){
         return "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" bgcolor=\"#f1e9ea\" style=\"background:#f1e9ea\"><tr><td align=\"center\" style=\"padding:16px 8px\">"
             +"<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:640px;font-family:'Instrument Sans',Arial,Helvetica,sans-serif;color:#241a1c\">"
-            +"<tr><td bgcolor=\"#4d0b1c\" style=\"background:#4d0b1c;border-radius:20px 20px 0 0;font-size:0;line-height:0\"><img src=\""+escape(picture)+"\" width=\"640\" alt=\""+escape(description)+"\" style=\"display:block;width:100%;height:auto;border:0;border-radius:20px 20px 0 0;font-size:15px;line-height:1.4;color:#ffffff\"></td></tr>"
-            +"<tr><td bgcolor=\"#4d0b1c\" style=\"padding:24px 28px 32px;background:#4d0b1c\"><h1 style=\"margin:0;font-size:34px;line-height:1.1;letter-spacing:-1px;font-weight:bold;color:#ffffff\">"+escape(title)+"</h1></td></tr>"
+            +(picture==null?"":"<tr><td bgcolor=\"#4d0b1c\" style=\"background:#4d0b1c;border-radius:20px 20px 0 0;font-size:0;line-height:0\"><img src=\""+escape(picture)+"\" width=\"640\" alt=\""+escape(description)+"\" style=\"display:block;width:100%;height:auto;border:0;border-radius:20px 20px 0 0;font-size:15px;line-height:1.4;color:#ffffff\"></td></tr>")
+            +"<tr><td bgcolor=\"#4d0b1c\" style=\"padding:24px 28px 32px;background:#4d0b1c"+(picture==null?";border-radius:20px 20px 0 0":"")+"\"><h1 style=\"margin:0;font-size:34px;line-height:1.1;letter-spacing:-1px;font-weight:bold;color:#ffffff\">"+escape(title)+"</h1></td></tr>"
             +rows
             +"<tr><td bgcolor=\"#4d0b1c\" style=\"padding:22px 28px 26px;background:#4d0b1c;border-top:5px solid #f0c97a;border-radius:0 0 20px 20px;font-size:14px;line-height:1.55;color:#f6dde2\">"+escape(foot)+"<br><br>BRO&amp;BRO HOSPITALITY LLP, Hyderabad<br>Questions? Just reply to this email.</td></tr></table></td></tr></table>";
     }

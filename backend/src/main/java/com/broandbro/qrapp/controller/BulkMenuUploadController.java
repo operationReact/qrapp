@@ -7,6 +7,7 @@ import com.broandbro.qrapp.service.bulkupload.BulkMenuUploadService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -16,6 +17,8 @@ import org.springframework.cache.annotation.CacheEvict;
 import java.security.Principal;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.broandbro.qrapp.entity.User;
+import com.broandbro.qrapp.entity.UserRole;
+import org.springframework.web.server.ResponseStatusException;
 import com.broandbro.qrapp.service.LocationAccessService;
 import com.broandbro.qrapp.service.UserService;
 
@@ -33,6 +36,7 @@ import com.broandbro.qrapp.service.UserService;
 @RequestMapping("/admin/menu/bulk-upload")
 @RequiredArgsConstructor
 @Slf4j
+@PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')")
 public class BulkMenuUploadController {
 
     private final BulkMenuUploadService uploadService;
@@ -56,7 +60,7 @@ public class BulkMenuUploadController {
             @RequestPart("file") MultipartFile file,
             @RequestParam Long locationId,
             Principal principal) throws Exception {
-        requireLocationAccess(locationId, principal);
+        boolean reviewOnly = reviewOnly(requireLocationAccess(locationId, principal), locationId);
 
         String adminUser = principal != null ? principal.getName() : "unknown";
         log.info("[BulkUpload] Validate started by admin='{}' file='{}' size={}",
@@ -67,7 +71,8 @@ public class BulkMenuUploadController {
         }
         validateFileType(file);
 
-        BulkMenuPreviewResponse preview = uploadService.parseAndValidate(file);
+        BulkMenuPreviewResponse preview = uploadService.parseAndValidate(file, locationId, !reviewOnly);
+        preview.setReviewOnly(reviewOnly);
 
         log.info("[BulkUpload] Validate complete by admin='{}': total={} valid={} invalid={}",
                 adminUser, preview.getTotalRows(), preview.getValidRows(), preview.getInvalidRows());
@@ -88,7 +93,8 @@ public class BulkMenuUploadController {
     public ResponseEntity<BulkMenuUploadSummary> commit(
             @RequestBody BulkMenuCommitRequest request,
             Principal principal) {
-        requireLocationAccess(request.getLocationId(), principal);
+        if (reviewOnly(requireLocationAccess(request.getLocationId(), principal), request.getLocationId()))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Send this menu to Bro & Bro. They check the prices and put it live.");
 
         String adminUser = principal != null ? principal.getName() : "unknown";
         int rowCount = request.getRows() == null ? 0 : request.getRows().size();
@@ -107,9 +113,15 @@ public class BulkMenuUploadController {
         return ResponseEntity.ok(summary);
     }
 
-    private void requireLocationAccess(Long locationId, Principal principal) {
+    private User requireLocationAccess(Long locationId, Principal principal) {
         User user = userService.findByPhone(principal.getName()).orElseThrow();
         locationAccessService.requireLocationAccess(user, locationId);
+        return user;
+    }
+
+    /** At an operator's location, Bro & Bro decides the selling price, so only a super admin puts an uploaded menu live. */
+    private boolean reviewOnly(User user, Long locationId) {
+        return user.getRole() != UserRole.SUPER_ADMIN && uploadService.pricer(locationId).operator();
     }
 
     // =========================================================================

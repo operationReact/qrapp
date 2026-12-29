@@ -59,17 +59,18 @@ public class CsvBulkMenuParser implements BulkMenuFileParser {
         dto.setCategoryName(safeGet(cols, 2));
         dto.setIsVeg(safeGet(cols, 3));
         dto.setRecommended(safeGet(cols, 4));
-        dto.setPrice(parseBigDecimal(safeGet(cols, 5), rowNumber));
-        dto.setFulfillmentType(safeGet(cols, 6));
-        dto.setInventoryMode(safeGet(cols, 7));
-        dto.setIsHidden(safeGet(cols, 8));
-        dto.setInitialQuantity(parseLong(safeGet(cols, 9)));
-        dto.setLowStockThreshold(parseLong(safeGet(cols, 10)));
-        dto.setProductType(safeGet(cols, 11));
-        dto.setMrp(parseBigDecimal(safeGet(cols, 12), rowNumber));
-        dto.setPurchaseCost(parseBigDecimal(safeGet(cols, 13), rowNumber));
-        dto.setBarcode(safeGet(cols, 14));
-        dto.setTaxProfileId(parseLong(safeGet(cols, 15)));
+        dto.setCost(parseBigDecimal(safeGet(cols, 5), rowNumber));
+        dto.setProfitPercent(parseBigDecimal(safeGet(cols, 6), rowNumber));
+        dto.setFulfillmentType(safeGet(cols, 7));
+        dto.setInventoryMode(safeGet(cols, 8));
+        dto.setIsHidden(safeGet(cols, 9));
+        dto.setInitialQuantity(parseLong(safeGet(cols, 10)));
+        dto.setLowStockThreshold(parseLong(safeGet(cols, 11)));
+        dto.setProductType(safeGet(cols, 12));
+        dto.setMrp(parseBigDecimal(safeGet(cols, 13), rowNumber));
+        dto.setPurchaseCost(parseBigDecimal(safeGet(cols, 14), rowNumber));
+        dto.setBarcode(safeGet(cols, 15));
+        dto.setTaxProfileId(parseLong(safeGet(cols, 16)));
         return dto;
     }
 

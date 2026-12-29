@@ -173,8 +173,6 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/webhooks/whatsapp").permitAll()
                         .requestMatchers(HttpMethod.POST, "/webhooks/whatsapp").permitAll()
 
-                        .requestMatchers("/admin/menu/bulk-upload/**").permitAll()
-
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/menu",
@@ -276,7 +274,6 @@ public class SecurityConfig {
 
                         // Cache admin – no auth required
                         .requestMatchers("/api/cache/**").permitAll()
-                        .requestMatchers("/admin/menu/bulk-upload/**").permitAll()
 
                         // Payment config — publicly readable (controls which methods are shown)
                         .requestMatchers(HttpMethod.GET, "/api/payment/**").permitAll()

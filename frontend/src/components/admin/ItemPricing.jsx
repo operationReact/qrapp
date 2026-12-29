@@ -1,7 +1,7 @@
 import PropTypes from "prop-types";
 import { useState } from "react";
 import ValueDial from "@/components/admin/ValueDial";
-import { autoPrice, feeLines, isVendor, percentText, profitOnCost, splitPrice } from "@/lib/itemPricing";
+import { autoPrice, feeLines, isVendor, lowestPrice, percentText, profitOnCost, splitPrice } from "@/lib/itemPricing";
 import "@/styles/item-pricing.css";
 
 const rupee = value => `₹${Math.abs(Number(value)).toFixed(2)}`;
@@ -28,7 +28,7 @@ Cell.propTypes = { value: PropTypes.number.isRequired, percent: PropTypes.number
 export default function ItemPricing({ form, onPrice, onCost, onProfit, terms, gstRate, failed }) {
   const [picked, setPicked] = useState("cost");
   const operator = isVendor(terms), split = splitPrice(form.price, form.estimatedCost, gstRate, terms);
-  const suggested = autoPrice(form.estimatedCost, form.targetProfit, gstRate, terms), lowest = autoPrice(form.estimatedCost, 0, gstRate, terms);
+  const suggested = autoPrice(form.estimatedCost, form.targetProfit, gstRate, terms), lowest = lowestPrice(form.estimatedCost, 0, gstRate, terms);
   const rows = split ? rowsOf(split, terms, gstRate) : [], loss = split?.profit < 0, percent = split?.profit == null ? null : profitOnCost(split.profit, split.cost);
   const fees = split && operator ? feeLines(split, terms) : null;
   const numbers = [
@@ -46,7 +46,7 @@ export default function ItemPricing({ form, onPrice, onCost, onProfit, terms, gs
         <span>{name}</span><strong>{value === "" ? "Set" : unit === "₹" ? `₹${value}` : `${value}%`}</strong></button>)}</div>
       <ValueDial key={now.key} name={now.name} unit={now.unit} value={now.value} max={now.max} placeholder={now.placeholder}
         hint={now.key === "profit" ? "Slide or type, % of cost" : "Slide, or tap to type"} onChange={value => now.change({ target: { value } })} />
-      {terms && <p className="ip-auto">{form.autoPrice && suggested !== null ? "Selling price is worked out for you"
+      {terms && <p className="ip-auto">{form.autoPrice && suggested !== null ? "Selling price is worked out for you, ending in 0, 5 or 9"
         : percent === null ? "Set the cost and profit, and the price is worked out for you"
           : "You set the price, so the profit follows it"}</p>}
       {split && <div className="ip-earn" aria-live="polite">

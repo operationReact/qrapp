@@ -34,7 +34,7 @@ export function feeLines(split, terms) {
 }
 
 /** The lowest whole-rupee price that leaves `cost` plus `profitPercent` of it after every charge, or null if none can. */
-export function autoPrice(cost, profitPercent, gstRate, terms) {
+export function lowestPrice(cost, profitPercent, gstRate, terms) {
   const food = amount(cost), percent = amount(profitPercent);
   if (!terms || !usable(food) || food === 0 || !usable(percent)) return null;
   const fees = isVendor(terms) ? (Number(terms.platformFee) + Number(terms.revenueShare)) / 100 * (1 + Number(terms.commissionTax || 0) / 100) : 0;
@@ -44,6 +44,21 @@ export function autoPrice(cost, profitPercent, gstRate, terms) {
   let price = Math.max(1, Math.ceil(wanted / kept - 0.02));
   while (splitPrice(price, food, gstRate, terms).left < wanted) price += 1;
   return price;
+}
+
+/** The nearest price ending in 0, 5 or 9, the higher one if two are as near. Never below `floor`. */
+export function neatPrice(price, floor = 1) {
+  const neat = value => [0, 5, 9].includes(value % 10);
+  for (let away = 0; ; away++) {
+    if (neat(price + away)) return price + away;
+    if (price - away >= Math.max(1, floor) && neat(price - away)) return price - away;
+  }
+}
+
+/** The selling price for a cost and profit: what they need, made neat. It can be up to ₹2 under, but never a loss. ItemPrice.java does the same sum. */
+export function autoPrice(cost, profitPercent, gstRate, terms) {
+  const exact = lowestPrice(cost, profitPercent, gstRate, terms);
+  return exact === null ? null : neatPrice(exact, lowestPrice(cost, 0, gstRate, terms));
 }
 
 /** The profit % that a price really gives, ready for the form. Blank until there is a price to work it out from. */

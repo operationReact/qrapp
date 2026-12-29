@@ -21,6 +21,11 @@ public class BulkMenuRowDto {
     private String categoryName;
     private String isVeg;
     private String recommended;
+    /** What the dish costs to make, in rupees. */
+    private BigDecimal cost;
+    /** Profit wanted, as a % of that cost. */
+    private BigDecimal profitPercent;
+    /** Worked out by us from the cost and profit. Shown in the preview, never read back from the browser. */
     private BigDecimal price;
     private String fulfillmentType;
     private String inventoryMode;

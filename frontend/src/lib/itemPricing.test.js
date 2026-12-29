@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addUp, autoPrice, feeLines, pricingChange, profitAfterCharges, profitToSave, profitWords, savedPricing, splitPrice } from "./itemPricing.js";
+import { addUp, autoPrice, feeLines, lowestPrice, neatPrice, pricingChange, profitAfterCharges, profitToSave, profitWords, savedPricing, splitPrice } from "./itemPricing.js";
 
 const rates = { gatewayFee: 1.99, gatewayTax: 18, commissionTax: 0 };
 const vendor = { ...rates, operatingModel: "OPERATOR_MANAGED", platformFee: 7, revenueShare: 10 };
@@ -31,17 +31,29 @@ test("every split adds back up to the price", () => {
     assert.equal(Math.round((s.left + s.gst + s.fees + s.feesTax + s.gateway) * 100), Math.round(price * 100));
   }
 });
-test("auto price is the lowest whole rupee that gives the profit asked for", () => {
-  assert.equal(autoPrice(35, 50, 5, vendor), 69);
+test("the lowest price is the smallest whole rupee that gives the profit asked for", () => {
+  assert.equal(lowestPrice(35, 50, 5, vendor), 69);
   for (const terms of [vendor, own, { ...vendor, commissionTax: 18 }]) for (let cost = 1; cost <= 300; cost += 0.75) for (const percent of [0, 25, 50, 120]) {
-    const price = autoPrice(cost, percent, 5, terms), wanted = Math.round(cost * (100 + percent)) / 100;
+    const price = lowestPrice(cost, percent, 5, terms), wanted = Math.round(cost * (100 + percent)) / 100;
     assert.ok(splitPrice(price, cost, 5, terms).left >= wanted - 0.005, `${cost} ${percent}`);
     if (price > 1) assert.ok(splitPrice(price - 1, cost, 5, terms).left < wanted + 0.005, `${cost} ${percent} could be lower`);
   }
-  assert.ok(autoPrice(35, 50, 5, own) < 69);
+  assert.ok(lowestPrice(35, 50, 5, own) < 69);
   for (const args of [["", 50], [35, ""], [0, 50], [-1, 50], ["x", 50]]) assert.equal(autoPrice(...args, 5, vendor), null);
   assert.equal(autoPrice(35, 50, 5, null), null);
   assert.equal(autoPrice(35, 50, 5, { ...vendor, platformFee: 60, revenueShare: 40 }), null);
+});
+test("the selling price ends in 0, 5 or 9, whichever is nearest, and never loses money", () => {
+  for (const [from, to] of [[81, 80], [82, 80], [83, 85], [84, 85], [86, 85], [87, 89], [88, 89], [89, 89], [90, 90], [1, 5]]) assert.equal(neatPrice(from), to, `from ${from}`);
+  assert.equal(neatPrice(82, 81), 85);
+  // The same sums are checked on the server in ItemPriceTest.java.
+  const taxed = { ...vendor, commissionTax: 18 };
+  for (const [cost, percent, atOperator, atOwn] of [[50, 50, 100, 80], [35, 50, 70, 59], [20, 40, 39, 30], [80, 60, 175, 139], [10, 0, 15, 15], [8, 20, 15, 10], [120, 35, 220, 175]])
+    assert.deepEqual([autoPrice(cost, percent, 5, taxed), autoPrice(cost, percent, 5, own)], [atOperator, atOwn], `${cost} at ${percent}%`);
+  for (const terms of [taxed, own]) for (let cost = 1; cost <= 300; cost += 0.75) for (const percent of [0, 5, 50, 120]) {
+    const price = autoPrice(cost, percent, 5, terms);
+    assert.ok([0, 5, 9].includes(price % 10)); assert.ok(splitPrice(price, cost, 5, terms).left >= cost, `${cost} ${percent}`);
+  }
 });
 test("typing a price stops auto pricing; setting a profit starts it; a cost follows whichever is on", () => {
   let form = { price: "80", estimatedCost: "35", targetProfit: "", autoPrice: false };
@@ -78,8 +90,8 @@ test("profit is unknown without a cost, and a loss is a loss", () => {
   assert.equal(profitAfterCharges(69, 35, 5, null), null);
 });
 test("the menu shows the profit the owner asked for, not a share of the price", () => {
-  // ₹50 to make with 50% profit sells at ₹81. ₹25.24 is 50% of the cost (and 31% of the price, which confused people).
-  assert.equal(autoPrice(50, 50, 5, own), 81);
+  // ₹50 to make with 50% profit needs ₹81. ₹25.24 is 50% of the cost (and 31% of the price, which confused people).
+  assert.equal(lowestPrice(50, 50, 5, own), 81);
   assert.deepEqual(profitAfterCharges(81, 50, 5, own), { amount: 25.24, percent: 50 });
   assert.equal(profitWords(profitAfterCharges(81, 50, 5, own)), "₹25 profit, 50%");
   assert.equal(profitWords({ amount: -4.6, percent: -9 }), "₹5 loss");
