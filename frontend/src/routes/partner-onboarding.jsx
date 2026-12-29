@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import PropTypes from "prop-types";
 import axios from "axios";
-import { ArrowLeftIcon, CameraIcon, DownloadSimpleIcon, XIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, CameraIcon, DownloadSimpleIcon } from "@phosphor-icons/react";
 import { SignaturePad } from "@/components/SignaturePad";
+import { CodeDialog, CompanySignature } from "@/components/partner-onboarding/CodeDialog";
 import { Building } from "@/components/partner-onboarding/Building";
 import { PartnerScene } from "@/components/partner-onboarding/PartnerScene";
 import { Agreement, OurReply, ReviewSuggestions, SuggestDialog, WaitingForReply } from "@/components/partner-onboarding/Suggestions";
@@ -19,7 +19,6 @@ export const Route = createFileRoute("/partner-onboarding")({ component: Partner
 const client = axios.create({ baseURL, timeout: 30000 }), prefix = "/api/public/partner-onboarding/";
 const HEADINGS = { terms: "The agreement", review: "Your suggestions", waiting: "We’ve got your suggestions", company: "Your company", bank: "Bank details", accept: "Sign the agreement" };
 const NEXT = { company: "Next: company", bank: "Next: bank", accept: "Next: sign" };
-const day = value => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(value));
 const draftKey = data => `partner-onboarding-${data.offerHash?.slice(0, 16)}`;
 const savedDraft = data => { try { return JSON.parse(localStorage.getItem(draftKey(data))) || {}; } catch { return {}; } };
 /** Suggestions not sent yet, kept on this phone for this exact wording. */
@@ -187,27 +186,3 @@ function PartnerOnboarding() {
     {asking && !data.completed && <CodeDialog first={first} ending={data.phone?.slice(-2)} code={form.code} busy={busy} problem={problem?.message} onCode={value => set("code", value)} onSign={sign} onResend={sendCode} onClose={() => { setAsking(false); setProblem(null); }} />}
   </main>;
 }
-
-/** Sent to the invited person's own WhatsApp, so a colleague copied on the email can read everything but not sign. */
-function CodeDialog({ first, ending, code, busy, problem, onCode, onSign, onResend, onClose }) {
-  const dialog = useRef(null), [wait, setWait] = useState(60);
-  useEffect(() => { const box = dialog.current; box.showModal(); return () => box.close(); }, []);
-  useEffect(() => { if (!wait) return undefined; const tick = setTimeout(() => setWait(n => n - 1), 1000); return () => clearTimeout(tick); }, [wait]);
-  return <dialog ref={dialog} className="po-code" aria-labelledby="po-code-title" onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}>
-    <form noValidate onSubmit={event => { event.preventDefault(); onSign(); }}>
-      <button type="button" className="po-close" aria-label="Close" disabled={busy} onClick={onClose}><XIcon weight="bold" /></button>
-      <h2 id="po-code-title">One last check{first && `, ${first}`}</h2>
-      <p>Enter the code we sent on WhatsApp to the number ending {ending}. Only you can sign.</p>
-      <input aria-label="6-digit code" className="po-digits" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} aria-invalid={problem ? true : undefined} value={code} onChange={event => onCode(event.target.value.replace(/\D/g, ""))} />
-      {problem && <p role="alert" className="po-bad">{problem}</p>}
-      <button type="submit" className="po-main" disabled={busy}>{busy ? "One moment…" : "Confirm and sign"}</button>
-      <button type="button" className="po-link" disabled={busy || wait > 0} onClick={() => { setWait(60); onResend(); }}>{wait > 0 ? `Send again in ${wait}s` : "Send the code again"}</button>
-    </form>
-  </dialog>;
-}
-CodeDialog.propTypes = { first: PropTypes.string, ending: PropTypes.string, code: PropTypes.string.isRequired, busy: PropTypes.bool, problem: PropTypes.string, onCode: PropTypes.func.isRequired, onSign: PropTypes.func.isRequired, onResend: PropTypes.func.isRequired, onClose: PropTypes.func.isRequired };
-
-function CompanySignature({ signer }) {
-  return <figure className="po-signed"><figcaption>Already signed for Bro &amp; Bro</figcaption><img src={signer.signature} alt={`Signature of ${signer.name}`} /><b>{signer.name}</b><span>{signer.title}, {day(signer.signedAt)}</span></figure>;
-}
-CompanySignature.propTypes = { signer: PropTypes.object.isRequired };

@@ -10,6 +10,9 @@ on:
       - "frontend/src/routes/admin/operators.jsx"
       - "frontend/src/routes/operator-onboarding.jsx"
       - "frontend/src/styles/operator-onboarding.css"
+      - "frontend/src/components/operator-admin/**"
+      - "frontend/src/components/operator-onboarding/**"
+      - "frontend/src/styles/operator-*.css"
       - "scripts/operator-onboarding-check.mjs"
       - "frontend/src/components/admin/dashboard/CostCenterPanel.jsx"
       - "frontend/src/styles/admin-cost-expenses.css"
@@ -91,6 +94,9 @@ on:
       - "frontend/src/routes/admin/operators.jsx"
       - "frontend/src/routes/operator-onboarding.jsx"
       - "frontend/src/styles/operator-onboarding.css"
+      - "frontend/src/components/operator-admin/**"
+      - "frontend/src/components/operator-onboarding/**"
+      - "frontend/src/styles/operator-*.css"
       - "scripts/operator-onboarding-check.mjs"
       - "frontend/src/components/admin/dashboard/CostCenterPanel.jsx"
       - "frontend/src/styles/admin-cost-expenses.css"
@@ -208,7 +214,7 @@ jobs:
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/my-orders" node "$RUNNER_TEMP/sidebar-browser/my-orders-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/partner-onboarding" node "$RUNNER_TEMP/sidebar-browser/partner-onboarding-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/company-documents" node "$RUNNER_TEMP/sidebar-browser/company-documents-check.mjs"
-          node --test src/lib/itemPricing.test.js src/lib/moneySummary.test.js src/lib/wall.test.js src/lib/wallAdmin.test.js src/lib/partyOrders.test.js src/lib/partyPhones.test.js src/lib/celebrations.test.js src/lib/dashboardRange.test.js src/lib/menuEditPayload.test.js src/lib/adminNavigation.test.js
+          node --test src/lib/itemPricing.test.js src/lib/operatorOnboarding.test.js src/lib/moneySummary.test.js src/lib/wall.test.js src/lib/wallAdmin.test.js src/lib/partyOrders.test.js src/lib/partyPhones.test.js src/lib/celebrations.test.js src/lib/dashboardRange.test.js src/lib/menuEditPayload.test.js src/lib/adminNavigation.test.js
       - name: Capture base screenshots
         if: github.event_name == 'pull_request'
         env:

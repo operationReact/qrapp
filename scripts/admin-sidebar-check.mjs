@@ -96,8 +96,9 @@ async function fixture(width,height,role="SUPER_ADMIN") {
       assert.deepEqual(route.request().postDataJSON(),{token:"A".repeat(43)});
       return route.fulfill({json:{status:"ACCEPTED"},headers});
     }
+    if(path==="/api/admin/operator-terms") return route.fulfill({json:{version:1,body:"1. Sample\nSample wording",signerName:"Sample Owner",signerTitle:"Director",approvedAt:"2026-12-29T00:00:00Z",company:{name:"Sample Owner",title:"Director"},cc:[]},headers});
     if(path==="/api/admin/operator-onboarding"&&route.request().method()==="POST"){
-      const data=route.request().postDataJSON();onboardingRows.push({id:31,...data,locationName:locations.find(l=>l.id===data.locationId)?.name,status:"INVITED",inviteExpiresAt:"2027-01-01T00:00:00Z"});return route.fulfill({json:{id:31,token:"A".repeat(43)},headers});
+      const data=route.request().postDataJSON();onboardingRows.push({id:31,...data,cc:"",online:true,emailStatus:"EMAIL_ACCEPTED",locationName:locations.find(l=>l.id===data.locationId)?.name,status:"INVITED",inviteExpiresAt:"2027-01-01T00:00:00Z"});return route.fulfill({json:{id:31,token:"A".repeat(43)},headers});
     }
     if(path.startsWith("/api/admin/expense-bills")) return route.fulfill({json:path.endsWith("/history")?{expenses:[],more:false}:[],headers});
     if(path.startsWith("/api/admin/location-ingredients")||path.startsWith("/api/admin/location-expenses")||path.startsWith("/api/admin/location-staff")){
@@ -359,13 +360,11 @@ try {
         await invite.getByLabel("WhatsApp number").fill("9876543210");
         assert(await invite.evaluate(el=>el.getBoundingClientRect().width<=window.innerWidth && el.scrollWidth<=el.clientWidth+1),"Invitation dialog overflows");
         await page.screenshot({path:out+"/"+width+"x"+height+"-operators-invite.png",animations:"disabled"});
-        await invite.getByRole("button",{name:"Generate onboarding link"}).click();
-        await workspace.getByText("Onboarding link generated",{exact:true}).waitFor();
+        await invite.getByRole("button",{name:"Send invitation"}).click();
         await workspace.getByText("Sample Food Services",{exact:true}).waitFor();
+        await page.getByText("Emailed to fixture@example.invalid").waitFor();
+        await workspace.getByRole("button",{name:"Copy link",exact:true}).waitFor();
         assert.equal(await workspace.locator("a[href^=\"mailto:\"]").count(),0);
-        await workspace.getByRole("button",{name:"Send email",exact:true}).click();
-        await workspace.getByRole("button",{name:"Email accepted",exact:true}).waitFor();
-        await workspace.getByRole("button",{name:"Dismiss",exact:true}).click();
         await tabs.getByRole("button",{name:"Locations",exact:true}).click();
         await workspace.getByRole("button",{name:/Meenakshi Towers/}).click();
         const location=page.getByRole("dialog",{name:"Meenakshi Towers"});
