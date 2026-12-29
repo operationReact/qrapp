@@ -35,7 +35,7 @@ public class OperatorOnboardingController {
         this.db=db;this.users=users;this.encoder=encoder;
     }
     /** cc: people copied on the invitation and the signed agreement. No percentage is agreed with an operator: they give a cost and a profit for each item, and we decide the price. */
-    static final BigDecimal PLATFORM_FEE=new BigDecimal("7"),REVENUE_SHARE=new BigDecimal("10"); // Only where our own selling prices start from.
+    static final BigDecimal PLATFORM_FEE=new BigDecimal("7"),REVENUE_SHARE=new BigDecimal("10"); // Placeholders until they start, when the margin of that day applies.
     public record Invitation(Long locationId,String businessName,String contactName,String email,String phone,Integer validityDays,
         List<String> cc,Boolean rememberCc,String settlementCycle){}
     public record Token(String token){}
@@ -367,13 +367,14 @@ public class OperatorOnboardingController {
         String phone=(String)a.get("phone");assertPhoneAvailable(phone);
         if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM food_court_operator WHERE lower(trim(legal_name))=lower(trim(?)))",Boolean.class,a.get("legal_name"))))
             throw conflict("operator_already_registered_contact_super_admin");
+        var margin=a.get("terms_id")==null?null:ItemPricingController.rates(db); // A paper agreement has its own.
         Long operator=db.queryForObject("INSERT INTO food_court_operator(legal_name,contact_name,contact_phone,created_by) VALUES (?,?,?,?) RETURNING id",Long.class,a.get("legal_name"),a.get("contact_name"),phone,a.get("approved_by"));
         User u=users.saveAndFlush(User.builder().name((String)a.get("contact_name")).phone(phone).password(encoder.encode(request.password())).role(UserRole.ADMIN).isAdmin(true).isSuperUser(false).active(true).termsAccepted(false).mustChangePassword(false).build());
         db.update("INSERT INTO food_court_operator_user(user_id,operator_id,created_by) VALUES (?,?,?)",u.getId(),operator,a.get("approved_by"));
         db.update("""
             INSERT INTO location_operating_model_revision(location_id,operating_model,operator_id,platform_commission,space_commission,settlement_cycle,created_by)
             VALUES (?,'OPERATOR_MANAGED',?,?,?,?,?)
-            """,location,operator,a.get("platform_commission"),a.get("space_commission"),a.get("settlement_cycle"),a.get("approved_by"));
+            """,location,operator,margin==null?a.get("platform_commission"):margin.platformFee(),margin==null?a.get("space_commission"):margin.revenueShare(),a.get("settlement_cycle"),a.get("approved_by"));
         // Reuse the existing location-scoped Admin permission model, not a parallel role.
         db.update("UPDATE users SET default_location_id=? WHERE id=?",location,u.getId());
         db.update("INSERT INTO user_location_access(user_id,location_id,role,active) VALUES (?,?,'ADMIN',true)",u.getId(),location);
