@@ -60,6 +60,8 @@ public class ProductCatalogService {
     private InventoryRepository legacyInventoryRepository;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.broandbro.qrapp.mrp.MrpBatchBook mrpBatchBook;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private OperatorAccess operatorAccess;
 
     @Transactional(readOnly = true)
     public List<ProductResponse> publicProducts(Long locationId) {
@@ -149,6 +151,7 @@ public class ProductCatalogService {
         applyLocationPricing(assignment, request.getMrp(), request.getCostPrice(), request.getCategoryName());
         assignment.setVisible(!Boolean.FALSE.equals(request.getVisible()));
         assignment.setAvailable(!Boolean.FALSE.equals(request.getAvailable()));
+        shareWithOperator(assignment, request.getOperatorSharePercent(), false);
         assignment = locationProductRepository.save(assignment);
         createInventory(assignment, request.getInitialStock(), request.getLowStockThreshold(), actor.getId());
         syncProjection(assignment);
@@ -168,6 +171,7 @@ public class ProductCatalogService {
         applyLocationPricing(assignment, request.getMrp(), request.getCostPrice(), request.getCategoryName());
         assignment.setVisible(!Boolean.FALSE.equals(request.getVisible()));
         assignment.setAvailable(!Boolean.FALSE.equals(request.getAvailable()));
+        shareWithOperator(assignment, request.getOperatorSharePercent(), true);
         ProductInventory inventory = inventoryRepository.findByLocationProductId(assignment.getId())
                 .orElseThrow(() -> new IllegalStateException("Inventory is not configured for this assignment"));
         if (request.getAvailableQuantity() != null
@@ -236,6 +240,7 @@ public class ProductCatalogService {
         applyLocationPricing(assignment, request.getMrp(), request.getCostPrice(), request.getCategoryName());
         assignment.setVisible(Boolean.TRUE.equals(request.getVisible()));
         assignment.setAvailable(Boolean.TRUE.equals(request.getAvailable()));
+        shareWithOperator(assignment, request.getOperatorSharePercent(), false);
         assignment = locationProductRepository.save(assignment);
         createInventory(assignment, request.getInitialStock(), request.getLowStockThreshold(), actor.getId());
         syncProjection(assignment);
@@ -305,6 +310,7 @@ public class ProductCatalogService {
         applyLocationPricing(assignment, request.getMrp(), request.getCostPrice(), request.getCategoryName());
         assignment.setVisible(!Boolean.FALSE.equals(request.getVisible()));
         assignment.setAvailable(!Boolean.FALSE.equals(request.getAvailable()));
+        shareWithOperator(assignment, request.getOperatorSharePercent(), true);
         ProductInventory inventory = inventoryRepository.findByLocationProductId(assignment.getId())
                 .orElseThrow(() -> new IllegalStateException("Inventory is not configured for this assignment"));
         inventory.setLowStockThreshold(request.getLowStockThreshold() == null ? 5L : request.getLowStockThreshold());
@@ -318,7 +324,7 @@ public class ProductCatalogService {
             ProductLocationSettingsRequest request, Authentication authentication) {
         User actor = actor(authentication);
         requireLocation(actor, locationId);
-        if (request.getVisible() == null && request.getLowStockThreshold() == null)
+        if (request.getVisible() == null && request.getLowStockThreshold() == null && request.getOperatorSharePercent() == null)
             throw new IllegalArgumentException("Choose a location setting to update");
         if (request.getLowStockThreshold() != null && request.getLowStockThreshold() < 0)
             throw new IllegalArgumentException("Stock alert cannot be negative");
@@ -326,6 +332,8 @@ public class ProductCatalogService {
         ProductInventory inventory = inventoryRepository.findByLocationProductIdForUpdate(assignment.getId())
                 .orElseThrow(() -> new IllegalStateException("Inventory is not configured for this assignment"));
         if (request.getVisible() != null) assignment.setVisible(request.getVisible());
+        if (request.getOperatorSharePercent() != null || Boolean.TRUE.equals(request.getVisible()))
+            shareWithOperator(assignment, request.getOperatorSharePercent(), true);
         if (request.getLowStockThreshold() != null) {
             inventory.setLowStockThreshold(request.getLowStockThreshold());
             inventoryRepository.save(inventory);
@@ -804,6 +812,21 @@ public class ProductCatalogService {
         assignment.setSellingPrice(mrp);
     }
 
+    /**
+     * Where an operator runs the food court, customers see a product only once the operator's share is decided, so that the
+     * operator always knows it first. {@code ask} refuses to show it; otherwise it is saved but stays hidden. Null keeps the share.
+     */
+    private void shareWithOperator(LocationProduct assignment, BigDecimal percent, boolean ask) {
+        if (operatorAccess == null || !operatorAccess.runByOperator(assignment.getLocation().getId())) return;
+        if (percent != null) assignment.setOperatorSharePercent(percent);
+        BigDecimal share = assignment.getOperatorSharePercent();
+        if (share != null && share.signum() > 0 && assignment.getCostPrice().signum() == 0)
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Enter what you pay for this product first, so that the profit can be worked out.");
+        if (share != null || !Boolean.TRUE.equals(assignment.getVisible())) return;
+        if (ask) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Set the operator's share before customers can see this product. It can be 0%.");
+        assignment.setVisible(false);
+    }
+
     private void createInventory(LocationProduct assignment, Long stock, Long threshold, Long changedBy) {
         ProductInventory inventory = new ProductInventory();
         inventory.setLocationProduct(assignment);
@@ -838,7 +861,7 @@ public class ProductCatalogService {
                 .brand(product.getBrand()).categoryName(assignment.getCategoryName())
                 .description(product.getDescription()).mrp(assignment.getMrp()).costPrice(assignment.getCostPrice())
                 .profitMarginPercent(profitMarginPercent(assignment.getMrp(), assignment.getCostPrice()))
-                .sellingPrice(assignment.getMrp())
+                .sellingPrice(assignment.getMrp()).operatorSharePercent(assignment.getOperatorSharePercent())
                 .taxableAmount(tax.taxableAmount()).totalTax(tax.totalTax()).totalAmount(tax.totalAmount())
                 .taxProfileId(product.getTaxProfile() == null ? null : product.getTaxProfile().getId())
                 .hsnSac(product.getHsnSac()).imageUrl(product.getImageUrl()).active(product.getActive())

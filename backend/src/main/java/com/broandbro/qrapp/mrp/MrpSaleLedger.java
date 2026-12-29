@@ -95,9 +95,10 @@ public class MrpSaleLedger {
               CASE WHEN s.status IS NULL OR s.status<>'ALLOCATED' OR s.reversed THEN 'STOCK REVIEW'
                 WHEN NOT s.tax_verified OR oi.taxable_amount IS NULL OR oi.total_tax IS NULL THEN 'TAX REVIEW'
                 WHEN c.pending THEN 'ITC REVIEW' ELSE 'READY' END status,
-              t.operator_pct,t.venue_pct,t.platform_pct
+              t.operator_pct,t.venue_pct,t.platform_pct,sc.unit_amount*oi.quantity AS decided
             FROM orders o JOIN order_item oi ON oi.order_id=o.id JOIN menu_item mi ON mi.id=oi.item_id
             LEFT JOIN mrp_sale_cost s ON s.order_item_id=oi.id LEFT JOIN costs c ON c.order_item_id=oi.id
+            LEFT JOIN operator_product_credit sc ON sc.order_item_id=oi.id
             LEFT JOIN LATERAL (SELECT operator_pct,venue_pct,platform_pct FROM mrp_margin_terms t
               WHERE t.location_id=o.location_id AND t.effective_date<=o.created_at::date ORDER BY effective_date DESC LIMIT 1) t ON true
             WHERE o.location_id=? AND o.created_at>=? AND o.created_at<? AND mi.product_type='RETAIL_PRODUCT'
@@ -108,8 +109,8 @@ public class MrpSaleLedger {
               CASE WHEN margin IS NOT NULL AND platform_pct IS NOT NULL THEN least(round(greatest(margin,0)*platform_pct/100,2), greatest(margin,0)-round(greatest(margin,0)*venue_pct/100,2)) END platform_share FROM lines
           )
           SELECT id,order_number AS "orderNumber",sale_date AS "saleDate",name,quantity,sales,gst,taxable,gross_cost AS "grossCost",credit,
-            margin,status,venue_share AS "venueShare",platform_share AS "platformShare",
-            CASE WHEN margin IS NOT NULL AND operator_pct IS NOT NULL THEN margin-venue_share-platform_share END AS "operatorShare"
+            margin,status,CASE WHEN decided IS NULL THEN venue_share END AS "venueShare",CASE WHEN decided IS NULL THEN platform_share ELSE margin-decided END AS "platformShare",
+            CASE WHEN decided IS NOT NULL THEN decided WHEN margin IS NOT NULL AND operator_pct IS NOT NULL THEN margin-venue_share-platform_share END AS "operatorShare"
           FROM shares ORDER BY sale_date DESC,id DESC
           """,location,from.atStartOfDay(),to.plusDays(1).atStartOfDay(),location,from.atStartOfDay(),to.plusDays(1).atStartOfDay());
     }

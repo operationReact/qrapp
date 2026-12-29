@@ -48,7 +48,7 @@ class PartyOrderFlowTest {
         service.createPartyOrder(new PartyOrderCreateRequest(LocalDateTime.now().plusDays(9), 40, List.of("Biryani"), "Block B", "Birthday",
                 "PARTY", null, null, null, null, null, locationId), CUSTOMER);
     }
-    private void price(String amount) { service.submitEstimate(5L, new PartyOrderEstimateRequest(null, new BigDecimal(amount), "INR", null, null, null), "boss", ALL); }
+    private void price(String amount) { service.submitEstimate(5L, new PartyOrderEstimateRequest(null, new BigDecimal(amount), null, "INR", null, null, null), "boss", ALL); }
     private void at(PartyOrderStatus status) { assertThat(order.getStatus()).isEqualTo(status); }
     private void refused(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) { assertThatThrownBy(call).isInstanceOf(ResponseStatusException.class); }
     private void cancelByTeam() { service.updateStatus(5L, new PartyOrderStatusUpdateRequest(PartyOrderStatus.CANCELLED), "boss", ALL); }
@@ -103,7 +103,7 @@ class PartyOrderFlowTest {
 
     @Test void aPriceNeedsAnAmount() {
         book(null);
-        refused(() -> service.submitEstimate(5L, new PartyOrderEstimateRequest(List.of(), null, "INR", null, null, null), "boss", ALL));
+        refused(() -> service.submitEstimate(5L, new PartyOrderEstimateRequest(List.of(), null, null, "INR", null, null, null), "boss", ALL));
         at(PartyOrderStatus.NEW);
     }
 
@@ -121,5 +121,18 @@ class PartyOrderFlowTest {
         assertThat(order.getCallbackRequested()).isTrue();
         service.markCalled(5L, ALL);
         assertThat(order.getCallbackRequested()).isFalse();
+    }
+
+    @Test void oneCostForTheWholePartyGivesTheProfit() {
+        book(null);
+        service.submitEstimate(5L, new PartyOrderEstimateRequest(null, new BigDecimal("10000"), new BigDecimal("7500"), "INR", null, null, null), "boss", ALL);
+        assertThat(order.getEstimatedTotalProfit()).isEqualByComparingTo("2500");
+        var dish = new com.broandbro.qrapp.dto.partyorder.PartyOrderMenuItemEstimate("Biryani", null, new BigDecimal("300"), null);
+        service.submitEstimate(5L, new PartyOrderEstimateRequest(List.of(dish), null, new BigDecimal("8000"), "INR", null, null, null), "boss", ALL);
+        assertThat(order.getEstimatedTotalAmount()).isEqualByComparingTo("12000"); // 300 x 40 guests
+        assertThat(order.getEstimatedTotalProfit()).isEqualByComparingTo("4000");
+        refused(() -> service.submitEstimate(5L, new PartyOrderEstimateRequest(List.of(dish), null, null, "INR", null, null, null), "boss", ALL));
+        price("9000"); // a price alone says nothing about the profit
+        assertThat(order.getEstimatedTotalProfit()).isNull();
     }
 }

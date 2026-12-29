@@ -27,10 +27,16 @@ class OperatorSettlementDatabaseTest extends OperatingModelDatabaseTest {
                 db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
             }
         }
-        db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY, product_type TEXT DEFAULT 'PREPARED_FOOD')");
+        db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY, product_type TEXT DEFAULT 'PREPARED_FOOD', product_id BIGINT, location_id BIGINT DEFAULT 1)");
         db.execute("CREATE TABLE order_item(id BIGSERIAL PRIMARY KEY, order_id BIGINT, item_id BIGINT, quantity INT)");
         db.execute("CREATE TABLE order_item_addon(order_item_id BIGINT, price_delta NUMERIC(10,2))");
         try(var in=new ClassPathResource("db/migration/V220__operator_fixed_payout.sql").getInputStream()){
+            db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
+        }
+        db.execute("CREATE TABLE IF NOT EXISTS tax_profile(id BIGINT PRIMARY KEY, gst_rate NUMERIC(7,4))");
+        db.execute("CREATE TABLE product_master(id BIGINT PRIMARY KEY, name TEXT, brand TEXT, variant_identity TEXT, image_url TEXT, is_active BOOLEAN DEFAULT true, tax_profile_id BIGINT)");
+        db.execute("CREATE TABLE location_product(id BIGINT PRIMARY KEY, product_id BIGINT, location_id BIGINT, mrp NUMERIC(19,2), cost_price NUMERIC(19,2), is_visible BOOLEAN DEFAULT true)");
+        try(var in=new ClassPathResource("db/migration/V222__operator_share_per_product.sql").getInputStream()){
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
         db.update("INSERT INTO operator_onboarding(id,location_id,invited_business,contact_name,email,phone,status,invite_expires_at,operator_id,created_by) VALUES (99,1,'Fixture','Contact','fixture@example.invalid','0000000000','ACTIVE',now(),1,'test')");
@@ -118,5 +124,41 @@ class OperatorSettlementDatabaseTest extends OperatingModelDatabaseTest {
         db.execute("INSERT INTO order_item_addon SELECT id,10 FROM order_item WHERE order_id=214");
         db.execute("UPDATE orders SET payment_method='WALLET'");
         assertAmount("284",finance.approve(create(4,3),approval(),auth).get("approvedAmount")); // 87*3 + 30 - 4 - 3
+    }
+    /** Rs 105 with 5% GST is Rs 100; it cost Rs 60, so the profit is Rs 40. */
+    private void product(int id,String percent){
+        db.update("INSERT INTO product_master(id,name) VALUES (?,'Ours')",id);
+        db.update("INSERT INTO location_product(id,product_id,location_id,mrp,cost_price,operator_share_percent) VALUES (?,?,1,105,60,CAST(? AS numeric))",id,id,percent);
+        db.update("INSERT INTO menu_item(id,product_type,product_id) VALUES (?,'RETAIL_PRODUCT',?)",id,id);
+    }
+    @Test void ourOwnProductsPayTheOperatorTheShareShownWhenSold(){
+        agreement(1,8,5);
+        db.execute("INSERT INTO menu_item(id,operator_credit) VALUES (1,30)");
+        product(50,"25");product(51,"0");product(52,null);
+        order(221,"COMPLETED","PAID",false);sold(221,50,2); // 25% of 40, twice: 20
+        order(222,"COMPLETED","PAID",false);sold(222,1,1);sold(222,50,1);sold(222,51,1); // 30 + 10 + 0
+        order(223,"COMPLETED","PAID",false);sold(223,51,1); // nothing shared: 0, not a percentage of the sale
+        db.execute("UPDATE orders SET payment_method='WALLET'");
+        db.execute("UPDATE location_product SET operator_share_percent=50 WHERE id=50"); // only later sales
+        assertAmount("60",finance.approve(create(4,3),approval(),auth).get("approvedAmount"));
+        assertEquals(java.util.List.of(new BigDecimal("10.00"),new BigDecimal("20.00")),db.queryForList("SELECT unit_amount FROM operator_product_share_log WHERE location_product_id=50 ORDER BY id",BigDecimal.class));
+        db.execute("UPDATE location_product SET is_visible=false WHERE id=50");
+        assertEquals(2,db.queryForObject("SELECT count(*) FROM operator_product_share_log WHERE location_product_id=50",Integer.class),"Only a changed share is logged");
+        db.execute("UPDATE location_product SET cost_price=200 WHERE id=50");
+        assertAmount("0",db.queryForObject("SELECT operator_product_share(50)",BigDecimal.class));
+    }
+    @Test void theOperatorSeesTheirShareAndWhatItEarned(){
+        agreement(1,8,5);product(50,"25");product(52,null);
+        order(231,"COMPLETED","PAID",false);sold(231,50,3);
+        order(232,"ORDER_PLACED","PAID",false);sold(232,50,5); // not finished, not earned
+        db.execute("UPDATE location_product SET operator_share_percent=50 WHERE id=50");
+        var users=mock(com.broandbro.qrapp.service.UserService.class);
+        when(users.findByPhone(any())).thenReturn(java.util.Optional.of(new com.broandbro.qrapp.entity.User()));
+        var page=new OperatorExtraIncomeController(db,users,mock(com.broandbro.qrapp.service.LocationAccessService.class)).read(1L,auth);
+        @SuppressWarnings("unchecked") var products=(java.util.List<java.util.Map<String,Object>>)page.get("products");
+        assertEquals(2,products.size());
+        var ours=products.get(0);
+        assertAmount("20",ours.get("amount"));assertAmount("10",ours.get("before"));assertAmount("40",ours.get("profit"));assertAmount("30",ours.get("earned"));
+        assertNull(products.get(1).get("sharePercent"));
     }
 }

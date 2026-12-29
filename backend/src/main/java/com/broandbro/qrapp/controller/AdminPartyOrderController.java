@@ -4,6 +4,7 @@ import com.broandbro.qrapp.dto.partyorder.*;
 import com.broandbro.qrapp.entity.User;
 import com.broandbro.qrapp.enums.PartyOrderStatus;
 import com.broandbro.qrapp.service.LocationAccessService;
+import com.broandbro.qrapp.service.OperatorAccess;
 import com.broandbro.qrapp.service.PartyOrderService;
 import com.broandbro.qrapp.service.UserService;
 import jakarta.validation.Valid;
@@ -36,6 +37,7 @@ public class AdminPartyOrderController {
     private final PartyOrderService partyOrderService;
     private final LocationAccessService locationAccessService;
     private final UserService userService;
+    private final OperatorAccess operators;
 
     // ── List all ──────────────────────────────────────────────────────────────
 
@@ -153,7 +155,9 @@ public class AdminPartyOrderController {
 
     private Optional<List<Long>> resolveScope(Authentication authentication, Long locationId) {
         User user = requireUser(authentication);
-        return locationAccessService.resolveDashboardLocationScope(user, locationId);
+        // An operator gets a party only when Bro & Bro asks them, without the customer's price: see PartyOrderBidController.
+        return locationAccessService.resolveDashboardLocationScope(user, locationId)
+                .map(ids -> ids.stream().filter(id -> !operators.limited(user, id)).toList());
     }
 
     private User requireUser(Authentication authentication) {

@@ -20,6 +20,7 @@ public class ProductResponse {
     private BigDecimal costPrice;
     private BigDecimal profitMarginPercent;
     private BigDecimal sellingPrice;
+    private BigDecimal operatorSharePercent;
     private BigDecimal taxableAmount;
     private BigDecimal totalTax;
     private BigDecimal totalAmount;

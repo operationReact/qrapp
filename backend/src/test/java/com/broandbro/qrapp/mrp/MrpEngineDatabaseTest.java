@@ -43,6 +43,7 @@ class MrpEngineDatabaseTest {
         db.execute("CREATE TABLE orders(id BIGINT PRIMARY KEY,order_number TEXT,location_id BIGINT,created_at TIMESTAMP,status TEXT,payment_status TEXT,pre_order BOOLEAN,refund_amount NUMERIC)");
         db.execute("CREATE TABLE order_item(id BIGINT PRIMARY KEY,order_id BIGINT,item_id BIGINT,quantity INT,total_customer_price NUMERIC,total_tax NUMERIC,taxable_amount NUMERIC)");
         db.execute("CREATE TABLE order_refunds(id BIGINT PRIMARY KEY,order_id BIGINT)");
+        db.execute("CREATE TABLE operator_product_credit(order_item_id BIGINT PRIMARY KEY,share_percent NUMERIC,unit_amount NUMERIC)");
         try(var in=new ClassPathResource("db/migration/V210__mrp_purchase_margin_engine.sql").getInputStream()){db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));}
         try(var in=new ClassPathResource("db/migration/V211__mrp_gst_reconciliation.sql").getInputStream()){db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));}
         db.execute("CREATE TABLE tax_profile(id BIGSERIAL PRIMARY KEY,code TEXT UNIQUE,name TEXT,tax_type TEXT,gst_rate NUMERIC,cgst_rate NUMERIC,sgst_rate NUMERIC,igst_rate NUMERIC,active BOOLEAN,effective_from DATE,itc_eligible BOOLEAN)");
@@ -78,6 +79,8 @@ class MrpEngineDatabaseTest {
         capture();assertEquals("ITC REVIEW",report().get("status"));assertNull(report().get("margin"));
         db.execute("UPDATE mrp_purchase_batch SET itc_status='ELIGIBLE'");
         var row=report();money("19.05",row.get("margin"));money("2.86",row.get("venueShare"));money("1.91",row.get("platformShare"));money("14.28",row.get("operatorShare"));
+        db.execute("INSERT INTO operator_product_credit VALUES(1,20,3.81)"); // decided for this product, so the old rule no longer applies
+        row=report();money("3.81",row.get("operatorShare"));money("15.24",row.get("platformShare"));assertNull(row.get("venueShare"));
         db.execute("INSERT INTO order_refunds VALUES(1,1)");
         assertTrue(ledger.report(null,1L,day,day).isEmpty());
         ledger.reverse(1L);ledger.reverse(1L);

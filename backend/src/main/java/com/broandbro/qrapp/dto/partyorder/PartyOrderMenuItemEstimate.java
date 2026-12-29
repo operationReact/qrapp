@@ -20,7 +20,7 @@ public record PartyOrderMenuItemEstimate(
         @DecimalMin(value = "0.0", inclusive = false, message = "Quoted price must be positive")
         BigDecimal quotedPrice,
 
-        @NotNull(message = "Estimated cost is required")
+        /** Left out when the whole party has one cost. */
         @DecimalMin(value = "0.0", message = "Estimated cost must be non-negative")
         BigDecimal estimatedCost
 ) {}
