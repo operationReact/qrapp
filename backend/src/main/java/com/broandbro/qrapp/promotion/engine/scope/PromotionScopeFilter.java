@@ -39,7 +39,7 @@ public class PromotionScopeFilter {
 
             if (!anyMatch) {
                 String reason = switch (entry.getKey()) {
-                    case RESTAURANT -> "This promotion is valid only at specific restaurants";
+                    case RESTAURANT -> "This offer runs at another food court";
                     case CATEGORY   -> "Add an item from the required category to use this promotion";
                     case MENU_ITEM  -> "Add the required item to your cart to use this promotion";
                 };

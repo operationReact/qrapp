@@ -3,6 +3,10 @@ package com.broandbro.qrapp.promotion.service;
 import com.broandbro.qrapp.promotion.dto.CreatePromotionRequest;
 import com.broandbro.qrapp.promotion.dto.PromotionResponse;
 import com.broandbro.qrapp.promotion.engine.reward.RewardEngine;
+import com.broandbro.qrapp.promotion.engine.rule.RuleParams;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 import com.broandbro.qrapp.promotion.entity.Promotion;
 import com.broandbro.qrapp.promotion.entity.PromotionReward;
 import com.broandbro.qrapp.promotion.entity.PromotionRuleEntity;
@@ -206,6 +210,9 @@ public class AdminPromotionService {
         if (!promotionRepository.existsById(id)) {
             throw new IllegalArgumentException("Promotion not found: " + id);
         }
+        if (usageRepository.existsByPromotionId(id)) {
+            throw new IllegalStateException("Orders have used this promotion, so it stays in your records. Switch it off instead.");
+        }
         promotionRepository.deleteById(id);
     }
 
@@ -259,12 +266,33 @@ public class AdminPromotionService {
             throw new IllegalArgumentException("The code " + req.getCode().toUpperCase() + " is already used by another promotion.");
         if (req.getStartsAt() != null && req.getExpiresAt() != null && !req.getExpiresAt().isAfter(req.getStartsAt()))
             throw new IllegalArgumentException("The end must be after the start.");
+        if (req.getRules() != null) req.getRules().forEach(AdminPromotionService::validateRule);
         CreatePromotionRequest.RewardRequest reward = req.getReward();
         if (reward == null) throw new IllegalArgumentException("Choose what customers get.");
         if (RewardType.FREE_DELIVERY.name().equals(reward.getRewardType())) return;
         if (reward.getValue() == null || reward.getValue().signum() <= 0) throw new IllegalArgumentException("Enter a discount above zero.");
         if (RewardType.PERCENTAGE_DISCOUNT.name().equals(reward.getRewardType()) && reward.getValue().compareTo(java.math.BigDecimal.valueOf(100)) > 0)
             throw new IllegalArgumentException("A percentage can't be more than 100.");
+    }
+
+    private static void validateRule(CreatePromotionRequest.RuleRequest rule) {
+        JsonNode params = RuleParams.read(rule.getParams());
+        switch (RuleType.valueOf(rule.getRuleType())) {
+            case INACTIVE_DAYS -> { if (params.path("days").asInt(0) < 1) throw new IllegalArgumentException("Enter how many days without an order."); }
+            case PAST_ORDERS -> { if (params.path("orders").asInt(0) < 1) throw new IllegalArgumentException("Enter how many orders a regular has placed."); }
+            case CUSTOMER -> { if (params.path("userId").asLong(0) < 1) throw new IllegalArgumentException("This personal code has lost its customer. Close it and try again."); }
+            case TIME_WINDOW -> {
+                for (JsonNode day : params.path("days")) if (day.asInt(0) < 1 || day.asInt() > 7) throw new IllegalArgumentException("Choose the days again.");
+                try {
+                    LocalTime from = params.hasNonNull("from") ? LocalTime.parse(params.get("from").asText()) : LocalTime.MIN;
+                    LocalTime to = params.hasNonNull("to") ? LocalTime.parse(params.get("to").asText()) : LocalTime.MAX;
+                    if (!to.isAfter(from)) throw new IllegalArgumentException("The hours must end after they start.");
+                } catch (DateTimeParseException e) {
+                    throw new IllegalArgumentException("Check the hours.");
+                }
+            }
+            default -> { }
+        }
     }
 
     private <E extends Enum<E>> E parseEnum(Class<E> cls, String value, E defaultValue) {

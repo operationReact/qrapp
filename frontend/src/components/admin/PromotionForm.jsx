@@ -5,7 +5,7 @@ import { CaretRightIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { categoriesOptions, menuOptions } from "@/query/options/menu";
-import { businessNow, cleanCode, conditions, endAfter, giveawayWarning, promotionForm, promotionPayload, promotionProblem, promotionTitle, suggestedCode } from "@/lib/promotionForm";
+import { businessNow, cleanCode, conditions, endAfter, giveawayWarning, promotionForm, promotionPayload, promotionProblem, promotionTitle, suggestedCode, workedExample } from "@/lib/promotionForm";
 import { rupees } from "@/lib/expenseBills";
 import "@/styles/expense-khata.css";
 import "@/styles/promotion-form.css";
@@ -17,13 +17,17 @@ const COMBINE = [
   ["MULTIPLE_ALLOWED", "With other offers", "Works alongside offers that also allow it"],
 ];
 
+const AUDIENCES = [["EVERYONE", "Everyone"], ["NEW", "New customers"], ["REGULARS", "Regulars"], ["AWAY", "Been away"]];
+const WEEK = [["Mon", "Monday"], ["Tue", "Tuesday"], ["Wed", "Wednesday"], ["Thu", "Thursday"], ["Fri", "Friday"], ["Sat", "Saturday"], ["Sun", "Sunday"]];
+
 /** Creates a promotion, or edits the one given. onSave resolves with an error message, or nothing when it saved. */
-export default function PromotionForm({ promotion, onSave, onClose }) {
-  const [form, setForm] = useState(() => promotionForm(promotion));
+export default function PromotionForm({ promotion, draft, locations = [], onSave, onClose }) {
+  const [form, setForm] = useState(() => promotionForm(promotion, draft));
   const [saving, setSaving] = useState(false), [tried, setTried] = useState(false), [error, setError] = useState("");
   const change = patch => { setError(""); setForm(f => ({ ...f, ...patch })); };
   const problem = promotionProblem(form), percent = form.rewardType === "PERCENTAGE_DISCOUNT", free = form.rewardType === "FREE_DELIVERY", automatic = form.promoType === "AUTOMATIC_DISCOUNT";
-  const title = promotionTitle(form), code = suggestedCode(form), warning = giveawayWarning(form), now = businessNow(), from = form.startsAt > now ? form.startsAt : now;
+  const title = promotionTitle(form), code = suggestedCode(form), warning = giveawayWarning(form), example = workedExample(form), personal = form.otherRules.some(r => r.ruleType === "CUSTOMER"), now = businessNow(), from = form.startsAt > now ? form.startsAt : now;
+  const places = form.scopes.filter(s => s.scopeType === "RESTAURANT"), food = form.scopes.filter(s => s.scopeType !== "RESTAURANT");
   // An older server doesn't say which rules a promotion has, and saving would then remove them.
   const stale = promotion && !promotion.rules;
 
@@ -59,6 +63,7 @@ export default function PromotionForm({ promotion, onSave, onClose }) {
             {percent && <label className="kh-field">Most you'll give<span className="pf-money pf-pre"><i>₹</i><input type="number" inputMode="decimal" min="0" step="any" placeholder="No limit" {...field("cap")} /></span>{note("cap")}</label>}
             <label className={`kh-field ${percent || free ? "pf-full" : ""}`}>Minimum order<span className="pf-money pf-pre"><i>₹</i><input type="number" inputMode="decimal" min="0" step="any" placeholder="None" {...field("minimum")} /></span>{note("minimum")}</label>
           </div>
+          {example && <p className="pf-sum">{example.text}</p>}
           {warning && <p className="pf-caution"><WarningIcon weight="fill" />{warning}</p>}
           {free && <p className="pf-caution"><WarningIcon weight="fill" />Your app doesn't charge for delivery, so this saves customers ₹0 today.</p>}
         </fieldset>
@@ -66,7 +71,7 @@ export default function PromotionForm({ promotion, onSave, onClose }) {
         <fieldset className="pf-q"><legend>How do they get it?</legend>
           <div className="pf-seg">{[["COUPON_CODE", "Coupon code"], ["AUTOMATIC_DISCOUNT", "No code"]].map(([k, v]) => <button key={k} type="button" aria-pressed={form.promoType === k} onClick={() => change({ promoType: k })}>{v}</button>)}</div>
           {automatic
-            ? <p className="pf-caution"><WarningIcon weight="fill" /><span><b>Don't use this yet.</b> The cart shows a no-code discount, but the order is still charged in full. Use a coupon code: the cart already applies the best one by itself.</span></p>
+            ? <p className="pf-hint">It comes off the bill by itself. When more than one fits, the customer gets the one that saves them most. Pre-orders don't get no-code offers.</p>
             : <div className="pf-grid"><label className="kh-field pf-full">Code<input type="text" autoCapitalize="characters" autoComplete="off" spellCheck="false" placeholder="SAVE120" {...field("code", { className: "pf-code", onChange: e => change({ code: cleanCode(e.target.value) }) })} />{note("code")}</label></div>}
           {!automatic && code && code !== form.code && !promotion && <div className="pf-chips"><button type="button" className="pf-chip" onClick={() => change({ code })}>Use {code}</button></div>}
           {!automatic && <p className="pf-hint">Customers see it under offers in the cart. The best offer they qualify for is applied for them.</p>}
@@ -89,15 +94,34 @@ export default function PromotionForm({ promotion, onSave, onClose }) {
             <button type="button" className="pf-chip" aria-pressed={!form.expiresAt} onClick={() => change({ expiresAt: "" })}>No end</button>
           </div>
           <p className="pf-hint">{form.startsAt ? "" : "With no start time it begins as soon as you save. "}Times are Indian time.</p>
+          <label className="pf-toggle" style={{ marginTop: 14 }}><span>Only on some days or hours<small>By when the order is placed</small></span><Switch checked={form.timed} onCheckedChange={v => change({ timed: Boolean(v) })} /></label>
+          {form.timed && <>
+            <div className="pf-week" role="group" aria-label="Days">{WEEK.map(([short, long], i) => <button key={short} type="button" aria-label={long} aria-pressed={form.days.includes(i + 1)} onClick={() => change({ days: form.days.includes(i + 1) ? form.days.filter(d => d !== i + 1) : [...form.days, i + 1] })}>{short}</button>)}</div>
+            {form.days.length === 0 && <p className="pf-hint">No day chosen means every day.</p>}
+            <div className="pf-grid"><label className="kh-field">From<input type="time" {...field("from")} />{note("from")}</label><label className="kh-field">To<input type="time" {...field("to")} />{note("to")}</label></div>
+          </>}
         </section>
 
         <section className="pf-q"><h3>Who can use it?</h3>
-          <label className="pf-toggle"><span>First order only<small>For customers who haven't ordered before</small></span><Switch checked={form.firstOrder} onCheckedChange={v => change({ firstOrder: Boolean(v) })} /></label>
+          {personal ? <p className="pf-hint" style={{ marginTop: 0 }}>This is a personal code. Only the customer who earned it can use it.</p> : <>
+            <div className="pf-seg pf-four">{AUDIENCES.map(([k, v]) => <button key={k} type="button" aria-pressed={form.audience === k} onClick={() => change({ audience: k, ...(k === "NEW" && { perUser: "1" }) })}>{v}</button>)}</div>
+            {form.audience === "NEW" && <p className="pf-hint">Customers who haven't placed an order at any food court.</p>}
+            {form.audience === "REGULARS" && <div className="pf-grid"><label className="kh-field pf-full">Orders they have placed, at least<input type="number" inputMode="numeric" min="1" {...field("audienceOrders")} />{note("audienceOrders")}</label></div>}
+            {form.audience === "AWAY" && <div className="pf-grid"><label className="kh-field pf-full">Days since their last order, at least<input type="number" inputMode="numeric" min="1" {...field("audienceDays")} />{note("audienceDays")}</label></div>}
+            {form.audience === "AWAY" && <p className="pf-hint">They must have ordered before. Other customers don't see this offer.</p>}
+          </>}
           <div className="pf-grid">
             <label className="kh-field">Uses per customer<input type="number" inputMode="numeric" min="1" placeholder="No limit" {...field("perUser")} />{note("perUser")}</label>
             <label className="kh-field">Uses in total<input type="number" inputMode="numeric" min="1" placeholder="No limit" {...field("total")} />{note("total")}</label>
           </div>
         </section>
+
+        {(locations.length > 0 || places.length > 0) && <section className="pf-q"><h3>Where?</h3>
+          <div className="pf-chips" style={{ marginTop: 0 }} role="group" aria-label="Food courts">
+            <button type="button" className="pf-chip" aria-pressed={!places.length} onClick={() => change({ scopes: food })}>Every food court</button>
+            {[...locations.map(l => ({ id: String(l.id), name: l.name })), ...places.filter(s => !locations.some(l => String(l.id) === s.scopeId)).map(s => ({ id: s.scopeId, name: `Food court ${s.scopeId}` }))].map(l => { const on = places.some(s => s.scopeId === l.id); return <button key={l.id} type="button" className="pf-chip" aria-pressed={on} onClick={() => change({ scopes: on ? form.scopes.filter(s => s.scopeType !== "RESTAURANT" || s.scopeId !== l.id) : [...form.scopes, { scopeType: "RESTAURANT", scopeId: l.id }] })}>{l.name}</button>; })}
+          </div>
+        </section>}
 
         <section className="pf-q"><h3>On which food?</h3><Targets scopes={form.scopes} onChange={scopes => change({ scopes })} /></section>
 
@@ -113,7 +137,7 @@ export default function PromotionForm({ promotion, onSave, onClose }) {
     </DialogContent>
   </Dialog>;
 }
-PromotionForm.propTypes = { promotion: PropTypes.object, onSave: PropTypes.func.isRequired, onClose: PropTypes.func.isRequired };
+PromotionForm.propTypes = { promotion: PropTypes.object, draft: PropTypes.object, locations: PropTypes.array, onSave: PropTypes.func.isRequired, onClose: PropTypes.func.isRequired };
 
 function Coupon({ form, title, now }) {
   const percent = form.rewardType === "PERCENTAGE_DISCOUNT", free = form.rewardType === "FREE_DELIVERY", set = Number(form.value) > 0;
@@ -127,7 +151,7 @@ Coupon.propTypes = { form: PropTypes.object.isRequired, title: PropTypes.string,
 
 /** Food an order must include. Names are shown; ids are saved. */
 function Targets({ scopes, onChange }) {
-  const [choosing, setChoosing] = useState(scopes.length > 0), [search, setSearch] = useState("");
+  const [choosing, setChoosing] = useState(() => scopes.some(s => s.scopeType !== "RESTAURANT")), [search, setSearch] = useState("");
   const categories = useQuery({ ...categoriesOptions(), enabled: choosing }), items = useQuery({ ...menuOptions(), enabled: choosing });
   const options = useMemo(() => [
     ...(categories.data || []).map(c => ({ scopeType: "CATEGORY", scopeId: String(c.id), name: c.name })),
@@ -147,7 +171,6 @@ function Targets({ scopes, onChange }) {
         : <p className="pf-hint">{categories.isFetching || items.isFetching ? "Loading your menu…" : options.length ? "Nothing matches that." : "Choose a location on the Promotions page to see its menu."}</p>}
       <p className="pf-hint">The order must include {hasBoth ? "one of these categories and one of these dishes" : "at least one of these"}. The discount then applies to the whole order.</p>
     </>}
-    {places.length > 0 && <p className="pf-hint">This promotion is limited to certain locations. That stays as it is.</p>}
   </div>;
 }
 Targets.propTypes = { scopes: PropTypes.array.isRequired, onChange: PropTypes.func.isRequired };

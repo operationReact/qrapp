@@ -5,6 +5,7 @@ import com.broandbro.qrapp.dto.ApplyCouponResponse;
 import com.broandbro.qrapp.entity.User;
 import com.broandbro.qrapp.promotion.dto.ValidatePromotionRequest;
 import com.broandbro.qrapp.promotion.dto.ValidatePromotionResponse;
+import com.broandbro.qrapp.promotion.engine.rule.RuleParams;
 import com.broandbro.qrapp.promotion.entity.Promotion;
 import com.broandbro.qrapp.promotion.exception.PromotionIneligibleException;
 import com.broandbro.qrapp.promotion.exception.PromotionNotFoundException;
@@ -132,7 +133,7 @@ public class CouponController {
     public ResponseEntity<List<Map<String, Object>>> getAvailableCoupons() {
         List<Promotion> promotions = promotionRepository.findActiveCandidates(LocalDateTime.now());
         List<Map<String, Object>> result = promotions.stream()
-                .filter(p -> p.getCode() != null)   // code-based only
+                .filter(p -> p.getCode() != null && RuleParams.ownerOf(p) == null)   // codes for everyone only
                 .map(p -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("code",        p.getCode());

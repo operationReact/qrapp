@@ -21,6 +21,12 @@ export const fetchAllPromotions = (locationId) =>
     .get("/api/admin/promotions", { params: locationId != null ? { locationId } : {} })
     .then((r) => r.data);
 
+/** What customers' orders did with the promotions. */
+export const fetchPromotionResults = (locationId) =>
+  apiClient
+    .get("/api/admin/promotions/results", { params: locationId != null ? { locationId } : {} })
+    .then((r) => r.data);
+
 export const fetchPromotion = (id) =>
   apiClient.get(`/api/admin/promotions/${id}`).then((r) => r.data);
 

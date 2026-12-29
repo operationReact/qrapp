@@ -350,6 +350,13 @@ public class UserAuthController {
         return ResponseEntity.ok(milestoneCouponService.getUserMilestoneCoupons(currentUser.getId()));
     }
 
+    @GetMapping("/me/milestone-progress")
+    public ResponseEntity<MilestoneCouponService.MilestoneProgress> getMilestoneProgress(Authentication authentication) {
+        User currentUser = resolveCurrentUser(authentication);
+        if (currentUser == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        return ResponseEntity.ok(milestoneCouponService.progress(currentUser.getId()));
+    }
+
     private User resolveCurrentUser(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
             return null;

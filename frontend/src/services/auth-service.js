@@ -6,6 +6,10 @@ export const loginUser = (credentials) =>
 export const getCurrentUser = () =>
   apiClient.get("/auth/me").then((r) => r.data);
 
+/** The levels on offer now, and how much this customer's completed orders add up to. */
+export const getMilestoneProgress = () =>
+  apiClient.get("/auth/me/milestone-progress").then((r) => r.data);
+
 export const getMilestoneCoupons = () =>
   apiClient.get("/auth/me/milestones").then((r) => r.data);
 
