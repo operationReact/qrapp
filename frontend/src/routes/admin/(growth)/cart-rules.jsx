@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useSeesPrices } from "@/hooks/useSeesPrices";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { recommendationRulesOptions, ruleStatsOptions } from "@/query/options/recommendations";
@@ -320,6 +321,7 @@ function RulePreviewDialog({ onOpenChange, menuItems, rules, locationId }) {
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState([]);
   const [result, setResult] = useState(null);
+  const seesPrices = useSeesPrices();
 
   const previewMutation = useMutation({
     mutationFn: getCartRecommendations,
@@ -376,7 +378,7 @@ function RulePreviewDialog({ onOpenChange, menuItems, rules, locationId }) {
                     onChange={() => toggle(m.id)}
                   />
                   <span className="flex-1 truncate">{m.name}</span>
-                  <span className="text-muted-foreground tabular-nums">₹{m.price}</span>
+                  {seesPrices && <span className="text-muted-foreground tabular-nums">₹{m.price}</span>}
                 </label>
               ))}
             </div>
@@ -391,10 +393,10 @@ function RulePreviewDialog({ onOpenChange, menuItems, rules, locationId }) {
               {picked.map((m) => (
                 <div key={m.id} className="flex justify-between text-sm">
                   <span className="truncate">{m.name}</span>
-                  <span className="tabular-nums">₹{m.price}</span>
+                  {seesPrices && <span className="tabular-nums">₹{m.price}</span>}
                 </div>
               ))}
-              {picked.length > 0 && (
+              {seesPrices && picked.length > 0 && (
                 <div className="flex justify-between text-sm font-semibold border-t pt-2">
                   <span>Total</span>
                   <span className="tabular-nums">₹{cartTotal.toFixed(2)}</span>
@@ -417,7 +419,7 @@ function RulePreviewDialog({ onOpenChange, menuItems, rules, locationId }) {
               {result.suggestions?.map((s) => (
                 <div key={s.itemId} className="flex items-center gap-3 px-3 py-2.5 text-sm">
                   <span className="flex-1 font-medium truncate">{s.itemName}</span>
-                  <span className="tabular-nums text-muted-foreground">₹{s.price}</span>
+                  {seesPrices && <span className="tabular-nums text-muted-foreground">₹{s.price}</span>}
                   {s.discountLabel && (
                     <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-amber-50 text-amber-700 border-amber-200">
                       {s.discountLabel}

@@ -38,11 +38,11 @@ export const ADMIN_NAVIGATION = [
     { to: "/admin/menu", label: "Menu Items", icon: BowlFoodIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/menu-categories", label: "Category Management", icon: TagIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/menu-bulk-upload", label: "Bulk Menu Upload", icon: MicrosoftExcelLogoIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
-    { to: "/admin/menu-reviews", label: "Menu Price Review", icon: SealCheckIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER], operators: "only" },
+    { to: "/admin/menu-reviews", label: "Menu Price Review", icon: SealCheckIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/menu-image-studio", label: "Menu Image Studio", icon: SparkleIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/menu-trash", label: "Menu Trash", icon: TrashIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
-    { to: "/admin/item-recommendations", operators: "never", label: "Add-on Options", icon: ListPlusIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
-    { to: "/admin/curated-combos", operators: "never", label: "Combo Deals", icon: BowlFoodIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+    { to: "/admin/item-recommendations", label: "Add-on Options", icon: ListPlusIcon, roles: [ROLE.SUPER_ADMIN] },
+    { to: "/admin/curated-combos", label: "Combo Deals", icon: BowlFoodIcon, roles: [ROLE.SUPER_ADMIN] },
     { to: "/admin/mrp-product", operators: "never", label: "MRP Product", icon: CubeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/mrp-categories", operators: "never", label: "MRP Categories", icon: TagIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/global-products", operators: "never", label: "Global Products", icon: ShoppingCartSimpleIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
@@ -103,9 +103,9 @@ export const recommendationWorkspacePath = pathname => /^\/admin\/(classificatio
 export const MENU_VISIBILITY_PATH = "/admin/menu-visibility";
 export const EMPTY_NAVIGATION_VISIBILITY = Object.freeze({ hiddenSections: [], hiddenPages: [] });
 
-/** For everyone but super admins. An operator doesn't see what only Bro & Bro decides (`operators: "never"`), and only an operator sees `operators: "only"`. */
+/** For everyone but super admins. An operator doesn't see what only Bro & Bro decides (`operators: "never"`). */
 export function applyOperatorNavigation(groups, operatorView) {
-  const shown = item => item.operators === undefined || item.operators === (operatorView ? "only" : "never");
+  const shown = item => !(operatorView && item.operators === "never");
   return groups.map(group => ({ ...group, items: group.items.filter(shown) })).filter(group => group.items.length);
 }
 /** Is this address one of the pages an operator doesn't have? */

@@ -61,7 +61,7 @@ public class BulkMenuUploadController {
             @RequestPart("file") MultipartFile file,
             @RequestParam Long locationId,
             Principal principal) throws Exception {
-        boolean reviewOnly = reviewOnly(requireLocationAccess(locationId, principal), locationId);
+        boolean reviewOnly = reviewOnly(requireLocationAccess(locationId, principal));
 
         String adminUser = principal != null ? principal.getName() : "unknown";
         log.info("[BulkUpload] Validate started by admin='{}' file='{}' size={}",
@@ -94,7 +94,7 @@ public class BulkMenuUploadController {
     public ResponseEntity<BulkMenuUploadSummary> commit(
             @RequestBody BulkMenuCommitRequest request,
             Principal principal) {
-        if (reviewOnly(requireLocationAccess(request.getLocationId(), principal), request.getLocationId()))
+        if (reviewOnly(requireLocationAccess(request.getLocationId(), principal)))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Send this menu to Bro & Bro. Each item goes on the menu once they approve it.");
 
         String adminUser = principal != null ? principal.getName() : "unknown";
@@ -121,8 +121,8 @@ public class BulkMenuUploadController {
     }
 
     /** At an operator's location, Bro & Bro decides the selling price, so only a super admin puts an uploaded menu live. */
-    private boolean reviewOnly(User user, Long locationId) {
-        return operators.limited(user, locationId);
+    private boolean reviewOnly(User user) {
+        return operators.asksFirst(user);
     }
 
     // =========================================================================

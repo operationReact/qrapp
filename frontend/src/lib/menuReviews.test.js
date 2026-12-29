@@ -37,3 +37,11 @@ test("missing or impossible numbers are explained", () => {
   assert.match(readNumbers("", "50").problem, /costs/); assert.match(readNumbers("50", "").problem, /profit/); assert.match(readNumbers("50", "1001").problem, /profit/);
   assert.deepEqual(readNumbers("50.5", "0").numbers, { cost: 50.5, profitPercent: 0 });
 });
+
+test("a whole menu is sent at once: only what changed, and only when both numbers are right", async () => {
+  const { askRows, askNumbers } = await import("./menuReviews.js");
+  const items = [{ id: 1, name: "Idli", category: { name: "Tiffin" }, estimatedCost: 20 }, { id: 2, name: "Dosa", category: { name: "Tiffin" }, estimatedCost: null }, { id: 3, name: "Vada", category: { name: "Tiffin" }, estimatedCost: 10 }];
+  const profitOf = id => (id === 2 ? null : 50);
+  assert.deepEqual(askNumbers(items[1], null), { cost: "", profit: "" });
+  assert.deepEqual(askRows(items, profitOf, { 1: { cost: "20.00" }, 2: { cost: "15" }, 3: { profit: "60" } }), { rows: [{ name: "Vada", categoryName: "Tiffin", cost: 10, profitPercent: 60 }], wrong: [2] });
+});

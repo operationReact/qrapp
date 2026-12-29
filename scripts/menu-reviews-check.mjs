@@ -21,9 +21,9 @@ async function open(role, width, height, path, state) {
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
     if (path === "/auth/me") return give(user);
     if (path.startsWith("/api/locations")) return give([location]);
-    if (path === "/menu") return give([menuItem]);
+    if (path === "/menu") return give(ours ? [menuItem] : [{ ...menuItem, price: 137 }, { ...menuItem, id: 102, name: "Lime Juice", price: 1137, estimatedCost: null, category: { id: 2, name: "Drinks" } }]);
     if (path === "/categories") return give([{ id: 1, name: "Rice" }, { id: 2, name: "Drinks" }]);
-    if (path === "/menu/item-pricing") return give(ours ? { terms, items: [{ id: 101, gstRate: 5, targetProfitPercent: 50, operatorCredit: 75 }] } : { operatorView: true, items: [{ id: 101, targetProfitPercent: 50, operatorCredit: 75 }] });
+    if (path === "/menu/item-pricing") return give(ours ? { terms, items: [{ id: 101, gstRate: 5, targetProfitPercent: 50, operatorCredit: 75 }] } : { operatorView: !state.own, items: [{ id: 101, targetProfitPercent: 50, operatorCredit: state.own ? null : 75 }, { id: 102, targetProfitPercent: null, operatorCredit: null }] });
     if (path === "/admin/menu/bulk-upload/validate") return give({ totalRows: 2, validRows: 2, invalidRows: 0, reviewOnly: !ours, rows: rows.map(row => ours ? row : { ...row, price: null }) });
     const rest = path.split("/admin/menu/reviews")[1], body = method === "GET" ? null : request.postDataJSON();
     if (rest === undefined) return give(path.startsWith("/api/analytics") || path.includes("dashboard") ? {} : []);
@@ -31,7 +31,7 @@ async function open(role, width, height, path, state) {
     const item = state.items.find(({ id }) => rest.includes(`/items/${id}/`)), count = status => state.items.filter(row => row.status === status).length;
     if (method === "POST" && !rest) return give({ id: 9, items: body.rows.length, alreadyApproved: body.rows.length === 2 ? 1 : 0 });
     if (rest === "/waiting") return give({ count: count(ours ? "WAITING" : "ASKED") });
-    if (rest === "/mine") return give(state.items);
+    if (rest === "/mine") return give(state.items.map(({ priceNow, ...item }) => { for (const key of ["sellingPrice", "gstRate"]) delete item[key]; return { ...item, onMenu: priceNow != null }; }));
     if (!rest) return give([{ id: 9, locationName: location.name, createdAt: at, items: state.items.length, waiting: count("WAITING"), asked: count("ASKED"), approved: count("APPROVED"), rejected: count("REJECTED") }, { id: 8, locationName: "Sample Heights", createdAt: at, items: 24, waiting: 0, asked: 3, approved: 21, rejected: 0 }, { id: 7, locationName: "Sample Towers", createdAt: at, items: 31, waiting: 0, asked: 0, approved: 31, rejected: 0 }]);
     if (method === "GET") return give({ id: 9, locationId: 1, locationName: location.name, createdAt: at, terms, items: state.items });
     if (rest.endsWith("/ask")) Object.assign(item, { status: "ASKED", suggestedCost: body.cost ?? null, suggestedProfitPercent: body.profitPercent ?? null, messages: [...item.messages, said(false, body.message, body.cost ?? null, body.profitPercent ?? null)] });
@@ -44,6 +44,7 @@ async function open(role, width, height, path, state) {
   await page.goto(origin + path); return { page, context, sent };
 }
 const file = { name: "menu.xlsx", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", buffer: Buffer.from("PK") };
+const noPrice = async page => assert.equal(await page.getByText(/₹1?,?137|selling price/i).count(), 0, "Only a super admin sees a selling price");
 const noFees = async page => assert.equal(await page.getByText(/platform fee|revenue share|gateway|GST/i).count(), 0, "An operator never sees our charges");
 try {
   for (const [width, height] of [[320, 568], [390, 844], [820, 1100], [1280, 800]]) {
@@ -65,7 +66,7 @@ try {
     await row(/Masala Chai/).click(); await pick("Operator profit"); await panel.getByRole("textbox", { name: "Operator profit" }).fill("60"); await panel.getByRole("textbox", { name: "Operator profit" }).blur();
     assert.equal(await page.getByRole("button", { name: /^Approve at/ }).count(), 0, "Changed numbers can't be approved over the operator's head"); await page.getByText("they need to agree first").waitFor(); await look(page, `${width}-6-changed`);
     await page.getByRole("button", { name: "Suggest these" }).click(); await page.getByRole("button", { name: "Send", exact: true }).click(); await page.getByText("Write a short reason.").waitFor(); await page.getByRole("button", { name: "The profit looks high for this item." }).click(); await look(page, `${width}-7-ask`);
-    await page.getByRole("button", { name: "Send", exact: true }).click(); await row(/Masala Chai.*Waiting for operator/).waitFor(); assert.deepEqual(sent.at(-1), ["/9/items/4/ask", { message: "The profit looks high for this item.", cost: 10, profitPercent: 60 }]);
+    await page.getByRole("button", { name: "Send", exact: true }).click(); await row(/Masala Chai.*Waiting for reply/).waitFor(); assert.deepEqual(sent.at(-1), ["/9/items/4/ask", { message: "The profit looks high for this item.", cost: 10, profitPercent: 60 }]);
     await row(/Paneer/).click(); await page.getByRole("button", { name: "Ask why" }).click(); await page.getByLabel("Your question").fill("Why 80%?"); await page.getByRole("button", { name: "Send", exact: true }).click(); await page.getByRole("dialog").waitFor({ state: "hidden" }); assert.deepEqual(sent.at(-1)[1], { message: "Why 80%?" });
     await page.getByRole("button", { name: "Approve the 1 to decide" }).click(); await look(page, `${width}-8-all`); assert.equal(sent.length, 4, "Asks first"); await page.getByRole("dialog").getByRole("button", { name: "Approve" }).click(); await row(/Fresh Lime Soda.*Approved/).waitFor(); await ours.context.close();
 
@@ -74,13 +75,26 @@ try {
     await their.getByText("3 need your answer").waitFor(); await noFees(their); await look(their, `${width}-9-operator`);
     await item(/Masala Chai/).click(); await their.getByText("Bro & Bro suggests ₹10 cost and 60% profit").waitFor(); await their.getByText("You'd receive ₹16 for each one, instead of ₹26.").waitFor(); await look(their, `${width}-10-suggestion`); await their.getByRole("button", { name: "Accept these" }).click(); await their.getByRole("dialog").waitFor({ state: "hidden" }); assert.deepEqual(theirs.sent.at(-1), ["/items/4/reply", { locationId: 1, cost: 10, profitPercent: 60 }]);
     await item(/Paneer/).click(); await their.getByRole("button", { name: "Send answer" }).click(); await their.getByText("Write your answer.").waitFor(); await their.getByLabel("Why these numbers?").fill("We use 150 g of paneer"); await their.getByLabel("Profit you expect (%)").fill("70"); await their.locator(".mr-pay").getByText("₹102").waitFor(); await their.locator(".mr-pay").scrollIntoViewIfNeeded(); await look(their, `${width}-11-answer`); await their.getByRole("button", { name: "Send answer" }).click(); await item(/Paneer.*With Bro & Bro/).waitFor(); assert.deepEqual(theirs.sent.at(-1)[1], { locationId: 1, message: "We use 150 g of paneer", cost: 60, profitPercent: 70 });
-    await item(/Veg Biryani/).click(); await their.getByText("You receive", { exact: true }).waitFor(); await their.getByText("₹89").waitFor(); await noFees(their); await look(their, `${width}-12-approved`); await their.getByRole("button", { name: "Ask to change the cost or profit" }).click(); await their.getByLabel("Cost to make (₹)").fill("55"); await their.getByLabel("Why did it change?").fill("Rice costs more"); await their.getByRole("button", { name: "Send for approval" }).click(); await their.getByRole("dialog").waitFor({ state: "hidden" }); assert.deepEqual(theirs.sent.at(-1)[1].rows, [{ name: "Veg Biryani", categoryName: "Rice", description: null, isVeg: "YES", cost: 55, profitPercent: 50 }]);
+    await item(/Veg Biryani/).click(); await their.getByText("You receive", { exact: true }).waitFor(); await noPrice(their); await noFees(their); await look(their, `${width}-12-approved`); await their.getByRole("button", { name: "Ask to change the cost or profit" }).click(); await their.getByLabel("Cost to make (₹)").fill("55"); await their.getByLabel("Why did it change?").fill("Rice costs more"); await their.getByRole("button", { name: "Send for approval" }).click(); await their.getByRole("dialog").waitFor({ state: "hidden" }); assert.deepEqual(theirs.sent.at(-1)[1].rows, [{ name: "Veg Biryani", categoryName: "Rice", description: null, isVeg: "YES", cost: 55, profitPercent: 50 }]);
     await item("Add item").click(); await their.getByRole("button", { name: "Send for approval" }).click(); await their.getByText("Enter the item's name.").waitFor(); await their.getByLabel("Item name").fill("Lemon Rice"); await their.getByRole("combobox", { name: "Category" }).fill("Rice"); await their.getByLabel("Cost to make (₹)").fill("30"); await their.getByLabel("Profit you expect (%)").fill("50"); await look(their, `${width}-13-add`); await their.getByRole("button", { name: "Send for approval" }).click(); await their.getByRole("dialog").waitFor({ state: "hidden" }); assert.equal(theirs.sent.at(-1)[1].rows[0].name, "Lemon Rice");
     // Their menu: what they receive, no charges, and no page that is ours alone.
-    await their.goto(origin + "/admin/menu"); await their.getByText("You receive ₹75").first().waitFor(); await noFees(their); await look(their, `${width}-14-menu`);
-    await their.getByRole("button", { name: "Edit", exact: true }).first().click(); await their.getByRole("navigation", { name: "Edit menu item sections" }).getByRole("button", { name: "Pricing" }).click(); await their.getByRole("button", { name: "Ask to change the cost or profit" }).waitFor(); assert.equal(await their.getByTestId("item-pricing").count(), 0); await look(their, `${width}-15-editor`);
+    await their.goto(origin + "/admin/menu"); await their.getByText("You receive, 50% profit").waitFor(); await their.getByText("₹75", { exact: true }).waitFor(); await their.getByText("Payout not approved yet").waitFor(); await noPrice(their); await noFees(their); await look(their, `${width}-14-menu`);
+    await their.getByRole("button", { name: "Edit", exact: true }).first().click(); await their.getByRole("navigation", { name: "Edit menu item sections" }).getByRole("button", { name: "Your pay" }).click(); await their.getByRole("button", { name: "Ask to change the cost or profit" }).waitFor(); assert.equal(await their.getByTestId("item-pricing").count(), 0); await noPrice(their); await look(their, `${width}-15-editor`);
+    // Costs of the whole menu, sent together.
+    await their.goto(origin + "/admin/menu"); await their.getByRole("button", { name: /Missing costs/ }).click(); const whole = their.getByRole("dialog");
+    await whole.getByRole("spinbutton", { name: "Making cost of Lime Juice" }).fill("12"); await whole.getByText("Needs a cost and a profit").waitFor(); await whole.getByRole("spinbutton", { name: "Profit on Lime Juice, %" }).fill("50"); await whole.getByText("You receive ₹18").waitFor();
+    await whole.getByRole("tab", { name: /^All/ }).click(); await noPrice(their); await look(their, `${width}-17-whole`); await whole.getByRole("button", { name: "Send to Bro & Bro" }).click(); await their.getByText("1 dish sent to Bro & Bro").waitFor();
+    assert.deepEqual(theirs.sent.at(-1)[1], { locationId: 1, fileName: "Costs and profits", rows: [{ name: "Lime Juice", categoryName: "Drinks", cost: 12, profitPercent: 50 }], note: "" });
     await their.goto(origin + "/admin/manage-menu"); await their.getByRole("heading", { name: "Add an item" }).waitFor();
     await their.goto(origin + "/admin/promotions"); await their.waitForURL(url => !url.pathname.includes("promotions")); await their.waitForTimeout(600); await look(their, `${width}-16-dashboard`); await theirs.context.close();
+
+    // A food court of our own: its admin asks too, and sees no price, but nobody is paid out there.
+    const own = await open("ADMIN", width, height, "/admin/menu", { ...state, own: true }), court = own.page;
+    await court.getByText("50% profit", { exact: true }).waitFor(); await court.getByText("Cost missing").waitFor(); assert.equal(await court.getByText(/You receive|Payout/).count(), 0); await noPrice(court); await look(court, `${width}-18-own-menu`);
+    await court.getByTitle("Ask to change the cost or profit").first().click(); await court.getByText("Cost and profit together").waitFor(); await noPrice(court); await look(court, `${width}-19-own-ask`);
+    await court.goto(origin + "/admin/menu-reviews"); await court.getByRole("heading", { name: "Menu approvals" }).waitFor(); await noPrice(court);
+    for (const path of ["curated-combos", "combo-opportunities", "item-recommendations", "analytics/profitability"]) { await court.goto(`${origin}/admin/${path}`); await court.waitForURL(url => url.pathname === "/admin"); }
+    await own.context.close();
     console.log("Menu approvals passed: " + width);
   }
 } finally { await browser.close(); }

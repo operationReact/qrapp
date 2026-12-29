@@ -3,7 +3,7 @@ import { autoPrice, operatorPaid, profitToSave } from "./itemPricing.js";
 /** Each item's own status, in our words and in the operator's. */
 export const ITEM_STATUS = {
   WAITING: { ours: "To decide", theirs: "With Bro & Bro" },
-  ASKED: { ours: "Waiting for operator", theirs: "Needs your answer" },
+  ASKED: { ours: "Waiting for reply", theirs: "Needs your answer" },
   APPROVED: { ours: "Approved", theirs: "Approved" },
   REJECTED: { ours: "Rejected", theirs: "Not approved" },
 };
@@ -13,7 +13,7 @@ export const sheetStatus = sheet => (sheet.waiting > 0 ? "WAITING" : sheet.asked
 
 const text = value => (value === null || value === undefined ? "" : String(Number(value)));
 const things = (count, words) => `${count} ${words}`;
-export const sheetSummary = sheet => [[sheet.waiting, "to decide"], [sheet.asked, "with the operator"], [sheet.approved, "approved"], [sheet.rejected, "rejected"]].filter(([count]) => count > 0).map(([count, words]) => things(count, words)).join(", ");
+export const sheetSummary = sheet => [[sheet.waiting, "to decide"], [sheet.asked, "waiting for a reply"], [sheet.approved, "approved"], [sheet.rejected, "rejected"]].filter(([count]) => count > 0).map(([count, words]) => things(count, words)).join(", ");
 export const money = value => { const sum = Number(Number(value).toFixed(2)); return `₹${sum.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(sum) ? 0 : 2 })}`; };
 export { operatorPaid };
 
@@ -36,3 +36,18 @@ export function readNumbers(cost, profit) {
 
 export const reviewError = (error, fallback) => error?.response?.data?.message || fallback;
 export const dayText = value => new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+
+/** The cost and profit an item starts from in the sheet of a whole menu, with what was typed on top. */
+export const askNumbers = (item, profitPercent, edit) => ({ cost: text(item.estimatedCost), profit: text(profitPercent), ...edit });
+/** Rows to send for approval: only items whose numbers really changed. `wrong` were changed but can't be sent yet. */
+export function askRows(items, profitOf, edits) {
+  const rows = [], wrong = [], sameAs = (typed, saved) => (String(typed).trim() === "" ? null : Number(typed)) === (saved === "" ? null : Number(saved));
+  for (const item of items) {
+    if (!edits[item.id]) continue;
+    const from = askNumbers(item, profitOf(item.id)), now = { ...from, ...edits[item.id] };
+    if (sameAs(now.cost, from.cost) && sameAs(now.profit, from.profit)) continue;
+    const { numbers } = readNumbers(now.cost, now.profit);
+    if (numbers) rows.push({ name: item.name, categoryName: item.category?.name, ...numbers }); else wrong.push(item.id);
+  }
+  return { rows, wrong };
+}

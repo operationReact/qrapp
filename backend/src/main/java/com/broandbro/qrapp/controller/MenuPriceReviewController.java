@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Bro &amp; Bro approves an operator's menu, one item at a time. The operator sends each item's cost and expected profit. We approve
+ * Bro &amp; Bro approves every food court's menu, one item at a time. The operator, or our own admin there, sends each item's cost and expected profit. We approve
  * it, ask them to justify it, or reject it, and they answer here. An item reaches the menu only when it is approved.
  */
 @RestController
@@ -73,7 +73,7 @@ public class MenuPriceReviewController {
         if (rows.stream().anyMatch(BulkMenuRowDto::hasErrors))
             throw bad(rows.stream().filter(BulkMenuRowDto::hasErrors).findFirst().map(row -> row.getErrors().get(0)).map(error -> error.column() + ": " + error.message()).orElseThrow());
         var pricer = uploads.pricer(request.locationId());
-        var changed = rows.stream().filter(row -> !pricer.onMenu(row).map(item -> approved(item, row)).orElse(false)).toList();
+        var changed = rows.stream().filter(row -> !pricer.onMenu(row).map(item -> approved(item, row, pricer.operator())).orElse(false)).toList();
         if (changed.isEmpty()) throw bad(rows.size() == 1 ? "This item is already approved with these numbers." : "Every item here is already approved with these numbers.");
         String note = text(request.note(), false), file = request.fileName() == null || request.fileName().isBlank() ? "Menu" : request.fileName().trim();
         Long id = db.queryForObject("INSERT INTO menu_price_review(location_id, file_name, created_by) VALUES (?, ?, ?) RETURNING id",
@@ -94,7 +94,12 @@ public class MenuPriceReviewController {
     @Transactional(readOnly = true)
     public List<Map<String, Object>> mine(@RequestParam Long locationId, Authentication auth) {
         requireLocation(locationId, auth);
-        return items(locationId, "r.location_id = ? AND i.status <> 'REPLACED' AND (i.status IN " + OPEN + " OR i.decided_at > now() - interval '60 days')", locationId);
+        var mine = items(locationId, "r.location_id = ? AND i.status <> 'REPLACED' AND (i.status IN " + OPEN + " OR i.decided_at > now() - interval '60 days')", locationId);
+        for (var item : mine) {
+            item.put("onMenu", item.get("priceNow") != null);
+            List.of("priceNow", "sellingPrice", "gstRate").forEach(item::remove); // Selling prices are ours alone.
+        }
+        return mine;
     }
 
     /** The operator's answer to our question. It may come with new numbers, and always goes back to us to decide. */
@@ -232,8 +237,9 @@ public class MenuPriceReviewController {
         return items;
     }
 
-    private static boolean approved(MenuItem item, BulkMenuRowDto row) {
-        return !Boolean.TRUE.equals(item.getIsDeleted()) && item.getOperatorCredit() != null
+    /** At a food court of our own nobody is paid out, so the same numbers are enough. */
+    private static boolean approved(MenuItem item, BulkMenuRowDto row, boolean runByOperator) {
+        return !Boolean.TRUE.equals(item.getIsDeleted()) && (!runByOperator || item.getOperatorCredit() != null)
                 && same(row.getCost(), null, item.getEstimatedCost()) && same(row.getProfitPercent(), null, item.getTargetProfitPercent());
     }
     /** Is `value` the first of these two that is set? */

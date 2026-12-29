@@ -58,7 +58,7 @@ public class PricingController {
      * Get the full selling price history for a menu item (most recent first).
      */
     @GetMapping("/menu-items/{menuItemId}/price-history")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_USER')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<List<SellingPriceHistoryResponse>> getSellingPriceHistory(
             @PathVariable Long menuItemId, @RequestParam Long locationId,
             java.security.Principal principal) {
@@ -72,7 +72,7 @@ public class PricingController {
      */
     @PostMapping("/menu-items/set-price")
     @CacheEvict(cacheNames = {"menu", "menuRecommended"}, allEntries = true)
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_USER')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<MenuItemSellingPriceHistory> setSellingPrice(
             @RequestBody PriceSetRequest request, @RequestParam Long locationId,
             java.security.Principal principal) {
@@ -132,7 +132,7 @@ public class PricingController {
      * and projected per-unit margin for a menu item.
      */
     @GetMapping("/menu-items/{menuItemId}/profitability")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_USER')")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
     public ResponseEntity<Map<String, Object>> getProfitabilityPreview(
             @PathVariable Long menuItemId, @RequestParam Long locationId,
             java.security.Principal principal) {

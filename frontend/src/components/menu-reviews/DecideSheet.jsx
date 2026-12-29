@@ -3,7 +3,7 @@ import PropTypes from "prop-types";
 import { useMutation } from "@tanstack/react-query";
 import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
 import ItemPricing from "@/components/admin/ItemPricing";
-import { pricingChange } from "@/lib/itemPricing";
+import { isVendor, pricingChange } from "@/lib/itemPricing";
 import { isOpen, money, movedNumbers, pricingForm, readNumbers, reviewError } from "@/lib/menuReviews";
 import { approveItems, askAboutItem, rejectItem } from "@/services/menu-review-service";
 import { Sheet, Status, Talk } from "./ReviewParts";
@@ -12,7 +12,7 @@ const REASONS = ["The making cost looks high.", "The profit looks high for this 
 
 /** One item, for a super admin: everything about its price, what was said, and the decision. */
 export function DecideSheet({ review, item, onDone, onClose }) {
-  const { terms } = review, [form, setForm] = useState(() => pricingForm(item, terms)), [writing, setWriting] = useState(null), [message, setMessage] = useState(""), [problem, setProblem] = useState("");
+  const { terms } = review, who = isVendor(terms) ? "operator" : "admin", [form, setForm] = useState(() => pricingForm(item, terms)), [writing, setWriting] = useState(null), [message, setMessage] = useState(""), [problem, setProblem] = useState("");
   const moved = movedNumbers(form, item), price = Number(form.price), open = isOpen(item);
   const change = key => event => { setProblem(""); const { value } = event.target; setForm(current => pricingChange(current, key, value, item.gstRate, terms)); };
   const act = useMutation({ mutationFn: ({ run }) => run(), onSuccess: (_, { said }) => onDone(said) });
@@ -25,7 +25,7 @@ export function DecideSheet({ review, item, onDone, onClose }) {
     if (writing === "reject") { act.mutate({ said: "Rejected", run: () => rejectItem(review.id, item.id, message.trim()) }); return; }
     const { numbers, problem: wrong } = moved ? readNumbers(form.estimatedCost, form.targetProfit) : { numbers: {} };
     if (wrong) { setProblem(wrong); return; }
-    act.mutate({ said: "Sent to the operator", run: () => askAboutItem(review.id, item.id, { message: message.trim(), ...numbers }) });
+    act.mutate({ said: `Sent to the ${who}`, run: () => askAboutItem(review.id, item.id, { message: message.trim(), ...numbers }) });
   };
   const write = kind => { setProblem(""); act.reset(); setWriting(kind); };
   return <Sheet title={item.name} busy={act.isPending} onClose={onClose}>
@@ -33,16 +33,16 @@ export function DecideSheet({ review, item, onDone, onClose }) {
       <div className="mr-sent"><Status of={item.status} /><span>They sent {money(item.cost)} cost, {Number(item.profitPercent)}% profit</span>
         {open && moved && <button type="button" onClick={() => { setProblem(""); setForm(pricingForm(item, terms)); }}><ArrowCounterClockwiseIcon weight="bold" />Use theirs</button>}</div>
       {item.description && <p className="kh-note">{item.description}</p>}
-      <Talk messages={item.messages} />
+      <Talk messages={item.messages} them={who === "admin" ? "Admin" : "Operator"} />
       {writing ? <div className="mr-write">
-        <h3>{writing === "reject" ? "Why not?" : moved ? `Suggest ${money(form.estimatedCost || 0)} cost and ${form.targetProfit || 0}% profit` : "Ask the operator why"}</h3>
+        <h3>{writing === "reject" ? "Why not?" : moved ? `Suggest ${money(form.estimatedCost || 0)} cost and ${form.targetProfit || 0}% profit` : `Ask the ${who} why`}</h3>
         {writing === "ask" && <div className="pf-chips">{REASONS.map(reason => <button key={reason} type="button" className="pf-chip" onClick={() => { setProblem(""); setMessage(current => (current ? `${current} ${reason}` : reason)); }}>{reason}</button>)}</div>}
-        <label className="kh-field">{writing === "reject" ? "The operator will read this" : "Your question"}<textarea autoFocus maxLength={1000} value={message} onChange={e => { setProblem(""); setMessage(e.target.value); }} /></label></div>
+        <label className="kh-field">{writing === "reject" ? `The ${who} will read this` : "Your question"}<textarea autoFocus maxLength={1000} value={message} onChange={e => { setProblem(""); setMessage(e.target.value); }} /></label></div>
         : open ? <ItemPricing form={form} terms={terms} gstRate={Number(item.gstRate)} onCost={change("estimatedCost")} onProfit={change("targetProfit")} onPrice={change("price")} /> : null}
     </div>
     {(problem || act.isError) && <p role="alert" className="iv-alert">{problem || reviewError(act.error, "That didn't work. Try again.")}</p>}
     {!open ? null : writing ? <footer className="iv-foot"><button type="button" className="kh-btn" disabled={act.isPending} onClick={() => write(null)}>Back</button><button type="button" className="kh-btn kh-go" disabled={act.isPending} onClick={send}>{act.isPending ? "Sending…" : writing === "reject" ? "Reject" : "Send"}</button></footer>
-      : <footer className="iv-foot mr-decide">{moved && <p>You changed the operator&apos;s numbers, so they need to agree first.</p>}
+      : <footer className="iv-foot mr-decide">{moved && <p>You changed the {who}&apos;s numbers, so they need to agree first.</p>}
         <button type="button" className="kh-btn kh-danger" disabled={act.isPending} onClick={() => write("reject")}>Reject</button><button type="button" className={`kh-btn ${moved ? "kh-go" : ""}`} disabled={act.isPending} onClick={() => write("ask")}>{moved ? "Suggest these" : "Ask why"}</button>
         {!moved && <button type="button" className="kh-btn kh-go" disabled={act.isPending} onClick={approve}>{act.isPending ? "Saving…" : `Approve${price > 0 ? ` at ${money(price)}` : ""}`}</button>}</footer>}
   </Sheet>;
@@ -52,7 +52,7 @@ DecideSheet.propTypes = { review: PropTypes.object.isRequired, item: PropTypes.o
 export function ApproveAllSheet({ review, items, onDone, onClose }) {
   const act = useMutation({ mutationFn: () => approveItems(review.id, items.map(({ id }) => ({ id, sellingPrice: null }))), onSuccess: () => onDone(`${items.length} ${items.length === 1 ? "item is" : "items are"} on the menu`) });
   return <Sheet title={`Approve ${items.length} ${items.length === 1 ? "item" : "items"}?`} busy={act.isPending} onClose={onClose}>
-    <div className="pf-body mr-item"><p className="mr-say">Customers at {review.locationName} will see {items.length === 1 ? "it" : "them"} right away, at the {items.length === 1 ? "price" : "prices"} shown. The operator is paid the cost and profit they sent.</p></div>
+    <div className="pf-body mr-item"><p className="mr-say">Customers at {review.locationName} will see {items.length === 1 ? "it" : "them"} right away, at the {items.length === 1 ? "price" : "prices"} shown.{isVendor(review.terms) && " The operator is paid the cost and profit they sent."}</p></div>
     {act.isError && <p role="alert" className="iv-alert">{reviewError(act.error, "Nothing was approved. Try again.")}</p>}
     <footer className="iv-foot"><button type="button" className="kh-btn" disabled={act.isPending} onClick={onClose}>Not yet</button><button type="button" className="kh-btn kh-go" disabled={act.isPending} onClick={() => act.mutate()}>{act.isPending ? "Saving…" : "Approve"}</button></footer>
   </Sheet>;

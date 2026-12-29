@@ -1,4 +1,6 @@
 import {createFileRoute,Link} from "@tanstack/react-router";
+import { RoleGuard } from "@/components/RoleGuard";
+import { ROLE } from "@/lib/roles";
 import {useState} from "react";
 import {useQuery,useMutation,useQueryClient} from "@tanstack/react-query";
 import {useLocation} from "@/context/LocationContext";
@@ -9,7 +11,7 @@ import {Dialog,DialogContent,DialogHeader,DialogTitle,DialogDescription} from "@
 import AdminHeader from "@/components/admin/AdminHeader";
 import {toast} from "sonner";
 
-export const Route=createFileRoute("/admin/(menu)/curated-combos")({component:CuratedCombos});
+export const Route=createFileRoute("/admin/(menu)/curated-combos")({component: () => <RoleGuard roles={[ROLE.SUPER_ADMIN]}><CuratedCombos /></RoleGuard>});
 const money=n=>n==null?"—":Number(n).toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2});
 const isSku=m=>String(m.category?.name??m.category??"").toLowerCase().includes("combo");
 const empty=()=>({name:"",description:"",sellableMenuItemId:"",items:[{menuItemId:"",quantity:1},{menuItemId:"",quantity:1}],active:false,displayPriority:0,version:null});

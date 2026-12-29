@@ -1,6 +1,8 @@
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
+import { RoleGuard } from "@/components/RoleGuard";
+import { ROLE } from "@/lib/roles";
 import AddonGroupsSection from "@/components/admin/AddonGroupsSection";
 import { fetchItemClassification } from "@/services/classification-service";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
@@ -321,5 +323,5 @@ function ItemPairingsPage() {
 // Route export at the bottom — component must be declared before Route so the
 // TanStack Router Vite plugin can resolve it statically at build time.
 export const Route = createFileRoute("/admin/(growth)/item-recommendations")({
-  component: ItemPairingsPage,
+  component: () => <RoleGuard roles={[ROLE.SUPER_ADMIN]}><ItemPairingsPage /></RoleGuard>,
 });

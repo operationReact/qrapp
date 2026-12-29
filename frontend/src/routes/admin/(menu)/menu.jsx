@@ -24,6 +24,7 @@ import MenuItemEditModal from "@/components/MenuItemEditModal";
 import { Button } from "@/components/ui/button";
 import AdminMenuFilters from "@/components/admin/AdminMenuFilters";
 import { RequestSheet } from "@/components/menu-reviews/RequestSheet";
+import BulkAskSheet from "@/components/admin/BulkAskSheet";
 import BulkCostEditSheet from "@/components/admin/BulkCostEditSheet";
 import MissingImagesSheet from "@/components/admin/MissingImagesSheet";
 import MenuImageBatchPanel from "@/components/admin/MenuImageBatchPanel";
@@ -162,6 +163,10 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
     );
 
     const avgProfit = useMemo(() => {
+      if (pricing.asksFirst) {
+        const known = menu.map((m) => pricing.saved(m.id)?.targetProfitPercent).filter((profit) => profit != null).map(Number);
+        return known.length ? Math.round(known.reduce((sum, profit) => sum + profit, 0) / known.length) : null;
+      }
       const costed = menu.filter(
         (m) => m.estimatedCost != null && Number(m.estimatedCost) > 0 && Number(m.price) > 0,
       );
@@ -355,7 +360,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
             <div className="bb-catalog-metrics">
               <div><strong>{totalItems}</strong><span>Items</span></div>
               <div><strong>{allCategories.length}</strong><span>Categories</span></div>
-              {!pricing.operatorView && <div><strong>{avgProfit == null ? "—" : avgProfit+"%"}</strong><span>Avg. profit</span></div>}
+              <div><strong>{avgProfit == null ? "—" : avgProfit+"%"}</strong><span>Avg. profit</span></div>
             </div>
             <div className="bb-catalog-actions bb-catalog-actions-single">
               <button type="button" className="bb-catalog-primary" onClick={() => navigate({ to: "/admin/manage-menu" })}><PlusIcon weight="bold" aria-hidden="true"/> Add item</button>
@@ -393,7 +398,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
 
         <div className="bb-catalog-health" aria-label="Catalog maintenance">
           <div className="bb-catalog-health-actions">
-            {!pricing.operatorView && <button type="button" className="bb-catalog-issue" onClick={()=>setBulkCostOpen(true)}><CurrencyInrIcon/><strong>{missingCostCount}</strong> Missing costs</button>}
+            <button type="button" className="bb-catalog-issue" onClick={()=>setBulkCostOpen(true)}><CurrencyInrIcon/><strong>{missingCostCount}</strong> Missing costs</button>
             <button type="button" className="bb-catalog-issue" onClick={()=>setMissingImagesOpen(true)}><ImageIcon/><strong>{totalMissingImageCount}</strong> Missing images</button>
           </div>
           <div className="bb-catalog-batch-line">
@@ -432,6 +437,8 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
                   onQuickUpdate={handleQuickUpdate}
                   onSetCost={handleSetCost}
                   promised={pricing.saved(item.id)?.targetProfitPercent}
+                  priceHidden={pricing.asksFirst}
+                  profitPercent={pricing.asksFirst ? pricing.saved(item.id)?.targetProfitPercent ?? undefined : undefined}
                   operatorCredit={pricing.operatorView ? pricing.saved(item.id)?.operatorCredit ?? null : undefined}
                   onAskChange={setAskingItem}
                   onImageError={(id) => setBrokenImageIds((previous) => {
@@ -525,14 +532,14 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
           onSuccess={handleEditSuccess}
         />
 
-        {askingItem && <RequestSheet item={askingItem} profit={pricing.saved(askingItem.id)?.targetProfitPercent} locationId={activeLocationId} onClose={() => setAskingItem(null)} />}
+        {askingItem && <RequestSheet own={!pricing.operatorView} item={askingItem} profit={pricing.saved(askingItem.id)?.targetProfitPercent} locationId={activeLocationId} onClose={() => setAskingItem(null)} />}
 
-        <BulkCostEditSheet
+        {pricing.asksFirst ? <BulkAskSheet open={bulkCostOpen} onOpenChange={setBulkCostOpen} items={menu} own={!pricing.operatorView} profitOf={(id) => pricing.saved(id)?.targetProfitPercent} /> : <BulkCostEditSheet
           open={bulkCostOpen}
           onOpenChange={setBulkCostOpen}
           items={menu}
           pricing={pricing}
-        />
+        />}
 
         <MissingImagesSheet
           open={missingImagesOpen}

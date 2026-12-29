@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { RoleGuard } from "@/components/RoleGuard";
+import { ROLE } from "@/lib/roles";
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -25,7 +27,7 @@ import {
 // Route is intentionally declared before helper functions so TanStack Router's
 // Vite plugin finds the createFileRoute call at the top of the module.
 export const Route = createFileRoute("/admin/(growth)/combo-opportunities")({
-  component: AdminComboOpportunitiesPage,
+  component: () => <RoleGuard roles={[ROLE.SUPER_ADMIN]}><AdminComboOpportunitiesPage /></RoleGuard>,
 });
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
