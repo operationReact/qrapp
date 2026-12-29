@@ -2,6 +2,7 @@ package com.broandbro.qrapp.controller;
 
 import com.broandbro.qrapp.entity.User;
 import com.broandbro.qrapp.service.LocationAccessService;
+import com.broandbro.qrapp.service.PartyAlerts;
 import com.broandbro.qrapp.service.UserService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -31,8 +32,9 @@ public class PartyOrderBidController {
     private final JdbcTemplate db;
     private final UserService users;
     private final LocationAccessService access;
+    private final PartyAlerts alerts;
 
-    public PartyOrderBidController(JdbcTemplate db, UserService users, LocationAccessService access) { this.db = db; this.users = users; this.access = access; }
+    public PartyOrderBidController(JdbcTemplate db, UserService users, LocationAccessService access, PartyAlerts alerts) { this.db = db; this.users = users; this.access = access; this.alerts = alerts; }
 
     public record Ask(Long partyOrderId, List<Long> locationIds, String note, Instant replyBy) {}
     public record Give(Long partyOrderId, Long locationId, BigDecimal price, String note) {}
@@ -58,7 +60,8 @@ public class PartyOrderBidController {
         return db.queryForList("""
             SELECT b.id, b.party_order_id AS "partyOrderId", b.location_id AS "locationId", l.name AS "locationName", op.legal_name AS "operatorName", b.status,
                    b.our_note AS "ourNote", b.reply_by AS "replyBy", b.price, b.operator_note AS "operatorNote", b.agreed_price AS "agreedPrice", b.reason,
-                   b.paid_amount AS "paidAmount", b.paid_reference AS "paidReference", b.paid_at AS "paidAt", b.accepted_at AS "acceptedAt", b.delivered_at AS "deliveredAt"
+                   b.paid_amount AS "paidAmount", b.paid_reference AS "paidReference", b.paid_at AS "paidAt", b.accepted_at AS "acceptedAt", b.delivered_at AS "deliveredAt",
+                   b.email_status AS "emailStatus", b.alerted_devices AS "alertedDevices"
             FROM party_operator_bid b JOIN locations l ON l.id = b.location_id LEFT JOIN food_court_operator op ON op.id = b.operator_id ORDER BY b.price NULLS LAST, b.id
             """);
     }
@@ -72,16 +75,18 @@ public class PartyOrderBidController {
         if (request.locationIds() == null || request.locationIds().isEmpty()) throw bad("Choose at least one operator.");
         if (request.replyBy() != null && request.replyBy().isBefore(Instant.now())) throw bad("Choose a later time to answer by.");
         String note = text(request.note(), null);
-        for (Long location : Set.copyOf(request.locationIds())) {
+        for (Long location : new java.util.TreeSet<>(request.locationIds())) {
             Object operator = operatorOf(location);
-            db.update("""
+            var bid = db.queryForMap("""
                 INSERT INTO party_operator_bid (party_order_id, location_id, operator_id, status, our_note, reply_by, created_by) VALUES (?, ?, ?, 'ASKED', ?, ?, ?)
                 ON CONFLICT (party_order_id, location_id) DO UPDATE SET operator_id = excluded.operator_id, our_note = excluded.our_note, reply_by = excluded.reply_by, reason = NULL,
                   asked_at = now(), agreed_price = NULL, chosen_at = NULL, accepted_at = NULL,
                   status = CASE WHEN party_operator_bid.status = 'PRICED' THEN 'PRICED' ELSE 'ASKED' END,
                   price = CASE WHEN party_operator_bid.status = 'PRICED' THEN party_operator_bid.price END,
                   operator_note = CASE WHEN party_operator_bid.status = 'PRICED' THEN party_operator_bid.operator_note END
+                RETURNING id, status
                 """, request.partyOrderId(), location, operator, note, time(request.replyBy()), auth.getName());
+            if ("ASKED".equals(bid.get("status"))) alerts.tell(((Number) bid.get("id")).longValue(), PartyAlerts.Kind.ASKED);
         }
     }
 
@@ -94,11 +99,13 @@ public class PartyOrderBidController {
         BigDecimal price = price(request.price());
         String note = text(request.note(), null);
         Object operator = operatorOf(request.locationId());
-        db.update("""
+        Long bid = db.queryForObject("""
             INSERT INTO party_operator_bid (party_order_id, location_id, operator_id, status, our_note, agreed_price, chosen_at, created_by) VALUES (?, ?, ?, 'CHOSEN', ?, ?, now(), ?)
             ON CONFLICT (party_order_id, location_id) DO UPDATE SET status = 'CHOSEN', operator_id = excluded.operator_id, agreed_price = excluded.agreed_price, chosen_at = now(),
               our_note = coalesce(excluded.our_note, party_operator_bid.our_note), reason = NULL, accepted_at = NULL
-            """, request.partyOrderId(), request.locationId(), operator, note, price, auth.getName());
+            RETURNING id
+            """, Long.class, request.partyOrderId(), request.locationId(), operator, note, price, auth.getName());
+        alerts.tell(bid, PartyAlerts.Kind.GIVEN);
     }
 
     /** Takes the party back, so that it can go to someone else. */
@@ -108,6 +115,7 @@ public class PartyOrderBidController {
         lock(id);
         if (db.update("UPDATE party_operator_bid SET status = 'CLOSED', reason = ? WHERE id = ? AND status IN ('CHOSEN', 'ACCEPTED') AND paid_at IS NULL", text(request.reason(), "Tell the operator why."), id) != 1)
             throw conflict("This party can't be taken back now.");
+        alerts.tell(id, PartyAlerts.Kind.TAKEN_BACK);
     }
 
     /** Records a payment that was made to the operator outside the app. */
@@ -120,6 +128,7 @@ public class PartyOrderBidController {
         if (reference.length() > 200) throw bad("Keep the reference under 200 letters.");
         if (db.update("UPDATE party_operator_bid SET paid_amount = ?, paid_reference = ?, paid_at = now(), paid_by = ? WHERE id = ? AND status IN ('ACCEPTED', 'DELIVERED') AND paid_at IS NULL",
                 amount, reference, auth.getName(), id) != 1) throw conflict("This payment is already recorded, or the operator hasn't accepted the party.");
+        alerts.tell(id, PartyAlerts.Kind.PAID);
     }
 
     // ---- For the operator ----

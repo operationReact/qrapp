@@ -48,6 +48,8 @@ public class OperatorEmailService {
     public record SuggestionsMail(String partner,String contact,String partnerEmail,List<String[]> changes){}
     /** Our answer to a partner's suggestions, with a new link to read and sign. */
     public record AnswerMail(String recipient,List<String> cc,String contact,String partner,String link,String openUntil,int agreed,int kept,Look look){}
+    /** A party order for an operator. facts: a name and a value each. */
+    public record PartyAlertMail(String recipient,String contact,String title,String words,List<String[]> facts,String button){}
     record Message(String from,String replyTo,String recipient,List<String> cc,String subject,String text,String html,String fileName,byte[] file){}
     public String send(InvitationMail mail){return deliver(()->message(mail));}
     public String sendOperatorSigned(OperatorSignedMail mail){
@@ -63,6 +65,7 @@ public class OperatorEmailService {
     public String sendFix(FixMail mail){return deliver(()->message(mail));}
     public String sendSuggestions(SuggestionsMail mail){return deliver(()->message(mail));}
     public String sendAnswer(AnswerMail mail){return deliver(()->message(mail));}
+    public String sendPartyAlert(PartyAlertMail mail){return deliver(()->message(mail));}
     private String deliver(java.util.function.Supplier<Message> mail){
         if(!enabled())throw new NotConfigured();
         return switch(provider()){
@@ -212,6 +215,17 @@ public class OperatorEmailService {
         String text="Dear "+first+",\n\n"+thanks+"\n\n"+result+(mail.agreed()>0?" We've signed the new wording.":"")+"\n\nSee our reply:\n"+mail.link()+"\n\n"+time+"\n\n"+signOff(mail.look(),"\n")+"\n\nQuestions? Just reply to this email.";
         String body=section("#ffffff",paragraph("Dear "+escape(first)+",")+paragraph(escape(thanks))+paragraph(escape(result+(mail.agreed()>0?" We've signed the new wording.":"")))+button(mail.link(),"See our reply")+small(bold(time,mail.openUntil()))+signature(mail.look()));
         return partner(mail.recipient(),mail.cc(),"Our reply to your suggestions, "+first,text,layout(picture(mail.look(),"invite","partner-start"),BUILDINGS,"We've replied to your suggestions.",body,"Only you can sign. We'll send a code to your WhatsApp to confirm it's you."),null,null);
+    }
+    static Message message(PartyAlertMail mail){
+        String first=first(mail.contact()),link="https://broandbro.in/admin/party-orders";
+        var list=new StringBuilder();var rows=new StringBuilder();
+        for(String[] fact:mail.facts()){
+            list.append("\n").append(fact[0]).append(": ").append(fact[1]);
+            rows.append("<tr><td valign=\"top\" width=\"112\" style=\"padding:9px 12px 9px 0;font-size:15px;line-height:1.45;color:#5f5255\">").append(escape(fact[0])).append("</td><td style=\"padding:9px 0;font-size:16px;line-height:1.45;font-weight:bold;color:#241a1c\">").append(escape(fact[1]).replace("\n","<br>")).append("</td></tr>");
+        }
+        String table=mail.facts().isEmpty()?"":"<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 20px;border-top:1px solid #ead9dc;border-bottom:1px solid #ead9dc\">"+rows+"</table>";
+        return new Message(FROM,null,mail.recipient(),List.of(),mail.title().replaceAll("[\\r\\n]"," "),"Dear "+first+",\n\n"+mail.words()+(list.isEmpty()?"":"\n"+list)+"\n\n"+mail.button()+":\n"+link+"\n\nBro & Bro",
+            layout(null,"",mail.title(),section("#ffffff",paragraph("Dear "+escape(first)+",")+paragraph(escape(mail.words()))+table+button(link,mail.button())+paragraph("<b>Bro &amp; Bro</b>")),"You're getting this because you run a food court with Bro & Bro."),null,null);
     }
     private static Message partner(String to,List<String> cc,String subject,String text,String html,String fileName,byte[] file){
         return new Message(PARTNER_FROM,PARTNER_REPLY_TO,to,cc,subject.replaceAll("[\\r\\n]"," "),text,html,fileName,file);

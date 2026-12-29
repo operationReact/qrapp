@@ -1,0 +1,4 @@
+/* Party alerts for this device */
+.da{display:flex;flex-wrap:wrap;align-items:center;gap:10px 13px;padding:13px 15px;border-radius:19px;background:#ffd56b;color:#3a2400;font-size:15px;line-height:21px}.da[data-on]{background:#d5f0e0;color:#0a3d2c}
+.da>svg{flex:none;width:32px;height:32px}.da>div{flex:1 1 200px;min-width:0}.da b{display:block;font-size:16px;font-weight:700}.da p{margin:1px 0 0}
+.da button{flex:none;min-height:46px;padding:0 20px;border-radius:23px;background:#4a1230;color:#fff;font-size:15.5px;font-weight:700}.da[data-on] button{background:none;color:inherit;padding:0 4px;text-decoration:underline;text-underline-offset:3px}.da button:disabled{opacity:.6}.da button:focus-visible{outline:3px solid #1d1518;outline-offset:2px}

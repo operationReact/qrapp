@@ -43,6 +43,10 @@ public class PartyOrderServiceImpl implements PartyOrderService {
     private final PartyOrderMenuItemRepository menuItemRepo;
     private final LocationRepository           locationRepo;
 
+    /** Tells the operator who has the party. Not there in small tests. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PartyAlerts alerts;
+
     /** Bookings whose price can still be set or changed. */
     private static final Set<PartyOrderStatus> PRICEABLE = EnumSet.of(PartyOrderStatus.NEW, PartyOrderStatus.UNDER_REVIEW,
             PartyOrderStatus.PENDING_ESTIMATE, PartyOrderStatus.ESTIMATE_SENT, PartyOrderStatus.ESTIMATE_EXPIRED);
@@ -216,6 +220,7 @@ public class PartyOrderServiceImpl implements PartyOrderService {
         po.setStatus(PartyOrderStatus.CANCELLED);
         po.setUserRespondedAt(Instant.now());
         po = partyOrderRepo.save(po);
+        if (alerts != null) alerts.cancelled(orderId);
         log.info("[PartyOrder] Cancelled by userId={}, partyOrderId={}", user.getId(), po.getId());
         return PartyOrderResponse.forUser(po);
     }
@@ -362,6 +367,7 @@ public class PartyOrderServiceImpl implements PartyOrderService {
         }
         po.setStatus(req.status());
         po = partyOrderRepo.save(po);
+        if (cancel && alerts != null) alerts.cancelled(orderId);
         log.info("[PartyOrder] Admin='{}' changed partyOrderId={} status: {} → {}",
                 adminName, orderId, prev, req.status());
         return PartyOrderResponse.forAdmin(po);

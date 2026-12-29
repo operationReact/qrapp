@@ -82,3 +82,35 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(cacheFirst(request));
   }
 });
+
+// Alerts from Bro & Bro. They arrive even when the app is closed.
+self.addEventListener("push", (event) => {
+  let alert = {};
+  try {
+    alert = event.data ? event.data.json() : {};
+  } catch {
+    // Show something anyway: browsers stop alerts from sites that stay silent.
+  }
+  event.waitUntil(self.registration.showNotification(alert.title || "Bro & Bro", {
+    body: alert.body || "Open the app to see what's new.",
+    icon: "/pwa-192.png",
+    tag: alert.tag || undefined,
+    renotify: Boolean(alert.tag),
+    data: { path: typeof alert.path === "string" && /^\/(?!\/)/.test(alert.path) ? alert.path : "/" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const address = new URL(event.notification.data?.path || "/", self.location.origin).href;
+  event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (open) => {
+    const page = open.find((client) => new URL(client.url).pathname.startsWith("/admin")) || open[0];
+    if (!page) return self.clients.openWindow(address);
+    try {
+      await page.navigate(address);
+      return page.focus();
+    } catch {
+      return self.clients.openWindow(address);
+    }
+  }));
+});

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { CheckIcon } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { partyName, sceneOf } from "@/lib/celebrations";
-import { BID_STATUS, bidName, givenBid, pricedBids, priceNumber, replyTimes } from "@/lib/partyBids";
+import { BID_STATUS, bidName, givenBid, pricedBids, priceNumber, reached, replyTimes } from "@/lib/partyBids";
 import { dayOf, rupees, totalOf } from "@/lib/partyOrders";
 import { partyOperatorsOptions } from "@/query/options/party-orders";
 import { askPartyOperators, givePartyToOperator, recordOperatorPayment, takePartyBack } from "@/services/party-order-service";
@@ -52,7 +52,7 @@ function Choose({ order, bids, against, busy, go, setError }) {
     {asking ? <>
       {prices.length > 0 && <p className="cl-soft">{prices.length === 1 ? "1 price is in." : `${prices.length} prices are in.`} See them under Give the order.</p>}
       {open.length > 1 && <button type="button" className="pr-more" onClick={() => setChosen(chosen.length === open.length ? [] : open.map((row) => row.locationId))}>{chosen.length === open.length ? "Clear all" : `Choose all ${open.length}`}</button>}
-      {open.length ? <ul className="po-list">{open.map((row) => { const on = chosen.includes(row.locationId); return <li key={row.locationId}><button type="button" role="checkbox" aria-checked={on} onClick={() => { setError(""); setChosen(on ? chosen.filter((id) => id !== row.locationId) : [...chosen, row.locationId]); }}><i aria-hidden="true">{on && <CheckIcon weight="bold" />}</i><span><b>{bidName(row)}</b><small>{row.operatorName ? row.locationName : ""}</small></span>{row.bid && <em data-tone={row.bid.status}>{BID_STATUS[row.bid.status].ours}</em>}</button></li>; })}</ul> : <p>Every operator has sent a price.</p>}
+      {open.length ? <ul className="po-list">{open.map((row) => { const on = chosen.includes(row.locationId); return <li key={row.locationId}><button type="button" role="checkbox" aria-checked={on} onClick={() => { setError(""); setChosen(on ? chosen.filter((id) => id !== row.locationId) : [...chosen, row.locationId]); }}><i aria-hidden="true">{on && <CheckIcon weight="bold" />}</i><span><b>{bidName(row)}</b><small>{row.operatorName ? row.locationName : ""}</small>{row.bid?.status === "ASKED" && <Reached bid={row.bid} />}</span>{row.bid && <em data-tone={row.bid.status}>{BID_STATUS[row.bid.status].ours}</em>}</button></li>; })}</ul> : <p>Every operator has sent a price.</p>}
       {times.length > 0 && open.length > 0 && <fieldset><legend>They answer by</legend><div className="pr-how">{times.map((time) => <button key={time.label} type="button" aria-pressed={until === time.value} onClick={() => setUntil(time.value)}>{time.label}</button>)}</div></fieldset>}
       {open.length > 0 && <Note value={note} onChange={setNote} />}
       <p className="cl-soft">They see the event, guests, dishes, place and date. They don’t see the customer’s price or budget, or each other’s prices.</p>
@@ -69,6 +69,10 @@ function Choose({ order, bids, against, busy, go, setError }) {
 }
 Choose.propTypes = SHARED;
 
+/** Did our last message get to them? */
+function Reached({ bid }) { const told = reached(bid); return told && <small className="po-told" data-call={told.call || undefined}>{told.text}</small>; }
+Reached.propTypes = { bid: PropTypes.object.isRequired };
+
 const Note = ({ value, onChange }) => <label className="pr-field">Note for the operator <small>Optional</small><textarea rows={2} maxLength={1000} value={value} placeholder="Such as: bring plates and two serving staff" onChange={(event) => onChange(event.target.value)} /></label>;
 Note.propTypes = { value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired };
 
@@ -79,6 +83,7 @@ function Given({ bid, against, busy, go, setError }) {
   const pay = () => { if (!priceNumber(amount)) { setError("Enter the amount you paid."); return; } if (!reference.trim()) { setError("Enter the bank reference (UTR) of the payment."); return; } go({ done: "Payment recorded", run: () => recordOperatorPayment(bid.id, { amount: priceNumber(amount), reference: reference.trim() }) }); };
   return <>
     <p className="po-state" data-tone={bid.status}>{bid.paidAt ? "Paid" : BID_STATUS[bid.status].ours}</p>
+    <Reached bid={bid} />
     {against ? <PartyProfit price={against.price} priceName={against.priceName} cost={Number(bid.agreedPrice)} costName="Operator is paid" /> : <p>Paid <b>{rupees(bid.agreedPrice)}</b> for the whole party.</p>}
     {bid.operatorNote && <p className="pq-note">“{bid.operatorNote}”</p>}
     {bid.paidAt ? <p>{rupees(bid.paidAmount)} paid. Bank reference {bid.paidReference}.</p>

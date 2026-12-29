@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { MapPinIcon, PhoneIcon, UsersIcon } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import DeviceAlerts from "@/components/admin/DeviceAlerts";
 import { EventScene } from "@/components/party/Celebration";
 import { partyName, sceneOf } from "@/lib/celebrations";
 import { MY_GROUPS, myParty, priceNumber } from "@/lib/partyBids";
@@ -24,6 +25,7 @@ export default function MyParties({ locationId }) {
   return <main className="pq cl-page" data-testid="my-parties">
     <h1 className="sr-only">Party Orders</h1>
     <dl className="pq-money"><div data-due><dt>You’ll receive</dt><dd>{saved.isPending ? "—" : rupees(earned, 0)}</dd></div><div><dt>Paid to you</dt><dd>{saved.isPending ? "—" : rupees(paid, 0)}</dd></div><i aria-hidden="true" /></dl>
+    <DeviceAlerts />
     <div className="pq-groups" role="group" aria-label="Parties to show">{groups.map((group) => <button key={group.key} type="button" aria-pressed={current.key === group.key} data-now={(group.key === "ANSWER" && group.bids.length > 0) || undefined} onClick={() => setPicked(group.key)}><b>{group.bids.length}</b><span>{group.label}</span></button>)}</div>
     {saved.isError && <div className="pq-none" role="alert">Your parties couldn’t be loaded.<button type="button" onClick={() => saved.refetch()}>Try again</button></div>}
     {saved.isPending ? <div className="pq-list" role="status" aria-label="Loading parties"><div className="cl-ghost" /><div className="cl-ghost" /></div>
