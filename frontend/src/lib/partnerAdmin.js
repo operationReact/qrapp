@@ -129,10 +129,13 @@ export function commissionProblem(value) {
 export const SCENES = { new: "plan", invited: "plan", opened: "terms", signed: "company", checked: "soon", live: "open" };
 
 const daysLeft = (at, now) => Math.ceil((new Date(at) - now) / 86400000);
+/** Turned-off partners stay out of the list and out of the Control Center count. */
+export const isPartnerOn = partner => partner.status === "ACTIVE";
+
 /** What happens next for one partner in the list, and whether it is our turn. */
 export function nextStep(partner, row, now = Date.now()) {
   const who = (row?.contactName || partner.primaryContactName || "them").trim().split(/\s+/)[0], places = partner.locationCount || 0;
-  if (partner.status !== "ACTIVE") return { stage: "off", ours: false, text: "Turned off" };
+  if (!isPartnerOn(partner)) return { stage: "off", ours: false, text: "Turned off" };
   if (!places) return { stage: onboardingStage(row) || "new", ours: true, text: "Give them a location" };
   const stage = onboardingStage(row);
   if (!stage) return { stage: "new", ours: true, text: "Send the invitation" };

@@ -14,6 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useAdminDashboard } from "@/context/AdminDashboardContext";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { hasRole, ROLE } from "@/lib/roles";
+import { isPartnerOn } from "@/lib/partnerAdmin";
 import { useAuth } from "@/context/AuthContext";
 import { INDIA_STATES_AND_UTS } from "@/lib/indiaStates";
 import { paymentConfigOptions } from "@/query/options/orders";
@@ -220,7 +221,7 @@ export function ControlCenterOverview() {
         { to: "/admin/control-center/users", title: "Users", count: usersError ? undefined : users.length, theme: "users" },
         { to: "/admin/control-center/locations", title: "Food Courts", count: locationsError ? undefined : locations.length, theme: "locations" },
         { to: "/admin/control-center/customer-companies", title: "Companies", count: companiesError ? undefined : companies.length, theme: "customerCompanies" },
-        { to: "/admin/partners", title: "Corporate Partners", count: !partnersError && Array.isArray(overviewPartners) ? overviewPartners.length : undefined, theme: "partners" },
+        { to: "/admin/partners", title: "Corporate Partners", count: !partnersError && Array.isArray(overviewPartners) ? overviewPartners.filter(isPartnerOn).length : undefined, theme: "partners" },
       ],
     },
     {
