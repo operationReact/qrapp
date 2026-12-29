@@ -69,6 +69,7 @@ public class OperatorAgreementController {
  @PostMapping @PreAuthorize("hasRole('SUPER_ADMIN')") @ResponseStatus(HttpStatus.CREATED)
  public Map<String,Object> issue(@RequestBody Issue r,Authentication auth){
   var a=onboarding(r.onboardingId());if(!"SUBMITTED".equals(a.get("status")))throw conflict("application_must_be_submitted");
+  if(a.get("terms_id")!=null)throw conflict("agreement_already_signed_online");
   if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM operator_agreement WHERE onboarding_id=? AND state IN ('ISSUED','EXECUTION_RECORDED'))",Boolean.class,r.onboardingId())))throw conflict("current_agreement_exists");
   var templates=db.queryForList("SELECT * FROM agreement_template WHERE id=? AND reviewed_at IS NOT NULL",r.templateId());
   if(templates.size()!=1)throw conflict("template_review_required");

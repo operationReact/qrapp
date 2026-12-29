@@ -124,6 +124,8 @@ on:
       - 'backend/src/test/java/com/broandbro/qrapp/controller/OperatorOnboardingDatabaseTest.java'
       - 'backend/src/main/java/com/broandbro/qrapp/controller/OperatorOnboardingController.java'
       - 'backend/src/main/java/com/broandbro/qrapp/controller/OperatorAgreementController.java'
+      - 'backend/src/main/java/com/broandbro/qrapp/controller/OperatorOnlineAgreementController.java'
+      - 'backend/src/main/resources/db/migration/V218__operator_online_agreement.sql'
       - 'backend/src/main/java/com/broandbro/qrapp/controller/OperatorAgreementSigningController.java'
       - 'backend/src/main/resources/db/migration/V188__operator_agreement_management.sql'
       - 'backend/src/main/java/com/broandbro/qrapp/controller/GstSalesReportController.java'

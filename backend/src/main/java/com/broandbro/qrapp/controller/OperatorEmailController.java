@@ -27,8 +27,9 @@ public class OperatorEmailController {
         String digest=OperatorOnboardingController.digest(request.token());
         // Serialize sends against reissue, revoke, submit and activation.
         var rows=db.queryForList("""
-            SELECT a.email,a.contact_name,l.name AS location_name,a.status
-            FROM operator_onboarding a JOIN locations l ON l.id=a.location_id
+            SELECT a.email,a.contact_name,l.name AS location_name,a.status,a.cc,a.review_note,a.invited_business,t.signer_name,t.signer_title,
+              CASE WHEN a.status='APPROVED' THEN a.activation_expires_at ELSE a.invite_expires_at END AS until
+            FROM operator_onboarding a JOIN locations l ON l.id=a.location_id LEFT JOIN operator_terms t ON t.id=a.terms_id
             WHERE a.id=? AND (
               (a.status IN ('INVITED','CHANGES_REQUIRED') AND a.invite_hash=? AND a.invite_expires_at>now())
               OR (a.status='APPROVED' AND a.activation_hash=? AND a.activation_expires_at>now())
@@ -44,7 +45,11 @@ public class OperatorEmailController {
         String link="https://broandbro.in/operator-onboarding#mode="+(activation?"activate":"apply")+"&token="+request.token();
         audit(id,"EMAIL_ATTEMPTED",auth.getName());
         try {
-            email.send(new OperatorEmailService.InvitationMail((String)a.get("email"),(String)a.get("location_name"),(String)a.get("contact_name"),link,activation));
+            email.send(new OperatorEmailService.InvitationMail((String)a.get("email"),(String)a.get("location_name"),(String)a.get("contact_name"),link,activation,
+                activation?java.util.List.of():PartnerOnboardingController.list((String)a.get("cc")),(String)a.get("invited_business"),
+                PartnerOnboardingController.day(((java.sql.Timestamp)a.get("until")).toInstant().atZone(com.broandbro.qrapp.time.BusinessTime.ZONE)),
+                "CHANGES_REQUIRED".equals(a.get("status"))?(String)a.get("review_note"):null,
+                new OperatorEmailService.Look(null,(String)a.get("signer_name"),(String)a.get("signer_title"))));
         } catch(OperatorEmailService.NotConfigured ex){
             audit(id,"EMAIL_REJECTED",auth.getName());
             return ResponseEntity.status(503).body(Map.of("message","Email provider is not configured. Contact Super Admin to finish email setup, or copy the link."));

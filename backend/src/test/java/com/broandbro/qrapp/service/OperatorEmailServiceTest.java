@@ -5,21 +5,29 @@ import org.springframework.mock.env.MockEnvironment;
 import static org.junit.jupiter.api.Assertions.*;
 
 class OperatorEmailServiceTest {
-    @Test void constructsSingleRecipientTransactionalMessage(){
-        var mail=new OperatorEmailService.InvitationMail("fixture@example.invalid","Mindspace","Fixture","https://broandbro.in/operator-onboarding#mode=apply&token=fixture",false);
-        var request=OperatorEmailService.request(mail);
-        assertEquals("Bro & Bro <admin@broandbro.in>",request.fromEmailAddress());
-        assertEquals(java.util.List.of("fixture@example.invalid"),request.destination().toAddresses());
-        assertTrue(request.content().simple().body().text().data().contains(mail.link()));
-        assertTrue(request.content().simple().subject().data().contains("invitation"));
+    private static OperatorEmailService.InvitationMail operator(boolean activation,String note){
+        return new OperatorEmailService.InvitationMail("fixture@example.invalid","Mindspace","Asha <Rao>","https://broandbro.in/operator-onboarding#mode="+(activation?"activate":"apply")+"&token=fixture",activation,
+            activation?java.util.List.of():java.util.List.of("accounts@example.invalid"),"Fixture <Foods>","5 January",note,LOOK);
     }
-    @Test void resendUsesSameApprovedSenderAndRecipient(){
-        var mail=new OperatorEmailService.InvitationMail("fixture@example.invalid","Mindspace","Fixture","https://broandbro.in/operator-onboarding#mode=activate&token=fixture",true);
-        var payload=OperatorEmailService.resendPayload(mail);
-        assertEquals("Bro & Bro <admin@broandbro.in>",payload.get("from"));
-        assertEquals(java.util.List.of(mail.recipient()),payload.get("to"));
-        assertTrue(payload.get("text").toString().contains(mail.link()));
-        assertTrue(payload.get("subject").toString().contains("Activate"));
+    @Test void operatorInvitationExplainsThePayWithoutOurFees(){
+        var mail=operator(false,null);var payload=OperatorEmailService.resendPayload(OperatorEmailService.message(mail));
+        String text=payload.get("text").toString(),html=payload.get("html").toString();
+        assertEquals("Bro & Bro <onboarding@broandbro.in>",payload.get("from"));
+        assertEquals(java.util.List.of("fixture@example.invalid"),payload.get("to"));
+        assertEquals(java.util.List.of("accounts@example.invalid"),payload.get("cc"));
+        assertTrue(text.contains(mail.link())&&text.contains("\u20B940")&&text.contains("5 January"));
+        assertTrue(html.contains("Fixture &lt;Foods&gt;")&&!html.contains("<Foods>")&&html.contains("operator-start.png"));
+        for(String word:java.util.List.of("7%","10%","revenue share","platform fee"))assertFalse((html+text).toLowerCase().contains(word),word);
+        assertNotNull(OperatorEmailService.request(OperatorEmailService.message(mail)).content().simple().body().html());
+    }
+    @Test void operatorCorrectionShowsTheNoteAndApprovalIsNeverCopied(){
+        var fix=OperatorEmailService.message(operator(false,"Check the <address>"));
+        assertTrue(fix.text().contains("Check the <address>")&&fix.html().contains("Check the &lt;address&gt;"));
+        var approved=OperatorEmailService.resendPayload(OperatorEmailService.message(operator(true,null)));
+        assertFalse(approved.containsKey("cc"));
+        assertTrue(approved.get("subject").toString().contains("Set your password")&&approved.get("text").toString().contains("mode=activate"));
+        var signed=OperatorEmailService.resendPayload(OperatorEmailService.message(new OperatorEmailService.OperatorSignedMail("fixture@example.invalid",java.util.List.of(),"Asha","Fixture","Mindspace","agreement.pdf",new byte[]{1,2,3},LOOK)));
+        assertEquals(java.util.List.of(java.util.Map.of("filename","agreement.pdf","content","AQID")),signed.get("attachments"));
     }
     @Test void providerDefaultsToResendAndSesIsExplicit(){
         var environment=new MockEnvironment();environment.setActiveProfiles("prod");

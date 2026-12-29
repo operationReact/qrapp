@@ -778,11 +778,11 @@ public class PartnerOnboardingController {
         return Boolean.TRUE.equals(db.queryForObject(sql, Boolean.class, args));
     }
 
-    private static List<String> list(String lines) { return lines == null || lines.isBlank() ? List.of() : List.of(lines.split("\n")); }
-    private static String day(ZonedDateTime at) { return at.format(DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH)); }
+    static List<String> list(String lines) { return lines == null || lines.isBlank() ? List.of() : List.of(lines.split("\n")); }
+    static String day(ZonedDateTime at) { return at.format(DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH)); }
 
     /** The people to copy, each once, without the partner. */
-    private static List<String> copies(List<String> wanted, String partner) {
+    static List<String> copies(List<String> wanted, String partner) {
         var result = new java.util.LinkedHashSet<String>();
         for (String entry : wanted == null ? List.<String>of() : wanted) {
             String address = entry == null ? "" : entry.trim().toLowerCase(Locale.ROOT);
@@ -819,7 +819,7 @@ public class PartnerOnboardingController {
     }
 
     private static String reference(Map<String, Object> row) { return "BB-PRT-" + row.get("partner_id") + "-" + row.get("id"); }
-    private static String moment(ZonedDateTime at) { return at.format(DateTimeFormatter.ofPattern("d MMMM yyyy, h:mm a", Locale.ENGLISH)) + " IST"; }
+    static String moment(ZonedDateTime at) { return at.format(DateTimeFormatter.ofPattern("d MMMM yyyy, h:mm a", Locale.ENGLISH)) + " IST"; }
     /** Bro & Bro signs when the invitation goes out. Links sent before signatures existed have none to show. */
     private static PartnerAgreementSignatures.Party company(Map<String, Object> row) {
         return new PartnerAgreementSignatures.Party(COMPANY, row.get("signer_name") == null ? "Issued electronically by Bro & Bro" : (String) row.get("signer_name"),
@@ -829,15 +829,15 @@ public class PartnerOnboardingController {
     private static Object companySigned(Map<String, Object> row) { return row.get("offer_signed_at") != null ? row.get("offer_signed_at") : row.get("created_at"); }
     private static String hash(String text) { return OperatorAgreementController.hash(text.getBytes(StandardCharsets.UTF_8)); }
     /** Makes sure the wording can be printed before anyone relies on it. */
-    private static byte[] printable(String text) { return OperatorAgreementController.pdf(text); }
+    static byte[] printable(String text) { return OperatorAgreementController.pdf(text); }
 
-    private static ResponseEntity<byte[]> pdf(String name, byte[] bytes) {
+    static ResponseEntity<byte[]> pdf(String name, byte[] bytes) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + name + ".pdf\"").header("X-Content-Type-Options", "nosniff").body(bytes);
     }
 
     /** The last forwarded entry is the one our own proxy added; earlier ones can be made up by the sender. */
-    private static String address(HttpServletRequest http) {
+    static String address(HttpServletRequest http) {
         if (http == null) return null;
         String forwarded = http.getHeader("X-Forwarded-For");
         String value = forwarded == null || forwarded.isBlank() ? http.getRemoteAddr() : forwarded.substring(forwarded.lastIndexOf(',') + 1).trim();

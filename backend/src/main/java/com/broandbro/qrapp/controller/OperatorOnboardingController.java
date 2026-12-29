@@ -34,7 +34,9 @@ public class OperatorOnboardingController {
     public OperatorOnboardingController(JdbcTemplate db,UserRepository users,PasswordEncoder encoder){
         this.db=db;this.users=users;this.encoder=encoder;
     }
-    public record Invitation(Long locationId,String businessName,String contactName,String email,String phone,Integer validityDays){}
+    /** cc: people copied on the invitation and the signed agreement. The rates are ours to know; the operator only sees how often they are paid. */
+    public record Invitation(Long locationId,String businessName,String contactName,String email,String phone,Integer validityDays,
+        List<String> cc,Boolean rememberCc,BigDecimal platformCommission,BigDecimal spaceCommission,String settlementCycle){}
     public record Token(String token){}
     public record Application(String token,String legalName,String tradeName,String businessType,String businessAddress,String gstin,String fssai,boolean declaration,String accountHolder,String bankName,String accountNumber,String confirmAccountNumber,String ifsc){
         public Application(String token,String legalName,String tradeName,String businessType,String businessAddress,String gstin,String fssai,boolean declaration){this(token,legalName,tradeName,businessType,businessAddress,gstin,fssai,declaration,null,null,null,null,null);}
@@ -61,6 +63,36 @@ public class OperatorOnboardingController {
     private void audit(long id,String event,String actor){db.update("INSERT INTO operator_onboarding_audit(onboarding_id,event,actor) VALUES (?,?,?)",id,event,actor);}
     private void assertPhoneAvailable(String phone){
         if(users.findByPhone(phone).isPresent()||users.findByPhone(phone.substring(3)).isPresent())throw conflict("phone_already_registered_contact_super_admin");
+    }
+    /** Without this the app-wide handler would turn every refusal into a server error. */
+    @ExceptionHandler(ResponseStatusException.class)
+    org.springframework.http.ResponseEntity<Map<String,String>> refused(ResponseStatusException ex){
+        return org.springframework.http.ResponseEntity.status(ex.getStatusCode()).body(Map.of("message",String.valueOf(ex.getReason())));
+    }
+    private long latestTerms(){
+        var rows=db.queryForList("SELECT id FROM operator_terms ORDER BY id DESC LIMIT 1",Long.class);
+        if(rows.isEmpty())throw conflict("operator_terms_required");
+        return rows.get(0);
+    }
+    private static String email(String value){
+        String email=required(value,254);
+        if(!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))throw bad("invalid_email");
+        return email;
+    }
+    private static String phone(String value){
+        try{return PhoneNumberNormalizer.normalize(value);}catch(RuntimeException e){throw bad("invalid_phone");}
+    }
+    private static int days(Invitation request){
+        int days=request.validityDays()==null?7:request.validityDays();
+        if(!Set.of(1,3,7).contains(days))throw bad("invalid_invitation_validity");
+        return days;
+    }
+    private static void rates(Invitation request){
+        if(request.platformCommission()==null||request.spaceCommission()==null)throw bad("rates_required");
+        OperatingModelController.validate(new OperatingModelController.ModelRequest("OPERATOR_MANAGED",1L,request.platformCommission(),request.spaceCommission(),request.settlementCycle(),null));
+    }
+    private void remember(Invitation request,List<String> cc){
+        if(Boolean.TRUE.equals(request.rememberCc()))db.update("UPDATE operator_onboarding_settings SET cc=? WHERE id=1",String.join("\n",cc));
     }
     private Long lockLocation(long id){
         var rows=db.queryForList("SELECT id FROM locations WHERE id=? AND is_active=true FOR UPDATE",id);
@@ -93,11 +125,13 @@ public class OperatorOnboardingController {
               a.platform_commission AS "platformCommission",a.space_commission AS "spaceCommission",a.settlement_cycle AS "settlementCycle",
               a.agreement_reference AS "agreementReference",a.agreement_required AS "agreementRequired",g.id AS "currentAgreementId",g.state AS "currentAgreementState",g.platform_commission AS "agreementPlatformCommission",g.space_commission AS "agreementSpaceCommission",g.settlement_cycle AS "agreementSettlementCycle",a.operator_id AS "operatorId",a.created_at AS "createdAt",
               a.approved_at AS "approvedAt",a.activated_at AS "activatedAt",
+              a.terms_id IS NOT NULL AS online,a.opened_at AS "openedAt",a.cc,sa.signer_name AS "signerName",sa.signer_title AS "signerTitle",sa.signed_at AS "signedAt",
               mail.event AS "emailStatus",mail.created_at AS "emailAttemptAt",
               b.account_holder AS "accountHolder",b.bank_name AS "bankName",right(b.account_number,4) AS "bankLast4",b.ifsc,b.verified_at AS "bankVerifiedAt"
             FROM operator_onboarding a JOIN locations l ON l.id=a.location_id
             LEFT JOIN operator_onboarding_bank b ON b.onboarding_id=a.id
             LEFT JOIN operator_agreement g ON g.onboarding_id=a.id AND g.state IN ('ISSUED','EXECUTION_RECORDED')
+            LEFT JOIN LATERAL (SELECT signer_name,signer_title,signed_at FROM operator_signed_agreement WHERE onboarding_id=a.id ORDER BY id DESC LIMIT 1) sa ON true
             LEFT JOIN LATERAL (SELECT event,created_at FROM operator_onboarding_audit WHERE onboarding_id=a.id AND event LIKE 'EMAIL_%' ORDER BY id DESC LIMIT 1) mail ON true
             ORDER BY a.id DESC LIMIT 200
             """);
@@ -107,30 +141,45 @@ public class OperatorOnboardingController {
     @Transactional
     public Map<String,Object> invite(@RequestBody Invitation request,Authentication auth){
         if(request.locationId()==null)throw bad("food_court_required");
-        int days=request.validityDays()==null?7:request.validityDays();
-        if(!Set.of(1,3,7).contains(days))throw bad("invalid_invitation_validity");
-        String email=required(request.email(),254);
-        if(!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")||email.contains("\r")||email.contains("\n"))throw bad("invalid_email");
-        String phone;
-        try{phone=PhoneNumberNormalizer.normalize(request.phone());}catch(RuntimeException e){throw bad("invalid_phone");}
+        int days=days(request);
+        String email=email(request.email()),phone=phone(request.phone());
+        rates(request);
+        List<String> cc=PartnerOnboardingController.copies(request.cc(),email);
+        long terms=latestTerms();
         assertPhoneAvailable(phone);
         Long revision=lockLocation(request.locationId());checkUnassigned(revision);
         if(db.queryForObject("SELECT count(*) FROM operator_onboarding WHERE location_id=? AND status IN ('INVITED','SUBMITTED','CHANGES_REQUIRED','APPROVED')",Integer.class,request.locationId())>0)
             throw conflict("existing_onboarding_revoke_or_reissue");
         String token=issueToken();
         Long id=db.queryForObject("""
-            INSERT INTO operator_onboarding(location_id,expected_revision_id,invited_business,contact_name,email,phone,status,invite_hash,invite_expires_at,created_by)
-            VALUES (?,?,?,?,?,?,'INVITED',?,now()+make_interval(days => ?),?) RETURNING id
-            """,Long.class,request.locationId(),revision,required(request.businessName(),200),required(request.contactName(),160),email,phone,digest(token),days,auth.getName());
+            INSERT INTO operator_onboarding(location_id,expected_revision_id,invited_business,contact_name,email,phone,status,invite_hash,invite_expires_at,created_by,
+              terms_id,offered_at,agreement_required,cc,platform_commission,space_commission,settlement_cycle)
+            VALUES (?,?,?,?,?,?,'INVITED',?,now()+make_interval(days => ?),?,?,now(),false,?,?,?,?) RETURNING id
+            """,Long.class,request.locationId(),revision,required(request.businessName(),200),required(request.contactName(),160),email,phone,digest(token),days,auth.getName(),
+            terms,String.join("\n",cc),request.platformCommission(),request.spaceCommission(),request.settlementCycle());
+        remember(request,cc);
         audit(id,"INVITED",auth.getName());return Map.of("id",id,"token",token);
     }
     @PostMapping("/admin/operator-onboarding/{id}/reissue")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     @Transactional
-    public Map<String,Object> reissue(@PathVariable long id,Authentication auth){
+    public Map<String,Object> reissue(@PathVariable long id,@RequestBody(required=false) Invitation request,Authentication auth){
         var a=lockAdmin(id);String status=(String)a.get("status");
         String token=issueToken();boolean activation="APPROVED".equals(status);
         if(activation)db.update("UPDATE operator_onboarding SET activation_hash=?,activation_expires_at=now()+interval '7 days',updated_at=now() WHERE id=?",digest(token),id);
+        else if(Set.of("INVITED","CHANGES_REQUIRED").contains(status)&&request!=null){
+            // Sent again with today's wording, and with any detail that was corrected.
+            if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM operator_agreement WHERE onboarding_id=? AND state IN ('ISSUED','EXECUTION_RECORDED'))",Boolean.class,id)))throw conflict("cancel_unsigned_agreement_before_changing_application");
+            String email=email(request.email()),phone=phone(request.phone());
+            assertPhoneAvailable(phone);rates(request);
+            List<String> cc=PartnerOnboardingController.copies(request.cc(),email);
+            db.update("""
+                UPDATE operator_onboarding SET invited_business=?,contact_name=?,email=?,phone=?,cc=?,platform_commission=?,space_commission=?,settlement_cycle=?,
+                  terms_id=?,offered_at=now(),opened_at=NULL,agreement_required=false,invite_hash=?,invite_expires_at=now()+make_interval(days => ?),updated_at=now() WHERE id=?
+                """,required(request.businessName(),200),required(request.contactName(),160),email,phone,String.join("\n",cc),request.platformCommission(),request.spaceCommission(),request.settlementCycle(),
+                latestTerms(),digest(token),days(request),id);
+            remember(request,cc);
+        }
         else if(Set.of("INVITED","CHANGES_REQUIRED").contains(status))db.update("UPDATE operator_onboarding SET invite_hash=?,invite_expires_at=now()+interval '7 days',updated_at=now() WHERE id=?",digest(token),id);
         else throw conflict("link_not_reissuable");
         audit(id,"LINK_REISSUED",auth.getName());return Map.of("id",id,"token",token,"activation",activation);
@@ -150,6 +199,11 @@ public class OperatorOnboardingController {
         var a=lockAdmin(id);if(!"SUBMITTED".equals(a.get("status")))throw conflict("application_not_submitted");
         if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM operator_agreement WHERE onboarding_id=? AND state IN ('ISSUED','EXECUTION_RECORDED'))",Boolean.class,id)))throw conflict("cancel_unsigned_agreement_before_changing_application");
         String token=issueToken();
+        // They sign again after a correction, so the link carries the wording of today. Applications from before online signing get the usual rates.
+        db.update("""
+            UPDATE operator_onboarding SET terms_id=?,offered_at=now(),opened_at=NULL,agreement_required=false,platform_commission=coalesce(platform_commission,7),
+              space_commission=coalesce(space_commission,10),settlement_cycle=coalesce(settlement_cycle,'WEEKLY') WHERE id=?
+            """,latestTerms(),id);
         db.update("UPDATE operator_onboarding SET status='CHANGES_REQUIRED',review_note=?,invite_hash=?,invite_expires_at=now()+interval '7 days',updated_at=now() WHERE id=?",required(request.note(),1000),digest(token),id);
         audit(id,"CHANGES_REQUIRED",auth.getName());return Map.of("id",id,"token",token);
     }
@@ -160,6 +214,11 @@ public class OperatorOnboardingController {
         var a=lockAdmin(id);if(!"SUBMITTED".equals(a.get("status")))throw conflict("application_not_submitted");
         if(!request.verified())throw bad("verify_business_and_agreement");
         if(!Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM operator_onboarding_bank WHERE onboarding_id=? AND verified_at IS NOT NULL)",Boolean.class,id)))throw conflict("verify_payout_bank_account_first");
+        if(a.get("terms_id")!=null){
+            if(!Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM operator_signed_agreement WHERE onboarding_id=?)",Boolean.class,id)))throw conflict("agreement_not_signed");
+            // Agreed when the invitation went out. How often they are paid is part of what they signed.
+            request=new Approval((BigDecimal)a.get("platform_commission"),(BigDecimal)a.get("space_commission"),(String)a.get("settlement_cycle"),"Signed online",true);
+        }
         // Validate rates using the operating model's existing policy.
         OperatingModelController.validate(new OperatingModelController.ModelRequest("OPERATOR_MANAGED",1L,request.platformCommission(),request.spaceCommission(),request.settlementCycle(),null));
         if(Boolean.TRUE.equals(a.get("agreement_required"))){
@@ -195,25 +254,45 @@ public class OperatorOnboardingController {
     @Transactional
     public Map<String,Object> submit(@RequestBody Application request){
         var a=byToken(request.token(),false,true);
+        if(a.get("terms_id")!=null)throw conflict("sign_agreement_to_submit");
+        save(db,a,request);
+        db.update("UPDATE operator_onboarding SET invite_hash=NULL WHERE id=?",number(a,"id"));
+        audit(number(a,"id"),"SUBMITTED","invite-holder");return Map.of("status","SUBMITTED");
+    }
+    /** Checks and saves the business and bank details. Bank details already given may be left empty after a correction. */
+    static void save(JdbcTemplate db,Map<String,Object> a,Application request){
+        long id=number(a,"id");
+        boolean known=a.get("terms_id")!=null&&Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM operator_onboarding_bank WHERE onboarding_id=?)",Boolean.class,id));
+        check(request,known);
+        if(!known||optional(request.accountNumber(),34)!=null)saveBank(db,id,bankOf(request));
+        String gst=optional(request.gstin(),15);
+        db.update("""
+            UPDATE operator_onboarding SET legal_name=?,trade_name=?,business_type=?,business_address=?,gstin=?,fssai=?,
+              declaration_at=now(),status='SUBMITTED',updated_at=now() WHERE id=?
+            """,required(request.legalName(),200),optional(request.tradeName(),200),request.businessType(),required(request.businessAddress(),1000),gst==null?null:gst.toUpperCase(java.util.Locale.ROOT),optional(request.fssai(),14),id);
+    }
+    private static BankDetails bankOf(Application request){return new BankDetails(request.accountHolder(),request.bankName(),request.accountNumber(),request.confirmAccountNumber(),request.ifsc());}
+    /** bankKnown: we already have an account, so an empty one keeps it. */
+    static void check(Application request,boolean bankKnown){
         if(!request.declaration())throw bad("declaration_required");
         if(request.businessType()==null||!Set.of("SOLE_PROPRIETOR","PARTNERSHIP","LLP","PRIVATE_LIMITED","OTHER").contains(request.businessType()))throw bad("business_type_required");
         String gst=optional(request.gstin(),15),fssai=optional(request.fssai(),14);
         if(gst!=null&&!gst.toUpperCase(java.util.Locale.ROOT).matches("[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9]"))throw bad("invalid_gstin");
         if(fssai!=null&&!fssai.matches("[0-9]{14}"))throw bad("invalid_fssai");
-        long id=number(a,"id");
-        saveBank(id,new BankDetails(request.accountHolder(),request.bankName(),request.accountNumber(),request.confirmAccountNumber(),request.ifsc()));
-        db.update("""
-            UPDATE operator_onboarding SET legal_name=?,trade_name=?,business_type=?,business_address=?,gstin=?,fssai=?,
-              declaration_at=now(),status='SUBMITTED',invite_hash=NULL,updated_at=now() WHERE id=?
-            """,required(request.legalName(),200),optional(request.tradeName(),200),request.businessType(),required(request.businessAddress(),1000),gst==null?null:gst.toUpperCase(java.util.Locale.ROOT),fssai,id);
-        audit(id,"SUBMITTED","invite-holder");return Map.of("status","SUBMITTED");
+        required(request.legalName(),200);optional(request.tradeName(),200);required(request.businessAddress(),1000);
+        if(!bankKnown||optional(request.accountNumber(),34)!=null)checkBank(bankOf(request));
     }
-    private void saveBank(long id,BankDetails bank){
+    private static void checkBank(BankDetails bank){
+        required(bank.accountHolder(),160);required(bank.bankName(),160);
+        String number=required(bank.accountNumber(),34);
+        if(!number.matches("[0-9]{6,34}")||!number.equals(required(bank.confirmAccountNumber(),34)))throw bad("invalid_or_mismatched_account_number");
+        if(!required(bank.ifsc(),11).toUpperCase(java.util.Locale.ROOT).matches("[A-Z]{4}0[A-Z0-9]{6}"))throw bad("invalid_ifsc");
+    }
+    private static void saveBank(JdbcTemplate db,long id,BankDetails bank){
+        checkBank(bank);
         String holder=required(bank.accountHolder(),160),name=required(bank.bankName(),160);
-        String number=required(bank.accountNumber(),34),confirmation=required(bank.confirmAccountNumber(),34);
+        String number=required(bank.accountNumber(),34);
         String ifsc=required(bank.ifsc(),11).toUpperCase(java.util.Locale.ROOT);
-        if(!number.matches("[0-9]{6,34}")||!number.equals(confirmation))throw bad("invalid_or_mismatched_account_number");
-        if(!ifsc.matches("[A-Z]{4}0[A-Z0-9]{6}"))throw bad("invalid_ifsc");
         db.update("""
             INSERT INTO operator_onboarding_bank(onboarding_id,account_holder,bank_name,account_number,ifsc)
             VALUES (?,?,?,?,?) ON CONFLICT(onboarding_id) DO UPDATE SET
@@ -241,7 +320,7 @@ public class OperatorOnboardingController {
             db.queryForList("SELECT id FROM locations WHERE id=? FOR UPDATE",number(a,"location_id"));
             if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM operator_payout p JOIN operator_settlement_draft d ON d.id=p.draft_id WHERE d.operator_id=? AND p.state IN ('REQUESTED','RECORDED'))",Boolean.class,a.get("operator_id"))))throw conflict("payout_pending_bank_update_blocked");
         }
-        saveBank(id,request);audit(id,"BANK_DETAILS_UPDATED",auth.getName());return Map.of("status","UNVERIFIED");
+        saveBank(db,id,request);audit(id,"BANK_DETAILS_UPDATED",auth.getName());return Map.of("status","UNVERIFIED");
     }
     @PostMapping("/admin/operator-onboarding/{id}/bank/verify")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
@@ -257,8 +336,10 @@ public class OperatorOnboardingController {
     public Map<String,Object> activation(@RequestBody Token request){
         var a=byToken(request.token(),true,false);
         var result=new java.util.LinkedHashMap<String,Object>();
-        result.putAll(Map.of("legalName",a.get("legal_name"),"phone",a.get("phone"),"locationName",db.queryForObject("SELECT name FROM locations WHERE id=?",String.class,number(a,"location_id")),
-            "platformCommission",a.get("platform_commission"),"spaceCommission",a.get("space_commission"),"settlementCycle",a.get("settlement_cycle"),"agreementReference",a.get("agreement_reference")));
+        result.putAll(Map.of("legalName",a.get("legal_name"),"contactName",a.get("contact_name"),"phone",a.get("phone"),"locationName",db.queryForObject("SELECT name FROM locations WHERE id=?",String.class,number(a,"location_id")),
+            "signedOnline",a.get("terms_id")!=null));
+        if(a.get("terms_id")!=null)return result;
+        result.putAll(Map.of("platformCommission",a.get("platform_commission"),"spaceCommission",a.get("space_commission"),"settlementCycle",a.get("settlement_cycle"),"agreementReference",a.get("agreement_reference")));
         if(Boolean.TRUE.equals(a.get("agreement_required"))){
             var g=verifiedAgreement(number(a,"id"));
             result.put("agreementHash",g.get("executed_hash"));result.put("terms",g.get("terms_text"));

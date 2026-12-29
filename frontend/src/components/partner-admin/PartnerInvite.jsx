@@ -104,7 +104,7 @@ function PartnerChecks({ partner, art, made, places, invitation, onSaved, onEdit
 PartnerChecks.propTypes = { partner: PropTypes.object.isRequired, art: PropTypes.object.isRequired, made: PropTypes.object, places: PropTypes.arrayOf(PropTypes.string).isRequired, invitation: PropTypes.object.isRequired, onSaved: PropTypes.func.isRequired, onEdit: PropTypes.func.isRequired };
 
 /** Type or paste emails with commas. Each becomes a tag; one that isn't right turns red. */
-function CopyList({ value, onChange }) {
+export function CopyList({ value, onChange }) {
   const [typed, setTyped] = useState("");
   const take = text => { onChange(addEmails(value, text)); setTyped(""); };
   return <div className="pa-cc">
@@ -167,15 +167,17 @@ function EmailPreview({ partner, theme, signer, places, cc, onClose }) {
 }
 EmailPreview.propTypes = { partner: PropTypes.object.isRequired, theme: PropTypes.object.isRequired, signer: PropTypes.object, places: PropTypes.arrayOf(PropTypes.string).isRequired, cc: PropTypes.arrayOf(PropTypes.string).isRequired, onClose: PropTypes.func.isRequired };
 
-/** The owner's own wording and signature. Nothing goes to a partner until both are saved here. */
-function TermsSheet({ terms, paid, sign, onClose }) {
+const PARTNER_AGREEMENT = { queryKey: ["partner-terms"], draft: PARTNER_TERMS_DRAFT, save: approvePartnerTerms, title: "Your agreement, for every partner", other: "partner", check: "Check the responsibilities, payment time and notice period, and have a lawyer read it.", newer: "There's a newer draft that covers food operators and each side's responsibilities.", note: "Parts about money are left out for partners you don't pay." };
+
+/** The owner's own wording and signature. Nothing goes out until both are saved here. Partners and food court operators each have their own agreement. */
+export function TermsSheet({ terms, paid, sign, onClose, agreement = PARTNER_AGREEMENT }) {
   const queryClient = useQueryClient(), saved = { body: terms?.body || "", signerName: terms?.signerName || "", signerTitle: terms?.signerTitle || "", signature: terms?.signature || "" };
   // The director's signature from the invoices is used unless someone else signs.
   const usual = terms?.company?.signature ? { signerName: terms.company.name, signerTitle: saved.signerName === terms.company.name && saved.signerTitle ? saved.signerTitle : terms.company.title, signature: terms.company.signature } : null;
-  const [form, setForm] = useState({ ...saved, ...(terms?.company && !saved.signerName ? { signerName: terms.company.name, signerTitle: terms.company.title } : {}), ...usual, body: saved.body || PARTNER_TERMS_DRAFT }), [other, setOther] = useState(!usual), [signing, setSigning] = useState(Boolean(sign)), [reading, setReading] = useState(Boolean(terms?.signerName) && !sign), [read, setRead] = useState(false), [tried, setTried] = useState(false);
+  const [form, setForm] = useState({ ...saved, ...(terms?.company && !saved.signerName ? { signerName: terms.company.name, signerTitle: terms.company.title } : {}), ...usual, body: saved.body || agreement.draft }), [other, setOther] = useState(!usual), [signing, setSigning] = useState(Boolean(sign)), [reading, setReading] = useState(Boolean(terms?.signerName) && !sign), [read, setRead] = useState(false), [tried, setTried] = useState(false);
   const change = patch => setForm(current => ({ ...current, ...patch })), changed = Object.keys(saved).some(key => form[key].trim() !== saved[key].trim());
   const missing = !form.signerName.trim() ? "signerName" : !form.signerTitle.trim() ? "signerTitle" : !form.signature ? "signature" : null;
-  const approve = useMutation({ mutationFn: () => approvePartnerTerms(other ? form : { ...form, signature: null, useCompanySignature: true }), onSuccess: data => { queryClient.setQueryData(["partner-terms"], data); toast.success("Agreement saved and signed"); onClose(); } });
+  const approve = useMutation({ mutationFn: () => agreement.save(other ? form : { ...form, signature: null, useCompanySignature: true }), onSuccess: data => { queryClient.setQueryData(agreement.queryKey, data); toast.success("Agreement saved and signed"); onClose(); } });
   const save = () => { setTried(true); if (!missing && read) approve.mutate(); };
   if (reading) return <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
     <DialogContent className="kh kh-sheet pf mx pa pa-terms sm:max-w-2xl" initialFocus={false}>
@@ -187,15 +189,15 @@ function TermsSheet({ terms, paid, sign, onClose }) {
   </Dialog>;
   return <Dialog open onOpenChange={o => { if (!o && !approve.isPending) onClose(); }}>
     <DialogContent className={`kh kh-sheet pf mx pa ${signing ? "pa-signing" : "pa-terms"} sm:max-w-2xl`} initialFocus={false}>
-      <header className="iv-head"><DialogTitle className="kh-title">{signing ? "Sign for Bro & Bro" : "Your agreement, for every partner"}</DialogTitle></header>
+      <header className="iv-head"><DialogTitle className="kh-title">{signing ? "Sign for Bro & Bro" : agreement.title}</DialogTitle></header>
       {!signing ? <>
-        {form.body === PARTNER_TERMS_DRAFT && form.body !== saved.body ? <p className="pa-draft"><b>This is a starting draft, not legal advice.</b> Check the responsibilities, payment time and notice period, and have a lawyer read it.</p>
-          : saved.body && saved.body !== PARTNER_TERMS_DRAFT && form.body === saved.body && <p className="pa-draft">There&apos;s a newer draft that covers food operators and each side&apos;s responsibilities. <button type="button" className="kh-link" onClick={() => change({ body: PARTNER_TERMS_DRAFT })}>Use the new draft</button></p>}
-        <p className="pa-draft is-calm">Parts about money are left out for partners you don&apos;t pay.</p>
+        {form.body === agreement.draft && form.body !== saved.body ? <p className="pa-draft"><b>This is a starting draft, not legal advice.</b> {agreement.check}</p>
+          : saved.body && saved.body !== agreement.draft && form.body === saved.body && <p className="pa-draft">{agreement.newer} <button type="button" className="kh-link" onClick={() => change({ body: agreement.draft })}>Use the new draft</button></p>}
+        {agreement.note && <p className="pa-draft is-calm">{agreement.note}</p>}
         <textarea aria-label="Terms and conditions" value={form.body} maxLength={30000} onChange={e => change({ body: e.target.value })} />
         <footer className="iv-foot"><button type="button" className="kh-btn kh-go" style={{ flex: 1 }} disabled={!form.body.trim()} onClick={() => setSigning(true)}>{saved.signature ? "Next: check signature" : "Next: sign"}</button></footer></>
         : <><div className="pf-body">
-          <p className="kh-note mx-full">{other ? "Your" : "This"} signature goes on every agreement you send, dated when you send it. The partner signs next to it.</p>
+          <p className="kh-note mx-full">{other ? "Your" : "This"} signature goes on every agreement you send, dated when you send it. The {agreement.other} signs next to it.</p>
           {!other && <figure className="ptn-signer mx-full"><img src={form.signature} alt={`Signature of ${form.signerName}`} /><figcaption><b>{form.signerName}</b><span>{form.signerTitle}, for Bro &amp; Bro</span></figcaption></figure>}
           {!other && <p className="ptn-signer-from mx-full">Company signature<button type="button" className="kh-link" onClick={() => { setOther(true); setRead(false); change({ signerName: "", signerTitle: "", signature: "" }); }}>Someone else signs</button></p>}
           {other && usual && <button type="button" className="kh-link ptn-signer-back mx-full" onClick={() => { setOther(false); setTried(false); setRead(false); change(usual); }}>Use {usual.signerName}&apos;s signature</button>}
@@ -210,4 +212,4 @@ function TermsSheet({ terms, paid, sign, onClose }) {
     </DialogContent>
   </Dialog>;
 }
-TermsSheet.propTypes = { terms: PropTypes.object, paid: PropTypes.bool, sign: PropTypes.bool, onClose: PropTypes.func.isRequired };
+TermsSheet.propTypes = { agreement: PropTypes.object, terms: PropTypes.object, paid: PropTypes.bool, sign: PropTypes.bool, onClose: PropTypes.func.isRequired };
