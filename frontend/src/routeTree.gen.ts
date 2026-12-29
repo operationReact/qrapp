@@ -125,6 +125,7 @@ import { Route as AdminmilestonesMilestonesRouteImport } from './routes/admin/(m
 import { Route as AdminmenuMrpProductRouteImport } from './routes/admin/(menu)/mrp-product'
 import { Route as AdminmenuMrpCategoriesRouteImport } from './routes/admin/(menu)/mrp-categories'
 import { Route as AdminmenuMenuTrashRouteImport } from './routes/admin/(menu)/menu-trash'
+import { Route as AdminmenuMenuReviewsRouteImport } from './routes/admin/(menu)/menu-reviews'
 import { Route as AdminmenuMenuImageStudioRouteImport } from './routes/admin/(menu)/menu-image-studio'
 import { Route as AdminmenuMenuCategoriesRouteImport } from './routes/admin/(menu)/menu-categories'
 import { Route as AdminmenuMenuBulkUploadRouteImport } from './routes/admin/(menu)/menu-bulk-upload'
@@ -743,6 +744,11 @@ const AdminmenuMenuTrashRoute = AdminmenuMenuTrashRouteImport.update({
   path: '/menu-trash',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminmenuMenuReviewsRoute = AdminmenuMenuReviewsRouteImport.update({
+  id: '/(menu)/menu-reviews',
+  path: '/menu-reviews',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminmenuMenuImageStudioRoute =
   AdminmenuMenuImageStudioRouteImport.update({
     id: '/(menu)/menu-image-studio',
@@ -949,6 +955,7 @@ export interface FileRoutesByFullPath {
   '/admin/menu-bulk-upload': typeof AdminmenuMenuBulkUploadRoute
   '/admin/menu-categories': typeof AdminmenuMenuCategoriesRoute
   '/admin/menu-image-studio': typeof AdminmenuMenuImageStudioRoute
+  '/admin/menu-reviews': typeof AdminmenuMenuReviewsRoute
   '/admin/menu-trash': typeof AdminmenuMenuTrashRoute
   '/admin/mrp-categories': typeof AdminmenuMrpCategoriesRoute
   '/admin/mrp-product': typeof AdminmenuMrpProductRoute
@@ -1084,6 +1091,7 @@ export interface FileRoutesByTo {
   '/admin/menu-bulk-upload': typeof AdminmenuMenuBulkUploadRoute
   '/admin/menu-categories': typeof AdminmenuMenuCategoriesRoute
   '/admin/menu-image-studio': typeof AdminmenuMenuImageStudioRoute
+  '/admin/menu-reviews': typeof AdminmenuMenuReviewsRoute
   '/admin/menu-trash': typeof AdminmenuMenuTrashRoute
   '/admin/mrp-categories': typeof AdminmenuMrpCategoriesRoute
   '/admin/mrp-product': typeof AdminmenuMrpProductRoute
@@ -1223,6 +1231,7 @@ export interface FileRoutesById {
   '/admin/(menu)/menu-bulk-upload': typeof AdminmenuMenuBulkUploadRoute
   '/admin/(menu)/menu-categories': typeof AdminmenuMenuCategoriesRoute
   '/admin/(menu)/menu-image-studio': typeof AdminmenuMenuImageStudioRoute
+  '/admin/(menu)/menu-reviews': typeof AdminmenuMenuReviewsRoute
   '/admin/(menu)/menu-trash': typeof AdminmenuMenuTrashRoute
   '/admin/(menu)/mrp-categories': typeof AdminmenuMrpCategoriesRoute
   '/admin/(menu)/mrp-product': typeof AdminmenuMrpProductRoute
@@ -1363,6 +1372,7 @@ export interface FileRouteTypes {
     | '/admin/menu-bulk-upload'
     | '/admin/menu-categories'
     | '/admin/menu-image-studio'
+    | '/admin/menu-reviews'
     | '/admin/menu-trash'
     | '/admin/mrp-categories'
     | '/admin/mrp-product'
@@ -1498,6 +1508,7 @@ export interface FileRouteTypes {
     | '/admin/menu-bulk-upload'
     | '/admin/menu-categories'
     | '/admin/menu-image-studio'
+    | '/admin/menu-reviews'
     | '/admin/menu-trash'
     | '/admin/mrp-categories'
     | '/admin/mrp-product'
@@ -1636,6 +1647,7 @@ export interface FileRouteTypes {
     | '/admin/(menu)/menu-bulk-upload'
     | '/admin/(menu)/menu-categories'
     | '/admin/(menu)/menu-image-studio'
+    | '/admin/(menu)/menu-reviews'
     | '/admin/(menu)/menu-trash'
     | '/admin/(menu)/mrp-categories'
     | '/admin/(menu)/mrp-product'
@@ -2538,6 +2550,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminmenuMenuTrashRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/(menu)/menu-reviews': {
+      id: '/admin/(menu)/menu-reviews'
+      path: '/menu-reviews'
+      fullPath: '/admin/menu-reviews'
+      preLoaderRoute: typeof AdminmenuMenuReviewsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/(menu)/menu-image-studio': {
       id: '/admin/(menu)/menu-image-studio'
       path: '/menu-image-studio'
@@ -2722,6 +2741,7 @@ interface AdminRouteChildren {
   AdminmenuMenuBulkUploadRoute: typeof AdminmenuMenuBulkUploadRoute
   AdminmenuMenuCategoriesRoute: typeof AdminmenuMenuCategoriesRoute
   AdminmenuMenuImageStudioRoute: typeof AdminmenuMenuImageStudioRoute
+  AdminmenuMenuReviewsRoute: typeof AdminmenuMenuReviewsRoute
   AdminmenuMenuTrashRoute: typeof AdminmenuMenuTrashRoute
   AdminmenuMrpCategoriesRoute: typeof AdminmenuMrpCategoriesRoute
   AdminmenuMrpProductRoute: typeof AdminmenuMrpProductRoute
@@ -2800,6 +2820,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminmenuMenuBulkUploadRoute: AdminmenuMenuBulkUploadRoute,
   AdminmenuMenuCategoriesRoute: AdminmenuMenuCategoriesRoute,
   AdminmenuMenuImageStudioRoute: AdminmenuMenuImageStudioRoute,
+  AdminmenuMenuReviewsRoute: AdminmenuMenuReviewsRoute,
   AdminmenuMenuTrashRoute: AdminmenuMenuTrashRoute,
   AdminmenuMrpCategoriesRoute: AdminmenuMrpCategoriesRoute,
   AdminmenuMrpProductRoute: AdminmenuMrpProductRoute,

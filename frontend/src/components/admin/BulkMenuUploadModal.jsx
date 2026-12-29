@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { DIALOG_SURFACE, PAGE_SURFACE } from "@/components/admin/toolSurface";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +11,8 @@ import {
 } from "../../services/menu-service";
 import { CheckCircleIcon, CircleNotchIcon, DownloadIcon, MicrosoftExcelLogoIcon, UploadIcon, XCircleIcon } from "@phosphor-icons/react";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
+import { dayText, money, operatorGets, REVIEW_STATUS, reviewError } from "@/lib/menuReviews";
+import { getSentMenus, sendMenuForReview } from "@/services/menu-review-service";
 
 const STEP = {
   IDLE: "IDLE",
@@ -16,6 +20,14 @@ const STEP = {
   PREVIEW: "PREVIEW",
   COMMITTING: "COMMITTING",
   DONE: "DONE",
+  SENT: "SENT",
+};
+
+const SENT_COLORS = {
+  WAITING: "bg-amber-100 text-amber-900",
+  SENT: "bg-blue-100 text-blue-900",
+  LIVE: "bg-green-100 text-green-900",
+  CLOSED: "bg-slate-100 text-slate-700",
 };
 
 export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage = false }) {
@@ -30,6 +42,8 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
   const [error, setError] = useState(null);
   const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
   const { activeLocationId } = useActiveLocation();
+  const queryClient = useQueryClient(), navigate = useNavigate();
+  const sentMenus = useQuery({ queryKey: ["sent-menus", activeLocationId], queryFn: () => getSentMenus(activeLocationId), enabled: open && Boolean(activeLocationId) });
 
   // ---- helpers ----
   const reset = () => {
@@ -73,7 +87,7 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
       setStep(STEP.PREVIEW);
     } catch (err) {
       setError(
-        err?.response?.data?.message || err?.message || "Validation failed.",
+        reviewError(err, err?.message || "Validation failed."),
       );
       setStep(STEP.IDLE);
     }
@@ -94,6 +108,22 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
       setError(
         err?.response?.data?.message || err?.message || "Commit failed.",
       );
+      setStep(STEP.PREVIEW);
+    }
+  };
+
+  // An operator's menu waits for Bro & Bro. A super admin goes straight on to check it.
+  const handleSendForReview = async () => {
+    setStep(STEP.COMMITTING);
+    setError(null);
+    try {
+      const { id } = await sendMenuForReview(activeLocationId, selectedFile?.name, preview.rows);
+      queryClient.invalidateQueries({ queryKey: ["sent-menus", activeLocationId] });
+      queryClient.invalidateQueries({ queryKey: ["menu-reviews"] });
+      if (preview.reviewOnly) setStep(STEP.SENT);
+      else navigate({ to: "/admin/menu-reviews", search: { review: id } });
+    } catch (err) {
+      setError(reviewError(err, "The menu wasn't sent. Try again."));
       setStep(STEP.PREVIEW);
     }
   };
@@ -156,8 +186,8 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
                 Bulk Menu Upload
               </S.Title>
               <S.Description className="mt-1 text-sm text-muted-foreground">
-                Upload an Excel file to add or update multiple menu items at
-                once.
+                Fill in what each item costs to make and the profit you expect.
+                Bro &amp; Bro sets the selling price from them.
               </S.Description>
             </div>
           </div>
@@ -186,6 +216,17 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
                   and fill it in before uploading.
                 </span>
               </div>
+
+              {sentMenus.data?.length > 0 && (
+                <ul className="divide-y divide-slate-100 rounded-xl border text-sm" aria-label="Menus sent for a price check">
+                  {sentMenus.data.map((menu) => (
+                    <li key={menu.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3">
+                      <span className="min-w-0 break-words font-medium">{menu.fileName}<span className="block text-xs font-normal text-muted-foreground">{menu.items} items, sent {dayText(menu.createdAt)}</span></span>
+                      <span className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${SENT_COLORS[menu.status]}`}>{REVIEW_STATUS[menu.status].forSender}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
 
               {/* Drop zone */}
               <div
@@ -276,7 +317,7 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
                   <XCircleIcon className="size-4 mt-0.5 shrink-0" />
                   <div>
                     <p className="font-semibold">
-                      Fix all errors before committing
+                      Fix these rows first
                     </p>
                     <p className="text-xs mt-0.5">
                       Correct the highlighted rows in your Excel file and
@@ -289,17 +330,18 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
               {canCommit && (
                 <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
                   <CheckCircleIcon className="size-4 shrink-0" />
-                  All rows are valid. Ready to commit{" "}
-                  <span className="font-semibold">
-                    {preview.validRows} items
+                  <span>
+                    <span className="font-semibold">{preview.validRows} items</span>{" "}
+                    {preview.reviewOnly
+                      ? "are ready to send. Bro & Bro checks them, sets the selling price and puts them on the menu."
+                      : "are ready. Check the prices one by one, or put them straight on the menu."}
                   </span>
-                  .
                 </div>
               )}
 
               {/* Upload mode selector */}
-              {canCommit && (
-                <div className="flex items-center gap-3 text-sm">
+              {canCommit && !preview.reviewOnly && (
+                <div className="flex flex-wrap items-center gap-3 text-sm">
                   <span className="text-muted-foreground font-medium">
                     Upload mode:
                   </span>
@@ -340,17 +382,23 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
                   <table className="w-full text-left">
                     <thead className="bg-slate-50 sticky top-0 z-10">
                       <tr>
-                        <th className="px-3 py-2 text-xs font-semibold text-muted-foreground w-12">
+                        <th className="px-3 py-2 text-xs font-semibold text-muted-foreground w-12 hidden sm:table-cell">
                           #
                         </th>
                         <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">
                           Name
                         </th>
-                        <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">
+                        <th className="px-3 py-2 text-xs font-semibold text-muted-foreground hidden sm:table-cell">
                           Category
                         </th>
                         <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">
-                          Price
+                          Cost
+                        </th>
+                        <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">
+                          Profit
+                        </th>
+                        <th className="px-3 py-2 text-xs font-semibold text-muted-foreground whitespace-nowrap">
+                          {preview.reviewOnly ? "Cost + profit" : "Selling price"}
                         </th>
                         <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">
                           Status
@@ -370,7 +418,7 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
                               : "bg-white"
                           }
                         >
-                          <td className="px-3 py-2 text-muted-foreground">
+                          <td className="px-3 py-2 text-muted-foreground hidden sm:table-cell">
                             {row.rowNumber}
                           </td>
                           <td className="px-3 py-2 font-medium">
@@ -379,12 +427,21 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
                                 —
                               </span>
                             )}
+                            <span className="block text-xs font-normal text-muted-foreground sm:hidden">{row.categoryName}</span>
                           </td>
-                          <td className="px-3 py-2 text-muted-foreground">
+                          <td className="px-3 py-2 text-muted-foreground hidden sm:table-cell">
                             {row.categoryName || "—"}
                           </td>
                           <td className="px-3 py-2">
-                            {row.price != null ? `₹${row.price}` : "—"}
+                            {row.cost != null ? money(row.cost) : "—"}
+                          </td>
+                          <td className="px-3 py-2">
+                            {row.profitPercent != null ? `${Number(row.profitPercent)}%` : "—"}
+                          </td>
+                          <td className="px-3 py-2 font-semibold">
+                            {preview.reviewOnly
+                              ? row.cost != null && row.profitPercent != null ? money(operatorGets(row.cost, row.profitPercent)) : "—"
+                              : row.price != null ? money(row.price) : "—"}
                           </td>
                           <td className="px-3 py-2">
                             {row.status === "ROW_OK" ? (
@@ -427,6 +484,18 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
             </>
           )}
 
+          {step === STEP.SENT && (
+            <div className="flex flex-col items-center gap-4 py-8 text-center">
+              <CheckCircleIcon className="size-14 text-green-500" />
+              <div>
+                <h3 className="text-lg font-semibold">Sent to Bro &amp; Bro</h3>
+                <p className="text-sm text-muted-foreground mt-1">
+                  We&apos;ll check your {preview?.validRows} items and email you if anything should change.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* ---- DONE ---- */}
           {step === STEP.DONE && summary && (
             <div className="flex flex-col items-center gap-4 py-8 text-center">
@@ -459,37 +528,33 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t bg-slate-50/60 shrink-0 flex items-center justify-between gap-3">
+        <div className="px-6 py-4 border-t bg-slate-50/60 shrink-0 flex flex-wrap items-center justify-between gap-3">
           <Button
             variant="outline"
-            onClick={step === STEP.DONE ? handleClose : reset}
+            onClick={step === STEP.DONE || step === STEP.SENT ? handleClose : reset}
             disabled={step === STEP.VALIDATING || step === STEP.COMMITTING}
           >
-            {step === STEP.DONE ? "Close" : "Reset"}
+            {step === STEP.DONE || step === STEP.SENT ? "Close" : step === STEP.PREVIEW || step === STEP.COMMITTING ? "Re-upload" : "Reset"}
           </Button>
 
-          <div className="flex gap-2">
-            {step === STEP.DONE ? null : step === STEP.PREVIEW ||
+          <div className="flex flex-wrap gap-2">
+            {step === STEP.DONE || step === STEP.SENT ? null : step === STEP.PREVIEW ||
               step === STEP.COMMITTING ? (
               <>
+                {!preview?.reviewOnly && (
+                  <Button variant="outline" onClick={handleCommit} disabled={!canCommit || step === STEP.COMMITTING}>
+                    Put on menu
+                  </Button>
+                )}
                 <Button
-                  variant="outline"
-                  onClick={reset}
-                  disabled={step === STEP.COMMITTING}
-                >
-                  Re-upload
-                </Button>
-                <Button
-                  onClick={handleCommit}
+                  onClick={handleSendForReview}
                   disabled={!canCommit || step === STEP.COMMITTING}
                   className="gap-2"
                 >
                   {step === STEP.COMMITTING && (
                     <CircleNotchIcon className="size-4 animate-spin" />
                   )}
-                  {step === STEP.COMMITTING
-                    ? "Committing…"
-                    : `Commit ${preview?.validRows ?? ""} Items`}
+                  {step === STEP.COMMITTING ? "Saving…" : preview?.reviewOnly ? "Send to Bro & Bro" : "Check prices"}
                 </Button>
               </>
             ) : (

@@ -18,18 +18,24 @@ import com.broandbro.qrapp.repository.InventoryRepository;
 import com.broandbro.qrapp.repository.MenuRepository;
 import com.broandbro.qrapp.repository.LocationRepository;
 import com.broandbro.qrapp.event.MenuItemCreatedEvent;
+import com.broandbro.qrapp.service.ItemPrice;
 import com.broandbro.qrapp.service.PricingService;
+import com.broandbro.qrapp.controller.ItemPricingController;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddressList;
 import org.apache.poi.xssf.usermodel.*;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.*;
 
@@ -57,15 +63,61 @@ public class BulkMenuUploadService {
     private final LocationRepository locationRepository;
     private final InventoryAuditRepository inventoryAuditRepository;
     private final TaxProfileRepository taxProfileRepository;
+    private final JdbcTemplate db;
+
+    /** Works out selling prices at one location, with each dish's own GST rate. */
+    public final class Pricer {
+        private final Long locationId;
+        private final boolean operator;
+        private final ItemPrice.Terms terms;
+        private final BigDecimal defaultGst;
+        private final Map<Long, BigDecimal> gstByItem = new HashMap<>();
+
+        @SuppressWarnings("unchecked")
+        private Pricer(Long locationId) {
+            var pricing = ItemPricingController.pricing(db, locationId);
+            var found = (Map<String, Object>) pricing.get("terms");
+            this.locationId = locationId;
+            this.terms = ItemPrice.Terms.from(found);
+            this.operator = terms.operator();
+            this.defaultGst = (BigDecimal) found.get("defaultGstRate");
+            for (var item : (List<Map<String, Object>>) pricing.get("items"))
+                gstByItem.put(((Number) item.get("id")).longValue(), (BigDecimal) item.get("gstRate"));
+        }
+
+        public boolean operator() { return operator; }
+        public BigDecimal gstRate(Long itemId) { return itemId == null ? defaultGst : gstByItem.getOrDefault(itemId, defaultGst); }
+
+        /** The dish already on this menu under the same name and category, if there is one. */
+        public Optional<MenuItem> onMenu(BulkMenuRowDto row) {
+            return categoryRepository.findByLocationIdAndNameAndIsDeletedFalse(locationId, row.getCategoryName())
+                    .flatMap(c -> menuRepository.findByNameIgnoreCaseAndCategoryIdAndLocationId(row.getName(), c.getId(), locationId));
+        }
+
+        public BigDecimal price(BulkMenuRowDto row, Long itemId) {
+            BigDecimal price = ItemPrice.selling(row.getCost(), row.getProfitPercent(), gstRate(itemId), terms);
+            if (price == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "No price works for " + row.getName() + ": the charges at this location take all of it.");
+            return price;
+        }
+    }
+
+    public Pricer pricer(Long locationId) { return new Pricer(locationId); }
 
     // =========================================================================
     // VALIDATE — parse + validate only, no DB writes
     // =========================================================================
 
-    public BulkMenuPreviewResponse parseAndValidate(MultipartFile file) throws Exception {
+    /** @param showPrices false for an operator, who only deals in cost and profit. */
+    public BulkMenuPreviewResponse parseAndValidate(MultipartFile file, Long locationId, boolean showPrices) throws Exception {
         BulkMenuFileParser parser = resolveParser(file);
         List<BulkMenuRowDto> rows = parser.parse(file);
         validator.validate(rows);
+        if (showPrices) {
+            Pricer pricer = pricer(locationId);
+            for (BulkMenuRowDto row : rows)
+                if (!row.hasErrors()) row.setPrice(pricer.price(row, pricer.onMenu(row).map(MenuItem::getId).orElse(null)));
+        }
 
         long validCount   = rows.stream().filter(r -> !r.hasErrors()).count();
         long invalidCount = rows.stream().filter(BulkMenuRowDto::hasErrors).count();
@@ -85,8 +137,26 @@ public class BulkMenuUploadService {
     // COMMIT — persist rows in batch, identify existing by name+category
     // =========================================================================
 
+    /** Checks rows that came back from the browser again. Whatever it says about them is not trusted. */
+    public void recheck(List<BulkMenuRowDto> rows) {
+        for (BulkMenuRowDto row : rows) {
+            row.setStatus("ROW_OK");
+            row.setErrors(new ArrayList<>());
+            row.setPrice(null);
+        }
+        validator.validate(rows);
+    }
+
     @Transactional
     public BulkMenuUploadSummary commit(BulkMenuCommitRequest request) {
+        return commit(request, Map.of());
+    }
+
+    /** @param chosenPrices selling prices set by hand, by row number. Every other price is worked out from the cost and profit. */
+    @Transactional
+    public BulkMenuUploadSummary commit(BulkMenuCommitRequest request, Map<Integer, BigDecimal> chosenPrices) {
+        recheck(request.getRows());
+        Pricer pricer = pricer(request.getLocationId());
         Location location = locationRepository.findById(request.getLocationId())
                 .filter(l -> Boolean.TRUE.equals(l.getActive()))
                 .orElseThrow(() -> new IllegalArgumentException("location_not_found_or_inactive"));
@@ -151,7 +221,7 @@ public class BulkMenuUploadService {
             inserted = saved.size();
             for (int i = 0; i < saved.size(); i++) {
                 BulkMenuRowDto row = insertRowByIndex.get(i);
-                if (row != null) { setPrice(saved.get(i), row); setInventory(saved.get(i), row); }
+                if (row != null) { setPrice(saved.get(i), row, pricer, chosenPrices); setInventory(saved.get(i), row); }
                 // Trigger async AI image generation for newly inserted items
                 MenuItem s = saved.get(i);
                 String catName = s.getCategory() != null ? s.getCategory().getName() : null;
@@ -163,7 +233,7 @@ public class BulkMenuUploadService {
             updated = toUpdate.size();
             for (MenuItem item : toUpdate) {
                 BulkMenuRowDto row = updateRowByItemId.get(item.getId());
-                if (row != null && row.getPrice() != null) setPrice(item, row);
+                if (row != null) setPrice(item, row, pricer, chosenPrices);
             }
         }
 
@@ -227,15 +297,15 @@ public class BulkMenuUploadService {
         XSSFFont normalGrey = normalFont(wb, "6B7280", 9);
         XSSFFont boldRed    = boldFont(wb, "DC2626", 10);
 
-        // ── Row 1: Title banner (merged A1:K1) ───────────────────────────────
+        // ── Row 1: Title banner (merged A1:L1) ───────────────────────────────
         Row titleRow = sheet.createRow(0);
         titleRow.setHeightInPoints(38);
-        sheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(0, 0, 0, 10));
+        sheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(0, 0, 0, 11));
         Cell title = titleRow.createCell(0);
         title.setCellValue("🍽  Menu Bulk Upload Template  |  broandbro");
         title.setCellStyle(cs(wb, headerBg, boldWhite, HorizontalAlignment.CENTER, VerticalAlignment.CENTER, false));
         // fill remaining merged cells
-        for (int c = 1; c <= 10; c++) titleRow.createCell(c).setCellStyle(cs(wb, headerBg, boldWhite, HorizontalAlignment.CENTER, VerticalAlignment.CENTER, false));
+        for (int c = 1; c <= 11; c++) titleRow.createCell(c).setCellStyle(cs(wb, headerBg, boldWhite, HorizontalAlignment.CENTER, VerticalAlignment.CENTER, false));
 
         // ── Row 2: Column headers ─────────────────────────────────────────────
         Row hdr = sheet.createRow(1);
@@ -246,18 +316,19 @@ public class BulkMenuUploadService {
                 "Category *",         // C — required
                 "Is Veg",             // D
                 "Recommended",        // E
-                "Price (₹) *",        // F — required
-                "Fulfillment Type",   // G
-                "Inventory Mode",     // H
-                "Hide Item",          // I
-                "Initial Stock Qty",  // J — required if LIMITED
-                "Low Stock Alert"     // K
+                "Cost to make (₹) *", // F — required
+                "Profit you expect (%) *", // G — required
+                "Fulfillment Type",   // H
+                "Inventory Mode",     // I
+                "Hide Item",          // J
+                "Initial Stock Qty",  // K — required if LIMITED
+                "Low Stock Alert"     // L
         };
         // colour by importance
         XSSFColor[] hdrColors = {
                 colLabelBg, colLabelBg, colLabelBg, // required cols → orange
                 hex("059669"), hex("059669"), // isVeg, recommended → green
-                colLabelBg,                           // price → orange
+                colLabelBg, colLabelBg,               // cost, profit → orange
                 hex("7C3AED"), hex("7C3AED"), // fulfillment, inventory → purple
                 hex("059669"),                    // hide → green
                 hex("7C3AED"), hex("7C3AED")  // qty, threshold → purple
@@ -273,13 +344,13 @@ public class BulkMenuUploadService {
         hint.setHeightInPoints(20);
         String[] hints = {
                 "e.g. Veg Biryani", "Optional", "e.g. Main Course",
-                "YES / NO", "YES / NO", "e.g. 149",
+                "YES / NO", "YES / NO", "e.g. 50", "% of the cost, e.g. 50",
                 "SELF_PREPARED / OUTSOURCED / HYBRID", "UNLIMITED / LIMITED", "YES / NO",
                 "Required if LIMITED", "Default: 10"
         };
         XSSFColor[] hintBgs = {
                 requiredBg, optionalBg, requiredBg,
-                optionalBg, optionalBg, requiredBg,
+                optionalBg, optionalBg, requiredBg, requiredBg,
                 invBg, invBg, optionalBg,
                 invBg, invBg
         };
@@ -291,17 +362,17 @@ public class BulkMenuUploadService {
 
         // ── Sample data rows (rows 4-6, index 3-5) ───────────────────────────
         Object[][] samples = {
-                {"Veg Biryani",     "Fragrant rice with fresh vegetables",   "Main Course", "YES", "YES", 149, "SELF_PREPARED", "UNLIMITED", "NO", "",  ""},
-                {"Chicken Burger",  "Juicy grilled chicken with lettuce",    "Burgers",     "NO",  "YES", 129, "SELF_PREPARED", "LIMITED",   "NO", 50, 10},
-                {"Masala Chai",     "Spiced Indian tea with milk",           "Beverages",   "YES", "NO",  30,  "SELF_PREPARED", "UNLIMITED", "NO", "",  ""},
+                {"Veg Biryani",     "Fragrant rice with fresh vegetables",   "Main Course", "YES", "YES", 70, 50, "SELF_PREPARED", "UNLIMITED", "NO", "",  ""},
+                {"Chicken Burger",  "Juicy grilled chicken with lettuce",    "Burgers",     "NO",  "YES", 60, 50, "SELF_PREPARED", "LIMITED",   "NO", 50, 10},
+                {"Masala Chai",     "Spiced Indian tea with milk",           "Beverages",   "YES", "NO",  10, 60, "SELF_PREPARED", "UNLIMITED", "NO", "",  ""},
         };
         boolean[] alt = {false, true, false};
-        CellStyle[] dataCsLight = new CellStyle[11];
-        CellStyle[] dataCsDark  = new CellStyle[11];
-        for (int c = 0; c < 11; c++) {
+        CellStyle[] dataCsLight = new CellStyle[12];
+        CellStyle[] dataCsDark  = new CellStyle[12];
+        for (int c = 0; c < 12; c++) {
             dataCsLight[c] = cs(wb, white,   normalDark, HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, false);
             dataCsDark[c]  = cs(wb, altRow,  normalDark, HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, false);
-            if (c == 5) { // price column: right-align
+            if (c == 5 || c == 6) { // cost and profit: right-align
                 dataCsLight[c] = cs(wb, white,  normalDark, HorizontalAlignment.RIGHT, VerticalAlignment.CENTER, false);
                 dataCsDark[c]  = cs(wb, altRow, normalDark, HorizontalAlignment.RIGHT, VerticalAlignment.CENTER, false);
             }
@@ -323,10 +394,10 @@ public class BulkMenuUploadService {
             Row row = sheet.createRow(r);
             row.setHeightInPoints(22);
             XSSFColor bg = (r % 2 == 0) ? white : altRow;
-            for (int c = 0; c < 11; c++) {
+            for (int c = 0; c < 12; c++) {
                 Cell cell = row.createCell(c);
                 cell.setCellStyle(cs(wb, bg, normalDark,
-                        c == 5 ? HorizontalAlignment.RIGHT : HorizontalAlignment.LEFT,
+                        c == 5 || c == 6 ? HorizontalAlignment.RIGHT : HorizontalAlignment.LEFT,
                         VerticalAlignment.CENTER, false));
             }
         }
@@ -335,13 +406,15 @@ public class BulkMenuUploadService {
         int dataRows = 103; // up to row 103
         addDropdown(sheet, 3, dataRows, 3, "YES,NO");           // Is Veg
         addDropdown(sheet, 3, dataRows, 4, "YES,NO");           // Recommended
-        addDropdown(sheet, 3, dataRows, 6,
+        addNumberCheck(sheet, 3, dataRows, 5, "0.01", "100000", "Enter what the item costs to make, in rupees. Numbers only.");
+        addNumberCheck(sheet, 3, dataRows, 6, "0", "1000", "Enter the profit you expect, as a % of the cost. For 50%, type 50.");
+        addDropdown(sheet, 3, dataRows, 7,
                 "SELF_PREPARED,OUTSOURCED,HYBRID");              // Fulfillment
-        addDropdown(sheet, 3, dataRows, 7, "UNLIMITED,LIMITED"); // Inventory Mode
-        addDropdown(sheet, 3, dataRows, 8, "YES,NO");           // Hide Item
+        addDropdown(sheet, 3, dataRows, 8, "UNLIMITED,LIMITED"); // Inventory Mode
+        addDropdown(sheet, 3, dataRows, 9, "YES,NO");           // Hide Item
 
         // ── Column widths ─────────────────────────────────────────────────────
-        int[] widths = {28, 34, 22, 10, 14, 14, 26, 18, 12, 20, 18};
+        int[] widths = {28, 34, 22, 10, 14, 18, 22, 26, 18, 12, 20, 18};
         for (int c = 0; c < widths.length; c++) {
             sheet.setColumnWidth(c, widths[c] * 256);
         }
@@ -383,7 +456,9 @@ public class BulkMenuUploadService {
                 {"Category *",       "REQUIRED. Must match an existing category name exactly, OR leave auto-create enabled to create new ones automatically."},
                 {"Is Veg",           "YES = Vegetarian item  |  NO = Non-vegetarian. Defaults to NO if left blank."},
                 {"Recommended",      "YES = shown in 'Recommended' section. Defaults to NO if left blank."},
-                {"Price (₹) *",      "REQUIRED. Selling price in rupees. Must be greater than 0. Use numbers only, e.g. 149 or 149.50"},
+                {"Cost to make (₹) *", "REQUIRED. What one item costs you to make, in rupees. Numbers only, e.g. 50 or 50.50"},
+                {"Profit you expect (%) *", "REQUIRED. Your profit as a % of the cost. For example, a cost of 50 and a profit of 50% means you expect ₹25 profit on each item."},
+                {"Selling price",    "Nothing to fill in. Bro & Bro decides the selling price from your cost and profit."},
                 {"Fulfillment Type", "SELF_PREPARED (default) = made in-house  |  OUTSOURCED = from vendor  |  HYBRID = both."},
                 {"Inventory Mode",   "UNLIMITED (default) = no stock tracking  |  LIMITED = track stock quantity."},
                 {"Hide Item",        "YES = item hidden from customers (useful for seasonal items). Defaults to NO."},
@@ -393,6 +468,7 @@ public class BulkMenuUploadService {
                 {"⚠  Important",     "Do NOT modify the column headers in row 2 of the Menu Upload sheet."},
                 {"⚠  Important",     "Do NOT delete the first 3 rows (title + header + hints)."},
                 {"⚠  Important",     "Items are matched by Name + Category. Uploading the same name in the same category will update the existing item (in UPSERT mode)."},
+                {"⚠  Important",     "Replace or delete the three example items before you send the sheet."},
                 {"✅  Tip",           "Use the dropdown cells — they already contain the allowed values. No need to type."},
                 {"✅  Tip",           "You can add up to 100 items per file. For larger batches, split into multiple files."},
         };
@@ -483,6 +559,17 @@ public class BulkMenuUploadService {
         return new XSSFColor(rgb, null);
     }
 
+    private void addNumberCheck(XSSFSheet sheet, int firstRow, int lastRow, int col, String min, String max, String help) {
+        DataValidationHelper dvHelper = sheet.getDataValidationHelper();
+        DataValidation validation = dvHelper.createValidation(
+                dvHelper.createDecimalConstraint(DataValidationConstraint.OperatorType.BETWEEN, min, max),
+                new CellRangeAddressList(firstRow, lastRow, col, col));
+        validation.setShowErrorBox(true);
+        validation.setErrorStyle(DataValidation.ErrorStyle.STOP);
+        validation.createErrorBox("Check this number", help);
+        sheet.addValidationData(validation);
+    }
+
     private void addDropdown(XSSFSheet sheet, int firstRow, int lastRow, int col, String options) {
         DataValidationHelper dvHelper = sheet.getDataValidationHelper();
         CellRangeAddressList addressList = new CellRangeAddressList(firstRow, lastRow, col, col);
@@ -535,6 +622,8 @@ public class BulkMenuUploadService {
         item.setProductType(parseProductType(row.getProductType()));
         item.setMrp(row.getMrp());
         item.setPurchaseCost(row.getPurchaseCost());
+        item.setEstimatedCost(row.getCost());
+        item.setTargetProfitPercent(row.getProfitPercent());
         item.setBarcode(row.getBarcode());
         if (row.getTaxProfileId() != null) {
             item.setTaxProfile(taxProfileRepository.findById(row.getTaxProfileId())
@@ -556,17 +645,16 @@ public class BulkMenuUploadService {
         if (row.getMrp() != null)             item.setMrp(row.getMrp());
         if (row.getPurchaseCost() != null)    item.setPurchaseCost(row.getPurchaseCost());
         if (row.getBarcode() != null)         item.setBarcode(row.getBarcode());
+        item.setEstimatedCost(row.getCost());
+        item.setTargetProfitPercent(row.getProfitPercent());
         item.setCategory(category);
     }
 
-    private void setPrice(MenuItem item, BulkMenuRowDto row) {
-        if (row.getPrice() == null) return;
-        try {
-            pricingService.setSellingPrice(new PriceSetRequest(
-                    item.getId(), row.getPrice(), Instant.now(), "Bulk upload"));
-        } catch (Exception e) {
-            log.warn("[BulkUpload] Failed to set price for item id={}: {}", item.getId(), e.getMessage());
-        }
+    /** A failure here stops the whole upload: a dish must never go live without its price. */
+    private void setPrice(MenuItem item, BulkMenuRowDto row, Pricer pricer, Map<Integer, BigDecimal> chosenPrices) {
+        BigDecimal chosen = chosenPrices.get(row.getRowNumber());
+        pricingService.setSellingPrice(new PriceSetRequest(item.getId(),
+                chosen != null ? chosen : pricer.price(row, item.getId()), Instant.now(), "Bulk upload"));
     }
 
     private void setInventory(MenuItem item, BulkMenuRowDto row) {
