@@ -11,6 +11,7 @@ import { CaretRightIcon } from "@phosphor-icons/react";
 import "@/styles/expense-khata.css";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { useOperatorView } from "@/hooks/useOperatorView";
 import ExpenseBills, { shortDate, today } from "@/components/admin/ExpenseBills";
 import ExpenseHistory, { ExpenseCover } from "@/components/admin/ExpenseHistory";
 import { EXPENSE_CATEGORIES as categories, monthRange, periodRange, rupees as money } from "@/lib/expenseBills";
@@ -28,6 +29,7 @@ function LocationExpenses(){
 function ExpenseLedger({locationId,name,userId}){
  const qc=useQueryClient();
  const [range,setRange]=useState(()=>periodRange("month",today()));
+ const operatorView=useOperatorView();
  const [form,setForm]=useState(empty),[showForm,setShowForm]=useState(false),[showContribution,setShowContribution]=useState(false);
  const key=["location-expenses",userId,locationId];
  const profitability=useQuery({queryKey:[...key,"profitability",range],enabled:showContribution,queryFn:async()=> (await apiClient.get(endpoint+"/profitability",{params:{locationId,...range}})).data});
@@ -43,7 +45,7 @@ function ExpenseLedger({locationId,name,userId}){
   <ExpenseCover locationId={locationId} baseKey={key} range={range} onRange={setRange}/>
   <ExpenseBills locationId={locationId} userId={userId} onApproved={added} onManual={()=>setShowForm(true)}/>
   <ExpenseHistory locationId={locationId} baseKey={key} range={range} onChanged={()=>qc.invalidateQueries({queryKey:key})}/>
-  <details className="kh-more" onToggle={e=>setShowContribution(e.currentTarget.open)}><summary>Estimated operating contribution<CaretRightIcon weight="bold"/></summary>{showContribution&&<ProfitabilitySummary query={profitability}/>}</details>
+  {!operatorView&&<details className="kh-more" onToggle={e=>setShowContribution(e.currentTarget.open)}><summary>Estimated operating contribution<CaretRightIcon weight="bold"/></summary>{showContribution&&<ProfitabilitySummary query={profitability}/>}</details>}
   {showForm&&<Dialog open onOpenChange={o=>{if(!o)setShowForm(false);}}><DialogContent className="kh kh-sheet sm:max-w-md"><DialogTitle className="kh-title">Type an expense</DialogTitle>
   <form className="kh-fields" style={{marginTop:0}} onSubmit={e=>{e.preventDefault();save.mutate();}}>
    <label className="kh-field">Amount (₹)<input type="number" inputMode="decimal" min="0.01" max="999999999999.99" step="0.01" required value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})}/></label>

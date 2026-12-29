@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { DIALOG_SURFACE, PAGE_SURFACE } from "@/components/admin/toolSurface";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,8 +11,8 @@ import {
 } from "../../services/menu-service";
 import { CheckCircleIcon, CircleNotchIcon, DownloadIcon, MicrosoftExcelLogoIcon, UploadIcon, XCircleIcon } from "@phosphor-icons/react";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
-import { dayText, money, operatorGets, REVIEW_STATUS, reviewError } from "@/lib/menuReviews";
-import { getSentMenus, sendMenuForReview } from "@/services/menu-review-service";
+import { money, operatorPaid, reviewError } from "@/lib/menuReviews";
+import { MENU_REVIEW_KEYS, sendItemsForApproval } from "@/services/menu-review-service";
 
 const STEP = {
   IDLE: "IDLE",
@@ -21,13 +21,6 @@ const STEP = {
   COMMITTING: "COMMITTING",
   DONE: "DONE",
   SENT: "SENT",
-};
-
-const SENT_COLORS = {
-  WAITING: "bg-amber-100 text-amber-900",
-  SENT: "bg-blue-100 text-blue-900",
-  LIVE: "bg-green-100 text-green-900",
-  CLOSED: "bg-slate-100 text-slate-700",
 };
 
 export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage = false }) {
@@ -43,7 +36,7 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
   const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
   const { activeLocationId } = useActiveLocation();
   const queryClient = useQueryClient(), navigate = useNavigate();
-  const sentMenus = useQuery({ queryKey: ["sent-menus", activeLocationId], queryFn: () => getSentMenus(activeLocationId), enabled: open && Boolean(activeLocationId) });
+  const [sent, setSent] = useState(null); // { items, alreadyApproved }
 
   // ---- helpers ----
   const reset = () => {
@@ -117,11 +110,11 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
     setStep(STEP.COMMITTING);
     setError(null);
     try {
-      const { id } = await sendMenuForReview(activeLocationId, selectedFile?.name, preview.rows);
-      queryClient.invalidateQueries({ queryKey: ["sent-menus", activeLocationId] });
-      queryClient.invalidateQueries({ queryKey: ["menu-reviews"] });
+      const result = await sendItemsForApproval({ locationId: activeLocationId, fileName: selectedFile?.name, rows: preview.rows });
+      MENU_REVIEW_KEYS.forEach((key) => queryClient.invalidateQueries({ queryKey: [key] }));
+      setSent(result);
       if (preview.reviewOnly) setStep(STEP.SENT);
-      else navigate({ to: "/admin/menu-reviews", search: { review: id } });
+      else navigate({ to: "/admin/menu-reviews", search: { review: result.id } });
     } catch (err) {
       setError(reviewError(err, "The menu wasn't sent. Try again."));
       setStep(STEP.PREVIEW);
@@ -216,17 +209,6 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
                   and fill it in before uploading.
                 </span>
               </div>
-
-              {sentMenus.data?.length > 0 && (
-                <ul className="divide-y divide-slate-100 rounded-xl border text-sm" aria-label="Menus sent for a price check">
-                  {sentMenus.data.map((menu) => (
-                    <li key={menu.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3">
-                      <span className="min-w-0 break-words font-medium">{menu.fileName}<span className="block text-xs font-normal text-muted-foreground">{menu.items} items, sent {dayText(menu.createdAt)}</span></span>
-                      <span className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${SENT_COLORS[menu.status]}`}>{REVIEW_STATUS[menu.status].forSender}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
 
               {/* Drop zone */}
               <div
@@ -333,7 +315,7 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
                   <span>
                     <span className="font-semibold">{preview.validRows} items</span>{" "}
                     {preview.reviewOnly
-                      ? "are ready to send. Bro & Bro checks them, sets the selling price and puts them on the menu."
+                      ? "are ready to send. Each one goes on the menu once Bro & Bro approves it."
                       : "are ready. Check the prices one by one, or put them straight on the menu."}
                   </span>
                 </div>
@@ -395,7 +377,7 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
                           Profit
                         </th>
                         <th className="px-3 py-2 text-xs font-semibold text-muted-foreground whitespace-nowrap">
-                          {preview.reviewOnly ? "Cost + profit" : "Selling price"}
+                          {preview.reviewOnly ? "You receive" : "Selling price"}
                         </th>
                         <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">
                           Status
@@ -434,7 +416,7 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
                           </td>
                           <td className="px-3 py-2 font-semibold">
                             {preview.reviewOnly
-                              ? row.cost != null && row.profitPercent != null ? money(operatorGets(row.cost, row.profitPercent)) : "—"
+                              ? row.cost != null && row.profitPercent != null ? money(operatorPaid(row.cost, row.profitPercent)) : "—"
                               : row.price != null ? money(row.price) : "—"}
                           </td>
                           <td className="px-3 py-2">
@@ -484,8 +466,10 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
               <div>
                 <h3 className="text-lg font-semibold">Sent to Bro &amp; Bro</h3>
                 <p className="text-sm text-muted-foreground mt-1">
-                  We&apos;ll check your {preview?.validRows} items and email you if anything should change.
+                  {sent?.items} {sent?.items === 1 ? "item is" : "items are"} waiting for approval.
+                  {sent?.alreadyApproved > 0 && ` ${sent.alreadyApproved} already approved with the same numbers, so ${sent.alreadyApproved === 1 ? "it wasn't" : "they weren't"} sent again.`}
                 </p>
+                <Link to="/admin/menu-reviews" className="mt-3 inline-block font-semibold text-primary underline underline-offset-2">See your items</Link>
               </div>
             </div>
           )}

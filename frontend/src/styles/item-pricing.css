@@ -47,3 +47,5 @@
 @media(max-width:350px){.ip-card:not(.ip-main){padding:12px 10px}.ip td,.ip tbody th,.ip tfoot th{font-size:13px}}
 /* With a phone keyboard open, the ruler is not in use: hide it so the results sit right under the number being typed. */
 @media(pointer:coarse){.ip-main:has(.ip-num:focus) :is(.ip-ruler,.ip-auto){display:none}.ip-main:has(.ip-num:focus) .ip-set{padding-bottom:10px}}
+
+.ip-auto button{min-height:44px;margin-left:8px;padding:0 4px;color:#8f1230;font-weight:650;text-decoration:underline;text-underline-offset:3px}

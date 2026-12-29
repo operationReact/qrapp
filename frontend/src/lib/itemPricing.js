@@ -9,8 +9,10 @@ export const VENDOR = "OPERATOR_MANAGED", OWN = "SELF_OPERATED";
 export const isVendor = terms => terms?.operatingModel === VENDOR;
 export const percentText = value => `${Number(Number(value || 0).toFixed(2))}%`;
 
-/** Every rupee of one price. `left` is what stays with whoever runs the counter; `profit` is null until the cost is known. */
-export function splitPrice(price, cost, gstRate, terms) {
+/** Every rupee of one price. `left` is what the charges leave; `profit` is null until the cost is known.
+ *  An operator is always paid the cost plus the approved profit (`promised`, a % of the cost). `extra` is what a price above or
+ *  below that leaves over, and it is Bro & Bro's: negative when we make up the difference. */
+export function splitPrice(price, cost, gstRate, terms, promised) {
   const paid = amount(price), food = amount(cost);
   if (!terms || !usable(paid) || paid === 0) return null;
   const vendor = isVendor(terms), beforeGst = paise(paid / (1 + Number(gstRate || 0) / 100));
@@ -19,8 +21,9 @@ export function splitPrice(price, cost, gstRate, terms) {
   const fees = paise(platformFee + revenueShare), feesTax = share(fees, terms.commissionTax);
   const gatewayFee = share(paid, terms.gatewayFee), gatewayTax = share(gatewayFee, terms.gatewayTax), gateway = paise(gatewayFee + gatewayTax);
   const left = paise(beforeGst - fees - feesTax - gateway);
-  const profit = usable(food) ? paise(left - food) : null;
-  return { paid, gst, platformFee, revenueShare, fees, feesTax, gatewayFee, gatewayTax, gateway, left, cost: usable(food) ? food : null, profit, broEarns: vendor ? fees : profit };
+  const agreed = vendor && usable(food) && food > 0 && usable(amount(promised)) ? paise(food * amount(promised) / 100) : null;
+  const profit = agreed ?? (usable(food) ? paise(left - food) : null), extra = agreed === null ? 0 : paise(left - food - agreed);
+  return { paid, gst, platformFee, revenueShare, fees, feesTax, gatewayFee, gatewayTax, gateway, left, cost: usable(food) ? food : null, profit, extra, broEarns: vendor ? paise(fees + extra) : profit };
 }
 
 /** Each Bro & Bro fee with its own GST, in rupees and as a % of the price before food GST. The GST adds up to `feesTax`. */
@@ -68,7 +71,7 @@ function actualProfit(form, gstRate, terms) {
   return percent == null ? "" : String(percent);
 }
 
-/** One edit to the price form. Setting a profit % moves the price. Setting a price moves the profit %, and from then on a new cost does too. */
+/** One edit to the price form. Setting a profit % moves the price. At our own counter, setting a price moves the profit %, and from then on a new cost does too. An operator's profit % only changes when it is typed. */
 export function pricingChange(form, key, value, gstRate, terms) {
   const next = { ...form, [key]: value };
   if (key === "price") next.autoPrice = false;
@@ -76,7 +79,7 @@ export function pricingChange(form, key, value, gstRate, terms) {
   if (next.autoPrice) {
     const price = autoPrice(next.estimatedCost, next.targetProfit, gstRate, terms);
     if (price !== null) next.price = String(price);
-  } else if (key !== "targetProfit") next.targetProfit = actualProfit(next, gstRate, terms);
+  } else if (key !== "targetProfit" && !(isVendor(terms) && usable(amount(next.targetProfit)))) next.targetProfit = actualProfit(next, gstRate, terms);
   return next;
 }
 
@@ -84,7 +87,7 @@ export function pricingChange(form, key, value, gstRate, terms) {
 export function savedPricing(item, saved, terms) {
   const targetProfit = saved?.targetProfitPercent == null ? "" : String(Number(saved.targetProfitPercent));
   const price = autoPrice(item?.estimatedCost, targetProfit, saved?.gstRate, terms);
-  if (price !== null && price === Number(item?.price)) return { targetProfit, autoPrice: true };
+  if (price !== null && (price === Number(item?.price) || isVendor(terms))) return { targetProfit, autoPrice: price === Number(item?.price) };
   return { targetProfit: actualProfit({ price: item?.price, estimatedCost: item?.estimatedCost, targetProfit }, saved?.gstRate, terms), autoPrice: false };
 }
 
@@ -98,8 +101,8 @@ export function profitToSave(targetProfit) {
 export const profitOnCost = (profit, cost) => (Number(cost) > 0 && Number.isFinite(profit) ? Math.round(profit / Number(cost) * 100) : null);
 
 /** Profit after all charges as { amount, percent } of the cost, or null until price and cost are known. */
-export function profitAfterCharges(price, cost, gstRate, terms) {
-  const split = splitPrice(price, cost, gstRate, terms);
+export function profitAfterCharges(price, cost, gstRate, terms, promised) {
+  const split = splitPrice(price, cost, gstRate, terms, promised);
   return split?.profit == null ? null : { amount: split.profit, percent: profitOnCost(split.profit, split.cost) };
 }
 
@@ -109,6 +112,11 @@ export function profitWords(profit) {
   const rupees = `₹${Math.round(Math.abs(profit.amount))}`;
   return profit.amount < 0 ? `${rupees} loss` : `${rupees} profit${profit.percent === null ? "" : `, ${profit.percent}%`}`;
 }
+
+/** What an operator is paid for one item: the cost and the profit on it. */
+export const operatorPaid = (cost, profitPercent) => (usable(amount(cost)) && usable(amount(profitPercent)) ? paise(amount(cost) + amount(cost) * amount(profitPercent) / 100) : null);
+/** The lowest price at which Bro & Bro doesn't pay from its own pocket, after paying the operator, GST and the payment fee. */
+export const lowestForBro = (cost, profitPercent, gstRate, terms) => lowestPrice(cost, profitPercent, gstRate, { ...terms, platformFee: 0, revenueShare: 0 });
 
 const SUMMED = ["sales", "gst", "gateway", "platformFee", "revenueShare", "commissionTax", "packedSales", "packedGst", "foodCost", "vendorReceives", "vendorProfit", "broEarns", "orders", "quantity", "quantityWithoutCost"];
 /** Totals of earnings rows, for one kind of location or for all of them. */

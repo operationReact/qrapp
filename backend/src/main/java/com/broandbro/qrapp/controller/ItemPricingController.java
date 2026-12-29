@@ -1,6 +1,7 @@
 package com.broandbro.qrapp.controller;
 
 import com.broandbro.qrapp.service.LocationAccessService;
+import com.broandbro.qrapp.service.OperatorAccess;
 import com.broandbro.qrapp.service.UserService;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -32,9 +33,10 @@ public class ItemPricingController {
     private final JdbcTemplate db;
     private final UserService users;
     private final LocationAccessService access;
+    private final OperatorAccess operators;
 
-    public ItemPricingController(JdbcTemplate db, UserService users, LocationAccessService access) {
-        this.db = db; this.users = users; this.access = access;
+    public ItemPricingController(JdbcTemplate db, UserService users, LocationAccessService access, OperatorAccess operators) {
+        this.db = db; this.users = users; this.access = access; this.operators = operators;
     }
 
     public record Rates(BigDecimal gatewayFee, BigDecimal gatewayTax, BigDecimal commissionTax) {}
@@ -44,8 +46,18 @@ public class ItemPricingController {
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')")
     @Transactional(readOnly = true)
     public Map<String, Object> itemPricing(@RequestParam Long locationId, Authentication auth) {
-        access.requireLocationAccess(users.findByPhone(auth.getName()).orElseThrow(), locationId);
-        return pricing(db, locationId);
+        var user = users.findByPhone(auth.getName()).orElseThrow();
+        access.requireLocationAccess(user, locationId);
+        return operators.limited(user, locationId) ? forOperator(db, locationId) : pricing(db, locationId);
+    }
+
+    /** What an operator may know about each dish: their own profit and what they are paid. None of our charges. */
+    static Map<String, Object> forOperator(JdbcTemplate db, Long locationId) {
+        var items = db.queryForList("""
+            SELECT id, target_profit_percent AS "targetProfitPercent", operator_credit AS "operatorCredit"
+            FROM menu_item WHERE location_id = ? AND NOT is_deleted ORDER BY id
+            """, locationId);
+        return Map.of("operatorView", true, "items", items);
     }
 
     public static Map<String, Object> pricing(JdbcTemplate db, Long locationId) {
@@ -71,7 +83,7 @@ public class ItemPricingController {
                 .stream().findFirst().orElse(BigDecimal.ZERO);
         terms.put("defaultGstRate", defaultGst);
         var items = db.queryForList("""
-            SELECT m.id, m.target_profit_percent AS "targetProfitPercent",
+            SELECT m.id, m.target_profit_percent AS "targetProfitPercent", m.operator_credit AS "operatorCredit",
                    CASE WHEN t.active AND t.gst_rate > 0 THEN t.gst_rate ELSE CAST(? AS NUMERIC) END AS "gstRate"
             FROM menu_item m LEFT JOIN tax_profile t ON t.id = m.tax_profile_id
             WHERE m.location_id = ? AND NOT m.is_deleted ORDER BY m.id

@@ -192,22 +192,26 @@ public class BulkMenuUploadService {
                 case "INSERT_ONLY" -> {
                     if (existing.isPresent()) { skipped++; continue; }
                     MenuItem item = buildNewItem(row, category, location);
+                    item.agreeOperatorCredit(pricer.operator());
                     toInsert.add(item);
                     insertRowByIndex.put(toInsert.size() - 1, row);
                 }
                 case "UPDATE_ONLY" -> {
                     if (existing.isEmpty()) { skipped++; continue; }
                     applyUpdates(existing.get(), row, category);
+                    existing.get().agreeOperatorCredit(pricer.operator());
                     toUpdate.add(existing.get());
                     updateRowByItemId.put(existing.get().getId(), row);
                 }
                 case "UPSERT" -> {
                     if (existing.isPresent()) {
                         applyUpdates(existing.get(), row, category);
+                        existing.get().agreeOperatorCredit(pricer.operator());
                         toUpdate.add(existing.get());
                         updateRowByItemId.put(existing.get().getId(), row);
                     } else {
                         MenuItem item = buildNewItem(row, category, location);
+                        item.agreeOperatorCredit(pricer.operator());
                         toInsert.add(item);
                         insertRowByIndex.put(toInsert.size() - 1, row);
                     }
@@ -648,6 +652,7 @@ public class BulkMenuUploadService {
         item.setEstimatedCost(row.getCost());
         item.setTargetProfitPercent(row.getProfitPercent());
         item.setCategory(category);
+        item.setIsDeleted(false); // Uploading an item that is in the trash brings it back.
     }
 
     /** A failure here stops the whole upload: a dish must never go live without its price. */

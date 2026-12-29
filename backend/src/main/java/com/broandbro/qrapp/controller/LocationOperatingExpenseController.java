@@ -117,6 +117,9 @@ public class LocationOperatingExpenseController {
         boolean available=((Number)sales.get("eligibleOrders")).longValue()>0 && ((Number)sales.get("missingCostLines")).longValue()==0;
         result.put("estimateAvailable",available);
         result.put("estimatedContribution",available?contribution((BigDecimal)sales.get("eligibleSales"),(BigDecimal)sales.get("estimatedItemCost"),(BigDecimal)sales.get("platformCommission"),(BigDecimal)sales.get("spaceCommission"),(BigDecimal)expense.get("recordedOverhead")):null);
+        // An operator is never shown our charges, nor a figure they could be worked out from.
+        if(s.operatorId()!=null&&auth.getAuthorities().stream().noneMatch(a->"ROLE_SUPER_ADMIN".equals(a.getAuthority())))
+            result.keySet().removeAll(java.util.List.of("platformCommission","spaceCommission","estimatedContribution"));
         return result;
     }
     static BigDecimal contribution(BigDecimal sales,BigDecimal itemCost,BigDecimal platformCommission,BigDecimal spaceCommission,BigDecimal overhead) {

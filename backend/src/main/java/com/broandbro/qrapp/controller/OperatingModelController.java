@@ -228,6 +228,7 @@ public class OperatingModelController {
               d.approved_at AS "approvedAt",d.approved_by AS "approvedBy",d.approved_amount AS "approvedAmount",
               d.refund_deduction AS "refundDeduction",d.collection_adjustment AS "collectionAdjustment",d.approved_gateway_charges AS "approvedGatewayCharges",
               (SELECT p.state FROM operator_payout p WHERE p.draft_id=d.id) AS "payoutState",
+              count(dl.operator_credit) AS "approvedPayoutOrders",coalesce(sum(dl.operator_credit),0) AS "approvedPayout",
               count(dl.order_id) AS "orders",coalesce(sum(dl.eligible_sales),0) AS "eligibleSales",
               coalesce(sum(dl.customer_tax),0) AS "customerTax",coalesce(sum(dl.app_commission),0) AS "appCommission",
               coalesce(sum(dl.space_commission),0) AS "spaceCommission",
@@ -258,15 +259,21 @@ public class OperatingModelController {
             """,Long.class,request.operatorId(),request.locationId(),request.from(),request.to(),request.gatewayCharges(),
             request.commissionTax(),request.withholding(),reference,auth.getName());
         int lines=jdbc.update("""
-            INSERT INTO operator_settlement_draft_line(draft_id,order_id,revision_id,eligible_sales,customer_tax,app_commission,space_commission)
+            INSERT INTO operator_settlement_draft_line(draft_id,order_id,revision_id,eligible_sales,customer_tax,app_commission,space_commission,operator_credit)
             SELECT ?,r.order_id,r.revision_id,r.eligible_sales,r.tax,
-              round(r.eligible_sales*r.platform_commission/100,2),round(r.eligible_sales*r.space_commission/100,2)
-            FROM operating_order_commission_review r
+              coalesce(r.eligible_sales-c.amount,round(r.eligible_sales*r.platform_commission/100,2)),
+              CASE WHEN c.amount IS NULL THEN round(r.eligible_sales*r.space_commission/100,2) ELSE 0 END,c.amount
+            FROM operating_order_commission_review r LEFT JOIN operator_order_credit c ON c.order_id=r.order_id
             WHERE r.operator_id=? AND r.location_id=? AND r.eligible_sales IS NOT NULL
               AND r.created_at>=? AND r.created_at<?
               AND NOT EXISTS (SELECT 1 FROM operator_settlement_draft_line x WHERE x.order_id=r.order_id AND NOT x.voided)
             """,draftId,request.operatorId(),request.locationId(),request.from().atStartOfDay(),request.to().plusDays(1).atStartOfDay());
         if (lines==0) throw new ResponseStatusException(HttpStatus.CONFLICT,"no_unallocated_eligible_orders");
+        // Orders with an approved payout carry no payment fee and no tax on our fees. If every order is one, nothing is deducted.
+        jdbc.update("""
+            UPDATE operator_settlement_draft SET gateway_charges=0,commission_tax=0 WHERE id=?
+              AND NOT EXISTS (SELECT 1 FROM operator_settlement_draft_line WHERE draft_id=? AND operator_credit IS NULL)
+            """,draftId,draftId);
         return Map.of("id",draftId,"orders",lines);
     }
 
@@ -275,7 +282,7 @@ public class OperatingModelController {
         return jdbc.queryForList("""
             SELECT dl.order_id AS "orderId",o.order_number AS "orderNumber",dl.revision_id AS "revisionId",
               dl.eligible_sales AS "eligibleSales",dl.customer_tax AS "customerTax",dl.app_commission AS "appCommission",
-              dl.space_commission AS "spaceCommission",
+              dl.space_commission AS "spaceCommission",dl.operator_credit AS "operatorCredit",
               (r.eligible_sales IS DISTINCT FROM dl.eligible_sales) AS "requiresReconciliation"
             FROM operator_settlement_draft_line dl JOIN orders o ON o.id=dl.order_id
             LEFT JOIN operating_order_commission_review r ON r.order_id=dl.order_id

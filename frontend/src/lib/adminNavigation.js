@@ -38,14 +38,14 @@ export const ADMIN_NAVIGATION = [
     { to: "/admin/menu", label: "Menu Items", icon: BowlFoodIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/menu-categories", label: "Category Management", icon: TagIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/menu-bulk-upload", label: "Bulk Menu Upload", icon: MicrosoftExcelLogoIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
-    { to: "/admin/menu-reviews", label: "Menu Price Review", icon: SealCheckIcon, roles: [ROLE.SUPER_ADMIN] },
+    { to: "/admin/menu-reviews", label: "Menu Price Review", icon: SealCheckIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER], operators: "only" },
     { to: "/admin/menu-image-studio", label: "Menu Image Studio", icon: SparkleIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/menu-trash", label: "Menu Trash", icon: TrashIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
-    { to: "/admin/item-recommendations", label: "Add-on Options", icon: ListPlusIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
-    { to: "/admin/curated-combos", label: "Combo Deals", icon: BowlFoodIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
-    { to: "/admin/mrp-product", label: "MRP Product", icon: CubeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
-    { to: "/admin/mrp-categories", label: "MRP Categories", icon: TagIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
-    { to: "/admin/global-products", label: "Global Products", icon: ShoppingCartSimpleIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
+    { to: "/admin/item-recommendations", operators: "never", label: "Add-on Options", icon: ListPlusIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+    { to: "/admin/curated-combos", operators: "never", label: "Combo Deals", icon: BowlFoodIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+    { to: "/admin/mrp-product", operators: "never", label: "MRP Product", icon: CubeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
+    { to: "/admin/mrp-categories", operators: "never", label: "MRP Categories", icon: TagIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
+    { to: "/admin/global-products", operators: "never", label: "Global Products", icon: ShoppingCartSimpleIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
   ] },
   { section: "Inventory", icon: CubeIcon, items: [
     { to: "/admin/ingredients", label: "Ingredient Inventory", icon: CubeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
@@ -57,7 +57,7 @@ export const ADMIN_NAVIGATION = [
   ] },
   { section: "Finance", icon: WalletIcon, items: [
     { to: "/admin/earnings", label: "Revenue & Profit", icon: ChartLineUpIcon, roles: [ROLE.SUPER_ADMIN] },
-    { to: "/admin/financial-review", label: "Financial Review", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+    { to: "/admin/financial-review", operators: "never", label: "Financial Review", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/location-expenses", label: "Bills & Expenses", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/cost-expenses", label: "Cost & Expenses", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN] },
     { to: "/admin/manual-invoices", label: "Manual Invoices", icon: FileTextIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
@@ -76,11 +76,11 @@ export const ADMIN_NAVIGATION = [
     { to: "/admin/partners", label: "Corporate Partners", icon: BuildingOfficeIcon, roles: [ROLE.SUPER_ADMIN] },
   ] },
   { section: "Marketing & growth", icon: TicketIcon, items: [
-    { to: "/admin/promotions", label: "Promotions", icon: TicketIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
-    { to: "/admin/milestones", label: "Milestones", icon: TrophyIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
-    { to: "/admin/recommendations", label: "Recommendations & Upselling", icon: SparkleIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
-    { to: "/admin/combo-campaigns", label: "BYOC Campaigns", icon: SparkleIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
-    { to: "/admin/home-content", label: "Customer Home Content", icon: ImageIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+    { to: "/admin/promotions", operators: "never", label: "Promotions", icon: TicketIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+    { to: "/admin/milestones", operators: "never", label: "Milestones", icon: TrophyIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+    { to: "/admin/recommendations", operators: "never", label: "Recommendations & Upselling", icon: SparkleIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+    { to: "/admin/combo-campaigns", operators: "never", label: "BYOC Campaigns", icon: SparkleIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+    { to: "/admin/home-content", operators: "never", label: "Customer Home Content", icon: ImageIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
   ] },
   { section: "Reports", icon: ChartLineUpIcon, items: [
     { to: "/admin/analytics", label: "Overview", icon: ChartLineUpIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
@@ -92,8 +92,8 @@ export const ADMIN_NAVIGATION = [
   { section: "Administration", icon: ShieldCheckIcon, items: [
     { to: "/admin/control-center", label: "Control Center", icon: ShieldCheckIcon, roles: [ROLE.SUPER_ADMIN] },
     { to: "/admin/global-controls", label: "Settings", icon: SlidersIcon, roles: [ROLE.SUPER_ADMIN] },
-    { to: "/admin/ops-center", label: "Operations Center", icon: TerminalWindowIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
-    { to: "/admin/background-tasks", label: "Background Tasks", icon: ClockCounterClockwiseIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+    { to: "/admin/ops-center", operators: "never", label: "Operations Center", icon: TerminalWindowIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
+    { to: "/admin/background-tasks", operators: "never", label: "Background Tasks", icon: ClockCounterClockwiseIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/menu-visibility", label: "Menu Visibility", icon: EyeSlashIcon, roles: [ROLE.SUPER_ADMIN] },
   ] },
 ];
@@ -102,6 +102,14 @@ export const recommendationWorkspacePath = pathname => /^\/admin\/(classificatio
 
 export const MENU_VISIBILITY_PATH = "/admin/menu-visibility";
 export const EMPTY_NAVIGATION_VISIBILITY = Object.freeze({ hiddenSections: [], hiddenPages: [] });
+
+/** For everyone but super admins. An operator doesn't see what only Bro & Bro decides (`operators: "never"`), and only an operator sees `operators: "only"`. */
+export function applyOperatorNavigation(groups, operatorView) {
+  const shown = item => item.operators === undefined || item.operators === (operatorView ? "only" : "never");
+  return groups.map(group => ({ ...group, items: group.items.filter(shown) })).filter(group => group.items.length);
+}
+/** Is this address one of the pages an operator doesn't have? */
+export const hiddenFromOperator = pathname => ADMIN_NAVIGATION.some(group => group.items.some(item => item.operators === "never" && (pathname === item.to || pathname.startsWith(`${item.to}/`))));
 
 /** Removes sections and pages a Super Admin has hidden. Navigation only: access rules are unchanged. */
 export function applyNavigationVisibility(groups, visibility) {

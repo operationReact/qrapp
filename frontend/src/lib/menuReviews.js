@@ -1,39 +1,37 @@
-import { autoPrice, profitToSave } from "./itemPricing.js";
+import { autoPrice, operatorPaid, profitToSave } from "./itemPricing.js";
 
-export const REVIEW_STATUS = {
-  WAITING: { label: "To check", forSender: "Waiting for Bro & Bro to check" },
-  SENT: { label: "Changes sent", forSender: "Changes suggested, check your email" },
-  LIVE: { label: "On the menu", forSender: "On the menu" },
-  CLOSED: { label: "Closed", forSender: "Closed without changes" },
+/** Each item's own status, in our words and in the operator's. */
+export const ITEM_STATUS = {
+  WAITING: { ours: "To decide", theirs: "With Bro & Bro" },
+  ASKED: { ours: "Waiting for operator", theirs: "Needs your answer" },
+  APPROVED: { ours: "Approved", theirs: "Approved" },
+  REJECTED: { ours: "Rejected", theirs: "Not approved" },
 };
-export const isOpen = review => review?.status === "WAITING" || review?.status === "SENT";
+export const isOpen = item => item.status === "WAITING" || item.status === "ASKED";
+/** What a sheet still needs, from its counts. */
+export const sheetStatus = sheet => (sheet.waiting > 0 ? "WAITING" : sheet.asked > 0 ? "ASKED" : sheet.approved > 0 ? "APPROVED" : "REJECTED");
 
 const text = value => (value === null || value === undefined ? "" : String(Number(value)));
-export const money = value => `₹${Number(Number(value).toFixed(2)).toLocaleString("en-IN")}`;
-/** What the operator expects for one item: the cost plus the profit on it. */
-export const operatorGets = (cost, profitPercent) => Math.round(Number(cost) * (100 + Number(profitPercent))) / 100;
+const things = (count, words) => `${count} ${words}`;
+export const sheetSummary = sheet => [[sheet.waiting, "to decide"], [sheet.asked, "with the operator"], [sheet.approved, "approved"], [sheet.rejected, "rejected"]].filter(([count]) => count > 0).map(([count, words]) => things(count, words)).join(", ");
+export const money = value => { const sum = Number(Number(value).toFixed(2)); return `₹${sum.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(sum) ? 0 : 2 })}`; };
+export { operatorPaid };
 
-/** The numbers in force for an item: ours where we suggested one, the operator's everywhere else. */
-export const numbersOf = item => ({ cost: Number(item.suggestedCost ?? item.cost), profit: Number(item.suggestedProfitPercent ?? item.profitPercent) });
-export const isChanged = item => { const { cost, profit } = numbersOf(item); return cost !== Number(item.cost) || profit !== Number(item.profitPercent) || Boolean(item.note); };
-export function priceOf(item, terms) {
-  const { cost, profit } = numbersOf(item);
-  return item.sellingPrice == null ? autoPrice(cost, profit, item.gstRate, terms) : Number(item.sellingPrice);
+export const priceOf = (item, terms) => (item.sellingPrice == null ? autoPrice(item.cost, item.profitPercent, item.gstRate, terms) : Number(item.sellingPrice));
+
+/** The item as the pricing dial wants it, from the operator's own numbers. */
+export function pricingForm(item, terms) {
+  return { price: text(priceOf(item, terms)), estimatedCost: text(item.cost), targetProfit: text(item.profitPercent), autoPrice: item.sellingPrice == null };
 }
+/** Did we move one of the two numbers that are the operator's? Then they have to agree first. */
+export const movedNumbers = (form, item) => Number(form.estimatedCost) !== Number(item.cost) || form.targetProfit === "" || Number(form.targetProfit) !== Number(item.profitPercent);
 
-/** The item as the pricing dial wants it. `asSent` ignores anything we suggested. */
-export function pricingForm(item, terms, asSent = false) {
-  const from = asSent ? { ...item, suggestedCost: null, suggestedProfitPercent: null, sellingPrice: null } : item, { cost, profit } = numbersOf(from);
-  return { price: text(priceOf(from, terms)), estimatedCost: text(cost), targetProfit: text(profit), autoPrice: from.sellingPrice == null };
-}
-
-/** What to save from the dial, or `problem` in words when it can't be saved. */
-export function suggestionFrom(form, note) {
-  const cost = Number(form.estimatedCost), profit = profitToSave(form.targetProfit), price = Number(form.price);
-  if (!(cost > 0)) return { problem: "Enter what it costs to make." };
-  if (!(price > 0)) return { problem: "Enter a selling price." };
-  if (profit === null) return { problem: Number(form.targetProfit) < 0 ? "The operator loses money at this price." : "Enter a profit from 0 to 1000%." };
-  return { suggestion: { cost, profitPercent: profit, sellingPrice: form.autoPrice ? null : price, note: note.trim() || null } };
+/** A cost and a profit as typed, or `problem` in words. */
+export function readNumbers(cost, profit) {
+  const percent = profitToSave(profit);
+  if (!(Number(cost) > 0) || Number(cost) > 100000) return { problem: "Enter what it costs to make, from ₹0.01 to ₹1,00,000." };
+  if (percent === null) return { problem: "Enter a profit from 0 to 1000%." };
+  return { numbers: { cost: Number(cost), profitPercent: percent } };
 }
 
 export const reviewError = (error, fallback) => error?.response?.data?.message || fallback;

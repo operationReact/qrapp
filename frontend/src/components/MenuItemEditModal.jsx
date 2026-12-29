@@ -4,6 +4,7 @@ import OrderingAvailabilityField from "@/components/OrderingAvailabilityField";
 import {orderingAvailability} from "@/lib/preOrderFlow";
 import { useEffect, useState, useRef } from "react";
 import ItemPricing from "@/components/admin/ItemPricing";
+import { OperatorPay } from "@/components/menu-reviews/RequestSheet";
 import { useItemPricing } from "@/hooks/useItemPricing";
 import { pricingChange, savedPricing } from "@/lib/itemPricing";
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
@@ -315,7 +316,7 @@ export default function MenuItemEditModal({
   const updateMutation = useMutation({
     mutationFn: () => {
       const f = formRef.current; // read latest form — never stale
-      return updateMenuItem(item.id, buildMenuEditPayload(pricedItemRef.current === item.id ? f : { ...f, targetProfit: undefined }, selectedAiImageRef.current), activeLocationId);
+      return updateMenuItem(item.id, buildMenuEditPayload(pricedItemRef.current === item.id ? f : { ...f, targetProfit: undefined }, selectedAiImageRef.current, pricing.operatorView), activeLocationId);
     },
     onSuccess: async (data) => {
       // Apply selected AI image (sets aiGeneratedImage flag, status, and deletes unselected S3 files)
@@ -404,6 +405,7 @@ export default function MenuItemEditModal({
                     <Input
                       value={form.name}
                       onChange={handleChange("name")}
+                      disabled={pricing.operatorView}
                       placeholder="Item name"
                     />
                   </FieldContent>
@@ -454,8 +456,8 @@ export default function MenuItemEditModal({
             </div>
             <div data-edit-panel="pricing" className={editTab === "pricing" ? "" : "hidden"}>
               <FieldSet className="gap-3">
-                <ItemPricing form={form} terms={pricing.terms} gstRate={pricing.gstRate(item.id)} failed={pricing.isError}
-                  onPrice={handleChange("price")} onCost={handleChange("estimatedCost")} onProfit={handleChange("targetProfit")} />
+                {pricing.operatorView ? <OperatorPay item={item} saved={pricing.saved(item.id)} locationId={activeLocationId} /> : <ItemPricing form={form} terms={pricing.terms} gstRate={pricing.gstRate(item.id)} failed={pricing.isError}
+                  onPrice={handleChange("price")} onCost={handleChange("estimatedCost")} onProfit={handleChange("targetProfit")} />}
               </FieldSet>
             </div>
             <div data-edit-panel="media" className={editTab === "media" ? "" : "hidden"}>

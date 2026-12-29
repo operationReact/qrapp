@@ -51,7 +51,7 @@ const itemCount = (order) => {
   return `${formatNumber(count)} ${Number(count) === 1 ? "item" : "items"}`;
 };
 
-export function KpiStrip({ summary, comparison, retailGst, periodLabel = "Today", loading, error, retailError, onRetry, moneyShown = false }) {
+export function KpiStrip({ summary, comparison, retailGst, periodLabel = "Today", loading, error, retailError, onRetry, moneyShown = false, operatorView = false }) {
   const current = summary ?? {};
   const previous = comparison ?? {};
   const retail = retailGst ?? {};
@@ -124,7 +124,7 @@ export function KpiStrip({ summary, comparison, retailGst, periodLabel = "Today"
     },
   ];
   // The super admin sees profit and GST worked out in full in the money panel, so the rough versions are left out here.
-  const displayCards = cards.filter((card) => !moneyShown || !["Est. profit", "Total GST"].includes(card.label)).map((card) => {
+  const displayCards = cards.filter((card) => !(operatorView ? ["Est. profit", "Total GST", "MRP sales", "MRP units"] : moneyShown ? ["Est. profit", "Total GST"] : []).includes(card.label)).map((card) => {
     const unavailable = error || (retailError && ["MRP sales", "MRP units", "Total GST"].includes(card.label));
     return unavailable ? { ...card, value: "—", trend: null, note: "Data unavailable" } : card;
   });
@@ -138,7 +138,7 @@ export function KpiStrip({ summary, comparison, retailGst, periodLabel = "Today"
         </div>
         <TrendingUp className="size-4 text-[#8A8580]" strokeWidth={1.9} aria-hidden="true" />
       </div>
-      <div className={cn("adp-kpi-grid", moneyShown && "adp-kpi-grid--four")}>
+      <div className={cn("adp-kpi-grid", moneyShown && "adp-kpi-grid--four", operatorView && "adp-kpi-grid--two")}>
       {displayCards.map((card) => (
       <KpiCard key={card.label} card={card} loading={loading} />
       ))}
@@ -409,7 +409,7 @@ export function PaymentMix({ summary }) {
   );
 }
 
-export function NeedsAttention({ dashboard, inventoryQuery, liveLoading }) {
+export function NeedsAttention({ operatorView, dashboard, inventoryQuery, liveLoading }) {
   const inventory = inventoryQuery.data?.content ?? [];
   const inventoryCount = inventoryQuery.data?.totalElements ?? inventory.length;
   const alerts = [
@@ -425,7 +425,7 @@ export function NeedsAttention({ dashboard, inventoryQuery, liveLoading }) {
   };
   return (
     <Panel>
-      <PanelHeader action="Operations center" to="/admin/ops-center">Needs attention</PanelHeader>
+      <PanelHeader action={operatorView ? undefined : "Operations center"} to="/admin/ops-center">Needs attention</PanelHeader>
       {liveLoading || inventoryQuery.isLoading ? <LoadingRows count={2} /> : inventoryQuery.error ? <ErrorState message="Unable to load inventory alerts." onRetry={inventoryQuery.refetch} /> : alerts.length === 0 ? (
         <EmptyState icon={CheckCircle2} title="Everything is running smoothly" description="No delayed orders, stock alerts, or cancellations need action." />
       ) : (

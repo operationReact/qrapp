@@ -34,9 +34,10 @@ class ItemPricingDatabaseTest {
         db.execute("CREATE TABLE tax_profile(id BIGINT PRIMARY KEY, code TEXT, active BOOLEAN, gst_rate NUMERIC(7,4))");
         db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY, location_id BIGINT, name TEXT, estimated_cost NUMERIC(10,2), tax_profile_id BIGINT, is_deleted BOOLEAN DEFAULT false, product_type TEXT DEFAULT 'PREPARED_FOOD')");
         db.execute("CREATE TABLE order_item(id BIGSERIAL PRIMARY KEY, order_id BIGINT, item_id BIGINT, quantity INT, cost_price_snapshot NUMERIC(19,2), line_total NUMERIC(19,2), total_customer_price NUMERIC(19,2), total_tax NUMERIC(19,2))");
+        db.execute("CREATE TABLE order_item_addon(order_item_id BIGINT, price_delta NUMERIC(10,2))");
         db.execute("CREATE TABLE operator_gateway_reconciliation(order_id BIGINT PRIMARY KEY, fee_including_tax NUMERIC(19,2))");
         db.execute("CREATE TABLE app_settings(key VARCHAR(128) PRIMARY KEY, value VARCHAR(1024) NOT NULL, description VARCHAR(512), updated_at TIMESTAMPTZ DEFAULT now())");
-        for (String file : List.of("V178__food_court_operating_models.sql", "V207__item_pricing.sql"))
+        for (String file : List.of("V178__food_court_operating_models.sql", "V207__item_pricing.sql", "V220__operator_fixed_payout.sql"))
             try (var in = new ClassPathResource("db/migration/" + file).getInputStream()) {
                 db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             }
@@ -132,7 +133,7 @@ class ItemPricingDatabaseTest {
     }
 
     @Test void ratesAreCheckedAndSaved() {
-        var controller = new ItemPricingController(db, null, null);
+        var controller = new ItemPricingController(db, null, null, null);
         var saved = controller.saveRates(new ItemPricingController.Rates(new BigDecimal("2"), new BigDecimal("18"), new BigDecimal("18")));
         assertEquals(0, new BigDecimal("2").compareTo(saved.gatewayFee()));
         order(1, 1, "RAZORPAY", "69", "3.29"); line(1, 11, 1, "69");

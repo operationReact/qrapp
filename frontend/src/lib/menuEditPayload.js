@@ -1,7 +1,8 @@
 import { profitToSave } from "./itemPricing.js";
 
 // One edit contract for both JSON and multipart requests.
-export function buildMenuEditPayload(form, selectedAiImage = null) {
+/** An operator leaves out what only Bro & Bro changes: the name, the price, the cost and the profit. */
+export function buildMenuEditPayload(form, selectedAiImage = null, operatorView = false) {
   const payload = {
     name: form.name.trim(),
     price: Number(form.price),
@@ -16,6 +17,7 @@ export function buildMenuEditPayload(form, selectedAiImage = null) {
     // Left out when it was never loaded, so that saving cannot clear it by accident.
     ...(typeof form.targetProfit === "string" ? { targetProfitPercent: profitToSave(form.targetProfit) } : {}),
   };
+  if (operatorView) for (const key of ["name", "price", "estimatedCost", "targetProfitPercent"]) delete payload[key];
   if (!form.imageFile) {
     return { ...payload, imageUrl: (selectedAiImage || form.imageUrl || "").trim() };
   }

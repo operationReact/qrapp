@@ -1,6 +1,6 @@
 import { useState } from "react";
 import PropTypes from "prop-types";
-import { CheckIcon } from "@phosphor-icons/react";
+import { CheckIcon, ConfettiIcon, GiftIcon } from "@phosphor-icons/react";
 import { DISHES, operatorPay, rupees } from "@/lib/operatorOnboarding";
 import "@/styles/operator-journey.css";
 
@@ -25,11 +25,23 @@ export function PayExample() {
 }
 
 const COVERED = ["Platform fee", "Revenue share", "GST on the food", "Online payment charges"];
+/** What an agreement offers beyond the operator's own items. Older agreements don't have it. */
+export const hasExtras = terms => /^\d+\. Party orders/m.test(terms || "") && /^\d+\. Extra income from Bro & Bro products/m.test(terms || "");
+export function ExtraIncome() {
+  return <section className="oj-extra"><h2>Two more ways to earn</h2>
+    <div className="is-main"><GiftIcon weight="duotone" /><div><h3>Bro &amp; Bro products</h3><p>We sell our own products at your food court and share a part of the profit with you.</p><b>Nothing to buy, stock or do.</b></div></div>
+    <div><ConfettiIcon weight="duotone" /><div><h3>Party orders</h3><p>We offer you large orders for events. You name your price, and you&apos;re free to say no.</p></div></div>
+  </section>;
+}
 /** Who decides what, in the fewest words. The full agreement says the same. */
-export function PayRules() {
+export function PayRules({ terms }) {
+  const extras = hasExtras(terms);
   return <>
     <section className="oj-covered"><h2>Not taken from your amount</h2><ul>{COVERED.map(name => <li key={name}><CheckIcon weight="bold" />{name}</li>)}</ul><p>These are already covered in the selling price. You don&apos;t have to work them out.</p></section>
+    {extras && <ExtraIncome />}
     <section className="oj-who"><div><h2>You tell us</h2><p>Making cost</p><p>Expected profit</p></div><div><h2>Bro &amp; Bro decides</h2><p>The menu</p><p>The selling price</p></div></section>
-    <p className="oj-aim"><b>We&apos;ll try to give you the profit you expect on every item.</b> It&apos;s our aim, not a guarantee, because the price must also suit customers.</p>
+    {extras ? <p className="oj-aim"><b>We approve each item first.</b> If a cost or profit looks high, we ask you why in the app. Once approved, what you receive for each one sold is fixed.</p>
+      : <p className="oj-aim"><b>We&apos;ll try to give you the profit you expect on every item.</b> It&apos;s our aim, not a guarantee, because the price must also suit customers.</p>}
   </>;
 }
+PayRules.propTypes = { terms: PropTypes.string };

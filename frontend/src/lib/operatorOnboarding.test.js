@@ -19,6 +19,11 @@ test("the agreement never tells an operator our rates, and can be printed", () =
   assert.doesNotMatch(OPERATOR_TERMS_DRAFT, /\b(7|10|17|18|5)\s?%/);
   assert.match(OPERATOR_TERMS_DRAFT, /^[\x20-\x7E\n]+$/);
 });
+test("the agreement covers party orders and the share of our products, and its parts are numbered in order", () => {
+  const parts = [...OPERATOR_TERMS_DRAFT.matchAll(/^(\d+)\. (.+)$/gm)];
+  assert.deepEqual(parts.map(part => Number(part[1])), parts.map((_, n) => n + 1));
+  for (const title of [/^Party orders/, /^Extra income from Bro & Bro products/]) assert.ok(parts.some(part => title.test(part[2])));
+});
 test("a bank account already given may be left empty", () => {
   assert.equal(checkStep("bank", EMPTY_SIGNING, {}).field, "accountHolder");
   assert.equal(checkStep("bank", EMPTY_SIGNING, { bankEnding: "3456" }), null);

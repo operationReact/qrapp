@@ -55,24 +55,25 @@ test("the selling price ends in 0, 5 or 9, whichever is nearest, and never loses
     assert.ok([0, 5, 9].includes(price % 10)); assert.ok(splitPrice(price, cost, 5, terms).left >= cost, `${cost} ${percent}`);
   }
 });
-test("typing a price stops auto pricing; setting a profit starts it; a cost follows whichever is on", () => {
+test("typing a price stops auto pricing; setting a profit starts it", () => {
   let form = { price: "80", estimatedCost: "35", targetProfit: "", autoPrice: false };
   form = pricingChange(form, "estimatedCost", "36", 5, vendor); assert.equal(form.price, "80");
   form = pricingChange(form, "estimatedCost", "35", 5, vendor);
   form = pricingChange(form, "targetProfit", "50", 5, vendor); assert.equal(form.price, "69");
-  form = pricingChange(form, "price", "60", 5, vendor); assert.deepEqual([form.price, form.autoPrice, form.targetProfit], ["60", false, "32"]);
-  form = pricingChange(form, "estimatedCost", "40", 5, vendor); assert.deepEqual([form.price, form.targetProfit], ["60", "15"]);
+  form = pricingChange(form, "price", "60", 5, vendor); assert.deepEqual([form.price, form.autoPrice], ["60", false]);
   form = pricingChange(form, "targetProfit", "", 5, vendor); assert.deepEqual([form.price, form.autoPrice], ["60", false]);
 });
-test("the profit % is what the selling price really gives", () => {
-  const terms = { ...vendor, commissionTax: 18 }; // ₹50 to make, sold at ₹92: the owner's own example
-  let form = { price: "102", estimatedCost: "50", targetProfit: "50", autoPrice: true };
-  form = pricingChange(form, "price", "92", 5, terms); assert.equal(form.targetProfit, "36");
-  form = pricingChange(form, "price", "60", 5, terms); assert.ok(Number(form.targetProfit) < 0);
-  assert.equal(profitToSave(form.targetProfit), null);
-  form = pricingChange(form, "price", "", 5, terms); assert.equal(form.targetProfit, "");
-  form = pricingChange(form, "price", "102", 5, terms); assert.equal(form.targetProfit, "51");
-  assert.deepEqual(savedPricing({ price: 92, estimatedCost: 50 }, { gstRate: 5, targetProfitPercent: 50 }, terms), { targetProfit: "36", autoPrice: false });
+test("an operator's profit is what was agreed; only our own counter's follows the price", () => {
+  const terms = { ...vendor, commissionTax: 18 };
+  let form = { price: "100", estimatedCost: "50", targetProfit: "50", autoPrice: true };
+  for (const price of ["92", "60", "", "150"]) { form = pricingChange(form, "price", price, 5, terms); assert.equal(form.targetProfit, "50"); }
+  form = pricingChange(form, "estimatedCost", "40", 5, terms); assert.deepEqual([form.price, form.targetProfit], ["150", "50"]);
+  assert.deepEqual(savedPricing({ price: 92, estimatedCost: 50 }, { gstRate: 5, targetProfitPercent: 50 }, terms), { targetProfit: "50", autoPrice: false });
+  let ours = { price: "80", estimatedCost: "50", targetProfit: "50", autoPrice: true };
+  ours = pricingChange(ours, "price", "92", 5, own); assert.equal(ours.targetProfit, "71");
+  ours = pricingChange(ours, "price", "50", 5, own); assert.ok(Number(ours.targetProfit) < 0); assert.equal(profitToSave(ours.targetProfit), null);
+  ours = pricingChange(ours, "price", "", 5, own); assert.equal(ours.targetProfit, "");
+  assert.deepEqual(savedPricing({ price: 92, estimatedCost: 50 }, { gstRate: 5, targetProfitPercent: 50 }, own), { targetProfit: "71", autoPrice: false });
   assert.deepEqual(savedPricing({ price: 92, estimatedCost: null }, { gstRate: 5, targetProfitPercent: 50 }, terms), { targetProfit: "50", autoPrice: false });
   assert.equal(pricingChange({ price: "9", estimatedCost: "5", targetProfit: "50" }, "price", "10", 5, null).targetProfit, "50");
   assert.deepEqual(["50", "", "0", "1001", "x"].map(profitToSave), [50, null, 0, null, null]);

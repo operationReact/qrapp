@@ -36,7 +36,7 @@ function CostSheet({ items, pricing, onClose }) {
   const shown = items.filter(item => (tab === "all" || missing.has(item.id)) && item.name?.toLowerCase().includes(words));
   const updates = costUpdates(items, edits), left = items.filter(item => !hasCost(item, edits)).length;
   const emptyShown = shown.filter(item => !hasCost(item, edits) && Number(item.price) > 0).length;
-  const profitFor = (item, cost) => profitAfterCharges(item.price, cost, pricing.gstRate(item.id), pricing.terms);
+  const profitFor = (item, cost) => profitAfterCharges(item.price, cost, pricing.gstRate(item.id), pricing.terms, pricing.saved(item.id)?.targetProfitPercent);
   const losses = updates.filter(update => profitFor(items.find(item => item.id === update.id), update.estimatedCost)?.amount < 0).length;
   const who = isVendor(pricing.terms) ? { keeps: "operator keeps", loses: "operator loses" } : { keeps: "you keep", loses: "you lose" };
 
