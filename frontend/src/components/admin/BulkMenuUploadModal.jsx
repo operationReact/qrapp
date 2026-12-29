@@ -382,14 +382,11 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
                   <table className="w-full text-left">
                     <thead className="bg-slate-50 sticky top-0 z-10">
                       <tr>
-                        <th className="px-3 py-2 text-xs font-semibold text-muted-foreground w-12 hidden sm:table-cell">
+                        <th className="px-3 py-2 text-xs font-semibold text-muted-foreground w-12">
                           #
                         </th>
                         <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">
                           Name
-                        </th>
-                        <th className="px-3 py-2 text-xs font-semibold text-muted-foreground hidden sm:table-cell">
-                          Category
                         </th>
                         <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">
                           Cost
@@ -418,7 +415,7 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
                               : "bg-white"
                           }
                         >
-                          <td className="px-3 py-2 text-muted-foreground hidden sm:table-cell">
+                          <td className="px-3 py-2 text-muted-foreground">
                             {row.rowNumber}
                           </td>
                           <td className="px-3 py-2 font-medium">
@@ -427,10 +424,7 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
                                 —
                               </span>
                             )}
-                            <span className="block text-xs font-normal text-muted-foreground sm:hidden">{row.categoryName}</span>
-                          </td>
-                          <td className="px-3 py-2 text-muted-foreground hidden sm:table-cell">
-                            {row.categoryName || "—"}
+                            <span className="block text-xs font-normal text-muted-foreground">{row.categoryName || "—"}</span>
                           </td>
                           <td className="px-3 py-2">
                             {row.cost != null ? money(row.cost) : "—"}
