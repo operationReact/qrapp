@@ -29,6 +29,12 @@ class OperatorEmailServiceTest {
         var signed=OperatorEmailService.resendPayload(OperatorEmailService.message(new OperatorEmailService.OperatorSignedMail("fixture@example.invalid",java.util.List.of(),"Asha","Fixture","Mindspace","agreement.pdf",new byte[]{1,2,3},LOOK)));
         assertEquals(java.util.List.of(java.util.Map.of("filename","agreement.pdf","content","AQID")),signed.get("attachments"));
     }
+    @Test void partyAlertSaysWhatToDoAndEscapesWhatPeopleTyped(){
+        var mail=OperatorEmailService.message(new OperatorEmailService.PartyAlertMail("cook@example.invalid","Ravi Rao","Send your price for a party","Birthday for 50 guests.",java.util.List.<String[]>of(new String[]{"Place","Block <B>"}),"Send my price"));
+        assertTrue(mail.text().contains("Dear Ravi,")&&mail.text().contains("Place: Block <B>")&&mail.text().contains("https://broandbro.in/admin/party-orders"));
+        assertTrue(mail.html().contains("Block &lt;B&gt;")&&mail.html().contains("Send my price"));
+        assertEquals("Send your price for a party",mail.subject());
+    }
     @Test void providerDefaultsToResendAndSesIsExplicit(){
         var environment=new MockEnvironment();environment.setActiveProfiles("prod");
         var service=new OperatorEmailService(environment);

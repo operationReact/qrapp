@@ -1,3 +1,4 @@
+import { forgetDevice } from "@/lib/deviceAlerts";
 import { setUserAuth } from "@/services";
 import { getCurrentUser } from "@/services/auth-service";
 import RequiredWorkplaceSetup from "@/components/RequiredWorkplaceSetup";
@@ -65,6 +66,7 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem("user", JSON.stringify(user));
     } else {
       localStorage.removeItem("user");
+      forgetDevice().catch(() => {});
     }
 
     setUserAuth(user?.token);

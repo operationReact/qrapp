@@ -7,7 +7,10 @@ import static org.mockito.Mockito.*;
 import com.broandbro.qrapp.controller.PartyOrderBidController.*;
 import com.broandbro.qrapp.entity.User;
 import com.broandbro.qrapp.service.LocationAccessService;
+import com.broandbro.qrapp.service.OperatorEmailService;
+import com.broandbro.qrapp.service.PartyAlerts;
 import com.broandbro.qrapp.service.UserService;
+import com.broandbro.qrapp.service.WebPushService;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -32,6 +35,8 @@ class PartyOrderBidDatabaseTest {
     JdbcTemplate root, db;
     String schema;
     PartyOrderBidController bids;
+    final OperatorEmailService email = mock(OperatorEmailService.class);
+    final WebPushService push = mock(WebPushService.class);
     final LocationAccessService access = mock(LocationAccessService.class);
     final Authentication who = new TestingAuthenticationToken("+919000000001", "x");
 
@@ -46,7 +51,14 @@ class PartyOrderBidDatabaseTest {
         db.execute("CREATE TABLE location_operating_model_revision(id BIGSERIAL PRIMARY KEY, location_id BIGINT, operating_model TEXT, operator_id BIGINT)");
         db.execute("CREATE TABLE party_orders(id BIGINT PRIMARY KEY, status TEXT, event_type TEXT, event_date_time TIMESTAMP, number_of_people INT, venue TEXT, special_notes TEXT, user_name TEXT, user_phone TEXT, estimated_total_amount NUMERIC, budget_amount NUMERIC)");
         db.execute("CREATE TABLE party_order_menu_items(id BIGSERIAL PRIMARY KEY, party_order_id BIGINT, item_name TEXT)");
-        try (var in = new ClassPathResource("db/migration/V221__party_operator_bids.sql").getInputStream()) { db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8)); }
+        db.execute("CREATE TABLE users(id BIGINT PRIMARY KEY, role TEXT, active BOOLEAN)");
+        db.execute("CREATE TABLE user_location_access(user_id BIGINT, location_id BIGINT, active BOOLEAN)");
+        db.execute("CREATE TABLE operator_onboarding(id BIGSERIAL PRIMARY KEY, location_id BIGINT, operator_id BIGINT, status TEXT, email TEXT, contact_name TEXT)");
+        for (String file : List.of("V221__party_operator_bids.sql", "V223__operator_alerts.sql"))
+            try (var in = new ClassPathResource("db/migration/" + file).getInputStream()) { db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8)); }
+        db.execute("INSERT INTO users VALUES (21,'ADMIN',true),(22,'ADMIN',false),(23,'KITCHEN_STAFF',true)");
+        db.execute("INSERT INTO user_location_access VALUES (21,1,true),(22,1,true),(23,1,true)");
+        db.execute("INSERT INTO operator_onboarding(location_id,operator_id,status,email,contact_name) VALUES (1,11,'ACTIVE','cook@example.invalid','Ravi'),(1,99,'ACTIVE','former@example.invalid','Old')");
         db.execute("INSERT INTO locations VALUES (1,'First',true),(2,'Second',true),(3,'Ours',true)");
         db.execute("INSERT INTO food_court_operator VALUES (11,'Op one'),(12,'Op two')");
         db.execute("INSERT INTO location_operating_model_revision(location_id,operating_model,operator_id) VALUES (1,'OPERATOR_MANAGED',11),(2,'OPERATOR_MANAGED',12),(3,'SELF_OPERATED',NULL)");
@@ -54,7 +66,7 @@ class PartyOrderBidDatabaseTest {
         db.execute("INSERT INTO party_order_menu_items(party_order_id,item_name) VALUES (5,'Veg Biryani'),(5,'Raita')");
         var users = mock(UserService.class);
         when(users.findByPhone(any())).thenReturn(Optional.of(new User()));
-        bids = new PartyOrderBidController(db, users, access);
+        bids = new PartyOrderBidController(db, users, access, new PartyAlerts(db, email, push));
     }
     @AfterEach void drop() { if (schema != null) root.execute("DROP SCHEMA " + schema + " CASCADE"); }
 
@@ -131,5 +143,33 @@ class PartyOrderBidDatabaseTest {
         db.execute("UPDATE party_orders SET status='NEW'");
         db.execute("INSERT INTO location_operating_model_revision(location_id,operating_model,operator_id) VALUES (1,'OPERATOR_MANAGED',12)");
         assertTrue(bids.mine(1L, who).isEmpty(), "A new operator doesn't see the last one's parties");
+    }
+
+    private OperatorEmailService.PartyAlertMail lastMail(int count) {
+        var mail = org.mockito.ArgumentCaptor.forClass(OperatorEmailService.PartyAlertMail.class);
+        verify(email, times(count)).sendPartyAlert(mail.capture());
+        return mail.getValue();
+    }
+    @Test void theOperatorIsToldByEmailAndOnTheirDevicesWithoutTheCustomersDetails() {
+        when(push.send(any(), any())).thenReturn(2);
+        ask(1L, 2L);
+        var mail = lastMail(1); // The second operator has no email address.
+        assertEquals("cook@example.invalid", mail.recipient());
+        assertTrue(mail.words().startsWith("Birthday for 50 guests on "), mail.words());
+        String all = mail.title() + mail.words() + mail.facts().stream().map(fact -> String.join(" ", fact)).toList();
+        for (String secret : List.of("Asha", "9000000000", "12500", "12,500", "15000", "15,000")) assertFalse(all.contains(secret), secret);
+        assertTrue(all.contains("Veg Biryani, Raita") && all.contains("Plates too"));
+        verify(push).send(eq(List.of(21L)), any());
+        var rows = bids.all();
+        assertEquals(List.of("SENT", "NO_ADDRESS"), List.of(rows.get(0).get("emailStatus"), rows.get(1).get("emailStatus")));
+        assertEquals(2, rows.get(0).get("alertedDevices"));
+
+        doThrow(new IllegalStateException()).when(email).sendPartyAlert(any());
+        give(1, "7800"); // An email that fails must not undo it.
+        assertEquals("CHOSEN", status(1));
+        assertEquals("A party for ₹7,800. Accept it?", lastMail(2).title());
+        assertEquals("FAILED", bids.all().stream().filter(row -> row.get("locationId").equals(1L)).findFirst().orElseThrow().get("emailStatus"));
+        new PartyAlerts(db, email, push).cancelled(5L);
+        assertEquals("The party is cancelled", lastMail(3).title());
     }
 }

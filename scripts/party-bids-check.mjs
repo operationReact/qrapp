@@ -10,7 +10,7 @@ const event = new Date(Date.now() + 9 * 864e5); event.setHours(19, 0, 0, 0); con
 const bidAt = (locationId, change) => { let bid = bids.find(b => b.locationId === locationId); if (!bid) { bid = { id: 50 + locationId, partyOrderId: 5, ...operators.find(o => o.locationId === locationId), status: "ASKED" }; bids.push(bid); } return Object.assign(bid, change); };
 function answer(p, body) {
   const [, id, act] = p.match(/party-bids\/(\d+)\/([\w-]+)$/) || [], bid = bids.find(b => b.id === Number(id));
-  if (p.endsWith("/ask")) body.locationIds.forEach(l => bidAt(l, { status: "ASKED", ourNote: body.note, replyBy: body.replyBy }));
+  if (p.endsWith("/ask")) body.locationIds.forEach(l => bidAt(l, { status: "ASKED", ourNote: body.note, replyBy: body.replyBy, emailStatus: l === 2 ? "NO_ADDRESS" : "SENT", alertedDevices: l === 2 ? 0 : 1 }));
   if (p.endsWith("/give")) bidAt(body.locationId, { status: "CHOSEN", agreedPrice: body.price });
   if (act === "price") Object.assign(bid, { status: "PRICED", price: body.price, operatorNote: body.note });
   if (act === "accept") { bid.status = "ACCEPTED"; bids.filter(b => b !== bid).forEach(b => { b.status = "CLOSED"; }); }
@@ -26,6 +26,13 @@ const extra = { from: "2026-12-01", products: [{ id: 1, name: "Bro Cookies", bra
 async function open(role, width, path) {
   const touch = width < 800, boss = role === "SUPER_ADMIN", context = await browser.newContext({ viewport: { width, height: 800 }, hasTouch: touch, isMobile: touch, locale: "en-IN", timezoneId: "Asia/Kolkata", reducedMotion: "reduce", serviceWorkers: "block" });
   const profile = { id: boss ? 1 : 9, name: "Sample Person", role, isAdmin: !boss, isSuperUser: boss, locations: places, defaultLocation: places[0], phone: "+910000004670" };
+  // A stand-in for the browser's alerts: headless browsers have no push service.
+  if (!boss) await context.addInitScript(() => {
+    let device = null, permission = "default"; const made = { endpoint: "https://fcm.googleapis.com/fcm/send/fixture", toJSON: () => ({ endpoint: "https://fcm.googleapis.com/fcm/send/fixture", keys: { p256dh: "key", auth: "secret" } }), unsubscribe: async () => { device = null; return true; } };
+    const ready = { pushManager: { getSubscription: async () => device, subscribe: async options => { if (!options.userVisibleOnly || options.applicationServerKey.length !== 65) throw new Error("bad key"); device = made; return made; } } };
+    Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { ready: Promise.resolve(ready), register: async () => ready, getRegistration: async () => ready, addEventListener() {}, controller: null } });
+    window.PushManager = window.PushManager || class {}; window.Notification = class { static get permission() { return permission; } static async requestPermission() { permission = "granted"; return permission; } };
+  });
   await context.addInitScript(({ profile, place }) => { localStorage.setItem("user", JSON.stringify({ ...profile, info: profile, token: "fixture-not-a-real-token" })); localStorage.setItem("active-location", JSON.stringify({ ...place, selectedByUser: true })); }, { profile, place: places[0] });
   await context.route("https://api.broandbro.in/**", route => {
     const request = route.request(), p = new URL(request.url()).pathname, method = request.method(), headers = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS", "access-control-allow-headers": "*" }, give = json => route.fulfill({ json, headers });
@@ -34,7 +41,7 @@ async function open(role, width, path) {
     const base = "/api/admin/party-bids";
     if (p === "/admin/party-orders" && !boss) return give([]);
     return give(p === "/auth/me" ? profile : p.startsWith("/api/locations") ? places : p === "/admin/party-orders" ? [order] : p === base ? bids : p === base + "/operators" ? operators : p === base + "/mine" ? mine() : p === base + "/waiting" ? { count: mine().filter(b => ["ASKED", "CHOSEN"].includes(b.status)).length }
-      : p === "/api/admin/operator-extra-income" ? extra : p === "/menu/item-pricing" ? (boss ? { terms: { operatingModel: "OPERATOR_MANAGED" }, items: [] } : { operatorView: true, items: [] }) : p.startsWith("/api/analytics") || p.includes("dashboard") ? {} : []);
+      : p === "/api/admin/alerts/key" ? { key: Buffer.alloc(65, 4).toString("base64url") } : p === "/api/admin/operator-extra-income" ? extra : p === "/menu/item-pricing" ? (boss ? { terms: { operatingModel: "OPERATOR_MANAGED" }, items: [] } : { operatorView: true, items: [] }) : p.startsWith("/api/analytics") || p.includes("dashboard") ? {} : []);
   });
   const page = await context.newPage(), problems = []; page.on("pageerror", error => problems.push(error.message)); await page.goto(origin + path); return { page, context, problems };
 }
@@ -45,10 +52,12 @@ try {
     const team = await open("SUPER_ADMIN", width, "/admin/party-orders"), page = team.page, card = page.getByTestId("admin-party-order-card"), sheet = page.getByRole("dialog");
     await card.getByRole("button", { name: /Give to an operator/ }).click(); await sheet.getByRole("button", { name: "Ask for a price" }).click(); await sheet.getByText("Choose at least one operator.").waitFor();
     await sheet.getByRole("checkbox", { name: /Sample Kitchen/ }).click(); await sheet.getByRole("checkbox", { name: /Test Foods/ }).click(); await sheet.getByLabel(/^Note for the operator/).fill("Bring plates too"); await look(page, `${width}-1-ask`);
-    await sheet.getByRole("button", { name: "Ask 2 operators" }).click(); await card.getByText("Waiting for prices").waitFor(); assert.deepEqual([sent[0][1].partyOrderId, sent[0][1].locationIds, sent[0][1].note], [5, [1, 2], "Bring plates too"]); assert.ok(Date.parse(sent[0][1].replyBy) > Date.now());
+    await sheet.getByRole("button", { name: "Ask 2 operators" }).click(); await card.getByText("Waiting for prices").waitFor(); assert.deepEqual([sent[0][1].partyOrderId, sent[0][1].locationIds, sent[0][1].note], [5, [1, 2], "Bring plates too"]); await card.getByText("Waiting for prices").click(); await sheet.getByText("Emailed and alerted on 1 device").waitFor(); await sheet.getByText("No email address. Please call them").waitFor(); await look(page, `${width}-1-reached`); await page.keyboard.press("Escape"); assert.ok(Date.parse(sent[0][1].replyBy) > Date.now());
     // The operator sees the party, never the customer's budget or phone, and sends a price.
     const theirs = await open("ADMIN", width, "/admin/party-orders"), their = theirs.page, job = their.getByTestId("my-party"), ask = their.getByRole("dialog");
     await job.getByText("Bro & Bro: Bring plates too").waitFor(); assert.equal(await their.getByText(/15,000|Asha|9000000000|budget/i).count(), 0); if (width > 1000) await their.locator(".bb-nav-badge[aria-label='1 parties need you'], .bb-nav-badge").first().waitFor(); await look(their, `${width}-2-operator`);
+    // Alerts for this device: on, then off again.
+    const bell = their.getByRole("region", { name: "Party alerts" }); await bell.getByRole("button", { name: "Turn on" }).click(); await bell.getByText("Alerts are on for this device").waitFor(); assert.deepEqual(sent.at(-1), ["/api/admin/alerts/on", { endpoint: "https://fcm.googleapis.com/fcm/send/fixture", keys: { p256dh: "key", auth: "secret" } }]); await look(their, `${width}-2-alerts-on`); await bell.getByRole("button", { name: "Turn off" }).click(); await bell.getByRole("button", { name: "Turn on" }).waitFor(); assert.equal(sent.at(-1)[0], "/api/admin/alerts/off");
     await job.getByRole("button", { name: "Send my price" }).click(); await ask.getByRole("button", { name: "Send my price" }).click(); await ask.getByText("Enter your price for the whole party.").waitFor(); await ask.getByLabel("For the whole party").fill("8000"); await ask.getByText("₹160").waitFor(); await ask.getByLabel(/included/).fill("Plates and delivery"); await look(their, `${width}-3-price`); await ask.getByRole("button", { name: "Send ₹8,000" }).click(); await ask.waitFor({ state: "hidden" }); await job.getByText("Price sent").first().waitFor(); assert.deepEqual(sent.at(-1), ["/api/admin/party-bids/51/price", { price: 8000, note: "Plates and delivery" }]);
     bidAt(2, { status: "PRICED", price: 8600 });
     // Lowest first, and what is left follows the price we type.

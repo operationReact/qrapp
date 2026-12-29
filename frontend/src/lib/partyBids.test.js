@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { agreedCost, BID_STATUS, bidsOf, bidSummary, givenBid, MY_GROUPS, myParty, pricedBids, priceNumber, replyTimes } from "./partyBids.js";
+import { agreedCost, BID_STATUS, bidsOf, bidSummary, givenBid, MY_GROUPS, myParty, pricedBids, priceNumber, reached, replyTimes } from "./partyBids.js";
 import { rupees } from "./partyOrders.js";
 
 const bid = (status, more = {}) => ({ partyOrderId: 5, operatorName: "Op", status, price: null, agreedPrice: null, ...more });
@@ -28,4 +28,11 @@ test("answer times are still to come and before the party", () => {
   assert.deepEqual(replyTimes("2027-01-20T19:00:00", now).map((time) => time.label), ["Tomorrow, 8 pm", "In 3 days"]);
   assert.deepEqual(replyTimes("2027-01-04T10:00:00", now).map((time) => time.label), ["Tomorrow, 8 pm"]);
   assert.deepEqual(["", "0", "abc", "8000", "8000.5"].map(priceNumber), [null, null, null, 8000, 8000.5]);
+});
+test("the team knows when an operator has to be called", () => {
+  assert.equal(reached({}), null);
+  assert.deepEqual(reached({ emailStatus: "SENT", alertedDevices: 2 }), { call: false, text: "Emailed and alerted on 2 devices" });
+  assert.equal(reached({ emailStatus: "SENT", alertedDevices: 0 }).text, "Emailed");
+  assert.equal(reached({ emailStatus: "FAILED", alertedDevices: 1 }).call, false);
+  assert.deepEqual(reached({ emailStatus: "NO_ADDRESS", alertedDevices: 0 }), { call: true, text: "No email address. Please call them" });
 });

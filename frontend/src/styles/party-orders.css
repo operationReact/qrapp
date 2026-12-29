@@ -53,3 +53,4 @@
 .po-list strong{flex:none;font-size:18px;font-weight:750;letter-spacing:-.02em;text-align:right;font-variant-numeric:tabular-nums}.po-list strong small{display:block;color:#0d6b4f;font-size:13.5px;line-height:17px;letter-spacing:0}
 .po-each{padding:11px 14px!important;border-radius:15px;background:var(--tint)}.po-dialog :is(.cl-go,.pq-plain){min-height:50px}.po-dialog .pq-two{margin-bottom:4px}.po-dialog .pq-note{padding:9px 13px;border-radius:14px;background:var(--tint)}
 .pq-body .cl-soft{color:var(--soft)}
+.po-dialog .po-told{display:block;color:var(--soft);font-size:14px;line-height:19px}.po-dialog .po-told[data-call]{color:#a0122f;font-weight:650}

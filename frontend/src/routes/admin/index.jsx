@@ -10,6 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { LocationSelector } from "@/components/LocationSelector";
 import { canUseRootLocationSelector, canUseSectionLocationSelector } from "@/lib/sectionLocation";
 import { canViewOperationalDashboard, canAccessAdmin, hasRole, ROLE } from "@/lib/roles";
+import DeviceAlerts from "@/components/admin/DeviceAlerts";
 import ExtraIncomeCard from "@/components/admin/dashboard/ExtraIncomeCard";
 import OperatorSettlementPanel from "@/components/admin/dashboard/OperatorSettlementPanel";
 import { useAdminDashboard } from "@/context/AdminDashboardContext";
@@ -498,7 +499,7 @@ function AdminDashboardPage() {
           <NeedsAttention operatorView={operatorView} dashboard={live} inventoryQuery={inventoryQuery} liveLoading={dashboardLoading} />
         </div>
 
-        {operatorView && activeLocationId != null && <div className="adp-attention"><ExtraIncomeCard locationId={activeLocationId} /></div>}
+        {operatorView && activeLocationId != null && <div className="adp-attention grid gap-3"><DeviceAlerts /><ExtraIncomeCard locationId={activeLocationId} /></div>}
         {activeLocationId != null && hasRole(user, ROLE.ADMIN, activeLocationId) && !hasRole(user, ROLE.SUPER_ADMIN) && <div className="adp-operator-settlements"><OperatorSettlementPanel locationId={activeLocationId} userId={user?.id ?? user?.info?.id}/></div>}
 
         <div className="adp-revenue">

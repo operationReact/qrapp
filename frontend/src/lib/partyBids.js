@@ -40,3 +40,12 @@ export function replyTimes(eventDateTime, now = new Date()) {
   const at = (days) => { const date = new Date(now); date.setDate(date.getDate() + days); date.setHours(20, 0, 0, 0); return date; }, event = Date.parse(eventDateTime) || Infinity;
   return [["Today, 8 pm", at(0)], ["Tomorrow, 8 pm", at(1)], ["In 3 days", at(3)]].filter(([, date]) => date > now && date.getTime() < event).map(([label, date]) => ({ label, value: date.toISOString() }));
 }
+
+/** Was the operator reached about the last change? Null until we know. `call` is true when someone should ring them. */
+export function reached(bid) {
+  if (!bid.emailStatus) return null;
+  const devices = Number(bid.alertedDevices) || 0, alerted = devices === 1 ? "alerted on 1 device" : `alerted on ${devices} devices`;
+  if (bid.emailStatus === "SENT") return { call: false, text: devices ? `Emailed and ${alerted}` : "Emailed" };
+  const why = bid.emailStatus === "FAILED" ? "The email didn’t go out" : "No email address";
+  return devices ? { call: false, text: `${why}, but ${alerted}` } : { call: true, text: `${why}. Please call them` };
+}
