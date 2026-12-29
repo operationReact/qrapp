@@ -7,7 +7,7 @@ const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:4173", out = process
 const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS" };
 const places = [{ id: 1, name: "Sample Food Court - Meenakshi", active: true }, { id: 2, name: "Sample Heights", active: true }];
 const rule = (ruleType, params) => ({ ruleType, params: JSON.stringify(params) });
-const day = (n, time = "13:05:00") => `${new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)}T${time}`;
+const day = (n, time = "13:05:00") => `${new Date(Date.now() + n * 864e5).toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" })}T${time}`;
 const promo = (id, more) => ({ id, code: null, title: "Offer", description: null, promoType: "COUPON_CODE", stackMode: "NONE", isActive: true, isFirstOrderOnly: false, startsAt: null, expiresAt: null, totalUsageLimit: null, perUserLimit: null, totalUsed: 0, rewardType: "PERCENTAGE_DISCOUNT", rewardValue: 10, rewardMaxCap: 50, scopes: [], rules: [], ...more });
 const personal = (id, userId, code, more) => promo(id, { code, title: "₹500.00 Milestone Reward 🎉", rewardValue: 5, totalUsageLimit: 1, perUserLimit: 1, expiresAt: day(26), rules: [rule("CUSTOMER", { userId, minSpend: 500 }), rule("TOTAL_USAGE_LIMIT", {})], ...more });
 const fresh = () => ({

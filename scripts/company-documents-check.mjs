@@ -7,7 +7,7 @@ const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:4173", out = process
 const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS" };
 const svg = (body, width = 600, height = 200) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">${body}</svg>`, url = (text) => `data:image/svg+xml,${encodeURIComponent(text)}`;
 const inked = url(svg('<rect width="600" height="200" fill="#fff"/><path d="M20 130C90 20 130 20 120 110S190 60 220 110s60-50 90 0 80-60 260-30" fill="none" stroke="#141826" stroke-width="8"/>'));
-const card = svg('<rect width="600" height="380" fill="#bcd6ea"/><text x="40" y="80" font-size="34" font-family="sans-serif">SAMPLE CARD</text>', 600, 380), day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const card = svg('<rect width="600" height="380" fill="#bcd6ea"/><text x="40" y="80" font-size="34" font-family="sans-serif">SAMPLE CARD</text>', 600, 380), day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
 const paper = (id, category, title, more) => ({ id, category, title, directorId: null, expiresOn: null, fileName: `${title}.pdf`, contentType: "application/pdf", size: 240000, addedAt: "2026-12-28T06:00:00Z", ...more });
 const browser = await chromium.launch();
 async function look(page, name) { await page.waitForTimeout(350); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: no sideways scrolling`); await page.screenshot({ path: `${out}/${name}.png` }); }
