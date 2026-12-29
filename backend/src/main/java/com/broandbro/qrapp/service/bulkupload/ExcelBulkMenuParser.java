@@ -22,6 +22,9 @@ import java.util.List;
 @Slf4j
 public class ExcelBulkMenuParser implements BulkMenuFileParser {
 
+    /** "You receive" is worked out in the sheet for the operator to see. We never read it: the server does its own sum. */
+    static final int PAYOUT = 7;
+
     @Override
     public boolean supports(String filename, String contentType) {
         if (filename != null) {
@@ -43,10 +46,13 @@ public class ExcelBulkMenuParser implements BulkMenuFileParser {
             Iterator<Row> rowIter = sheet.iterator();
 
             // Template structure:
-            //   Row 1 – title / branding banner
+            //   Row 1 – what to fill in
             //   Row 2 – column header labels
-            //   Row 3 – example / hint row (e.g. "e.g. Veg Biryani")
+            //   Row 3 – example
             //   Row 4+ – actual data rows
+            // Sheets from before the payout column have everything after the profit one place to the left.
+            String eighth = getString(sheet.getRow(1), PAYOUT);
+            int after = eighth != null && eighth.toLowerCase().contains("you receive") ? PAYOUT + 1 : PAYOUT;
             int skipRows = 3;
             for (int s = 0; s < skipRows && rowIter.hasNext(); s++) rowIter.next();
 
@@ -54,9 +60,9 @@ public class ExcelBulkMenuParser implements BulkMenuFileParser {
             while (rowIter.hasNext()) {
                 Row row = rowIter.next();
                 // Skip completely blank rows
-                if (isBlankRow(row)) continue;
+                if (isBlankRow(row, after > PAYOUT)) continue;
                 rowNumber++;
-                rows.add(mapRow(row, rowNumber));
+                rows.add(mapRow(row, rowNumber, after));
             }
         }
 
@@ -72,15 +78,17 @@ public class ExcelBulkMenuParser implements BulkMenuFileParser {
                     "This isn't the latest Excel template. Download the new one, which asks for the cost and profit of each item.");
     }
 
-    private boolean isBlankRow(Row row) {
+    /** The payout has a formula in every row, so on its own it isn't an item. */
+    private boolean isBlankRow(Row row, boolean hasPayout) {
         if (row == null) return true;
         for (Cell cell : row) {
+            if (hasPayout && cell.getColumnIndex() == PAYOUT) continue;
             if (cell != null && cell.getCellType() != CellType.BLANK) return false;
         }
         return true;
     }
 
-    private BulkMenuRowDto mapRow(Row row, int rowNumber) {
+    private BulkMenuRowDto mapRow(Row row, int rowNumber, int after) {
         BulkMenuRowDto dto = new BulkMenuRowDto();
         dto.setRowNumber(rowNumber);
         dto.setName(getString(row, 0));
@@ -90,16 +98,16 @@ public class ExcelBulkMenuParser implements BulkMenuFileParser {
         dto.setRecommended(getString(row, 4));
         dto.setCost(getAmount(row, 5));
         dto.setProfitPercent(getAmount(row, 6));
-        dto.setFulfillmentType(getString(row, 7));
-        dto.setInventoryMode(getString(row, 8));
-        dto.setIsHidden(getString(row, 9));
-        dto.setInitialQuantity(getLong(row, 10));
-        dto.setLowStockThreshold(getLong(row, 11));
-        dto.setProductType(getString(row, 12));
-        dto.setMrp(getBigDecimal(row, 13));
-        dto.setPurchaseCost(getBigDecimal(row, 14));
-        dto.setBarcode(getString(row, 15));
-        dto.setTaxProfileId(getLong(row, 16));
+        dto.setFulfillmentType(getString(row, after));
+        dto.setInventoryMode(getString(row, after + 1));
+        dto.setIsHidden(getString(row, after + 2));
+        dto.setInitialQuantity(getLong(row, after + 3));
+        dto.setLowStockThreshold(getLong(row, after + 4));
+        dto.setProductType(getString(row, after + 5));
+        dto.setMrp(getBigDecimal(row, after + 6));
+        dto.setPurchaseCost(getBigDecimal(row, after + 7));
+        dto.setBarcode(getString(row, after + 8));
+        dto.setTaxProfileId(getLong(row, after + 9));
         return dto;
     }
 

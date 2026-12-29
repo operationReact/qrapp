@@ -274,162 +274,99 @@ public class BulkMenuUploadService {
 
     // ── Data sheet ──────────────────────────────────────────────────────────
 
+    /** Rows 1-3 are the bands, the column names and an example. None of them is uploaded. Items start on row 4. */
     private void buildDataSheet(XSSFWorkbook wb) {
         XSSFSheet sheet = wb.createSheet("Menu Upload");
         wb.setActiveSheet(0);
+        final int columns = 13, payout = ExcelBulkMenuParser.PAYOUT, firstRow = 3, lastRow = 102;
+        String must = "C2410C", optional = "475569", stock = "6D28D9", receive = "14532D";
 
-        // ── Colour palette ──────────────────────────────────────────────────
-        // Header band: deep teal
-        XSSFColor headerBg  = hex("1A6B5A");
-        // Column-label row: warm orange
-        XSSFColor colLabelBg = hex("F97316");
-        // Required column accent: amber underline
-        XSSFColor requiredBg = hex("FEF3C7");
-        // Optional column: light teal
-        XSSFColor optionalBg = hex("ECFDF5");
-        // Inventory section: purple tint
-        XSSFColor invBg     = hex("EDE9FE");
-        // Alternating data rows: very light grey
-        XSSFColor altRow    = hex("F9FAFB");
-        XSSFColor white     = hex("FFFFFF");
+        Row bands = sheet.createRow(0);
+        bands.setHeightInPoints(66);
+        band(sheet, bands, 0, payout - 1, must, "Fill in the orange columns for each item. The grey ones are optional.");
+        band(sheet, bands, payout, payout, receive, "Fills itself. Credited to you for each one sold, once Bro & Bro approves the item.");
+        band(sheet, bands, payout + 1, columns - 1, stock, "Optional. Leave these empty if you're not sure.");
 
-        // ── Fonts ────────────────────────────────────────────────────────────
-        XSSFFont boldWhite  = boldFont(wb, "FFFFFF", 13);
-        XSSFFont boldDark   = boldFont(wb, "1C1C1C", 11);
-        XSSFFont boldOrange = boldFont(wb, "FFFFFF", 10);
-        XSSFFont normalDark = normalFont(wb, "1C1C1C", 10);
-        XSSFFont normalGrey = normalFont(wb, "6B7280", 9);
-        XSSFFont boldRed    = boldFont(wb, "DC2626", 10);
-
-        // ── Row 1: Title banner (merged A1:L1) ───────────────────────────────
-        Row titleRow = sheet.createRow(0);
-        titleRow.setHeightInPoints(38);
-        sheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(0, 0, 0, 11));
-        Cell title = titleRow.createCell(0);
-        title.setCellValue("🍽  Menu Bulk Upload Template  |  broandbro");
-        title.setCellStyle(cs(wb, headerBg, boldWhite, HorizontalAlignment.CENTER, VerticalAlignment.CENTER, false));
-        // fill remaining merged cells
-        for (int c = 1; c <= 11; c++) titleRow.createCell(c).setCellStyle(cs(wb, headerBg, boldWhite, HorizontalAlignment.CENTER, VerticalAlignment.CENTER, false));
-
-        // ── Row 2: Column headers ─────────────────────────────────────────────
-        Row hdr = sheet.createRow(1);
-        hdr.setHeightInPoints(30);
-        String[] headers = {
-                "Item Name *",        // A — required
-                "Description",        // B
-                "Category *",         // C — required
-                "Is Veg",             // D
-                "Recommended",        // E
-                "Cost to make (₹) *", // F — required
-                "Profit you expect (%) *", // G — required
-                "Fulfillment Type",   // H
-                "Inventory Mode",     // I
-                "Hide Item",          // J
-                "Initial Stock Qty",  // K — required if LIMITED
-                "Low Stock Alert"     // L
-        };
-        // colour by importance
-        XSSFColor[] hdrColors = {
-                colLabelBg, colLabelBg, colLabelBg, // required cols → orange
-                hex("059669"), hex("059669"), // isVeg, recommended → green
-                colLabelBg, colLabelBg,               // cost, profit → orange
-                hex("7C3AED"), hex("7C3AED"), // fulfillment, inventory → purple
-                hex("059669"),                    // hide → green
-                hex("7C3AED"), hex("7C3AED")  // qty, threshold → purple
-        };
-        for (int c = 0; c < headers.length; c++) {
-            Cell cell = hdr.createCell(c);
-            cell.setCellValue(headers[c]);
-            cell.setCellStyle(cs(wb, hdrColors[c], boldOrange, HorizontalAlignment.CENTER, VerticalAlignment.CENTER, true));
-        }
-
-        // ── Row 3: Sub-header hints ───────────────────────────────────────────
-        Row hint = sheet.createRow(2);
-        hint.setHeightInPoints(20);
-        String[] hints = {
-                "e.g. Veg Biryani", "Optional", "e.g. Main Course",
-                "YES / NO", "YES / NO", "e.g. 50", "% of the cost, e.g. 50",
-                "SELF_PREPARED / OUTSOURCED / HYBRID", "UNLIMITED / LIMITED", "YES / NO",
-                "Required if LIMITED", "Default: 10"
-        };
-        XSSFColor[] hintBgs = {
-                requiredBg, optionalBg, requiredBg,
-                optionalBg, optionalBg, requiredBg, requiredBg,
-                invBg, invBg, optionalBg,
-                invBg, invBg
-        };
-        for (int c = 0; c < hints.length; c++) {
-            Cell cell = hint.createCell(c);
-            cell.setCellValue(hints[c]);
-            cell.setCellStyle(cs(wb, hintBgs[c], normalGrey, HorizontalAlignment.CENTER, VerticalAlignment.CENTER, false));
-        }
-
-        // ── Sample data rows (rows 4-6, index 3-5) ───────────────────────────
-        Object[][] samples = {
-                {"Veg Biryani",     "Fragrant rice with fresh vegetables",   "Main Course", "YES", "YES", 70, 50, "SELF_PREPARED", "UNLIMITED", "NO", "",  ""},
-                {"Chicken Burger",  "Juicy grilled chicken with lettuce",    "Burgers",     "NO",  "YES", 60, 50, "SELF_PREPARED", "LIMITED",   "NO", 50, 10},
-                {"Masala Chai",     "Spiced Indian tea with milk",           "Beverages",   "YES", "NO",  10, 60, "SELF_PREPARED", "UNLIMITED", "NO", "",  ""},
-        };
-        boolean[] alt = {false, true, false};
-        CellStyle[] dataCsLight = new CellStyle[12];
-        CellStyle[] dataCsDark  = new CellStyle[12];
-        for (int c = 0; c < 12; c++) {
-            dataCsLight[c] = cs(wb, white,   normalDark, HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, false);
-            dataCsDark[c]  = cs(wb, altRow,  normalDark, HorizontalAlignment.LEFT,   VerticalAlignment.CENTER, false);
-            if (c == 5 || c == 6) { // cost and profit: right-align
-                dataCsLight[c] = cs(wb, white,  normalDark, HorizontalAlignment.RIGHT, VerticalAlignment.CENTER, false);
-                dataCsDark[c]  = cs(wb, altRow, normalDark, HorizontalAlignment.RIGHT, VerticalAlignment.CENTER, false);
-            }
-        }
-        for (int r = 0; r < samples.length; r++) {
-            Row row = sheet.createRow(r + 3);
-            row.setHeightInPoints(22);
-            for (int c = 0; c < samples[r].length; c++) {
-                Cell cell = row.createCell(c);
-                Object v = samples[r][c];
-                if (v instanceof Integer i) cell.setCellValue(i);
-                else cell.setCellValue(v == null ? "" : v.toString());
-                cell.setCellStyle(alt[r] ? dataCsDark[c] : dataCsLight[c]);
-            }
-        }
-
-        // ── Empty data rows 7-103 for the admin to fill ───────────────────────
-        for (int r = 6; r <= 103; r++) {
-            Row row = sheet.createRow(r);
-            row.setHeightInPoints(22);
-            XSSFColor bg = (r % 2 == 0) ? white : altRow;
-            for (int c = 0; c < 12; c++) {
-                Cell cell = row.createCell(c);
-                cell.setCellStyle(cs(wb, bg, normalDark,
-                        c == 5 || c == 6 ? HorizontalAlignment.RIGHT : HorizontalAlignment.LEFT,
-                        VerticalAlignment.CENTER, false));
-            }
-        }
-
-        // ── Data validations (dropdowns) ──────────────────────────────────────
-        int dataRows = 103; // up to row 103
-        addDropdown(sheet, 3, dataRows, 3, "YES,NO");           // Is Veg
-        addDropdown(sheet, 3, dataRows, 4, "YES,NO");           // Recommended
-        addNumberCheck(sheet, 3, dataRows, 5, "0.01", "100000", "Enter what the item costs to make, in rupees. Numbers only.");
-        addNumberCheck(sheet, 3, dataRows, 6, "0", "1000", "Enter the profit you expect, as a % of the cost. For 50%, type 50.");
-        addDropdown(sheet, 3, dataRows, 7,
-                "SELF_PREPARED,OUTSOURCED,HYBRID");              // Fulfillment
-        addDropdown(sheet, 3, dataRows, 8, "UNLIMITED,LIMITED"); // Inventory Mode
-        addDropdown(sheet, 3, dataRows, 9, "YES,NO");           // Hide Item
-
-        // ── Column widths ─────────────────────────────────────────────────────
-        int[] widths = {28, 34, 22, 10, 14, 18, 22, 26, 18, 12, 20, 18};
-        for (int c = 0; c < widths.length; c++) {
+        String[] headers = {"Item Name *", "Description", "Category *", "Is Veg", "Recommended", "Cost to make (₹) *", "Profit you expect (%) *",
+                "You receive (₹), after all deductions", "Fulfillment Type", "Inventory Mode", "Hide Item", "Initial Stock Qty", "Low Stock Alert"};
+        String[] colors = {must, optional, must, optional, optional, must, must, receive, stock, stock, stock, stock, stock};
+        String[] example = {"Example: Veg Biryani", "Rice with vegetables", "Main Course", "YES", "NO", "50", "50", "75 (50 + 25 profit)", "SELF_PREPARED", "UNLIMITED", "NO", "", ""};
+        int[] widths = {30, 30, 20, 10, 15, 16, 18, 30, 19, 17, 12, 14, 14};
+        Row names = sheet.createRow(1), sample = sheet.createRow(2);
+        names.setHeightInPoints(34);
+        sample.setHeightInPoints(24);
+        CellStyle exampleStyle = cs(wb, hex("FEF3C7"), normalFont(wb, "57534E", 11), HorizontalAlignment.LEFT, VerticalAlignment.CENTER, false);
+        for (int c = 0; c < columns; c++) {
+            Cell name = names.createCell(c), shown = sample.createCell(c);
+            name.setCellValue(headers[c]);
+            name.setCellStyle(cs(wb, hex(colors[c]), boldFont(wb, "FFFFFF", 11), HorizontalAlignment.CENTER, VerticalAlignment.CENTER, true));
+            shown.setCellValue(example[c]);
+            shown.setCellStyle(exampleStyle);
             sheet.setColumnWidth(c, widths[c] * 256);
         }
 
-        // ── Freeze panes: keep header rows visible ────────────────────────────
-        sheet.createFreezePane(0, 3);
+        CellStyle words = cs(wb, hex("FFFFFF"), normalFont(wb, "1C1C1C", 11), HorizontalAlignment.LEFT, VerticalAlignment.CENTER, false);
+        CellStyle numbers = cs(wb, hex("FFFFFF"), normalFont(wb, "1C1C1C", 11), HorizontalAlignment.RIGHT, VerticalAlignment.CENTER, false);
+        CellStyle money = cs(wb, hex("DCFCE7"), boldFont(wb, receive, 12), HorizontalAlignment.RIGHT, VerticalAlignment.CENTER, false);
+        money.setDataFormat(wb.createDataFormat().getFormat("\"₹\"#,##0.00"));
+        for (int r = firstRow; r <= lastRow; r++) {
+            Row row = sheet.createRow(r);
+            row.setHeightInPoints(22);
+            for (int c = 0; c < columns; c++) {
+                Cell cell = row.createCell(c);
+                cell.setCellStyle(c == payout ? money : c == 5 || c == 6 ? numbers : words);
+                if (c == payout) {
+                    cell.setCellFormula(payoutFormula(r + 1));
+                    cell.setCellValue(""); // What shows until Excel works it out.
+                }
+            }
+        }
+        wb.setForceFormulaRecalculation(true);
 
-        // ── Print settings ───────────────────────────────────────────────────
+        addDropdown(sheet, firstRow, lastRow, 3, "YES,NO");
+        addDropdown(sheet, firstRow, lastRow, 4, "YES,NO");
+        addNumberCheck(sheet, firstRow, lastRow, 5, "0.01", "100000", "Enter what the item costs to make, in rupees. Numbers only.");
+        addNumberCheck(sheet, firstRow, lastRow, 6, "0", "1000", "Enter the profit you expect, as a % of the cost. For 50%, type 50.");
+        addPayoutNote(sheet, firstRow, lastRow, payout);
+        addDropdown(sheet, firstRow, lastRow, 8, "SELF_PREPARED,OUTSOURCED,HYBRID");
+        addDropdown(sheet, firstRow, lastRow, 9, "UNLIMITED,LIMITED");
+        addDropdown(sheet, firstRow, lastRow, 10, "YES,NO");
+
+        sheet.createFreezePane(0, 3);
         sheet.getPrintSetup().setLandscape(true);
         sheet.getPrintSetup().setPaperSize(PrintSetup.A4_PAPERSIZE);
         sheet.setFitToPage(true);
+        sheet.getPrintSetup().setFitHeight((short) 0);
+    }
+
+    /**
+     * The same sum as MenuItem.agreeOperatorCredit: the cost and the profit on it. Excel turns a typed "50%" into 0.5,
+     * so a cell shown as a percentage, or a profit under 1, counts as a share of 1.
+     */
+    static String payoutFormula(int row) {
+        String cost = "F" + row, profit = "G" + row;
+        String percent = "IF(OR(AND(" + profit + ">0," + profit + "<1),LEFT(IFERROR(CELL(\"format\"," + profit + "),\"\"),1)=\"P\"),100,1)";
+        return "IF(AND(ISNUMBER(" + cost + "),ISNUMBER(" + profit + ")),ROUND(" + cost + "*(1+" + profit + "*" + percent + "/100),2),\"\")";
+    }
+
+    private void band(XSSFSheet sheet, Row row, int from, int to, String color, String words) {
+        XSSFWorkbook wb = sheet.getWorkbook();
+        CellStyle style = cs(wb, hex(color), boldFont(wb, "FFFFFF", 12), HorizontalAlignment.CENTER, VerticalAlignment.CENTER, true);
+        for (int c = from; c <= to; c++) row.createCell(c).setCellStyle(style);
+        row.getCell(from).setCellValue(words);
+        if (to > from) sheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(0, 0, from, to));
+    }
+
+    /** Says what the amount is when its cell is tapped, and keeps anyone from typing over it. */
+    private void addPayoutNote(XSSFSheet sheet, int firstRow, int lastRow, int col) {
+        DataValidationHelper dvHelper = sheet.getDataValidationHelper();
+        DataValidation validation = dvHelper.createValidation(dvHelper.createCustomConstraint("FALSE"), new CellRangeAddressList(firstRow, lastRow, col, col));
+        validation.setShowPromptBox(true);
+        validation.createPromptBox("What you receive", "Your cost plus your profit, after all deductions. Credited to you for each one sold, once Bro & Bro approves the item.");
+        validation.setShowErrorBox(true);
+        validation.setErrorStyle(DataValidation.ErrorStyle.STOP);
+        validation.createErrorBox("This fills itself", "Change the cost or the profit instead.");
+        sheet.addValidationData(validation);
     }
 
     // ── Instructions sheet ───────────────────────────────────────────────────
@@ -462,6 +399,7 @@ public class BulkMenuUploadService {
                 {"Recommended",      "YES = shown in 'Recommended' section. Defaults to NO if left blank."},
                 {"Cost to make (₹) *", "REQUIRED. What one item costs you to make, in rupees. Numbers only, e.g. 50 or 50.50"},
                 {"Profit you expect (%) *", "REQUIRED. Your profit as a % of the cost. For example, a cost of 50 and a profit of 50% means you expect ₹25 profit on each item."},
+                {"You receive (₹)",  "Nothing to fill in. It is your cost plus your profit: a cost of 50 and a profit of 50% give ₹75. This is after all deductions, and is credited to you for each one sold, once Bro & Bro approves the item."},
                 {"Selling price",    "Nothing to fill in. Bro & Bro decides the selling price from your cost and profit."},
                 {"Fulfillment Type", "SELF_PREPARED (default) = made in-house  |  OUTSOURCED = from vendor  |  HYBRID = both."},
                 {"Inventory Mode",   "UNLIMITED (default) = no stock tracking  |  LIMITED = track stock quantity."},
@@ -470,9 +408,9 @@ public class BulkMenuUploadService {
                 {"Low Stock Alert",  "Optional. When stock drops below this number, item is flagged as low stock. Default: 10."},
                 {"",                 ""},
                 {"⚠  Important",     "Do NOT modify the column headers in row 2 of the Menu Upload sheet."},
-                {"⚠  Important",     "Do NOT delete the first 3 rows (title + header + hints)."},
+                {"⚠  Important",     "Do NOT delete the first 3 rows (notes, column names and example)."},
                 {"⚠  Important",     "Items are matched by Name + Category. Uploading the same name in the same category will update the existing item (in UPSERT mode)."},
-                {"⚠  Important",     "Replace or delete the three example items before you send the sheet."},
+                {"✅  Tip",           "Row 3 is only an example. It is never uploaded, so you can leave it there."},
                 {"✅  Tip",           "Use the dropdown cells — they already contain the allowed values. No need to type."},
                 {"✅  Tip",           "You can add up to 100 items per file. For larger batches, split into multiple files."},
         };
@@ -500,7 +438,7 @@ public class BulkMenuUploadService {
             }
         }
         sheet.setColumnWidth(0, 24 * 256);
-        sheet.setColumnWidth(1, 72 * 256);
+        sheet.setColumnWidth(1, 150 * 256);
     }
 
     // ── Style helpers ─────────────────────────────────────────────────────────

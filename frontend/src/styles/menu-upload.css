@@ -1,4 +1,5 @@
 /* Upload a whole menu from Excel */
+.mu .mu-pay{display:flex;gap:11px;padding:13px 15px;border-radius:18px;background:#f0c97a;color:#3b0814}.mu-pay svg{flex:none;width:26px;height:26px}.mu-pay b{font-weight:750}
 .mu{--wine:#4d0b1c;--gold:#f0c97a;--soft:#655a5c;display:grid;align-content:start;gap:12px;width:100%;max-width:720px;margin:0 auto;font-size:15px;line-height:21px;color:#241a1c}.mu :is(h2,p,ul,ol,fieldset){margin:0;padding:0}.mu ul,.mu ol{list-style:none}
 .mu :is(button,a,input):focus-visible{outline:3px solid #b8860b;outline-offset:2px}.mu button:disabled{opacity:.6}
 .mu-top{position:relative;overflow:hidden;min-height:158px;padding:12px 42% 18px 16px;border-radius:24px;background:var(--wine);color:#fff}.mu-top button{display:grid;place-items:center;width:44px;height:44px;margin:0 0 12px -4px;border-radius:14px;background:#6c1f33}.mu-top button svg{width:19px;height:19px}.mu-top h2{font-size:25px;line-height:1.08;font-weight:700;letter-spacing:-.035em;text-wrap:balance}.mu-top p{margin-top:6px;font-size:14.5px;line-height:20px;color:#f0cfd6}.mu-top>svg{position:absolute;right:6px;bottom:0;height:156px;width:auto}

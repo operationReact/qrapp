@@ -61,7 +61,7 @@ try {
     await first.locator("input[type=file]").setInputFiles(file); await first.getByRole("heading", { name: "2 items ready" }).waitFor(); await fresh.context.close();
     const upload = await open("ADMIN", width, height, "/admin/menu-bulk-upload", state), up = upload.page;
     await up.locator("input[type=file]").setInputFiles(file); await up.getByText("you receive").first().waitFor();
-    assert.equal(await up.getByRole("button", { name: "Put on menu" }).count(), 0); await up.getByText("₹75", { exact: true }).waitFor(); await noPrice(up); await look(up, `${width}-1-upload`);
+    assert.equal(await up.getByRole("button", { name: "Put on menu" }).count(), 0); await up.getByText("₹75", { exact: true }).waitFor(); await up.getByText("₹50 cost + ₹25 profit (50%)").waitFor(); await up.getByText("after all deductions. It’s credited to you for each one sold").waitFor(); await noPrice(up); await look(up, `${width}-1-upload`);
     await up.getByRole("button", { name: "Send to Bro & Bro" }).click(); await up.getByRole("heading", { name: "Sent to Bro & Bro" }).waitFor(); await up.getByText("1 already approved with the same numbers").waitFor(); await look(up, `${width}-2-sent`);
     await up.getByRole("link", { name: "See your items" }).click(); await up.getByRole("heading", { name: "Menu approvals" }).waitFor(); await upload.context.close();
 
