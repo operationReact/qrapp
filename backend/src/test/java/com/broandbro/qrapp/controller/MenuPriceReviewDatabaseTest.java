@@ -68,7 +68,7 @@ class MenuPriceReviewDatabaseTest {
         db.execute("CREATE TABLE orders(id BIGINT PRIMARY KEY, order_number TEXT, location_id BIGINT, created_at TIMESTAMP, status TEXT, payment_status TEXT, payment_method TEXT, pre_order BOOLEAN, grand_total NUMERIC(10,2), tax NUMERIC(10,2), refund_amount NUMERIC(10,2))");
         db.execute("CREATE TABLE order_refunds(id BIGINT PRIMARY KEY, order_id BIGINT)");
         db.execute("CREATE TABLE tax_profile(id BIGINT PRIMARY KEY, code TEXT, active BOOLEAN, gst_rate NUMERIC(7,4))");
-        db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY, location_id BIGINT, name TEXT, tax_profile_id BIGINT, is_deleted BOOLEAN DEFAULT false, estimated_cost NUMERIC(12,2), target_profit_percent NUMERIC(7,2))");
+        db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY, location_id BIGINT, name TEXT, tax_profile_id BIGINT, is_deleted BOOLEAN DEFAULT false, estimated_cost NUMERIC(12,2))");
         db.execute("CREATE TABLE app_settings(key VARCHAR(128) PRIMARY KEY, value VARCHAR(1024) NOT NULL, description VARCHAR(512), updated_at TIMESTAMPTZ DEFAULT now())");
         db.execute("CREATE TABLE menu_item_selling_price_history(id BIGSERIAL PRIMARY KEY, menu_item_id BIGINT, selling_price NUMERIC(19,2), effective_from TIMESTAMPTZ, effective_to TIMESTAMPTZ)");
         for (String file : List.of("V178__food_court_operating_models.sql", "V180__operator_invitation_onboarding.sql", "V207__item_pricing.sql", "V217__menu_price_reviews.sql", "V219__dish_price_requests.sql"))

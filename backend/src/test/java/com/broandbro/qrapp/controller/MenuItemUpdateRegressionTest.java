@@ -59,7 +59,7 @@ class MenuItemUpdateRegressionTest {
         assertThat(item.getName()).isEqualTo("Dosa");
         assertThat(item.getEstimatedCost()).isEqualByComparingTo("20");
         assertThat(item.getTargetProfitPercent()).isNull();
-        verify(requests).ask(1L, 7L, "Dosa", null, new BigDecimal("25"), new BigDecimal("60"), false, "test-admin");
+        verify(requests).ask(eq(1L), eq(7L), eq("Dosa"), isNull(), same("25"), same("60"), eq(false), eq("test-admin"));
         MockMultipartHttpServletRequest request = new MockMultipartHttpServletRequest();
         request.setContentType("multipart/form-data");
         request.addParameter("price", "999");
@@ -78,7 +78,7 @@ class MenuItemUpdateRegressionTest {
         // With its numbers, it is shown as soon as it has its price.
         assertThat(controller.updateMenuItemFlexible(7L, json("{\"available\":true,\"estimatedCost\":20,\"targetProfitPercent\":50}"), null, 1L, auth).getStatusCode().value()).isEqualTo(200);
         assertThat(item.getAvailable()).isFalse();
-        verify(requests).ask(1L, 7L, "Original", null, new BigDecimal("20"), new BigDecimal("50"), true, "test-admin");
+        verify(requests).ask(eq(1L), eq(7L), eq("Original"), isNull(), same("20"), same("50"), eq(true), eq("test-admin"));
         when(pricing.getCurrentSellingPrices(java.util.List.of(7L))).thenReturn(java.util.Map.of(7L, new BigDecimal("40")));
         assertThat(controller.updateMenuItemFlexible(7L, json("{\"available\":true}"), null, 1L, auth).getStatusCode().value()).isEqualTo(200);
         assertThat(item.getAvailable()).isTrue();
@@ -185,6 +185,8 @@ class MenuItemUpdateRegressionTest {
         assertThat(controller.updateOrderingAvailability(1L,new MenuController.OrderingAvailabilityUpdate(java.util.List.of(7L),mode),auth).getStatusCode().value()).isEqualTo(200);
         assertThat(item.getOrderingAvailability()).isEqualTo(mode);
     }
+
+    private static BigDecimal same(String value) { return argThat(actual -> actual != null && actual.compareTo(new BigDecimal(value)) == 0); }
 
     private MockHttpServletRequest json(String body) {
         MockHttpServletRequest request = new MockHttpServletRequest();
