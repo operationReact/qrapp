@@ -36,7 +36,7 @@ export function DecideSheet({ review, item, onDone, onClose }) {
       <Talk messages={item.messages} />
       {writing ? <div className="mr-write">
         <h3>{writing === "reject" ? "Why not?" : moved ? `Suggest ${money(form.estimatedCost || 0)} cost and ${form.targetProfit || 0}% profit` : "Ask the operator why"}</h3>
-        {writing === "ask" && <div className="pf-chips">{REASONS.map(reason => <button key={reason} type="button" className="pf-chip" onClick={() => setMessage(current => (current ? `${current} ${reason}` : reason))}>{reason}</button>)}</div>}
+        {writing === "ask" && <div className="pf-chips">{REASONS.map(reason => <button key={reason} type="button" className="pf-chip" onClick={() => { setProblem(""); setMessage(current => (current ? `${current} ${reason}` : reason)); }}>{reason}</button>)}</div>}
         <label className="kh-field">{writing === "reject" ? "The operator will read this" : "Your question"}<textarea autoFocus maxLength={1000} value={message} onChange={e => { setProblem(""); setMessage(e.target.value); }} /></label></div>
         : open ? <ItemPricing form={form} terms={terms} gstRate={Number(item.gstRate)} onCost={change("estimatedCost")} onProfit={change("targetProfit")} onPrice={change("price")} /> : null}
     </div>
