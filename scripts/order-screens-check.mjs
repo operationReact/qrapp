@@ -49,7 +49,7 @@ try {
     await cards.nth(3).waitFor(); await boss.getByText("₹50,000").waitFor(); await boss.getByText("₹35,000").waitFor(); assert.equal(await cards.count(), 4, "A price that ran out is back in To price");
     await cards.locator(".cl-scene img").evaluateAll(list => Promise.all(list.map(img => img.decode()))); await fine(boss, "admin-party");
     await cards.first().getByRole("button", { name: "Confirm ₹12,450" }).click(); for (let i = 0; i < 40 && !sent.length; i++) await page.waitForTimeout(50); assert.deepEqual(sent.at(-1), ["/admin/party-orders/1/estimate", { estimatedAmount: 12450, currency: "INR" }]);
-    await boss.getByRole("button", { name: /Booked/ }).click(); await cards.getByText("Money and notes").click(); await cards.getByText("₹11,000").waitFor(); await fine(boss, "admin-party-confirmed");
+    await boss.getByRole("button", { name: /Booked/ }).click(); await cards.getByText("Money and notes").click(); await cards.getByText("₹1,904.76").waitFor(); await cards.getByText("₹9,095.24").waitFor(); await fine(boss, "admin-party-confirmed");
     await boss.getByText("1 more at other locations.").waitFor(); await boss.getByRole("button", { name: "Show all" }).click(); await boss.getByLabel("Search party orders").fill("wedding"); assert.equal(await cards.count(), 1);
     await boss.getByLabel("Search party orders").fill("sample"); assert.equal(await cards.count(), 10); assert.equal(await colours(cards.locator("header")), 3, "Colours follow the event, not the status");
     await boss.getByLabel("Search party orders").fill("nobody"); await boss.getByText("No booking matches").waitFor();
