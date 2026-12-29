@@ -89,7 +89,7 @@ class MenuPriceReviewDatabaseTest {
         when(menu.findByNameIgnoreCaseAndCategoryIdAndLocationId(any(), any(), any())).thenReturn(Optional.empty());
         when(menu.saveAll(any())).thenAnswer(call -> {
             added = new ArrayList<>((List<MenuItem>) call.getArgument(0));
-            for (int i = 0; i < added.size(); i++) added.get(i).setId(100L + i);
+            for (int i = 0; i < added.size(); i++) if (added.get(i).getId() == null) added.get(i).setId(100L + i);
             return added;
         });
         User user = new User(); user.setRole(UserRole.ADMIN);
