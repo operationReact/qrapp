@@ -302,8 +302,8 @@ function AdminCreateMenuPage() {
     return `${baseURL}${url}`;
   };
 
-  // An operator's new item goes to Bro & Bro first.
-  if (pricing.operatorView) return ASK_FIRST;
+  // A new item from anyone but a super admin goes to Bro & Bro first.
+  if (pricing.asksFirst) return ASK_FIRST;
   if (!isAdmin && !isSuperUser) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }

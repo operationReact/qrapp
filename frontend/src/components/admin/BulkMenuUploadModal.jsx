@@ -11,6 +11,7 @@ import {
 } from "../../services/menu-service";
 import { CheckCircleIcon, CircleNotchIcon, DownloadIcon, MicrosoftExcelLogoIcon, UploadIcon, XCircleIcon } from "@phosphor-icons/react";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
+import { useItemPricing } from "@/hooks/useItemPricing";
 import { money, operatorPaid, reviewError } from "@/lib/menuReviews";
 import { MENU_REVIEW_KEYS, sendItemsForApproval } from "@/services/menu-review-service";
 
@@ -35,6 +36,7 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
   const [error, setError] = useState(null);
   const [isDownloadingTemplate, setIsDownloadingTemplate] = useState(false);
   const { activeLocationId } = useActiveLocation();
+  const own = !useItemPricing(activeLocationId).operatorView;
   const queryClient = useQueryClient(), navigate = useNavigate();
   const [sent, setSent] = useState(null); // { items, alreadyApproved }
 
@@ -377,7 +379,7 @@ export default function BulkMenuUploadModal({ open, onClose, onSuccess, asPage =
                           Profit
                         </th>
                         <th className="px-3 py-2 text-xs font-semibold text-muted-foreground whitespace-nowrap">
-                          {preview.reviewOnly ? "You receive" : "Selling price"}
+                          {!preview.reviewOnly ? "Selling price" : own ? "Cost + profit" : "You receive"}
                         </th>
                         <th className="px-3 py-2 text-xs font-semibold text-muted-foreground">
                           Status

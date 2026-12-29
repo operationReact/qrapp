@@ -154,6 +154,7 @@ public class GrowthAdminController {
      * List all opportunities (optionally filtered by ?status=PENDING_REVIEW|APPROVED|LIVE|REJECTED).
      */
     @GetMapping("/combo-opportunities")
+    @PreAuthorize("hasRole('SUPER_ADMIN')") // Combos carry selling prices.
     public ResponseEntity<List<ComboOpportunityResponse>> listOpportunities(
             @RequestParam Long locationId, @RequestParam(required = false) String status,
             Authentication auth) {
@@ -173,6 +174,7 @@ public class GrowthAdminController {
      * Pairs frequently bought together that have no combo.
      */
     @GetMapping("/combo-opportunities/missed")
+    @PreAuthorize("hasRole('SUPER_ADMIN')") // Combos carry selling prices.
     public ResponseEntity<List<MissedOpportunityResponse>> listMissedOpportunities(
             @RequestParam Long locationId, Authentication auth) {
         requireLocation(locationId, auth);
@@ -186,6 +188,7 @@ public class GrowthAdminController {
      * This makes the feature fully self-contained — no nightly job dependency.
      */
     @PostMapping("/combo-opportunities/analyze")
+    @PreAuthorize("hasRole('SUPER_ADMIN')") // Combos carry selling prices.
     public ResponseEntity<Map<String, Object>> triggerAnalysis() {
         // Step 1: refresh co-occurrence stats so we always work with up-to-date order data
         try {
@@ -205,6 +208,7 @@ public class GrowthAdminController {
      * Approve or reject an opportunity.
      */
     @PostMapping("/combo-opportunities/{id}/review")
+    @PreAuthorize("hasRole('SUPER_ADMIN')") // Combos carry selling prices.
     public ResponseEntity<?> reviewOpportunity(
             @PathVariable Long id,
             @RequestBody ReviewOpportunityRequest req,
@@ -223,6 +227,7 @@ public class GrowthAdminController {
      * Edit combo name, price, or items before approving.
      */
     @PutMapping("/combo-opportunities/{id}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')") // Combos carry selling prices.
     public ResponseEntity<?> updateOpportunity(
             @PathVariable Long id,
             @RequestBody UpdateOpportunityRequest req,

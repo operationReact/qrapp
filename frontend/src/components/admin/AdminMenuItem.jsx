@@ -36,6 +36,7 @@ import {
 import { cn } from "@/lib/utils";
 import { getMarginClass } from "@/lib/menuMargin";
 import { profitAfterCharges, profitWords } from "@/lib/itemPricing";
+import { money } from "@/lib/menuReviews";
 
 // ── Quality score ──────────────────────────────────────────────────────────
 function computeQuality(item) {
@@ -70,7 +71,7 @@ function qualityTier(score) {
 
 // ── Main component ─────────────────────────────────────────────────────────
 export default function AdminMenuItem({
-  item, terms, gstRate, promised, operatorCredit, onAskChange, onEdit, onDelete, onQuickUpdate, onSetCost, onImageError, isUpdating, isSavingCost,
+  item, terms, gstRate, promised, priceHidden = false, operatorCredit, profitPercent, onAskChange, onEdit, onDelete, onQuickUpdate, onSetCost, onImageError, isUpdating, isSavingCost,
 }) {
   const [imgError,         setImgError]         = useState(false);
   const [costOpen,         setCostOpen]         = useState(false);
@@ -78,10 +79,10 @@ export default function AdminMenuItem({
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const costInputRef = useRef(null);
 
-  // An operator can't change a cost here: they ask, and Bro & Bro approves.
+  // Only a super admin sees the price and changes a cost here. Everyone else asks, and Bro & Bro approves.
   const operatorView = operatorCredit !== undefined;
   const openCostEditor = () => {
-    if (operatorView) { onAskChange(item); return; }
+    if (priceHidden) { onAskChange(item); return; }
     setCostInput(item.estimatedCost != null ? String(item.estimatedCost) : "");
     setCostOpen(true);
   };
@@ -197,9 +198,10 @@ export default function AdminMenuItem({
             </div>
 
             <div className="bb-catalog-price-line">
-              <p className="bb-catalog-price">₹{item.price}</p>
-              {operatorView
-                ? <span className={cn("bb-catalog-margin", operatorCredit === null ? "text-amber-700" : getMarginClass(1))}>{operatorCredit === null ? "Payout not approved yet" : `You receive ₹${Number(operatorCredit)}`}</span>
+              {!priceHidden && <p className="bb-catalog-price">₹{item.price}</p>}
+              {operatorView && operatorCredit !== null && <p className="bb-catalog-price">{money(operatorCredit)}</p>}
+              {priceHidden
+                ? <span className={cn("bb-catalog-margin", (operatorView ? operatorCredit === null : !hasCost) ? "text-amber-700" : getMarginClass(1))}>{operatorView ? (operatorCredit === null ? "Payout not approved yet" : `You receive${profitPercent == null ? "" : `, ${Number(profitPercent)}% profit`}`) : !hasCost ? "Cost missing" : profitPercent == null ? "Profit not set" : `${Number(profitPercent)}% profit`}</span>
                 : <span className={cn("bb-catalog-margin", hasCost ? getMarginClass(profit?.amount) : "text-amber-700")}>
                   {hasCost ? profitWords(profit) ?? "Profit —" : "Cost missing"}
                 </span>}
@@ -223,7 +225,7 @@ export default function AdminMenuItem({
               type="button"
               onClick={openCostEditor}
               disabled={isSavingCost}
-              title={operatorView ? "Ask to change the cost or profit" : hasCost ? "Edit cost price" : "Set cost to see the profit"}
+              title={priceHidden ? "Ask to change the cost or profit" : hasCost ? "Edit cost price" : "Set cost to see the profit"}
               className={cn(
                 "bb-catalog-cost-action",
                 hasCost
@@ -389,7 +391,9 @@ AdminMenuItem.propTypes = {
   terms:         PropTypes.object,
   gstRate:       PropTypes.number,
   promised:      PropTypes.number,
+  priceHidden:   PropTypes.bool,
   operatorCredit: PropTypes.number,
+  profitPercent: PropTypes.number,
   onAskChange:   PropTypes.func,
   onEdit:        PropTypes.func.isRequired,
   onDelete:      PropTypes.func.isRequired,

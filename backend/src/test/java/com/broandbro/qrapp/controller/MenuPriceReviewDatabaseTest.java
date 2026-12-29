@@ -157,6 +157,8 @@ class MenuPriceReviewDatabaseTest {
         reviews.ask(id, item, question("Why 80%?", "50", "40"), who);
         assertEquals(1, reviews.waiting(1L, who).get("count"));
         var mine = reviews.mine(1L, who).get(0);
+        for (String secret : List.of("priceNow", "sellingPrice", "gstRate")) assertFalse(mine.containsKey(secret), secret);
+        assertEquals(false, mine.get("onMenu"));
         assertEquals("ASKED", mine.get("status")); assertNull(mine.get("suggestedCost"), "The same cost is not a suggestion"); is("40", mine.get("suggestedProfitPercent"));
         assertThrows(ResponseStatusException.class, () -> reviews.reply(item, new MenuPriceReviewController.Reply(2L, "x", n("50"), n("80")), who), "Another food court's item");
         assertThrows(ResponseStatusException.class, () -> reviews.reply(item, new MenuPriceReviewController.Reply(1L, "", n("50"), n("60")), who), "Other numbers need a reason");
@@ -191,13 +193,15 @@ class MenuPriceReviewDatabaseTest {
 
     @Test @SuppressWarnings("unchecked") void anOperatorSeesTheirPayAndNoneOfOurCharges() {
         db.execute("INSERT INTO menu_item(id, location_id, name, target_profit_percent, operator_credit) VALUES (1, 1, 'Biryani', 50, 75)");
-        var seen = ItemPricingController.forOperator(db, 1L);
+        var seen = ItemPricingController.withoutPrices(db, 1L, true);
         assertEquals(java.util.Set.of("operatorView", "items"), seen.keySet());
         assertEquals(java.util.Set.of("id", "targetProfitPercent", "operatorCredit"), ((List<Map<String, Object>>) seen.get("items")).get(0).keySet());
         var operators = new OperatorAccess(db);
         User admin = new User(); admin.setId(7L); admin.setRole(UserRole.ADMIN);
         User owner = new User(); owner.setId(8L); owner.setRole(UserRole.SUPER_ADMIN);
         assertTrue(operators.limited(admin, 1L)); assertFalse(operators.limited(admin, 2L)); assertFalse(operators.limited(owner, 1L)); assertFalse(operators.limited(admin, 99L));
+        assertTrue(operators.asksFirst(admin), "At our own food courts too"); assertFalse(operators.asksFirst(owner));
+        assertEquals(false, ItemPricingController.withoutPrices(db, 2L, false).get("operatorView"));
         db.execute("INSERT INTO user_location_access VALUES (7, 2, true), (7, 1, false)");
         assertFalse(operators.limitedAnywhere(admin));
         db.execute("UPDATE user_location_access SET active = true");

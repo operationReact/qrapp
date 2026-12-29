@@ -360,7 +360,7 @@ function AdminDashboardPage() {
   const refetchMoney = moneyQuery.refetch;
   const dailyQuery = useQuery({ ...dailySalesRangeOptions(params, activeLocationId), enabled: dashboardQueriesEnabled });
   const operatorView = useOperatorView(), superAdmin = hasRole(user, ROLE.SUPER_ADMIN);
-  const menuWaiting = useQuery({ ...menuWaitingOptions(superAdmin ? null : activeLocationId), enabled: superAdmin || operatorView }).data?.count || 0;
+  const menuWaiting = useQuery({ ...menuWaitingOptions(superAdmin ? null : activeLocationId), enabled: superAdmin || (Boolean(activeLocationId) && hasRole(user, [ROLE.ADMIN, ROLE.MANAGER], activeLocationId)) }).data?.count || 0;
   const inventoryQuery = useQuery({ ...inventoryAlertsOptions(6, activeLocationId), enabled: dashboardQueriesEnabled });
   const { data: summaryData, isLoading: summaryLoading, error: summaryError, refetch: refetchSummary } = summaryQuery;
   const { data: dailyData, refetch: refetchDaily } = dailyQuery;
@@ -422,13 +422,13 @@ function AdminDashboardPage() {
     },
     menuWaiting > 0 && {
       id: `menu-prices-${menuWaiting}`,
-      title: `${menuWaiting} menu ${menuWaiting === 1 ? "item needs" : "items need"} ${operatorView ? "your answer" : "your decision"}`,
-      detail: operatorView ? "Bro & Bro asked about the cost or profit." : "Operators sent their cost and profit for approval.",
+      title: `${menuWaiting} menu ${menuWaiting === 1 ? "item needs" : "items need"} ${superAdmin ? "your decision" : "your answer"}`,
+      detail: superAdmin ? "Food courts sent their cost and profit for approval." : "Bro & Bro asked about the cost or profit.",
       time: "Waiting for you",
       tone: "bg-amber-500",
       to: "/admin/menu-reviews",
     },
-  ].filter(Boolean), [menuWaiting, operatorView, inventoryQuery.data, live.delayedOrders, live.placedOrders]);
+  ].filter(Boolean), [menuWaiting, superAdmin, inventoryQuery.data, live.delayedOrders, live.placedOrders]);
 
   if (!hasAdminAccess) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   const locationAccess = user?.locationAccess || user?.info?.locationAccess || [];

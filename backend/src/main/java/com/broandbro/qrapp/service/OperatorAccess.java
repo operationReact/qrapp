@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * An operator signs in as an ordinary admin of their food court. What sets them apart is the location: when an operator runs it,
- * Bro &amp; Bro approves each menu item, sets the selling prices and keeps its own charges to itself.
+ * Bro &amp; Bro keeps its own charges, offers and products to itself. Selling prices are for super admins alone at every food court.
  */
 @Service
 public class OperatorAccess {
@@ -20,6 +20,9 @@ public class OperatorAccess {
     public boolean runByOperator(Long locationId) {
         return locationId != null && Boolean.TRUE.equals(db.queryForObject("SELECT coalesce(" + RUN_BY_OPERATOR.formatted("?") + ", false)", Boolean.class, locationId));
     }
+
+    /** Only a super admin sees and sets selling prices. Everyone else, at any food court, sends a cost and a profit for approval. */
+    public boolean asksFirst(User user) { return !superAdmin(user); }
 
     /** Anyone but a super admin, at a location that an operator runs. */
     public boolean limited(User user, Long locationId) { return !superAdmin(user) && runByOperator(locationId); }

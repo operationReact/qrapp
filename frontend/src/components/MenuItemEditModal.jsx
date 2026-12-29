@@ -226,6 +226,7 @@ export default function MenuItemEditModal({
 
   const validate = () => {
     if (!form.name.trim()) return "Name is required";
+    if (pricing.asksFirst) return null; // The numbers are not theirs to save.
     if (form.price.trim() === "" || !Number.isFinite(Number(form.price)) || Number(form.price) < 0)
       return "Valid price is required";
     // Profitability gate: cannot activate without an estimated cost
@@ -316,7 +317,7 @@ export default function MenuItemEditModal({
   const updateMutation = useMutation({
     mutationFn: () => {
       const f = formRef.current; // read latest form — never stale
-      return updateMenuItem(item.id, buildMenuEditPayload(pricedItemRef.current === item.id ? f : { ...f, targetProfit: undefined }, selectedAiImageRef.current, pricing.operatorView), activeLocationId);
+      return updateMenuItem(item.id, buildMenuEditPayload(pricedItemRef.current === item.id ? f : { ...f, targetProfit: undefined }, selectedAiImageRef.current, pricing.asksFirst), activeLocationId);
     },
     onSuccess: async (data) => {
       // Apply selected AI image (sets aiGeneratedImage flag, status, and deletes unselected S3 files)
@@ -380,7 +381,7 @@ export default function MenuItemEditModal({
           <p className="truncate text-xs text-muted-foreground">{item.name}</p>
         </SheetHeader>
         <nav aria-label="Edit menu item sections" className="bb-menu-editor-tabs grid shrink-0 grid-cols-4 gap-1 border-b px-2 py-2">
-          {[["details", "Details"], ["pricing", "Pricing"], ["media", "Media"], ["settings", "Settings"]].map(([id, label]) => (
+          {[["details", "Details"], ["pricing", !pricing.asksFirst ? "Pricing" : pricing.operatorView ? "Your pay" : "Cost"], ["media", "Media"], ["settings", "Settings"]].map(([id, label]) => (
             <button key={id} type="button" aria-pressed={editTab === id}
               onClick={() => setEditTab(id)}
               className={"min-h-10 rounded-md px-1 text-xs font-medium transition-colors " + (editTab === id ? "bg-background text-primary shadow-sm ring-1 ring-border" : "text-muted-foreground hover:bg-background")}>
@@ -405,7 +406,7 @@ export default function MenuItemEditModal({
                     <Input
                       value={form.name}
                       onChange={handleChange("name")}
-                      disabled={pricing.operatorView}
+                      disabled={pricing.asksFirst}
                       placeholder="Item name"
                     />
                   </FieldContent>
@@ -456,7 +457,7 @@ export default function MenuItemEditModal({
             </div>
             <div data-edit-panel="pricing" className={editTab === "pricing" ? "" : "hidden"}>
               <FieldSet className="gap-3">
-                {pricing.operatorView ? <OperatorPay item={item} saved={pricing.saved(item.id)} locationId={activeLocationId} /> : <ItemPricing form={form} terms={pricing.terms} gstRate={pricing.gstRate(item.id)} failed={pricing.isError}
+                {pricing.asksFirst ? <OperatorPay own={!pricing.operatorView} item={item} saved={pricing.saved(item.id)} locationId={activeLocationId} /> : <ItemPricing form={form} terms={pricing.terms} gstRate={pricing.gstRate(item.id)} failed={pricing.isError}
                   onPrice={handleChange("price")} onCost={handleChange("estimatedCost")} onProfit={handleChange("targetProfit")} />}
               </FieldSet>
             </div>

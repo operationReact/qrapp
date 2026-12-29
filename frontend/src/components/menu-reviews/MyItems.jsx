@@ -14,7 +14,7 @@ import { RequestSheet } from "./RequestSheet";
 const RANK = { ASKED: 0, WAITING: 1, REJECTED: 2, APPROVED: 3 };
 
 /** The operator's side: every item they sent, where it is, and what they are paid for it. */
-export function MyItems({ locationId, adding, onAdding }) {
+export function MyItems({ locationId, own, adding, onAdding }) {
   const { toggleSidebar } = useSidebar(), [status, setStatus] = useState("ALL"), [search, setSearch] = useState(""), [opened, setOpened] = useState(null), [again, setAgain] = useState(null);
   const saved = useQuery({ queryKey: ["my-menu-items", locationId], queryFn: () => getMyMenuItems(locationId) }), items = saved.data || [];
   const count = key => items.filter(item => item.status === key).length, asked = count("ASKED"), waiting = count("WAITING"), find = search.trim().toLowerCase();
@@ -37,17 +37,17 @@ export function MyItems({ locationId, adding, onAdding }) {
         {!shown.length && <p className="kh-empty">No item matches that.</p>}
         {shown.length > 0 && <section className="mr-group"><ul>{shown.map(row => <li key={row.id}><button type="button" onClick={() => setOpened(row.id)}>
           <span className="mr-main"><b>{row.name}</b><small>Cost {money(row.cost)}, profit {Number(row.profitPercent)}%</small><Status of={row.status} theirs /></span>
-          <span className="mr-price"><b>{money(operatorPaid(row.cost, row.profitPercent))}</b><small>you receive</small></span><CaretRightIcon weight="bold" /></button></li>)}</ul></section>}
+          <span className="mr-price"><b>{money(operatorPaid(row.cost, row.profitPercent))}</b><small>{own ? "cost + profit" : "you receive"}</small></span><CaretRightIcon weight="bold" /></button></li>)}</ul></section>}
       </>}
     </section>
-    {item && <ItemSheet key={item.id} item={item} locationId={locationId} onAgain={() => { setOpened(null); setAgain(item); }} onClose={() => setOpened(null)} />}
-    {again && <RequestSheet item={{ name: again.name, category: { name: again.category }, estimatedCost: again.cost, sent: { description: again.description, isVeg: again.isVeg } }} profit={Number(again.profitPercent)} locationId={locationId} onClose={() => setAgain(null)} />}
-    {adding && <RequestSheet locationId={locationId} onClose={() => onAdding(false)} />}
+    {item && <ItemSheet key={item.id} item={item} own={own} locationId={locationId} onAgain={() => { setOpened(null); setAgain(item); }} onClose={() => setOpened(null)} />}
+    {again && <RequestSheet item={{ name: again.name, category: { name: again.category }, estimatedCost: again.cost, sent: { description: again.description, isVeg: again.isVeg } }} profit={Number(again.profitPercent)} own={own} locationId={locationId} onClose={() => setAgain(null)} />}
+    {adding && <RequestSheet own={own} locationId={locationId} onClose={() => onAdding(false)} />}
   </main>;
 }
-MyItems.propTypes = { locationId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired, adding: PropTypes.bool, onAdding: PropTypes.func.isRequired };
+MyItems.propTypes = { own: PropTypes.bool, locationId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired, adding: PropTypes.bool, onAdding: PropTypes.func.isRequired };
 
-function ItemSheet({ item, locationId, onAgain, onClose }) {
+function ItemSheet({ item, own, locationId, onAgain, onClose }) {
   const queryClient = useQueryClient(), asked = item.status === "ASKED", suggested = item.suggestedCost != null || item.suggestedProfitPercent != null;
   const theirs = { cost: Number(item.suggestedCost ?? item.cost), profit: Number(item.suggestedProfitPercent ?? item.profitPercent) };
   const [cost, setCost] = useState(String(Number(item.cost))), [profit, setProfit] = useState(String(Number(item.profitPercent))), [message, setMessage] = useState(""), [problem, setProblem] = useState("");
@@ -62,17 +62,17 @@ function ItemSheet({ item, locationId, onAgain, onClose }) {
     <form id="menu-answer" className="pf-body mr-item" noValidate onSubmit={answer}>
       <div className="mr-sent"><Status of={item.status} theirs /></div>
       <Talk messages={item.messages} mine />
-      {asked && suggested && <section className="mr-suggest"><h3>Bro &amp; Bro suggests {money(theirs.cost)} cost and {theirs.profit}% profit</h3><p>You&apos;d receive {money(operatorPaid(theirs.cost, theirs.profit))} for each one, instead of {money(operatorPaid(item.cost, item.profitPercent))}.</p>
+      {asked && suggested && <section className="mr-suggest"><h3>Bro &amp; Bro suggests {money(theirs.cost)} cost and {theirs.profit}% profit</h3><p>{own ? "That makes" : "You'd receive"} {money(operatorPaid(theirs.cost, theirs.profit))} for each one, instead of {money(operatorPaid(item.cost, item.profitPercent))}.</p>
         <button type="button" className="kh-btn" disabled={reply.isPending} onClick={() => reply.mutate({ cost: theirs.cost, profitPercent: theirs.profit })}>Accept these</button></section>}
       {asked ? <><h3 className="mr-h">{suggested ? "Or explain your numbers" : "Your answer"}</h3><Numbers cost={cost} profit={profit} onCost={value => { setProblem(""); setCost(value); }} onProfit={value => { setProblem(""); setProfit(value); }} />
-        <Payout cost={cost} profit={profit} />
+        <Payout own={own} cost={cost} profit={profit} />
         <label className="kh-field">Why these numbers?<textarea maxLength={1000} placeholder="Such as: we use basmati rice and 150 g of paneer" value={message} onChange={e => { setProblem(""); setMessage(e.target.value); }} /></label></>
-        : <Payout cost={item.cost} profit={item.profitPercent} approved={item.status === "APPROVED"} price={item.status === "APPROVED" && item.priceNow != null ? Number(item.priceNow) : undefined} />}
-      {item.status === "WAITING" && <p className="kh-note">{item.priceNow == null ? "It goes on the menu once it's approved." : "It stays on sale with your earlier numbers until this is approved."}</p>}
+        : <Payout own={own} cost={item.cost} profit={item.profitPercent} approved={item.status === "APPROVED"} />}
+      {item.status === "WAITING" && <p className="kh-note">{!item.onMenu ? "It goes on the menu once it's approved." : "It stays on sale with your earlier numbers until this is approved."}</p>}
     </form>
     {(problem || reply.isError) && <p role="alert" className="iv-alert">{problem || reviewError(reply.error, "It wasn't sent. Try again.")}</p>}
     {asked ? <footer className="iv-foot"><button type="submit" form="menu-answer" className="kh-btn kh-go" disabled={reply.isPending}>{reply.isPending ? "Sending…" : "Send answer"}</button></footer>
       : item.status !== "WAITING" && <footer className="iv-foot"><button type="button" className="kh-btn" onClick={onAgain}>{item.status === "APPROVED" ? "Ask to change the cost or profit" : "Send again with changes"}</button></footer>}
   </Sheet>;
 }
-ItemSheet.propTypes = { item: PropTypes.object.isRequired, locationId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired, onAgain: PropTypes.func.isRequired, onClose: PropTypes.func.isRequired };
+ItemSheet.propTypes = { own: PropTypes.bool, item: PropTypes.object.isRequired, locationId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired, onAgain: PropTypes.func.isRequired, onClose: PropTypes.func.isRequired };
