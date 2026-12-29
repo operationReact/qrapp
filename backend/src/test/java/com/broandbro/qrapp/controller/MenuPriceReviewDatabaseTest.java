@@ -178,7 +178,8 @@ class MenuPriceReviewDatabaseTest {
         var seen = dish(requests, 11);
         assertEquals(java.util.Set.of("id", "cost", "profitPercent", "receives", "waitingCost", "waitingProfitPercent"), seen.keySet(), "No price, fee or GST");
         is("50", seen.get("cost")); is("50", seen.get("profitPercent")); assertNull(seen.get("waitingCost"));
-        assertTrue(((BigDecimal) seen.get("receives")).doubleValue() >= 74 && ((BigDecimal) seen.get("receives")).doubleValue() < 77, "was " + seen.get("receives"));
+        // 100 - 4.76 food GST - 16.19 fees - 2.91 GST on them - 2.35 gateway. The exact price is 102; ending in 0, 5 or 9 makes it 100.
+        is("73.79", seen.get("receives"));
         assertNull(dish(requests, 12).get("receives"));
 
         assertFalse(requests.ask(1L, 11L, "Biryani", "Rice", n("50"), n("50"), false, "admin"), "Nothing changed");
