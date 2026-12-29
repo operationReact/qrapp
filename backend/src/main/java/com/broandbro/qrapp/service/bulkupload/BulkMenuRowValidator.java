@@ -60,6 +60,8 @@ public class BulkMenuRowValidator {
             row.addError("Profit you expect", "Enter the profit you expect as a % of the cost, such as 50");
         } else if (row.getProfitPercent().signum() < 0 || row.getProfitPercent().compareTo(MAX_PROFIT) > 0) {
             row.addError("Profit you expect", "Must be from 0 to 1000%");
+        } else if (row.getProfitPercent().signum() > 0 && row.getProfitPercent().compareTo(java.math.BigDecimal.ONE) < 0) {
+            row.addError("Profit you expect", "Type 50 for 50%, not 0.5");
         }
 
         if (!isBlank(row.getIsVeg()) && !isValidBoolean(row.getIsVeg())) {

@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeftIcon, CheckCircleIcon, CircleNotchIcon, DownloadSimpleIcon, MicrosoftExcelLogoIcon, UploadSimpleIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, CheckCircleIcon, CircleNotchIcon, DownloadSimpleIcon, HandCoinsIcon, MicrosoftExcelLogoIcon, UploadSimpleIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { Art } from "@/components/menu-reviews/Art";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { useItemPricing } from "@/hooks/useItemPricing";
@@ -54,7 +54,7 @@ export default function BulkMenuUploadModal({ onClose, onSuccess }) {
     {!preview ? <>
       <header className="mu-top"><button type="button" onClick={onClose} aria-label="Back to the menu"><ArrowLeftIcon weight="bold" /></button><h2>Upload your whole menu</h2><p>Bro &amp; Bro sets the selling price from your cost and profit.</p><Art /></header>
       <ol className="mu-steps">
-        <li><i>1</i><div><b>Fill in our Excel sheet</b><p>One row for each item: name, category, cost to make and the profit you expect.</p>
+        <li><i>1</i><div><b>Fill in our Excel sheet</b><p>{own ? "One row for each item: name, category, cost to make and the profit you expect." : "Type each item’s cost and the profit you expect. The sheet shows what you’ll receive, after all deductions."}</p>
           <button type="button" className="mu-get" disabled={template.isPending} onClick={() => template.mutate()}><DownloadSimpleIcon weight="bold" />{template.isPending ? "Getting it…" : "Get the sheet"}</button>
           {template.isError && <p role="alert" className="mu-wrong">The sheet couldn&apos;t be downloaded. Try again.</p>}</div></li>
         <li><i>2</i><div><b>Choose the filled sheet</b><p>We check every row before anything is sent.</p>
@@ -68,6 +68,7 @@ export default function BulkMenuUploadModal({ onClose, onSuccess }) {
         <div><h2>{bad ? `Fix ${bad} ${bad === 1 ? "row" : "rows"} first` : preview.validRows ? `${things(preview.validRows)} ready` : "This sheet is empty"}</h2>
           <p>{bad ? `Correct ${bad === 1 ? "it" : "them"} in your Excel sheet, then choose the sheet again.` : !preview.validRows ? "Add your items to it, then choose it again." : preview.reviewOnly ? "Each one goes on the menu once Bro & Bro approves it." : "Check the prices one by one, or put them straight on the menu."}</p>
           <small><MicrosoftExcelLogoIcon weight="fill" />{file?.name}</small></div></header>
+      {preview.reviewOnly && !own && preview.validRows > 0 && <p className="mu-pay"><HandCoinsIcon weight="fill" aria-hidden="true" /><span><b>You receive</b> is your cost plus your profit, after all deductions. It’s credited to you for each one sold, once Bro &amp; Bro approves the item.</span></p>}
       {ready && !preview.reviewOnly && <fieldset className="mu-modes"><legend>When you put them straight on the menu</legend>{Object.entries(MODES).map(([key, label]) => <label key={key}><input type="radio" name="uploadMode" checked={mode === key} onChange={() => setMode(key)} />{label}</label>)}</fieldset>}
       {bad > 0 && preview.validRows > 0 && <div className="mu-tabs" role="group" aria-label="Show"><button type="button" aria-pressed={onlyWrong} onClick={() => setOnlyWrong(true)}>To fix <b>{bad}</b></button><button type="button" aria-pressed={!onlyWrong} onClick={() => setOnlyWrong(false)}>All rows <b>{preview.totalRows}</b></button></div>}
       <ul className="mu-rows">{preview.rows.filter(row => !onlyWrong || row.status === "ROW_ERROR").map(row => <Row key={row.rowNumber} row={row} operator={preview.reviewOnly} own={own} />)}</ul>
@@ -83,10 +84,10 @@ export default function BulkMenuUploadModal({ onClose, onSuccess }) {
 BulkMenuUploadModal.propTypes = { onClose: PropTypes.func.isRequired, onSuccess: PropTypes.func };
 
 function Row({ row, operator, own }) {
-  const known = row.cost != null && row.profitPercent != null, sum = operator ? known && operatorPaid(row.cost, row.profitPercent) : row.price;
+  const known = row.cost != null && row.profitPercent != null, paid = known ? operatorPaid(row.cost, row.profitPercent) : null, sum = operator ? paid : row.price;
   return <li data-bad={row.status === "ROW_ERROR" || undefined}>
-    <span><b>{row.name || `Item ${row.rowNumber} in the sheet has no name`}</b><small>{[row.categoryName, row.cost != null && `cost ${money(row.cost)}`, row.profitPercent != null && `${Number(row.profitPercent)}% profit`].filter(Boolean).join(", ")}</small></span>
-    {sum != null && sum !== false && <span className="mu-sum"><b>{money(sum)}</b><small>{!operator ? "selling price" : own ? "cost + profit" : "you receive"}</small></span>}
+    <span><b>{row.name || `Item ${row.rowNumber} in the sheet has no name`}</b><small>{row.categoryName}</small><small>{paid != null ? `${money(row.cost)} cost + ${money(paid - row.cost)} profit (${Number(row.profitPercent)}%)` : [row.cost != null && `${money(row.cost)} cost`, row.profitPercent != null && `${Number(row.profitPercent)}% profit`].filter(Boolean).join(", ")}</small></span>
+    {sum != null && <span className="mu-sum"><b>{money(sum)}</b><small>{!operator ? "selling price" : own ? "cost + profit" : "you receive"}</small></span>}
     {row.errors?.length > 0 && <ul>{row.errors.map((error, index) => <li key={index}>{error.column}: {error.message}</li>)}</ul>}
   </li>;
 }
