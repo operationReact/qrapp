@@ -38,7 +38,7 @@ export function PromotionCard({ promotion, mode, isApplied, onApply, onNavigateT
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-semibold text-sm tracking-wide">
-                {promotion.code ?? "AUTO"}
+                {promotion.code ?? "No code needed"}
               </span>
               {isApplied && (
                 <Badge variant="outline" className="text-green-700 border-green-300 bg-green-50 text-xs py-0">

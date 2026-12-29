@@ -2,7 +2,7 @@ import BackLink from "@/components/shared/BackLink";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { getMilestoneCoupons } from "@/services/auth-service";
+import { getMilestoneCoupons, getMilestoneProgress } from "@/services/auth-service";
 import Navbar from "@/components/shared/Navbar";
 import { useAuth } from "@/context/AuthContext";
 import { ChevronLeft } from "lucide-react";
@@ -11,13 +11,7 @@ export const Route = createFileRoute("/milestones")({
   component: MilestonesPage,
 });
 
-const MILESTONES = [
-  { amount: 500,   label: "₹500",    reward: "5% off" },
-  { amount: 1000,  label: "₹1,000",  reward: "8% off" },
-  { amount: 2500,  label: "₹2,500",  reward: "10% off" },
-  { amount: 5000,  label: "₹5,000",  reward: "12% off" },
-  { amount: 10000, label: "₹10,000", reward: "15% off" },
-];
+const rupees = (n) => `₹${Number(n).toLocaleString("en-IN")}`;
 
 function MilestonesPage() {
   const navigate = useNavigate();
@@ -35,11 +29,28 @@ function MilestonesPage() {
     enabled: !!user?.token,
   });
 
+  // Levels are set by the team, so they are read, never written here.
+  const { data: progress, isLoading: levelsLoading, isError } = useQuery({
+    queryKey: ["milestone-progress"],
+    queryFn: getMilestoneProgress,
+    enabled: !!user?.token,
+  });
+
   const awardedByAmount = Object.fromEntries(
     milestoneCoupons.map((m) => [Number(m.milestoneAmount), m])
   );
 
-  const earnedCount = MILESTONES.filter((m) => awardedByAmount[m.amount]).length;
+  const spent = Number(progress?.spent ?? 0);
+  const levels = (progress?.levels ?? []).map((l) => ({
+    amount: Number(l.amount), label: rupees(l.amount), reward: `${Number(l.discountPct)}% off, up to ${rupees(l.maxCap)}`,
+  }));
+  // A level that was changed or switched off still shows for someone who earned it.
+  const milestones = [...levels, ...milestoneCoupons
+    .filter((m) => !levels.some((l) => l.amount === Number(m.milestoneAmount)))
+    .map((m) => ({ amount: Number(m.milestoneAmount), label: rupees(m.milestoneAmount), reward: m.discountPct ? `${Number(m.discountPct)}% off, up to ${rupees(m.maxCap)}` : "Reward" }))]
+    .sort((a, b) => a.amount - b.amount);
+  const earnedCount = milestones.filter((m) => awardedByAmount[m.amount]).length;
+  const next = milestones.find((m) => !awardedByAmount[m.amount]);
 
   return (
     <div className="page-shell bg-page">
@@ -68,31 +79,40 @@ function MilestonesPage() {
           </div>
 
           {/* Progress summary */}
-          <div className="rounded-xl bg-gradient-to-br from-green-50 to-emerald-50 border border-green-200 p-4 flex items-center gap-4">
+          {milestones.length > 0 && <div className="rounded-xl bg-gradient-to-br from-green-50 to-emerald-50 border border-green-200 p-4 flex items-center gap-4">
             <div className="size-12 rounded-full bg-green-100 flex items-center justify-center text-2xl shrink-0">
               🏆
             </div>
-            <div>
+            <div className="flex-1 min-w-0">
               <p className="font-semibold text-green-800">
-                {earnedCount} of {MILESTONES.length} milestones reached
+                {earnedCount} of {milestones.length} milestones reached
               </p>
               <p className="text-xs text-green-600 mt-0.5">
-                {earnedCount === MILESTONES.length
+                {!next
                   ? "You've unlocked all rewards!"
-                  : `Keep spending to unlock the next reward.`}
+                  : `${rupees(Math.max(0, next.amount - spent))} more in completed orders unlocks ${next.reward}.`}
               </p>
+              {next && (
+                <div className="mt-2 h-2 rounded-full bg-green-200 overflow-hidden" role="img" aria-label={`${rupees(spent)} of ${rupees(next.amount)}`}>
+                  <div className="h-full rounded-full bg-green-600" style={{ width: `${Math.min(100, (spent / next.amount) * 100)}%` }} />
+                </div>
+              )}
             </div>
-          </div>
+          </div>}
 
           {/* Milestone list */}
           <section className="rounded-xl bg-white shadow-sm overflow-hidden">
-            {isLoading ? (
+            {isLoading || levelsLoading ? (
               <div className="py-10 text-center text-muted-foreground text-sm">
                 Loading milestones…
               </div>
+            ) : milestones.length === 0 ? (
+              <div className="py-10 px-4 text-center text-muted-foreground text-sm">
+                {isError ? "Milestones didn't load. Please try again in a few minutes." : "There are no milestone rewards right now."}
+              </div>
             ) : (
               <div className="divide-y">
-                {MILESTONES.map((m) => {
+                {milestones.map((m) => {
                   const earned = awardedByAmount[m.amount];
                   return (
                     <div key={m.amount} className="flex items-center gap-4 p-4">
@@ -110,7 +130,7 @@ function MilestonesPage() {
                           Spend {m.label}
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          {m.reward} (up to milestone value)
+                          {m.reward}
                         </div>
                         {earned && (
                           <div className="mt-1 flex items-center gap-2 flex-wrap">

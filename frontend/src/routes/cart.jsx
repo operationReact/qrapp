@@ -152,11 +152,13 @@ function CartPage() {
 
   // Derive the live discount directly — no useMemo so it always reads
   // the freshest eligiblePromotions on every render.
+  // Offers without a code are told apart by id alone.
+  const isApplied = (p) => p.id === appliedPromotion?.id || (Boolean(p.code) && p.code === appliedPromotion?.code);
   const liveAppliedPromotion = (() => {
     if (!appliedPromotion) return null;
     return (
       eligiblePromotions.find(
-        (p) => p.id === appliedPromotion.id || p.code === appliedPromotion.code,
+        isApplied,
       ) ?? appliedPromotion // fall back to stored value while re-fetching
     );
   })();
@@ -193,10 +195,10 @@ function CartPage() {
   useEffect(() => {
     if (!appliedPromotion || promotionsLoading) return;
     const stillEligible = eligiblePromotions.some(
-      (p) => p.id === appliedPromotion.id || p.code === appliedPromotion.code,
+      isApplied,
     );
     const nowIneligible = ineligiblePromotions.some(
-      (p) => p.id === appliedPromotion.id || p.code === appliedPromotion.code,
+      isApplied,
     );
     if (!stillEligible && nowIneligible) {
       removePromotion();
