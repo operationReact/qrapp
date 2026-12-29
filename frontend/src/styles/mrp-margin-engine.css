@@ -36,3 +36,12 @@
 .mrpe .mrpe-fields .kh-field{align-content:end}
 .mrpe-fields .is-wide{grid-column:1/-1}
 .mrpe .kh-search{margin-bottom:10px}
+
+/* The operator's share of each product */
+.ps{display:grid;gap:14px;min-width:0}.ps-same{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;padding:13px 14px;border-radius:16px;background:#fbe3a9;color:#3f2500}.ps-same .kh-field{color:inherit!important}
+.ps-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}.ps-list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:11px 13px;border-radius:16px;background:#fff;box-shadow:0 0 0 1px var(--kh-line)}.ps-list li[data-changed]{box-shadow:0 0 0 2px var(--kh-act)}
+.ps-name b{display:block;font-size:15.5px;line-height:1.3;overflow-wrap:anywhere}.ps-name small{display:block;font-size:14px;color:var(--kh-soft)}
+.ps-list label{position:relative;display:block;width:92px}.ps-list label input{box-sizing:border-box;width:100%;height:48px;padding:0 30px 0 12px;border:1.5px solid #cfc3bd;border-radius:13px;background:#fff;font-size:19px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}.ps-list label input[aria-invalid]{border-color:#c2183c}.ps-list label input:disabled{background:#f4efec;color:#75696c}.ps-list label i{position:absolute;right:11px;top:13px;font-style:normal;color:var(--kh-soft)}
+.ps-list p{grid-column:1/-1;margin:2px 0 0;font-size:14.5px;line-height:1.4;color:var(--kh-soft)}.ps-list p strong{color:#0f5c44}
+.ps-dock{position:sticky;bottom:12px;display:grid;padding:7px;border-radius:19px;background:#ffffffeb;box-shadow:0 8px 28px -8px #2b1a1452}
+.mx-share{display:grid;gap:9px;padding:13px 14px;border-radius:16px;background:#fbe3a9;color:#3f2500}.mx-share .kh-field{color:inherit}.mx-share p{margin:0;font-size:14.5px;line-height:1.4}

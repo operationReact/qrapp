@@ -104,7 +104,6 @@ export const saveMrpProductGst = (locationId, body) => apiClient.put(engine + "/
 export const undoMrpPurchase = (locationId, id) => apiClient.post(engine + "/purchases/" + id + "/cancel", null, { params: { locationId } });
 export const getMrpPurchaseFile = (locationId, id) => apiClient.get(engine + "/purchases/" + id + "/file", { params: { locationId }, responseType: "blob" }).then(r => r.data);
 export const getMrpBatches = locationId => engineGet("/batches", locationId);
-export const getMrpTerms = locationId => engineGet("/terms", locationId);
 export const getMrpMargins = (locationId, from, to) => engineGet("/margins", locationId, { from, to });
 export const readMrpBill = (locationId, file) => {
   const form = new FormData(); form.append("file", file);
@@ -116,7 +115,6 @@ export const receiveMrpPurchase = (locationId, receipt, file) => {
   return apiClient.post(engine + "/purchases", form, { params: { locationId } }).then(r => r.data);
 };
 export const reviewMrpItc = (locationId, id, body) => apiClient.put(engine + "/batches/" + id + "/itc", body, { params: { locationId } });
-export const saveMrpTerms = (locationId, body) => apiClient.post(engine + "/terms", body, { params: { locationId } });
 
 export const getMrpReconciliation = (locationId, buyerGstin, period) => engineGet("/reconciliation",locationId,{buyerGstin,period});
 export const reconcileMrpStatement = (locationId,buyerGstin,period,file) => {

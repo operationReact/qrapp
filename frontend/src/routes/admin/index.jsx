@@ -10,6 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { LocationSelector } from "@/components/LocationSelector";
 import { canUseRootLocationSelector, canUseSectionLocationSelector } from "@/lib/sectionLocation";
 import { canViewOperationalDashboard, canAccessAdmin, hasRole, ROLE } from "@/lib/roles";
+import ExtraIncomeCard from "@/components/admin/dashboard/ExtraIncomeCard";
 import OperatorSettlementPanel from "@/components/admin/dashboard/OperatorSettlementPanel";
 import { useAdminDashboard } from "@/context/AdminDashboardContext";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
@@ -30,6 +31,7 @@ import MoneyPanel from "@/components/admin/dashboard/MoneyPanel";
 import { dashboardRange } from "@/lib/dashboardRange";
 import { apiClient } from "@/services";
 import { useOperatorView } from "@/hooks/useOperatorView";
+import { partyBidsWaitingOptions } from "@/query/options/party-orders";
 import { menuWaitingOptions } from "@/services/menu-review-service";
 
 export const Route = createFileRoute("/admin/")({ component: AdminDashboardPage });
@@ -361,6 +363,7 @@ function AdminDashboardPage() {
   const dailyQuery = useQuery({ ...dailySalesRangeOptions(params, activeLocationId), enabled: dashboardQueriesEnabled });
   const operatorView = useOperatorView(), superAdmin = hasRole(user, ROLE.SUPER_ADMIN);
   const menuWaiting = useQuery({ ...menuWaitingOptions(superAdmin ? null : activeLocationId), enabled: superAdmin || operatorView }).data?.count || 0;
+  const partiesWaiting = useQuery({ ...partyBidsWaitingOptions(activeLocationId), enabled: operatorView && activeLocationId != null }).data?.count || 0;
   const inventoryQuery = useQuery({ ...inventoryAlertsOptions(6, activeLocationId), enabled: dashboardQueriesEnabled });
   const { data: summaryData, isLoading: summaryLoading, error: summaryError, refetch: refetchSummary } = summaryQuery;
   const { data: dailyData, refetch: refetchDaily } = dailyQuery;
@@ -420,6 +423,14 @@ function AdminDashboardPage() {
       tone: "bg-orange-500",
       to: "/admin/menu",
     },
+    partiesWaiting > 0 && {
+      id: `party-bids-${partiesWaiting}`,
+      title: `${partiesWaiting} party ${partiesWaiting === 1 ? "order needs" : "orders need"} your answer`,
+      detail: "Send your price, or accept the party.",
+      time: "Waiting for you",
+      tone: "bg-fuchsia-600",
+      to: "/admin/party-orders",
+    },
     menuWaiting > 0 && {
       id: `menu-prices-${menuWaiting}`,
       title: `${menuWaiting} menu ${menuWaiting === 1 ? "item needs" : "items need"} ${operatorView ? "your answer" : "your decision"}`,
@@ -428,7 +439,7 @@ function AdminDashboardPage() {
       tone: "bg-amber-500",
       to: "/admin/menu-reviews",
     },
-  ].filter(Boolean), [menuWaiting, operatorView, inventoryQuery.data, live.delayedOrders, live.placedOrders]);
+  ].filter(Boolean), [menuWaiting, partiesWaiting, operatorView, inventoryQuery.data, live.delayedOrders, live.placedOrders]);
 
   if (!hasAdminAccess) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   const locationAccess = user?.locationAccess || user?.info?.locationAccess || [];
@@ -487,6 +498,7 @@ function AdminDashboardPage() {
           <NeedsAttention operatorView={operatorView} dashboard={live} inventoryQuery={inventoryQuery} liveLoading={dashboardLoading} />
         </div>
 
+        {operatorView && activeLocationId != null && <div className="adp-attention"><ExtraIncomeCard locationId={activeLocationId} /></div>}
         {activeLocationId != null && hasRole(user, ROLE.ADMIN, activeLocationId) && !hasRole(user, ROLE.SUPER_ADMIN) && <div className="adp-operator-settlements"><OperatorSettlementPanel locationId={activeLocationId} userId={user?.id ?? user?.info?.id}/></div>}
 
         <div className="adp-revenue">

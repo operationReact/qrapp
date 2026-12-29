@@ -14,7 +14,7 @@ import { ADMIN_NAVIGATION, EMPTY_NAVIGATION_VISIBILITY, applyNavigationVisibilit
 import { ALL_LOCATIONS } from "@/lib/allLocations";
 import { useOperatorView } from "@/hooks/useOperatorView";
 import { menuWaitingOptions } from "@/services/menu-review-service";
-import { partyOrdersOptions } from "@/query/options/party-orders";
+import { partyBidsWaitingOptions, partyOrdersOptions } from "@/query/options/party-orders";
 import { atLocation, needsTeam } from "@/lib/partyOrders";
 import { useEffect, useId, useRef, useState } from "react";
 
@@ -123,8 +123,9 @@ export function AdminSidebar() {
   const visibleGroups = isSuperAdmin ? roleGroups : applyNavigationVisibility(applyOperatorNavigation(roleGroups, operatorView), visibility);
   // Party bookings waiting for a price, a payment check or a call.
   const partiesOpen = visibleGroups.some(group => group.items.some(item => item.to === "/admin/party-orders"));
-  const partiesQuery = useQuery({ ...partyOrdersOptions, enabled: partiesOpen, refetchInterval: 120_000 });
-  const partyCount = partiesOpen ? atLocation(partiesQuery.data, isAllLocations ? null : activeLocationId).filter(needsTeam).length : 0;
+  const partiesQuery = useQuery({ ...partyOrdersOptions, enabled: partiesOpen && !operatorView, refetchInterval: 120_000 });
+  const myPartiesQuery = useQuery({ ...partyBidsWaitingOptions(activeLocationId), enabled: partiesOpen && operatorView && activeLocationId != null });
+  const partyCount = operatorView ? myPartiesQuery.data?.count || 0 : partiesOpen ? atLocation(partiesQuery.data, isAllLocations ? null : activeLocationId).filter(needsTeam).length : 0;
   const menuQuery = useQuery({ ...menuWaitingOptions(isSuperAdmin ? null : activeLocationId), enabled: isSuperAdmin || operatorView });
   const countOf = item => item.label === "Kitchen Queue" ? alertCount : item.label === "Party Orders" ? partyCount : item.to === "/admin/menu-reviews" ? menuQuery.data?.count || 0 : 0;
   const sectionCount = items => items.reduce((sum, item) => sum + countOf(item), 0);

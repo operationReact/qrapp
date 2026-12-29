@@ -54,3 +54,19 @@ export const checkPartyPayment = (orderId, received) =>
 
 export const markPartyCustomerCalled = (orderId) =>
   apiClient.post(`/admin/party-orders/${orderId}/called`).then((r) => r.data);
+
+// ── Operators and their prices ───────────────────────────────────────────────
+
+const bids = "/api/admin/party-bids", body = (r) => r.data;
+export const getPartyOperators = () => apiClient.get(`${bids}/operators`).then(body);
+export const getPartyBids = () => apiClient.get(bids).then(body);
+export const askPartyOperators = (request) => apiClient.post(`${bids}/ask`, request).then(body);
+export const givePartyToOperator = (request) => apiClient.post(`${bids}/give`, request).then(body);
+export const takePartyBack = (id, reason) => apiClient.post(`${bids}/${id}/take-back`, { reason }).then(body);
+export const recordOperatorPayment = (id, payment) => apiClient.post(`${bids}/${id}/paid`, payment).then(body);
+export const getMyPartyBids = (locationId) => apiClient.get(`${bids}/mine`, { params: { locationId } }).then(body);
+export const getPartyBidsWaiting = (locationId) => apiClient.get(`${bids}/waiting`, { params: { locationId } }).then(body);
+export const sendPartyPrice = (id, price, note) => apiClient.post(`${bids}/${id}/price`, { price, note }).then(body);
+export const acceptParty = (id, price) => apiClient.post(`${bids}/${id}/accept`, { price }).then(body);
+export const declineParty = (id, reason) => apiClient.post(`${bids}/${id}/decline`, { reason }).then(body);
+export const markMyPartyDelivered = (id) => apiClient.post(`${bids}/${id}/delivered`).then(body);

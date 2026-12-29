@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { advanceOf, atLocation, balanceOf, dayOf, groupParties, isClaimed, matchesParty, needsTeam, partyMoney, PARTY_GROUPS, PARTY_STATUS, priceError, priceRequest, priceTotals, statusOf, totalOf } from "./partyOrders.js";
+import { advanceOf, atLocation, balanceOf, dayOf, groupParties, isClaimed, matchesParty, needsTeam, partyMoney, PARTY_GROUPS, partyProfit, PARTY_STATUS, priceError, priceRequest, priceTotals, statusOf, totalOf } from "./partyOrders.js";
 
 test("every status belongs to one list and has its own words", () => {
   assert.equal(Object.keys(PARTY_STATUS).length, 11);
@@ -48,10 +48,22 @@ test("bookings without a food court are never hidden", () => {
   assert.deepEqual(atLocation(list, "1").map((order) => order.id), [1, 3]); assert.equal(atLocation(list, null).length, 3); assert.deepEqual(atLocation(undefined, 1), []);
 });
 test("a price names the dish that is missing something and leaves nothing out", () => {
-  const form = { each: true, amount: "", rows: [{ name: "Biryani", price: "180", cost: "120" }, { name: "Raita", price: "20", cost: "" }, { name: " ", price: "", cost: "" }], note: " Plates too ", team: "", hours: 48 };
-  assert.match(priceError(form), /Raita costs you/); assert.deepEqual(priceTotals(form, 50), { total: 10000, profit: null });
-  form.rows[1].cost = "0"; assert.equal(priceError(form), ""); assert.deepEqual(priceTotals(form, 50), { total: 10000, profit: 4000 });
+  const form = { each: true, amount: "", cost: "", rows: [{ name: "Biryani", price: "180", cost: "120" }, { name: "Raita", price: "20", cost: "" }, { name: " ", price: "", cost: "" }], note: " Plates too ", team: "", hours: 48 };
+  assert.match(priceError(form), /Raita costs/); assert.deepEqual(priceTotals(form, 50), { total: 10000, cost: null });
+  form.rows[1].cost = "0"; assert.equal(priceError(form), ""); assert.deepEqual(priceTotals(form, 50), { total: 10000, cost: 6000 });
   assert.deepEqual(priceRequest(form), { menuItems: [{ itemName: "Biryani", quotedPrice: 180, estimatedCost: 120 }, { itemName: "Raita", quotedPrice: 20, estimatedCost: 0 }], estimateNote: "Plates too", adminNotes: undefined, currency: "INR", estimateExpiryHours: 48 });
-  assert.match(priceError({ ...form, rows: [] }), /at least one/); assert.match(priceError({ ...form, each: false }), /whole party/);
-  assert.equal(priceRequest({ ...form, each: false, amount: "9000" }).estimatedAmount, 9000);
+  assert.match(priceError({ ...form, rows: [] }), /at least one/);
+  const one = { ...form, each: false }; assert.match(priceError(one), /costs to make/); assert.match(priceError({ ...one, cost: "6000" }), /selling price/);
+  assert.deepEqual([priceRequest({ ...one, amount: "9000", cost: "6000" })].map((r) => [r.estimatedAmount, r.estimatedExpense]), [[9000, 6000]]);
+});
+test("an operator's agreed price is the cost, whatever else is typed", () => {
+  const form = { each: true, amount: "", cost: "", rows: [{ name: "Biryani", price: "180", cost: "" }], note: "", team: "", hours: 48 };
+  assert.equal(priceError(form, 8000), ""); assert.deepEqual(priceTotals(form, 50, 8000), { total: 9000, cost: 8000 });
+  const sent = priceRequest(form, 8000); assert.equal(sent.estimatedExpense, 8000); assert.deepEqual(sent.menuItems, [{ itemName: "Biryani", quotedPrice: 180 }]);
+  assert.equal(priceRequest({ ...form, each: false, amount: "9000", cost: "1" }, 8000).estimatedExpense, 8000);
+});
+test("profit is what is left after the cost and the GST inside the price", () => {
+  assert.deepEqual(partyProfit(10500, 6000), { price: 10500, gst: 500, cost: 6000, profit: 4000, percent: 67 });
+  assert.ok(partyProfit(6000, 6000).profit < 0); assert.equal(partyProfit(100, 0).percent, null);
+  for (const missing of [[null, 5], [0, 5], [100, null], ["x", 5]]) assert.equal(partyProfit(...missing), null);
 });

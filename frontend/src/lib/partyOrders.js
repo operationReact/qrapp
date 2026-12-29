@@ -82,23 +82,37 @@ export function dayOf(order, now = new Date()) {
 
 export const rupees = (value, digits = 2) => (money(value) == null ? "—" : `₹${Number(value).toLocaleString("en-IN", { maximumFractionDigits: digits })}`);
 
-// Pricing a party: { each, amount, rows: [{ name, price, cost }], note, team, hours }. Dish prices are for one guest.
+/** Food GST. The customer's price already has it inside. */
+export const PARTY_GST = 5;
+const paise = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
+/** What one price really leaves: { price, gst, cost, profit, percent of the cost }. Null until both numbers are there. */
+export function partyProfit(price, cost) {
+  const paid = money(price), spent = money(cost);
+  if (!(paid > 0) || spent == null || spent < 0) return null;
+  const gst = paise(paid - paid / (1 + PARTY_GST / 100)), profit = paise(paid - gst - spent);
+  return { price: paid, gst, cost: spent, profit, percent: spent > 0 ? Math.round(profit / spent * 100) : null };
+}
+
+// Pricing a party: { each, amount, cost, rows: [{ name, price, cost }], note, team, hours }. Dish prices and costs are for one guest.
+// `agreed` is what an operator is paid for the whole party. When there is one, it is the cost, and nobody types it again.
 const amountOf = (text) => (String(text ?? "").trim() === "" ? null : money(text));
 const named = (form) => form.rows.filter((row) => row.name.trim());
-export function priceTotals(form, guests) {
-  if (!form.each) return { total: amountOf(form.amount) ?? 0, profit: null };
-  const rows = named(form), total = rows.reduce((sum, row) => sum + (amountOf(row.price) ?? 0), 0) * guests;
-  return { total, profit: rows.length && rows.every((row) => amountOf(row.price) != null && amountOf(row.cost) != null) ? total - rows.reduce((sum, row) => sum + amountOf(row.cost), 0) * guests : null };
+export function priceTotals(form, guests, agreed = null) {
+  if (!form.each) return { total: amountOf(form.amount) ?? 0, cost: agreed ?? amountOf(form.cost) };
+  const rows = named(form), total = paise(rows.reduce((sum, row) => sum + (amountOf(row.price) ?? 0), 0) * guests);
+  const costed = rows.length > 0 && rows.every((row) => amountOf(row.cost) != null);
+  return { total, cost: agreed ?? (costed ? paise(rows.reduce((sum, row) => sum + amountOf(row.cost), 0) * guests) : null) };
 }
 /** What is missing, naming the dish. A dish is never left out quietly. */
-export function priceError(form) {
-  if (!form.each) return amountOf(form.amount) >= 1 ? "" : "Enter the price for the whole party.";
+export function priceError(form, agreed = null) {
+  if (!form.each) return agreed == null && amountOf(form.cost) == null ? "Enter what the whole party costs to make." : amountOf(form.amount) >= 1 ? "" : "Enter the selling price for the whole party.";
   const rows = named(form);
   if (!rows.length) return "Add at least one dish.";
-  const unpriced = rows.find((row) => !(amountOf(row.price) > 0)), uncosted = rows.find((row) => !(amountOf(row.cost) >= 0) || amountOf(row.cost) == null);
-  return unpriced ? `Enter a price for ${unpriced.name.trim()}.` : uncosted ? `Enter what ${uncosted.name.trim()} costs you. Put 0 if it’s free.` : "";
+  const uncosted = agreed == null && rows.find((row) => amountOf(row.cost) == null), unpriced = rows.find((row) => !(amountOf(row.price) > 0));
+  return uncosted ? `Enter what ${uncosted.name.trim()} costs to make. Put 0 if it’s free.` : unpriced ? `Enter a selling price for ${unpriced.name.trim()}.` : "";
 }
-export const priceRequest = (form) => ({
-  ...(form.each ? { menuItems: named(form).map((row) => ({ itemName: row.name.trim(), quotedPrice: Number(row.price), estimatedCost: Number(row.cost) })) } : { estimatedAmount: Number(form.amount) }),
+export const priceRequest = (form, agreed = null) => ({
+  ...(form.each ? { menuItems: named(form).map((row) => ({ itemName: row.name.trim(), quotedPrice: Number(row.price), ...(agreed == null ? { estimatedCost: Number(row.cost) } : {}) })), ...(agreed == null ? {} : { estimatedExpense: agreed }) }
+    : { estimatedAmount: Number(form.amount), estimatedExpense: agreed ?? Number(form.cost) }),
   estimateNote: form.note.trim() || undefined, adminNotes: form.team.trim() || undefined, currency: "INR", estimateExpiryHours: form.hours,
 });

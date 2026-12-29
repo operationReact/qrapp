@@ -29,8 +29,8 @@ const COVERED = ["Platform fee", "Revenue share", "GST on the food", "Online pay
 export const hasExtras = terms => /^\d+\. Party orders/m.test(terms || "") && /^\d+\. Extra income from Bro & Bro products/m.test(terms || "");
 export function ExtraIncome() {
   return <section className="oj-extra"><h2>Two more ways to earn</h2>
-    <div className="is-main"><GiftIcon weight="duotone" /><div><h3>Bro &amp; Bro products</h3><p>We sell our own products at your food court and share a part of the profit with you.</p><b>Nothing to buy, stock or do.</b></div></div>
-    <div><ConfettiIcon weight="duotone" /><div><h3>Party orders</h3><p>We offer you large orders for events. You name your price, and you&apos;re free to say no.</p></div></div>
+    <div className="is-main"><GiftIcon weight="duotone" /><div><h3>Bro &amp; Bro products</h3><p>We sell our own products at your food court and share a part of the profit with you. The app shows your share of each product before it goes on sale.</p><b>Nothing to buy, stock or do.</b></div></div>
+    <div><ConfettiIcon weight="duotone" /><div><h3>Party orders</h3><p>We ask you for a price on large orders for events. You&apos;re free to say no.</p></div></div>
   </section>;
 }
 /** Who decides what, in the fewest words. The full agreement says the same. */
