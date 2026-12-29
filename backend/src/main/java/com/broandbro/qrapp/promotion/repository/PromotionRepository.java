@@ -24,6 +24,16 @@ public interface PromotionRepository extends JpaRepository<Promotion, Long> {
         """)
     List<Promotion> findActiveCandidates(@Param("now") LocalDateTime now);
 
+    /** Offers that need no code, so they come off the bill by themselves. */
+    @Query("""
+        SELECT p FROM Promotion p
+        WHERE p.isActive = true AND p.promoType = com.broandbro.qrapp.promotion.enums.PromoType.AUTOMATIC_DISCOUNT
+          AND (p.startsAt IS NULL OR p.startsAt <= :now)
+          AND (p.expiresAt IS NULL OR p.expiresAt >= :now)
+        ORDER BY p.id
+        """)
+    List<Promotion> findActiveAutomatic(@Param("now") LocalDateTime now);
+
     List<Promotion> findAllByOrderByCreatedAtDesc();
 }
 

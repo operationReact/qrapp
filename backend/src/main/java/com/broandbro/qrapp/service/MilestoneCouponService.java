@@ -11,6 +11,8 @@ import com.broandbro.qrapp.promotion.enums.RewardType;
 import com.broandbro.qrapp.promotion.enums.RuleType;
 import com.broandbro.qrapp.promotion.enums.StackMode;
 import com.broandbro.qrapp.promotion.repository.PromotionRepository;
+import com.broandbro.qrapp.promotion.repository.PromotionUsageRepository;
+import com.broandbro.qrapp.time.BusinessTime;
 import com.broandbro.qrapp.repository.MilestoneConfigRepository;
 import com.broandbro.qrapp.repository.OrderRepository;
 import com.broandbro.qrapp.repository.UserMilestoneRepository;
@@ -36,6 +38,7 @@ public class MilestoneCouponService {
     private final PromotionRepository promotionRepository;
     private final UserMilestoneRepository milestoneRepository;
     private final MilestoneConfigRepository milestoneConfigRepository;
+    private final PromotionUsageRepository usageRepository;
 
     // ── Default seed data (used only if table is empty) ─────────────────────
 
@@ -105,7 +108,7 @@ public class MilestoneCouponService {
                         .perUserLimit(1)
                         .createdBy("SYSTEM_MILESTONE")
                         .updatedBy("SYSTEM_MILESTONE")
-                        .expiresAt(LocalDateTime.now().plusDays(cfg.getValidityDays()))
+                        .expiresAt(BusinessTime.now().plusDays(cfg.getValidityDays()))
                         .build();
 
                     // Attach reward
@@ -130,6 +133,12 @@ public class MilestoneCouponService {
                         .build();
                     promotion.getRules().add(totalLimitRule);
                     promotion.getRules().add(perUserLimitRule);
+                    // Only the customer who earned it can use it, once the orders behind it are completed.
+                    promotion.getRules().add(PromotionRuleEntity.builder()
+                        .promotion(promotion)
+                        .ruleType(RuleType.CUSTOMER)
+                        .params("{\"userId\":" + user.getId() + ",\"minSpend\":" + cfg.getThresholdAmount().toPlainString() + "}")
+                        .build());
 
                     promotionRepository.save(promotion);
                     milestoneRepository.save(UserMilestone.builder()
@@ -137,6 +146,7 @@ public class MilestoneCouponService {
                         .milestoneAmount(cfg.getThresholdAmount())
                         .couponCode(code)
                         .lifetimeSpendAtAward(effectiveSpend)
+                        .awardedAt(BusinessTime.now())
                         .build());
 
                     awarded.add(code);
@@ -163,7 +173,8 @@ public class MilestoneCouponService {
                 BigDecimal maxCap       = (p != null && p.getReward() != null) ? p.getReward().getMaxCap() : null;
                 boolean isValid = p != null
                         && Boolean.TRUE.equals(p.getIsActive())
-                        && (p.getExpiresAt() == null || p.getExpiresAt().isAfter(LocalDateTime.now()));
+                        && (p.getExpiresAt() == null || p.getExpiresAt().isAfter(BusinessTime.now()))
+                        && (p.getTotalUsageLimit() == null || usageRepository.countByPromotionId(p.getId()) < p.getTotalUsageLimit());
                 return new MilestoneCouponInfo(
                     m.getMilestoneAmount(),
                     m.getCouponCode(),
@@ -176,6 +187,17 @@ public class MilestoneCouponService {
             })
             .toList();
     }
+
+    /** The levels on offer now, and how far this customer's completed orders have brought them. */
+    @Transactional(readOnly = true)
+    public MilestoneProgress progress(Long userId) {
+        return new MilestoneProgress(orderRepository.sumLifetimeSpendByUserId(userId),
+            milestoneConfigRepository.findAllByIsActiveTrueOrderByThresholdAmountAsc().stream()
+                .map(c -> new MilestoneLevel(c.getThresholdAmount(), c.getDiscountPct(), c.getMaxCap(), c.getValidityDays())).toList());
+    }
+
+    public record MilestoneProgress(BigDecimal spent, List<MilestoneLevel> levels) {}
+    public record MilestoneLevel(BigDecimal amount, BigDecimal discountPct, BigDecimal maxCap, Integer validityDays) {}
 
     // ── Admin CRUD (delegated from controller) ────────────────────────────────
 

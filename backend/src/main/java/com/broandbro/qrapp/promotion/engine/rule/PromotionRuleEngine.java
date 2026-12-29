@@ -7,6 +7,8 @@ import com.broandbro.qrapp.promotion.engine.scope.ScopeResult;
 import com.broandbro.qrapp.promotion.engine.reward.RewardEngine;
 import com.broandbro.qrapp.promotion.entity.Promotion;
 import com.broandbro.qrapp.promotion.entity.PromotionRuleEntity;
+import com.broandbro.qrapp.promotion.enums.RuleType;
+import com.broandbro.qrapp.promotion.repository.PromotionUsageRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,6 +24,7 @@ public class PromotionRuleEngine {
     private final List<PromotionRule> rules;
     private final PromotionScopeFilter scopeFilter;
     private final RewardEngine rewardEngine;
+    private final PromotionUsageRepository usageRepository;
 
     public EligibilityResult evaluate(EligibilityContext ctx, Promotion promotion) {
 
@@ -40,6 +43,8 @@ public class PromotionRuleEngine {
 
         // ── 3. Explicit promotion_rule rows ───────────────────────────────────
         for (PromotionRuleEntity ruleEntity : promotion.getRules()) {
+            // The limits are checked below from the promotion itself, whether or not it has a row for them.
+            if (ruleEntity.getRuleType() == RuleType.TOTAL_USAGE_LIMIT || ruleEntity.getRuleType() == RuleType.PER_USER_LIMIT) continue;
             PromotionRule handler = rules.stream()
                     .filter(r -> r.supports(ruleEntity.getRuleType()))
                     .findFirst()
@@ -56,7 +61,17 @@ public class PromotionRuleEngine {
             }
         }
 
-        // ── 4. Compute reward ─────────────────────────────────────────────────
+        // ── 4. How often it may be used ───────────────────────────────────────
+        if (promotion.getTotalUsageLimit() != null
+                && usageRepository.countByPromotionId(promotion.getId()) >= promotion.getTotalUsageLimit()) {
+            return EligibilityResult.ineligible(promotion, "This promotion has reached its usage limit");
+        }
+        if (promotion.getPerUserLimit() != null
+                && usageRepository.countByPromotionIdAndUserId(promotion.getId(), ctx.user().id()) >= promotion.getPerUserLimit()) {
+            return EligibilityResult.ineligible(promotion, "You've already used this promotion the maximum number of times");
+        }
+
+        // ── 5. Compute reward ─────────────────────────────────────────────────
         if (promotion.getReward() == null) {
             return EligibilityResult.ineligible(promotion, "Promotion has no reward configured");
         }

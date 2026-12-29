@@ -266,13 +266,14 @@ public class OrderService {
         // ── Step 2: set order-level totals before the first (only) save ─────────
         java.math.BigDecimal couponDiscount = java.math.BigDecimal.ZERO;
 
-        // Apply promotion if code provided
-        if (req.getPromotionCode() != null && !req.getPromotionCode().isBlank() && user != null) {
-            couponDiscount = resolvePromotionDiscount(req, user, subtotal, couponDiscount);
-            if (couponDiscount.compareTo(java.math.BigDecimal.ZERO) > 0) {
-                order.setCouponCode(req.getPromotionCode().toUpperCase());
-                order.setCouponDiscount(couponDiscount);
-            }
+        // The code they entered, or the best offer that needs none. A combo they built comes before a no-code offer.
+        AppliedOffer offer = hasCode(req.getPromotionCode())
+                ? codeOffer(req.getPromotionCode(), req.getItems(), user, subtotal, resolvedLocation.getId())
+                : req.getByocCampaignId() == null ? automaticOffer(req.getItems(), user, subtotal, resolvedLocation.getId()) : null;
+        if (offer != null) {
+            couponDiscount = offer.discount();
+            order.setCouponCode(offer.reference());
+            order.setCouponDiscount(couponDiscount);
         }
 
         // Apply BYOC combo discount if no promotion code was used
@@ -336,10 +337,7 @@ public class OrderService {
         recordStatusHistory(order.getId(), null, OrderStatus.ORDER_PLACED, "Order created", "SYSTEM", now);
 
         // Record promotion usage (after order gets its ID)
-        if (req.getPromotionCode() != null && !req.getPromotionCode().isBlank()
-                && user != null && couponDiscount.compareTo(java.math.BigDecimal.ZERO) > 0) {
-            recordPromotionUsage(req.getPromotionCode(), user, order, couponDiscount, subtotal);
-        }
+        if (offer != null) recordPromotionUsage(offer, user, order, subtotal);
 
         // ── Milestone coupon check ─────────────────────────────────────────────
         // Runs in a separate transaction — a failure here never rolls back the order
@@ -1449,19 +1447,14 @@ public class OrderService {
 
         java.math.BigDecimal couponDiscount = java.math.BigDecimal.ZERO;
 
-        // Build temp CreateOrderRequest for promotion resolution
-        if (req.getPromotionCode() != null && !req.getPromotionCode().isBlank() && user != null) {
-            CreateOrderRequest tempReq = new CreateOrderRequest();
-            tempReq.setPhone(req.getPhone());
-            tempReq.setPaymentMethod(req.getPaymentMethod());
-            tempReq.setItems(orderItems);
-            tempReq.setPromotionCode(req.getPromotionCode());
-            couponDiscount = resolvePromotionDiscount(tempReq, user, subtotal, couponDiscount);
-            if (couponDiscount.compareTo(java.math.BigDecimal.ZERO) > 0) {
-                order.setCouponCode(req.getPromotionCode().toUpperCase());
-                order.setCouponDiscount(couponDiscount);
-                log.info("[createPreOrder] Coupon applied — code={} discount={}", req.getPromotionCode(), couponDiscount);
-            }
+        // Codes only: the pre-order screens don't show an offer that needs no code.
+        AppliedOffer offer = hasCode(req.getPromotionCode())
+                ? codeOffer(req.getPromotionCode(), orderItems, user, subtotal, order.getLocation().getId()) : null;
+        if (offer != null) {
+            couponDiscount = offer.discount();
+            order.setCouponCode(offer.reference());
+            order.setCouponDiscount(couponDiscount);
+            log.info("[createPreOrder] Coupon applied — code={} discount={}", offer.reference(), couponDiscount);
         }
 
         List<TaxCalculationService.TaxCalculationResult> adjustedTaxes =
@@ -1488,6 +1481,7 @@ public class OrderService {
         log.info("[createPreOrder] Saving order ...");
         order = orderRepo.save(order);
         log.info("[createPreOrder] Order saved — id={}", order.getId());
+        if (offer != null) recordPromotionUsage(offer, user, order, subtotal);
 
         recordStatusHistory(order.getId(), null, OrderStatus.PRE_ORDERED, "Pre-order created for " + req.getScheduledAt(), "SYSTEM", now);
 
@@ -1903,82 +1897,79 @@ public class OrderService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    /**
-     * Validates and computes the discount for a promotion code.
-     * Returns ZERO if the promotion is not found or fails eligibility.
-     * Logs a warning rather than throwing — order creation must not fail due to a bad promo code.
-     */
-    private java.math.BigDecimal resolvePromotionDiscount(
-            CreateOrderRequest req, User user, java.math.BigDecimal subtotal,
-            java.math.BigDecimal fallback) {
+    /** A promotion that applies to an order, and what it takes off. */
+    private record AppliedOffer(Promotion promotion, BigDecimal discount) {
+        /** Stored on the order. An offer without a code is known by its id. */
+        String reference() { return promotion.getCode() != null ? promotion.getCode() : "AUTO_" + promotion.getId(); }
+    }
+
+    private static boolean hasCode(String code) { return code != null && !code.isBlank(); }
+
+    /** Null when the code doesn't exist or doesn't apply. An order must not fail because of a code, so this never throws. */
+    private AppliedOffer codeOffer(String code, List<CreateOrderRequest.Item> items, User user, BigDecimal subtotal, Long locationId) {
+        if (user == null) return null;
         try {
-            Promotion promotion = promotionRepository
-                    .findByCode(req.getPromotionCode().toUpperCase())
-                    .orElse(null);
+            Promotion promotion = promotionRepository.findByCode(code.trim().toUpperCase()).orElse(null);
             if (promotion == null) {
-                log.warn("Promotion not found at order creation: {}", req.getPromotionCode());
-                return fallback;
+                log.warn("Promotion not found at order creation: {}", code);
+                return null;
             }
-
-            int orderCount = (int) orderRepo.countByUserId(user.getId());
-            java.time.LocalDateTime lastOrderAt = orderRepo.findLastOrderAtByUserId(user.getId()).orElse(null);
-            UserContext userCtx = new UserContext(user.getId(), orderCount, lastOrderAt);
-
-            List<CartItemContext> items = req.getItems().stream()
-                    .map(i -> {
-                        try {
-                            com.broandbro.qrapp.entity.MenuItem mi = menuRepository.findById(i.getItemId()).orElse(null);
-                            Long catId = (mi != null && mi.getCategory() != null) ? mi.getCategory().getId() : null;
-                            java.math.BigDecimal price = (mi != null)
-                                    ? pricingService.getCurrentSellingPrice(mi.getId())
-                                    : java.math.BigDecimal.ZERO;
-                            return new CartItemContext(i.getItemId(), catId, i.getQuantity(), price);
-                        } catch (Exception e) {
-                            return new CartItemContext(i.getItemId(), null, i.getQuantity(), java.math.BigDecimal.ZERO);
-                        }
-                    }).toList();
-
-            Long restaurantId = items.stream()
-                    .findFirst()
-                    .map(CartItemContext::menuItemId)
-                    .map(id -> {
-                        try {
-                            var mi = menuRepository.findById(id).orElse(null);
-                            return (mi != null && mi.getVendor() != null) ? mi.getVendor().getId() : null;
-                        } catch (Exception e) { return null; }
-                    }).orElse(null);
-
-            CartContext cartCtx = new CartContext(restaurantId, subtotal, java.math.BigDecimal.ZERO, items);
-            EligibilityContext ctx = new EligibilityContext(userCtx, cartCtx, BusinessTime.now());
-
-            EligibilityResult result = promotionRuleEngine.evaluate(ctx, promotion);
-            if (!result.eligible()) {
-                log.warn("Promotion {} ineligible at order creation: {}", req.getPromotionCode(), result.failureReason());
-                return fallback;
-            }
-            return result.discount() != null ? result.discount() : fallback;
+            return evaluateOffer(promotion, offerContext(items, user, subtotal, locationId));
         } catch (Exception e) {
-            log.error("Error resolving promotion discount for code: {}", req.getPromotionCode(), e);
-            return fallback;
+            log.error("Error resolving promotion discount for code: {}", code, e);
+            return null;
         }
     }
 
-    private void recordPromotionUsage(String code, User user, Order order,
-                                      java.math.BigDecimal discount, java.math.BigDecimal subtotal) {
+    /** The no-code offer that saves this customer the most, or null. */
+    private AppliedOffer automaticOffer(List<CreateOrderRequest.Item> items, User user, BigDecimal subtotal, Long locationId) {
+        if (user == null) return null;
         try {
-            promotionRepository.findByCode(code.toUpperCase()).ifPresent(promotion -> {
-                PromotionUsage usage = PromotionUsage.builder()
-                        .promotionId(promotion.getId())
-                        .userId(user.getId())
-                        .orderId(order.getId())
-                        .promotionCode(code.toUpperCase())
-                        .discountAmount(discount)
-                        .orderSubtotal(subtotal)
-                        .build();
-                promotionUsageRepository.save(usage);
-            });
+            List<Promotion> automatic = promotionRepository.findActiveAutomatic(BusinessTime.now());
+            if (automatic.isEmpty()) return null;
+            EligibilityContext ctx = offerContext(items, user, subtotal, locationId);
+            return automatic.stream().map(p -> evaluateOffer(p, ctx)).filter(java.util.Objects::nonNull)
+                    .max(java.util.Comparator.comparing(AppliedOffer::discount)).orElse(null);
         } catch (Exception e) {
-            log.error("Failed to record promotion usage for code: {} order: {}", code, order.getId(), e);
+            log.error("Error resolving automatic offers", e);
+            return null;
+        }
+    }
+
+    private AppliedOffer evaluateOffer(Promotion promotion, EligibilityContext ctx) {
+        EligibilityResult result = promotionRuleEngine.evaluate(ctx, promotion);
+        if (!result.eligible()) {
+            log.info("Promotion {} not applied at order creation: {}", promotion.getId(), result.failureReason());
+            return null;
+        }
+        return result.discount() != null && result.discount().signum() > 0 ? new AppliedOffer(promotion, result.discount()) : null;
+    }
+
+    private EligibilityContext offerContext(List<CreateOrderRequest.Item> requested, User user, BigDecimal subtotal, Long locationId) {
+        UserContext customer = new UserContext(user.getId(), (int) orderRepo.countPlacedByUserId(user.getId()),
+                orderRepo.findLastPlacedAtByUserId(user.getId()).orElse(null), orderRepo.sumLifetimeSpendByUserId(user.getId()));
+        List<CartItemContext> items = requested.stream().map(i -> {
+            MenuItem item = menuRepository.findById(i.getItemId()).orElse(null);
+            Long category = item != null && item.getCategory() != null ? item.getCategory().getId() : null;
+            BigDecimal price = item != null ? pricingService.getCurrentSellingPrice(item.getId()) : BigDecimal.ZERO;
+            return new CartItemContext(i.getItemId(), category, i.getQuantity(), price);
+        }).toList();
+        return new EligibilityContext(customer, new CartContext(locationId, subtotal, BigDecimal.ZERO, items), BusinessTime.now());
+    }
+
+    private void recordPromotionUsage(AppliedOffer offer, User user, Order order, BigDecimal subtotal) {
+        try {
+            promotionUsageRepository.save(PromotionUsage.builder()
+                    .promotionId(offer.promotion().getId())
+                    .userId(user.getId())
+                    .orderId(order.getId())
+                    .promotionCode(offer.promotion().getCode())
+                    .discountAmount(offer.discount())
+                    .orderSubtotal(subtotal)
+                    .redeemedAt(BusinessTime.now())
+                    .build());
+        } catch (Exception e) {
+            log.error("Failed to record use of promotion {} on order {}", offer.promotion().getId(), order.getId(), e);
         }
     }
 }

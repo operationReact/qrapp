@@ -5,6 +5,9 @@ import com.broandbro.qrapp.promotion.dto.*;
 import com.broandbro.qrapp.promotion.engine.*;
 import com.broandbro.qrapp.promotion.engine.reward.RewardEngine;
 import com.broandbro.qrapp.promotion.engine.rule.PromotionRuleEngine;
+import com.broandbro.qrapp.promotion.engine.rule.RuleParams;
+import com.broandbro.qrapp.promotion.enums.RuleType;
+import com.broandbro.qrapp.repository.MenuRepository;
 import com.broandbro.qrapp.promotion.engine.scoring.PromotionScoringService;
 import com.broandbro.qrapp.promotion.entity.Promotion;
 import com.broandbro.qrapp.promotion.exception.PromotionIneligibleException;
@@ -31,6 +34,7 @@ public class PromotionEligibilityService {
     private final PromotionRuleEngine ruleEngine;
     private final PromotionScoringService scoringService;
     private final RewardEngine rewardEngine;
+    private final MenuRepository menuRepository;
 
     // ── Public API ──────────────────────────────────────────────────────────
 
@@ -43,11 +47,13 @@ public class PromotionEligibilityService {
         List<IneligiblePromotionDto> ineligibleList = new ArrayList<>();
 
         for (Promotion promotion : candidates) {
+            // Another customer's reward, and their name in its code, is nobody else's business.
+            if (RuleParams.belongsToSomeoneElse(promotion, user.getId())) continue;
             EligibilityResult result = ruleEngine.evaluate(ctx, promotion);
             if (result.eligible()) {
                 double score = scoringService.score(result);
                 eligibleList.add(new ScoredPromotion(promotion, result.discount(), score));
-            } else {
+            } else if (!RuleParams.has(promotion, RuleType.INACTIVE_DAYS)) { // Telling customers to stay away to earn an offer would defeat it.
                 ineligibleList.add(toIneligibleDto(promotion, result));
             }
         }
@@ -80,6 +86,7 @@ public class PromotionEligibilityService {
     @Transactional(readOnly = true)
     public ValidatePromotionResponse validatePromotion(User user, ValidatePromotionRequest request) {
         Promotion promotion = promotionRepository.findByCode(request.getPromotionCode().toUpperCase())
+                .filter(p -> !RuleParams.belongsToSomeoneElse(p, user.getId()))
                 .orElseThrow(() -> new PromotionNotFoundException(request.getPromotionCode()));
 
         EligibilityContext ctx = buildContextFromValidateRequest(user, request);
@@ -113,10 +120,10 @@ public class PromotionEligibilityService {
     // ── Context builders ────────────────────────────────────────────────────
 
     public EligibilityContext buildContext(User user, CheckoutPromotionsRequest request) {
-        int orderCount = (int) orderRepository.countByUserId(user.getId());
-        LocalDateTime lastOrderAt = orderRepository.findLastOrderAtByUserId(user.getId()).orElse(null);
+        int orderCount = (int) orderRepository.countPlacedByUserId(user.getId());
+        LocalDateTime lastOrderAt = orderRepository.findLastPlacedAtByUserId(user.getId()).orElse(null);
 
-        UserContext userCtx = new UserContext(user.getId(), orderCount, lastOrderAt);
+        UserContext userCtx = new UserContext(user.getId(), orderCount, lastOrderAt, orderRepository.sumLifetimeSpendByUserId(user.getId()));
 
         List<CartItemContext> items = request.getItems() == null
                 ? Collections.emptyList()
@@ -125,13 +132,20 @@ public class PromotionEligibilityService {
                         .collect(Collectors.toList());
 
         CartContext cartCtx = new CartContext(
-                request.getRestaurantId(),
+                locationOf(items),
                 request.getSubtotal() != null ? request.getSubtotal() : BigDecimal.ZERO,
                 request.getDeliveryFee() != null ? request.getDeliveryFee() : BigDecimal.ZERO,
                 items
         );
         // Start and end times are entered in business time, and order creation checks them the same way.
         return new EligibilityContext(userCtx, cartCtx, com.broandbro.qrapp.time.BusinessTime.now());
+    }
+
+    /** Every item in a cart comes from the same food court, so its first item says which one. */
+    private Long locationOf(List<CartItemContext> items) {
+        return items.stream().map(CartItemContext::menuItemId).filter(Objects::nonNull).findFirst()
+                .flatMap(menuRepository::findById)
+                .map(item -> item.getLocation() == null ? null : item.getLocation().getId()).orElse(null);
     }
 
     private EligibilityContext buildContextFromValidateRequest(User user, ValidatePromotionRequest request) {

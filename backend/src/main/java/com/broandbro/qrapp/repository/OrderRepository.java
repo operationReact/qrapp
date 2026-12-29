@@ -179,6 +179,21 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
     @Query("SELECT MAX(o.createdAt) FROM Order o WHERE o.userId = :userId")
     Optional<LocalDateTime> findLastOrderAtByUserId(@Param("userId") Long userId);
 
+    /** Orders that count as this customer's: not cancelled, and paid or payable at the stall. */
+    @Query("""
+        SELECT COUNT(o) FROM Order o WHERE o.userId = :userId AND o.status <> com.broandbro.qrapp.enums.OrderStatus.CANCELLED
+          AND (o.paymentStatus = 'PAID' OR o.paymentMethod = com.broandbro.qrapp.enums.PaymentMethod.PAY_AT_STALL
+               OR o.paymentMethod = com.broandbro.qrapp.enums.PaymentMethod.WALLET)
+        """)
+    long countPlacedByUserId(@Param("userId") Long userId);
+
+    @Query("""
+        SELECT MAX(o.createdAt) FROM Order o WHERE o.userId = :userId AND o.status <> com.broandbro.qrapp.enums.OrderStatus.CANCELLED
+          AND (o.paymentStatus = 'PAID' OR o.paymentMethod = com.broandbro.qrapp.enums.PaymentMethod.PAY_AT_STALL
+               OR o.paymentMethod = com.broandbro.qrapp.enums.PaymentMethod.WALLET)
+        """)
+    Optional<LocalDateTime> findLastPlacedAtByUserId(@Param("userId") Long userId);
+
     /** Sum of grandTotal for all COMPLETED orders for a given user */
     @Query("SELECT COALESCE(SUM(o.grandTotal), 0) FROM Order o WHERE o.userId = :userId AND o.status = 'COMPLETED'")
     BigDecimal sumLifetimeSpendByUserId(@Param("userId") Long userId);
