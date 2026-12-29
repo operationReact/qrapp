@@ -22,8 +22,9 @@ final class PartnerAgreementPdf implements AutoCloseable {
     /** One label and its value at the top. */
     record Fact(String label, String value) {}
 
-    private static final float LEFT = 56, RIGHT = 539, TOP = 786, BOTTOM = 74, WIDTH = RIGHT - LEFT;
-    private static final Color INK = new Color(0x23, 0x19, 0x1B), SOFT = new Color(0x6B, 0x5E, 0x61), WINE = new Color(0x4D, 0x0B, 0x1C), LINE = new Color(0xDD, 0xD3, 0xD0);
+    private static final float LEFT = 56, RIGHT = 539, TOP = 770, BOTTOM = 78, WIDTH = RIGHT - LEFT, HANG = 34;
+    private static final Color INK = new Color(0x23, 0x19, 0x1B), SOFT = new Color(0x6B, 0x5E, 0x61), WINE = new Color(0x4D, 0x0B, 0x1C), LINE = new Color(0xE4, 0xDA, 0xD4),
+            GOLD = new Color(0xC9, 0x97, 0x3A), CREAM = new Color(0xFB, 0xF6, 0xEE);
     private final PDDocument document = new PDDocument();
     private final PDType1Font plain = new PDType1Font(Standard14Fonts.FontName.HELVETICA), bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
     private PDPageContentStream content;
@@ -67,64 +68,84 @@ final class PartnerAgreementPdf implements AutoCloseable {
 
     private void head(boolean signed) throws IOException {
         page();
-        content.setNonStrokingColor(WINE);
-        content.addRect(0, 734, PDRectangle.A4.getWidth(), 108);
-        content.fill();
+        box(0, 690, PDRectangle.A4.getWidth(), 152, WINE);
+        box(0, 687, PDRectangle.A4.getWidth(), 3, GOLD);
         try (var logo = PartnerAgreementPdf.class.getResourceAsStream("/letterhead/logo-white.png")) {
             if (logo != null) {
                 var picture = LosslessFactory.createFromImage(document, ImageIO.read(logo));
-                float height = 48, width = height * picture.getWidth() / picture.getHeight();
-                content.drawImage(picture, RIGHT - width, 764, width, height);
+                float height = 50, width = height * picture.getWidth() / picture.getHeight();
+                content.drawImage(picture, LEFT, 772, width, height);
             }
         }
-        line(bold, 23, LEFT, 788, Color.WHITE, title);
-        line(plain, 11, LEFT, 768, new Color(0xF0, 0xC9, 0x7A), signed ? "Signed by both sides" : "For you to read. Not signed by you yet.");
-        y = 706;
+        line(bold, 25, LEFT, 732, Color.WHITE, title);
+        line(plain, 11, LEFT, 711, new Color(0xF0, 0xC9, 0x7A), signed ? "Signed by both sides" : "For you to read. Not signed by you yet.");
+        y = 662;
     }
 
     private void facts(List<Fact> facts) throws IOException {
+        float label = 100, inner = WIDTH - 32 - label, height = 14;
+        for (var fact : facts) height += wrap(plain, 10.5f, inner, fact.value()).size() * 15 + 7;
+        room(height);
+        box(LEFT, y - height + 14, WIDTH, height, CREAM);
+        box(LEFT, y - height + 14, 3, height, GOLD);
+        y -= 6;
         for (var fact : facts) {
-            var lines = wrap(plain, 10.5f, WIDTH - 118, fact.value());
-            room(lines.size() * 15 + 8);
-            line(plain, 10.5f, LEFT, y, SOFT, fact.label());
-            for (String text : lines) { line(plain, 10.5f, LEFT + 118, y, INK, text); y -= 15; }
-            rule(y + 6);
-            y -= 9;
+            line(plain, 10.5f, LEFT + 18, y, SOFT, fact.label());
+            for (String text : wrap(plain, 10.5f, inner, fact.value())) { line(plain, 10.5f, LEFT + 18 + label, y, INK, text); y -= 15; }
+            y -= 7;
         }
-        y -= 14;
+        y -= 28;
     }
 
     private void terms(String terms) throws IOException {
-        room(60);
-        line(bold, 15, LEFT, y, WINE, "Terms and conditions");
-        y -= 26;
+        room(90);
+        line(bold, 17, LEFT, y, WINE, "Terms and conditions");
+        y -= 24;
+        float left = LEFT; // Words before the first numbered part start at the edge. After it, they line up beside the numbers.
         for (String block : terms.split("\\n")) {
             String text = block.replace("\t", "    ").stripTrailing();
-            if (text.isEmpty()) { y -= 7; continue; }
+            if (text.isEmpty()) { y -= 6; continue; }
             boolean heading = text.matches("\\d{1,2}\\.\\s+\\S.{0,90}") && !text.endsWith(".");
             if (heading) {
-                room(52); // Never leave a heading alone at the foot of a page.
-                y -= 4;
-                for (String part : wrap(bold, 11.5f, WIDTH, text)) { line(bold, 11.5f, LEFT, y, INK, part); y -= 17; }
+                int dot = text.indexOf('.');
+                left = LEFT + HANG;
+                room(74); // Never leave a heading alone at the foot of a page.
+                y -= 6;
+                rule(y + 8);
+                y -= 12;
+                line(bold, 14, LEFT, y, GOLD, text.substring(0, dot + 1));
+                for (String part : wrap(bold, 12.5f, RIGHT - left, text.substring(dot + 1).strip())) { line(bold, 12.5f, left, y, WINE, part); y -= 17; }
+                y -= 2;
+                continue;
+            }
+            // The sum that decides what someone is paid stands out.
+            if (text.contains(" + ") && text.length() < 70 && !text.matches(".*[.:;,]")) {
+                room(48);
+                y -= 9;
+                box(left, y - 14, RIGHT - left, 28, CREAM);
+                box(left, y - 14, 3, 28, GOLD);
+                line(bold, 11.5f, left + 14, y - 4, WINE, text);
+                y -= 32;
                 continue;
             }
             boolean point = text.startsWith("- ");
             float indent = point ? 14 : 0;
             boolean first = true;
-            for (String part : wrap(plain, 10.5f, WIDTH - indent, point ? text.substring(2) : text)) {
-                room(15);
-                if (point && first) line(bold, 10.5f, LEFT + 2, y, WINE, "\u2022");
-                line(plain, 10.5f, LEFT + indent, y, INK, part);
-                y -= 15;
+            for (String part : wrap(plain, 10.5f, RIGHT - left - indent, point ? text.substring(2) : text)) {
+                room(15.5f);
+                if (point && first) line(bold, 10.5f, left + 2, y, GOLD, "\u2022");
+                line(plain, 10.5f, left + indent, y, INK, part);
+                y -= 15.5f;
                 first = false;
             }
+            y -= 3;
         }
-        y -= 20;
+        y -= 22;
     }
 
     private void signatures(PartnerAgreementSignatures.Party us, PartnerAgreementSignatures.Party them, List<String> record) throws IOException {
         room(250 + record.size() * 13); // Both signatures stay together.
-        line(bold, 15, LEFT, y, WINE, "Signatures");
+        line(bold, 17, LEFT, y, WINE, "Signatures");
         y -= 18;
         line(plain, 10.5f, LEFT, y, SOFT, "Both sides sign this agreement electronically.");
         float top = y - 26, half = (WIDTH - 28) / 2;
@@ -162,6 +183,10 @@ final class PartnerAgreementPdf implements AutoCloseable {
         int count = document.getNumberOfPages();
         for (int i = 0; i < count; i++) {
             content = new PDPageContentStream(document, document.getPage(i), PDPageContentStream.AppendMode.APPEND, true, true);
+            if (i > 0) {
+                line(plain, 9, LEFT, 804, SOFT, title);
+                box(LEFT, 794, 28, 2, GOLD);
+            }
             rule(56);
             line(plain, 9, LEFT, 40, SOFT, "Bro & Bro Hospitality LLP");
             String number = "Page " + (i + 1) + " of " + count;
@@ -171,6 +196,12 @@ final class PartnerAgreementPdf implements AutoCloseable {
     }
 
     private void room(float height) throws IOException { if (y - height < BOTTOM) page(); }
+
+    private void box(float x, float at, float width, float height, Color color) throws IOException {
+        content.setNonStrokingColor(color);
+        content.addRect(x, at, width, height);
+        content.fill();
+    }
 
     private void rule(float at) throws IOException {
         content.setStrokingColor(LINE);
