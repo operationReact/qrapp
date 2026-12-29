@@ -152,13 +152,14 @@ public class OperatingModelController {
     @PutMapping("/locations/{id}")
     @Transactional
     public Map<String,Object> configure(@PathVariable Long id, @RequestBody ModelRequest request, Authentication auth) {
-        validate(request);
         // Lock location before reading the current revision to reject concurrent stale edits.
         if (jdbc.queryForList("SELECT id FROM locations WHERE id = ? FOR UPDATE", id).isEmpty())
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "location_not_found");
         Long current = jdbc.queryForObject("SELECT max(id) FROM location_operating_model_revision WHERE location_id = ?", Long.class, id);
         if (!java.util.Objects.equals(current, request.expectedRevisionId()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "configuration_changed_refresh");
+        if (request.platformCommission() == null && request.spaceCommission() == null) request = withMargin(id, request);
+        validate(request);
         if (request.operatorId() != null && !Boolean.TRUE.equals(jdbc.queryForObject(
             "SELECT EXISTS (SELECT 1 FROM food_court_operator WHERE id = ?)", Boolean.class, request.operatorId())))
             throw bad("operator_not_found");
@@ -189,6 +190,23 @@ public class OperatingModelController {
               AND m.user_id=a.user_id AND m.operator_id=a.operator_id
             """,id,request.operatorId());
         return Map.of("revisionId", revision);
+    }
+
+    /** Our margin is one setting, not a choice for each food court. One that an operator already runs keeps the margin it has. */
+    private ModelRequest withMargin(Long location, ModelRequest r) {
+        BigDecimal fee = BigDecimal.ZERO, share = BigDecimal.ZERO;
+        if ("OPERATOR_MANAGED".equals(r.operatingModel())) {
+            var now = jdbc.queryForList("SELECT operating_model, platform_commission, space_commission FROM location_operating_model_revision WHERE location_id = ? ORDER BY id DESC LIMIT 1", location);
+            if (!now.isEmpty() && "OPERATOR_MANAGED".equals(now.get(0).get("operating_model"))) {
+                fee = (BigDecimal) now.get(0).get("platform_commission");
+                share = (BigDecimal) now.get(0).get("space_commission");
+            } else {
+                var rates = ItemPricingController.rates(jdbc);
+                fee = rates.platformFee();
+                share = rates.revenueShare();
+            }
+        }
+        return new ModelRequest(r.operatingModel(), r.operatorId(), fee, share, r.settlementCycle(), r.expectedRevisionId());
     }
 
     static void validate(ModelRequest r) {

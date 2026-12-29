@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:4173", out = process.env.SCREENSHOT_DIR;
 await mkdir(out, { recursive: true });
 const locations = [{ id: 1, name: "Meenakshi Towers", active: true }, { id: 2, name: "Pragati Nagar", active: true }];
+const sentRates = [];
 const rates = { gatewayFee: 1.99, gatewayTax: 18, commissionTax: 18 };
 const terms = {
   1: { ...rates, operatingModel: "OPERATOR_MANAGED", operatorName: "Spicy Kitchen", platformFee: 7, revenueShare: 10, defaultGstRate: 5 },
@@ -34,7 +35,7 @@ async function open(locationId, width, path, failPricing = false, height = 727) 
     if (p === "/menu/item-pricing" && failPricing) return route.fulfill({ status: 500, json: {}, headers });
     const json = p === "/auth/me" ? profile : p.startsWith("/api/locations") ? locations : p === "/menu" ? [dish]
       : p === "/menu/item-pricing" ? { terms: terms[url.searchParams.get("locationId")], items: [{ id: 101, gstRate: 5, targetProfitPercent: 50 }] }
-        : p === "/api/admin/item-pricing/rates" ? rates
+        : p === "/api/admin/item-pricing/rates" ? (request.method() === "PUT" ? (sentRates.push(request.postDataJSON()), { ...rates, platformFee: 7, revenueShare: 10, ...request.postDataJSON() }) : { ...rates, platformFee: 7, revenueShare: 10 })
           : p === "/api/admin/item-pricing/earnings" ? { locations: url.searchParams.get("to") < businessToday() ? [vendorRow] : [ownRow, vendorRow, unset], items: [ownRow, vendorRow], days: ["2026-12-23", "2026-12-24", "2026-12-25"].flatMap((day, i) => [{ ...ownRow, day, broEarns: 700 + i * 300 }, { ...vendorRow, day }]), ordersLeftOut: 2 }
             : p === "/api/admin/operating-models/locations" ? locations.map(l => ({ ...l, ...terms[l.id], platformCommission: 7, spaceCommission: 10 }))
               : p.startsWith("/api/analytics") || p.includes("dashboard") ? (p.includes("daily") ? [] : {}) : p.includes("inventory") ? { content: [], totalElements: 0 } : [];
@@ -129,7 +130,13 @@ try {
     await money.getByRole("button", { name: /Operators get/ }).click(); await money.getByText("Spicy Kitchen").waitFor(); await home.context.close();
     const ops = await open(1, width, "/admin/operators");
     await ops.page.getByRole("navigation", { name: "Operator management sections" }).getByRole("button", { name: "Locations" }).click();
-    await ops.page.getByLabel(/^Payment gateway fee/).waitFor(); await ops.page.screenshot({ path: `${out}/${width}-charges.png`, fullPage: true, animations: "disabled" }); await ops.context.close();
+    const words = async () => (await ops.page.locator("body").innerText()), noPercent = async where => assert.doesNotMatch(await words(), /platform fee|revenue share|\d%/i, where);
+    await ops.page.getByRole("button", { name: /Vendor operated/ }).first().click(); await ops.page.getByText("Settlement cycle").waitFor(); await noPercent("A food court's form asks for no percentage"); await ops.page.screenshot({ path: `${out}/${width}-food-court.png`, animations: "disabled" }); await ops.page.keyboard.press("Escape"); await ops.page.getByText("Settlement cycle").waitFor({ state: "detached" });
+    await ops.page.getByRole("navigation", { name: "Operator management sections" }).getByRole("button", { name: "Finance" }).click(); await ops.page.getByRole("button", { name: "Price charges" }).click();
+    await ops.page.getByLabel(/^Payment gateway fee/).waitFor(); await ops.page.screenshot({ path: `${out}/${width}-charges.png`, fullPage: true, animations: "disabled" });
+    await ops.page.getByText("17%", { exact: true }).waitFor(); await ops.page.getByLabel(/^Platform fee/).fill("95"); await ops.page.getByText("Together they can't be more than 100%.").waitFor(); assert.ok(await ops.page.getByRole("button", { name: "Save charges" }).isDisabled());
+    await ops.page.getByLabel(/^Platform fee/).fill("8"); await ops.page.getByText("18%", { exact: true }).waitFor(); await ops.page.getByRole("button", { name: "Save charges" }).click(); await ops.page.getByRole("button", { name: "Saved" }).waitFor();
+    assert.deepEqual(sentRates.at(-1), { ...rates, platformFee: 8, revenueShare: 10 }); await ops.context.close();
     console.log("Item pricing passed: " + width);
   }
   // The price stays editable, and a saved profit % is left alone, when the charges cannot be loaded.

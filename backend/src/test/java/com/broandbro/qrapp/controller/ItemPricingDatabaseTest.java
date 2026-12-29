@@ -132,14 +132,46 @@ class ItemPricingDatabaseTest {
         assertTrue(rows("locations").stream().noneMatch(r -> Long.valueOf(1).equals(r.get("locationId"))));
     }
 
+    final org.springframework.security.core.Authentication owner = new org.springframework.security.authentication.TestingAuthenticationToken("owner", "");
+    static ItemPricingController.Rates margin(String fee, String share) {
+        return new ItemPricingController.Rates(new BigDecimal("1.99"), new BigDecimal("18"), new BigDecimal("18"), fee == null ? null : new BigDecimal(fee), share == null ? null : new BigDecimal(share));
+    }
+    @SuppressWarnings("unchecked") Map<String, Object> terms(long location) { return (Map<String, Object>) ItemPricingController.pricing(db, location).get("terms"); }
+    long revisions(long location) { return db.queryForObject("SELECT count(*) FROM location_operating_model_revision WHERE location_id = ?", Long.class, location); }
+
+    @Test void ourMarginIsOneSettingForEveryFoodCourtAnOperatorRuns() {
+        var controller = new ItemPricingController(db, null, null, null);
+        is("7", Map.of("fee", controller.readRates().platformFee()), "fee"); is("10", Map.of("share", controller.readRates().revenueShare()), "share");
+        controller.saveRates(margin(null, null), owner); controller.saveRates(margin("7", "10"), owner);
+        assertEquals(1, revisions(1), "Nothing new to record");
+        controller.saveRates(margin("8", "12"), owner);
+        is("8", terms(1), "platformFee"); is("12", terms(1), "revenueShare"); assertEquals("Spicy Kitchen", terms(1).get("operatorName"));
+        assertEquals(2, revisions(1)); assertEquals(1, revisions(2)); assertEquals(0, revisions(3));
+        is("0", terms(2), "platformFee");
+        for (var bad : List.of(margin("8", null), margin(null, "8"), margin("60", "41"), margin("-1", "10"), margin("7.001", "10")))
+            assertThrows(ResponseStatusException.class, () -> controller.saveRates(bad, owner));
+
+        // Giving a food court to an operator asks for no percentages.
+        db.execute("CREATE TABLE operator_onboarding(location_id BIGINT, status TEXT, user_id BIGINT, operator_id BIGINT)");
+        db.execute("ALTER TABLE users ADD COLUMN role TEXT, ADD COLUMN active BOOLEAN, ADD COLUMN token TEXT");
+        db.execute("CREATE TABLE user_location_access(user_id BIGINT, location_id BIGINT, active BOOLEAN)");
+        db.execute("CREATE TABLE IF NOT EXISTS food_court_operator_user(user_id BIGINT, operator_id BIGINT, active BOOLEAN)");
+        var models = new OperatingModelController(db, null, null);
+        models.configure(3L, new OperatingModelController.ModelRequest("OPERATOR_MANAGED", 1L, null, null, "WEEKLY", null), owner);
+        is("8", terms(3), "platformFee"); is("12", terms(3), "revenueShare");
+        Long latest = db.queryForObject("SELECT max(id) FROM location_operating_model_revision WHERE location_id = 3", Long.class);
+        models.configure(3L, new OperatingModelController.ModelRequest("SELF_OPERATED", null, null, null, null, latest), owner);
+        is("0", terms(3), "platformFee");
+    }
+
     @Test void ratesAreCheckedAndSaved() {
         var controller = new ItemPricingController(db, null, null, null);
-        var saved = controller.saveRates(new ItemPricingController.Rates(new BigDecimal("2"), new BigDecimal("18"), new BigDecimal("18")));
+        var saved = controller.saveRates(new ItemPricingController.Rates(new BigDecimal("2"), new BigDecimal("18"), new BigDecimal("18"), null, null), owner);
         assertEquals(0, new BigDecimal("2").compareTo(saved.gatewayFee()));
         order(1, 1, "RAZORPAY", "69", "3.29"); line(1, 11, 1, "69");
         is("2.01", rows("locations").get(0), "commissionTax");
         for (String bad : List.of("-1", "20.01", "1.999"))
-            assertThrows(ResponseStatusException.class, () -> controller.saveRates(new ItemPricingController.Rates(new BigDecimal(bad), BigDecimal.ONE, BigDecimal.ONE)));
+            assertThrows(ResponseStatusException.class, () -> controller.saveRates(new ItemPricingController.Rates(new BigDecimal(bad), BigDecimal.ONE, BigDecimal.ONE, null, null), owner));
         assertThrows(ResponseStatusException.class, () -> controller.earnings(day, day.minusDays(1), null));
     }
 }

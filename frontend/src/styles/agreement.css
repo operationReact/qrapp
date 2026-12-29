@@ -59,7 +59,6 @@
 
 /* In the admin sheet the paper scrolls between the title and the button. */
 .ag-sheet-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;background:#fff}
-.ag-notes{display:grid}
 /* On the page the operator signs, the paper fills the sheet from edge to edge. */
 .po .ag{margin:0 -24px}
 .po .ag-cover{background:linear-gradient(160deg,#5c0e22,#3c0815)}

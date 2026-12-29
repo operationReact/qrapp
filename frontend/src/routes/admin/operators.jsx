@@ -24,7 +24,7 @@ function message(error) {
   return typeof data === "string" ? data : data?.message || "Unable to save. Refresh and try again.";
 }
 const tabs=[["operators","Operators",StorefrontIcon],["invitations","Invitations",EnvelopeSimpleIcon],["locations","Locations",MapPinIcon],["finance","Finance",WalletIcon]];
-const financeTabs=[["revenue","Revenue & commissions"],["settlements","Settlements"],["refunds","Refund adjustments"]];
+const financeTabs=[["revenue","Revenue & commissions"],["settlements","Settlements"],["refunds","Refund adjustments"],["charges","Price charges"]];
 function CompactDialog({open,onClose,title,description,children}){
  return <Dialog open={open} onOpenChange={v=>{if(!v)onClose();}}><DialogContent className="max-h-[85dvh] overflow-y-auto gap-4 p-4 sm:max-w-xl sm:p-5" overlayClassName="bg-black/35"><DialogHeader className="pr-8"><DialogTitle className="text-lg font-semibold">{title}</DialogTitle><DialogDescription className="text-xs">{description}</DialogDescription></DialogHeader>{children}</DialogContent></Dialog>;
 }
@@ -62,7 +62,7 @@ function OperatorsPage() {
     </nav>
     {tab==="operators"&&<section className={card}>
       {business?<><div className="mb-3 flex items-center justify-between gap-2"><Button variant="ghost" size="sm" onClick={()=>setOperatorId(null)}><ArrowLeftIcon size={16}/> All operators</Button><span className="text-xs text-stone-500">Operator #{business.id}</span></div><div className="flex items-start gap-3"><div className="grid size-11 shrink-0 place-items-center rounded-xl bg-red-50 text-red-800"><StorefrontIcon size={22}/></div><div className="min-w-0"><h2 className="break-words text-lg font-semibold">{business.legalName}</h2><p className="break-words text-sm text-stone-500">{[business.contactName,business.contactPhone].filter(Boolean).join(" · ")||"No contact details"}</p></div></div>
-      <div className="mt-4 border-t pt-3"><h3 className="mb-2 font-semibold">Assigned food courts &amp; agreements</h3>{rows.filter(l=>String(l.operatorId)===String(business.id)).length?rows.filter(l=>String(l.operatorId)===String(business.id)).map(l=><button type="button" key={l.id} onClick={()=>openLocation(l.id)} className="mb-2 flex w-full items-center gap-2 rounded-lg border p-3 text-left hover:bg-stone-50"><MapPinIcon size={18} className="shrink-0 text-red-800"/><span className="min-w-0 flex-1"><strong className="block break-words">{l.name}</strong><span className="block text-xs text-stone-500">Platform fee {l.platformCommission}% · Revenue share {l.spaceCommission}% · {l.settlementCycle}</span></span><CaretRightIcon size={16}/></button>):<p className="text-sm text-stone-500">No current location assignments.</p>}<Button variant="outline" size="sm" className="mt-2" onClick={()=>go("locations")}>Manage assignments</Button></div>
+      <div className="mt-4 border-t pt-3"><h3 className="mb-2 font-semibold">Assigned food courts &amp; agreements</h3>{rows.filter(l=>String(l.operatorId)===String(business.id)).length?rows.filter(l=>String(l.operatorId)===String(business.id)).map(l=><button type="button" key={l.id} onClick={()=>openLocation(l.id)} className="mb-2 flex w-full items-center gap-2 rounded-lg border p-3 text-left hover:bg-stone-50"><MapPinIcon size={18} className="shrink-0 text-red-800"/><span className="min-w-0 flex-1"><strong className="block break-words">{l.name}</strong><span className="block text-xs text-stone-500">{l.settlementCycle?`Paid ${l.settlementCycle.toLowerCase()}`:"Payment days not set"}</span></span><CaretRightIcon size={16}/></button>):<p className="text-sm text-stone-500">No current location assignments.</p>}<Button variant="outline" size="sm" className="mt-2" onClick={()=>go("locations")}>Manage assignments</Button></div>
       <div className="mt-4 border-t pt-3"><OperatorAccounts key={business.id} operators={[business]} selectedId={String(business.id)} /></div>
       <div className="mt-3 border-t pt-3"><Button variant="outline" size="sm" onClick={()=>{go("finance");setFinanceOperator(String(business.id));setFinanceTab("settlements");}}>View settlements</Button></div></>:<>
       <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Operator directory</h2><Button variant="ghost" size="sm" onClick={()=>{setRegisterOpen(true);create.reset();}}>Register manually</Button></div>
@@ -76,12 +76,12 @@ function OperatorsPage() {
       <h2 className="font-semibold">Food court assignments</h2><p className="mt-1 text-xs text-stone-500">Choose a location to manage its operating model.</p>
       {locations.isError?<p role="alert" className="py-3 text-sm text-red-700">Unable to load food courts. <Button variant="outline" size="sm" onClick={()=>locations.refetch()}>Retry</Button></p>:locations.isLoading?<p className="py-4">Loading food courts…</p>:rows.length===0?<EmptyState Icon={MapPinIcon} title="No food courts" description="Create a food court before assigning an operator."/>:<div className="mt-3 grid gap-2 sm:grid-cols-2">{rows.map(l=><button key={l.id} type="button" onClick={()=>setSelected(String(l.id))} className="flex min-w-0 items-center gap-3 rounded-lg border border-stone-200 p-3 text-left hover:bg-stone-50"><MapPinIcon size={20} className="shrink-0 text-red-800"/><span className="min-w-0 flex-1"><strong className="block break-words">{l.name}</strong><span className="block text-xs text-stone-500">{l.operatingModel==="SELF_OPERATED"?"Self-operated":l.operatingModel==="OPERATOR_MANAGED"?"Vendor operated":"Not configured"}{!l.active?" · Inactive":""}</span>{l.operatorName&&<span className="block break-words text-xs text-stone-500">{l.operatorName}</span>}</span><CaretRightIcon size={16} className="shrink-0"/></button>)}</div>}
     </section>}
-    {tab==="locations"&&<PricingRates/>}
     {tab==="finance"&&<section className="space-y-3">
-      <nav aria-label="Finance sections" className="grid grid-cols-3 gap-1 rounded-xl border border-stone-200 bg-white p-1">{financeTabs.map(([id,label])=><button key={id} type="button" aria-current={financeTab===id?"page":undefined} onClick={()=>setFinanceTab(id)} className={"rounded-lg px-1 py-2.5 text-xs font-medium leading-tight sm:text-sm "+(financeTab===id?"bg-red-50 text-red-800":"text-stone-600 hover:bg-stone-50")}>{label}</button>)}</nav>
+      <nav aria-label="Finance sections" className="grid grid-cols-2 gap-1 sm:grid-cols-4 rounded-xl border border-stone-200 bg-white p-1">{financeTabs.map(([id,label])=><button key={id} type="button" aria-current={financeTab===id?"page":undefined} onClick={()=>setFinanceTab(id)} className={"rounded-lg px-1 py-2.5 text-xs font-medium leading-tight sm:text-sm "+(financeTab===id?"bg-red-50 text-red-800":"text-stone-600 hover:bg-stone-50")}>{label}</button>)}</nav>
       {financeTab==="revenue"&&<CommissionReview />}
       {financeTab==="settlements"&&<SettlementDrafts key={financeOperator} operators={businesses} locations={rows} selectedOperator={financeOperator} onClearFilter={()=>setFinanceOperator("")}/>}
       {financeTab==="refunds"&&<RefundAdjustments />}
+      {financeTab==="charges"&&<PricingRates locations={rows}/>}
     </section>}
     <CompactDialog open={registerOpen} onClose={()=>setRegisterOpen(false)} title="Register operator" description="Manual registration is for an existing, verified business.">
       <form className="space-y-3" onSubmit={e=>{e.preventDefault();create.mutate();}}>
@@ -92,7 +92,7 @@ function OperatorsPage() {
         <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={()=>setRegisterOpen(false)}>Cancel</Button><Button type="submit" disabled={!form.legalName.trim()||create.isPending||operators.isError}>Register operator</Button></div>
       </form>
     </CompactDialog>
-    <CompactDialog open={Boolean(location)} onClose={()=>setSelected(null)} title={location?.name||"Food court"} description="Configure the operating model and commercial terms.">
+    <CompactDialog open={Boolean(location)} onClose={()=>setSelected(null)} title={location?.name||"Food court"} description="Who runs this food court.">
       {location&&<ModelForm key={location.id+":"+location.revisionId} location={location} operators={businesses} onSaved={()=>{qc.invalidateQueries({queryKey:key});qc.invalidateQueries({queryKey:["item-pricing"]});setSelected(null);}}/>}
     </CompactDialog>
   </main>;
@@ -100,39 +100,47 @@ function OperatorsPage() {
 function ModelForm({location,operators,onSaved}) {
   const [model,setModel]=useState(location.operatingModel||"");
   const [operatorId,setOperatorId]=useState(location.operatorId?String(location.operatorId):"");
-  // A new vendor location starts from the standard 7% + 10%; a saved one keeps its own.
-  const [app,setApp]=useState(location.operatingModel==="OPERATOR_MANAGED"?String(location.platformCommission):"7");
-  const [space,setSpace]=useState(location.operatingModel==="OPERATOR_MANAGED"?String(location.spaceCommission):"10");
   const [cycle,setCycle]=useState(location.settlementCycle||"");
   const external=model==="OPERATOR_MANAGED";
-  const total=Number(app)+Number(space);
-  const valid=model==="SELF_OPERATED"||(external&&operatorId&&app!==""&&space!==""&&Number(app)>=0&&Number(space)>=0&&total<=100&&cycle);
-  const save=useMutation({mutationFn:()=>apiClient.put(base+"/locations/"+location.id,{operatingModel:model,operatorId:external?Number(operatorId):null,platformCommission:external?app:0,spaceCommission:external?space:0,settlementCycle:external?cycle:null,expectedRevisionId:location.revisionId??null}),onSuccess:onSaved});
+  const valid=model==="SELF_OPERATED"||(external&&operatorId&&cycle);
+  const save=useMutation({mutationFn:()=>apiClient.put(base+"/locations/"+location.id,{operatingModel:model,operatorId:external?Number(operatorId):null,settlementCycle:external?cycle:null,expectedRevisionId:location.revisionId??null}),onSuccess:onSaved});
   return <form className="mt-3 space-y-3" onSubmit={e=>{e.preventDefault();if(valid)save.mutate();}}>
     <label className="block text-sm">Operating model<select required className={field} value={model} onChange={e=>setModel(e.target.value)}><option value="">Select operating model</option><option value="SELF_OPERATED">Self-operated by Bro & Bro</option><option value="OPERATOR_MANAGED">Vendor operated</option></select></label>
     {external&&<><label className="block text-sm">Food Court Operator<select required className={field} value={operatorId} onChange={e=>setOperatorId(e.target.value)}><option value="">Select registered operator</option>{operators.map(o=><option key={o.id} value={o.id}>{o.legalName}</option>)}</select></label>
-      <p className="text-sm font-medium">For working out your selling prices<span className="block text-xs font-normal text-stone-500">Only super admins see these. They are not agreed with the operator, who gives a making cost and expected profit for each item.</span></p>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><label className="block text-sm">Platform fee (%)<Input type="number" min="0" max="100" step=".01" required value={app} onChange={e=>setApp(e.target.value)}/></label><label className="block text-sm">Revenue share (%)<Input type="number" min="0" max="100" step=".01" required value={space} onChange={e=>setSpace(e.target.value)}/></label></div>
-      <label className="block text-sm">Settlement cycle<select required className={field} value={cycle} onChange={e=>setCycle(e.target.value)}><option value="">Select cycle</option><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option><option value="MONTHLY">Monthly</option></select></label>
-      <p className="rounded-lg bg-stone-100 p-3 text-sm">Bro &amp; Bro earns <strong>{total.toFixed(2)}%</strong> of sales before GST, not of profit.</p></>}
-    {model==="SELF_OPERATED"&&<p className="rounded-lg bg-stone-100 p-3 text-sm">Bro & Bro operates this location directly. No platform fee or revenue share is taken; Bro & Bro keeps the profit.</p>}
+      <label className="block text-sm">Settlement cycle<select required className={field} value={cycle} onChange={e=>setCycle(e.target.value)}><option value="">Select cycle</option><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option><option value="MONTHLY">Monthly</option></select></label></>}
+    {model==="SELF_OPERATED"&&<p className="rounded-lg bg-stone-100 p-3 text-sm">Bro & Bro operates this location directly. Bro & Bro keeps the profit.</p>}
     <p className="text-xs text-stone-500">Configuration only. Saving does not change existing orders, tax treatment, access rights or trigger settlements.</p>
     {save.isError&&<p role="alert" className="text-sm text-red-700">{message(save.error)} <span className="block text-xs">Close and reopen this location to refresh its current configuration.</span></p>}
     <Button type="submit" disabled={!valid||save.isPending}>Save operating model</Button>
   </form>;
 }
 
-const rateFields=[["gatewayFee","Payment gateway fee (%)","Of the amount a customer pays online",20],["gatewayTax","GST on gateway fee (%)","Of the gateway fee only",100],["commissionTax","GST on platform fee and revenue share (%)","0 if you do not charge it",100]];
-function PricingRates(){
+const marginFields=[["platformFee","Platform fee (%)"],["revenueShare","Revenue share (%)"]];
+const rateFields=[["gatewayFee","Payment gateway fee (%)","Of the amount a customer pays online",20],["gatewayTax","GST on gateway fee (%)","Of the gateway fee only",100],["commissionTax","GST on our margin (%)","0 if you do not charge it",100]];
+const percent=n=>Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2})+"%";
+function PricingRates({locations}){
   const qc=useQueryClient();
   const rates=useQuery({queryKey:[...key,"pricing-rates"],queryFn:async()=> (await apiClient.get("/api/admin/item-pricing/rates")).data});
   const [edits,setEdits]=useState({});
   const value=k=>edits[k]??String(rates.data?.[k]??"");
-  const valid=rateFields.every(([k,,,max])=>value(k)!==""&&Number(value(k))>=0&&Number(value(k))<=max);
-  const save=useMutation({mutationFn:()=>apiClient.put("/api/admin/item-pricing/rates",Object.fromEntries(rateFields.map(([k])=>[k,Number(value(k))]))),onSuccess:r=>{qc.setQueryData([...key,"pricing-rates"],r.data);setEdits({});qc.invalidateQueries({queryKey:["item-pricing"]});qc.invalidateQueries({queryKey:["item-pricing-earnings"]});}});
-  return <section className={card}><h2 className="font-semibold">Charges at every location</h2><p className="mt-1 text-xs text-stone-500">Used to work out menu prices and profit. Changing them does not change prices already on the menu.</p>
-    {rates.isError?<p role="alert" className="py-3 text-sm text-red-700">Unable to load charges. <Button variant="outline" size="sm" onClick={()=>rates.refetch()}>Retry</Button></p>:rates.isPending?<p className="py-3">Loading charges…</p>:<form className="mt-3 space-y-3" onSubmit={e=>{e.preventDefault();if(valid)save.mutate();}}>
-      <div className="grid gap-3 sm:grid-cols-3 sm:items-end">{rateFields.map(([k,label,hint,max])=><label key={k} className="block text-sm">{label}<Input type="number" min="0" max={max} step=".01" required value={value(k)} onChange={e=>setEdits(s=>({...s,[k]:e.target.value}))}/><span className="text-xs text-stone-500">{hint}</span></label>)}</div>
+  const inRange=(k,max)=>value(k)!==""&&Number(value(k))>=0&&Number(value(k))<=max;
+  const margin=Number(value("platformFee"))+Number(value("revenueShare")),marginEdited=marginFields.some(([k])=>k in edits);
+  const valid=rateFields.every(([k,,,max])=>inRange(k,max))&&(!marginEdited||marginFields.every(([k])=>inRange(k,100))&&margin<=100);
+  // Set for one food court before the margin became a single setting.
+  const odd=rates.data?.platformFee==null?[]:locations.filter(l=>l.operatingModel==="OPERATOR_MANAGED"&&l.platformCommission!=null&&(Number(l.platformCommission)!==Number(rates.data.platformFee)||Number(l.spaceCommission)!==Number(rates.data.revenueShare)));
+  const numbers=fields=>Object.fromEntries(fields.map(([k])=>[k,Number(value(k))]));
+  const save=useMutation({mutationFn:()=>apiClient.put("/api/admin/item-pricing/rates",{...numbers(rateFields),...(marginEdited?numbers(marginFields):{})}),onSuccess:r=>{qc.setQueryData([...key,"pricing-rates"],r.data);setEdits({});for(const queryKey of [[...key,"locations"],["item-pricing"],["item-pricing-earnings"]])qc.invalidateQueries({queryKey});}});
+  const input=([k,label,hint,max=100])=><label key={k} className="block text-sm">{label}<Input type="number" min="0" max={max} step=".01" required value={value(k)} onChange={e=>setEdits(s=>({...s,[k]:e.target.value}))}/>{hint&&<span className="text-xs text-stone-500">{hint}</span>}</label>;
+  return <section className={card}><h2 className="font-semibold">Price charges</h2><p className="mt-1 text-xs text-stone-500">Used to suggest selling prices and work out profit. Prices already on the menu don&apos;t change.</p>
+    {rates.isError?<p role="alert" className="py-3 text-sm text-red-700">Unable to load charges. <Button variant="outline" size="sm" onClick={()=>rates.refetch()}>Retry</Button></p>:rates.isPending?<p className="py-3">Loading charges…</p>:<form className="mt-3 space-y-4" onSubmit={e=>{e.preventDefault();if(valid)save.mutate();}}>
+      <fieldset className="rounded-xl bg-red-50 p-3"><legend className="sr-only">Our margin in the selling price</legend>
+        <div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold text-red-950" aria-hidden="true">Our margin in the selling price</h3><p className="mt-0.5 text-xs text-red-950/80">At food courts run by an operator. Only super admins see it.</p></div><strong className="text-2xl font-semibold tabular-nums text-red-800" aria-live="polite">{percent(margin)}</strong></div>
+        <div className="mt-3 grid grid-cols-2 gap-3 [&_input]:bg-white">{marginFields.map(input)}</div>
+        {marginEdited&&margin>100&&<p role="alert" className="mt-2 text-sm text-red-700">Together they can&apos;t be more than 100%.</p>}
+        {odd.map(l=><p key={l.id} className="mt-2 text-sm text-red-950">{l.name} still uses {percent(l.platformCommission)} + {percent(l.spaceCommission)}.</p>)}
+        {odd.length>0&&!marginEdited&&<Button type="button" size="sm" variant="outline" className="mt-2" onClick={()=>setEdits(s=>({...s,platformFee:value("platformFee"),revenueShare:value("revenueShare")}))}>Use {percent(rates.data.platformFee)} + {percent(rates.data.revenueShare)} everywhere</Button>}
+        {odd.length>0&&marginEdited&&<p className="mt-1 text-xs text-red-950/80">Save to use the same margin everywhere.</p>}</fieldset>
+      <div className="grid gap-3 sm:grid-cols-3 sm:items-start">{rateFields.map(input)}</div>
       {save.isError&&<p role="alert" className="text-sm text-red-700">{message(save.error)}</p>}
       <Button type="submit" disabled={!valid||save.isPending||!Object.keys(edits).length}>{save.isPending?"Saving…":save.isSuccess&&!Object.keys(edits).length?"Saved":"Save charges"}</Button></form>}
   </section>;

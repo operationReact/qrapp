@@ -22,14 +22,15 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * What is taken out of a dish's price, and what is left for whom.
  *
- * <p>Vendor-operated (OPERATOR_MANAGED): Bro &amp; Bro earns the platform fee and revenue share agreed for that
- * location; the vendor keeps the rest. Self-operated: there are no such fees, and Bro &amp; Bro keeps the rest.
+ * <p>Vendor-operated (OPERATOR_MANAGED): Bro &amp; Bro earns its margin, a platform fee and a revenue share. It is
+ * one setting for every vendor-operated location, and each location's history keeps what applied when; the vendor keeps the rest. Self-operated: there are no such fees, and Bro &amp; Bro keeps the rest.
  * Menu prices include GST, so both fees are worked out on the price before GST, as settlements do.
  */
 @RestController
 public class ItemPricingController {
     static final String GATEWAY_FEE = "pricing_gateway_fee_percent", GATEWAY_TAX = "pricing_gateway_tax_percent",
-            COMMISSION_TAX = "pricing_commission_tax_percent";
+            COMMISSION_TAX = "pricing_commission_tax_percent",
+            PLATFORM_FEE = "pricing_platform_fee_percent", REVENUE_SHARE = "pricing_revenue_share_percent";
     private final JdbcTemplate db;
     private final UserService users;
     private final LocationAccessService access;
@@ -39,7 +40,8 @@ public class ItemPricingController {
         this.db = db; this.users = users; this.access = access; this.operators = operators;
     }
 
-    public record Rates(BigDecimal gatewayFee, BigDecimal gatewayTax, BigDecimal commissionTax) {}
+    /** platformFee and revenueShare are our margin in the selling price. Left out when saving, they stay as they are. */
+    public record Rates(BigDecimal gatewayFee, BigDecimal gatewayTax, BigDecimal commissionTax, BigDecimal platformFee, BigDecimal revenueShare) {}
 
     /** Under /menu, so that a location's managers, who edit prices, can read it too. */
     @GetMapping("/menu/item-pricing")
@@ -98,16 +100,31 @@ public class ItemPricingController {
     @PutMapping("/api/admin/item-pricing/rates")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     @Transactional
-    public Rates saveRates(@RequestBody Rates request) {
+    public Rates saveRates(@RequestBody Rates request, Authentication auth) {
         validate(request);
         save(GATEWAY_FEE, request.gatewayFee());
         save(GATEWAY_TAX, request.gatewayTax());
         save(COMMISSION_TAX, request.commissionTax());
+        if (request.platformFee() != null) {
+            save(PLATFORM_FEE, request.platformFee());
+            save(REVENUE_SHARE, request.revenueShare());
+            // From now on at every vendor-operated location. Earlier orders keep the margin they were sold with.
+            db.queryForList("SELECT id FROM locations ORDER BY id FOR UPDATE");
+            db.update("""
+                INSERT INTO location_operating_model_revision(location_id, operating_model, operator_id, platform_commission, space_commission, settlement_cycle, created_by)
+                SELECT r.location_id, r.operating_model, r.operator_id, m.fee, m.share, r.settlement_cycle, ?
+                FROM (SELECT DISTINCT ON (location_id) * FROM location_operating_model_revision ORDER BY location_id, id DESC) r
+                CROSS JOIN (SELECT CAST(? AS NUMERIC) AS fee, CAST(? AS NUMERIC) AS share) m
+                WHERE r.operating_model = 'OPERATOR_MANAGED' AND (r.platform_commission <> m.fee OR r.space_commission <> m.share)
+                """, auth.getName(), request.platformFee(), request.revenueShare());
+        }
         return rates(db);
     }
 
     static void validate(Rates r) {
-        if (r == null || !between(r.gatewayFee(), 20) || !between(r.gatewayTax(), 100) || !between(r.commissionTax(), 100))
+        if (r == null || !between(r.gatewayFee(), 20) || !between(r.gatewayTax(), 100) || !between(r.commissionTax(), 100)
+            || (r.platformFee() == null) != (r.revenueShare() == null)
+            || r.platformFee() != null && (!between(r.platformFee(), 100) || !between(r.revenueShare(), 100) || r.platformFee().add(r.revenueShare()).compareTo(BigDecimal.valueOf(100)) > 0))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid_pricing_rates");
     }
     private static boolean between(BigDecimal n, int max) {
@@ -120,7 +137,8 @@ public class ItemPricingController {
             """, key, value.toPlainString());
     }
     static Rates rates(JdbcTemplate db) {
-        return new Rates(rate(db, GATEWAY_FEE, "1.99"), rate(db, GATEWAY_TAX, "18"), rate(db, COMMISSION_TAX, "0"));
+        return new Rates(rate(db, GATEWAY_FEE, "1.99"), rate(db, GATEWAY_TAX, "18"), rate(db, COMMISSION_TAX, "0"),
+                rate(db, PLATFORM_FEE, "7"), rate(db, REVENUE_SHARE, "10"));
     }
     private static BigDecimal rate(JdbcTemplate db, String key, String fallback) {
         return new BigDecimal(db.queryForList("SELECT value FROM app_settings WHERE key = ?", String.class, key)
