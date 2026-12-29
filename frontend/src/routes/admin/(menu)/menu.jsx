@@ -19,6 +19,7 @@ import { menuDishes } from "@/lib/customerHomePresentation";
 import { useAuth } from "@/context/AuthContext";
 import { useItemPricing } from "@/hooks/useItemPricing";
 import { profitAfterCharges } from "@/lib/itemPricing";
+import MenuStart from "@/components/admin/MenuStart";
 import AdminMenuItem from "@/components/admin/AdminMenuItem";
 import MenuItemEditModal from "@/components/MenuItemEditModal";
 import { Button } from "@/components/ui/button";
@@ -48,10 +49,7 @@ import {
   ImageIcon,
   FunnelIcon,
   MagnifyingGlassIcon,
-  PlusIcon,
-  SparkleIcon,
 } from "@phosphor-icons/react";
-import { ButtonGroup } from "@/components/ui/button-group";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import "@/styles/menu-catalog-premium.css";
 
@@ -88,6 +86,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
     const [editingItem, setEditingItem] = useState(null);
     const [bulkCostOpen, setBulkCostOpen] = useState(false);
     const [askingItem, setAskingItem] = useState(null);
+    const [adding, setAdding] = useState(false);
     const [missingImagesOpen, setMissingImagesOpen] = useState(false);
     const [filterSheetOpen, setFilterSheetOpen] = useState(false);
     const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
@@ -143,6 +142,8 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
     );
 
     const totalItems = menu.length;
+    // Search, filters and photos have nothing to work on yet.
+    const nothing = !loadingMenu && Boolean(activeLocationId) && totalItems === 0;
 
     useEffect(() => {
       setBrokenImageIds(new Set());
@@ -356,22 +357,21 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
     return (
       <>
         <section className="bb-catalog" aria-label="Menu catalog">
-          <div className="bb-catalog-toolbar">
-            <div className="bb-catalog-metrics">
-              <div><strong>{totalItems}</strong><span>Items</span></div>
-              <div><strong>{allCategories.length}</strong><span>Categories</span></div>
-              <div><strong>{avgProfit == null ? "—" : avgProfit+"%"}</strong><span>Avg. profit</span></div>
-            </div>
-            <div className="bb-catalog-actions bb-catalog-actions-single">
-              <button type="button" className="bb-catalog-primary" onClick={() => navigate({ to: "/admin/manage-menu" })}><PlusIcon weight="bold" aria-hidden="true"/> Add item</button>
-            </div>
-          </div>
+          <MenuStart
+            locationId={activeLocationId}
+            items={totalItems}
+            categories={allCategories.length}
+            profit={avgProfit ?? undefined}
+            loading={loadingMenu || !activeLocationId}
+            asksFirst={pricing.asksFirst}
+            onAdd={() => (pricing.asksFirst ? setAdding(true) : navigate({ to: "/admin/manage-menu" }))}
+          />
+        {!nothing && <>
         {/* ── Search ──────────────────────────────────────────────── */}
         <div className="bb-catalog-search">
-          <ButtonGroup className="w-full">
-            <InputGroup className="h-10 flex-1 min-w-0">
+            <InputGroup>
               <InputGroupInput
-                placeholder="Search menu items…" aria-label="Search menu items"
+                placeholder="Search menu items" aria-label="Search menu items"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
               />
@@ -379,27 +379,16 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
                 <MagnifyingGlassIcon />
               </InputGroupAddon>
             </InputGroup>
-            <Button
-              variant="outline"
-              size="icon-md"
-              onClick={() => setFilterSheetOpen(true)}
-              className="relative shrink-0"
-              aria-label="Filters"
-            >
+            <button type="button" className="bb-catalog-filter" onClick={() => setFilterSheetOpen(true)} aria-label="Filters">
               <FunnelIcon weight={activeFilterCount > 0 ? "fill" : "regular"} />
-              {activeFilterCount > 0 && (
-                <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[10px] size-4 rounded-full flex items-center justify-center font-bold">
-                  {activeFilterCount > 9 ? "9+" : activeFilterCount}
-                </span>
-              )}
-            </Button>
-          </ButtonGroup>
+              {activeFilterCount > 0 && <i>{activeFilterCount > 9 ? "9+" : activeFilterCount}</i>}
+            </button>
         </div>
 
         <div className="bb-catalog-health" aria-label="Catalog maintenance">
           <div className="bb-catalog-health-actions">
-            <button type="button" className="bb-catalog-issue" onClick={()=>setBulkCostOpen(true)}><CurrencyInrIcon/><strong>{missingCostCount}</strong> Missing costs</button>
-            <button type="button" className="bb-catalog-issue" onClick={()=>setMissingImagesOpen(true)}><ImageIcon/><strong>{totalMissingImageCount}</strong> Missing images</button>
+            <button type="button" className="bb-catalog-issue" onClick={()=>setBulkCostOpen(true)}><CurrencyInrIcon/>{missingCostCount > 0 ? <><strong>{missingCostCount}</strong> Missing costs</> : "Costs and profits"}</button>
+            <button type="button" className="bb-catalog-issue" onClick={()=>setMissingImagesOpen(true)}><ImageIcon/>{totalMissingImageCount > 0 ? <><strong>{totalMissingImageCount}</strong> Missing images</> : "Photos"}</button>
           </div>
           <div className="bb-catalog-batch-line">
             <MenuImageBatchPanel compact locationId={activeLocationId} onOpen={()=>setMissingImagesOpen(true)}/>
@@ -450,28 +439,6 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
                 />
               ))}
 
-            {!loadingMenu && menu.length === 0 && (
-              <Empty className="border col-span-full border-dashed border-border bg-card py-12">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <SparkleIcon size={20} weight="fill" />
-                  </EmptyMedia>
-                  <EmptyTitle>No Items Found!</EmptyTitle>
-                  <EmptyDescription>
-                    Get started by creating your first menu item.
-                  </EmptyDescription>
-                </EmptyHeader>
-                <Button
-                  onClick={() => navigate({ to: "/admin/manage-menu" })}
-                  variant="outline"
-                  className="border-border!"
-                >
-                  <PlusIcon data-icon="inline-start" />
-                  Create Menu Item
-                </Button>
-              </Empty>
-            )}
-
             {!loadingMenu && menu.length > 0 && filteredItems.length === 0 && (
               <Empty className="border col-span-full border-dashed border-border bg-card py-12">
                 <EmptyHeader>
@@ -494,7 +461,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
             )}
           </div>
         </div>
-
+        </>}
         </section>
 
         <AdminMenuFilters
@@ -532,6 +499,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
           onSuccess={handleEditSuccess}
         />
 
+        {adding && <RequestSheet own={!pricing.operatorView} locationId={activeLocationId} onClose={() => setAdding(false)} />}
         {askingItem && <RequestSheet own={!pricing.operatorView} item={askingItem} profit={pricing.saved(askingItem.id)?.targetProfitPercent} locationId={activeLocationId} onClose={() => setAskingItem(null)} />}
 
         {pricing.asksFirst ? <BulkAskSheet open={bulkCostOpen} onOpenChange={setBulkCostOpen} items={menu} own={!pricing.operatorView} profitOf={(id) => pricing.saved(id)?.targetProfitPercent} /> : <BulkCostEditSheet

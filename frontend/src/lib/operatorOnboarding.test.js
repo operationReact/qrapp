@@ -38,9 +38,9 @@ test("where an operator stands and whose turn it is", () => {
   assert.deepEqual([at({}), at({ openedAt: "2026-12-28T00:00:00Z" }), at({ status: "SUBMITTED" }), at({ status: "APPROVED" }), at({ status: "ACTIVE" })], [["invited", false], ["opened", false], ["signed", true], ["approved", false], ["live", false]]);
   assert.deepEqual([at({ inviteExpiresAt: "2026-12-01T00:00:00Z" }), at({ emailStatus: "EMAIL_REJECTED" }), at({ online: false }), at({ status: "CHANGES_REQUIRED", reviewNote: "x" })], [["expired", true], ["invited", true], ["expired", true], ["fix", false]]);
 });
-test("an invitation needs a food court, a person and sensible fees", () => {
+test("an invitation needs a food court, and a person, and no percentage", () => {
   const form = { ...EMPTY_INVITE, locationId: "1", businessName: "A", contactName: "B", email: "a@b.in", phone: "+91 98765 43210" };
   assert.equal(inviteProblem(form), null); assert.equal(inviteProblem(EMPTY_INVITE).field, "locationId"); assert.equal(inviteProblem({ ...form, phone: "123" }).field, "phone");
-  assert.equal(inviteProblem({ ...form, platformCommission: "95" }).field, "spaceCommission"); assert.equal(inviteProblem({ ...form, platformCommission: "" }).field, "platformCommission");
+  for (const key of ["platformCommission", "spaceCommission"]) assert.equal(key in form, false, "No percentage is agreed with an operator");
   assert.match(whatsAppLink("9876543210", "hi"), /wa\.me\/919876543210/);
 });

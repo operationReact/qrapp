@@ -77,7 +77,7 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
     }
     private static String reason(org.junit.jupiter.api.function.Executable action){return assertThrows(ResponseStatusException.class,action).getReason();}
     private OperatorOnboardingController.Invitation request(){
-        return new OperatorOnboardingController.Invitation(1L,"Fixture Services","Fixture Contact","test@example.invalid","9876543210",7,java.util.List.of("Accounts@example.invalid"),true,new BigDecimal("7"),new BigDecimal("10"),"WEEKLY");
+        return new OperatorOnboardingController.Invitation(1L,"Fixture Services","Fixture Contact","test@example.invalid","9876543210",7,java.util.List.of("Accounts@example.invalid"),true,"WEEKLY");
     }
     private OperatorOnboardingController.Application form(String token){
         return new OperatorOnboardingController.Application(token,"Fixture Services","Fixture","LLP","Fixture address",null,"12345678901234",true,"Fixture Services","Fixture Bank","000000123456","000000123456","TEST0123456");
@@ -216,7 +216,7 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
     private static String text(byte[] pdf) throws Exception {
         try(var document=org.apache.pdfbox.Loader.loadPDF(pdf)){return new org.apache.pdfbox.text.PDFTextStripper().getText(document).replaceAll("\\s+"," ");}
     }
-    @Test void operatorSignsOnlineAndStartsWithTheRatesFromTheInvitation() throws Exception {
+    @Test void operatorSignsOnlineAndIsNeverToldOfAPercentage() throws Exception {
         var http=new org.springframework.mock.web.MockHttpServletRequest();
         var invite=controller.invite(request(),admin);long id=((Number)invite.get("id")).longValue();String token=(String)invite.get("token");
         assertEquals(java.util.List.of("accounts@example.invalid"),online.terms().get("cc"));
@@ -280,7 +280,7 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         String old=(String)paperInvite().get("token");
         assertEquals("ask_for_new_link",reason(()->online.open(open(old))));
         db.update("DELETE FROM operator_terms");
-        var other=new OperatorOnboardingController.Invitation(2L,"Other","Other Contact","other@example.invalid","9876543211",7,null,false,new BigDecimal("7"),new BigDecimal("10"),"DAILY");
+        var other=new OperatorOnboardingController.Invitation(2L,"Other","Other Contact","other@example.invalid","9876543211",7,null,false,"DAILY");
         assertEquals("operator_terms_required",reason(()->controller.invite(other,admin)));
     }
     @Test void tokenIsRandomAndDigestIsNotTheBearer(){

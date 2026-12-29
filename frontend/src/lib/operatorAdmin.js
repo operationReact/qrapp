@@ -2,7 +2,6 @@ import { onboardingError } from "./partnerOnboarding.js";
 
 const MESSAGES = {
   operator_terms_required: "Read and sign the operator agreement first.",
-  rates_required: "Enter the platform fee and revenue share.", invalid_operating_model_or_rates: "Check the platform fee and revenue share.",
   operator_and_settlement_cycle_required: "Choose how often they are paid.",
   phone_already_registered_contact_super_admin: "This WhatsApp number already has an account. Use another number.",
   existing_onboarding_revoke_or_reissue: "This food court already has an open invitation. Send that one again, or cancel it.",
@@ -20,7 +19,7 @@ export const inviteError = (error, fallback) => { const code = error?.response?.
 
 export const STAGES = { invited: "Invited", opened: "Opened", signed: "Signed", approved: "Approved", live: "Live" };
 export const CYCLES = { DAILY: "Daily", WEEKLY: "Weekly", MONTHLY: "Monthly" };
-export const EMPTY_INVITE = { locationId: "", businessName: "", contactName: "", email: "", phone: "", settlementCycle: "WEEKLY", platformCommission: "7", spaceCommission: "10", validityDays: "7" };
+export const EMPTY_INVITE = { locationId: "", businessName: "", contactName: "", email: "", phone: "", settlementCycle: "WEEKLY", validityDays: "7" };
 const moment = value => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(value));
 
 /** Where one operator stands: a stage with its own colour, one line, and whether it is our turn. */
@@ -47,8 +46,6 @@ export function inviteProblem(form) {
   if (!form.contactName.trim()) return { field: "contactName", message: "Enter the contact person." };
   if (form.phone.replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "").length !== 10) return { field: "phone", message: "Enter a 10-digit mobile number." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return { field: "email", message: "Check the email address." };
-  for (const [field, name] of [["platformCommission", "platform fee"], ["spaceCommission", "revenue share"]]) if (!/^\d{1,3}(\.\d{1,2})?$/.test(String(form[field]).trim())) return { field, message: `Check the ${name}.` };
-  if (Number(form.platformCommission) + Number(form.spaceCommission) > 100) return { field: "spaceCommission", message: "Together they can't be more than 100%." };
   return null;
 }
 export const linkFor = (token, activate) => `https://broandbro.in/operator-onboarding#mode=${activate ? "activate" : "apply"}&token=${encodeURIComponent(token)}`;

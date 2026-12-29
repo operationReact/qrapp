@@ -42,7 +42,7 @@ try {
     await page.getByRole("button", { name: "Meals" }).click(); assert.equal(await total.innerText(), "₹100");
     const cost = page.getByLabel("What it costs you to make"), profit = page.getByLabel("Profit you expect");
     await cost.fill("60"); await profit.fill("50"); assert.equal(await total.innerText(), "₹90"); await page.getByText("₹4,500").waitFor();
-    await page.getByRole("heading", { name: "Two more ways to earn" }).evaluate(el => el.scrollIntoView()); await look("2-pay-extra"); await page.getByText("Once approved, what you receive for each one sold is fixed.").scrollIntoViewIfNeeded(); await page.getByText("Revenue share").waitFor(); await look("2-pay-more");
+    await page.getByRole("heading", { name: "Two more ways to earn" }).evaluate(el => el.scrollIntoView()); await look("2-pay-extra"); await page.getByText("Once approved, what you receive for each one sold is fixed.").scrollIntoViewIfNeeded(); await page.getByText("Bro & Bro’s charges", { exact: true }).waitFor(); assert.equal(await page.getByText(/revenue share|platform fee/i).count(), 0); await look("2-pay-more");
     await main.click(); await page.getByRole("heading", { name: "The agreement" }).waitFor(); await page.getByText("The menu and the selling prices").waitFor(); await quiet(page); await look("3-agreement");
     await main.click(); await page.getByRole("heading", { name: "Your business" }).waitFor();
     await main.click(); await page.getByText("Choose one.").waitFor();
@@ -83,6 +83,7 @@ try {
   }
   { // Signed on paper before online signing: they still read it and accept.
     const { context, page, sent, main } = await visit(390, 844, { signedOnline: false, legalName: "Sample", contactName: "Ravi", phone: "+910000000021", locationName: "Sample Towers", platformCommission: 5, spaceCommission: 8, settlementCycle: "WEEKLY", agreementReference: "TEST-1" }, "activate");
+    await page.getByText("TEST-1").waitFor(); assert.doesNotMatch(await page.locator("body").innerText(), /platform fee|revenue share|\d%/i);
     await page.locator("#po-password").fill("fixture-password-123"); await page.locator("#po-again").fill("fixture-password-123"); await main.click(); await page.getByText("Tick the box to continue.").waitFor(); assert.equal(sent.length, 0);
     await page.getByRole("checkbox").check(); await main.click(); await page.getByRole("heading", { name: "You’re all set." }).waitFor(); await context.close();
   }
@@ -128,7 +129,7 @@ try {
     assert.equal(await sheet.getByLabel("Food court").locator("option").count(), 2, "Only food courts without an operator");
     await sheet.getByLabel("Food court").selectOption("1"); await sheet.getByLabel("Business name").fill("Sample Food Services"); await sheet.getByLabel("Contact person").fill("Ravi Sample"); await sheet.getByLabel("WhatsApp number").fill("98765 43210"); await sheet.getByLabel("Email address").fill("ravi@example.invalid"); await sheet.getByRole("button", { name: "Daily" }).click(); await look("5-invite");
     await sheet.getByRole("button", { name: "Send invitation" }).click(); await page.getByText("Emailed to ravi@example.invalid").first().waitFor();
-    const [invite, mail] = sent.slice(-2); assert.deepEqual([invite[0], invite[1].locationId, invite[1].settlementCycle, invite[1].platformCommission, invite[1].spaceCommission, invite[1].cc, mail], ["operator-onboarding", 1, "DAILY", 7, 10, ["accounts@example.invalid"], ["operator-onboarding/1/email", { token }]]);
+    const [invite, mail] = sent.slice(-2); assert.deepEqual([invite[0], invite[1].locationId, invite[1].settlementCycle, "platformCommission" in invite[1], "spaceCommission" in invite[1], invite[1].cc, mail], ["operator-onboarding", 1, "DAILY", false, false, ["accounts@example.invalid"], ["operator-onboarding/1/email", { token }]]);
     await area.getByRole("button", { name: "Copy link" }).waitFor();
     // An email that fails still leaves a link to share.
     const card = area.locator(".oa-cards > li", { hasText: "Food Business 8" }); await card.getByRole("button", { name: "Send again" }).click(); await page.getByRole("dialog").getByRole("button", { name: "Send invitation" }).click(); await page.getByText("The email didn't go out. Copy the link").waitFor(); await card.getByRole("link", { name: "WhatsApp" }).waitFor();

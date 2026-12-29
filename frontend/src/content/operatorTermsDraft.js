@@ -33,14 +33,14 @@ Give us your true making cost. When it changes, send us the new cost in the app.
 6. What you receive
 For each approved item sold, we credit you:
 Approved making cost + approved profit
-This is the final amount for your account, after all deductions. Our platform fee, our revenue share, GST on the food and online payment charges are already covered in the selling price. We take care of them. You do not have to work them out, and we do not take them from this amount.
+This is the final amount for your account, after all deductions. Our charges, GST on the food and online payment charges are already covered in the selling price. We take care of them. You do not have to work them out, and we do not take them from this amount.
 
 7. Examples
 - Tea: making cost Rs 20, expected profit 100%. Your profit is Rs 20. The final amount credited to you is Rs 40.
 - Meals: making cost Rs 80, expected profit 25%. Your profit is Rs 20. The final amount credited to you is Rs 100.
 - Biryani: making cost Rs 120, expected profit 50%. Your profit is Rs 60. The final amount credited to you is Rs 180.
 If you sell 50 of the tea in a day, that is 50 x Rs 40 = Rs 2,000 for you.
-Customers pay more than these amounts, because the selling price also covers our fees, GST and payment charges.
+Customers pay more than these amounts, because the selling price also covers our charges, GST and payment charges.
 
 8. What is fixed and what is not
 Once we approve an item, the amount you receive for each one sold is fixed. If we lower the selling price or give customers a discount, you still receive the same amount. If we raise the selling price, the amount also stays the same.
