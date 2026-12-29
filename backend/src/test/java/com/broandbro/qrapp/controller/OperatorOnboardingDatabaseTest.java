@@ -33,7 +33,7 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         try(var in=new ClassPathResource("db/migration/V188__operator_agreement_management.sql").getInputStream()){
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
-        try(var in=new ClassPathResource("db/migration/V217__operator_online_agreement.sql").getInputStream()){
+        try(var in=new ClassPathResource("db/migration/V218__operator_online_agreement.sql").getInputStream()){
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
         db.execute("ALTER TABLE users ADD COLUMN default_location_id BIGINT, ADD COLUMN role TEXT, ADD COLUMN active BOOLEAN DEFAULT true, ADD COLUMN token TEXT, ADD COLUMN is_admin BOOLEAN DEFAULT false, ADD COLUMN is_super_user BOOLEAN DEFAULT false, ADD COLUMN phone TEXT, ADD COLUMN must_change_password BOOLEAN DEFAULT false");
