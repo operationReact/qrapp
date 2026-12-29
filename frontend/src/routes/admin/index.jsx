@@ -29,6 +29,8 @@ import {
 import MoneyPanel from "@/components/admin/dashboard/MoneyPanel";
 import { dashboardRange } from "@/lib/dashboardRange";
 import { apiClient } from "@/services";
+import { useOperatorView } from "@/hooks/useOperatorView";
+import { menuWaitingOptions } from "@/services/menu-review-service";
 
 export const Route = createFileRoute("/admin/")({ component: AdminDashboardPage });
 
@@ -357,6 +359,8 @@ function AdminDashboardPage() {
   const previousMoneyQuery = useQuery(earningsOptions(previousParams));
   const refetchMoney = moneyQuery.refetch;
   const dailyQuery = useQuery({ ...dailySalesRangeOptions(params, activeLocationId), enabled: dashboardQueriesEnabled });
+  const operatorView = useOperatorView(), superAdmin = hasRole(user, ROLE.SUPER_ADMIN);
+  const menuWaiting = useQuery({ ...menuWaitingOptions(superAdmin ? null : activeLocationId), enabled: superAdmin || operatorView }).data?.count || 0;
   const inventoryQuery = useQuery({ ...inventoryAlertsOptions(6, activeLocationId), enabled: dashboardQueriesEnabled });
   const { data: summaryData, isLoading: summaryLoading, error: summaryError, refetch: refetchSummary } = summaryQuery;
   const { data: dailyData, refetch: refetchDaily } = dailyQuery;
@@ -416,7 +420,15 @@ function AdminDashboardPage() {
       tone: "bg-orange-500",
       to: "/admin/menu",
     },
-  ].filter(Boolean), [inventoryQuery.data, live.delayedOrders, live.placedOrders]);
+    menuWaiting > 0 && {
+      id: `menu-prices-${menuWaiting}`,
+      title: `${menuWaiting} menu ${menuWaiting === 1 ? "item needs" : "items need"} ${operatorView ? "your answer" : "your decision"}`,
+      detail: operatorView ? "Bro & Bro asked about the cost or profit." : "Operators sent their cost and profit for approval.",
+      time: "Waiting for you",
+      tone: "bg-amber-500",
+      to: "/admin/menu-reviews",
+    },
+  ].filter(Boolean), [menuWaiting, operatorView, inventoryQuery.data, live.delayedOrders, live.placedOrders]);
 
   if (!hasAdminAccess) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   const locationAccess = user?.locationAccess || user?.info?.locationAccess || [];
@@ -463,7 +475,7 @@ function AdminDashboardPage() {
     <div className="adp-workspace min-h-screen bg-[#F8F6F3]">
       <DashboardHeader key={activeLocationId ?? "all"} rangeKey={rangeKey} onRangeChange={setRangeKey} ownerName={ownerName} notifications={notifications} />
       <main className="adp-main mx-auto w-full max-w-[1200px]">
-        <div className="adp-finance"><KpiStrip moneyShown={seesMoney} summary={summaryWithLive} comparison={comparisonQuery.data} retailGst={retailGstQuery.data} periodLabel={selectedLabel} loading={summaryLoading || dashboardLoading || retailGstQuery.isLoading} error={summaryError && !summaryData ? summaryError : null} retailError={retailGstQuery.error && !retailGstQuery.data ? retailGstQuery.error : null} onRetry={refreshAnalytics} /></div>
+        <div className="adp-finance"><KpiStrip moneyShown={seesMoney} operatorView={operatorView} summary={summaryWithLive} comparison={comparisonQuery.data} retailGst={retailGstQuery.data} periodLabel={selectedLabel} loading={summaryLoading || dashboardLoading || retailGstQuery.isLoading} error={summaryError && !summaryData ? summaryError : null} retailError={retailGstQuery.error && !retailGstQuery.data ? retailGstQuery.error : null} onRetry={refreshAnalytics} /></div>
 
         {seesMoney && <div className="adp-money-row"><MoneyPanel query={moneyQuery} previous={previousMoneyQuery.data} periodLabel={selectedLabel} /></div>}
 
@@ -472,7 +484,7 @@ function AdminDashboardPage() {
         </div>
 
         <div className="adp-attention">
-          <NeedsAttention dashboard={live} inventoryQuery={inventoryQuery} liveLoading={dashboardLoading} />
+          <NeedsAttention operatorView={operatorView} dashboard={live} inventoryQuery={inventoryQuery} liveLoading={dashboardLoading} />
         </div>
 
         {activeLocationId != null && hasRole(user, ROLE.ADMIN, activeLocationId) && !hasRole(user, ROLE.SUPER_ADMIN) && <div className="adp-operator-settlements"><OperatorSettlementPanel locationId={activeLocationId} userId={user?.id ?? user?.info?.id}/></div>}

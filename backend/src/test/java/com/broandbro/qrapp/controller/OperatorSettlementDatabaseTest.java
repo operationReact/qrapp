@@ -27,6 +27,12 @@ class OperatorSettlementDatabaseTest extends OperatingModelDatabaseTest {
                 db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
             }
         }
+        db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY, product_type TEXT DEFAULT 'PREPARED_FOOD')");
+        db.execute("CREATE TABLE order_item(id BIGSERIAL PRIMARY KEY, order_id BIGINT, item_id BIGINT, quantity INT)");
+        db.execute("CREATE TABLE order_item_addon(order_item_id BIGINT, price_delta NUMERIC(10,2))");
+        try(var in=new ClassPathResource("db/migration/V220__operator_fixed_payout.sql").getInputStream()){
+            db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
+        }
         db.update("INSERT INTO operator_onboarding(id,location_id,invited_business,contact_name,email,phone,status,invite_expires_at,operator_id,created_by) VALUES (99,1,'Fixture','Contact','fixture@example.invalid','0000000000','ACTIVE',now(),1,'test')");
         db.update("INSERT INTO operator_onboarding_bank(onboarding_id,account_holder,bank_name,account_number,ifsc) VALUES (99,'Fixture','Fixture Bank','000000123456','TEST0123456')");
         finance=new OperatorSettlementController(db,mock(OperatorGatewayReconciliationService.class));
@@ -83,5 +89,34 @@ class OperatorSettlementDatabaseTest extends OperatingModelDatabaseTest {
         db.execute("UPDATE orders SET payment_method='WALLET',refund_amount=1 WHERE id=103");
         assertThrows(ResponseStatusException.class,()->finance.approve(13,approval(),auth));
         assertNull(db.queryForObject("SELECT approved_amount FROM operator_settlement_draft WHERE id=13",BigDecimal.class));
+    }
+
+    private long create(int gateway,int tax){
+        var request=new OperatingModelController.DraftRequest(1L,1L,java.time.LocalDate.now(),java.time.LocalDate.now(),amount(""+gateway),amount(""+tax),amount("0"),"fixture");
+        return ((Number)new OperatingModelController(db,null,null).createDraft(request,auth).get("id")).longValue();
+    }
+    private void sold(int order,int item,int quantity){db.update("INSERT INTO order_item(order_id,item_id,quantity) VALUES (?,?,?)",order,item,quantity);}
+
+    @Test void anApprovedItemPaysItsCostAndProfitWithNothingTakenOut(){
+        agreement(1,8,5);
+        db.execute("INSERT INTO menu_item(id,operator_credit) VALUES (1,30),(2,NULL)");
+        db.execute("INSERT INTO menu_item(id,product_type) VALUES (3,'RETAIL_PRODUCT')");
+        order(201,"COMPLETED","PAID",false);sold(201,1,2);sold(201,3,1);
+        db.execute("UPDATE orders SET payment_method='WALLET'");
+        db.execute("UPDATE menu_item SET operator_credit=99 WHERE id=1"); // A later change never alters an order already placed.
+        long id=create(4,3);
+        assertAmount("60",finance.approve(id,approval(),auth).get("approvedAmount"));
+        assertAmount("0",db.queryForObject("SELECT approved_gateway_charges FROM operator_settlement_draft WHERE id=?",BigDecimal.class,id));
+    }
+    @Test void ordersWithoutAnApprovedPayoutKeepTheirPercentages(){
+        agreement(1,8,5);
+        db.execute("INSERT INTO menu_item(id,operator_credit) VALUES (1,30),(2,NULL)");
+        order(211,"COMPLETED","PAID",false);sold(211,2,1); // never approved: 100 - 13 = 87
+        order(212,"COMPLETED","PAID",false);sold(212,1,1);sold(212,2,1); // part approved: 87
+        order(213,"COMPLETED","PAID",false);sold(213,1,1); // approved: 30
+        order(214,"COMPLETED","PAID",false);sold(214,1,1); // approved, with a paid add-on: 87
+        db.execute("INSERT INTO order_item_addon SELECT id,10 FROM order_item WHERE order_id=214");
+        db.execute("UPDATE orders SET payment_method='WALLET'");
+        assertAmount("284",finance.approve(create(4,3),approval(),auth).get("approvedAmount")); // 87*3 + 30 - 4 - 3
     }
 }

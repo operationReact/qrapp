@@ -89,6 +89,8 @@ public class MenuController {
     private final TaxProfileRepository taxProfileRepository;
     @Autowired
     private com.broandbro.qrapp.service.PreOrderScheduleService preOrderScheduleService;
+    @Autowired(required = false)
+    private com.broandbro.qrapp.service.OperatorAccess operators;
     @Autowired
     private InventoryRepository inventoryRepository;
     @Autowired
@@ -224,11 +226,13 @@ public class MenuController {
             @Valid @RequestBody MenuItem item,
             org.springframework.security.core.Authentication authentication) {
         requireManagementLocation(locationId, authentication);
+        refuseOperator(locationId, authentication);
         item.setLocation(locationRepository.findById(locationId).orElseThrow());
         item.setCategory(resolveCategory(item.getCategory(), locationId));
         // Ensure id is null so a new entity is created rather than updated
         item.setId(null);
         item.setOrderingAvailability(parseOrderingAvailability(item.getOrderingAvailability() == null ? "REGULAR_ONLY" : item.getOrderingAvailability().name(), item));
+        item.agreeOperatorCredit(runByOperator(locationId));
         MenuItem saved = repo.save(item);
         String categoryName = saved.getCategory() != null ? saved.getCategory().getName() : null;
         eventPublisher.publishEvent(new MenuItemCreatedEvent(this, saved.getId(), saved.getName(), categoryName, saved.getIsVeg()));
@@ -265,6 +269,7 @@ public class MenuController {
     ) {
         try {
             requireManagementLocation(locationId, authentication);
+            refuseOperator(locationId, authentication);
             MenuItem item = new MenuItem();
             item.setId(null);
             item.setLocation(locationRepository.findById(locationId).orElseThrow());
@@ -368,6 +373,7 @@ public class MenuController {
                 // URL image provided instead of a file
                 item.setImageUrl(imageUrlStr.trim());
             }
+            item.agreeOperatorCredit(runByOperator(locationId));
             MenuItem saved = repo.save(item);
             if (saved.getProductType() == ProductType.RETAIL_PRODUCT) {
                 long initialStock = parseQuantity(initialStockStr);
@@ -398,6 +404,8 @@ public class MenuController {
                 eventPublisher.publishEvent(new MenuItemCreatedEvent(this, saved.getId(), saved.getName(), catName, saved.getIsVeg()));
             }
             return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+        } catch (org.springframework.web.server.ResponseStatusException ex) {
+            throw ex;
         } catch (RuntimeException ex) {
             log.error("Failed to create menu item (multipart)", ex);
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(ex.getMessage());
@@ -493,6 +501,7 @@ public class MenuController {
                             mreq.getParameterMap().containsKey("targetProfitPercent"), existing.getTargetProfitPercent());
                     BigDecimal nextPrice = parseMenuUpdatePrice(priceStr);
                     Boolean nextAvailable = availableStr == null ? null : Boolean.parseBoolean(availableStr);
+                    refuseOperatorChange(locationId, authentication, existing, name, nextCost, nextProfit, nextPrice);
                     if (Boolean.TRUE.equals(nextAvailable) && nextCost == null) return missingEstimatedCost();
 
                     // Store the file before applying any database mutations.
@@ -500,6 +509,8 @@ public class MenuController {
                     String uploadedUrl = file != null && !file.isEmpty() ? storeUploadedFile(file) : null;
                     if (costProvided) existing.setEstimatedCost(nextCost);
                     existing.setTargetProfitPercent(nextProfit);
+                    if ((costProvided || mreq.getParameterMap().containsKey("targetProfitPercent")) && !limited(locationId, authentication))
+                        existing.agreeOperatorCredit(runByOperator(locationId));
                     if (nextAvailable != null) existing.setAvailable(nextAvailable);
 
                     if (name != null) existing.setName(name);
@@ -559,6 +570,7 @@ public class MenuController {
                 BigDecimal nextPrice = parseMenuUpdatePrice(payload.get("price"));
                 Boolean nextAvailable = payload.containsKey("available")
                         ? Boolean.parseBoolean(String.valueOf(payload.get("available"))) : null;
+                refuseOperatorChange(locationId, authentication, existing, payload.get("name"), nextCost, nextProfit, nextPrice);
                 if (Boolean.TRUE.equals(nextAvailable) && nextCost == null) return missingEstimatedCost();
 
                 // ── Payload audit log ──────────────────────────────────────────────────────
@@ -629,6 +641,8 @@ public class MenuController {
                 if (nextAvailable != null) existing.setAvailable(nextAvailable);
                 if (costProvided) existing.setEstimatedCost(nextCost);
                 existing.setTargetProfitPercent(nextProfit);
+                if ((costProvided || payload.containsKey("targetProfitPercent")) && !limited(locationId, authentication))
+                    existing.agreeOperatorCredit(runByOperator(locationId));
                 if (payload.containsKey("imageUrl") && payload.get("imageUrl") != null) {
                     String newUrl = ((String) payload.get("imageUrl")).trim();
                     String oldUrl = existing.getImageUrl();
@@ -927,6 +941,7 @@ public ResponseEntity<?> updateEstimatedCost(
             org.springframework.security.core.Authentication authentication) {
 
         requireManagementLocation(locationId, authentication);
+        refuseOperator(locationId, authentication);
         Optional<MenuItem> optItem = repo.findByIdAndLocationId(id, locationId);
         if (optItem.isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -943,6 +958,7 @@ public ResponseEntity<?> updateEstimatedCost(
         }
         BigDecimal previousCost = item.getEstimatedCost();
         item.setEstimatedCost(cost);
+        item.agreeOperatorCredit(runByOperator(locationId));
         repo.save(item);
 
         // Immediately backfill analytics_menu_item so the profitability dashboard
@@ -978,6 +994,8 @@ public ResponseEntity<?> updateEstimatedCost(
             @RequestBody List<java.util.Map<String, Object>> updates,
             org.springframework.security.core.Authentication authentication) {
         requireManagementLocation(locationId, authentication);
+        refuseOperator(locationId, authentication);
+        boolean runByOperator = runByOperator(locationId);
 
         int updated = 0;
         List<java.util.Map<String, Object>> errors = new java.util.ArrayList<>();
@@ -1016,6 +1034,7 @@ public ResponseEntity<?> updateEstimatedCost(
 
             BigDecimal previousCost = item.getEstimatedCost();
             item.setEstimatedCost(newCost);
+            item.agreeOperatorCredit(runByOperator);
             repo.save(item);
 
             // Backfill analytics immediately so the dashboard reflects the new cost.
@@ -1045,6 +1064,26 @@ public ResponseEntity<?> updateEstimatedCost(
         User user = userService.findByPhone(authentication.getName()).orElseThrow();
         locationAccessService.requireLocationAccess(user, locationId);
     }
+
+    private boolean runByOperator(Long locationId) { return operators != null && operators.runByOperator(locationId); }
+
+    private boolean limited(Long locationId, org.springframework.security.core.Authentication authentication) {
+        return operators != null && operators.limited(userService.findByPhone(authentication.getName()).orElseThrow(), locationId);
+    }
+
+    /** An operator's new items and numbers go to Bro &amp; Bro first, through the price review. */
+    private void refuseOperator(Long locationId, org.springframework.security.core.Authentication authentication) {
+        if (limited(locationId, authentication)) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Send this to Bro & Bro for approval, in Menu Price Review.");
+    }
+
+    /** An operator may still change the picture, the description and whether an approved item is on sale. */
+    private void refuseOperatorChange(Long locationId, org.springframework.security.core.Authentication authentication, MenuItem item, Object name, BigDecimal cost, BigDecimal profit, BigDecimal price) {
+        boolean same = same(cost, item.getEstimatedCost()) && same(profit, item.getTargetProfitPercent()) && (name == null || name.equals(item.getName()))
+                && (price == null || same(price, pricingService.getCurrentSellingPrice(item.getId())));
+        if (!same) refuseOperator(locationId, authentication);
+    }
+
+    private static boolean same(BigDecimal a, BigDecimal b) { return a == null || b == null ? a == b : a.compareTo(b) == 0; }
 
     private Category resolveCategory(Category category, Long locationId) {
         if (category == null) return null;

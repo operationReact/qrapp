@@ -16,7 +16,7 @@ import com.broandbro.qrapp.repository.CategoryRepository;
 import com.broandbro.qrapp.repository.LocationRepository;
 import com.broandbro.qrapp.repository.MenuRepository;
 import com.broandbro.qrapp.service.LocationAccessService;
-import com.broandbro.qrapp.service.OperatorEmailService;
+import com.broandbro.qrapp.service.OperatorAccess;
 import com.broandbro.qrapp.service.PricingService;
 import com.broandbro.qrapp.service.UserService;
 import com.broandbro.qrapp.service.bulkupload.BulkMenuRowValidator;
@@ -51,7 +51,6 @@ class MenuPriceReviewDatabaseTest {
     final CategoryRepository categories = mock(CategoryRepository.class);
     final LocationRepository locations = mock(LocationRepository.class);
     final PricingService prices = mock(PricingService.class);
-    final OperatorEmailService email = mock(OperatorEmailService.class);
     final UserService users = mock(UserService.class);
     final Authentication who = new TestingAuthenticationToken("+919000000001", "x");
     List<MenuItem> added = List.of();
@@ -67,9 +66,12 @@ class MenuPriceReviewDatabaseTest {
         db.execute("CREATE TABLE orders(id BIGINT PRIMARY KEY, order_number TEXT, location_id BIGINT, created_at TIMESTAMP, status TEXT, payment_status TEXT, payment_method TEXT, pre_order BOOLEAN, grand_total NUMERIC(10,2), tax NUMERIC(10,2), refund_amount NUMERIC(10,2))");
         db.execute("CREATE TABLE order_refunds(id BIGINT PRIMARY KEY, order_id BIGINT)");
         db.execute("CREATE TABLE tax_profile(id BIGINT PRIMARY KEY, code TEXT, active BOOLEAN, gst_rate NUMERIC(7,4))");
-        db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY, location_id BIGINT, name TEXT, tax_profile_id BIGINT, is_deleted BOOLEAN DEFAULT false)");
+        db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY, location_id BIGINT, name TEXT, tax_profile_id BIGINT, product_type TEXT DEFAULT 'PREPARED_FOOD', is_deleted BOOLEAN DEFAULT false)");
+        db.execute("CREATE TABLE order_item(id BIGSERIAL PRIMARY KEY, order_id BIGINT, item_id BIGINT, quantity INT)");
+        db.execute("CREATE TABLE order_item_addon(order_item_id BIGINT, price_delta NUMERIC(10,2))");
+        db.execute("CREATE TABLE user_location_access(user_id BIGINT, location_id BIGINT, active BOOLEAN)");
         db.execute("CREATE TABLE app_settings(key VARCHAR(128) PRIMARY KEY, value VARCHAR(1024) NOT NULL, description VARCHAR(512), updated_at TIMESTAMPTZ DEFAULT now())");
-        for (String file : List.of("V178__food_court_operating_models.sql", "V180__operator_invitation_onboarding.sql", "V207__item_pricing.sql", "V217__menu_price_reviews.sql"))
+        for (String file : List.of("V178__food_court_operating_models.sql", "V180__operator_invitation_onboarding.sql", "V207__item_pricing.sql", "V217__menu_price_reviews.sql", "V219__menu_item_approvals.sql", "V220__operator_fixed_payout.sql"))
             try (var in = new ClassPathResource("db/migration/" + file).getInputStream()) {
                 db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             }
@@ -92,9 +94,8 @@ class MenuPriceReviewDatabaseTest {
         });
         User user = new User(); user.setRole(UserRole.ADMIN);
         when(users.findByPhone(any())).thenReturn(Optional.of(user));
-        when(email.enabled()).thenReturn(true);
         uploads = new BulkMenuUploadService(List.of(), new BulkMenuRowValidator(), menu, categories, null, prices, mock(ApplicationEventPublisher.class), locations, null, null, db);
-        reviews = new MenuPriceReviewController(db, uploads, prices, email, users, mock(LocationAccessService.class), new ObjectMapper());
+        reviews = new MenuPriceReviewController(db, uploads, prices, users, mock(LocationAccessService.class), new ObjectMapper());
     }
     @AfterEach void cleanup() { if (root != null && schema != null) root.execute("DROP SCHEMA " + schema + " CASCADE"); }
 
@@ -104,72 +105,102 @@ class MenuPriceReviewDatabaseTest {
         return row;
     }
     long send(BulkMenuRowDto... rows) {
-        return (Long) reviews.create(new MenuPriceReviewController.NewReview(1L, "menu.xlsx", new ArrayList<>(List.of(rows))), who).get("id");
+        return (Long) reviews.create(new MenuPriceReviewController.NewReview(1L, "menu.xlsx", new ArrayList<>(List.of(rows)), null), who).get("id");
     }
     @SuppressWarnings("unchecked") List<Map<String, Object>> items(long id) { return (List<Map<String, Object>>) reviews.read(id).get("items"); }
+    static long idOf(Map<String, Object> item) { return (Long) item.get("id"); }
     static BigDecimal n(String value) { return new BigDecimal(value); }
     static void is(String expected, Object actual) { assertEquals(0, n(expected).compareTo((BigDecimal) actual), "was " + actual); }
+    static MenuPriceReviewController.Approval approval(Map<String, Object> item, String price) {
+        return new MenuPriceReviewController.Approval(List.of(new MenuPriceReviewController.Approved(idOf(item), price == null ? null : n(price))));
+    }
+    static MenuPriceReviewController.Question question(String message, String cost, String profit) {
+        return new MenuPriceReviewController.Question(message, cost == null ? null : n(cost), profit == null ? null : n(profit));
+    }
     List<PriceSetRequest> pricesSet(int times) {
         var set = ArgumentCaptor.forClass(PriceSetRequest.class);
         verify(prices, times(times)).setSellingPrice(set.capture());
         return set.getAllValues();
     }
 
-    @Test void uploadSavesCostAndProfitAndWorksOutThePrice() {
+    @Test void aSuperAdminsUploadSetsThePriceAndTheOperatorsPay() {
         var forged = row("Biryani", "50", "50"); forged.setPrice(n("1"));
         var request = new BulkMenuCommitRequest(); request.setLocationId(1L); request.setRows(new ArrayList<>(List.of(forged)));
         assertEquals(1, uploads.commit(request).getInsertedCount());
-        is("50", added.get(0).getEstimatedCost()); is("50", added.get(0).getTargetProfitPercent());
+        is("50", added.get(0).getEstimatedCost()); is("50", added.get(0).getTargetProfitPercent()); is("75", added.get(0).getOperatorCredit());
         is("100", pricesSet(1).get(0).sellingPrice());
     }
 
-    @Test @SuppressWarnings("unchecked") void suggestionsAreEmailedThenPutLive() {
+    @Test @SuppressWarnings("unchecked") void nothingIsOnTheMenuUntilItIsApproved() {
         long id = send(row("Biryani", "50", "50"), row("Pulao", "35", "50"), row("Khichdi", "20", "40"));
-        assertEquals("WAITING", reviews.sent(1L, who).get(0).get("status"));
-        var read = reviews.read(id);
-        assertEquals("cook@example.invalid", read.get("email"));
-        assertEquals("OPERATOR_MANAGED", ((Map<String, Object>) read.get("terms")).get("operatingModel"));
+        verify(menu, never()).saveAll(any());
+        verify(prices, never()).setSellingPrice(any());
+        assertEquals("OPERATOR_MANAGED", ((Map<String, Object>) reviews.read(id).get("terms")).get("operatingModel"));
         var items = items(id);
-        assertNull(items.get(0).get("priceNow")); is("5", items.get(0).get("gstRate"));
-        assertThrows(ResponseStatusException.class, () -> reviews.send(id, new MenuPriceReviewController.SendRequest("cook@example.invalid")), "Nothing to email yet");
-        reviews.suggest(id, (Long) items.get(0).get("id"), new MenuPriceReviewController.Suggestion(n("50"), n("40"), null, " Too high "));
-        reviews.suggest(id, (Long) items.get(1).get("id"), new MenuPriceReviewController.Suggestion(n("35"), n("50"), n("75"), null));
-        items = items(id);
-        assertNull(items.get(0).get("suggestedCost"), "The same cost is not a change");
-        is("40", items.get(0).get("suggestedProfitPercent"));
-        assertEquals(1L, reviews.list().get(0).get("changes"), "A selling price is ours alone, so it is not a change for the operator");
-
-        assertThrows(ResponseStatusException.class, () -> reviews.send(id, new MenuPriceReviewController.SendRequest("a@b.in, c@d.in")));
-        assertEquals(200, reviews.send(id, new MenuPriceReviewController.SendRequest("cook@example.invalid")).getStatusCode().value());
-        assertEquals(429, reviews.send(id, new MenuPriceReviewController.SendRequest("cook@example.invalid")).getStatusCode().value());
-        var mail = ArgumentCaptor.forClass(OperatorEmailService.MenuReviewMail.class);
-        verify(email, times(1)).sendMenuReview(mail.capture());
-        assertEquals(1, mail.getValue().changes().size()); assertEquals(3, mail.getValue().items()); assertEquals("Ravi", mail.getValue().contact());
-        is("50", mail.getValue().changes().get(0).newCost()); assertEquals("Too high", mail.getValue().changes().get(0).note());
-        assertEquals("SENT", reviews.sent(1L, who).get(0).get("status"));
-
-        assertEquals(3, reviews.putLive(id, who).getInsertedCount());
-        is("40", added.get(0).getTargetProfitPercent());
-        var set = pricesSet(3);
-        is("95", set.get(0).sellingPrice()); is("75", set.get(1).sellingPrice()); is("39", set.get(2).sellingPrice());
-        assertEquals("LIVE", reviews.sent(1L, who).get(0).get("status"));
-        assertThrows(ResponseStatusException.class, () -> reviews.putLive(id, who), "Only once");
-        assertThrows(ResponseStatusException.class, () -> reviews.close(id, who));
+        assertEquals(1, reviews.approve(id, approval(items.get(0), null), who).get("approved"));
+        assertEquals(List.of("Biryani"), added.stream().map(MenuItem::getName).toList(), "Only the approved one");
+        reviews.approve(id, approval(items.get(1), "80"), who);
+        var set = pricesSet(2);
+        is("100", set.get(0).sellingPrice()); is("80", set.get(1).sellingPrice());
+        is("52.50", added.get(0).getOperatorCredit());
+        reviews.reject(id, idOf(items.get(2)), question("We already have one", null, null), who);
+        assertThrows(ResponseStatusException.class, () -> reviews.approve(id, approval(items.get(2), null), who), "Decided once");
+        var row = reviews.list().get(0);
+        assertEquals(List.of(0L, 2L, 1L), List.of(row.get("waiting"), row.get("approved"), row.get("rejected")));
+        assertEquals("We already have one", ((List<Map<String, Object>>) items(id).get(2).get("messages")).get(0).get("body"));
     }
 
-    @Test void aFailedEmailLeavesTheReviewWaiting() {
-        long id = send(row("Biryani", "50", "50"));
-        reviews.suggest(id, (Long) items(id).get(0).get("id"), new MenuPriceReviewController.Suggestion(n("45"), n("50"), null, null));
-        when(email.sendMenuReview(any())).thenThrow(new OperatorEmailService.ProviderRejected());
-        assertEquals(503, reviews.send(id, new MenuPriceReviewController.SendRequest("cook@example.invalid")).getStatusCode().value());
-        assertEquals("WAITING", reviews.list().get(0).get("status"));
-        reviews.close(id, who);
-        assertEquals("CLOSED", reviews.list().get(0).get("status"));
+    @Test @SuppressWarnings("unchecked") void aQuestionIsAnsweredInTheAppAndThenDecided() {
+        long id = send(row("Biryani", "50", "80")), item = idOf(items(id).get(0));
+        assertThrows(ResponseStatusException.class, () -> reviews.reply(item, new MenuPriceReviewController.Reply(1L, "Hello", n("50"), n("80")), who), "Nothing was asked yet");
+        assertThrows(ResponseStatusException.class, () -> reviews.ask(id, item, question(" ", null, "40"), who), "A reason is needed");
+        reviews.ask(id, item, question("Why 80%?", "50", "40"), who);
+        assertEquals(1, reviews.waiting(1L, who).get("count"));
+        var mine = reviews.mine(1L, who).get(0);
+        assertEquals("ASKED", mine.get("status")); assertNull(mine.get("suggestedCost"), "The same cost is not a suggestion"); is("40", mine.get("suggestedProfitPercent"));
+        assertThrows(ResponseStatusException.class, () -> reviews.reply(item, new MenuPriceReviewController.Reply(2L, "x", n("50"), n("80")), who), "Another food court's item");
+        assertThrows(ResponseStatusException.class, () -> reviews.reply(item, new MenuPriceReviewController.Reply(1L, "", n("50"), n("60")), who), "Other numbers need a reason");
+        reviews.reply(item, new MenuPriceReviewController.Reply(1L, "Basmati costs more", n("50"), n("60")), who);
+        assertEquals("WAITING", items(id).get(0).get("status")); is("60", items(id).get(0).get("profitPercent")); assertNull(items(id).get(0).get("suggestedProfitPercent"));
+        reviews.ask(id, item, question("Can you do 40%?", null, "40"), who);
+        reviews.reply(item, new MenuPriceReviewController.Reply(1L, null, n("50"), n("40")), who); // Accepting needs no words.
+        assertEquals(4, ((List<Map<String, Object>>) items(id).get(0).get("messages")).size());
+        verify(menu, never()).saveAll(any());
+        reviews.approve(id, approval(items(id).get(0), null), who);
+        is("70", added.get(0).getOperatorCredit());
+        assertEquals(0, reviews.waiting(1L, who).get("count"));
+    }
+
+    @Test void sendingAnItemAgainReplacesItAndApprovedOnesAreLeftOut() {
+        long first = send(row("Biryani", "50", "50"));
+        long second = send(row("biryani", "55", "50"));
+        assertEquals(0, items(first).size()); assertEquals(1, items(second).size()); assertEquals(1, reviews.list().size());
+        MenuItem live = new MenuItem(); live.setId(9L); live.setEstimatedCost(n("20")); live.setTargetProfitPercent(n("40"));
+        when(menu.findByNameIgnoreCaseAndCategoryIdAndLocationId("Khichdi", 5L, 1L)).thenReturn(Optional.of(live));
+        send(row("Khichdi", "20", "40")); // On the menu from before approvals, so it still needs one.
+        live.agreeOperatorCredit(true);
+        assertThrows(ResponseStatusException.class, () -> send(row("Khichdi", "20", "40")));
+        assertEquals(1, reviews.create(new MenuPriceReviewController.NewReview(1L, "m", new ArrayList<>(List.of(row("Khichdi", "20", "40"), row("Pulao", "35", "50"))), "Festival menu"), who).get("alreadyApproved"));
     }
 
     @Test void aMenuWithMistakesIsNotAccepted() {
         assertThrows(ResponseStatusException.class, () -> send(row("Biryani", "0", "50")));
         assertThrows(ResponseStatusException.class, () -> send(row("Biryani", "50", "50"), row("biryani", "40", "50")));
         assertEquals(0, reviews.list().size());
+    }
+
+    @Test @SuppressWarnings("unchecked") void anOperatorSeesTheirPayAndNoneOfOurCharges() {
+        db.execute("INSERT INTO menu_item(id, location_id, name, target_profit_percent, operator_credit) VALUES (1, 1, 'Biryani', 50, 75)");
+        var seen = ItemPricingController.forOperator(db, 1L);
+        assertEquals(java.util.Set.of("operatorView", "items"), seen.keySet());
+        assertEquals(java.util.Set.of("id", "targetProfitPercent", "operatorCredit"), ((List<Map<String, Object>>) seen.get("items")).get(0).keySet());
+        var operators = new OperatorAccess(db);
+        User admin = new User(); admin.setId(7L); admin.setRole(UserRole.ADMIN);
+        User owner = new User(); owner.setId(8L); owner.setRole(UserRole.SUPER_ADMIN);
+        assertTrue(operators.limited(admin, 1L)); assertFalse(operators.limited(admin, 2L)); assertFalse(operators.limited(owner, 1L)); assertFalse(operators.limited(admin, 99L));
+        db.execute("INSERT INTO user_location_access VALUES (7, 2, true), (7, 1, false)");
+        assertFalse(operators.limitedAnywhere(admin));
+        db.execute("UPDATE user_location_access SET active = true");
+        assertTrue(operators.limitedAnywhere(admin));
     }
 }

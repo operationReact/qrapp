@@ -23,6 +23,7 @@ import AdminMenuItem from "@/components/admin/AdminMenuItem";
 import MenuItemEditModal from "@/components/MenuItemEditModal";
 import { Button } from "@/components/ui/button";
 import AdminMenuFilters from "@/components/admin/AdminMenuFilters";
+import { RequestSheet } from "@/components/menu-reviews/RequestSheet";
 import BulkCostEditSheet from "@/components/admin/BulkCostEditSheet";
 import MissingImagesSheet from "@/components/admin/MissingImagesSheet";
 import MenuImageBatchPanel from "@/components/admin/MenuImageBatchPanel";
@@ -85,6 +86,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
     const queryClient = useQueryClient();
     const [editingItem, setEditingItem] = useState(null);
     const [bulkCostOpen, setBulkCostOpen] = useState(false);
+    const [askingItem, setAskingItem] = useState(null);
     const [missingImagesOpen, setMissingImagesOpen] = useState(false);
     const [filterSheetOpen, setFilterSheetOpen] = useState(false);
     const [brokenImageIds, setBrokenImageIds] = useState(() => new Set());
@@ -166,7 +168,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
       if (!costed.length) return null;
       if (!pricing.terms) return null;
       // Profit compared with cost, the same measure each dish and the price editor use.
-      const sum = costed.reduce((acc, m) => acc + profitAfterCharges(m.price, m.estimatedCost, pricing.gstRate(m.id), pricing.terms).percent, 0);
+      const sum = costed.reduce((acc, m) => acc + profitAfterCharges(m.price, m.estimatedCost, pricing.gstRate(m.id), pricing.terms, pricing.saved(m.id)?.targetProfitPercent).percent, 0);
       return Math.round(sum / costed.length);
     }, [menu, pricing]);
 
@@ -353,7 +355,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
             <div className="bb-catalog-metrics">
               <div><strong>{totalItems}</strong><span>Items</span></div>
               <div><strong>{allCategories.length}</strong><span>Categories</span></div>
-              <div><strong>{avgProfit == null ? "—" : avgProfit+"%"}</strong><span>Avg. profit</span></div>
+              {!pricing.operatorView && <div><strong>{avgProfit == null ? "—" : avgProfit+"%"}</strong><span>Avg. profit</span></div>}
             </div>
             <div className="bb-catalog-actions bb-catalog-actions-single">
               <button type="button" className="bb-catalog-primary" onClick={() => navigate({ to: "/admin/manage-menu" })}><PlusIcon weight="bold" aria-hidden="true"/> Add item</button>
@@ -391,7 +393,7 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
 
         <div className="bb-catalog-health" aria-label="Catalog maintenance">
           <div className="bb-catalog-health-actions">
-            <button type="button" className="bb-catalog-issue" onClick={()=>setBulkCostOpen(true)}><CurrencyInrIcon/><strong>{missingCostCount}</strong> Missing costs</button>
+            {!pricing.operatorView && <button type="button" className="bb-catalog-issue" onClick={()=>setBulkCostOpen(true)}><CurrencyInrIcon/><strong>{missingCostCount}</strong> Missing costs</button>}
             <button type="button" className="bb-catalog-issue" onClick={()=>setMissingImagesOpen(true)}><ImageIcon/><strong>{totalMissingImageCount}</strong> Missing images</button>
           </div>
           <div className="bb-catalog-batch-line">
@@ -429,6 +431,9 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
                   onDelete={handleDeleteConfirm}
                   onQuickUpdate={handleQuickUpdate}
                   onSetCost={handleSetCost}
+                  promised={pricing.saved(item.id)?.targetProfitPercent}
+                  operatorCredit={pricing.operatorView ? pricing.saved(item.id)?.operatorCredit ?? null : undefined}
+                  onAskChange={setAskingItem}
                   onImageError={(id) => setBrokenImageIds((previous) => {
                     if (previous.has(id)) return previous;
                     return new Set([...previous, id]);
@@ -519,6 +524,8 @@ export const Route = createFileRoute("/admin/(menu)/menu")({
           onClose={() => setEditingItem(null)}
           onSuccess={handleEditSuccess}
         />
+
+        {askingItem && <RequestSheet item={askingItem} profit={pricing.saved(askingItem.id)?.targetProfitPercent} locationId={activeLocationId} onClose={() => setAskingItem(null)} />}
 
         <BulkCostEditSheet
           open={bulkCostOpen}

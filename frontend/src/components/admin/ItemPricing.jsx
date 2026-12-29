@@ -1,11 +1,11 @@
 import PropTypes from "prop-types";
 import { useState } from "react";
 import ValueDial from "@/components/admin/ValueDial";
-import { autoPrice, feeLines, isVendor, lowestPrice, percentText, profitOnCost, splitPrice } from "@/lib/itemPricing";
+import { autoPrice, feeLines, isVendor, lowestForBro, lowestPrice, operatorPaid, percentText, profitOnCost, splitPrice } from "@/lib/itemPricing";
 import "@/styles/item-pricing.css";
 
 const rupee = value => `₹${Math.abs(Number(value)).toFixed(2)}`;
-const COLORS = { cost: "#a8a29e", profit: "#1d6f5c", platform: "#9f1b32", revenue: "#c8485e", feesTax: "#e3a3ad", gst: "#e3a63a", gateway: "#7c8fb0" };
+const COLORS = { cost: "#a8a29e", profit: "#1d6f5c", platform: "#9f1b32", revenue: "#c8485e", feesTax: "#e3a3ad", gst: "#e3a63a", gateway: "#7c8fb0", extra: "#5b2f91" };
 
 /** Where every rupee of the price goes, one charge to a row. The rows add up to the price. */
 function rowsOf(split, terms, gstRate) {
@@ -17,6 +17,7 @@ function rowsOf(split, terms, gstRate) {
     operator && { key: "revenue", name: `Revenue share, ${percentText(terms.revenueShare)}`, value: split.revenueShare },
     split.feesTax > 0 && { key: "feesTax", name: `GST on both fees, ${percentText(terms.commissionTax)}`, value: split.feesTax },
     { key: "gst", name: `GST on food, ${percentText(gstRate)}`, value: split.gst },
+    split.extra !== 0 && { key: "extra", name: split.extra < 0 ? "Difference, paid by Bro & Bro" : "Extra, kept by Bro & Bro", value: split.extra, loss: split.extra < 0 },
     { key: "gateway", name: `Online payment fee, ${percentText(terms.gatewayFee)} + GST`, value: split.gateway },
   ].filter(Boolean);
 }
@@ -27,8 +28,8 @@ Cell.propTypes = { value: PropTypes.number.isRequired, percent: PropTypes.number
 /** The price of one dish. Pick a number and slide it; the price, the profit and every charge follow. */
 export default function ItemPricing({ form, onPrice, onCost, onProfit, terms, gstRate, failed }) {
   const [picked, setPicked] = useState("cost");
-  const operator = isVendor(terms), split = splitPrice(form.price, form.estimatedCost, gstRate, terms);
-  const suggested = autoPrice(form.estimatedCost, form.targetProfit, gstRate, terms), lowest = lowestPrice(form.estimatedCost, 0, gstRate, terms);
+  const operator = isVendor(terms), split = splitPrice(form.price, form.estimatedCost, gstRate, terms, form.targetProfit);
+  const suggested = autoPrice(form.estimatedCost, form.targetProfit, gstRate, terms), lowest = operator ? lowestForBro(form.estimatedCost, form.targetProfit, gstRate, terms) : lowestPrice(form.estimatedCost, 0, gstRate, terms), paid = operator ? operatorPaid(form.estimatedCost, form.targetProfit) : null;
   const rows = split ? rowsOf(split, terms, gstRate) : [], loss = split?.profit < 0, percent = split?.profit == null ? null : profitOnCost(split.profit, split.cost);
   const fees = split && operator ? feeLines(split, terms) : null;
   const numbers = [
@@ -48,10 +49,12 @@ export default function ItemPricing({ form, onPrice, onCost, onProfit, terms, gs
         hint={now.key === "profit" ? "Slide or type, % of cost" : "Slide, or tap to type"} onChange={value => now.change({ target: { value } })} />
       {terms && <p className="ip-auto">{form.autoPrice && suggested !== null ? "Selling price is worked out for you, ending in 0, 5 or 9"
         : percent === null ? "Set the cost and profit, and the price is worked out for you"
-          : "You set the price, so the profit follows it"}</p>}
+          : operator ? "You set the price. The operator's profit stays the same" : "You set the price, so the profit follows it"}
+        {operator && !form.autoPrice && suggested !== null && suggested !== Number(form.price) && <button type="button" onClick={() => onProfit({ target: { value: form.targetProfit } })}>Use ₹{suggested}</button>}</p>}
       {split && <div className="ip-earn" aria-live="polite">
-        <p data-loss={loss || undefined}>{operator ? (loss ? "Operator loses" : "Operator profit") : (loss ? "You lose" : "Your profit")}<strong>{split.profit === null ? "Set the cost" : rupee(split.profit)}</strong>{percent !== null && <span>{Math.abs(percent)}% of cost</span>}</p>
-        {operator && <p>Bro &amp; Bro earns<strong>{rupee(split.fees)}</strong><span>{split.feesTax > 0 ? "after paying GST" : "from fees"}</span></p>}
+        {paid !== null ? <p>Operator is paid<strong>{rupee(paid)}</strong><span>cost + {percentText(form.targetProfit)} profit</span></p>
+          : <p data-loss={loss || undefined}>{operator ? (loss ? "Operator loses" : "Operator profit") : (loss ? "You lose" : "Your profit")}<strong>{split.profit === null ? "Set the cost" : rupee(split.profit)}</strong>{percent !== null && <span>{Math.abs(percent)}% of cost</span>}</p>}
+        {operator && <p data-loss={split.broEarns < 0 || undefined}>{split.broEarns < 0 ? "Bro & Bro loses" : "Bro & Bro earns"}<strong>{rupee(split.broEarns)}</strong><span>{split.feesTax > 0 ? "after paying GST" : "from fees"}</span></p>}
       </div>}
     </div>
     {split && <section className="ip-card" aria-label="Where the money goes">
@@ -63,9 +66,9 @@ export default function ItemPricing({ form, onPrice, onCost, onProfit, terms, gs
       <h3>Bro &amp; Bro fees</h3><p className="ip-small">Taken on {rupee(split.paid - split.gst)}, the price before food GST</p>
       <table><thead><tr><th scope="col">Fee</th><th scope="col">Amount</th><th scope="col">GST {percentText(terms.commissionTax)}</th><th scope="col">Total</th></tr></thead>
         <tbody>{fees.lines.map(line => <tr key={line.name}><th scope="row">{line.name}<small>{line.note}</small></th><Cell value={line.fee} percent={line.rate} /><Cell value={line.tax} percent={line.taxRate} /><Cell value={line.fee + line.tax} percent={line.rate + line.taxRate} /></tr>)}</tbody>
-        <tfoot><tr><th scope="row">Operator pays</th><Cell value={fees.total.fee} percent={fees.total.rate} /><Cell value={fees.total.tax} percent={fees.total.taxRate} /><Cell value={fees.total.fee + fees.total.tax} percent={fees.total.rate + fees.total.taxRate} /></tr></tfoot></table>
+        <tfoot><tr><th scope="row">Total</th><Cell value={fees.total.fee} percent={fees.total.rate} /><Cell value={fees.total.tax} percent={fees.total.taxRate} /><Cell value={fees.total.fee + fees.total.tax} percent={fees.total.rate + fees.total.taxRate} /></tr></tfoot></table>
     </section>}
-    {split && <p className="ip-small">{lowest !== null && <>{operator ? "The operator loses" : "You lose"} money below <b>₹{lowest}</b>. </>}Cash and wallet orders have no online payment fee.</p>}
+    {split && <p className="ip-small">{lowest !== null && <>{operator ? "Bro & Bro loses" : "You lose"} money below <b>₹{lowest}</b>. </>}Cash and wallet orders have no online payment fee.</p>}
   </div>;
 }
 ItemPricing.propTypes = {

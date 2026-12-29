@@ -56,14 +56,15 @@ public class OperatorSettlementController {
         db.queryForList("SELECT o.id FROM orders o JOIN operator_settlement_draft_line dl ON dl.order_id=o.id WHERE dl.draft_id=? ORDER BY o.id FOR UPDATE OF o",id);
         if(db.queryForObject(DRIFT,Integer.class,id)>0)throw conflict("order_changed_reconcile_before_payment");
     }
+    /** Orders with an approved payout must still match the bank, but their payment fee is ours, not the operator's. */
     private Map<String,Object> gatewayTotals(long id){
         return db.queryForMap("""
             SELECT count(*) FILTER(WHERE o.payment_method='RAZORPAY') AS "gatewayOrders",
               count(*) FILTER(WHERE o.payment_method='RAZORPAY' AND g.payment_id=o.razorpay_payment_id
                 AND g.gateway_order_id=o.razorpay_order_id AND g.captured_amount=o.grand_total AND g.refunded_amount=0
                 AND g.checked_at>=now()-interval '12 hours' AND a.outcome='MATCHED') AS "matchedOrders",
-              coalesce(sum(g.fee_including_tax) FILTER(WHERE o.payment_method='RAZORPAY'),0) AS "gatewayFees",
-              count(*) FILTER(WHERE o.payment_method IS DISTINCT FROM 'RAZORPAY') AS "otherOrders"
+              coalesce(sum(g.fee_including_tax) FILTER(WHERE o.payment_method='RAZORPAY' AND dl.operator_credit IS NULL),0) AS "gatewayFees",
+              count(*) FILTER(WHERE o.payment_method IS DISTINCT FROM 'RAZORPAY' AND dl.operator_credit IS NULL) AS "otherOrders"
             FROM operator_settlement_draft_line dl JOIN orders o ON o.id=dl.order_id
             LEFT JOIN operator_gateway_reconciliation g ON g.order_id=o.id
             LEFT JOIN operator_gateway_reconciliation_attempt a ON a.order_id=o.id

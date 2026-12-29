@@ -1,32 +1,39 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isChanged, operatorGets, priceOf, pricingForm, suggestionFrom } from "./menuReviews.js";
-import { pricingChange } from "./itemPricing.js";
+import { movedNumbers, operatorPaid, pricingForm, readNumbers, sheetStatus, sheetSummary } from "./menuReviews.js";
+import { pricingChange, splitPrice } from "./itemPricing.js";
 
 const terms = { operatingModel: "OPERATOR_MANAGED", platformFee: 7, revenueShare: 10, gatewayFee: 1.99, gatewayTax: 18, commissionTax: 18 };
-const item = { cost: 50, profitPercent: 50, suggestedCost: null, suggestedProfitPercent: null, sellingPrice: null, note: null, gstRate: 5 };
+const item = { cost: 50, profitPercent: 50, sellingPrice: null, gstRate: 5 };
 
 test("an item opens with the operator's numbers and a price worked out from them", () => {
   assert.deepEqual(pricingForm(item, terms), { price: "100", estimatedCost: "50", targetProfit: "50", autoPrice: true });
-  assert.equal(operatorGets(50, 50), 75);
-  assert.equal(isChanged(item), false);
+  assert.equal(pricingForm({ ...item, sellingPrice: 110 }, terms).price, "110");
 });
-test("our suggestion takes over, and what they sent can be brought back", () => {
-  const ours = { ...item, suggestedProfitPercent: 40 };
-  assert.equal(priceOf(ours, terms), 95); assert.equal(isChanged(ours), true);
-  assert.equal(pricingForm(ours, terms, true).targetProfit, "50");
-  const byHand = { ...item, sellingPrice: 110 };
-  assert.deepEqual([pricingForm(byHand, terms).price, pricingForm(byHand, terms).autoPrice, isChanged(byHand)], ["110", false, false]);
-  assert.equal(isChanged({ ...item, note: "What size?" }), true);
-});
-test("a price set by hand is kept, and a worked-out one is left to the server", () => {
+test("we may set any price without asking; a new cost or profit needs the operator", () => {
   const form = pricingForm(item, terms);
-  assert.deepEqual(suggestionFrom(pricingChange(form, "targetProfit", "40", 5, terms), " Too high ").suggestion, { cost: 50, profitPercent: 40, sellingPrice: null, note: "Too high" });
-  assert.equal(suggestionFrom(pricingChange(form, "price", "110", 5, terms), "").suggestion.sellingPrice, 110);
+  assert.equal(movedNumbers(pricingChange(form, "price", "89", 5, terms), item), false);
+  assert.equal(movedNumbers(pricingChange(form, "targetProfit", "40", 5, terms), item), true);
+  assert.equal(movedNumbers(pricingChange(form, "estimatedCost", "45", 5, terms), item), true);
+  assert.equal(movedNumbers({ ...form, targetProfit: "" }, item), true);
 });
-test("a loss or a missing number is explained, not saved", () => {
-  const form = pricingForm(item, terms);
-  assert.match(suggestionFrom(pricingChange(form, "price", "50", 5, terms), "").problem, /loses money/);
-  assert.match(suggestionFrom({ ...form, estimatedCost: "" }, "").problem, /costs/);
-  assert.match(suggestionFrom({ ...form, price: "" }, "").problem, /selling price/);
+test("the operator is paid the same whatever the price, and we carry the difference", () => {
+  assert.equal(operatorPaid(50, 50), 75); assert.equal(operatorPaid("", 50), null);
+  for (const price of [60, 89, 100, 102, 150]) {
+    const split = splitPrice(price, 50, 5, terms, 50);
+    assert.equal(split.profit, 25);
+    assert.equal(Math.round((split.cost + split.profit + split.fees + split.feesTax + split.gst + split.gateway + split.extra) * 100), price * 100);
+  }
+  assert.equal(splitPrice(100, 50, 5, terms, 50).broEarns, 14.98);
+  assert.ok(splitPrice(60, 50, 5, terms, 50).broEarns < 0);
+});
+test("a sheet shows what it still needs", () => {
+  assert.equal(sheetStatus({ waiting: 1, asked: 2, approved: 3, rejected: 0 }), "WAITING");
+  assert.equal(sheetStatus({ waiting: 0, asked: 2, approved: 3, rejected: 0 }), "ASKED");
+  assert.equal(sheetStatus({ waiting: 0, asked: 0, approved: 0, rejected: 1 }), "REJECTED");
+  assert.equal(sheetSummary({ waiting: 1, asked: 0, approved: 3, rejected: 0 }), "1 to decide, 3 approved");
+});
+test("missing or impossible numbers are explained", () => {
+  assert.match(readNumbers("", "50").problem, /costs/); assert.match(readNumbers("50", "").problem, /profit/); assert.match(readNumbers("50", "1001").problem, /profit/);
+  assert.deepEqual(readNumbers("50.5", "0").numbers, { cost: 50.5, profitPercent: 0 });
 });

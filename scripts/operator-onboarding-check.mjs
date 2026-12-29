@@ -7,7 +7,7 @@ assert(out, "SCREENSHOT_DIR required");
 await mkdir(out, { recursive: true });
 const token = "A".repeat(43), headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 const inked = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="200"><rect width="600" height="200" fill="#fff"/><path d="M20 130C90 20 130 20 120 110S190 60 220 110s60-50 90 0 80-60 260-30" fill="none" stroke="#1b2f8f" stroke-width="7"/></svg>`)}`;
-const terms = Array.from({ length: 14 }, (_, n) => `${n + 1}. Sample clause\nThis is sample wording that stands in for the real agreement. It runs for a few lines so that the page has a realistic length.\n- First sample point\n- Second sample point`).join("\n\n");
+const terms = Array.from({ length: 14 }, (_, n) => `${n + 1}. Sample clause\nThis is sample wording that stands in for the real agreement. It runs for a few lines so that the page has a realistic length.\n- First sample point\n- Second sample point`).join("\n\n") + "\n\n15. Party orders: extra business for you\nSample wording.\n\n16. Extra income from Bro & Bro products\nSample wording.";
 const invitation = more => ({ signed: false, locationName: "Sample Towers", businessName: "Sample Food Services", contactName: "Ravi Sample", phone: "+910000000021", email: "ravi@example.invalid", terms, offerHash: "h".repeat(64), settlementCycle: "WEEKLY", reviewNote: null, bankEnding: null, companySigner: { name: "Sample Owner", title: "Director", signature: inked, signedAt: "2026-12-29T10:00:00Z" }, details: { legalName: "Sample Food Services" }, ...more });
 const browser = await chromium.launch({ headless: true });
 
@@ -42,7 +42,7 @@ try {
     await page.getByRole("button", { name: "Meals" }).click(); assert.equal(await total.innerText(), "₹100");
     const cost = page.getByLabel("What it costs you to make"), profit = page.getByLabel("Profit you expect");
     await cost.fill("60"); await profit.fill("50"); assert.equal(await total.innerText(), "₹90"); await page.getByText("₹4,500").waitFor();
-    await page.getByText("It's our aim, not a guarantee").scrollIntoViewIfNeeded(); await page.getByText("Revenue share").waitFor(); await look("2-pay-more");
+    await page.getByRole("heading", { name: "Two more ways to earn" }).evaluate(el => el.scrollIntoView()); await look("2-pay-extra"); await page.getByText("Once approved, what you receive for each one sold is fixed.").scrollIntoViewIfNeeded(); await page.getByText("Revenue share").waitFor(); await look("2-pay-more");
     await main.click(); await page.getByRole("heading", { name: "The agreement" }).waitFor(); await page.getByText("The menu and the selling prices").waitFor(); await quiet(page); await look("3-agreement");
     await main.click(); await page.getByRole("heading", { name: "Your business" }).waitFor();
     await main.click(); await page.getByText("Choose one.").waitFor();
@@ -116,7 +116,7 @@ try {
     await page.getByRole("button", { name: "Invite operator" }).first().click(); let sheet = page.getByRole("dialog"); await sheet.getByText("Read and sign the operator agreement first.").waitFor(); assert.ok(await sheet.getByRole("button", { name: "Send invitation" }).isDisabled());
     await sheet.getByRole("button", { name: "Close" }).last().click(); await area.getByRole("button", { name: "Read and sign" }).click();
     sheet = page.getByRole("dialog"); const words = await sheet.getByLabel("Terms and conditions").inputValue();
-    for (const need of ["making cost Rs 20, expected profit 100%. Your profit is Rs 20. The final amount credited to you is Rs 40", "Bro & Bro has the final say on the menu", "only we can change it", "our aim, not a guarantee"]) assert.ok(words.includes(need), need);
+    for (const need of ["making cost Rs 20, expected profit 100%. Your profit is Rs 20. The final amount credited to you is Rs 40", "Bro & Bro has the final say on the menu", "only we can change it", "An item is not on the menu until we approve it", "Once you accept an order we give you, you must prepare it in full", "This is extra income for you"]) assert.ok(words.includes(need), need);
     assert.doesNotMatch(words, /₹|[‘’“”–—]/, "The PDF can only print plain letters"); await look("2-agreement");
     await sheet.getByRole("button", { name: /^Next/ }).click(); await sheet.getByRole("checkbox").check(); await look("3-sign"); await sheet.getByRole("button", { name: "Save and sign" }).click();
     await area.getByText("Signed by Sample Director").waitFor(); assert.equal(sent.at(-1)[1].useCompanySignature, true); await look("4-list");

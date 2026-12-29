@@ -17,9 +17,9 @@ import org.springframework.cache.annotation.CacheEvict;
 import java.security.Principal;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.broandbro.qrapp.entity.User;
-import com.broandbro.qrapp.entity.UserRole;
 import org.springframework.web.server.ResponseStatusException;
 import com.broandbro.qrapp.service.LocationAccessService;
+import com.broandbro.qrapp.service.OperatorAccess;
 import com.broandbro.qrapp.service.UserService;
 
 /**
@@ -42,6 +42,7 @@ public class BulkMenuUploadController {
     private final BulkMenuUploadService uploadService;
     private final LocationAccessService locationAccessService;
     private final UserService userService;
+    private final OperatorAccess operators;
 
     // =========================================================================
     // POST /admin/menu/bulk-upload/validate
@@ -94,7 +95,7 @@ public class BulkMenuUploadController {
             @RequestBody BulkMenuCommitRequest request,
             Principal principal) {
         if (reviewOnly(requireLocationAccess(request.getLocationId(), principal), request.getLocationId()))
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Send this menu to Bro & Bro. They check the prices and put it live.");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Send this menu to Bro & Bro. Each item goes on the menu once they approve it.");
 
         String adminUser = principal != null ? principal.getName() : "unknown";
         int rowCount = request.getRows() == null ? 0 : request.getRows().size();
@@ -121,7 +122,7 @@ public class BulkMenuUploadController {
 
     /** At an operator's location, Bro & Bro decides the selling price, so only a super admin puts an uploaded menu live. */
     private boolean reviewOnly(User user, Long locationId) {
-        return user.getRole() != UserRole.SUPER_ADMIN && uploadService.pricer(locationId).operator();
+        return operators.limited(user, locationId);
     }
 
     // =========================================================================

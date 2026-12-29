@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiClient } from "@/services";
 
-/** What this location takes out of a price, and each dish's GST rate and saved profit %. */
+/** What this location takes out of a price, and each dish's GST rate and saved profit %. An operator (`operatorView`) gets no charges, only what they are paid. */
 export function useItemPricing(locationId) {
   const query = useQuery({
     queryKey: ["item-pricing", locationId],
@@ -15,8 +15,9 @@ export function useItemPricing(locationId) {
     const byId = new Map((data?.items || []).map(row => [row.id, row]));
     return {
       terms: data?.terms || null, isError: query.isError, isLoading: query.isLoading,
+      operatorView: data?.operatorView === true, isSuccess: query.isSuccess,
       saved: id => byId.get(id),
       gstRate: id => Number(byId.get(id)?.gstRate ?? data?.terms?.defaultGstRate ?? 0),
     };
-  }, [data, query.isError, query.isLoading]);
+  }, [data, query.isError, query.isLoading, query.isSuccess]);
 }

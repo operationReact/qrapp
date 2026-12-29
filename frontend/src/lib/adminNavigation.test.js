@@ -17,7 +17,7 @@ test("all 55 existing admin routes are unique and assigned to a section", () => 
 test("role filtering retains admin boundaries and limited kitchen / manager navigation", () => {
   const paths = role => visible(role).flatMap(group => group.items.map(item => item.to));
   assert.deepEqual(paths(ROLE.KITCHEN_STAFF), ["/admin/kitchen-queue"]);
-  assert.deepEqual(paths(ROLE.MANAGER).sort(), ["/admin/kitchen-queue","/admin/help-desk","/admin/menu","/admin/menu-categories","/admin/menu-bulk-upload","/admin/menu-image-studio","/admin/menu-trash","/admin/mrp-product","/admin/mrp-categories","/admin/global-products","/admin/stock-management"].sort());
+  assert.deepEqual(paths(ROLE.MANAGER).sort(), ["/admin/kitchen-queue","/admin/help-desk","/admin/menu","/admin/menu-categories","/admin/menu-bulk-upload","/admin/menu-reviews","/admin/menu-image-studio","/admin/menu-trash","/admin/mrp-product","/admin/mrp-categories","/admin/global-products","/admin/stock-management"].sort());
   assert.ok(paths(ROLE.ADMIN).includes("/admin/staff-attendance"));
   assert.ok(!paths(ROLE.ADMIN).includes("/admin/cost-expenses"));
   assert.ok(!paths(ROLE.ADMIN).includes("/admin/control-center"));
@@ -28,7 +28,6 @@ test("role filtering retains admin boundaries and limited kitchen / manager navi
   assert.ok(paths(ROLE.SUPER_ADMIN).includes("/admin/company-documents"));
   assert.ok(!paths(ROLE.ADMIN).includes("/admin/company-documents"));
   assert.ok(paths(ROLE.SUPER_ADMIN).includes("/admin/menu-reviews"));
-  assert.ok(!paths(ROLE.ADMIN).includes("/admin/menu-reviews"));
   assert.deepEqual(paths(ROLE.CUSTOMER), []);
 });
 test("section membership matches task workflow", () => {
@@ -66,4 +65,14 @@ test("Menu Visibility is Super Admin only and can't be hidden", () => {
   const shown = applyNavigationVisibility(visible(ROLE.SUPER_ADMIN), { hiddenSections: ["Administration"], hiddenPages: ["/admin/menu-visibility"] });
   assert.deepEqual(shown.find(g => g.section === "Administration").items.map(i => i.to), ["/admin/menu-visibility"]);
   assert.ok(!applyNavigationVisibility(visible(ROLE.ADMIN), { hiddenSections: ["Administration"], hiddenPages: [] }).some(g => g.section === "Administration"));
+});
+
+import { applyOperatorNavigation, hiddenFromOperator } from "./adminNavigation.js";
+test("an operator gets the price review and loses what only Bro & Bro decides; other admins are unchanged", () => {
+  const paths = operator => applyOperatorNavigation(visible(ROLE.ADMIN), operator).flatMap(g => g.items.map(i => i.to));
+  assert.ok(paths(true).includes("/admin/menu-reviews")); assert.ok(!paths(false).includes("/admin/menu-reviews"));
+  for (const p of ["/admin/curated-combos", "/admin/mrp-product", "/admin/item-recommendations", "/admin/promotions", "/admin/financial-review"]) {
+    assert.ok(!paths(true).includes(p), p); assert.ok(paths(false).includes(p), p); assert.ok(hiddenFromOperator(p), p);
+  }
+  for (const p of ["/admin", "/admin/menu", "/admin/kitchen-queue", "/admin/my-agreements", "/admin/party-orders"]) { assert.ok(paths(true).includes(p), p); assert.ok(!hiddenFromOperator(p), p); }
 });

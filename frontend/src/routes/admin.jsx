@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, useLocation } from "@tanstack/react-router";
+import { createFileRoute, Navigate, Outlet, useLocation } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { AdminSidebar, AdminLocationSelector } from "@/components/admin/AdminSidebar";
 import { SidebarInset, SidebarProvider, useSidebar } from "@/components/ui/sidebar";
@@ -8,9 +8,11 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeftIcon, CaretRightIcon, SidebarIcon } from "@phosphor-icons/react";
 import { RoleGuard } from "@/components/RoleGuard";
 import { CAN_ACCESS_ADMIN, canAccessAdmin } from "@/lib/roles";
-import { ADMIN_NAVIGATION, recommendationWorkspacePath } from "@/lib/adminNavigation";
+import { ADMIN_NAVIGATION, hiddenFromOperator, recommendationWorkspacePath } from "@/lib/adminNavigation";
+import { useOperatorView } from "@/hooks/useOperatorView";
 import { cn } from "@/lib/utils";
 
+const TO_DASHBOARD = <Navigate to="/admin" replace />; // One element, so that it moves once.
 export const Route = createFileRoute("/admin")({ component: AdminLayout });
 
 const SECTION_LABELS = { Menu: "Menu Management", Offers: "Marketing", Analytics: "Reports" };
@@ -53,7 +55,7 @@ function SubPageHeader({ title, caption, showBack = false, trailing, mobileOnly 
 
 function AdminLayoutContent() {
   const { pathname } = useLocation();
-  const { setOpenMobile } = useSidebar();
+  const { setOpenMobile } = useSidebar(), operatorView = useOperatorView();
   useEffect(() => { setOpenMobile(false); }, [pathname, setOpenMobile]);
   const isDashboard = pathname === "/admin" || pathname === "/admin/";
   const isPartnerManagement = pathname === "/admin/partners" || pathname.startsWith("/admin/partners/") || pathname === "/admin/company-documents"; // Full-page screens with their own heading.
@@ -100,7 +102,7 @@ function AdminLayoutContent() {
               trailing={showTopBar && !isPartnerManagement && !isCostExpenses ? <AdminLocationSelector variant="flat" /> : undefined}
             />
           )}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col"><Outlet /></div>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">{operatorView && hiddenFromOperator(recommendationWorkspacePath(pathname)) ? TO_DASHBOARD : <Outlet />}</div>
         </SidebarInset>
       </>
   );

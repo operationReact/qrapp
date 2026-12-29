@@ -10,8 +10,10 @@ import { useAuth } from "@/context/AuthContext";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { cn } from "@/lib/utils";
 import { canAccessAdmin, hasRole } from "@/lib/roles";
-import { ADMIN_NAVIGATION, EMPTY_NAVIGATION_VISIBILITY, applyNavigationVisibility, recommendationWorkspacePath } from "@/lib/adminNavigation";
+import { ADMIN_NAVIGATION, EMPTY_NAVIGATION_VISIBILITY, applyNavigationVisibility, applyOperatorNavigation, recommendationWorkspacePath } from "@/lib/adminNavigation";
 import { ALL_LOCATIONS } from "@/lib/allLocations";
+import { useOperatorView } from "@/hooks/useOperatorView";
+import { menuWaitingOptions } from "@/services/menu-review-service";
 import { partyOrdersOptions } from "@/query/options/party-orders";
 import { atLocation, needsTeam } from "@/lib/partyOrders";
 import { useEffect, useId, useRef, useState } from "react";
@@ -31,7 +33,7 @@ function NavItem({ to, label, icon: Icon = TerminalWindowIcon, active, alertCoun
           <Icon weight={active ? "fill" : "regular"} className="bb-nav-icon" aria-hidden="true" />
           <span className="bb-nav-text">{label}</span>
           {hiddenForOthers && <EyeOff className="bb-nav-hidden-mark" aria-label="Hidden from other admins" />}
-          {alertCount > 0 && <span className="bb-nav-badge" aria-label={alertCount + (label === "Party Orders" ? " parties need you" : " pending orders")}>{alertCount > 9 ? "9+" : alertCount}</span>}
+          {alertCount > 0 && <span className="bb-nav-badge" aria-label={alertCount + (label === "Party Orders" ? " parties need you" : label === "Menu Price Review" ? " items need you" : " pending orders")}>{alertCount > 9 ? "9+" : alertCount}</span>}
         </Link>} />
     </SidebarMenuItem>
   );
@@ -117,12 +119,14 @@ export function AdminSidebar() {
   const visibility = visibilityQuery.data || EMPTY_NAVIGATION_VISIBILITY;
   const hiddenSections = new Set(visibility.hiddenSections || []);
   const hiddenPages = new Set(visibility.hiddenPages || []);
-  const visibleGroups = isSuperAdmin ? roleGroups : applyNavigationVisibility(roleGroups, visibility);
+  const operatorView = useOperatorView();
+  const visibleGroups = isSuperAdmin ? roleGroups : applyNavigationVisibility(applyOperatorNavigation(roleGroups, operatorView), visibility);
   // Party bookings waiting for a price, a payment check or a call.
   const partiesOpen = visibleGroups.some(group => group.items.some(item => item.to === "/admin/party-orders"));
   const partiesQuery = useQuery({ ...partyOrdersOptions, enabled: partiesOpen, refetchInterval: 120_000 });
   const partyCount = partiesOpen ? atLocation(partiesQuery.data, isAllLocations ? null : activeLocationId).filter(needsTeam).length : 0;
-  const countOf = item => item.label === "Kitchen Queue" ? alertCount : item.label === "Party Orders" ? partyCount : 0;
+  const menuQuery = useQuery({ ...menuWaitingOptions(isSuperAdmin ? null : activeLocationId), enabled: isSuperAdmin || operatorView });
+  const countOf = item => item.label === "Kitchen Queue" ? alertCount : item.label === "Party Orders" ? partyCount : item.to === "/admin/menu-reviews" ? menuQuery.data?.count || 0 : 0;
   const sectionCount = items => items.reduce((sum, item) => sum + countOf(item), 0);
   const activeNavPath = getActiveNavPath(pathname, visibleGroups.flatMap(group => group.items.map(item => item.to)));
   const collapsed = !isMobile && state === "collapsed";

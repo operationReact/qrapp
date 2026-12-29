@@ -33,6 +33,7 @@ import ClassificationSection from "@/components/admin/ClassificationSection";
 import { cn } from "@/lib/utils";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 
+const ASK_FIRST = <Navigate to="/admin/menu-reviews" search={{ add: true }} replace />; // One element, so that it moves once.
 export const Route = createFileRoute("/admin/(menu)/manage-menu")({
   component: AdminCreateMenuPage,
 });
@@ -301,6 +302,8 @@ function AdminCreateMenuPage() {
     return `${baseURL}${url}`;
   };
 
+  // An operator's new item goes to Bro & Bro first.
+  if (pricing.operatorView) return ASK_FIRST;
   if (!isAdmin && !isSuperUser) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }

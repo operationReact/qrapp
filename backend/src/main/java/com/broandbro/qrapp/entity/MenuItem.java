@@ -176,6 +176,17 @@ public class MenuItem {
     @JsonIgnore
     private java.math.BigDecimal targetProfitPercent;
 
+    /** What an operator is paid for each one sold: the approved cost plus the approved profit. Null = not approved, or not run by an operator. */
+    @Column(name = "operator_credit", precision = 10, scale = 2)
+    @JsonIgnore
+    private java.math.BigDecimal operatorCredit;
+
+    /** Follows the cost and profit. Only Bro &amp; Bro changes those two at an operator's location, so a change is an approval. */
+    public void agreeOperatorCredit(boolean runByOperator) {
+        operatorCredit = runByOperator && estimatedCost != null && estimatedCost.signum() > 0 && targetProfitPercent != null
+                ? estimatedCost.multiply(targetProfitPercent.add(java.math.BigDecimal.valueOf(100))).divide(java.math.BigDecimal.valueOf(100), 2, java.math.RoundingMode.HALF_UP) : null;
+    }
+
     @Column(name = "image_prompt_hash")
     private String imagePromptHash;
 

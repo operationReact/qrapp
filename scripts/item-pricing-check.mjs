@@ -73,15 +73,15 @@ try {
   for (const width of [320, 360, 390, 1280]) {
     const { page, context, saved } = await open(1, width, "/admin/menu");
     const panel = await editor(page), fees = panel.getByRole("region", { name: "Bro & Bro fees" });
-    // 50% was saved, but at Rs 69 the operator really makes 45%, so that is what shows. Asking for 50% needs Rs 72, which becomes Rs 70.
-    await panel.getByText("You set the price, so the profit follows it").waitFor(); await panel.getByText("Operated by").waitFor();
-    assert.equal(await tile(panel, "Operator profit"), "45%");
-    await pick(panel, "Operator profit"); await box(panel, "Operator profit").fill("50"); assert.equal(await tile(panel, "Selling price"), "₹70"); await pick(panel, "Cost to make");
+    // The agreed 50% is what the operator is paid at any price. Rs 69 was set by hand; from the 50% it works out to Rs 70.
+    await panel.getByText("The operator's profit stays the same").waitFor(); await panel.getByText("Operated by").waitFor();
+    assert.equal(await tile(panel, "Operator profit"), "50%"); await panel.getByText("₹52.50").waitFor();
+    await panel.getByRole("button", { name: "Use ₹70" }).click(); assert.equal(await tile(panel, "Selling price"), "₹70"); await panel.getByText("worked out for you").waitFor(); await pick(panel, "Cost to make");
     assert.equal(await box(panel, "Cost to make").evaluate(el => getComputedStyle(el).fontSize), "32px", "The number is shrunk by the form's own input styles");
     await inView(page, panel, width); await fits(panel, "Pricing"); await page.screenshot({ path: `${out}/${width}-operator.png`, animations: "disabled" });
     // Sliding changes the cost, and the price and earnings follow at once.
     await slide(page, panel, 150); assert.equal(await tile(panel, "Cost to make"), "₹50"); assert.equal(await tile(panel, "Selling price"), "₹100");
-    await panel.getByText("₹23.79").first().waitFor(); await panel.getByText("₹16.19").first().waitFor();
+    await panel.getByText("₹75.00").waitFor(); await panel.getByText("₹14.98").waitFor(); await panel.getByText("Difference, paid by Bro & Bro").waitFor();
     // Each fee and its own GST, and food GST, are separate lines.
     for (const text of ["Platform fee, 7%", "Revenue share, 10%", "GST on both fees, 18%", "GST on food, 5%"]) await panel.getByText(text, { exact: true }).waitFor();
     assert.match(await fees.getByRole("row", { name: /^Platform fee/ }).innerText(), /₹6\.67\s*7%\s*₹1\.20\s*1\.26%\s*₹7\.87\s*8\.26%/);
@@ -90,13 +90,13 @@ try {
     await fees.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${out}/${width}-operator-fees.png`, animations: "disabled" });
     await pick(panel, "Operator profit"); await slide(page, panel, -100); assert.equal(await tile(panel, "Operator profit"), "40%");
     await panel.getByRole("button", { name: "Increase Operator profit" }).click(); assert.equal(await tile(panel, "Operator profit"), "41%");
-    // The owner's own example: at Rs 92 the profit tile moves with the price, by typing and by sliding.
-    await pick(panel, "Selling price"); await box(panel, "Selling price").fill("92"); assert.equal(await tile(panel, "Operator profit"), "36%"); await panel.getByText("36% of cost").waitFor();
+    // Whatever price we set, the operator's profit stays, and what we earn or lose follows.
+    await box(panel, "Operator profit").fill("50"); await pick(panel, "Selling price"); await box(panel, "Selling price").fill("92"); assert.equal(await tile(panel, "Operator profit"), "50%"); await panel.getByText("₹75.00").waitFor(); await panel.getByText("₹7.78").waitFor();
     await box(panel, "Selling price").blur(); await page.screenshot({ path: `${out}/${width}-operator-price-set.png`, animations: "disabled" });
-    await slide(page, panel, 50); assert.equal(await tile(panel, "Selling price"), "₹97"); assert.equal(await tile(panel, "Operator profit"), "43%");
-    await box(panel, "Selling price").fill("60"); await panel.getByText(/^Operator loses/).waitFor(); assert.match(await tile(panel, "Operator profit"), /^-\d+%$/);
-    await page.screenshot({ path: `${out}/${width}-operator-typing-loss.png`, animations: "disabled" });
-    await pick(panel, "Operator profit"); await box(panel, "Operator profit").fill("50"); assert.equal(await tile(panel, "Selling price"), "₹100");
+    await slide(page, panel, 50); assert.equal(await tile(panel, "Selling price"), "₹97"); assert.equal(await tile(panel, "Operator profit"), "50%");
+    await box(panel, "Selling price").fill("60"); await panel.getByText(/^Bro & Bro loses/).first().waitFor(); await panel.getByText("₹21.01").waitFor(); await panel.getByText("₹75.00").waitFor();
+    await page.screenshot({ path: `${out}/${width}-operator-loss.png`, animations: "disabled" });
+    await box(panel, "Selling price").blur(); await panel.getByRole("button", { name: "Use ₹100" }).click(); assert.equal(await tile(panel, "Selling price"), "₹100");
     // A number past the usual range slides from where it is, and a tap leaves paise alone.
     await pick(panel, "Cost to make"); await box(panel, "Cost to make").fill("2500.50"); await box(panel, "Cost to make").blur();
     await slide(page, panel, 2); assert.equal(await tile(panel, "Cost to make"), "₹2500.50");
