@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EMPTY_PARTNER, addEmails, assignmentProblem, assignmentText, commissionProblem, commissionWords, goodEmail, locationChoices, nextStep, onboardingState, partnerBody, partnerError, partnerFacts, partnerProblem } from "./partnerAdmin.js";
+import { EMPTY_PARTNER, addEmails, assignmentProblem, assignmentText, commissionProblem, commissionWords, goodEmail, isPartnerOn, locationChoices, nextStep, onboardingState, partnerBody, partnerError, partnerFacts, partnerProblem } from "./partnerAdmin.js";
 
 const link = (id, locationId, status = "ACTIVE", extra = {}) => ({ id, locationId, status, relationshipType: "PRIMARY", effectiveFrom: "2026-12-03", ...extra });
 
@@ -85,4 +85,9 @@ test("each partner in the list says what happens next and whose turn it is", () 
   assert.deepEqual(say({ ...signed, approvedAt: "x" }), ["live", false, "2 locations"]);
   assert.deepEqual(say(signed, { status: "INACTIVE" }), ["off", false, "Turned off"]);
   assert.deepEqual(partnerFacts({}, false).missing, ["address", "GSTIN"].sort((a) => a === "address" ? -1 : 1));
+});
+
+test("the Control Center counts only partners that are on", () => {
+  const partners = ["ACTIVE", "INACTIVE", "ACTIVE", "INACTIVE", "INACTIVE"].map((status, id) => ({ id, status }));
+  assert.equal(partners.filter(isPartnerOn).length, 2);
 });
