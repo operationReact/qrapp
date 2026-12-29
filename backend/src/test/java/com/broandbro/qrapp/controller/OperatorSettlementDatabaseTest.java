@@ -17,7 +17,7 @@ class OperatorSettlementDatabaseTest extends OperatingModelDatabaseTest {
     private Authentication auth;
 
     @BeforeEach void settlementSchema() throws Exception {
-        db.execute("ALTER TABLE orders ADD COLUMN payment_method TEXT, ADD COLUMN razorpay_payment_id TEXT, ADD COLUMN razorpay_order_id TEXT");
+        db.execute("ALTER TABLE orders ADD COLUMN payment_method TEXT, ADD COLUMN razorpay_payment_id TEXT, ADD COLUMN razorpay_order_id TEXT, ADD COLUMN coupon_discount NUMERIC(10,2)");
         db.execute("ALTER TABLE order_refunds ADD COLUMN amount NUMERIC(19,2), ADD COLUMN status TEXT");
         try(var in=new ClassPathResource("db/migration/V179__operator_settlement_finalization.sql").getInputStream()){
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
@@ -37,6 +37,9 @@ class OperatorSettlementDatabaseTest extends OperatingModelDatabaseTest {
         db.execute("CREATE TABLE product_master(id BIGINT PRIMARY KEY, name TEXT, brand TEXT, variant_identity TEXT, image_url TEXT, is_active BOOLEAN DEFAULT true, tax_profile_id BIGINT)");
         db.execute("CREATE TABLE location_product(id BIGINT PRIMARY KEY, product_id BIGINT, location_id BIGINT, mrp NUMERIC(19,2), cost_price NUMERIC(19,2), is_visible BOOLEAN DEFAULT true)");
         try(var in=new ClassPathResource("db/migration/V222__operator_share_per_product.sql").getInputStream()){
+            db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
+        }
+        try(var in=new ClassPathResource("db/migration/V225__offers_never_reduce_operator_pay.sql").getInputStream()){
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
         db.update("INSERT INTO operator_onboarding(id,location_id,invited_business,contact_name,email,phone,status,invite_expires_at,operator_id,created_by) VALUES (99,1,'Fixture','Contact','fixture@example.invalid','0000000000','ACTIVE',now(),1,'test')");
@@ -124,6 +127,15 @@ class OperatorSettlementDatabaseTest extends OperatingModelDatabaseTest {
         db.execute("INSERT INTO order_item_addon SELECT id,10 FROM order_item WHERE order_id=214");
         db.execute("UPDATE orders SET payment_method='WALLET'");
         assertAmount("284",finance.approve(create(4,3),approval(),auth).get("approvedAmount")); // 87*3 + 30 - 4 - 3
+    }
+    /** The customer paid Rs 105 with GST after Rs 21 off. Rs 126 is Rs 120 before GST, and 87% of that is Rs 104.40. */
+    @Test void anOfferNeverReducesWhatTheOperatorReceives(){
+        agreement(1,8,5);
+        db.execute("INSERT INTO menu_item(id,operator_credit) VALUES (1,30),(2,NULL)");
+        order(241,"COMPLETED","PAID",false);sold(241,2,1); // by percentages
+        order(242,"COMPLETED","PAID",false);sold(242,1,1); // approved: 30 whatever the offer
+        db.execute("UPDATE orders SET payment_method='WALLET',coupon_discount=21");
+        assertAmount("134.40",finance.approve(create(0,0),approval(),auth).get("approvedAmount"));
     }
     /** Rs 105 with 5% GST is Rs 100; it cost Rs 60, so the profit is Rs 40. */
     private void product(int id,String percent){
