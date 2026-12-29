@@ -85,7 +85,7 @@ public class OperatorAgreementController {
   var director="OPERATING_SERVICES".equals(r.instrumentType())?this.company.chosen():null;
   var signer=director!=null&&director.name().equalsIgnoreCase(companySigner)?director:null;
   String document="FOOD COURT AGREEMENT\nReference: "+reference(id)+" | Revision "+revision+"\nTemplate: "+t.get("title")+" / "+t.get("version")+"\n\n"
-   +"Company: "+company+"\nRegistered address: "+address+"\nAuthorized representative: "+companySigner+"\n\nOperator: "+a.get("legal_name")+"\nBusiness address: "+a.get("business_address")+"\nAuthorized representative: "+operatorSigner+"\nFood court: "+loc+"\nInstrument classification: "+r.instrumentType()+"\nJurisdiction: "+jurisdiction+"\nTerm: "+r.effectiveFrom()+" to "+r.effectiveTo()+"\nPlatform commission: "+r.platformCommission().toPlainString()+"%\nSpace commission: "+r.spaceCommission().toPlainString()+"%\nSettlement cycle: "+r.settlementCycle()+"\n\n"+t.get("body")+"\n\nTERMS AND CONDITIONS\n"+terms+"\n\nEXECUTION\n"+(signer==null?"Company authorized signature: ____________________":"\n\n\n"+SIGNED+signer.name()+", "+signer.title()+", "+LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")))+"\nOperator authorized signature: ____________________\nExecution date: ____________________\n";
+   +"Company: "+company+"\nRegistered address: "+address+"\nAuthorized representative: "+companySigner+"\n\nOperator: "+a.get("legal_name")+"\nBusiness address: "+a.get("business_address")+"\nAuthorized representative: "+operatorSigner+"\nFood court: "+loc+"\nInstrument classification: "+r.instrumentType()+"\nJurisdiction: "+jurisdiction+"\nTerm: "+r.effectiveFrom()+" to "+r.effectiveTo()+"\nSettlement cycle: "+r.settlementCycle()+"\n\n"+t.get("body")+"\n\nTERMS AND CONDITIONS\n"+terms+"\n\nEXECUTION\n"+(signer==null?"Company authorized signature: ____________________":"\n\n\n"+SIGNED+signer.name()+", "+signer.title()+", "+LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")))+"\nOperator authorized signature: ____________________\nExecution date: ____________________\n";
   byte[] pdf=pdf(document,signer==null?null:signer.picture());
   db.update("""
    INSERT INTO operator_agreement(id,onboarding_id,template_id,revision,state,company_name,company_address,company_signer,operator_signer,jurisdiction,instrument_type,effective_from,effective_to,platform_commission,space_commission,settlement_cycle,document_text,terms_text,unsigned_pdf,unsigned_hash,created_by)
@@ -181,7 +181,7 @@ public class OperatorAgreementController {
  }
  @GetMapping("/mine") @PreAuthorize("hasRole('ADMIN')")
  public List<Map<String,Object>> mine(Authentication auth,@RequestParam Long locationId){
-  return db.queryForList(METADATA+"""
+  var mine=db.queryForList(METADATA+"""
    JOIN users u ON u.phone=? AND u.active AND NOT u.must_change_password
    JOIN user_location_access la ON la.user_id=u.id AND la.location_id=a.location_id AND la.role='ADMIN' AND la.active
    JOIN food_court_operator_user ou ON ou.user_id=u.id AND ou.operator_id=a.operator_id AND ou.active
@@ -189,6 +189,8 @@ public class OperatorAgreementController {
    AND a.operator_id=(SELECT r.operator_id FROM location_operating_model_revision r WHERE r.location_id=a.location_id ORDER BY r.id DESC LIMIT 1)
    ORDER BY g.id DESC
    """,auth.getName(),locationId);
+  mine.forEach(g->g.keySet().removeAll(List.of("platformCommission","spaceCommission"))); // Ours alone.
+  return mine;
  }
  @GetMapping("/{id}/pdf") @PreAuthorize("hasRole('SUPER_ADMIN')")
  public ResponseEntity<byte[]> download(@PathVariable long id,@RequestParam(defaultValue="false") boolean executed,Authentication auth){

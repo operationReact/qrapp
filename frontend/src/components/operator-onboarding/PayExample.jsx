@@ -24,7 +24,7 @@ export function PayExample() {
   </div>;
 }
 
-const COVERED = ["Platform fee", "Revenue share", "GST on the food", "Online payment charges"];
+const COVERED = ["Bro & Bro’s charges", "GST on the food", "Online payment charges"];
 /** What an agreement offers beyond the operator's own items. Older agreements don't have it. */
 export const hasExtras = terms => /^\d+\. Party orders/m.test(terms || "") && /^\d+\. Extra income from Bro & Bro products/m.test(terms || "");
 export function ExtraIncome() {
