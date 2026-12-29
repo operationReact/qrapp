@@ -226,7 +226,7 @@ public class MenuController {
             @Valid @RequestBody MenuItem item,
             org.springframework.security.core.Authentication authentication) {
         requireManagementLocation(locationId, authentication);
-        refuseOperator(locationId, authentication);
+        refuseUnapproved(authentication);
         item.setLocation(locationRepository.findById(locationId).orElseThrow());
         item.setCategory(resolveCategory(item.getCategory(), locationId));
         // Ensure id is null so a new entity is created rather than updated
@@ -269,7 +269,7 @@ public class MenuController {
     ) {
         try {
             requireManagementLocation(locationId, authentication);
-            refuseOperator(locationId, authentication);
+            refuseUnapproved(authentication);
             MenuItem item = new MenuItem();
             item.setId(null);
             item.setLocation(locationRepository.findById(locationId).orElseThrow());
@@ -501,7 +501,7 @@ public class MenuController {
                             mreq.getParameterMap().containsKey("targetProfitPercent"), existing.getTargetProfitPercent());
                     BigDecimal nextPrice = parseMenuUpdatePrice(priceStr);
                     Boolean nextAvailable = availableStr == null ? null : Boolean.parseBoolean(availableStr);
-                    refuseOperatorChange(locationId, authentication, existing, name, nextCost, nextProfit, nextPrice);
+                    refuseUnapprovedChange(authentication, existing, name, nextCost, nextProfit, nextPrice);
                     if (Boolean.TRUE.equals(nextAvailable) && nextCost == null) return missingEstimatedCost();
 
                     // Store the file before applying any database mutations.
@@ -509,7 +509,7 @@ public class MenuController {
                     String uploadedUrl = file != null && !file.isEmpty() ? storeUploadedFile(file) : null;
                     if (costProvided) existing.setEstimatedCost(nextCost);
                     existing.setTargetProfitPercent(nextProfit);
-                    if ((costProvided || mreq.getParameterMap().containsKey("targetProfitPercent")) && !limited(locationId, authentication))
+                    if ((costProvided || mreq.getParameterMap().containsKey("targetProfitPercent")) && !asksFirst(authentication))
                         existing.agreeOperatorCredit(runByOperator(locationId));
                     if (nextAvailable != null) existing.setAvailable(nextAvailable);
 
@@ -570,7 +570,7 @@ public class MenuController {
                 BigDecimal nextPrice = parseMenuUpdatePrice(payload.get("price"));
                 Boolean nextAvailable = payload.containsKey("available")
                         ? Boolean.parseBoolean(String.valueOf(payload.get("available"))) : null;
-                refuseOperatorChange(locationId, authentication, existing, payload.get("name"), nextCost, nextProfit, nextPrice);
+                refuseUnapprovedChange(authentication, existing, payload.get("name"), nextCost, nextProfit, nextPrice);
                 if (Boolean.TRUE.equals(nextAvailable) && nextCost == null) return missingEstimatedCost();
 
                 // ── Payload audit log ──────────────────────────────────────────────────────
@@ -641,7 +641,7 @@ public class MenuController {
                 if (nextAvailable != null) existing.setAvailable(nextAvailable);
                 if (costProvided) existing.setEstimatedCost(nextCost);
                 existing.setTargetProfitPercent(nextProfit);
-                if ((costProvided || payload.containsKey("targetProfitPercent")) && !limited(locationId, authentication))
+                if ((costProvided || payload.containsKey("targetProfitPercent")) && !asksFirst(authentication))
                     existing.agreeOperatorCredit(runByOperator(locationId));
                 if (payload.containsKey("imageUrl") && payload.get("imageUrl") != null) {
                     String newUrl = ((String) payload.get("imageUrl")).trim();
@@ -814,7 +814,7 @@ public class MenuController {
     }
 
     @PatchMapping("/{id}/tax")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('SUPERUSER', 'SUPER_ADMIN')") // It changes the price split, and answers with the price.
     @org.springframework.transaction.annotation.Transactional
     public ResponseEntity<?> updateTaxConfiguration(
             @PathVariable Long id,
@@ -941,7 +941,7 @@ public ResponseEntity<?> updateEstimatedCost(
             org.springframework.security.core.Authentication authentication) {
 
         requireManagementLocation(locationId, authentication);
-        refuseOperator(locationId, authentication);
+        refuseUnapproved(authentication);
         Optional<MenuItem> optItem = repo.findByIdAndLocationId(id, locationId);
         if (optItem.isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -994,7 +994,7 @@ public ResponseEntity<?> updateEstimatedCost(
             @RequestBody List<java.util.Map<String, Object>> updates,
             org.springframework.security.core.Authentication authentication) {
         requireManagementLocation(locationId, authentication);
-        refuseOperator(locationId, authentication);
+        refuseUnapproved(authentication);
         boolean runByOperator = runByOperator(locationId);
 
         int updated = 0;
@@ -1067,20 +1067,20 @@ public ResponseEntity<?> updateEstimatedCost(
 
     private boolean runByOperator(Long locationId) { return operators != null && operators.runByOperator(locationId); }
 
-    private boolean limited(Long locationId, org.springframework.security.core.Authentication authentication) {
-        return operators != null && operators.limited(userService.findByPhone(authentication.getName()).orElseThrow(), locationId);
+    private boolean asksFirst(org.springframework.security.core.Authentication authentication) {
+        return operators != null && operators.asksFirst(userService.findByPhone(authentication.getName()).orElseThrow());
     }
 
-    /** An operator's new items and numbers go to Bro &amp; Bro first, through the price review. */
-    private void refuseOperator(Long locationId, org.springframework.security.core.Authentication authentication) {
-        if (limited(locationId, authentication)) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Send this to Bro & Bro for approval, in Menu Price Review.");
+    /** Only a super admin sets a price. Everyone else's new items and numbers go to them first, through the price review. */
+    private void refuseUnapproved(org.springframework.security.core.Authentication authentication) {
+        if (asksFirst(authentication)) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.FORBIDDEN, "Send this to Bro & Bro for approval, in Menu Price Review.");
     }
 
-    /** An operator may still change the picture, the description and whether an approved item is on sale. */
-    private void refuseOperatorChange(Long locationId, org.springframework.security.core.Authentication authentication, MenuItem item, Object name, BigDecimal cost, BigDecimal profit, BigDecimal price) {
+    /** An admin or operator may still change the picture, the description and whether an approved item is on sale. */
+    private void refuseUnapprovedChange(org.springframework.security.core.Authentication authentication, MenuItem item, Object name, BigDecimal cost, BigDecimal profit, BigDecimal price) {
         boolean same = same(cost, item.getEstimatedCost()) && same(profit, item.getTargetProfitPercent()) && (name == null || name.equals(item.getName()))
                 && (price == null || same(price, pricingService.getCurrentSellingPrice(item.getId())));
-        if (!same) refuseOperator(locationId, authentication);
+        if (!same) refuseUnapproved(authentication);
     }
 
     private static boolean same(BigDecimal a, BigDecimal b) { return a == null || b == null ? a == b : a.compareTo(b) == 0; }

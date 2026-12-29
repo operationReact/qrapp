@@ -48,16 +48,16 @@ public class ItemPricingController {
     public Map<String, Object> itemPricing(@RequestParam Long locationId, Authentication auth) {
         var user = users.findByPhone(auth.getName()).orElseThrow();
         access.requireLocationAccess(user, locationId);
-        return operators.limited(user, locationId) ? forOperator(db, locationId) : pricing(db, locationId);
+        return operators.asksFirst(user) ? withoutPrices(db, locationId, operators.runByOperator(locationId)) : pricing(db, locationId);
     }
 
-    /** What an operator may know about each dish: their own profit and what they are paid. None of our charges. */
-    static Map<String, Object> forOperator(JdbcTemplate db, Long locationId) {
+    /** What anyone but a super admin may know about each dish: the profit, and what an operator is paid. No price and none of our charges. */
+    static Map<String, Object> withoutPrices(JdbcTemplate db, Long locationId, boolean runByOperator) {
         var items = db.queryForList("""
             SELECT id, target_profit_percent AS "targetProfitPercent", operator_credit AS "operatorCredit"
             FROM menu_item WHERE location_id = ? AND NOT is_deleted ORDER BY id
             """, locationId);
-        return Map.of("operatorView", true, "items", items);
+        return Map.of("operatorView", runByOperator, "items", items);
     }
 
     public static Map<String, Object> pricing(JdbcTemplate db, Long locationId) {

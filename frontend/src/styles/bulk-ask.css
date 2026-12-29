@@ -1,0 +1,8 @@
+/* Making cost and profit of a whole menu, side by side. Sits on expense-khata, promotion-form and admin-screens. */
+.dp-row{display:grid!important;grid-template-columns:minmax(0,1fr) 92px 84px;gap:8px;align-items:center}
+.dp-row .pf-money{width:auto;min-width:0}.dp-row input{width:100%;min-width:0}
+.dp-pct{position:relative;display:block}.dp-pct i{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-style:normal;color:#57534e;pointer-events:none}
+.dp-pct input{min-height:44px;border:1px solid #dad7d3;border-radius:10px;background:#fff;padding:0 26px 0 10px;font-size:16px;text-align:right}
+.dp-pct input:focus-visible{outline:2px solid #9f1b32;outline-offset:1px}
+.dp-pct input::-webkit-outer-spin-button,.dp-pct input::-webkit-inner-spin-button{-webkit-appearance:none}.dp-pct input{appearance:textfield;-moz-appearance:textfield}
+.dp-heads{display:grid;grid-template-columns:minmax(0,1fr) 92px 84px;gap:8px;font-size:12px;line-height:16px;color:#57534e}.dp-heads span:not(:first-child){text-align:center}

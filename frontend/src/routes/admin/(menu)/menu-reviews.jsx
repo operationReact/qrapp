@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import PropTypes from "prop-types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,6 +14,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { useItemPricing } from "@/hooks/useItemPricing";
 import { dayText, ITEM_STATUS, money, operatorPaid, priceOf, reviewError, sheetStatus, sheetSummary } from "@/lib/menuReviews";
+import { isVendor } from "@/lib/itemPricing";
 import { hasRole, ROLE } from "@/lib/roles";
 import { getMenuReview, getMenuReviews, MENU_REVIEW_KEYS } from "@/services/menu-review-service";
 import "@/styles/expense-khata.css";
@@ -23,12 +24,11 @@ import "@/styles/admin-screens.css";
 import "@/styles/partner-admin.css";
 import "@/styles/menu-reviews.css";
 
-const TO_MENU = <Navigate to="/admin/menu" replace />; // One element, so that it moves once.
 export const Route = createFileRoute("/admin/(menu)/menu-reviews")({
   validateSearch: ({ review, add }) => ({ ...(Number(review) > 0 ? { review: Number(review) } : {}), ...(add ? { add: true } : {}) }),
   component: () => <RoleGuard roles={[ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER]}><MenuReviewsPage /></RoleGuard>,
 });
-/** A super admin decides here. An operator, who is an admin of their own food court, sends items and answers here. */
+/** A super admin decides here. The admin of a food court, who may be its operator, sends items and answers here. */
 function MenuReviewsPage() {
   const { review, add } = Route.useSearch(), { user } = useAuth(), { activeLocationId } = useActiveLocation(), navigate = useNavigate();
   const ours = hasRole(user, ROLE.SUPER_ADMIN) || user?.isSuperUser, pricing = useItemPricing(ours ? null : activeLocationId);
@@ -36,8 +36,7 @@ function MenuReviewsPage() {
   if (!activeLocationId) return <p className="p-6">Choose your food court first.</p>;
   if (pricing.isError) return <p className="p-6" role="alert">This page couldn&apos;t be loaded. Refresh to try again.</p>;
   if (!pricing.isSuccess) return <p className="p-6" role="status">Loading…</p>;
-  if (!pricing.operatorView) return TO_MENU;
-  return <MyItems key={activeLocationId} locationId={activeLocationId} adding={add} onAdding={on => navigate({ to: "/admin/menu-reviews", search: on ? { add: true } : {}, replace: true })} />;
+  return <MyItems key={activeLocationId} own={!pricing.operatorView} locationId={activeLocationId} adding={add} onAdding={on => navigate({ to: "/admin/menu-reviews", search: on ? { add: true } : {}, replace: true })} />;
 }
 
 const Failed = ({ what, retry }) => <p className="kh-empty" role="alert"><b>{what} couldn&apos;t be loaded</b><button type="button" className="kh-link" onClick={retry}>Try again</button></p>;
@@ -51,14 +50,14 @@ function Reviews() {
   return <main className="kh pa pa-screen mr">
     <section className="ptn-hero is-list">
       <div className="pa-bar"><button type="button" className="pa-glass pa-menu" aria-label="Open admin menu" onClick={toggleSidebar}><ListIcon weight="bold" /></button></div>
-      <div className="ptn-hero-text"><h1>Menu price review</h1><p>{waiting ? `${things(waiting, "item")} to decide` : "Nothing goes on an operator's menu until you approve it"}</p>
+      <div className="ptn-hero-text"><h1>Menu price review</h1><p>{waiting ? `${things(waiting, "item")} to decide` : "Nothing goes on a menu until you approve it"}</p>
         <Link to="/admin/menu-bulk-upload" className="pa-gold"><UploadSimpleIcon weight="bold" />Upload</Link></div>
       <Art />
     </section>
     <section className="pa-body">
       {saved.isPending && <p className="kh-empty" role="status">Loading…</p>}
       {saved.isError && <Failed what="The menus" retry={() => saved.refetch()} />}
-      {saved.isSuccess && !all.length && <p className="kh-empty"><b>No menus to check yet</b>When an operator sends an item or an Excel sheet, it shows up here.</p>}
+      {saved.isSuccess && !all.length && <p className="kh-empty"><b>No menus to check yet</b>When a food court sends an item or an Excel sheet, it shows up here.</p>}
       {all.length > 0 && <>
         <div className="mr-filters" role="group" aria-label="Show">{["ALL", ...Object.keys(ITEM_STATUS)].filter(key => key === "ALL" || key === status || count(key)).map(key => <button key={key} type="button" data-status={key} aria-pressed={status === key} onClick={() => setStatus(key)}>{key === "ALL" ? "All" : ITEM_STATUS[key].ours}<b>{key === "ALL" ? all.length : count(key)}</b></button>)}</div>
         <ul className="mr-cards">{shown.map(sheet => <li key={sheet.id}><Link to="/admin/menu-reviews" search={{ review: sheet.id }} data-status={sheet.status}>
@@ -91,7 +90,7 @@ function Review({ id }) {
         {!review.terms.operatingModel && <p className="mr-warn">Choose self-operated or vendor operated for this location in Food Court Operators, Locations. Until then, no fees are counted in these prices.</p>}
         <div className="mr-filters" role="group" aria-label="Show">{["ALL", ...Object.keys(ITEM_STATUS)].filter(key => key === "ALL" || key === tab || count(key)).map(key => <button key={key} type="button" data-status={key} aria-pressed={tab === key} onClick={() => setTab(key)}>{key === "ALL" ? "All" : ITEM_STATUS[key].ours}<b>{key === "ALL" ? items.length : count(key)}</b></button>)}</div>
         {items.length > 6 && <input type="search" className="pa-find" aria-label="Search items" placeholder="Item or category" value={search} onChange={e => setSearch(e.target.value)} />}
-        {!shown.length && <p className="kh-empty">{items.length ? "No item here." : "The operator sent these items again. Open their newer sheet."}</p>}
+        {!shown.length && <p className="kh-empty">{items.length ? "No item here." : "These items were sent again. Open their newer sheet."}</p>}
         {groups.map(group => <section key={group} className="mr-group"><h2>{group}</h2><ul>{shown.filter(({ category }) => category === group).map(row => <Row key={row.id} item={row} terms={review.terms} onOpen={() => setSheet(row.id)} />)}</ul></section>)}
         {ready.length > 0 && <div className="mr-dock is-one"><button type="button" className="kh-btn kh-go" onClick={() => setSheet("all")}>Approve {ready.length === items.length ? `all ${ready.length}` : `the ${ready.length} to decide`}</button></div>}
       </>}
@@ -105,7 +104,7 @@ Review.propTypes = { id: PropTypes.number.isRequired };
 function Row({ item, terms, onOpen }) {
   const approved = item.status === "APPROVED", price = approved && item.priceNow != null ? Number(item.priceNow) : priceOf(item, terms), said = item.messages.at(-1);
   return <li><button type="button" onClick={onOpen}>
-    <span className="mr-main"><b>{item.name}</b><small>Cost <strong>{money(item.cost)}</strong>, profit <strong>{Number(item.profitPercent)}%</strong>, operator gets <strong>{money(operatorPaid(item.cost, item.profitPercent))}</strong></small>
+    <span className="mr-main"><b>{item.name}</b><small>Cost <strong>{money(item.cost)}</strong>, profit <strong>{Number(item.profitPercent)}%</strong>, {isVendor(terms) ? "operator gets" : "together"} <strong>{money(operatorPaid(item.cost, item.profitPercent))}</strong></small>
       <span className="mr-line"><Status of={item.status} />{said?.fromOperator && item.status === "WAITING" && said.body && <small className="mr-ours">{said.body}</small>}</span></span>
     <span className="mr-price"><b>{price === null ? "No price" : money(price)}</b>{!approved && item.priceNow != null && <small>{Number(item.priceNow) === price ? "same as now" : `now ${money(item.priceNow)}`}</small>}</span><CaretRightIcon weight="bold" /></button></li>;
 }

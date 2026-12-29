@@ -87,3 +87,4 @@
 @media(max-width:359px){.mr-dock.is-one{grid-template-columns:minmax(0,1fr)}
 .mr-dock .kh-btn{font-size:14px!important}.mr-dock svg{display:none}}
 @media(prefers-reduced-motion:reduce){.mr-tag{animation:none}.mr-cards a{transition:none}}
+.mr-pay dl:last-child{margin-bottom:0;padding-bottom:0;border-bottom:0}

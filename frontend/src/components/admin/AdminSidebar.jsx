@@ -126,7 +126,7 @@ export function AdminSidebar() {
   const partiesQuery = useQuery({ ...partyOrdersOptions, enabled: partiesOpen && !operatorView, refetchInterval: 120_000 });
   const myPartiesQuery = useQuery({ ...partyBidsWaitingOptions(activeLocationId), enabled: partiesOpen && operatorView && activeLocationId != null });
   const partyCount = operatorView ? myPartiesQuery.data?.count || 0 : partiesOpen ? atLocation(partiesQuery.data, isAllLocations ? null : activeLocationId).filter(needsTeam).length : 0;
-  const menuQuery = useQuery({ ...menuWaitingOptions(isSuperAdmin ? null : activeLocationId), enabled: isSuperAdmin || operatorView });
+  const menuQuery = useQuery({ ...menuWaitingOptions(isSuperAdmin ? null : activeLocationId), enabled: isSuperAdmin || visibleGroups.some(group => group.items.some(item => item.to === "/admin/menu-reviews")) });
   const countOf = item => item.label === "Kitchen Queue" ? alertCount : item.label === "Party Orders" ? partyCount : item.to === "/admin/menu-reviews" ? menuQuery.data?.count || 0 : 0;
   const sectionCount = items => items.reduce((sum, item) => sum + countOf(item), 0);
   const activeNavPath = getActiveNavPath(pathname, visibleGroups.flatMap(group => group.items.map(item => item.to)));
