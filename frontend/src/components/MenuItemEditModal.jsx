@@ -6,7 +6,7 @@ import { useEffect, useState, useRef } from "react";
 import ItemPricing from "@/components/admin/ItemPricing";
 import { OperatorPay } from "@/components/menu-reviews/RequestSheet";
 import { useItemPricing } from "@/hooks/useItemPricing";
-import { pricingChange, savedPricing } from "@/lib/itemPricing";
+import { pricingChange, savedPricing, shareProblem, shareToSave } from "@/lib/itemPricing";
 import { useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
 import PropTypes from "prop-types";
 import { updateMenuItem, generateAiImageOptions, applyGeneratedImage } from "../services/menu-service";
@@ -217,7 +217,7 @@ export default function MenuItemEditModal({
       if (onPreviewChange) onPreviewChange(value);
       return;
     }
-    if (["price", "estimatedCost", "targetProfit"].includes(key)) {
+    if (["price", "estimatedCost", "targetProfit", "share"].includes(key)) {
       setForm((f) => pricingChange(f, key, value, pricing.gstRate(item.id), pricing.terms));
       return;
     }
@@ -233,6 +233,7 @@ export default function MenuItemEditModal({
     const costMissing = form.estimatedCost.trim() === "";
     if (!costMissing && (!Number.isFinite(Number(form.estimatedCost)) || Number(form.estimatedCost) < 0)) return "Valid estimated cost is required";
     if (form.autoPrice && form.targetProfit !== "" && !(Number(form.targetProfit) >= 0 && Number(form.targetProfit) <= 1000)) return "Valid profit percentage is required";
+    if (shareProblem(form.share)) return shareProblem(form.share);
     if (form.available && costMissing) {
       return "MISSING_COST";
     }
@@ -317,7 +318,7 @@ export default function MenuItemEditModal({
   const updateMutation = useMutation({
     mutationFn: () => {
       const f = formRef.current; // read latest form — never stale
-      return updateMenuItem(item.id, buildMenuEditPayload(pricedItemRef.current === item.id ? f : { ...f, targetProfit: undefined }, selectedAiImageRef.current, pricing.asksFirst), activeLocationId);
+      return updateMenuItem(item.id, buildMenuEditPayload(pricedItemRef.current === item.id ? { ...f, broShare: shareToSave(f.share, pricing.terms) } : { ...f, targetProfit: undefined }, selectedAiImageRef.current, pricing.asksFirst), activeLocationId);
     },
     onSuccess: async (data) => {
       // Apply selected AI image (sets aiGeneratedImage flag, status, and deletes unselected S3 files)
@@ -458,7 +459,7 @@ export default function MenuItemEditModal({
             <div data-edit-panel="pricing" className={editTab === "pricing" ? "" : "hidden"}>
               <FieldSet className="gap-3">
                 {pricing.asksFirst ? <OperatorPay own={!pricing.operatorView} item={item} saved={pricing.saved(item.id)} locationId={activeLocationId} /> : <ItemPricing form={form} terms={pricing.terms} gstRate={pricing.gstRate(item.id)} failed={pricing.isError}
-                  onPrice={handleChange("price")} onCost={handleChange("estimatedCost")} onProfit={handleChange("targetProfit")} />}
+                  onPrice={handleChange("price")} onCost={handleChange("estimatedCost")} onProfit={handleChange("targetProfit")} onShare={handleChange("share")} />}
               </FieldSet>
             </div>
             <div data-edit-panel="media" className={editTab === "media" ? "" : "hidden"}>

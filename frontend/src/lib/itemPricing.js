@@ -9,6 +9,20 @@ export const VENDOR = "OPERATOR_MANAGED", OWN = "SELF_OPERATED";
 export const isVendor = terms => terms?.operatingModel === VENDOR;
 export const percentText = value => `${Number(Number(value || 0).toFixed(2))}%`;
 
+/** The most Bro & Bro takes of one item, as a % of its price before food GST. */
+export const MAX_SHARE = 60;
+/** The usual share: the platform fee and the revenue share together. */
+export const usualShare = terms => (isVendor(terms) ? Number((Number(terms.platformFee || 0) + Number(terms.revenueShare || 0)).toFixed(2)) : 0);
+/** The same location with our share of one item. The platform fee stays, and the revenue share is the rest. Blank is the usual share. ItemPrice.java does the same. */
+export function withShare(terms, share) {
+  if (!isVendor(terms) || !usable(amount(share))) return terms;
+  const all = amount(share), platformFee = Math.min(Number(terms.platformFee || 0), all);
+  return { ...terms, platformFee, revenueShare: all - platformFee };
+}
+/** Our share to save: null when it is the usual one, so that the item goes on following it. */
+export const shareToSave = (share, terms) => (!isVendor(terms) || !usable(amount(share)) || amount(share) === usualShare(terms) ? null : Number(amount(share).toFixed(2)));
+export const shareProblem = share => (usable(amount(share)) && amount(share) > MAX_SHARE ? `Bro & Bro's share can be up to ${MAX_SHARE}%.` : null);
+
 /** Every rupee of one price. `left` is what the charges leave; `profit` is null until the cost is known.
  *  An operator is always paid the cost plus the approved profit (`promised`, a % of the cost). `extra` is what a price above or
  *  below that leaves over, and it is Bro & Bro's: negative when we make up the difference. */
@@ -71,11 +85,11 @@ function actualProfit(form, gstRate, terms) {
   return percent == null ? "" : String(percent);
 }
 
-/** One edit to the price form. Setting a profit % moves the price. At our own counter, setting a price moves the profit %, and from then on a new cost does too. An operator's profit % only changes when it is typed. */
-export function pricingChange(form, key, value, gstRate, terms) {
-  const next = { ...form, [key]: value };
+/** One edit to the price form. Setting a profit % moves the price. At our own counter, setting a price moves the profit %, and from then on a new cost does too. An operator's profit % only changes when it is typed. Our share of an operator's item moves the price too. */
+export function pricingChange(form, key, value, gstRate, usual) {
+  const next = { ...form, [key]: value }, terms = withShare(usual, next.share);
   if (key === "price") next.autoPrice = false;
-  if (key === "targetProfit") next.autoPrice = String(value).trim() !== "";
+  if (key === "targetProfit" || key === "share") next.autoPrice = String(next.targetProfit).trim() !== "";
   if (next.autoPrice) {
     const price = autoPrice(next.estimatedCost, next.targetProfit, gstRate, terms);
     if (price !== null) next.price = String(price);
@@ -84,11 +98,12 @@ export function pricingChange(form, key, value, gstRate, terms) {
 }
 
 /** A saved dish is on auto pricing if its price is still what its cost and profit work out to. If not, the profit shown is what its price gives. */
-export function savedPricing(item, saved, terms) {
+export function savedPricing(item, saved, usual) {
+  const terms = withShare(usual, saved?.sharePercent), own = saved?.sharePercent == null ? {} : { share: String(Number(saved.sharePercent)) };
   const targetProfit = saved?.targetProfitPercent == null ? "" : String(Number(saved.targetProfitPercent));
   const price = autoPrice(item?.estimatedCost, targetProfit, saved?.gstRate, terms);
-  if (price !== null && (price === Number(item?.price) || isVendor(terms))) return { targetProfit, autoPrice: price === Number(item?.price) };
-  return { targetProfit: actualProfit({ price: item?.price, estimatedCost: item?.estimatedCost, targetProfit }, saved?.gstRate, terms), autoPrice: false };
+  if (price !== null && (price === Number(item?.price) || isVendor(terms))) return { targetProfit, autoPrice: price === Number(item?.price), ...own };
+  return { targetProfit: actualProfit({ price: item?.price, estimatedCost: item?.estimatedCost, targetProfit }, saved?.gstRate, terms), autoPrice: false, ...own };
 }
 
 /** The profit % to save. A loss, or a profit past what can be stored, is not a target, so nothing is kept for it. */
@@ -106,11 +121,11 @@ export function profitAfterCharges(price, cost, gstRate, terms, promised) {
   return split?.profit == null ? null : { amount: split.profit, percent: profitOnCost(split.profit, split.cost) };
 }
 
-/** "₹25 profit, 50%" or "₹5 loss", for a small label. */
+/** "₹25 profit, 50% of cost" or "₹5 loss", for a small label. */
 export function profitWords(profit) {
   if (!profit) return null;
   const rupees = `₹${Math.round(Math.abs(profit.amount))}`;
-  return profit.amount < 0 ? `${rupees} loss` : `${rupees} profit${profit.percent === null ? "" : `, ${profit.percent}%`}`;
+  return profit.amount < 0 ? `${rupees} loss` : `${rupees} profit${profit.percent === null ? "" : `, ${profit.percent}% of cost`}`;
 }
 
 /** What an operator is paid for one item: the cost and the profit on it. */

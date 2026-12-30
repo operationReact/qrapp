@@ -37,7 +37,7 @@ class ItemPricingDatabaseTest {
         db.execute("CREATE TABLE order_item_addon(order_item_id BIGINT, price_delta NUMERIC(10,2))");
         db.execute("CREATE TABLE operator_gateway_reconciliation(order_id BIGINT PRIMARY KEY, fee_including_tax NUMERIC(19,2))");
         db.execute("CREATE TABLE app_settings(key VARCHAR(128) PRIMARY KEY, value VARCHAR(1024) NOT NULL, description VARCHAR(512), updated_at TIMESTAMPTZ DEFAULT now())");
-        for (String file : List.of("V178__food_court_operating_models.sql", "V207__item_pricing.sql", "V220__operator_fixed_payout.sql"))
+        for (String file : List.of("V178__food_court_operating_models.sql", "V207__item_pricing.sql", "V220__operator_fixed_payout.sql", "V226__operator_item_cost_snapshot.sql", "V229__item_share.sql"))
             try (var in = new ClassPathResource("db/migration/" + file).getInputStream()) {
                 db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             }
@@ -103,6 +103,17 @@ class ItemPricingDatabaseTest {
         assertEquals(3L, items.get(1).get("quantityWithoutCost"));
         assertEquals(1L, rows("locations").get(0).get("orders"));
         is("90", rows("locations").get(0), "sales");
+    }
+
+    @Test void aDishKeepsTheShareItWasSoldWith() {
+        db.execute("UPDATE menu_item SET operator_credit = 52.50, bro_share_percent = 27 WHERE id = 11");
+        order(1, 1, "RAZORPAY", "210", "10"); line(1, 11, 1, "105"); line(1, 12, 1, "105");
+        db.execute("UPDATE menu_item SET bro_share_percent = 50 WHERE id = 11");
+        var row = rows("locations").get(0); // ₹100 at 7 + 20, and ₹100 at the usual 7 + 10.
+        is("14", row, "platformFee"); is("30", row, "revenueShare"); is("44", row, "broEarns");
+        db.execute("UPDATE operator_item_credit SET bro_share_percent = 4");
+        row = rows("locations").get(0);
+        is("11", row, "platformFee"); is("10", row, "revenueShare");
     }
 
     @Test void packedProductsAndDaysAreSplitOut() {

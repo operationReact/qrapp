@@ -255,6 +255,7 @@ public class MenuController {
             @RequestPart(value = "inventoryMode",  required = false) String inventoryModeStr,
             @RequestPart(value = "estimatedCost",  required = false) String estimatedCostStr,
             @RequestPart(value = "targetProfitPercent", required = false) String targetProfitStr,
+            @RequestPart(value = "broSharePercent", required = false) String broShareStr,
             @RequestPart(value = "productType", required = false) String productTypeStr,
             @RequestPart(value = "orderingAvailability", required = false) String orderingAvailability,
             @RequestPart(value = "mrp", required = false) String mrpStr,
@@ -350,6 +351,7 @@ public class MenuController {
                 item.setIsVeg(Boolean.parseBoolean(isVegStr));
             }
             item.setTargetProfitPercent(parseTargetProfit(targetProfitStr, true, null));
+            item.setBroSharePercent(parseShare(broShareStr));
             // Set estimated cost for profitability tracking
             if (estimatedCostStr != null && !estimatedCostStr.isBlank()) {
                 try {
@@ -502,6 +504,9 @@ public class MenuController {
                     BigDecimal nextPrice = parseMenuUpdatePrice(priceStr);
                     Boolean nextAvailable = availableStr == null ? null : Boolean.parseBoolean(availableStr);
                     refuseUnapprovedChange(authentication, existing, name, nextCost, nextProfit, nextPrice);
+                    boolean shareProvided = mreq.getParameterMap().containsKey("broSharePercent");
+                    if (shareProvided) refuseUnapproved(authentication);
+                    BigDecimal nextShare = shareProvided ? parseShare(mreq.getParameter("broSharePercent")) : existing.getBroSharePercent();
                     if (Boolean.TRUE.equals(nextAvailable) && nextCost == null) return missingEstimatedCost();
 
                     // Store the file before applying any database mutations.
@@ -509,6 +514,7 @@ public class MenuController {
                     String uploadedUrl = file != null && !file.isEmpty() ? storeUploadedFile(file) : null;
                     if (costProvided) existing.setEstimatedCost(nextCost);
                     existing.setTargetProfitPercent(nextProfit);
+                    existing.setBroSharePercent(nextShare);
                     if ((costProvided || mreq.getParameterMap().containsKey("targetProfitPercent")) && !asksFirst(authentication))
                         existing.agreeOperatorCredit(runByOperator(locationId));
                     if (nextAvailable != null) existing.setAvailable(nextAvailable);
@@ -571,6 +577,8 @@ public class MenuController {
                 Boolean nextAvailable = payload.containsKey("available")
                         ? Boolean.parseBoolean(String.valueOf(payload.get("available"))) : null;
                 refuseUnapprovedChange(authentication, existing, payload.get("name"), nextCost, nextProfit, nextPrice);
+                if (payload.containsKey("broSharePercent")) refuseUnapproved(authentication);
+                BigDecimal nextShare = payload.containsKey("broSharePercent") ? parseShare(payload.get("broSharePercent")) : existing.getBroSharePercent();
                 if (Boolean.TRUE.equals(nextAvailable) && nextCost == null) return missingEstimatedCost();
 
                 // ── Payload audit log ──────────────────────────────────────────────────────
@@ -641,6 +649,7 @@ public class MenuController {
                 if (nextAvailable != null) existing.setAvailable(nextAvailable);
                 if (costProvided) existing.setEstimatedCost(nextCost);
                 existing.setTargetProfitPercent(nextProfit);
+                existing.setBroSharePercent(nextShare);
                 if ((costProvided || payload.containsKey("targetProfitPercent")) && !asksFirst(authentication))
                     existing.agreeOperatorCredit(runByOperator(locationId));
                 if (payload.containsKey("imageUrl") && payload.get("imageUrl") != null) {
@@ -705,6 +714,15 @@ public class MenuController {
         BigDecimal percent = parseNonNegativeAmount(raw, "Profit percentage");
         if (percent.compareTo(BigDecimal.valueOf(1000)) > 0)
             throw new InvalidMenuUpdateValue("Profit percentage must be 1000 or less.");
+        return percent.setScale(2, java.math.RoundingMode.HALF_UP);
+    }
+
+    /** Our share of one dish. Blank goes back to the usual share. */
+    private static BigDecimal parseShare(Object raw) {
+        if (raw == null || raw.toString().isBlank()) return null;
+        BigDecimal percent = parseNonNegativeAmount(raw, "Bro & Bro share");
+        if (percent.compareTo(BigDecimal.valueOf(ItemPricingController.MAX_SHARE)) > 0)
+            throw new InvalidMenuUpdateValue("Bro & Bro share must be " + ItemPricingController.MAX_SHARE + "% or less.");
         return percent.setScale(2, java.math.RoundingMode.HALF_UP);
     }
 

@@ -104,7 +104,7 @@ Review.propTypes = { id: PropTypes.number.isRequired };
 function Row({ item, terms, onOpen }) {
   const approved = item.status === "APPROVED", price = approved && item.priceNow != null ? Number(item.priceNow) : priceOf(item, terms), said = item.messages.at(-1);
   return <li><button type="button" onClick={onOpen}>
-    <span className="mr-main"><b>{item.name}</b><small>Cost <strong>{money(item.cost)}</strong>, profit <strong>{Number(item.profitPercent)}%</strong>, {isVendor(terms) ? "operator gets" : "together"} <strong>{money(operatorPaid(item.cost, item.profitPercent))}</strong></small>
+    <span className="mr-main"><b>{item.name}</b><small>Cost <strong>{money(item.cost)}</strong>, profit <strong>{Number(item.profitPercent)}%</strong> of cost, {isVendor(terms) ? "operator gets" : "together"} <strong>{money(operatorPaid(item.cost, item.profitPercent))}</strong>{item.sharePercent != null && <>, our share <strong>{Number(item.sharePercent)}%</strong></>}</small>
       <span className="mr-line"><Status of={item.status} />{said?.fromOperator && item.status === "WAITING" && said.body && <small className="mr-ours">{said.body}</small>}</span></span>
     <span className="mr-price"><b>{price === null ? "No price" : money(price)}</b>{!approved && item.priceNow != null && <small>{Number(item.priceNow) === price ? "same as now" : `now ${money(item.priceNow)}`}</small>}</span><CaretRightIcon weight="bold" /></button></li>;
 }

@@ -55,8 +55,8 @@ public class MenuPriceReviewController {
     public record Reply(Long locationId, String message, BigDecimal cost, BigDecimal profitPercent) {}
     public record Question(String message, BigDecimal cost, BigDecimal profitPercent) {}
     public record Approval(List<Approved> items) {}
-    /** `sellingPrice` is null when the price is worked out from the cost and profit. */
-    public record Approved(Long id, BigDecimal sellingPrice) {}
+    /** `sellingPrice` is null when the price is worked out from the cost and profit. `sharePercent` is ours; left out, the item keeps the share it has. */
+    public record Approved(Long id, BigDecimal sellingPrice, BigDecimal sharePercent) {}
 
     // ---- For the operator ----
 
@@ -103,7 +103,7 @@ public class MenuPriceReviewController {
         var mine = items(locationId, "r.location_id = ? AND i.status <> 'REPLACED' AND (i.status IN " + OPEN + " OR i.decided_at > now() - interval '60 days')", locationId);
         for (var item : mine) {
             item.put("onMenu", item.get("priceNow") != null);
-            List.of("priceNow", "sellingPrice", "gstRate").forEach(item::remove); // Selling prices are ours alone.
+            List.of("priceNow", "sellingPrice", "gstRate", "sharePercent").forEach(item::remove); // Selling prices are ours alone.
         }
         return mine;
     }
@@ -189,6 +189,9 @@ public class MenuPriceReviewController {
         if (request.items() == null || request.items().isEmpty()) throw bad("Choose at least one item.");
         var rows = new ArrayList<BulkMenuRowDto>();
         var chosen = new HashMap<Integer, BigDecimal>();
+        var shares = new HashMap<Integer, BigDecimal>();
+        Long locationId = ((Number) review.get("locationId")).longValue();
+        var pricer = uploads.pricer(locationId);
         for (Approved one : request.items()) {
             if (one.id() == null) throw bad("Choose at least one item.");
             var item = open(id, one.id());
@@ -198,15 +201,18 @@ public class MenuPriceReviewController {
             row.setProfitPercent((BigDecimal) item.get("profit_percent"));
             BigDecimal price = one.sellingPrice() == null ? null : amount(one.sellingPrice(), "0.01", "1000000", "Enter a selling price above ₹0.");
             if (price != null) chosen.put(row.getRowNumber(), price);
+            if (one.sharePercent() != null) shares.put(row.getRowNumber(), amount(one.sharePercent(), "0", String.valueOf(ItemPricingController.MAX_SHARE), "Enter a Bro & Bro share from 0 to " + ItemPricingController.MAX_SHARE + "%."));
             rows.add(row);
             decide(one.id(), "APPROVED", price, auth);
+            db.update("UPDATE menu_price_review_item SET share_percent = ? WHERE id = ?",
+                    one.sharePercent() != null ? pricer.share(shares.get(row.getRowNumber())) : pricer.onMenu(row).map(MenuItem::getBroSharePercent).orElse(null), one.id());
         }
         var commit = new BulkMenuCommitRequest();
         commit.setUploadMode("UPSERT");
-        commit.setLocationId(((Number) review.get("locationId")).longValue());
+        commit.setLocationId(locationId);
         commit.setRows(rows);
         // All or nothing: an item must never show as approved without being on the menu.
-        if (uploads.commit(commit, chosen).getSkippedCount() > 0) throw conflict("One of these items couldn't be put on the menu. Nothing was approved.");
+        if (uploads.commit(commit, chosen, shares).getSkippedCount() > 0) throw conflict("One of these items couldn't be put on the menu. Nothing was approved.");
         return Map.of("approved", rows.size());
     }
 
@@ -215,7 +221,7 @@ public class MenuPriceReviewController {
     private List<Map<String, Object>> items(Long locationId, String where, Object value) {
         var items = db.queryForList("""
             SELECT i.id, i.review_id AS "reviewId", i.name, i.category, i.details, i.status, i.cost, i.profit_percent AS "profitPercent", i.suggested_cost AS "suggestedCost",
-                   i.suggested_profit_percent AS "suggestedProfitPercent", i.selling_price AS "sellingPrice", r.created_at AS "createdAt", i.decided_at AS "decidedAt"
+                   i.suggested_profit_percent AS "suggestedProfitPercent", i.selling_price AS "sellingPrice", i.share_percent AS "sharePercent", r.created_at AS "createdAt", i.decided_at AS "decidedAt"
             FROM menu_price_review_item i JOIN menu_price_review r ON r.id = i.review_id WHERE
             """ + where + " ORDER BY i.review_id DESC, i.row_number LIMIT 1000", value);
         var said = db.queryForList("""
@@ -237,6 +243,8 @@ public class MenuPriceReviewController {
         for (var item : items) {
             MenuItem now = onMenu.get(item.get("id"));
             item.put("priceNow", now == null ? null : priceNow.get(now.getId()));
+            // Until it is decided, the share is the one the dish has on the menu.
+            if (OPEN.contains("'" + item.get("status") + "'")) item.put("sharePercent", now == null ? null : now.getBroSharePercent());
             item.put("costNow", now == null ? null : now.getEstimatedCost());
             item.put("profitNow", now == null ? null : now.getTargetProfitPercent());
         }

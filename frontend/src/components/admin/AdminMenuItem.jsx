@@ -201,7 +201,7 @@ export default function AdminMenuItem({
               {!priceHidden && <p className="bb-catalog-price">₹{item.price}</p>}
               {operatorView && operatorCredit !== null && <p className="bb-catalog-price">{money(operatorCredit)}</p>}
               {priceHidden
-                ? <span className={cn("bb-catalog-margin", (operatorView ? operatorCredit === null : !hasCost) ? "text-amber-700" : getMarginClass(1))}>{operatorView ? (operatorCredit === null ? "Payout not approved yet" : `You receive${profitPercent == null ? "" : `, ${Number(profitPercent)}% profit`}`) : !hasCost ? "Cost missing" : profitPercent == null ? "Profit not set" : `${Number(profitPercent)}% profit`}</span>
+                ? <span className={cn("bb-catalog-margin", (operatorView ? operatorCredit === null : !hasCost) ? "text-amber-700" : getMarginClass(1))}>{operatorView ? (operatorCredit === null ? "Payout not approved yet" : `You receive${profitPercent == null ? "" : `, profit ${Number(profitPercent)}% of cost`}`) : !hasCost ? "Cost missing" : profitPercent == null ? "Profit not set" : `Profit ${Number(profitPercent)}% of cost`}</span>
                 : <span className={cn("bb-catalog-margin", hasCost ? getMarginClass(profit?.amount) : "text-amber-700")}>
                   {hasCost ? profitWords(profit) ?? "Profit —" : "Cost missing"}
                 </span>}

@@ -30,6 +30,13 @@ class ItemPriceTest {
         }
     }
 
+    @Test void ourShareOfOneDishMovesItsPrice() {
+        for (int[] sum : new int[][] {{0, 45}, {5, 45}, {17, 55}, {20, 59}, {25, 60}, {40, 85}, {60, 159}}) assertEquals(sum[1], price(20, 100, OPERATOR.withShare(BigDecimal.valueOf(sum[0]))), sum[0] + "%");
+        var more = OPERATOR.withShare(new BigDecimal("20")); assertEquals(7, more.platformFee()); assertEquals(13, more.revenueShare());
+        var less = OPERATOR.withShare(new BigDecimal("5")); assertEquals(5, less.platformFee()); assertEquals(0, less.revenueShare());
+        assertSame(OPERATOR, OPERATOR.withShare(null)); assertSame(OWN, OWN.withShare(BigDecimal.TEN), "Our own counter has no such share");
+    }
+
     @Test void nearestWinsAndATieGoesUp() {
         long[][] near = {{81, 80}, {82, 80}, {83, 85}, {84, 85}, {86, 85}, {87, 89}, {88, 89}, {89, 89}, {90, 90}, {1, 5}};
         for (long[] n : near) assertEquals(n[1], ItemPrice.neat(n[0], 1), "from " + n[0]);

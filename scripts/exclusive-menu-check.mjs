@@ -60,9 +60,9 @@ for (const [width, height] of [[320, 640], [390, 844], [820, 1180], [1280, 860]]
 
   // A new item: the price and who gets what, while typing.
   await page.getByRole("button", { name: "Add item", exact: true }).click(); const sheet = page.getByRole("dialog").last();
-  await sheet.getByLabel("Item name").fill("Lime Pickle"); await sheet.getByLabel("Category").fill("Pickles"); await sheet.getByRole("combobox", { name: /Bought from/ }).selectOption("1"); await sheet.getByLabel("Cost").fill("80"); await sheet.getByLabel("Profit").fill("50");
+  await sheet.getByLabel("Item name").fill("Lime Pickle"); await sheet.getByLabel("Category").fill("Pickles"); await sheet.getByRole("combobox", { name: /Bought from/ }).selectOption("1"); await sheet.locator("#xm-cost").fill("80"); await sheet.locator("#xm-profitPercent").fill("50");
   await sheet.getByRole("button", { name: "Add at ₹130" }).click(); await sheet.getByText("Decide the operator's share before customers see it.").waitFor();
-  await sheet.getByLabel("Operator's share").fill("20"); await sheet.getByText("₹8.76", { exact: true }).waitFor(); await sheet.getByText("₹31.99", { exact: true }).waitFor(); await look(page, `${width}-3-item`);
+  await sheet.locator("#xm-sharePercent").fill("20"); await sheet.getByText("₹8.76", { exact: true }).waitFor(); await sheet.getByText("₹31.99", { exact: true }).waitFor(); await look(page, `${width}-3-item`);
   await sheet.getByRole("button", { name: "Set my own" }).click(); await sheet.getByLabel("Your price").fill("80"); await sheet.getByText(/You'd lose/).waitFor(); await sheet.getByRole("button", { name: "Work it out for me" }).click();
   await sheet.getByRole("button", { name: "Add at ₹130" }).click(); await page.getByRole("dialog").waitFor({ state: "hidden" });
   assert.deepEqual([last()[2].name, last()[2].price, last()[2].cost, last()[2].sharePercent, last()[2].supplierId, last()[2].gstRate], ["Lime Pickle", null, 80, 20, 1, 5]);

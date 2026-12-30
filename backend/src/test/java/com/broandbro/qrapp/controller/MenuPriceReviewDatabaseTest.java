@@ -66,12 +66,12 @@ class MenuPriceReviewDatabaseTest {
         db.execute("CREATE TABLE orders(id BIGINT PRIMARY KEY, order_number TEXT, location_id BIGINT, created_at TIMESTAMP, status TEXT, payment_status TEXT, payment_method TEXT, pre_order BOOLEAN, grand_total NUMERIC(10,2), tax NUMERIC(10,2), refund_amount NUMERIC(10,2))");
         db.execute("CREATE TABLE order_refunds(id BIGINT PRIMARY KEY, order_id BIGINT)");
         db.execute("CREATE TABLE tax_profile(id BIGINT PRIMARY KEY, code TEXT, active BOOLEAN, gst_rate NUMERIC(7,4))");
-        db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY, location_id BIGINT, name TEXT, tax_profile_id BIGINT, product_type TEXT DEFAULT 'PREPARED_FOOD', is_deleted BOOLEAN DEFAULT false)");
+        db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY, location_id BIGINT, name TEXT, tax_profile_id BIGINT, estimated_cost NUMERIC(10,2), product_type TEXT DEFAULT 'PREPARED_FOOD', is_deleted BOOLEAN DEFAULT false)");
         db.execute("CREATE TABLE order_item(id BIGSERIAL PRIMARY KEY, order_id BIGINT, item_id BIGINT, quantity INT)");
         db.execute("CREATE TABLE order_item_addon(order_item_id BIGINT, price_delta NUMERIC(10,2))");
         db.execute("CREATE TABLE user_location_access(user_id BIGINT, location_id BIGINT, active BOOLEAN)");
         db.execute("CREATE TABLE app_settings(key VARCHAR(128) PRIMARY KEY, value VARCHAR(1024) NOT NULL, description VARCHAR(512), updated_at TIMESTAMPTZ DEFAULT now())");
-        for (String file : List.of("V178__food_court_operating_models.sql", "V180__operator_invitation_onboarding.sql", "V207__item_pricing.sql", "V217__menu_price_reviews.sql", "V219__menu_item_approvals.sql", "V220__operator_fixed_payout.sql"))
+        for (String file : List.of("V178__food_court_operating_models.sql", "V180__operator_invitation_onboarding.sql", "V207__item_pricing.sql", "V217__menu_price_reviews.sql", "V219__menu_item_approvals.sql", "V220__operator_fixed_payout.sql", "V226__operator_item_cost_snapshot.sql", "V229__item_share.sql"))
             try (var in = new ClassPathResource("db/migration/" + file).getInputStream()) {
                 db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             }
@@ -112,7 +112,10 @@ class MenuPriceReviewDatabaseTest {
     static BigDecimal n(String value) { return new BigDecimal(value); }
     static void is(String expected, Object actual) { assertEquals(0, n(expected).compareTo((BigDecimal) actual), "was " + actual); }
     static MenuPriceReviewController.Approval approval(Map<String, Object> item, String price) {
-        return new MenuPriceReviewController.Approval(List.of(new MenuPriceReviewController.Approved(idOf(item), price == null ? null : n(price))));
+        return new MenuPriceReviewController.Approval(List.of(new MenuPriceReviewController.Approved(idOf(item), price == null ? null : n(price), null)));
+    }
+    static MenuPriceReviewController.Approval atShare(Map<String, Object> item, String share) {
+        return new MenuPriceReviewController.Approval(List.of(new MenuPriceReviewController.Approved(idOf(item), null, n(share))));
     }
     static MenuPriceReviewController.Question question(String message, String cost, String profit) {
         return new MenuPriceReviewController.Question(message, cost == null ? null : n(cost), profit == null ? null : n(profit));
@@ -148,6 +151,23 @@ class MenuPriceReviewDatabaseTest {
         var row = reviews.list().get(0);
         assertEquals(List.of(0L, 2L, 1L), List.of(row.get("waiting"), row.get("approved"), row.get("rejected")));
         assertEquals("We already have one", ((List<Map<String, Object>>) items(id).get(2).get("messages")).get(0).get("body"));
+    }
+
+    @Test void ourShareIsChosenForEachItemAndTheOperatorsPayStays() {
+        long id = send(row("Idli", "20", "100"), row("Vada", "20", "100"));
+        assertThrows(ResponseStatusException.class, () -> reviews.approve(id, atShare(items(id).get(0), "61"), who));
+        reviews.approve(id, atShare(items(id).get(0), "25"), who);
+        is("25", added.get(0).getBroSharePercent()); is("40", added.get(0).getOperatorCredit()); is("25", items(id).get(0).get("sharePercent"));
+        reviews.approve(id, atShare(items(id).get(1), "17"), who);
+        assertNull(added.get(0).getBroSharePercent(), "The usual share is not a choice of its own");
+        var set = pricesSet(2); is("60", set.get(0).sellingPrice()); is("55", set.get(1).sellingPrice());
+        assertFalse(reviews.mine(1L, who).get(0).containsKey("sharePercent"), "Operators don't see it");
+        // The numbers change later: the dish keeps its share unless we choose another.
+        MenuItem live = new MenuItem(); live.setId(9L); live.setBroSharePercent(n("25"));
+        when(menu.findByNameIgnoreCaseAndCategoryIdAndLocationId("Idli", 5L, 1L)).thenReturn(Optional.of(live));
+        long next = send(row("Idli", "30", "100")); is("25", items(next).get(0).get("sharePercent"));
+        reviews.approve(next, approval(items(next).get(0), null), who);
+        is("25", live.getBroSharePercent()); is("60", live.getOperatorCredit());
     }
 
     @Test @SuppressWarnings("unchecked") void aQuestionIsAnsweredInTheAppAndThenDecided() {

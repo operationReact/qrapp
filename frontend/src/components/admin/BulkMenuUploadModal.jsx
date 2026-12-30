@@ -86,7 +86,7 @@ BulkMenuUploadModal.propTypes = { onClose: PropTypes.func.isRequired, onSuccess:
 function Row({ row, operator, own }) {
   const known = row.cost != null && row.profitPercent != null, paid = known ? operatorPaid(row.cost, row.profitPercent) : null, sum = operator ? paid : row.price;
   return <li data-bad={row.status === "ROW_ERROR" || undefined}>
-    <span><b>{row.name || `Item ${row.rowNumber} in the sheet has no name`}</b><small>{row.categoryName}</small><small>{paid != null ? `${money(row.cost)} cost + ${money(paid - row.cost)} profit (${Number(row.profitPercent)}%)` : [row.cost != null && `${money(row.cost)} cost`, row.profitPercent != null && `${Number(row.profitPercent)}% profit`].filter(Boolean).join(", ")}</small></span>
+    <span><b>{row.name || `Item ${row.rowNumber} in the sheet has no name`}</b><small>{row.categoryName}</small><small>{paid != null ? `${money(row.cost)} cost + ${money(paid - row.cost)} profit (${Number(row.profitPercent)}% of cost)` : [row.cost != null && `${money(row.cost)} cost`, row.profitPercent != null && `profit ${Number(row.profitPercent)}% of cost`].filter(Boolean).join(", ")}</small></span>
     {sum != null && <span className="mu-sum"><b>{money(sum)}</b><small>{!operator ? "selling price" : own ? "cost + profit" : "you receive"}</small></span>}
     {row.errors?.length > 0 && <ul>{row.errors.map((error, index) => <li key={index}>{error.column}: {error.message}</li>)}</ul>}
   </li>;
