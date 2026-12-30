@@ -1,3 +1,4 @@
+import { saveFile } from "@/lib/saveFile";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -307,10 +308,7 @@ export function KitchenQueueOrderDetailPanel({ orderId, isOpen, onOpenChange, lo
   const invoice = async () => {
     setSaving(true);
     try {
-      const url = URL.createObjectURL(await downloadAdminInvoice(orderId));
-      const link = document.createElement("a");
-      link.href = url; link.download = `BroAndBro-Invoice-${order.orderNumber || orderId}.pdf`;
-      document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+      await saveFile(await downloadAdminInvoice(orderId), `BroAndBro-Invoice-${order.orderNumber || orderId}.pdf`);
     } catch { toast.error("Unable to download the invoice."); } finally { setSaving(false); }
   };
   const meta = order && (STATUS_META[order.status] || { label: order.status, color: "#6b625a" });
