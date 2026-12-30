@@ -71,6 +71,7 @@ import { applyOperatorNavigation, hiddenFromOperator } from "./adminNavigation.j
 test("admins and operators send items for approval; pages made of prices are the super admin's, and an operator also loses what only Bro & Bro decides", () => {
   const paths = operator => applyOperatorNavigation(visible(ROLE.ADMIN), operator).flatMap(g => g.items.map(i => i.to));
   assert.ok(paths(true).includes("/admin/extra-income")); assert.ok(!paths(false).includes("/admin/extra-income"));
+  assert.equal(applyOperatorNavigation(visible(ROLE.ADMIN), true).find(g => g.section === "Menu management").items.find(i => i.to === "/admin/extra-income")?.label, "Bro & Bro Exclusive Menu");
   assert.ok(paths(true).includes("/admin/menu-reviews")); assert.ok(paths(false).includes("/admin/menu-reviews"));
   for (const p of ["/admin/curated-combos", "/admin/item-recommendations"]) { assert.ok(!paths(true).includes(p), p); assert.ok(!paths(false).includes(p), p); }
   for (const p of ["/admin/mrp-product", "/admin/promotions", "/admin/financial-review"]) {

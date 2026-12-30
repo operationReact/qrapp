@@ -27,7 +27,8 @@ class OperatorSettlementDatabaseTest extends OperatingModelDatabaseTest {
                 db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
             }
         }
-        db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY, product_type TEXT DEFAULT 'PREPARED_FOOD', product_id BIGINT, location_id BIGINT DEFAULT 1)");
+        db.execute("CREATE TABLE menu_item(id BIGINT PRIMARY KEY, product_type TEXT DEFAULT 'PREPARED_FOOD', product_id BIGINT, location_id BIGINT DEFAULT 1, estimated_cost NUMERIC(10,2))");
+        db.execute("CREATE TABLE app_settings(key TEXT PRIMARY KEY, value TEXT)");
         db.execute("CREATE TABLE order_item(id BIGSERIAL PRIMARY KEY, order_id BIGINT, item_id BIGINT, quantity INT)");
         db.execute("CREATE TABLE order_item_addon(order_item_id BIGINT, price_delta NUMERIC(10,2))");
         try(var in=new ClassPathResource("db/migration/V220__operator_fixed_payout.sql").getInputStream()){
@@ -40,6 +41,9 @@ class OperatorSettlementDatabaseTest extends OperatingModelDatabaseTest {
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
         try(var in=new ClassPathResource("db/migration/V225__offers_never_reduce_operator_pay.sql").getInputStream()){
+            db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
+        }
+        try(var in=new ClassPathResource("db/migration/V226__operator_item_cost_snapshot.sql").getInputStream()){
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
         db.update("INSERT INTO operator_onboarding(id,location_id,invited_business,contact_name,email,phone,status,invite_expires_at,operator_id,created_by) VALUES (99,1,'Fixture','Contact','fixture@example.invalid','0000000000','ACTIVE',now(),1,'test')");
@@ -172,5 +176,29 @@ class OperatorSettlementDatabaseTest extends OperatingModelDatabaseTest {
         var ours=products.get(0);
         assertAmount("20",ours.get("amount"));assertAmount("10",ours.get("before"));assertAmount("40",ours.get("profit"));assertAmount("30",ours.get("earned"));
         assertNull(products.get(1).get("sharePercent"));
+    }
+    /** Dishes: 3 at 30, of which 20 is the cost. Our product: 2 at 10. Never approved: 100 - 13 = 87, less Rs 2.47 for paying online. */
+    @Test void theDashboardShowsWhatTheStatementWillPay(){
+        agreement(1,8,5);
+        db.execute("INSERT INTO menu_item(id,operator_credit,estimated_cost) VALUES (1,30,20),(2,NULL,40)");
+        product(50,"25");
+        order(251,"COMPLETED","PAID",false);sold(251,1,2);sold(251,50,2);
+        order(252,"COMPLETED","PAID",false);sold(252,1,1);
+        order(253,"COMPLETED","PAID",false);sold(253,2,1);
+        order(254,"ORDER_PLACED","PAID",false);sold(254,1,9); // not finished, not earned
+        db.execute("UPDATE orders SET payment_method=CASE WHEN id=253 THEN 'RAZORPAY' ELSE 'WALLET' END");
+        db.execute("UPDATE menu_item SET estimated_cost=29 WHERE id=1"); // only later sales
+        var users=mock(com.broandbro.qrapp.service.UserService.class);
+        when(users.findByPhone(any())).thenReturn(java.util.Optional.of(new com.broandbro.qrapp.entity.User()));
+        var page=new OperatorExtraIncomeController(db,users,mock(com.broandbro.qrapp.service.LocationAccessService.class));
+        var today=db.queryForObject("SELECT now()::date",java.time.LocalDate.class);
+        var seen=page.earnings(1L,today,today,auth);
+        assertAmount("194.53",seen.get("payout"));assertAmount("90",seen.get("dishAmount"));assertAmount("60",seen.get("dishCost"));assertAmount("30",seen.get("dishProfit"));
+        assertAmount("20",seen.get("productShare"));assertAmount("84.53",seen.get("otherAmount"));
+        assertEquals(java.util.List.of(3L,3L,2L,1L),java.util.stream.Stream.of("orders","dishesSold","productsSold","otherOrders").map(key->((Number)seen.get(key)).longValue()).toList());
+        assertEquals(1,((java.util.List<?>)seen.get("days")).size());
+        var before=page.earnings(1L,today.minusDays(9),today.minusDays(8),auth);
+        assertAmount("0",before.get("payout"));assertEquals(0L,((Number)before.get("orders")).longValue());
+        assertThrows(ResponseStatusException.class,()->page.earnings(1L,today,today.minusDays(1),auth));
     }
 }
