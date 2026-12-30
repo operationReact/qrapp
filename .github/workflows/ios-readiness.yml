@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "frontend/capacitor.config.json"
+      - "frontend/scripts/configure-ios.mjs"
+      - "frontend/src/lib/saveFile.js"
       - "frontend/src/routes/admin/partners.jsx"
       - "frontend/src/routes/(auth)/login.jsx"
       - "frontend/src/routes/cart.jsx"
@@ -176,6 +178,18 @@ jobs:
           # Small copy in the log, so the layout can be checked without downloading the artifact.
           sips -Z 700 -s format jpeg -s formatOptions 45 home.png --out home-small.jpg >/dev/null
           echo "HOME_SCREEN_BEGIN"; base64 -b 180 -i home-small.jpg; echo "HOME_SCREEN_END"
+
+      - name: Open a file the way an invoice opens, and photograph it
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          xcrun simctl terminate booted in.broandbro.app || true
+          xcrun simctl launch booted in.broandbro.app --open-sample-file
+          sleep 45
+          xcrun simctl io booted screenshot file.png
+          sips -Z 700 -s format jpeg -s formatOptions 45 file.png --out file-small.jpg >/dev/null
+          echo "FILE_SCREEN_BEGIN"; base64 -b 180 -i file-small.jpg; echo "FILE_SCREEN_END"
+          xcrun simctl spawn booted log show --last 3m --predicate 'eventMessage CONTAINS "BroBro file opened"' | grep "BroBro file opened"
 
       - name: Upload home screen photo
         uses: actions/upload-artifact@v4

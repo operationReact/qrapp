@@ -9,6 +9,7 @@ import { formatOrderDate, formatOrderTime } from "@/components/orders/orderPrese
 import { pickupLabel } from "@/components/PreOrderSchedulePicker";
 import { parseApiError } from "@/lib/api-error-parser";
 import { canReorder, isActive, orderCall, paymentLine, refundDetails, refundOf, rupees, statusLabel, statusOf, UNPAID_NOTE } from "@/lib/orderHistory";
+import { saveFile } from "@/lib/saveFile";
 import { cancelMyOrder, downloadInvoice } from "@/services/order-service";
 import { Photo, Steps } from "./parts";
 
@@ -37,10 +38,7 @@ export default function OrderSheet({ order, onClose, onReorder, onReschedule }) 
     mutationFn: () => cancelMyOrder(order.id),
     onSettled: () => { setAsking(false); cache.invalidateQueries({ queryKey: ["orders", "my"] }); cache.invalidateQueries({ queryKey: ["wallet"] }); }, // a wallet order is refunded at once
   });
-  const invoice = useMutation({ mutationFn: async () => {
-    const url = URL.createObjectURL(await downloadInvoice(order.id)), link = document.createElement("a");
-    link.href = url; link.download = `BroAndBro-Invoice-${order.orderNumber || order.id}.pdf`; document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
-  } });
+  const invoice = useMutation({ mutationFn: async () => saveFile(await downloadInvoice(order.id), `BroAndBro-Invoice-${order.orderNumber || order.id}.pdf`) });
   const status = statusOf(order), items = order.items || [], open = order.cancellable && isActive(order), paid = String(order.paymentStatus).toUpperCase() === "PAID";
   return <Drawer open onOpenChange={(next) => { if (!next && !cancel.isPending) onClose(); }}>
     <DrawerContent className="mo-sheet" data-status={status}>
@@ -53,13 +51,13 @@ export default function OrderSheet({ order, onClose, onReorder, onReschedule }) 
         {items.length ? <ul className="mo-items">{items.map((item, i) => <li key={`${item.itemId ?? item.name}-${i}`}><Photo url={item.imageUrl} /><VegMark veg={item.isVeg} /><span>{item.name || "Item"} <small>× {item.quantity}</small></span><strong>{rupees((item.price || 0) * (item.quantity || 0))}</strong></li>)}</ul> : <p className="mo-items-none">Item details aren’t available.</p>}
         <p className="mo-total"><span>{paymentLine(order)}</span><strong>{rupees(order.total)}</strong></p>
         {cancel.isError && <FormNotice title="Not cancelled">{parseApiError(cancel.error).message || "Please try again."}</FormNotice>}
-        {invoice.isError && <FormNotice title="Couldn’t download the invoice">Please try again.</FormNotice>}
+        {invoice.isError && <FormNotice title="Couldn’t open the invoice">Please try again.</FormNotice>}
         {asking && open ? <section className="mo-ask" role="group" aria-label="Cancel this order?"><h3>Cancel this order?</h3><p>{!paid ? "You have not paid yet, so there is nothing to refund." : order.paymentMethod === "WALLET" ? "The money goes back to your wallet at once." : "Your payment will be refunded."}</p>
           <div><button type="button" disabled={cancel.isPending} onClick={() => setAsking(false)}>Keep it</button><button type="button" disabled={cancel.isPending} onClick={() => cancel.mutate()}>{cancel.isPending ? "Cancelling…" : "Yes, cancel"}</button></div></section>
           : <div className="mo-do">
             {canReorder(order) && <button type="button" className="mo-main" onClick={() => onReorder(order)}>Order again</button>}
             {order.preOrder && !isActive(order) && <Link to="/pre-orders" className="mo-main">Pre-order again</Link>}
-            {order.invoiceAvailable && status === "COMPLETED" && <button type="button" disabled={invoice.isPending} onClick={() => invoice.mutate()}>{invoice.isPending ? "Downloading…" : "Invoice"}</button>}
+            {order.invoiceAvailable && status === "COMPLETED" && <button type="button" disabled={invoice.isPending} onClick={() => invoice.mutate()}>{invoice.isPending ? "Opening…" : "Invoice"}</button>}
             <button type="button" onClick={() => navigate({ to: "/support/new", search: { type: "COMPLAINT", orderId: String(order.id) } })}>Get help</button>
             {open && <button type="button" className="mo-stop" onClick={() => { cancel.reset(); setAsking(true); }}>Cancel order</button>}
           </div>}
