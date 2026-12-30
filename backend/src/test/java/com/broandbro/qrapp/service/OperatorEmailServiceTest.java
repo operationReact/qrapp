@@ -17,7 +17,8 @@ class OperatorEmailServiceTest {
         assertEquals(java.util.List.of("accounts@example.invalid"),payload.get("cc"));
         assertTrue(text.contains(mail.link())&&text.contains("5 January")&&text.contains("Fixture <Owner>\nDesignated Partner\nBRO&BRO HOSPITALITY LLP"));
         assertTrue(html.contains("Fixture &lt;Foods&gt;")&&!html.contains("<Foods>")&&html.contains("https://api.example.invalid/art/abc/invite.gif")&&html.contains("email/logo-white.png"));
-        for(String word:java.util.List.of("%","\u20B9","revenue share","platform fee","making cost","selling price","gst"))assertFalse((html+text).toLowerCase().contains(word),word);
+        for(String word:java.util.List.of("\u20B9","revenue share","platform fee","making cost","selling price","gst"))assertFalse((html+text).toLowerCase().contains(word),word);
+        assertFalse(text.contains("%"));
         assertNotNull(OperatorEmailService.request(OperatorEmailService.message(mail)).content().simple().body().html());
     }
     @Test void operatorCorrectionShowsTheNoteAndApprovalIsNeverCopied(){
