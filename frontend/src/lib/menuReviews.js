@@ -2,11 +2,14 @@ import { autoPrice, operatorPaid, profitToSave, withShare } from "./itemPricing.
 
 /** Each item's own status, in our words and in the operator's. */
 export const ITEM_STATUS = {
-  WAITING: { ours: "To decide", theirs: "With Bro & Bro" },
-  ASKED: { ours: "Waiting for reply", theirs: "Needs your answer" },
+  WAITING: { ours: "To decide", theirs: "Being checked" },
+  ASKED: { ours: "Asked", theirs: "Needs your answer" },
   APPROVED: { ours: "Approved", theirs: "Approved" },
   REJECTED: { ours: "Rejected", theirs: "Not approved" },
 };
+/** An approved item is "On the menu" as long as it's still there. */
+export const statusText = (item, theirs) => (item.status === "APPROVED" && onMenu(item) ? "On the menu" : ITEM_STATUS[item.status][theirs ? "theirs" : "ours"]);
+export const onMenu = item => Boolean(item.onMenu ?? item.priceNow != null);
 export const isOpen = item => item.status === "WAITING" || item.status === "ASKED";
 /** What a sheet still needs, from its counts. */
 export const sheetStatus = sheet => (sheet.waiting > 0 ? "WAITING" : sheet.asked > 0 ? "ASKED" : sheet.approved > 0 ? "APPROVED" : "REJECTED");
@@ -36,6 +39,16 @@ export function readNumbers(cost, profit) {
   if (percent === null) return { problem: "Enter a profit from 0 to 1000%." };
   return { numbers: { cost: Number(cost), profitPercent: percent } };
 }
+
+/** What deleting these items does, in words. `them` is the other side. */
+export function deleteWords(items, them) {
+  const live = items.filter(item => item.status === "APPROVED" && onMenu(item)).length, changes = items.filter(item => isOpen(item) && onMenu(item)).length, one = items.length === 1;
+  const both = `${one ? "It's" : "They're"} removed for you and for ${them}.`;
+  if (one) return { title: `Delete ${items[0].name}?`, text: live ? `${both} It also comes off the menu, so customers can't order it. Past orders and bills stay.` : changes ? "Only this request is deleted. The item stays on sale with its approved numbers." : both };
+  return { title: `Delete ${items.length} items?`, text: [both, live && `${live === items.length ? "They also come" : live === 1 ? "1 of them also comes" : `${live} of them also come`} off the menu. Past orders and bills stay.`, changes && "An item that's on sale already keeps its approved numbers when only its request is deleted."].filter(Boolean).join(" ") };
+}
+/** Where a slider ends: room to go well past the number it starts from. */
+export const sliderEnd = (value, least) => Math.max(least, Math.ceil((Number(value) || 0) * 2 / 50) * 50);
 
 export const reviewError = (error, fallback) => error?.response?.data?.message || fallback;
 export const dayText = value => new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });

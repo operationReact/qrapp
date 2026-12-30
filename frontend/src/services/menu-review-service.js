@@ -10,6 +10,9 @@ export const getMenuReview = id => apiClient.get(`${path}/${id}`).then(data);
 export const askAboutItem = (id, itemId, question) => apiClient.post(`${path}/${id}/items/${itemId}/ask`, question).then(data);
 export const rejectItem = (id, itemId, message) => apiClient.post(`${path}/${id}/items/${itemId}/reject`, { message }).then(data);
 export const approveItems = (id, items) => apiClient.post(`${path}/${id}/approve`, { items }, { timeout: 120000 }).then(data);
+/** Deletes items for both sides. An approved one comes off the menu too. Answers with every id that went, for `restoreItems`. */
+export const deleteItems = (locationId, ids) => apiClient.post(`${path}/delete`, { locationId, ids }).then(data);
+export const restoreItems = (locationId, ids) => apiClient.post(`${path}/restore`, { locationId, ids }).then(data);
 
 /** How many items need this person. With no location it counts every food court, for a super admin. */
 export const menuWaitingOptions = locationId => ({

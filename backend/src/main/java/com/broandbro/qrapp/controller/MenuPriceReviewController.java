@@ -14,8 +14,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -37,7 +40,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/admin/menu/reviews")
 @PreAuthorize("hasRole('SUPER_ADMIN')")
 public class MenuPriceReviewController {
-    private static final String SENDERS = "hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')", OPEN = "('WAITING', 'ASKED')";
+    private static final String SENDERS = "hasAnyRole('ADMIN', 'SUPERUSER', 'SUPER_ADMIN', 'MANAGER')", OPEN = "('WAITING', 'ASKED')", GONE = "('REPLACED', 'DELETED')";
     private static final int MAX_ROWS = 500;
     private final JdbcTemplate db;
     private final BulkMenuUploadService uploads;
@@ -55,6 +58,7 @@ public class MenuPriceReviewController {
     public record Reply(Long locationId, String message, BigDecimal cost, BigDecimal profitPercent) {}
     public record Question(String message, BigDecimal cost, BigDecimal profitPercent) {}
     public record Approval(List<Approved> items) {}
+    public record Chosen(Long locationId, List<Long> ids) {}
     /** `sellingPrice` is null when the price is worked out from the cost and profit. `sharePercent` is ours; left out, the item keeps the share it has. */
     public record Approved(Long id, BigDecimal sellingPrice, BigDecimal sharePercent) {}
 
@@ -100,7 +104,7 @@ public class MenuPriceReviewController {
     @Transactional(readOnly = true)
     public List<Map<String, Object>> mine(@RequestParam Long locationId, Authentication auth) {
         requireLocation(locationId, auth);
-        var mine = items(locationId, "r.location_id = ? AND i.status <> 'REPLACED' AND (i.status IN " + OPEN + " OR i.decided_at > now() - interval '60 days')", locationId);
+        var mine = items(locationId, "r.location_id = ? AND i.status NOT IN " + GONE + " AND (i.status IN " + OPEN + " OR i.decided_at > now() - interval '60 days')", locationId);
         for (var item : mine) {
             item.put("onMenu", item.get("priceNow") != null);
             List.of("priceNow", "sellingPrice", "gstRate", "sharePercent").forEach(item::remove); // Selling prices are ours alone.
@@ -134,6 +138,76 @@ public class MenuPriceReviewController {
         return Map.of("count", db.queryForObject("SELECT count(*) FROM menu_price_review_item i JOIN menu_price_review r ON r.id = i.review_id WHERE r.location_id = ? AND i.status = 'ASKED'", Integer.class, locationId));
     }
 
+    // ---- For both sides ----
+
+    /**
+     * Deletes items for both sides. An approved item comes off the menu too, along with any newer request for it. Deleting a request that was never approved
+     * leaves the menu as it is. Past orders and bills keep the item.
+     */
+    @PostMapping("/delete")
+    @PreAuthorize(SENDERS)
+    @Transactional
+    @CacheEvict(cacheNames = {"menu", "menuRecommended"}, allEntries = true)
+    public Map<String, Object> delete(@RequestBody Chosen request, Authentication auth) {
+        var gone = new LinkedHashSet<Long>();
+        int offMenu = 0;
+        var pricer = uploads.pricer(chosenLocation(request, auth));
+        for (Long id : chosen(request)) {
+            if (gone.contains(id)) continue; // It went with another request for the same item.
+            var item = item(id, "r.location_id = " + request.locationId());
+            if (GONE.contains("'" + item.get("status") + "'")) throw conflict("One of these items has already been deleted or sent again. Open the list again.");
+            MenuItem dish = "APPROVED".equals(item.get("status")) ? pricer.onMenu(parse((String) item.get("details"))).filter(found -> !Boolean.TRUE.equals(found.getIsDeleted())).orElse(null) : null;
+            if (dish == null) { gone.addAll(markDeleted("i.id = ?", null, auth, id)); continue; }
+            if (dish.getCatalogProduct() != null) throw conflict(dish.getName() + " is an MRP product. Change it in Admin > MRP Product.");
+            uploads.takeOffMenu(dish);
+            offMenu++;
+            gone.addAll(markDeleted("r.location_id = ? AND lower(i.name) = lower(?) AND lower(i.category) = lower(?)", dish.getId(), auth, request.locationId(), item.get("name"), item.get("category")));
+        }
+        return Map.of("ids", List.copyOf(gone), "offMenu", offMenu);
+    }
+
+    /** Undo, for the person who deleted them, within the hour. */
+    @PostMapping("/restore")
+    @PreAuthorize(SENDERS)
+    @Transactional
+    @CacheEvict(cacheNames = {"menu", "menuRecommended"}, allEntries = true)
+    public void restore(@RequestBody Chosen request, Authentication auth) {
+        chosenLocation(request, auth);
+        var dishes = new HashSet<Long>();
+        for (Long id : chosen(request)) {
+            var item = item(id, "r.location_id = " + request.locationId());
+            int back = db.update("""
+                UPDATE menu_price_review_item i SET status = deleted_from, deleted_from = NULL, deleted_at = NULL, deleted_by = NULL, deleted_menu_item_id = NULL
+                WHERE i.id = ? AND i.status = 'DELETED' AND i.deleted_by = ? AND i.deleted_at > now() - interval '1 hour' AND NOT EXISTS (
+                    SELECT 1 FROM menu_price_review_item newer JOIN menu_price_review r ON r.id = newer.review_id
+                    WHERE r.location_id = ? AND newer.id > i.id AND newer.deleted_at IS NULL AND newer.review_id <> i.review_id AND newer.status IN ('WAITING', 'ASKED', 'APPROVED')
+                      AND i.deleted_from IN ('WAITING', 'ASKED') AND lower(newer.name) = lower(i.name) AND lower(newer.category) = lower(i.category))
+                """, id, auth.getName(), request.locationId());
+            if (back == 0) throw conflict("This can't be undone any more. Send the item again instead.");
+            if (item.get("deleted_menu_item_id") != null) dishes.add(((Number) item.get("deleted_menu_item_id")).longValue());
+        }
+        for (Long dish : dishes) uploads.putBackOnMenu(dish, request.locationId());
+    }
+
+    /** `where` picks rows that are still there. */
+    private List<Long> markDeleted(String where, Long dish, Authentication auth, Object... values) {
+        var all = new ArrayList<Object>(Arrays.asList(dish, auth.getName()));
+        all.addAll(Arrays.asList(values));
+        return db.queryForList("UPDATE menu_price_review_item i SET deleted_from = i.status, status = 'DELETED', deleted_at = now(), deleted_menu_item_id = ?::bigint, deleted_by = ? "
+                + "FROM menu_price_review r WHERE r.id = i.review_id AND i.status NOT IN " + GONE + " AND " + where + " RETURNING i.id", Long.class, all.toArray());
+    }
+    private Long chosenLocation(Chosen request, Authentication auth) {
+        if (request.locationId() == null) throw bad("Choose a food court.");
+        requireLocation(request.locationId(), auth);
+        return request.locationId();
+    }
+    /** In one order, so that two people choosing the same items can't block each other. */
+    private static List<Long> chosen(Chosen request) {
+        var ids = request.ids() == null ? List.<Long>of() : request.ids().stream().filter(Objects::nonNull).distinct().sorted().toList();
+        if (ids.isEmpty() || ids.size() > MAX_ROWS) throw bad("Choose between 1 and " + MAX_ROWS + " items.");
+        return ids;
+    }
+
     // ---- For Bro & Bro ----
 
     @GetMapping
@@ -143,7 +217,7 @@ public class MenuPriceReviewController {
             SELECT r.id, r.file_name AS "fileName", r.created_at AS "createdAt", r.location_id AS "locationId", l.name AS "locationName", count(*) AS "items",
                    count(*) FILTER (WHERE i.status = 'WAITING') AS "waiting", count(*) FILTER (WHERE i.status = 'ASKED') AS "asked",
                    count(*) FILTER (WHERE i.status = 'APPROVED') AS "approved", count(*) FILTER (WHERE i.status = 'REJECTED') AS "rejected"
-            FROM menu_price_review r JOIN locations l ON l.id = r.location_id JOIN menu_price_review_item i ON i.review_id = r.id AND i.status <> 'REPLACED'
+            FROM menu_price_review r JOIN locations l ON l.id = r.location_id JOIN menu_price_review_item i ON i.review_id = r.id AND i.status NOT IN ('REPLACED', 'DELETED')
             GROUP BY r.id, l.name ORDER BY (count(*) FILTER (WHERE i.status = 'WAITING') > 0) DESC, (count(*) FILTER (WHERE i.status = 'ASKED') > 0) DESC, r.id DESC LIMIT 200
             """);
     }
@@ -153,7 +227,7 @@ public class MenuPriceReviewController {
     public Map<String, Object> read(@PathVariable long id) {
         var review = new LinkedHashMap<>(find(id, false));
         Long locationId = ((Number) review.get("locationId")).longValue();
-        review.put("items", items(locationId, "i.review_id = ? AND i.status <> 'REPLACED'", id));
+        review.put("items", items(locationId, "i.review_id = ? AND i.status NOT IN " + GONE, id));
         review.put("terms", ItemPricingController.pricing(db, locationId).get("terms"));
         return review;
     }

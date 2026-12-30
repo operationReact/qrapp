@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { movedNumbers, operatorPaid, pricingForm, readNumbers, sheetStatus, sheetSummary, reviewsAt, toDecide } from "./menuReviews.js";
+import { movedNumbers, operatorPaid, pricingForm, readNumbers, sheetStatus, sheetSummary, reviewsAt, toDecide, deleteWords, statusText, sliderEnd } from "./menuReviews.js";
 import { pricingChange, splitPrice } from "./itemPricing.js";
 
 const terms = { operatingModel: "OPERATOR_MANAGED", platformFee: 7, revenueShare: 10, gatewayFee: 1.99, gatewayTax: 18, commissionTax: 18 };
@@ -51,4 +51,14 @@ test("a chosen location shows only its own menus", () => {
   assert.deepEqual(reviewsAt(sheets, "2").map(({ id }) => id), [2]);
   assert.deepEqual(reviewsAt(sheets, 3), []);
   assert.equal(toDecide(reviewsAt(sheets, null)), 15);
+});
+
+test("deleting says what happens to the menu", () => {
+  const live = { name: "Idli", status: "APPROVED", priceNow: 55 }, sent = { name: "Dosa", status: "WAITING" }, change = { name: "Vada", status: "ASKED", onMenu: true };
+  assert.match(deleteWords([live], "the operator").text, /comes off the menu/);
+  assert.equal(deleteWords([sent], "Bro & Bro").text, "It's removed for you and for Bro & Bro.");
+  assert.match(deleteWords([change], "Bro & Bro").text, /stays on sale/);
+  assert.match(deleteWords([live, sent], "the operator").text, /1 of them also comes off/); assert.match(deleteWords([live, live], "x").text, /They also come off/);
+  assert.equal(statusText(live), "On the menu"); assert.equal(statusText({ status: "APPROVED", onMenu: false }, true), "Approved"); assert.equal(statusText(change, true), "Needs your answer");
+  assert.equal(sliderEnd("", 100), 100); assert.equal(sliderEnd(95, 100), 200);
 });

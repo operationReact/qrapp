@@ -71,7 +71,7 @@ class MenuPriceReviewDatabaseTest {
         db.execute("CREATE TABLE order_item_addon(order_item_id BIGINT, price_delta NUMERIC(10,2))");
         db.execute("CREATE TABLE user_location_access(user_id BIGINT, location_id BIGINT, active BOOLEAN)");
         db.execute("CREATE TABLE app_settings(key VARCHAR(128) PRIMARY KEY, value VARCHAR(1024) NOT NULL, description VARCHAR(512), updated_at TIMESTAMPTZ DEFAULT now())");
-        for (String file : List.of("V178__food_court_operating_models.sql", "V180__operator_invitation_onboarding.sql", "V207__item_pricing.sql", "V217__menu_price_reviews.sql", "V219__menu_item_approvals.sql", "V220__operator_fixed_payout.sql", "V226__operator_item_cost_snapshot.sql", "V229__item_share.sql"))
+        for (String file : List.of("V178__food_court_operating_models.sql", "V180__operator_invitation_onboarding.sql", "V207__item_pricing.sql", "V217__menu_price_reviews.sql", "V219__menu_item_approvals.sql", "V220__operator_fixed_payout.sql", "V226__operator_item_cost_snapshot.sql", "V229__item_share.sql", "V230__menu_review_delete.sql"))
             try (var in = new ClassPathResource("db/migration/" + file).getInputStream()) {
                 db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             }
@@ -207,6 +207,46 @@ class MenuPriceReviewDatabaseTest {
         assertThrows(ResponseStatusException.class, () -> send(row("Khichdi", "20", "40")), "Nothing left to take back");
         assertEquals(1, reviews.create(new MenuPriceReviewController.NewReview(1L, "m", new ArrayList<>(List.of(row("Khichdi", "20", "40"), row("Pulao", "35", "50"))), "Festival menu"), who).get("alreadyApproved"));
     }
+
+    @Test @SuppressWarnings("unchecked") void aRequestIsDeletedForBothSidesAndCanBePutBack() {
+        long id = send(row("Biryani", "50", "50"), row("Pulao", "35", "50"));
+        long biryani = idOf(items(id).get(0)), pulao = idOf(items(id).get(1));
+        var gone = reviews.delete(chosen(biryani), who);
+        assertEquals(List.of(biryani), gone.get("ids")); assertEquals(0, gone.get("offMenu"));
+        assertEquals(1, items(id).size()); assertEquals(1, reviews.mine(1L, who).size()); assertEquals(1L, reviews.list().get(0).get("items"));
+        assertThrows(ResponseStatusException.class, () -> reviews.delete(chosen(biryani), who), "Only once");
+        assertThrows(ResponseStatusException.class, () -> reviews.approve(id, new MenuPriceReviewController.Approval(List.of(new MenuPriceReviewController.Approved(biryani, null, null))), who), "Deleted before it was decided");
+        assertThrows(ResponseStatusException.class, () -> reviews.restore(chosen(biryani), new TestingAuthenticationToken("someone-else", "x")));
+        reviews.restore(chosen(biryani), who);
+        assertEquals("WAITING", items(id).get(0).get("status")); assertEquals(2, reviews.mine(1L, who).size());
+        reviews.delete(chosen(biryani, pulao), who);
+        assertEquals(0, reviews.list().size(), "Nothing left, so the sheet is gone too");
+        send(row("Biryani", "55", "50"));
+        assertThrows(ResponseStatusException.class, () -> reviews.restore(chosen(biryani), who), "It was sent again since");
+        assertThrows(ResponseStatusException.class, () -> reviews.delete(new MenuPriceReviewController.Chosen(2L, List.of(pulao)), who), "Another food court's item");
+        assertThrows(ResponseStatusException.class, () -> reviews.delete(chosen(), who));
+        verify(menu, never()).save(any());
+    }
+
+    @Test void deletingAnApprovedItemTakesItOffTheMenuWithItsNewerRequest() {
+        long id = send(row("Biryani", "50", "50"));
+        reviews.approve(id, approval(items(id).get(0), null), who);
+        long approved = idOf(items(id).get(0));
+        MenuItem live = added.get(0); live.setIsDeleted(false);
+        when(menu.findByNameIgnoreCaseAndCategoryIdAndLocationId("Biryani", 5L, 1L)).thenReturn(Optional.of(live));
+        when(menu.findByIdAndLocationId(live.getId(), 1L)).thenReturn(Optional.of(live));
+        long change = send(row("Biryani", "60", "50"));
+        long asked = idOf(items(change).get(0));
+        reviews.delete(chosen(asked), who);
+        assertFalse(live.getIsDeleted(), "Only the request goes; it stays on sale with its approved numbers");
+        reviews.restore(chosen(asked), who);
+        var gone = reviews.delete(chosen(approved, asked), who);
+        assertEquals(1, gone.get("offMenu")); assertEquals(2, ((List<?>) gone.get("ids")).size());
+        assertTrue(live.getIsDeleted()); assertEquals(0, reviews.mine(1L, who).size());
+        reviews.restore(chosen(approved, asked), who);
+        assertFalse(live.getIsDeleted()); assertEquals(2, reviews.mine(1L, who).size());
+    }
+    static MenuPriceReviewController.Chosen chosen(Long... ids) { return new MenuPriceReviewController.Chosen(1L, List.of(ids)); }
 
     @Test void aMenuWithMistakesIsNotAccepted() {
         assertThrows(ResponseStatusException.class, () -> send(row("Biryani", "0", "50")));

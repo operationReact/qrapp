@@ -1,6 +1,41 @@
+import { useState } from "react";
 import PropTypes from "prop-types";
+import { MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { dayText, ITEM_STATUS, money, operatorPaid } from "@/lib/menuReviews";
+import { dayText, ITEM_STATUS, money, operatorPaid, sliderEnd, statusText } from "@/lib/menuReviews";
+import { Art } from "./Art";
+
+const text = PropTypes.oneOfType([PropTypes.number, PropTypes.string]);
+
+/** The red card on top: what needs doing, and the ways to add items. `done` draws how far along it is. */
+export function Hero({ title, note, done, total, children }) {
+  return <section className="mr-hero">
+    <h1>{title}</h1><p>{note}</p>
+    {total > 0 && <div className="mr-done"><span><i style={{ width: `${done / total * 100}%` }} /></span><b>{done} of {total} done</b></div>}
+    {children && <div className="mr-hero-acts">{children}</div>}
+    <Art />
+  </section>;
+}
+Hero.propTypes = { title: PropTypes.string.isRequired, note: PropTypes.string, done: PropTypes.number, total: PropTypes.number, children: PropTypes.node };
+
+/** Filters by status. One with nothing in it is left out, unless it is the one being looked at. */
+export function Tabs({ items, status, onPick, theirs, first = "ALL" }) {
+  const count = key => (key === "ALL" ? items.length : items.filter(item => item.status === key).length), keys = first === "ALL" ? ["ALL", ...Object.keys(ITEM_STATUS)] : [...Object.keys(ITEM_STATUS), "ALL"];
+  return <div className="mr-tabs" role="group" aria-label="Show" data-side={theirs ? "theirs" : "ours"}>{keys.filter(key => key === "ALL" || key === status || count(key)).map(key => <button key={key} type="button" data-status={key} aria-pressed={status === key} onClick={() => onPick(key)}>
+    <i aria-hidden="true" />{key === "ALL" ? "All" : ITEM_STATUS[key][theirs ? "theirs" : "ours"]}<b>{count(key)}</b></button>)}</div>;
+}
+Tabs.propTypes = { items: PropTypes.array.isRequired, status: PropTypes.string.isRequired, onPick: PropTypes.func.isRequired, theirs: PropTypes.bool, first: PropTypes.string };
+
+export const Find = ({ value, onChange }) => <div className="mr-find"><MagnifyingGlassIcon weight="bold" aria-hidden="true" /><input type="search" aria-label="Search items" placeholder="Item or category" value={value} onChange={e => onChange(e.target.value)} /></div>;
+Find.propTypes = { value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired };
+
+/** The square every Indian menu uses: green for veg, brown for non-veg. */
+export function Veg({ is }) {
+  if (!is) return null;
+  const veg = is === true || /^(yes|true|veg)$/i.test(is), color = veg ? "#1b7a43" : "#a3341f";
+  return <svg className="mr-veg" viewBox="0 0 16 16" role="img" aria-label={veg ? "Veg" : "Non-veg"}><rect x="1" y="1" width="14" height="14" rx="3" fill="#fff" stroke={color} strokeWidth="1.8" /><circle cx="8" cy="8" r="3.5" fill={color} /></svg>;
+}
+Veg.propTypes = { is: PropTypes.oneOfType([PropTypes.string, PropTypes.bool]) };
 
 export function Sheet({ title, busy, onClose, children }) {
   return <Dialog open onOpenChange={o => { if (!o && !busy) onClose(); }}>
@@ -11,19 +46,29 @@ export function Sheet({ title, busy, onClose, children }) {
 }
 Sheet.propTypes = { title: PropTypes.string.isRequired, busy: PropTypes.bool, onClose: PropTypes.func.isRequired, children: PropTypes.node };
 
+/** What an item costs to make, and the profit on it, as one bar. */
+export function CostBar({ cost, profit, own }) {
+  const paid = operatorPaid(cost, profit), gain = paid === null ? 0 : paid - Number(cost);
+  return <div className="mr-cost">
+    <div className="mr-bar" aria-hidden="true"><i style={{ flexGrow: paid ? Number(cost) : 1, background: "#4a4340" }} /><i style={{ flexGrow: gain, background: "#f0b94a" }} /></div>
+    <dl><div><dt>{own ? "Cost to make" : "Your cost"}</dt><dd>{paid === null ? "₹0" : money(cost)}</dd></div><div><dt>{own ? "Profit" : "Your profit"}{paid !== null && `, ${Number(profit)}% of cost`}</dt><dd>{money(gain)}</dd></div></dl>
+  </div>;
+}
+CostBar.propTypes = { cost: text, profit: text, own: PropTypes.bool };
+
 /** What the operator is paid for each one sold: the only sum they need. At a food court of our own (`own`) nobody is paid out, so it is only the sum. */
 export function Payout({ cost, profit, approved, own }) {
-  const paid = operatorPaid(cost, profit);
+  const paid = operatorPaid(cost, profit), sum = paid === null ? "₹0" : money(paid);
   return <div className="mr-pay" aria-live="polite">
-    <p>{own ? "Cost and profit together" : approved ? "You receive" : "You'll receive"}</p><strong>{paid === null ? "₹0" : money(paid)}</strong><span>for each one sold{!own && ", after all deductions"}</span>
-    <dl><div><dt>Cost to make</dt><dd>{paid === null ? "₹0" : money(cost)}</dd></div><div><dt>{own ? "Profit" : "Your profit"}{paid !== null && `, ${Number(profit)}% of cost`}</dt><dd>{paid === null ? "₹0" : money(paid - Number(cost))}</dd></div></dl>
+    <p>{own ? "Cost and profit together" : approved ? "You receive" : "You'll receive"}</p><strong key={sum}>{sum}</strong><span>for each one sold{!own && ", after all deductions"}</span>
+    <CostBar cost={cost} profit={profit} own={own} />
     {!own && <small>Bro &amp; Bro pays all other charges and fees.</small>}
   </div>;
 }
-Payout.propTypes = { cost: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), profit: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), approved: PropTypes.bool, own: PropTypes.bool };
+Payout.propTypes = { cost: text, profit: text, approved: PropTypes.bool, own: PropTypes.bool };
 
-export function Status({ of, theirs }) { return <em className="mr-status" data-status={of}>{ITEM_STATUS[of][theirs ? "theirs" : "ours"]}</em>; }
-Status.propTypes = { of: PropTypes.string.isRequired, theirs: PropTypes.bool };
+export function Status({ item, theirs }) { return <em className="mr-status" data-status={item.status} data-side={theirs ? "theirs" : "ours"}><i aria-hidden="true" />{statusText(item, theirs)}</em>; }
+Status.propTypes = { item: PropTypes.object.isRequired, theirs: PropTypes.bool };
 
 /** What both sides said about an item, oldest first. `mine` is the operator's side of the screen. */
 export function Talk({ messages, mine, them = "Operator" }) {
@@ -36,10 +81,21 @@ export function Talk({ messages, mine, them = "Operator" }) {
 }
 Talk.propTypes = { messages: PropTypes.array.isRequired, mine: PropTypes.bool, them: PropTypes.string };
 
+/** One number to slide, or to tap and type. `label` names it for a screen reader. */
+export function Slide({ name, note, label, unit, value, least, max, tone, onChange, children }) {
+  const [end] = useState(() => max ?? sliderEnd(value, least)), top = Math.max(end, Math.ceil(Number(value) || 0)), at = Math.max(0, Number(value) || 0);
+  return <div className="mr-slide" data-tone={tone} style={{ "--p": `${at / top * 100}%` }}>
+    <label><span>{name}{note && <small>{note}</small>}</span><b>{unit === "₹" && "₹"}<input type="number" inputMode="decimal" min="0" step="any" aria-label={label} placeholder="0" value={value} style={{ width: `${Math.max(2, value.length) + 1.6}ch` }} onChange={e => onChange(e.target.value)} onFocus={e => e.target.select()} />{unit === "%" && "%"}</b></label>
+    <input type="range" min="0" max={top} step="1" aria-label={`Slide ${name.toLowerCase()}`} value={at} onChange={e => onChange(e.target.value)} />
+    {children}
+  </div>;
+}
+Slide.propTypes = { name: PropTypes.string.isRequired, note: PropTypes.string, label: PropTypes.string.isRequired, unit: PropTypes.oneOf(["₹", "%"]).isRequired, value: PropTypes.string.isRequired, least: PropTypes.number, max: PropTypes.number, tone: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired, children: PropTypes.node };
+
 export function Numbers({ cost, profit, onCost, onProfit }) {
-  return <div className="mr-two">
-    <label className="kh-field">Cost to make (₹)<input type="number" inputMode="decimal" min="0" step="any" value={cost} onChange={e => onCost(e.target.value)} /></label>
-    <label className="kh-field">Profit you expect (% of cost)<input type="number" inputMode="decimal" min="0" step="any" value={profit} onChange={e => onProfit(e.target.value)} /></label>
+  return <div className="mr-slides">
+    <Slide name="Cost to make" label="Cost to make (₹)" unit="₹" value={cost} least={100} tone="cost" onChange={onCost} />
+    <Slide name="Profit you expect" note="% of cost" label="Profit you expect (% of cost)" unit="%" value={profit} least={150} tone="profit" onChange={onProfit} />
   </div>;
 }
 Numbers.propTypes = { cost: PropTypes.string.isRequired, profit: PropTypes.string.isRequired, onCost: PropTypes.func.isRequired, onProfit: PropTypes.func.isRequired };
