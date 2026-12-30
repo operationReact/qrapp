@@ -44,8 +44,8 @@ public class PartyAlerts {
         var row = db.queryForMap("""
             SELECT b.location_id, l.name AS location, b.agreed_price, b.our_note, b.reply_by, b.reason, b.paid_amount, b.paid_reference, p.event_type, p.number_of_people, p.event_date_time, p.venue,
                    (SELECT string_agg(i.item_name, ', ' ORDER BY i.id) FROM party_order_menu_items i WHERE i.party_order_id = p.id) AS dishes,
-                   (SELECT o.email FROM operator_onboarding o WHERE o.location_id = b.location_id AND o.operator_id = b.operator_id AND o.status = 'ACTIVE' ORDER BY o.id DESC LIMIT 1) AS email,
-                   (SELECT o.contact_name FROM operator_onboarding o WHERE o.location_id = b.location_id AND o.operator_id = b.operator_id AND o.status = 'ACTIVE' ORDER BY o.id DESC LIMIT 1) AS contact
+                   (SELECT o.email FROM operator_onboarding o WHERE o.operator_id = b.operator_id AND o.status = 'ACTIVE' ORDER BY (o.location_id = b.location_id) DESC, o.id DESC LIMIT 1) AS email,
+                   (SELECT o.contact_name FROM operator_onboarding o WHERE o.operator_id = b.operator_id AND o.status = 'ACTIVE' ORDER BY (o.location_id = b.location_id) DESC, o.id DESC LIMIT 1) AS contact
             FROM party_operator_bid b JOIN party_orders p ON p.id = b.party_order_id JOIN locations l ON l.id = b.location_id WHERE b.id = ?
             """, bidId);
         var people = db.queryForList("SELECT DISTINCT u.id FROM users u JOIN user_location_access a ON a.user_id = u.id WHERE a.location_id = ? AND a.active AND u.active AND u.role = 'ADMIN'", Long.class, row.get("location_id"));

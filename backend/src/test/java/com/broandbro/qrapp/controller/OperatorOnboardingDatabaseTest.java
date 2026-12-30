@@ -36,6 +36,10 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         try(var in=new ClassPathResource("db/migration/V218__operator_online_agreement.sql").getInputStream()){
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
+        try(var in=new ClassPathResource("db/migration/V231__operator_removed.sql").getInputStream()){
+            db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
+        }
+        db.execute("CREATE TABLE location_admin_staff(user_id BIGINT PRIMARY KEY REFERENCES users(id),location_id BIGINT NOT NULL,operator_id BIGINT REFERENCES food_court_operator(id))");
         db.execute("ALTER TABLE users ADD COLUMN default_location_id BIGINT, ADD COLUMN role TEXT, ADD COLUMN active BOOLEAN DEFAULT true, ADD COLUMN token TEXT, ADD COLUMN is_admin BOOLEAN DEFAULT false, ADD COLUMN is_super_user BOOLEAN DEFAULT false, ADD COLUMN phone TEXT, ADD COLUMN must_change_password BOOLEAN DEFAULT false");
         db.execute("CREATE TABLE IF NOT EXISTS app_settings(key VARCHAR(128) PRIMARY KEY, value VARCHAR(1024) NOT NULL, description VARCHAR(512), updated_at TIMESTAMPTZ DEFAULT now())");
         db.execute("CREATE TABLE user_location_access(user_id BIGINT NOT NULL REFERENCES users(id),location_id BIGINT NOT NULL REFERENCES locations(id),role TEXT NOT NULL,active BOOLEAN NOT NULL,UNIQUE(user_id,location_id))");
@@ -169,7 +173,69 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         operating.configure(1L,new OperatingModelController.ModelRequest("SELF_OPERATED",null,BigDecimal.ZERO,BigDecimal.ZERO,null,revision),admin);
         assertFalse(db.queryForObject("SELECT active FROM users WHERE id=100",Boolean.class));
         assertFalse(db.queryForObject("SELECT active FROM user_location_access WHERE user_id=100",Boolean.class));
-        assertThrows(ResponseStatusException.class,()->operating.accountStatus(operatorId,100L,true));
+        // Without a food court the login waits, and opens again with the next one.
+        operating.accountStatus(operatorId,100L,true);
+        assertFalse(db.queryForObject("SELECT active FROM users WHERE id=100",Boolean.class));
+        assertEquals(true,operating.accounts(operatorId).get(0).get("switchedOn"));assertEquals(false,operating.accounts(operatorId).get(0).get("active"));
+        operating.configure(2L,new OperatingModelController.ModelRequest("OPERATOR_MANAGED",operatorId,new BigDecimal("7"),new BigDecimal("10"),"DAILY",null),admin);
+        assertTrue(db.queryForObject("SELECT active FROM users WHERE id=100",Boolean.class));
+        assertEquals(java.util.List.of(2L),open(100));assertEquals(2L,db.queryForObject("SELECT default_location_id FROM users WHERE id=100",Long.class));
+    }
+    private java.util.List<Long> open(long user){return db.queryForList("SELECT location_id FROM user_location_access WHERE user_id=? AND active ORDER BY location_id",Long.class,user);}
+    private static OperatingModelController.ModelRequest run(Long operator,Long revision){
+        return new OperatingModelController.ModelRequest(operator==null?"SELF_OPERATED":"OPERATOR_MANAGED",operator,null,null,operator==null?null:"DAILY",revision);
+    }
+    private Long revision(long location){return db.queryForObject("SELECT max(id) FROM location_operating_model_revision WHERE location_id=?",Long.class,location);}
+    private static OperatingModelController.Removal next(Long... pairs){
+        var next=new java.util.ArrayList<OperatingModelController.Next>();
+        for(int i=0;i<pairs.length;i+=2)next.add(new OperatingModelController.Next(pairs[i],pairs[i+1]));
+        return new OperatingModelController.Removal(next);
+    }
+    private java.util.Map<String,Object> operator(OperatingModelController operating,long id){return operating.operators().stream().filter(o->o.get("id").equals(id)).findFirst().orElse(null);}
+
+    @Test void loginsFollowTheFoodCourtsAnOperatorRuns(){
+        var operating=new OperatingModelController(db,users,mock(PasswordEncoder.class));
+        db.update("INSERT INTO users(id,role,phone,token) VALUES (201,'ADMIN','201','a'),(202,'ADMIN','202','b'),(203,'KITCHEN_STAFF','203','c'),(204,'ADMIN','204','d')");
+        db.update("INSERT INTO food_court_operator_user(user_id,operator_id,created_by,active) VALUES (201,1,'test',true),(202,2,'test',true),(204,1,'test',false)");
+        var invite=controller.invite(request(),admin);
+        operating.configure(1L,run(1L,null),admin);operating.configure(2L,run(1L,null),admin);
+        assertEquals("REVOKED",db.queryForObject("SELECT status FROM operator_onboarding WHERE id=?",String.class,invite.get("id")));
+        assertEquals(java.util.List.of(1L,2L),open(201));assertTrue(open(202).isEmpty());assertTrue(open(204).isEmpty());
+        db.update("INSERT INTO location_admin_staff VALUES (203,1,1)");db.update("INSERT INTO user_location_access VALUES (203,1,'KITCHEN_STAFF',true)");
+
+        // One of two goes to someone else: the first keeps the other, and their team there is out.
+        operating.configure(1L,run(2L,revision(1)),admin);
+        assertEquals(java.util.List.of(2L),open(201));assertEquals(java.util.List.of(1L),open(202));assertTrue(open(203).isEmpty());
+        assertEquals("a",db.queryForObject("SELECT token FROM users WHERE id=201",String.class));assertNull(db.queryForObject("SELECT token FROM users WHERE id=203",String.class));
+        operating.accountStatus(1L,204L,true);assertEquals(java.util.List.of(2L),open(204));
+        operating.configure(2L,run(null,revision(2)),admin);
+        assertFalse(db.queryForObject("SELECT active FROM users WHERE id=201",Boolean.class));
+    }
+    @Test void anOperatorWithoutRecordsIsDeletedAndOneWithOrdersIsKept(){
+        var operating=new OperatingModelController(db,users,mock(PasswordEncoder.class));
+        db.update("INSERT INTO users(id,role,phone) VALUES (201,'ADMIN','+919876543210')");
+        db.update("INSERT INTO food_court_operator_user(user_id,operator_id,created_by) VALUES (201,1,'test')");
+        db.update("INSERT INTO operator_onboarding(id,location_id,invited_business,contact_name,email,phone,status,invite_expires_at,operator_id,user_id,created_by) VALUES (900,1,'A','A','a@example.invalid','0','ACTIVE',now(),1,201,'test')");
+        db.update("INSERT INTO operator_onboarding_bank(onboarding_id,account_holder,bank_name,account_number,ifsc) VALUES (900,'A','Bank','000000123456','TEST0123456')");
+        db.update("INSERT INTO operator_onboarding_audit(onboarding_id,event,actor) VALUES (900,'INVITED','test')");
+        operating.configure(1L,run(1L,null),admin);
+        assertEquals("Renamed",operator(operating,(Long)operating.editOperator(1L,new OperatingModelController.OperatorRequest("Renamed","New person","99")).get("id")).get("legalName"));
+        assertEquals("operator_name_exists",reason(()->operating.editOperator(1L,new OperatingModelController.OperatorRequest("operator b",null,null))));
+        assertEquals(false,operator(operating,1).get("hasRecords"));
+        assertEquals("configuration_changed_refresh",reason(()->operating.removeOperator(1L,next(),admin)));
+        assertEquals(true,operating.removeOperator(1L,next(1L,2L),admin).get("deleted"));
+        assertNull(operator(operating,1));assertEquals(0,db.queryForObject("SELECT count(*) FROM operator_onboarding WHERE id=900",Integer.class));
+        assertEquals("deleted-user-201",db.queryForObject("SELECT phone FROM users WHERE id=201",String.class));
+        assertEquals(2L,db.queryForObject("SELECT operator_id FROM location_operating_model_revision WHERE id=?",Long.class,revision(1)));
+
+        order(1,"COMPLETED","PAID",false);
+        assertEquals(true,operator(operating,2).get("hasRecords"));
+        assertEquals(false,operating.removeOperator(2L,next(1L,null),admin).get("deleted"));
+        assertNotNull(operator(operating,2).get("removedAt"));
+        assertEquals(2L,db.queryForObject("SELECT operator_id FROM operating_order_commission_review WHERE order_id=1",Long.class));
+        assertEquals("operator_not_found",reason(()->operating.configure(1L,run(2L,revision(1)),admin)));
+        operating.restoreOperator(2L);assertNull(operator(operating,2).get("removedAt"));
+        operating.configure(1L,run(2L,revision(1)),admin);
     }
     @Test void migrationUpgradesOnlyCurrentActiveOnboardedOperator() throws Exception {
         // Simulate an already activated account from the previous release.

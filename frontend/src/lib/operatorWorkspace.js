@@ -1,52 +1,88 @@
 /** What the Food Court Operators screens show: who runs each food court, who can be invited, and where each settlement stands. */
+import { operatorState, stepOf } from "./operatorAdmin.js";
+
 const OPEN = ["INVITED", "SUBMITTED", "CHANGES_REQUIRED", "APPROVED"];
-export const PAID = { DAILY: "Paid daily", WEEKLY: "Paid weekly", MONTHLY: "Paid monthly" };
 export const KINDS = { operator: "Run by an operator", ours: "Run by Bro & Bro", unset: "Not set up yet", off: "Turned off" };
+export const DOTS = { operator: "#1f55a8", ours: "#d81d31", unset: "#c98a12", off: "#a59a95" };
 
 export const kindOf = place => !place.active ? "off" : place.operatingModel === "OPERATOR_MANAGED" ? "operator" : place.operatingModel === "SELF_OPERATED" ? "ours" : "unset";
 export const openInvite = (place, invites) => invites.find(row => row.locationId === place.id && OPEN.includes(row.status)) || null;
 
-/** Every food court for the invitation, with the reason when one can't be chosen. The ones that can come first. */
-export function invitePlaces(places, invites) {
-  return places.filter(place => place.active).map(place => {
-    const kind = kindOf(place), invite = openInvite(place, invites);
-    if (kind === "operator") return { place, free: false, why: "operator", text: `Already run by ${place.operatorName || "an operator"}` };
-    if (invite) return { place, invite, free: false, why: "invite", text: `${invite.legalName || invite.businessName} is already invited` };
-    return { place, free: true, text: KINDS[kind] };
-  }).sort((a, b) => Number(b.free) - Number(a.free));
-}
+/** The food courts that can be offered to someone new: open, run by nobody else, and not in another invitation. */
+export const freePlaces = (places, invites) => places.filter(place => ["ours", "unset"].includes(kindOf(place)) && !openInvite(place, invites));
 
-export const SETTLEMENT_STEPS = ["Draft", "Approved", "Requested", "Sent", "Paid"];
-/** One settlement: its name and colour, how far it is, and what we do next. */
+const nameOf = row => row.legalName || row.businessName, TONES = { signed: "check", off: "removed" };
+/** One list of everyone: operators, people on their way in, and the ones who left. */
+export function everyone(operators, places, invites, now) {
+  const theirs = operators.map(row => {
+    const courts = places.filter(place => place.operatingModel === "OPERATOR_MANAGED" && place.operatorId === row.id), papers = invites.find(item => item.status === "ACTIVE" && item.operatorId === row.id) || null;
+    return { key: `o${row.id}`, id: row.id, name: row.legalName, contact: row.contactName, phone: row.contactPhone, courts, papers, hasRecords: row.hasRecords, group: row.removedAt ? "removed" : "live", tone: row.removedAt ? "removed" : "live", label: row.removedAt ? "Removed" : "Live", ours: false,
+      where: row.removedAt ? "Records kept" : courts.map(place => place.name).join(", ") || "No food court linked" };
+  });
+  const joining = invites.filter(row => row.status !== "ACTIVE").map(row => {
+    const state = operatorState(row, now), gone = row.status === "REVOKED";
+    return { key: `i${row.id}`, invite: row, papers: row, name: nameOf(row), contact: row.contactName, phone: row.phone, courts: [], group: gone ? "removed" : "joining", tone: TONES[state.stage] || state.stage, label: state.stage === "signed" ? "To check" : state.label, step: stepOf(state.stage) + 1, text: state.text, ours: state.ours, signed: state.stage === "signed", where: row.locationName };
+  });
+  return [...theirs, ...joining];
+}
+export const findPeople = (rows, words) => { const text = words.trim().toLowerCase(); return rows.filter(row => [row.name, row.contact, row.phone, row.where].some(value => String(value || "").toLowerCase().includes(text))); };
+
+/** What changes when a food court goes to someone else (`to` is an operator's id, or "ours"), said before it is saved. */
+export function handOver(place, to, { operators, places, invites, owed }) {
+  const old = place.operatingModel === "OPERATOR_MANAGED" && operators.find(row => row.id === place.operatorId), next = operators.find(row => row.id === to), invite = openInvite(place, invites), out = [];
+  if (next) out.push(`${next.legalName} can sign in and run ${place.name}.`);
+  if (to === "ours") out.push(`Bro & Bro runs ${place.name} and keeps the profit.`);
+  if (old) {
+    const others = places.some(row => row.id !== place.id && row.operatingModel === "OPERATOR_MANAGED" && row.operatorId === old.id), left = owed(old.id);
+    out.push(others ? `${old.legalName} loses this food court only. Their others stay.` : `${old.legalName} can't sign in to it any more, but stays in your list.`);
+    if (left > 0) out.push(`${rupees(left)} you owe ${old.legalName} stays in Settlements.`);
+  }
+  if (invite) out.push(`The invitation to ${nameOf(invite)} is cancelled.`);
+  return [...out, "Orders already placed don't change."];
+}
+/** What removing an operator does. */
+export function removal(person, owed) {
+  return [person.hasRecords ? "They have past orders or records, so those, payouts and the agreement are kept." : "They never had an order, so they are deleted completely, with their agreement.", "All their logins stop working.",
+    ...(owed > 0 ? [`${rupees(owed)} is still to be paid. It stays in Settlements.`] : []), ...(person.hasRecords ? ["You can bring them back from Removed."] : [])];
+}
+export const rupees = value => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2 }).format(Number(value) || 0);
+
+/** One payout: its name and colour, how far it is, and what we do next. */
 export function settlementState(draft) {
-  if (draft.voidedAt) return { key: "void", label: "Cancelled", step: -1, next: "" };
-  if (draft.payoutState === "CONFIRMED") return { key: "paid", label: "Paid", step: 4, next: "" };
-  if (draft.payoutState === "RECORDED") return { key: "sent", label: "Sent", step: 3, next: "Check your bank statement and confirm it" };
-  if (draft.payoutState === "REQUESTED") return { key: "requested", label: "To transfer", step: 2, next: "Transfer it from your bank, then enter the UTR" };
-  if (draft.payoutState === "CANCELLED") return { key: "stopped", label: "Transfer stopped", step: 1, next: "Take back the approval, then make a new one" };
-  if (draft.approvedAt) return { key: "approved", label: "Approved", step: 1, next: "Request the payout" };
-  return { key: "draft", label: "Draft", step: 0, next: "Check it and approve" };
+  if (draft.voidedAt) return { key: "void", tone: "removed", label: "Cancelled", step: 0, next: "" };
+  if (draft.payoutState === "CONFIRMED") return { key: "paid", tone: "live", label: "Paid", step: 5, next: "All done." };
+  if (draft.payoutState === "RECORDED") return { key: "sent", tone: "opened", label: "Sent", step: 4, next: "Confirm it once your bank statement shows it." };
+  if (draft.payoutState === "REQUESTED") return { key: "requested", tone: "fix", label: "To transfer", step: 3, next: "Enter the UTR after you send it." };
+  if (draft.payoutState === "CANCELLED") return { key: "stopped", tone: "expired", label: "Transfer stopped", step: 2, next: "Take back the approval, then make a new payout." };
+  if (draft.approvedAt) return { key: "approved", tone: "invited", label: "Approved", step: 2, next: "Next, make the transfer from your bank." };
+  return { key: "draft", tone: "check", label: "To check", step: 1, next: "Check the amounts, then approve." };
 }
-/** How the amount is made, in the order it is worked out. */
-export function settlementLines(draft) {
-  const approved = Boolean(draft.approvedAt), line = (label, value) => ({ label, value: -Number(value || 0) });
-  return [{ label: "Sales, without GST", value: Number(draft.eligibleSales || 0) }, line("App fee", draft.appCommission), line("Space fee", draft.spaceCommission), line("Payment charges", approved ? draft.approvedGatewayCharges ?? draft.gatewayCharges : draft.gatewayCharges),
-    line("Tax on our fees", draft.commissionTax), line("Tax withheld", draft.withholding), ...(approved ? [line("Refunds", draft.refundDeduction), line("Already collected by them", draft.collectionAdjustment)] : [])].filter((row, index) => index === 0 || row.value !== 0);
-}
+export const isOpen = draft => !["paid", "void"].includes(settlementState(draft).key);
 export const settlementAmount = draft => Number(draft.approvedAt ? draft.approvedAmount : draft.reviewAmount);
+export const owedTo = (drafts, operatorId) => drafts.filter(draft => draft.operatorId === operatorId && isOpen(draft)).reduce((sum, draft) => sum + settlementAmount(draft), 0);
+
+const count = value => `${value} ${Number(value) === 1 ? "order" : "orders"}`;
+/** How a payout is made up, and where each amount comes from. Every line but the first adds up to what is paid. */
+export function payoutLines(draft) {
+  const n = key => Number(draft[key] || 0), agreed = n("approvedPayoutOrders"), others = Number(draft.orders) - agreed, approved = Boolean(draft.approvedAt), left = Math.round((n("eligibleSales") - n("appCommission") - n("spaceCommission") - n("approvedPayout")) * 100) / 100;
+  const less = [["Payment charges", "The gateway fee on those other orders", approved && draft.approvedGatewayCharges != null ? n("approvedGatewayCharges") : n("gatewayCharges")], ["Tax on our fees", "GST on our fees for those other orders", n("commissionTax")], ["Tax withheld", "Kept back for the tax department", n("withholding")], ["Refund", "Given after an earlier payout", approved ? n("refundDeduction") : 0], ["Already with them", "Money they collected themselves", approved ? n("collectionAdjustment") : 0]].filter(([, , value]) => value);
+  return [{ label: "Sales, without GST", from: `${count(draft.orders)}. For your information, not in the sum`, value: n("eligibleSales"), info: true },
+    ...(agreed ? [{ label: "Approved payout", from: "Making cost plus profit on each item sold", value: n("approvedPayout") }] : []),
+    ...(others ? [{ label: "Other orders", from: `${count(others)} with an item not approved yet: sales less our fees`, value: left }] : []),
+    ...less.map(([label, from, value]) => ({ label, from, value: -value })),
+    { label: approved ? "Approved to pay" : "To pay", from: less.length ? "After the amounts taken off" : agreed && !others ? "The full approved payout" : "Everything added up", value: settlementAmount(draft), total: true }];
+}
 
 const shift = (date, days) => { const next = new Date(`${date}T00:00:00Z`); next.setUTCDate(next.getUTCDate() + days); return next.toISOString().slice(0, 10); };
-export function revenuePeriod(name, today) {
-  if (name === "week") return { from: shift(today, -6), to: today };
-  if (name === "last") { const to = shift(`${today.slice(0, 7)}-01`, -1); return { from: `${to.slice(0, 7)}-01`, to }; }
-  return { from: `${today.slice(0, 7)}-01`, to: today };
-}
+/** Up to yesterday: today's orders are not settled by the gateway yet. */
+export const payoutPeriod = today => { const to = shift(today, -1); return { from: `${to.slice(0, 7)}-01`, to }; };
 export const periodProblem = ({ from, to }) => !from || !to ? "Choose both dates." : to < from ? "The last day can't be before the first." : (new Date(to) - new Date(from)) / 864e5 > 92 ? "Choose up to 93 days." : null;
 
 const MESSAGES = {
   configuration_changed_refresh: "Someone changed this food court just now. Close it, open it again and check.", operator_name_exists: "An operator with this name is already here.", operator_name_required: "Enter the business name.",
-  gateway_reconciliation_incomplete: "Some online payments aren't matched yet. Check them again first.", confirmed_refund_adjustment_required: "This operator has a refund to review first. Open Refunds.",
+  gateway_reconciliation_incomplete: "Some online payments aren't matched yet. Check them again first.", confirmed_refund_adjustment_required: "This operator has a refund to check first. You find it below the payouts.",
   negative_payable_requires_finance_review: "The deductions are more than the sales. Check the amounts.", refund_debt_exceeds_available_settlement: "The refunds to take back are more than this payout.", declared_fees_below_verified_gateway_fees: "The payment charges on this settlement are less than what the gateway took. Cancel it and make a new one.",
+  verified_payout_bank_account_required: "Verify their bank account first, on the operator's page.", no_unallocated_eligible_orders: "Nothing to pay in these dates. Every finished order is already in a payout.",
   draft_not_approvable: "This settlement has moved on. Refresh the page.", confirm_platform_funded_refund: "Confirm that Bro & Bro paid the refund.",
   operator_not_found: "This operator is no longer here. Refresh the page.", field_too_long: "One of the details is too long.", operator_and_settlement_cycle_required: "Choose the operator and how often they are paid.",
 };

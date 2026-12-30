@@ -1,25 +1,39 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { invitePlaces, periodProblem, revenuePeriod, settlementAmount, settlementLines, settlementState, workspaceError } from "./operatorWorkspace.js";
+import { everyone, findPeople, freePlaces, handOver, owedTo, payoutLines, payoutPeriod, periodProblem, removal, settlementAmount, settlementState, workspaceError } from "./operatorWorkspace.js";
 
-const places = [{ id: 1, name: "Palni", active: true, operatingModel: "OPERATOR_MANAGED", operatorName: "Spicy Treatz" }, { id: 2, name: "UrbanWrk", active: true, operatingModel: "SELF_OPERATED" }, { id: 3, name: "Mindspace", active: false }, { id: 4, name: "New", active: true, operatingModel: null }];
+const places = [{ id: 1, name: "Palni", active: true, operatingModel: "OPERATOR_MANAGED", operatorId: 5 }, { id: 2, name: "UrbanWrk", active: true, operatingModel: "SELF_OPERATED" }, { id: 3, name: "Mindspace", active: false }, { id: 4, name: "New", active: true, operatingModel: null }];
+const operators = [{ id: 5, legalName: "Spicy Treatz", hasRecords: true }, { id: 6, legalName: "Demo", hasRecords: false }, { id: 7, legalName: "Old", removedAt: "x", hasRecords: true }];
+const invite = { id: 9, locationId: 2, locationName: "UrbanWrk", status: "SUBMITTED", online: true, businessName: "Tiffins", contactName: "Latha", signerName: "Latha", signedAt: "2026-12-30T05:00:00Z" };
 
-test("every open food court is listed for an invitation, with the reason one can't be chosen", () => {
-  const list = invitePlaces(places, [{ id: 9, locationId: 2, status: "INVITED", businessName: "Akhilesh" }]);
-  assert.deepEqual(list.map(row => [row.place.name, row.free, row.text]), [["New", true, "Not set up yet"], ["Palni", false, "Already run by Spicy Treatz"], ["UrbanWrk", false, "Akhilesh is already invited"]]);
-  assert.equal(invitePlaces(places, [{ id: 9, locationId: 2, status: "REVOKED", businessName: "Akhilesh" }]).find(row => row.place.id === 2).free, true, "A cancelled invitation doesn't hold the food court");
+test("only a food court that nobody runs or is joining can be offered", () => {
+  assert.deepEqual(freePlaces(places, [invite]).map(place => place.name), ["New"]);
+  assert.deepEqual(freePlaces(places, [{ ...invite, status: "REVOKED" }]).map(place => place.name), ["UrbanWrk", "New"]);
 });
-test("a settlement says where it stands and its lines add up to its amount", () => {
-  const draft = { eligibleSales: 1000, appCommission: 70, spaceCommission: 100, gatewayCharges: 20, commissionTax: 30, withholding: 0, reviewAmount: 780 };
-  assert.equal(settlementLines(draft).reduce((sum, row) => sum + row.value, 0), settlementAmount(draft));
-  const paid = { ...draft, approvedAt: "x", approvedGatewayCharges: 25, refundDeduction: 50, collectionAdjustment: 5, approvedAmount: 720 };
-  assert.equal(settlementLines(paid).reduce((sum, row) => sum + row.value, 0), 720);
-  assert.deepEqual([draft, paid, { ...paid, payoutState: "REQUESTED" }, { ...paid, payoutState: "RECORDED" }, { ...paid, payoutState: "CONFIRMED" }, { ...paid, payoutState: "CANCELLED" }, { ...paid, voidedAt: "x" }].map(row => settlementState(row).key), ["draft", "approved", "requested", "sent", "paid", "stopped", "void"]);
+test("operators, people joining and the ones who left are one list, each with its own status", () => {
+  const rows = everyone(operators, places, [invite, { ...invite, id: 10, status: "REVOKED" }, { ...invite, id: 11, status: "ACTIVE", operatorId: 5 }]);
+  assert.deepEqual(rows.map(row => [row.name, row.group, row.label, row.where]), [["Spicy Treatz", "live", "Live", "Palni"], ["Demo", "live", "Live", "No food court linked"], ["Old", "removed", "Removed", "Records kept"], ["Tiffins", "joining", "To check", "UrbanWrk"], ["Tiffins", "removed", "Cancelled", "UrbanWrk"]]);
+  assert.equal(rows[0].papers.id, 11); assert.ok(rows[3].ours && rows[3].signed); assert.equal(rows[3].step, 3); assert.equal(findPeople(rows, "palni").length, 1);
 });
-test("periods follow the calendar and stay within what the server accepts", () => {
-  assert.deepEqual(revenuePeriod("month", "2026-12-30"), { from: "2026-12-01", to: "2026-12-30" });
-  assert.deepEqual(revenuePeriod("last", "2027-01-05"), { from: "2026-12-01", to: "2026-12-31" });
-  assert.deepEqual(revenuePeriod("week", "2027-01-05"), { from: "2026-12-30", to: "2027-01-05" });
+test("a change of operator says who gains, who loses and what stays", () => {
+  const all = { operators, places, invites: [invite], owed: id => id === 5 ? 720 : 0 };
+  assert.deepEqual(handOver(places[0], "ours", all), ["Bro & Bro runs Palni and keeps the profit.", "Spicy Treatz can't sign in to it any more, but stays in your list.", "₹720.00 you owe Spicy Treatz stays in Settlements.", "Orders already placed don't change."]);
+  assert.deepEqual(handOver(places[1], 6, all), ["Demo can sign in and run UrbanWrk.", "The invitation to Tiffins is cancelled.", "Orders already placed don't change."]);
+  assert.match(handOver(places[0], 6, { ...all, places: [...places, { ...places[0], id: 8 }] })[1], /loses this food court only/);
+  assert.match(removal({ hasRecords: false }, 0)[0], /deleted completely/); assert.equal(removal({ hasRecords: true }, 10).length, 4);
+});
+test("a payout says where it stands, and its lines add up to what is paid", () => {
+  const adds = draft => assert.equal(Math.round(payoutLines(draft).filter(row => !row.info && !row.total).reduce((sum, row) => sum + row.value, 0) * 100) / 100, settlementAmount(draft));
+  const mixed = { operatorId: 5, orders: 9, approvedPayoutOrders: 6, approvedPayout: 500, eligibleSales: 1000, appCommission: 120, spaceCommission: 80, gatewayCharges: 20, commissionTax: 10, withholding: 0, reviewAmount: 770 }, paid = { ...mixed, approvedAt: "x", approvedGatewayCharges: 25, refundDeduction: 50, collectionAdjustment: 5, approvedAmount: 710 };
+  adds(mixed); adds(paid);
+  const agreed = { orders: 9, approvedPayoutOrders: 9, approvedPayout: 760, eligibleSales: 1000, appCommission: 240, spaceCommission: 0, approvedAt: "x", refundDeduction: 40, approvedAmount: 720 }; adds(agreed);
+  assert.deepEqual(payoutLines(agreed).map(row => row.label), ["Sales, without GST", "Approved payout", "Refund", "Approved to pay"]);
+  const every = [mixed, paid, { ...paid, payoutState: "REQUESTED" }, { ...paid, payoutState: "RECORDED" }, { ...paid, payoutState: "CONFIRMED" }, { ...paid, payoutState: "CANCELLED" }, { ...paid, voidedAt: "x" }].map(settlementState);
+  assert.deepEqual(every.map(row => row.key), ["draft", "approved", "requested", "sent", "paid", "stopped", "void"]); assert.equal(new Set(every.map(row => row.tone)).size, 7, "Each status has its own colour");
+  assert.equal(owedTo([mixed, { ...paid, payoutState: "CONFIRMED" }], 5), 770);
+});
+test("a payout covers up to yesterday, within what the server accepts", () => {
+  assert.deepEqual(payoutPeriod("2026-12-30"), { from: "2026-12-01", to: "2026-12-29" }); assert.deepEqual(payoutPeriod("2027-01-01"), { from: "2026-12-01", to: "2026-12-31" });
   assert.equal(periodProblem({ from: "2026-10-01", to: "2027-01-01" }), null); assert.equal(periodProblem({ from: "2026-10-01", to: "2027-01-02" }), "Choose up to 93 days.");
   assert.equal(workspaceError({ response: { data: { message: "operator_name_exists" } } }, "x"), "An operator with this name is already here.");
 });

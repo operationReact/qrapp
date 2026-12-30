@@ -21,3 +21,8 @@ test("orders that can't be counted are said, not guessed", () => {
   assert.deepEqual(views.map(v => [v.value, v.rows.length]), [[0, 0], [0, 0], [0, 0]]);
   assert.match(warnings[0], /^1 order not counted/); assert.match(warnings[1], /^2 paid orders not counted/); assert.equal(facts[0].value, 0);
 });
+test("an approved payout moves the difference to us, and the lines still add up", () => {
+  const agreed = { ...operator, vendorReceives: 700, broEarns: 184.74, ownProducts: 60 }, { value, rows } = view({ locations: [agreed], days: [] }, "earns");
+  assert.equal(value, 184.74); assert.deepEqual(rows.map(row => row.value), [70, 100, 14.74]); assert.equal(rows[2].name, "Left after approved payouts");
+  assert.equal(view({ locations: [{ ...agreed, broEarns: 160 }], days: [] }, "earns").rows[2].name, "Fees given up");
+});

@@ -1,4 +1,4 @@
-import { VENDOR, addUp } from "./itemPricing.js";
+import { VENDOR, addUp, overFees } from "./itemPricing.js";
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const fix = value => Math.round((value + Number.EPSILON) * 100) / 100;
@@ -9,7 +9,7 @@ const gstOf = total => fix(total.gst + total.commissionTax);
 export function moneySummary(report) {
   const rows = known(report.locations), total = addUp(rows);
   const operated = rows.filter(row => row.operatingModel === VENDOR), own = rows.filter(row => row.operatingModel !== VENDOR);
-  const fees = addUp(operated), ours = addUp(own), unset = addUp((report.locations || []).filter(row => row.operatingModel === "NOT_SET"));
+  const fees = addUp(operated), over = overFees(fees), ours = addUp(own), unset = addUp((report.locations || []).filter(row => row.operatingModel === "NOT_SET"));
   const days = [...new Set(known(report.days).map(row => row.day))].sort().map(day => ({ day, total: addUp(known(report.days).filter(row => row.day === day)) }));
   const daily = of => days.map(({ day, total: sum }) => ({ day, value: of(sum) }));
   const views = [
@@ -18,6 +18,7 @@ export function moneySummary(report) {
       rows: [
         operated.length > 0 && { key: "platform", name: "Platform fee", note: "for the software", value: fees.platformFee },
         operated.length > 0 && { key: "revenue", name: "Revenue share", note: "from operators' sales", value: fees.revenueShare },
+        operated.length > 0 && Math.abs(over) >= 0.01 && { key: "over", name: over > 0 ? "Left after approved payouts" : "Fees given up", note: over > 0 ? "sales less what operators are paid" : "to pay operators the approved amount", value: over },
         own.length > 0 && { key: "own", name: "Profit at our own counters", note: "after food cost, GST and payment fees", value: ours.broEarns },
       ].filter(Boolean) },
     { key: "gst", name: "GST to pay", value: gstOf(total), days: daily(gstOf), empty: "No GST in this period yet.",

@@ -133,9 +133,12 @@ export const operatorPaid = (cost, profitPercent) => (usable(amount(cost)) && us
 /** The lowest price at which Bro & Bro doesn't pay from its own pocket, after paying the operator, GST and the payment fee. */
 export const lowestForBro = (cost, profitPercent, gstRate, terms) => lowestPrice(cost, profitPercent, gstRate, { ...terms, platformFee: 0, revenueShare: 0 });
 
-const SUMMED = ["sales", "gst", "gateway", "platformFee", "revenueShare", "commissionTax", "packedSales", "packedGst", "foodCost", "vendorReceives", "vendorProfit", "broEarns", "orders", "quantity", "quantityWithoutCost"];
+const SUMMED = ["sales", "gst", "gateway", "platformFee", "revenueShare", "commissionTax", "packedSales", "packedGst", "foodCost", "ownProducts", "vendorReceives", "vendorProfit", "broEarns", "orders", "quantity", "quantityWithoutCost"];
 /** Totals of earnings rows, for one kind of location or for all of them. */
 export function addUp(rows) {
   const total = Object.fromEntries(SUMMED.map(key => [key, paise(rows.reduce((sum, row) => sum + Number(row[key] || 0), 0))]));
   return { ...total, gatewayEstimated: rows.some(row => row.gatewayEstimated) };
 }
+
+/** At operators' food courts: what is left with us beyond our two fees, once the approved payout is paid. */
+export const overFees = operated => paise(operated.broEarns - operated.platformFee - operated.revenueShare);
