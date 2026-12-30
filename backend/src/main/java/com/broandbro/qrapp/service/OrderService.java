@@ -181,7 +181,8 @@ public class OrderService {
         for (CreateOrderRequest.Item i : req.getItems()) {
             MenuItem menuItem = menuRepository.findById(i.getItemId())
                     .orElseThrow(() -> new RuntimeException("MenuItem not found: " + i.getItemId()));
-            
+            CartCheckService.requireOnSale(menuItem);
+
             // ── Validate menu item belongs to requested location (if provided) ───
             if (requestedLocation != null && menuItem.getLocation() != null) {
                 if (!requestedLocation.getId().equals(menuItem.getLocation().getId())) {
@@ -324,6 +325,7 @@ public class OrderService {
         order.setTax(MoneyService.amount(tax));
         // Menu prices and adjusted item totals already include GST.
         order.setGrandTotal(MoneyService.amount(inclusiveGrandTotal));
+        CartCheckService.requireAgreedTotal(req.getExpectedTotal(), order.getGrandTotal());
 
         // ── Step 3: single save — order persisted with correct totals + gets ID ─
         log.info("[createOrder] DEBUG: Before orderRepo.save() - orderNumber={}, locationCode={}, locationId={}", 
@@ -1475,6 +1477,7 @@ public class OrderService {
                 .map(TaxCalculationService.TaxCalculationResult::totalAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         order.setGrandTotal(MoneyService.amount(inclusiveGrandTotal));
+        CartCheckService.requireAgreedTotal(req.getExpectedTotal(), order.getGrandTotal());
         log.info("[createPreOrder] Totals — subtotal={} couponDiscount={} grandTotal={}",
                 subtotal, couponDiscount, order.getGrandTotal());
 

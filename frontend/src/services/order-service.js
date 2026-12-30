@@ -16,6 +16,10 @@ export const raiseOrderSupportRequest = (orderId, message) =>
 export const downloadInvoice = (orderId) =>
   apiClient.get(`/orders/${orderId}/invoice`, { responseType: "blob" }).then((r) => r.data);
 
+/** Today's price and availability of every cart line, in the same order. Works signed out too. */
+export const checkCart = (locationId, items) =>
+  apiClient.post("/orders/cart-check", { locationId, items }).then((r) => r.data);
+
 export const createOrder = (data, locationId) => {
   const payload = locationId ? { ...data, locationId } : data;
   return apiClient.post("/orders", payload).then((r) => r.data);

@@ -2,6 +2,7 @@
 import PropTypes from 'prop-types';
 import { createContext, useContext, useState, useRef, useEffect } from 'react';
 import { useLocation } from './LocationContext';
+import { applyCartCheck } from '@/lib/cartCheck';
 
 const emptyCartContext = {
   cart: [],
@@ -11,6 +12,7 @@ const emptyCartContext = {
   decreaseItem: () => {},
   removeItem: () => {},
   clearCart: () => {},
+  refreshPrices: () => [],
   getTotal: () => 0,
   getTotalAfterDiscount: () => 0,
   drawerOpen: false,
@@ -234,7 +236,7 @@ export function CartProvider({ children }) {
       const existing = prevCart.find(i => lineKeyOf(i) === key);
       if (existing) {
         return prevCart.map(i =>
-          lineKeyOf(i) === key ? { ...i, quantity: i.quantity + 1 } : i
+          lineKeyOf(i) === key ? { ...i, price: item.price ?? i.price, quantity: i.quantity + 1 } : i
         );
       }
       return [...prevCart, { ...item, lineKey: key, quantity: 1 }];
@@ -301,6 +303,12 @@ export function CartProvider({ children }) {
     setCart(prevCart => prevCart.filter(i => lineKeyOf(i) !== String(id)));
   };
 
+  // Puts the server's prices on the saved cart and returns what changed.
+  const refreshPrices = (asked, checked) => {
+    setCart((current) => applyCartCheck(current, asked, checked).cart);
+    return applyCartCheck(cart, asked, checked).changes;
+  };
+
   const clearCart = () => {
     const locationId = cartLocationIdRef.current;
     const cartKey = getLocationCartKey(locationId);
@@ -334,14 +342,14 @@ export function CartProvider({ children }) {
   const removeByocDiscount = () => setByocDiscount(null);
 
   const getTotalAfterDiscount = () => {
-    const subtotal = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
+    const subtotal = cart.reduce((sum, i) => sum + (i.unavailable ? 0 : i.price * i.quantity), 0);
     const promoDiscount = appliedPromotion?.actualDiscount ?? 0;
     const byocAmt = byocDiscount?.discountAmount ?? 0;
     const discount = Math.max(Number(promoDiscount), Number(byocAmt));
     return Math.max(0, subtotal - discount);
   };
 
-  const getTotal = () => cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
+  const getTotal = () => cart.reduce((sum, i) => sum + (i.unavailable ? 0 : i.price * i.quantity), 0);
 
   const openDrawer = () => setDrawerOpen(true);
   const closeDrawer = () => setDrawerOpen(false);
@@ -358,6 +366,7 @@ export function CartProvider({ children }) {
         decreaseItem,
         removeItem,
         clearCart,
+        refreshPrices,
         getTotal,
         getTotalAfterDiscount,
         drawerOpen,

@@ -9,6 +9,7 @@ import "@/styles/pre-order-experience.css";
 import PreOrderSchedulePicker,{usePreOrderSchedule,pickupLabel} from "@/components/PreOrderSchedulePicker";
 import { toast } from "sonner";
 import { createPreOrder,cancelMyOrder } from "@/services/order-service";
+import { chargesMoreThanShown,isCartOutdated } from "@/lib/cartCheck";
 import { walletGetBalance } from "@/services/wallet-service";
 import { preOrderItemsOptions } from "@/query/options/orders";
 import { Button } from "@/components/ui/button";
@@ -50,7 +51,8 @@ function formatCurrency(n) {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: Number.isInteger(Number(n ?? 0)) ? 0 : 2,
+    maximumFractionDigits: 2,
   }).format(n ?? 0);
 }
 
@@ -199,6 +201,7 @@ function LiveCustomerPreOrderDialog({
         scheduledAt,
         paymentMethod: effectivePaymentMethod,
         locationId: activeLocationId,
+        expectedTotal: Number(grandTotal.toFixed(2)),
         items: selectedItems.map(({ item, qty }) => ({
           itemId: item.id,
           quantity: qty,
@@ -221,6 +224,12 @@ function LiveCustomerPreOrderDialog({
       }
 
       const { payment } = res;
+      if (chargesMoreThanShown(payment?.amount, grandTotal)) {
+        cancelMyOrder(res.orderId).catch(()=>{});
+        refetch();
+        toast.error("The price of your order has changed, so nothing was charged. Check the new total and try again.");
+        return;
+      }
       if (effectivePaymentMethod === "PHONEPE") {
         openPhonePe(payment, { kind: "PREORDER", locationId: activeLocationId, scheduledLabel });
         paymentOpen=true;
@@ -267,6 +276,7 @@ function LiveCustomerPreOrderDialog({
       rzp.open();
       paymentOpen=true;
     } catch (err) {
+      if(isCartOutdated(err))refetch();
       const msg =
         err?.response?.data?.message || err?.response?.data?.error ||
         err?.message ||

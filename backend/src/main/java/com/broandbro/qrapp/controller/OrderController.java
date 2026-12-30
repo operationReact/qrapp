@@ -48,6 +48,15 @@ public class OrderController {
     @org.springframework.beans.factory.annotation.Autowired
     private LiveOrderService liveOrderService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private CartCheckService cartCheckService;
+
+    /** Today's prices for a cart saved on the phone. Public, like the menu. */
+    @PostMapping("/cart-check")
+    public List<CartCheckService.Checked> checkCart(@Valid @RequestBody CartCheckService.Request request) {
+        return cartCheckService.check(request);
+    }
+
     @PostMapping
     @Transactional
     public ResponseEntity<Map<String, Object>> createOrder(@Valid @RequestBody CreateOrderRequest req,

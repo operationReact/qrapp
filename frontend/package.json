@@ -29,6 +29,7 @@
     "test:admin-screens": "node --test src/lib/itemCosts.test.js src/lib/mrpCatalogCompact.test.js src/lib/missingImagesPresentation.test.js src/lib/menuImageBatch.test.js",
     "test:invoice-customer": "node --test src/lib/invoiceCustomer.test.js src/lib/manualInvoice.test.js",
     "test:phonepe": "node --test src/lib/phonePe.test.js",
+    "test:cart-check": "node --test src/lib/cartCheck.test.js",
     "test:retail-motion": "node --test src/lib/retailMotionArtwork.test.js",
     "ios:preflight": "node scripts/ios-release-preflight.mjs",
     "ios:configure": "node scripts/configure-ios.mjs",

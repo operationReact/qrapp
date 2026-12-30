@@ -96,7 +96,7 @@ export default function CartItem({ item, removeItem, addItem, decreaseItem }) {
         )}
 
         <div className={cn("text-xs text-muted-foreground", !badge && "mt-0.5")}>
-          {formatCurrency(item.price)}
+          {item.unavailable ? <span className="font-medium text-destructive">Not on the menu now</span> : formatCurrency(item.price)}
         </div>
         <button
           onClick={() => removeItem(item.lineKey ?? item.id)}
@@ -107,15 +107,15 @@ export default function CartItem({ item, removeItem, addItem, decreaseItem }) {
       </div>
 
       <div className="gap-0 justify-self-end grid place-items-end">
-        <div className="text-right text-sm font-semibold mb-1.5">
+        <div className={cn("text-right text-sm font-semibold mb-1.5", item.unavailable && "text-muted-foreground line-through")}>
           {formatCurrency(Number(item.price || 0) * Number(item.quantity || 0))}
         </div>
-        <QuantityUpdater
+        {!item.unavailable && <QuantityUpdater
           qty={item.quantity}
           onIncrease={() => addItem(item)}
           onDecrease={() => decreaseItem(item)}
           className={"h-fit"}
-        />
+        />}
       </div>
     </div>
   );

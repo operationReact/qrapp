@@ -46,9 +46,9 @@ public class RazorpayWebhookService {
 
         return switch (event) {
             case "payment.authorized", "payment.captured", "order.paid" -> {
+                // Authorized money is only held and can still go back to the customer: wallets and kitchens wait for the capture.
+                if ("payment.authorized".equals(event)) yield ProcessingResult.IGNORED;
                 if (StringUtils.hasText(orderId) && walletService.isTopUp(orderId)) {
-                    // Authorized money can still be returned, so the wallet waits for the capture.
-                    if ("payment.authorized".equals(event)) yield ProcessingResult.IGNORED;
                     walletService.completeRazorpayTopUp(orderId, paymentId, null);
                     yield ProcessingResult.WALLET_CREDITED;
                 }
