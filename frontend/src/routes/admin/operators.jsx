@@ -8,6 +8,7 @@ import { Courts, People, Person } from "@/components/operator-admin/People";
 import { BankSheet, CancelSheet, ChargesSheet, CourtSheet, DetailsSheet, EditSheet, FixSheet, HandSheet, InviteSheet, LinkSheet, LoginSheet, RemoveSheet, ReviewSheet, SettingsSheet } from "@/components/operator-admin/Sheets";
 import { TermsSheet } from "@/components/partner-admin/PartnerInvite";
 import { OPERATOR_TERMS_DRAFT } from "@/content/operatorTermsDraft";
+import { outdated } from "@/lib/operatorAdmin";
 import { everyone, owedTo } from "@/lib/operatorWorkspace";
 import { ROLE } from "@/lib/roles";
 import { foodCourtsOptions, OPERATORS_KEY, operatorsOptions, settlementsOptions } from "@/services/operating-model-service";
@@ -24,7 +25,7 @@ export const Route = createFileRoute("/admin/operators")({
   validateSearch: search => ({ ...(search.tab === "courts" ? { tab: "courts" } : {}), ...(/^[io]\d+$/.test(search.who) ? { who: search.who } : {}) }),
   component: () => <RoleGuard roles={[ROLE.SUPER_ADMIN]}><OperatorsPage /></RoleGuard>,
 });
-const AGREEMENT = { queryKey: ["operator-terms"], draft: OPERATOR_TERMS_DRAFT, save: approveOperatorTerms, title: "Your agreement, for every operator", paper: "Food court operator agreement", other: "operator", check: "Check the examples, payment, cash and notice parts, and have a lawyer and your CA read it.", newer: "There's a newer draft. It is written formally, and covers offers, our exclusive products and the priority of the operator's menu." };
+const AGREEMENT = { queryKey: ["operator-terms"], draft: OPERATOR_TERMS_DRAFT, save: approveOperatorTerms, title: "Your agreement, for every operator", paper: "Food court operator agreement", other: "operator", check: "Check the examples, payment, cash and notice parts, and have a lawyer and your CA read it.", newer: "There's a newer draft. It is written formally, and has realistic examples, and asks operators for a realistic making cost and profit." };
 
 /** Who runs each food court: every operator and invitation on one tab, every food court on the other. */
 function OperatorsPage() {
@@ -50,13 +51,13 @@ function OperatorsPage() {
     settings: () => <SettingsSheet terms={terms} onGo={name => { if (name !== "agreement" || terms.isSuccess) show(name); }} onClose={close} />,
     charges: () => <ChargesSheet places={all.places} onClose={close} />,
     hand: () => <HandSheet onDone={id => go({ who: `o${id}` })} onClose={close} />,
-    agreement: () => terms.isSuccess && <TermsSheet agreement={AGREEMENT} terms={terms.data} paid onClose={close} />,
+    agreement: () => terms.isSuccess && <TermsSheet agreement={AGREEMENT} terms={terms.data} paid fresh={outdated(terms.data)} onClose={close} />,
   };
   return <main className="fco fco-page" data-testid="operator-workspace">
     {person ? <Top crumb="Operators" title={person.name} onBack={home} /> : <Top crumb="Business operations" title="Operators"><button type="button" className="fco-ico" aria-label="Agreement and charges" onClick={() => show("settings")}><SlidersHorizontalIcon weight="bold" /></button><button type="button" className="fco-btn" data-go disabled={query.isPending || query.isError} onClick={() => show("invite")}><PlusIcon weight="bold" aria-hidden="true" />Invite</button></Top>}
     <div className="fco-body"><Ready query={query} what="Operators">{() => person ? <Person key={person.key} person={person} owed={owed} link={person.invite && links[person.invite.id]} onLink={keep} onSheet={show} /> : <>
       <Tabs label="Operators or food courts" value={tab || "operators"} options={[["operators", "Operators", people.filter(item => item.group !== "removed").length], ["courts", "Food courts", all.places.length]]} onChange={key => go(key === "courts" ? { tab: "courts" } : {})} />
-      {tab === "courts" ? <Courts {...all} onOpen={place => show("court", { place })} /> : <People rows={people} onOpen={key => go({ who: key })} />}</>}</Ready></div>
+      {tab === "courts" ? <Courts {...all} onOpen={place => show("court", { place })} /> : <People rows={people} newTerms={outdated(terms.data)} onTerms={() => show("agreement")} onOpen={key => go({ who: key })} />}</>}</Ready></div>
     {sheet && SHEETS[sheet.name]()}
   </main>;
 }

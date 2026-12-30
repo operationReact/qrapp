@@ -110,7 +110,7 @@ public class PartnerArtController {
         return result;
     }
 
-    private static byte[] gif(MultipartFile file) throws IOException {
+    static byte[] gif(MultipartFile file) throws IOException {
         if (file.isEmpty() || file.getSize() > MAX_PICTURE) throw bad();
         byte[] bytes = file.getBytes();
         if (bytes.length < 14 || bytes[0] != 'G' || bytes[1] != 'I' || bytes[2] != 'F' || bytes[3] != '8') throw bad();

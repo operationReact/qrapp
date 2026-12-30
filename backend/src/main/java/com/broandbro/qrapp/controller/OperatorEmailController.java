@@ -49,7 +49,7 @@ public class OperatorEmailController {
                 activation?java.util.List.of():PartnerOnboardingController.list((String)a.get("cc")),(String)a.get("invited_business"),
                 PartnerOnboardingController.day(((java.sql.Timestamp)a.get("until")).toInstant().atZone(com.broandbro.qrapp.time.BusinessTime.ZONE)),
                 "CHANGES_REQUIRED".equals(a.get("status"))?(String)a.get("review_note"):null,
-                new OperatorEmailService.Look(null,(String)a.get("signer_name"),(String)a.get("signer_title"))));
+                new OperatorEmailService.Look(OperatorArtController.latest(db,id),(String)a.get("signer_name"),(String)a.get("signer_title"))));
         } catch(OperatorEmailService.NotConfigured ex){
             audit(id,"EMAIL_REJECTED",auth.getName());
             return ResponseEntity.status(503).body(Map.of("message","Email provider is not configured. Contact Super Admin to finish email setup, or copy the link."));

@@ -54,6 +54,10 @@ For each item, the Operator shall submit the following through the Platform:
 - Making Cost: The estimated cost of preparing one unit.
 - Expected profit: The profit sought by the Operator, expressed as a percentage of the Making Cost.
 Bro & Bro shall review each submission and may request justification where the cost or the profit appears high. An item shall be listed for sale only after Bro & Bro has approved it. Bro & Bro is not obliged to approve the profit first requested, as the selling price must remain suitable for customers.
+Menu prices at the Food Court must remain reasonable for customers. Once onboarded, the Operator shall upload its menu to the Platform and, for every item, shall provide:
+- Realistic Making Cost: The cost shall reflect the actual ingredients, quantity and preparation of one unit.
+- Realistic profit: The expected profit percentage shall be reasonable for the item and in line with prices usually paid for it in the area.
+Bro & Bro may return any item with an unrealistic cost or profit for correction before it is considered for approval.
 The Making Cost is an estimate. The Operator shall estimate it fairly and in good faith, and shall submit any change through the Platform. The existing Approved Payout continues to apply until the revised figures are approved, even where the actual cost differs from the estimate.
 
 8. Approved Payout
@@ -62,10 +66,11 @@ Approved Making Cost + approved profit
 The Approved Payout is fixed for each unit sold. It remains unchanged if Bro & Bro increases or reduces the selling price, or offers a discount to customers. Bro & Bro does not guarantee any minimum volume of sales.
 
 9. Illustrative Examples
-- Tea: making cost Rs 20, expected profit 100%. The Operator's profit is Rs 20. The final amount credited to the Operator is Rs 40.
-- Meals: making cost Rs 80, expected profit 25%. The Operator's profit is Rs 20. The final amount credited to the Operator is Rs 100.
-- Biryani: making cost Rs 120, expected profit 50%. The Operator's profit is Rs 60. The final amount credited to the Operator is Rs 180.
-Where 50 units of tea are sold in a day, the Operator is credited 50 x Rs 40 = Rs 2,000.
+The figures below are examples only. They show how the Approved Payout is calculated and are not the approved cost, profit or payout of any item. The actual figures are those approved for each item on the Platform.
+- Tea: making cost Rs 6, expected profit 50%. The Operator's profit is Rs 3. The final amount credited to the Operator is Rs 9.
+- Meals: making cost Rs 60, expected profit 35%. The Operator's profit is Rs 21. The final amount credited to the Operator is Rs 81.
+- Biryani: making cost Rs 70, expected profit 40%. The Operator's profit is Rs 28. The final amount credited to the Operator is Rs 98.
+In these examples, where 50 units of tea are sold in a day, the Operator is credited 50 x Rs 9 = Rs 450.
 The selling price paid by the customer is higher than these amounts, as it also covers Bro & Bro's charges, GST and online payment charges.
 
 10. What You See Is What You Get: No Further Deductions
@@ -79,7 +84,7 @@ The Approved Payout displayed on the Platform is the amount credited to the Oper
 Bro & Bro may run promotional offers and issue reward codes to customers whose orders reach a milestone. All such promotions are decided, managed and funded in full by Bro & Bro.
 - The Operator bears no part of the cost of any promotion run by Bro & Bro and has no role in its management.
 - The Operator shall be paid the full Approved Payout on every order, irrespective of any discount given to the customer.
-- For example, where the Approved Payout for a meal is Rs 100 and the customer uses a code for Rs 15 off, the Operator is still credited Rs 100.
+- For example, where the Approved Payout for a meal is Rs 81 and the customer uses a code for Rs 15 off, the Operator is still credited Rs 81.
 - The Operator shall honour every promotion displayed on the Platform and shall not refuse it, charge the customer an additional amount or reduce the quantity served.
 - A reward earned at one food court may be redeemed at another.
 - An offer proposed by the Operator requires the prior written consent of Bro & Bro, including agreement on who bears its cost.

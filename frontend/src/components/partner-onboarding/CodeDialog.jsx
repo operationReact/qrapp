@@ -23,8 +23,11 @@ export function CodeDialog({ first, ending, code, busy, problem, onCode, onSign,
 }
 CodeDialog.propTypes = { first: PropTypes.string, ending: PropTypes.string, code: PropTypes.string.isRequired, busy: PropTypes.bool, problem: PropTypes.string, onCode: PropTypes.func.isRequired, onSign: PropTypes.func.isRequired, onResend: PropTypes.func.isRequired, onClose: PropTypes.func.isRequired };
 
-/** Our side, signed when the invitation went out. */
+/** Our side, signed when the invitation went out. The signature is written when it comes into view. */
 export function CompanySignature({ signer }) {
-  return <figure className="po-signed"><figcaption>Already signed for Bro &amp; Bro</figcaption><img src={signer.signature} alt={`Signature of ${signer.name}`} /><b>{signer.name}</b><span>{signer.title}, {day(signer.signedAt)}</span></figure>;
+  const box = useRef(null), [seen, setSeen] = useState(false);
+  useEffect(() => { const watch = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { setSeen(true); watch.disconnect(); } }, { threshold: .6 }); watch.observe(box.current); return () => watch.disconnect(); }, []);
+  return <figure ref={box} className={`po-signed ${seen ? "is-seen" : ""}`}><figcaption>For and on behalf of</figcaption><strong>BRO&amp;BRO HOSPITALITY LLP</strong><img src={signer.signature} alt={`Signature of ${signer.name}`} />
+    <dl><div><dt>Name</dt><dd>{signer.name}</dd></div><div><dt>Designation</dt><dd>{signer.title}</dd></div><div><dt>Date</dt><dd>{day(signer.signedAt)}</dd></div></dl></figure>;
 }
 CompanySignature.propTypes = { signer: PropTypes.object.isRequired };

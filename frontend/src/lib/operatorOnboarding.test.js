@@ -1,19 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkStep, DISHES, draftOf, EMPTY_SIGNING, operatorPay, passwordProblem, rupees } from "./operatorOnboarding.js";
+import { addressOf, bankOf, detailsOf, draftOf, EMPTY_SIGNING, formFrom, gstFacts, passwordProblem, problemsOf, serverProblems, signingOf, typeFrom } from "./operatorOnboarding.js";
 import { EMPTY_INVITE, inviteProblem, operatorState, whatsAppLink } from "./operatorAdmin.js";
 import { OPERATOR_TERMS_DRAFT } from "../content/operatorTermsDraft.js";
 
-test("an operator is credited the making cost and the profit they expect", () => {
-  assert.deepEqual(operatorPay(20, 100), { making: 20, profit: 20, credited: 40 });
-  assert.deepEqual(operatorPay(80, 25), { making: 80, profit: 20, credited: 100 });
-  assert.equal(operatorPay(35, 15).credited, 40.25);
-  assert.equal(rupees(40), "₹40"); assert.equal(rupees(40.25), "₹40.25"); assert.equal(rupees(2000), "₹2,000");
-});
-test("the examples in the agreement are the ones on the page, and add up", () => {
-  const examples = [...OPERATOR_TERMS_DRAFT.matchAll(/^- (\w+): making cost Rs (\d+), expected profit (\d+)%\. The Operator's profit is Rs (\d+)\. The final amount credited to the Operator is Rs (\d+)\.$/gm)];
-  assert.deepEqual(examples.map(found => [found[1], Number(found[2]), Number(found[3])]), DISHES);
-  for (const [, , cost, percent, profit, credited] of examples) assert.deepEqual(operatorPay(cost, percent), { making: Number(cost), profit: Number(profit), credited: Number(credited) });
+test("the examples in the agreement are realistic, add up, and are called examples", () => {
+  const examples = [...OPERATOR_TERMS_DRAFT.matchAll(/^- (\w+): making cost Rs (\d+), expected profit (\d+)%\. The Operator's profit is Rs (\d+)\. The final amount credited to the Operator is Rs (\d+)\.$/gm)].map(found => [found[1], ...found.slice(2).map(Number)]);
+  assert.deepEqual(examples.map(([name, cost, percent]) => [name, cost, percent]), [["Tea", 6, 50], ["Meals", 60, 35], ["Biryani", 70, 40]]);
+  for (const [, cost, percent, profit, credited] of examples) { assert.equal(cost * percent / 100, profit); assert.equal(cost + profit, credited); }
+  assert.match(OPERATOR_TERMS_DRAFT, /The figures below are examples only/); assert.match(OPERATOR_TERMS_DRAFT, /50 x Rs 9 = Rs 450/); assert.match(OPERATOR_TERMS_DRAFT, /Menu prices at the Food Court must remain reasonable/); assert.match(OPERATOR_TERMS_DRAFT, /- Realistic Making Cost: [\s\S]*- Realistic profit: /);
 });
 test("the agreement never tells an operator our rates, and can be printed", () => {
   assert.doesNotMatch(OPERATOR_TERMS_DRAFT, /\b(7|10|17|18|5)\s?%/);
@@ -38,11 +33,24 @@ test("the agreement is written formally: no conversation, and every point starts
   assert.doesNotMatch(OPERATOR_TERMS_DRAFT.replace("What You See Is What You Get", ""), /\b(you|your|we|us|our|ours)\b/i);
   for (const [, point] of OPERATOR_TERMS_DRAFT.matchAll(/^- (.+)$/gm)) assert.match(point, /^["A-Z].*\.$/, point);
 });
+test("the business page says everything to correct at once, and what is wrong with a number", () => {
+  assert.deepEqual(Object.keys(problemsOf("business", EMPTY_SIGNING)), ["legalName", "businessType", "addressLine", "pincode", "city", "state", "fssai", "gstin"]);
+  const form = { ...EMPTY_SIGNING, legalName: " Spicy  treatz pvt ltd ", businessType: typeFrom("Spicy treatz pvt ltd"), addressLine: "Plot 14", city: "Hyderabad", state: "Telangana", pincode: "500081", fssai: "12345678901234", gstin: "J77727288W8282" };
+  assert.deepEqual(problemsOf("business", form), { gstin: "A GSTIN has 15 characters. This one has 14." });
+  assert.deepEqual(problemsOf("business", { ...form, hasGst: false, hasFssai: false }), {}); assert.equal(detailsOf({ ...form, hasGst: false }).gstin, "");
+  assert.equal(addressOf(form), "Plot 14, Hyderabad, Telangana 500081"); assert.equal(signingOf(form).legalName, "Spicy treatz pvt ltd"); assert.equal(typeFrom("Sample Foods LLP"), "LLP"); assert.equal(typeFrom("Sample Foods"), "");
+  assert.deepEqual(gstFacts("36ABCDE1234F1Z5"), { state: "Telangana", pan: "ABCDE1234F" }); assert.equal(gstFacts("36ABC"), null); assert.equal(bankOf("HDFC0123456"), "HDFC Bank");
+  assert.deepEqual(serverProblems({ response: { data: { fields: { city: "letters" } } } }), { city: "Use English letters and numbers here." }); assert.equal(serverProblems({}), null);
+});
+test("the form opens with what we know, and remembers a licence they left out", () => {
+  const fresh = formFrom({ legalName: "Sample Pvt Ltd", city: null }, "Ravi"); assert.deepEqual([fresh.businessType, fresh.hasGst, fresh.hasFssai, fresh.city, fresh.acceptedName], ["PRIVATE_LIMITED", true, true, "", "Ravi"]);
+  const again = formFrom({ legalName: "Sample", businessType: "LLP", fssai: "12345678901234" }); assert.deepEqual([again.businessType, again.hasGst, again.hasFssai], ["LLP", false, true]);
+});
 test("a bank account already given may be left empty", () => {
-  assert.equal(checkStep("bank", EMPTY_SIGNING, {}).field, "accountHolder");
-  assert.equal(checkStep("bank", EMPTY_SIGNING, { bankEnding: "3456" }), null);
-  assert.equal(checkStep("bank", { ...EMPTY_SIGNING, accountNumber: "123456" }, { bankEnding: "3456" }).field, "accountHolder");
-  assert.deepEqual(Object.keys(draftOf({ ...EMPTY_SIGNING, legalName: "A", accountNumber: "123456" })), ["legalName"]);
+  assert.equal(Object.keys(problemsOf("bank", EMPTY_SIGNING, {})).length, 4);
+  assert.deepEqual(problemsOf("bank", EMPTY_SIGNING, { bankEnding: "3456" }), {});
+  assert.ok(problemsOf("bank", { ...EMPTY_SIGNING, accountNumber: "123456" }, { bankEnding: "3456" }).accountHolder);
+  assert.ok(!Object.keys(draftOf({ ...EMPTY_SIGNING, legalName: "A", accountNumber: "123456" })).some(key => /account|bank|ifsc|signature/i.test(key)));
 });
 test("passwords", () => { assert.equal(passwordProblem("short", "short")[0], "password"); assert.equal(passwordProblem("long enough words", "other")[0], "again"); assert.equal(passwordProblem("long enough words", "long enough words"), null); });
 test("where an operator stands and whose turn it is", () => {

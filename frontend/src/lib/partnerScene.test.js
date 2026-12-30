@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { between, FILMS, POSES, sceneMarkup } from "./partnerScene.js";
+import { between, FILMS, nameLines, operatorTheme, PAGE_FILMS, POSES, sceneMarkup } from "./partnerScene.js";
 import { logoColours } from "./logoColours.js";
 
 const paint = (...parts) => new Uint8ClampedArray(parts.flatMap(([colour, n]) => Array.from({ length: n }, () => colour).flat()));
@@ -31,4 +31,11 @@ test("films end on the pose the page rests on, and steps move smoothly", () => {
     assert.ok(Math.abs(end.shake - 1) < .01);
   }
   assert.equal(between(POSES.terms, POSES.company, 0).bridge, 0); assert.equal(between(POSES.terms, POSES.company, 1).bridge, 1);
+});
+
+test("an operator's building is the same size as ours, with our logo and their name", () => {
+  const svg = sceneMarkup(operatorTheme("Spicy <treatz> pvt ltd")), walls = [...svg.matchAll(/<rect x="(\d+)" y="(\d+)" width="204" height="(\d+)" fill="(#[0-9a-f]{6})" ?\/>/g)].filter(wall => Number(wall[3]) > 100);
+  assert.equal(walls.length, 2); assert.deepEqual(walls[0].slice(2, 4), walls[1].slice(2, 4)); assert.match(svg, /logo-red\.png/); assert.doesNotMatch(svg, /<treatz>/);
+  assert.deepEqual(nameLines("Spicy treatz pvt ltd"), ["Spicy treatz", "pvt ltd"]); assert.deepEqual(nameLines("Annapurna"), ["Annapurna"]);
+  assert.deepEqual({ ...PAGE_FILMS.arrive.at(9) }, POSES.terms); assert.ok(!FILMS.arrive, "Never drawn for an email");
 });

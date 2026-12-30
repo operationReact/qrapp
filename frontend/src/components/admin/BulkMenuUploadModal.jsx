@@ -54,7 +54,7 @@ export default function BulkMenuUploadModal({ onClose, onSuccess }) {
     {!preview ? <>
       <header className="mu-top"><button type="button" onClick={onClose} aria-label="Back to the menu"><ArrowLeftIcon weight="bold" /></button><h2>Upload your whole menu</h2><p>Bro &amp; Bro sets the selling price from your cost and profit.</p><Art /></header>
       <ol className="mu-steps">
-        <li><i>1</i><div><b>Fill in our Excel sheet</b><p>{own ? "One row for each item: name, category, cost to make and the profit you expect." : "Type each item’s cost and the profit you expect. The sheet shows what you’ll receive, after all deductions."}</p>
+        <li><i>1</i><div><b>Fill in our Excel sheet</b><p>{own ? "One row for each item: name, category, cost to make and the profit you expect." : "Type each item’s cost and the profit you expect. The sheet shows what you’ll receive, after all deductions."}</p>{!own && <p className="mu-real"><b>Keep both realistic.</b> Use what one item really costs you, and a fair profit. Menu prices must stay reasonable, so we return items that look too high.</p>}
           <button type="button" className="mu-get" disabled={template.isPending} onClick={() => template.mutate()}><DownloadSimpleIcon weight="bold" />{template.isPending ? "Getting it…" : "Get the sheet"}</button>
           {template.isError && <p role="alert" className="mu-wrong">The sheet couldn&apos;t be downloaded. Try again.</p>}</div></li>
         <li><i>2</i><div><b>Choose the filled sheet</b><p>We check every row before anything is sent.</p>

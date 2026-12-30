@@ -47,6 +47,7 @@ public class OperatorOnlineAgreementController {
     private static final String SUPER_ADMIN = "hasRole('SUPER_ADMIN')", FILE = "Bro and Bro operator agreement", TITLE = "Food court operator agreement";
     /** After signing, the link still opens to show where things stand. */
     private static final int OPEN_AFTER_SIGNING_DAYS = 30;
+    private static final java.util.Set<String> BUSINESS_TYPES = java.util.Set.of("SOLE_PROPRIETOR", "PARTNERSHIP", "LLP", "PRIVATE_LIMITED", "OTHER");
     private static final Logger log = LoggerFactory.getLogger(OperatorOnlineAgreementController.class);
 
     private final JdbcTemplate db;
@@ -63,6 +64,7 @@ public class OperatorOnlineAgreementController {
 
     public record Terms(String body, boolean confirmed, String signerName, String signerTitle, String signature, boolean useCompanySignature) {}
     public record Token(String token) {}
+    public record Details(String token, String legalName, String tradeName, String businessType, String addressLine, String city, String state, String pincode, String gstin, String fssai) {}
     public record Signing(String token, String offerHash, boolean accepted, String acceptedName, String acceptedTitle, String signature, String code,
                           String legalName, String tradeName, String businessType, String businessAddress, String gstin, String fssai,
                           String accountHolder, String bankName, String accountNumber, String confirmAccountNumber, String ifsc) {}
@@ -153,13 +155,51 @@ public class OperatorOnlineAgreementController {
             details.put("legalName", row.get("legal_name") == null ? row.get("invited_business") : row.get("legal_name"));
             details.put("tradeName", row.get("trade_name"));
             details.put("businessType", row.get("business_type"));
-            details.put("businessAddress", row.get("business_address"));
+            // Given before the address was asked for in parts: the whole of it goes in the first one.
+            details.put("addressLine", row.get("address_line") == null ? row.get("business_address") : row.get("address_line"));
+            details.put("city", row.get("city"));
+            details.put("state", row.get("state"));
+            details.put("pincode", row.get("pincode"));
             details.put("gstin", row.get("gstin"));
             details.put("fssai", row.get("fssai"));
             result.put("details", details);
             result.put("bankEnding", bankEnding(row));
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
+    }
+
+    /**
+     * The business page. Everything is checked together, so the page can show each thing to correct beside its own field.
+     * What is right is kept on the invitation: the link opens with it again on any phone.
+     */
+    @PostMapping("/public/operator-onboarding/details")
+    @Transactional
+    public ResponseEntity<Map<String, Object>> details(@RequestBody Details request) {
+        var row = byToken(request.token(), true);
+        if ("SUBMITTED".equals(row.get("status"))) throw conflict("already_accepted");
+        var wrong = new LinkedHashMap<String, String>();
+        String name = part(wrong, "legalName", request.legalName(), 200, true), trade = part(wrong, "tradeName", request.tradeName(), 200, false);
+        String line = part(wrong, "addressLine", request.addressLine(), 400, true), city = part(wrong, "city", request.city(), 120, true), state = part(wrong, "state", request.state(), 80, true);
+        String pin = part(wrong, "pincode", request.pincode(), 6, true), fssai = part(wrong, "fssai", request.fssai(), 14, false), gstin = part(wrong, "gstin", request.gstin(), 15, false);
+        if (gstin != null) gstin = gstin.toUpperCase(java.util.Locale.ROOT);
+        if (request.businessType() == null || !BUSINESS_TYPES.contains(request.businessType())) wrong.put("businessType", "required");
+        if (pin != null && !pin.matches("[1-9][0-9]{5}")) wrong.put("pincode", "invalid");
+        if (fssai != null && !fssai.matches("[0-9]{14}")) wrong.put("fssai", "invalid");
+        if (gstin != null && !gstin.matches("[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9]")) wrong.put("gstin", "invalid");
+        if (!wrong.isEmpty()) return ResponseEntity.badRequest().body(Map.of("message", "check_details", "fields", wrong));
+        String address = line + ", " + city + ", " + state + " " + pin;
+        db.update("UPDATE operator_onboarding SET legal_name = ?, trade_name = ?, business_type = ?, address_line = ?, city = ?, state = ?, pincode = ?, business_address = ?, gstin = ?, fssai = ?, updated_at = now() WHERE id = ?",
+                name, trade, request.businessType(), line, city, state, pin, address, gstin, fssai, row.get("id"));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(Map.of("businessAddress", address));
+    }
+
+    /** One field, tidied. Anything wrong with it is noted under its own name. */
+    private static String part(Map<String, String> wrong, String field, String value, int max, boolean needed) {
+        String text = value == null ? "" : value.trim().replaceAll("\\s+", " ");
+        if (text.isEmpty()) { if (needed) wrong.put(field, "required"); return null; }
+        if (text.length() > max) { wrong.put(field, "too_long"); return null; }
+        try { PartnerOnboardingController.printable(text); } catch (ResponseStatusException ex) { wrong.put(field, "letters"); return null; }
+        return text;
     }
 
     /** The agreement to read before signing, the signed one afterwards. */
@@ -231,7 +271,7 @@ public class OperatorOnlineAgreementController {
         db.update("UPDATE operator_onboarding SET invite_expires_at = greatest(invite_expires_at, now() + make_interval(days => ?)) WHERE id = ?", OPEN_AFTER_SIGNING_DAYS, id);
         db.update("INSERT INTO operator_onboarding_audit(onboarding_id, event, actor) VALUES (?, 'SIGNED', 'invite-holder')", id);
         var mail = new OperatorEmailService.OperatorSignedMail((String) row.get("email"), PartnerOnboardingController.list((String) row.get("cc")), (String) row.get("contact_name"), legalName,
-                (String) row.get("location_name"), FILE + ".pdf", file, new OperatorEmailService.Look(null, (String) row.get("company_signer"), (String) row.get("company_title")));
+                (String) row.get("location_name"), FILE + ".pdf", file, new OperatorEmailService.Look(OperatorArtController.latest(db, id), (String) row.get("company_signer"), (String) row.get("company_title")));
         afterCommit(id, () -> email.sendOperatorSigned(mail));
         return Map.of("signed", true);
     }

@@ -9,15 +9,16 @@ class OperatorEmailServiceTest {
         return new OperatorEmailService.InvitationMail("fixture@example.invalid","Mindspace","Asha <Rao>","https://broandbro.in/operator-onboarding#mode="+(activation?"activate":"apply")+"&token=fixture",activation,
             activation?java.util.List.of():java.util.List.of("accounts@example.invalid"),"Fixture <Foods>","5 January",note,LOOK);
     }
-    @Test void operatorInvitationExplainsThePayWithoutOurFees(){
+    @Test void operatorInvitationIsAGreetingAndALinkOnly(){
         var mail=operator(false,null);var payload=OperatorEmailService.resendPayload(OperatorEmailService.message(mail));
         String text=payload.get("text").toString(),html=payload.get("html").toString();
         assertEquals("Bro & Bro <onboarding@broandbro.in>",payload.get("from"));
         assertEquals(java.util.List.of("fixture@example.invalid"),payload.get("to"));
         assertEquals(java.util.List.of("accounts@example.invalid"),payload.get("cc"));
-        assertTrue(text.contains(mail.link())&&text.contains("\u20B940")&&text.contains("5 January"));
-        assertTrue(html.contains("Fixture &lt;Foods&gt;")&&!html.contains("<Foods>")&&html.contains("operator-start.png"));
-        for(String word:java.util.List.of("7%","10%","revenue share","platform fee"))assertFalse((html+text).toLowerCase().contains(word),word);
+        assertTrue(text.contains(mail.link())&&text.contains("5 January")&&text.contains("Fixture <Owner>\nDesignated Partner\nBRO&BRO HOSPITALITY LLP"));
+        assertTrue(html.contains("Fixture &lt;Foods&gt;")&&!html.contains("<Foods>")&&html.contains("https://api.example.invalid/art/abc/invite.gif")&&html.contains("email/logo-white.png"));
+        for(String word:java.util.List.of("\u20B9","revenue share","platform fee","making cost","selling price","gst"))assertFalse((html+text).toLowerCase().contains(word),word);
+        assertFalse(text.contains("%"));
         assertNotNull(OperatorEmailService.request(OperatorEmailService.message(mail)).content().simple().body().html());
     }
     @Test void operatorCorrectionShowsTheNoteAndApprovalIsNeverCopied(){
@@ -25,6 +26,7 @@ class OperatorEmailServiceTest {
         assertTrue(fix.text().contains("Check the <address>")&&fix.html().contains("Check the &lt;address&gt;"));
         var approved=OperatorEmailService.resendPayload(OperatorEmailService.message(operator(true,null)));
         assertFalse(approved.containsKey("cc"));
+        assertTrue(approved.get("html").toString().contains("/art/abc/open.gif"));
         assertTrue(approved.get("subject").toString().contains("Set your password")&&approved.get("text").toString().contains("mode=activate"));
         var signed=OperatorEmailService.resendPayload(OperatorEmailService.message(new OperatorEmailService.OperatorSignedMail("fixture@example.invalid",java.util.List.of(),"Asha","Fixture","Mindspace","agreement.pdf",new byte[]{1,2,3},LOOK)));
         assertEquals(java.util.List.of(java.util.Map.of("filename","agreement.pdf","content","AQID")),signed.get("attachments"));

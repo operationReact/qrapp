@@ -248,7 +248,7 @@ jobs:
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/exclusive-menu" node "$RUNNER_TEMP/sidebar-browser/exclusive-menu-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/operators" node "$RUNNER_TEMP/sidebar-browser/operators-check.mjs"
           SCREENSHOT_DIR="$RUNNER_TEMP/sidebar-evidence/promotions" node "$RUNNER_TEMP/sidebar-browser/promotions-check.mjs"
-          node --test src/lib/agreement.test.js src/lib/promotions.test.js src/lib/promotionForm.test.js src/lib/itemPricing.test.js src/lib/operatorOnboarding.test.js src/lib/menuReviews.test.js src/lib/moneySummary.test.js src/lib/operatorWorkspace.test.js src/lib/wall.test.js src/lib/wallAdmin.test.js src/lib/partyOrders.test.js src/lib/partyPhones.test.js src/lib/celebrations.test.js src/lib/dashboardRange.test.js src/lib/menuEditPayload.test.js src/lib/adminNavigation.test.js src/lib/settlements.test.js
+          node --test src/lib/agreement.test.js src/lib/promotions.test.js src/lib/promotionForm.test.js src/lib/itemPricing.test.js src/lib/operatorOnboarding.test.js src/lib/menuReviews.test.js src/lib/moneySummary.test.js src/lib/operatorWorkspace.test.js src/lib/operatorOnboarding.test.js src/lib/partnerScene.test.js src/lib/wall.test.js src/lib/wallAdmin.test.js src/lib/partyOrders.test.js src/lib/partyPhones.test.js src/lib/celebrations.test.js src/lib/dashboardRange.test.js src/lib/menuEditPayload.test.js src/lib/adminNavigation.test.js src/lib/settlements.test.js
       - name: Capture base screenshots
         if: github.event_name == 'pull_request'
         env:

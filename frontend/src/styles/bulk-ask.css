@@ -6,3 +6,5 @@
 .dp-pct input:focus-visible{outline:2px solid #9f1b32;outline-offset:1px}
 .dp-pct input::-webkit-outer-spin-button,.dp-pct input::-webkit-inner-spin-button{-webkit-appearance:none}.dp-pct input{appearance:textfield;-moz-appearance:textfield}
 .dp-heads{display:grid;grid-template-columns:minmax(0,1fr) 92px 84px;gap:8px;font-size:12px;line-height:16px;color:#57534e}.dp-heads span:not(:first-child){text-align:center}
+
+.kh .as-real{margin:0 0 10px;padding:11px 14px;border-radius:13px;background:#fbeef0;color:#7f1428;font-size:14px;line-height:1.4}

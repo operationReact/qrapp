@@ -8,7 +8,7 @@ await mkdir(out, { recursive: true });
 const token = "A".repeat(43), headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
 const inked = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="200"><rect width="600" height="200" fill="#fff"/><path d="M20 130C90 20 130 20 120 110S190 60 220 110s60-50 90 0 80-60 260-30" fill="none" stroke="#1b2f8f" stroke-width="7"/></svg>`)}`;
 const terms = Array.from({ length: 14 }, (_, n) => `${n + 1}. Sample clause\nThis is sample wording that stands in for the real agreement. It runs for a few lines so that the page has a realistic length.\n- First sample point\n- Second sample point`).join("\n\n") + "\n\n15. Party orders: extra business for you\nSample wording.\n\n16. Extra income from Bro & Bro products\nSample wording.";
-const invitation = more => ({ signed: false, locationName: "Sample Towers", businessName: "Sample Food Services", contactName: "Ravi Sample", phone: "+910000000021", email: "ravi@example.invalid", terms, offerHash: "h".repeat(64), settlementCycle: "DAILY", reviewNote: null, bankEnding: null, companySigner: { name: "Sample Owner", title: "Director", signature: inked, signedAt: "2026-12-29T10:00:00Z" }, details: { legalName: "Sample Food Services" }, ...more });
+const invitation = more => ({ signed: false, locationName: "Sample Towers", businessName: "Sample Food Services", contactName: "Ravi Sample", phone: "+910000000021", email: "ravi@example.invalid", terms, offerHash: "h".repeat(64), settlementCycle: "DAILY", reviewNote: null, bankEnding: null, companySigner: { name: "Sample Owner", title: "Director", signature: inked, signedAt: "2026-12-29T10:00:00Z" }, details: { legalName: "Sample Foods Pvt Ltd" }, ...more });
 const browser = await chromium.launch({ headless: true });
 
 async function visit(width, height, data, mode = "apply") {
@@ -17,6 +17,10 @@ async function visit(width, height, data, mode = "apply") {
     const path = new URL(route.request().url()).pathname;
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     if (/operator-onboarding\/(open|activation)$/.test(path)) return route.fulfill(data ? { json: data, headers } : { status: 409, json: { message: "ask_for_new_link" }, headers });
+    if (/\/details$/.test(path)) {
+      const body = route.request().postDataJSON(); sent.push(["details", body]);
+      return body.city === "Refused" ? route.fulfill({ status: 400, json: { message: "check_details", fields: { city: "letters" } }, headers }) : route.fulfill({ json: { businessAddress: "saved" }, headers });
+    }
     if (/\/(code|sign|activate)$/.test(path)) {
       const body = route.request().postDataJSON(); sent.push([path.split("/").at(-1), body]);
       return body.code === "111111" ? route.fulfill({ status: 400, json: { message: "invalid_otp" }, headers }) : route.fulfill({ json: { signed: true }, headers });
@@ -34,43 +38,52 @@ const quiet = async page => assert.doesNotMatch(await page.locator("body").inner
 try {
   for (const [width, height] of [[320, 568], [360, 740], [390, 844], [820, 1180], [1280, 800], [1440, 900]]) {
     const { context, page, sent, look, main } = await visit(width, height, invitation());
-    await page.getByRole("heading", { name: "Welcome, Ravi. Let’s run this food court together." }).waitFor();
-    assert.ok(!page.url().includes(token), "The private link must leave the address bar"); await quiet(page); await look("1-welcome");
+    // Straight to the agreement: no welcome page and nothing about how they are paid before it.
+    await page.getByRole("heading", { name: "Welcome, Ravi." }).waitFor(); await page.getByText("Step 1 of 4, your agreement").waitFor(); await page.getByText("The menu and the selling prices").waitFor();
+    assert.ok(!page.url().includes(token), "The private link must leave the address bar"); await quiet(page);
+    if (width === 390) { await page.waitForTimeout(500); await page.screenshot({ path: `${out}/390-0-arriving.png` }); }
+    await page.waitForTimeout(2200); assert.match(await page.locator(".ps").innerHTML(), /Sample Foods/); await look("1-agreement");
     const button = await main.boundingBox(); assert.ok(button.y + button.height <= height, "The button is in reach without scrolling");
-    await main.click(); await page.getByRole("heading", { name: "How you’re paid" }).waitFor();
-    const total = page.locator(".oj-sum strong"); assert.equal(await total.innerText(), "₹40"); await quiet(page); await look("2-pay");
-    await page.getByRole("button", { name: "Meals" }).click(); assert.equal(await total.innerText(), "₹100");
-    const cost = page.getByLabel("What it costs you to make"), profit = page.getByLabel("Profit you expect");
-    await cost.fill("60"); await profit.fill("50"); assert.equal(await total.innerText(), "₹90"); await page.getByText("₹4,500").waitFor();
-    await page.getByRole("heading", { name: "Two more ways to earn" }).evaluate(el => el.scrollIntoView()); await look("2-pay-extra"); await page.getByText("Once approved, what you receive for each one sold is fixed.").scrollIntoViewIfNeeded(); await page.getByText("Bro & Bro’s charges", { exact: true }).waitFor(); assert.equal(await page.getByText(/revenue share|platform fee/i).count(), 0); await look("2-pay-more");
-    await main.click(); await page.getByRole("heading", { name: "The agreement" }).waitFor(); await page.getByText("The menu and the selling prices").waitFor(); await quiet(page); await look("3-agreement");
-    await main.click(); await page.getByRole("heading", { name: "Your business" }).waitFor();
-    await main.click(); await page.getByText("Choose one.").waitFor();
-    await page.locator(".oj-types label", { hasText: "Partnership" }).click(); await page.getByLabel("Registered address").fill("14, Sample Road, Hyderabad"); await page.getByLabel("FSSAI number").fill("123");
-    await main.click(); await page.getByText("Check the FSSAI number. It has 14 digits.").waitFor(); await page.locator("#po-fssai").fill("12345678901234"); await look("4-business");
+    const company = page.locator(".po-signed"); await company.scrollIntoViewIfNeeded(); await company.getByText("BRO&BRO HOSPITALITY LLP").waitFor(); await company.getByText("29 December 2026").waitFor(); await page.locator(".po-signed.is-seen").waitFor(); await page.waitForTimeout(1500); await look("2-our-signature");
+    await main.click(); await page.getByRole("heading", { name: "Your business" }).waitFor(); await page.waitForTimeout(1200); assert.equal(await page.getByRole("radio", { name: "Private limited" }).getAttribute("aria-checked"), "true", "Read from the registered name"); await look("3-business");
+    // Everything to correct is said at once, in red, and beside the button.
+    await main.click(); await page.getByRole("button", { name: /things to correct/ }).waitFor(); for (const text of ["Enter the building and street.", "Enter the PIN code.", "Enter the city.", "Choose the state.", "Enter the number, or choose Not yet.", "Enter the GSTIN, or choose Not registered."]) await page.getByText(text, { exact: true }).waitFor();
+    assert.equal(await page.locator(".po-bad").first().evaluate(item => getComputedStyle(item).color), "rgb(192, 13, 47)", "A mistake never looks like a hint"); assert.equal(sent.length, 0); await look("3-business-wrong");
+    await page.getByLabel("Building and street").fill("14, Sample Road"); await page.getByLabel("PIN code").fill("5000 81"); await page.locator("#po-city").fill("Refused");
+    await page.locator("#po-fssai").fill("546949946464"); await page.locator("#po-gstin").fill("j77727288w8282"); await main.click(); await page.getByText("An FSSAI number has 14 digits. This one has 12.").waitFor(); await page.getByText("A GSTIN has 15 characters. This one has 14.").waitFor(); await look("3-business-numbers");
+    await page.locator("#po-fssai").fill("12345678901234"); await page.locator("#po-gstin").fill("36abcde1234f1z5"); await page.getByText("Telangana, PAN ABCDE1234F").waitFor(); assert.equal(await page.locator("#po-state").inputValue(), "Telangana", "Filled in from the GSTIN");
+    await main.click(); await page.getByText("Use English letters and numbers here.").waitFor(); await page.locator("#po-city").fill("Hyderabad"); await page.locator("#po-gstin").blur(); await page.locator(".oj-ask").last().scrollIntoViewIfNeeded(); await look("3-business-ready"); await page.evaluate(() => scrollTo(0, 0)); await page.locator(".oj-card").scrollIntoViewIfNeeded(); await look("3-business-card");
     await main.click(); await page.getByRole("heading", { name: "Your bank account" }).waitFor();
-    await page.getByLabel("Name on the account").fill("Sample Food Services"); await page.getByLabel("Account number", { exact: true }).fill("000000123456"); await page.getByLabel("Account number again").fill("000000123455"); await page.getByLabel("Bank", { exact: true }).fill("Sample Bank"); await page.getByLabel("IFSC").fill("test0123456");
-    await main.click(); await page.getByText("The two account numbers don't match.").waitFor(); await page.locator("#po-confirmAccountNumber").fill("000000123456"); await look("5-bank");
+    assert.deepEqual(sent.at(-1), ["details", { token, legalName: "Sample Foods Pvt Ltd", tradeName: "", businessType: "PRIVATE_LIMITED", addressLine: "14, Sample Road", city: "Hyderabad", state: "Telangana", pincode: "500081", fssai: "12345678901234", gstin: "36ABCDE1234F1Z5" }]);
+    assert.equal(await page.locator("#po-accountHolder").inputValue(), "Sample Foods Pvt Ltd"); await page.locator("#po-accountNumber").fill("0000 0012 3456"); await page.locator("#po-confirmAccountNumber").fill("000000123455"); await page.locator("#po-ifsc").fill("hdfc0123456"); assert.equal(await page.locator("#po-bankName").inputValue(), "HDFC Bank");
+    await main.click(); await page.getByText("The two account numbers don't match.").waitFor(); await page.locator("#po-confirmAccountNumber").fill("000000123456"); await page.getByText("Both match").waitFor(); await look("5-bank");
     await main.click(); await page.getByRole("heading", { name: "Sign the agreement" }).waitFor();
     await main.click(); await page.getByText("Enter your role in the business.").waitFor();
     await page.locator("#po-acceptedTitle").fill("Owner"); await page.getByRole("button", { name: "Use my typed name" }).click(); await page.locator("#po-accepted").check(); await look("6-sign");
-    assert.equal(sent.length, 0); await main.click();
+    assert.ok(sent.every(([path]) => path === "details")); await main.click();
     const box = page.getByRole("dialog"); await box.getByText(/number ending 21/).waitFor(); await look("7-code");
     await box.getByLabel("6-digit code").fill("111111"); await box.getByRole("button", { name: "Confirm and sign" }).click(); await box.getByText(/That code isn't right/).waitFor();
     await box.getByLabel("6-digit code").fill("123456"); await box.getByRole("button", { name: "Confirm and sign" }).click();
-    await page.getByRole("heading", { name: "It’s signed, Ravi." }).waitFor(); await page.waitForTimeout(1200); await look("8-signed");
+    await page.getByRole("heading", { name: "Congratulations, Ravi. We’re partners." }).waitFor(); await page.waitForTimeout(4400); await look("8-signed");
     const [, body] = sent.at(-1);
-    assert.deepEqual([sent.map(([path]) => path), body.token, body.businessType, body.accountNumber, body.ifsc, body.accepted, body.offerHash], [["code", "sign", "sign"], token, "PARTNERSHIP", "000000123456", "TEST0123456", true, "h".repeat(64)]);
+    assert.deepEqual([sent.map(([path]) => path), body.token, body.businessType, body.accountNumber, body.ifsc, body.accepted, body.offerHash], [["details", "details", "code", "sign", "sign"], token, "PRIVATE_LIMITED", "000000123456", "HDFC0123456", true, "h".repeat(64)]);
+    assert.deepEqual([body.businessAddress, body.gstin, "hasGst" in body], ["14, Sample Road, Hyderabad, Telangana 500081", "36ABCDE1234F1Z5", false]);
     assert.ok(!(await page.evaluate(() => JSON.stringify(localStorage))).includes("000000123456"), "Bank details are never kept on the phone");
     await context.close();
   }
   { // Asked to correct something: straight to the details, and the bank account already given is kept.
-    const { context, page, sent, look, main } = await visit(390, 844, invitation({ reviewNote: "The address doesn't match your GST record.", bankEnding: "3456", details: { legalName: "Sample Food Services", businessType: "LLP", businessAddress: "Old address" } }));
-    await page.getByRole("heading", { name: "Your business" }).waitFor(); await page.getByText("The address doesn't match your GST record.").waitFor(); await page.locator("#po-businessAddress").fill("New address"); await look("correct");
+    const { context, page, sent, look, main } = await visit(390, 844, invitation({ reviewNote: "The address doesn't match your GST record.", bankEnding: "3456", details: { legalName: "Sample Food Services", businessType: "LLP", addressLine: "Old address", city: "Hyderabad", state: "Telangana", pincode: "500081" } }));
+    await page.getByRole("heading", { name: "Your business" }).waitFor(); await page.getByText("The address doesn't match your GST record.").waitFor(); await page.locator("#po-addressLine").fill("New address"); await page.getByText("You need one before you open.").waitFor(); await look("correct");
     await main.click(); await page.getByText("We have your account ending").waitFor(); await main.click(); await page.getByRole("heading", { name: "Sign the agreement" }).waitFor();
     await page.locator("#po-acceptedTitle").fill("Owner"); await page.getByRole("button", { name: "Use my typed name" }).click(); await page.locator("#po-accepted").check(); await main.click();
-    await page.getByLabel("6-digit code").fill("123456"); await page.getByRole("button", { name: "Confirm and sign" }).click(); await page.getByRole("heading", { name: /It’s signed/ }).waitFor();
-    assert.deepEqual([sent.at(-1)[1].businessAddress, sent.at(-1)[1].accountNumber], ["New address", ""]); await context.close();
+    await page.getByLabel("6-digit code").fill("123456"); await page.getByRole("button", { name: "Confirm and sign" }).click(); await page.getByRole("heading", { name: /We’re partners/ }).waitFor();
+    assert.deepEqual([sent.at(-1)[1].businessAddress, sent.at(-1)[1].accountNumber], ["New address, Hyderabad, Telangana 500081", ""]); await context.close();
+  }
+  { // What they typed is still there after the page is closed, and nothing but the choice is left for someone without licences.
+    const { context, page, sent, main } = await visit(390, 844, invitation()); await main.click(); await page.getByLabel("Building and street").fill("9, Sample Street"); await page.waitForTimeout(200);
+    await page.goto("about:blank"); await page.goto(`${origin}/operator-onboarding#mode=apply&token=${token}`); await main.click(); assert.equal(await page.getByLabel("Building and street").inputValue(), "9, Sample Street");
+    await page.locator("#po-pincode").fill("500081"); await page.locator("#po-city").fill("Hyderabad"); await page.locator("#po-state").selectOption("Telangana"); await page.getByRole("radio", { name: "Not yet" }).click(); await page.getByRole("radio", { name: "Not registered" }).click(); await main.click(); await page.getByRole("heading", { name: "Your bank account" }).waitFor();
+    assert.deepEqual([sent.at(-1)[1].fssai, sent.at(-1)[1].gstin], ["", ""]); await context.close();
   }
   { const { context, page, look } = await visit(390, 844, null); await page.getByText("This link is from before online signing.").waitFor(); await look("old-link"); await context.close(); }
   for (const [width, height] of [[320, 568], [390, 844], [1280, 800]]) {
@@ -92,13 +105,14 @@ try {
   const row = (id, status, more) => ({ id, locationId: id, locationName: `Sample Towers ${id}`, businessName: `Food Business ${id}`, contactName: "Ravi Sample", email: "ravi@example.invalid", phone: "+919876543210", status, online: true, emailStatus: "EMAIL_ACCEPTED", inviteExpiresAt: soon, activationExpiresAt: soon, platformCommission: 7, spaceCommission: 10, settlementCycle: "DAILY", cc: "accounts@example.invalid", ...more });
   const signed = { legalName: "Sample Food Services LLP", businessType: "LLP", businessAddress: "14, Sample Road, Hyderabad", fssai: "12345678901234", signerName: "Ravi Sample", signerTitle: "Owner", signedAt: "2026-12-29T09:00:00Z", accountHolder: "Sample Food Services", bankName: "Sample Bank", bankLast4: "3456", ifsc: "TEST0123456" };
   for (const [width, height] of [[320, 640], [390, 844], [1280, 900]]) {
-    const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 700, isMobile: width < 700, reducedMotion: "reduce", locale: "en-IN", serviceWorkers: "block" }), sent = [];
+    const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 700, isMobile: width < 700, reducedMotion: "reduce", locale: "en-IN", serviceWorkers: "block" }), sent = [], drawn = [];
     let agreement = { company: { name: "Sample Director", title: "Director", signature: inked }, cc: ["accounts@example.invalid"] };
     const rows = [row(2, "INVITED"), row(3, "INVITED", { openedAt: "2026-12-29T08:00:00Z" }), row(4, "SUBMITTED", signed), row(5, "CHANGES_REQUIRED", { reviewNote: "Correct the address" }), row(6, "APPROVED", { ...signed, bankVerifiedAt: soon }), row(7, "ACTIVE", { ...signed, operatorId: 1, bankVerifiedAt: soon, activatedAt: "2026-12-28T08:00:00Z" }), row(8, "INVITED", { emailStatus: "EMAIL_REJECTED" }), row(9, "REVOKED")];
     await context.addInitScript(user => { localStorage.setItem("user", JSON.stringify({ ...user, token: "fixture-not-a-real-token", info: user })); }, person);
     await context.route("https://api.broandbro.in/**", route => {
       const request = route.request(), path = new URL(request.url()).pathname, give = (json, status = 200) => route.fulfill({ json, status, headers }), post = request.method() === "POST";
       if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+      if (/operator-onboarding\/\d+\/art$/.test(path)) { if (post) drawn.push([path.split("/").at(-2), (request.postDataBuffer()?.toString("latin1").match(/GIF89a/g) || []).length, /v1\|Sample Food Services/.test(request.postDataBuffer()?.toString("latin1") || "")]); return give({ madeFrom: path.includes("/8/") ? "v1|Food Business 8" : "" }); }
       if (post) sent.push([path.replace("/api/admin/", ""), request.postDataJSON()]);
       if (path === "/auth/me") return give(person);
       if (path === "/api/admin/operator-terms") { if (post) { const body = request.postDataJSON(); agreement = { ...agreement, version: 1, body: body.body, signerName: "Sample Director", signerTitle: "Director", signature: inked, approvedAt: "2026-12-29T09:00:00Z" }; } return give(agreement); }
@@ -123,7 +137,7 @@ try {
     await sheet.getByRole("button", { name: "Edit Payout Schedule and Terms" }).click(); await sheet.getByLabel("Name of this part").fill("Payout Schedule and Terms."); assert.ok(await sheet.getByRole("button", { name: /^Next/ }).isDisabled(), "A part being changed isn't lost"); await sheet.getByRole("button", { name: "Done" }).click(); await sheet.getByText("Leave out the full stop").waitFor(); await sheet.getByLabel("Name of this part").fill("Your payments"); await look("2-edit"); await sheet.getByRole("button", { name: "Done" }).click(); await sheet.getByRole("heading", { name: "Your payments" }).waitFor();
     await sheet.getByRole("button", { name: "Add a part" }).click(); await sheet.getByLabel("Name of this part").fill("Sundays"); await sheet.getByLabel("What it says").fill("The food court is closed."); await sheet.getByRole("button", { name: "Done" }).click(); await sheet.getByRole("button", { name: "Edit Intellectual Property and Confidentiality" }).click(); await sheet.getByRole("button", { name: "Remove" }).click(); await sheet.getByRole("button", { name: "Remove" }).click();
     await sheet.getByRole("button", { name: "Edit as text" }).click(); const words = await sheet.getByLabel("Terms and conditions").inputValue(); assert.match(words, /\n\n13\. Your payments\n[\s\S]*\n\n25\. Sundays\nThe food court is closed\.$/);
-    for (const need of ["making cost Rs 20, expected profit 100%. The Operator's profit is Rs 20. The final amount credited to the Operator is Rs 40", "Bro & Bro holds the final authority to approve", "Selling prices are determined and revised solely by Bro & Bro", "An item shall be listed for sale only after Bro & Bro has approved it", "No further deduction shall be made from it", "decided, managed and funded in full by Bro & Bro", "The Operator's Menu takes the highest priority", "The Operator has the right to flag any Exclusive Product", "necessary organisational support", "They are not held for a weekly or monthly cycle", "Timely payout is the responsibility of Bro & Bro", "shall be strictly followed at all times"]) assert.ok(words.includes(need), need);
+    for (const need of ["making cost Rs 6, expected profit 50%. The Operator's profit is Rs 3. The final amount credited to the Operator is Rs 9", "The figures below are examples only", "Menu prices at the Food Court must remain reasonable for customers", "Bro & Bro holds the final authority to approve", "Selling prices are determined and revised solely by Bro & Bro", "An item shall be listed for sale only after Bro & Bro has approved it", "No further deduction shall be made from it", "decided, managed and funded in full by Bro & Bro", "The Operator's Menu takes the highest priority", "The Operator has the right to flag any Exclusive Product", "necessary organisational support", "They are not held for a weekly or monthly cycle", "Timely payout is the responsibility of Bro & Bro", "shall be strictly followed at all times"]) assert.ok(words.includes(need), need);
     assert.doesNotMatch(words, /₹|[‘’“”–—]/, "The PDF can only print plain letters"); await look("2-text");
     await sheet.getByRole("button", { name: /^Next/ }).click(); await sheet.getByRole("checkbox").check(); await look("3-sign"); await sheet.getByRole("button", { name: "Save and sign" }).click();
     await sheet.waitFor({ state: "detached" }); assert.equal(sent.at(-1)[1].useCompanySignature, true);
@@ -131,10 +145,15 @@ try {
     for (const label of ["Invited", "Opened", "To check", "Correcting", "Approved", "Live"]) await people.locator(".fco-pill", { hasText: label }).first().waitFor();
     assert.equal(await people.getByText("Food Business 9").count(), 0); await page.getByRole("button", { name: /^Removed/ }).click(); await people.getByText("Food Business 9").waitFor(); await people.locator(".fco-pill", { hasText: "Cancelled" }).waitFor(); await page.getByRole("button", { name: /^All/ }).click();
     if (width !== 320) await page.screenshot({ path: `${out}/admin-${width}-4-all.png`, fullPage: true, animations: "disabled" });
+    { // Signed with the earlier wording: the new one is offered, ready to sign.
+      const current = agreement; agreement = { ...agreement, body: "1. Menu\nBro & Bro decides the menu." }; await page.reload(); await page.getByRole("button", { name: /New agreement wording is ready/ }).click(); await sheet.getByText("This is the new wording.").waitFor(); await look("4-new-wording"); await page.keyboard.press("Escape"); await sheet.waitFor({ state: "detached" });
+      agreement = current; await page.reload(); await people.getByText("Live Kitchen").waitFor(); assert.equal(await page.getByText("New agreement wording is ready").count(), 0);
+    }
     // A new invitation. Only a food court nobody runs can be chosen.
     await invite(); assert.equal(await sheet.getByRole("radio", { name: /Sample Towers 7/ }).count(), 0); assert.ok(await sheet.getByRole("button", { name: "Send invitation" }).isDisabled());
     await sheet.getByRole("radio", { name: /Sample Towers 1/ }).click(); await sheet.getByLabel("Business name").fill("Sample Food Services"); await sheet.getByLabel("Contact person").fill("Ravi Sample"); await sheet.getByLabel("WhatsApp number").fill("98765 43210"); await sheet.getByLabel("Email address").fill("ravi@example"); await sheet.getByRole("button", { name: "Send invitation" }).click(); await sheet.getByRole("alert").waitFor(); await sheet.getByLabel("Email address").fill("ravi@example.invalid"); await look("5-invite");
     await sheet.getByRole("button", { name: "Send invitation" }).click(); await page.getByText("Invitation sent to ravi@example.invalid").first().waitFor();
+    assert.deepEqual(drawn, [["1", 3, true]], "Their three animations are drawn with their name before the email goes");
     const [made, mail] = sent.slice(-2); assert.deepEqual([made[0], made[1].locationId, made[1].settlementCycle, "platformCommission" in made[1], "spaceCommission" in made[1], made[1].cc, mail], ["operator-onboarding", 1, "DAILY", false, false, ["accounts@example.invalid"], ["operator-onboarding/1/email", { token }]]);
     await page.mouse.move(1, 1); await page.getByText("Invitation sent to ravi@example.invalid").first().waitFor({ state: "detached" });
     // An email that fails still leaves a link to share.
