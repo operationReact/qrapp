@@ -32,7 +32,7 @@ for (const [width, height] of [[320, 640], [390, 844], [820, 1180], [1280, 860]]
     if (path.endsWith("operating-models/operators")) return give([{ id: 21, legalName: "Sample Treats", contactName: "Asha", contactPhone: "+919000000002", hasRecords: true }, { id: 22, legalName: "Other Kitchen", contactName: null, contactPhone: null, hasRecords: false }, { id: 23, legalName: "Old Kitchen", removedAt: past, hasRecords: true }]);
     if (path.endsWith("operating-models/locations")) return give(places());
     if (path.endsWith("/operator-onboarding")) return give([invite, joined, signed]);
-    if (path.endsWith("/operator-terms")) return give({ version: 1, body: "1. Sample\nWords", signerName: "Sample Owner", signerTitle: "Director", approvedAt: past, company: { name: "Sample Owner" }, cc: [] });
+    if (path.endsWith("/operator-terms")) return give({ version: 1, body: "1. Sample\n- Realistic Making Cost: words", signerName: "Sample Owner", signerTitle: "Director", approvedAt: past, company: { name: "Sample Owner" }, cc: [] });
     if (path.endsWith("/accounts")) return give([{ id: 5, name: "Asha", phone: "+919000000002", role: "ADMIN", active: true, switchedOn: true }, { id: 6, name: "Kiran", phone: "+919000000003", role: "OPERATOR_STAFF", active: false, switchedOn: false }]);
     if (path.endsWith("/settlement-drafts")) return give(drafts);
     if (path.endsWith("/lines")) return give([{ orderId: 1, orderNumber: "A-101", eligibleSales: 200, appCommission: 14, spaceCommission: 20, revisionId: 5 }]);

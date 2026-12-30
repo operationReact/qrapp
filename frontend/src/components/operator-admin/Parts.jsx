@@ -18,8 +18,8 @@ export function Sheet({ title, note, onClose, busy, onSubmit, footer, children }
 }
 Sheet.propTypes = { title: PropTypes.node.isRequired, note: PropTypes.node, onClose: PropTypes.func.isRequired, busy: PropTypes.bool, onSubmit: PropTypes.func, footer: PropTypes.node, children: PropTypes.node };
 
-export const Go = ({ children, pending, ...more }) => <button type="submit" className="fco-btn" data-go {...more} disabled={more.disabled || pending}>{pending ? "Wait…" : children}</button>;
-Go.propTypes = { children: PropTypes.node.isRequired, pending: PropTypes.bool, disabled: PropTypes.bool };
+export const Go = ({ children, pending, wait = "Wait…", ...more }) => <button type="submit" className="fco-btn" data-go {...more} disabled={more.disabled || pending}>{pending ? wait : children}</button>;
+Go.propTypes = { wait: PropTypes.string, children: PropTypes.node.isRequired, pending: PropTypes.bool, disabled: PropTypes.bool };
 
 export function Field({ label, hint, error, prefix, suffix, children, ...input }) {
   return <label className="fco-field" data-pre={prefix ? true : undefined}>{label}<span>{children || <input autoComplete="off" aria-invalid={Boolean(error) || undefined} {...input} />}{(prefix || suffix) && <i aria-hidden="true">{prefix || suffix}</i>}</span>{error ? <em role="alert">{error}</em> : hint && <small>{hint}</small>}</label>;

@@ -62,6 +62,7 @@ function AskSheet({ items, profitOf, own, onClose }) {
           : <button type="button" className="kh-link" style={{ paddingBottom: 0 }} onClick={() => setFilling(true)}>Set one profit for all of these</button>)}
       </div>
       <div className="pf-body">
+        {!own && <p className="as-real"><b>Keep both realistic.</b> Menu prices must stay reasonable, so we return items that look too high.</p>}
         {shown.length === 0 ? <p className="kh-empty">{words ? "No dish has that name." : <><b>Every dish has a cost</b>Open All to change one.</>}</p>
           : <div className="dp-heads" aria-hidden="true"><span /><span>Making cost</span><span>Profit</span></div>}
         {byCategory(shown).map(group => <section key={group.name}>

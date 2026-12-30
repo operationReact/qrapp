@@ -1,7 +1,8 @@
 import { useState } from "react";
 import PropTypes from "prop-types";
 import { DownloadSimpleIcon } from "@phosphor-icons/react";
-import { Building } from "@/components/partner-onboarding/Building";
+import { PartnerScene } from "@/components/partner-onboarding/PartnerScene";
+import { operatorTheme } from "@/lib/partnerScene";
 import { operatorError, passwordProblem } from "@/lib/operatorOnboarding";
 
 /** Approved: the operator chooses a password. Agreements signed on paper before online signing are read and accepted here first. */
@@ -26,8 +27,8 @@ export function SetPassword({ data, post }) {
 
   return <main className="po is-big oj"><meta name="referrer" content="no-referrer" />
     <section className="po-stage"><header className="po-top"><img className="po-logo" src="/email/logo-white.png" alt="Bro & Bro" /><span>{data.locationName}</span></header>
-      <div className="po-title"><h1>{done ? "You’re all set." : `You’re approved${first ? `, ${first}` : ""}.`}</h1></div><Building stage={5} label={`The food court at ${data.locationName}, open`} /></section>
-    {done ? <section className="po-sheet"><div className="po-body"><p className="po-lead">Sign in with <b>{data.phone}</b> and your new password.</p><div className="po-offer is-free"><b>First thing to do: your menu</b><span>For each item, tell us what it costs you to make and the profit you expect. We&apos;ll set the selling price.</span></div></div>
+      <div className="po-title"><h1>{done ? "You’re all set." : `You’re approved${first ? `, ${first}` : ""}.`}</h1></div><PartnerScene film="open" theme={operatorTheme(data.legalName)} label={`The food court at ${data.locationName}, open`} /></section>
+    {done ? <section className="po-sheet"><div className="po-body"><p className="po-lead">Sign in with <b>{data.phone}</b> and your new password.</p><div className="po-offer is-free"><b>First thing to do: upload your menu</b><span>Give a realistic making cost and a realistic profit for each item, so that menu prices stay reasonable. We review them and set the selling price.</span></div></div>
       <footer className="po-foot"><a className="po-main" href="/login">Sign in</a></footer></section>
       : <form className="po-sheet" noValidate onSubmit={save}><div className="po-body"><p className="po-lead">Choose a password for your account at <b>{data.locationName}</b>. You&apos;ll sign in with {data.phone}.</p>
         {!data.signedOnline && <><dl className="po-short"><div><dt>Agreement</dt><dd>{data.agreementReference}</dd></div></dl>

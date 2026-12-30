@@ -171,11 +171,11 @@ EmailPreview.propTypes = { partner: PropTypes.object.isRequired, theme: PropType
 const PARTNER_AGREEMENT = { queryKey: ["partner-terms"], draft: PARTNER_TERMS_DRAFT, save: approvePartnerTerms, title: "Your agreement, for every partner", paper: "Partner agreement", other: "partner", check: "Check the responsibilities, payment time and notice period, and have a lawyer read it.", newer: "There's a newer draft that covers food operators and each side's responsibilities.", note: "Parts about money are left out for partners you don't pay." };
 
 /** The owner's own wording and signature. Nothing goes out until both are saved here. Partners and food court operators each have their own agreement. */
-export function TermsSheet({ terms, paid, sign, onClose, agreement = PARTNER_AGREEMENT }) {
+export function TermsSheet({ terms, paid, sign, fresh, onClose, agreement = PARTNER_AGREEMENT }) {
   const queryClient = useQueryClient(), saved = { body: terms?.body || "", signerName: terms?.signerName || "", signerTitle: terms?.signerTitle || "", signature: terms?.signature || "" };
   // The director's signature from the invoices is used unless someone else signs.
   const usual = terms?.company?.signature ? { signerName: terms.company.name, signerTitle: saved.signerName === terms.company.name && saved.signerTitle ? saved.signerTitle : terms.company.title, signature: terms.company.signature } : null;
-  const [form, setForm] = useState({ ...saved, ...(terms?.company && !saved.signerName ? { signerName: terms.company.name, signerTitle: terms.company.title } : {}), ...usual, body: saved.body || agreement.draft }), [other, setOther] = useState(!usual), [signing, setSigning] = useState(Boolean(sign)), [reading, setReading] = useState(Boolean(terms?.signerName) && !sign), [read, setRead] = useState(false), [tried, setTried] = useState(false), [plain, setPlain] = useState(false), [writing, setWriting] = useState(false);
+  const [form, setForm] = useState({ ...saved, ...(terms?.company && !saved.signerName ? { signerName: terms.company.name, signerTitle: terms.company.title } : {}), ...usual, body: fresh ? agreement.draft : saved.body || agreement.draft }), [other, setOther] = useState(!usual), [signing, setSigning] = useState(Boolean(sign)), [reading, setReading] = useState(Boolean(terms?.signerName) && !sign && !fresh), [read, setRead] = useState(false), [tried, setTried] = useState(false), [plain, setPlain] = useState(false), [writing, setWriting] = useState(false);
   const between = `Between Bro & Bro Hospitality LLP and the ${agreement.other} you invite`;
   const change = patch => setForm(current => ({ ...current, ...patch })), changed = Object.keys(saved).some(key => form[key].trim() !== saved[key].trim());
   const missing = !form.signerName.trim() ? "signerName" : !form.signerTitle.trim() ? "signerTitle" : !form.signature ? "signature" : null;
@@ -193,6 +193,7 @@ export function TermsSheet({ terms, paid, sign, onClose, agreement = PARTNER_AGR
     <DialogContent className={`kh kh-sheet pf mx pa ${signing ? "pa-signing" : "pa-terms"} sm:max-w-2xl`} initialFocus={false}>
       <header className="iv-head"><DialogTitle className="kh-title">{signing ? "Sign for Bro & Bro" : agreement.title}</DialogTitle></header>
       {!signing ? <>
+        {fresh && form.body !== saved.body && <p className="pa-draft"><b>This is the new wording.</b> When you sign it, it replaces the one you signed before. <button type="button" className="kh-link" onClick={() => change({ body: saved.body })}>See the earlier one</button></p>}
         {saved.body && saved.body !== agreement.draft && form.body === saved.body && <p className="pa-draft">{agreement.newer} <button type="button" className="kh-link" onClick={() => change({ body: agreement.draft })}>Use the new draft</button></p>}
         {plain ? <textarea aria-label="Terms and conditions" value={form.body} maxLength={30000} onChange={e => change({ body: e.target.value })} />
           : <div className="ag-sheet-scroll"><AgreementPaper title={agreement.paper} between={between} status={form.body === saved.body ? `Signed by ${saved.signerName}` : "Draft, not signed yet"} body={form.body} onChange={body => change({ body })} onEditing={setWriting} />
@@ -214,4 +215,4 @@ export function TermsSheet({ terms, paid, sign, onClose, agreement = PARTNER_AGR
     </DialogContent>
   </Dialog>;
 }
-TermsSheet.propTypes = { agreement: PropTypes.object, terms: PropTypes.object, paid: PropTypes.bool, sign: PropTypes.bool, onClose: PropTypes.func.isRequired };
+TermsSheet.propTypes = { agreement: PropTypes.object, terms: PropTypes.object, paid: PropTypes.bool, sign: PropTypes.bool, fresh: PropTypes.bool, onClose: PropTypes.func.isRequired };

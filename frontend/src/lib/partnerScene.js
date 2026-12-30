@@ -4,6 +4,8 @@
  */
 export const VIEW = { x: 0, y: 6, width: 600, height: 440 };
 export const DEFAULT_THEME = { logo: null, ratio: 3.6, name: "", main: "#7a2138", accent: "#b37c27", dark: "#2b0c15", board: "#ffffff" };
+/** An operator's building: the same size and shape as ours, in green, with their name. The person in front is a cook. */
+export const operatorTheme = name => ({ even: true, name: (name || "").trim() || "Your kitchen", main: "#0f6a52", accent: "#f0c97a", dark: "#07382b", board: "#ffffff" });
 const RED = "#c9102f", RED_DARK = "#8e0b22", GOLD = "#f0c97a", PALE = "#ffe7b0", INK = "#241a1c", DEEP = "#350613", BROWN = "#6b3216", SKIN = "#e9b48a", HAIR = "#4a2512";
 
 const clamp = x => Math.max(0, Math.min(1, x)), part = (t, from, to) => clamp((t - from) / (to - from));
@@ -27,6 +29,9 @@ export const FILMS = {
   soon: { length: 4.2, at: t => ({ ...REST, windows: .85 + .15 * part(t, 1, 2), ribbon: 1, cut: smooth(part(t, .7, 1.6)), walk: part(t, 1.4, 2.8), shake: spring(part(t, 2.75, 3.1)), pump: greet(t - 3.1), confetti: part(t, 1, 3), sign: t < 1 ? REST.sign : "Opening soon" }) },
   open: { length: 3, at: t => ({ ...REST, walk: 1, shake: 1, crowd: part(t, .4, 1.3), confetti: part(t, .6, 2.8), sign: "Now open" }) },
 };
+
+/** Only on the page: both buildings arrive and the plan of the food court is drawn. */
+export const PAGE_FILMS = { ...FILMS, arrive: { length: 2.4, at: t => ({ ...POSES.terms, apart: 1 - out(part(t, .1, 1.5)), court: smooth(part(t, 1.2, 2.1)), words: part(t, 2, 2.3), windows: .4 * part(t, 1.1, 2.3) }) } };
 
 const safe = value => String(value ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const box = (x, y, w, h, fill, more = "") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" ${more}/>`;
@@ -53,12 +58,13 @@ function half(x, counters, lamps, colour) {
     + box(x, 300, 276, 27, GOLD);
 }
 
-function person(x, side, suit, walk, reach) {
+function person(x, side, suit, walk, reach, cook) {
   const step = Math.sin(walk * Math.PI) * 9, foot = 440, hip = foot - Math.abs(Math.sin(walk * Math.PI)) * 2 - 34, neck = hip - 30, handX = x + side * (10 + reach * 17), handY = neck + 27 - reach * 7;
   const limb = (d, colour, width) => `<path d="${d}" stroke="${colour}" stroke-width="${width}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
   const leg = d => limb(`M${x} ${hip}L${x + d * .55} ${hip + 17}L${x + d} ${foot - (d * side < 0 ? Math.abs(d) * .25 : 0)}`, INK, 8.5);
   return leg(step || 3.5) + leg(-step || -3.5) + limb(`M${x - side * 3} ${neck + 6}L${x - side * 9} ${neck + 19}L${x - side * 7 + step * .4} ${neck + 31}`, suit, 7.5)
     + `<path d="M${x - 11} ${hip + 3}V${neck + 9}a10 10 0 0 1 10-10h2a10 10 0 0 1 10 10V${hip + 3}z" fill="${suit}"/><path d="M${x + side} ${neck - 1}h${side * 7}l${-side * 2.5} 13z" fill="#fff"/><circle cx="${x + side}" cy="${neck - 11}" r="8.6" fill="${HAIR}"/>`
+    + (cook ? `<path d="M${x + side - 8.5} ${neck - 14}v-7a6.5 6.5 0 0 1 2.5-12.5 7 7 0 0 1 12 0 6.5 6.5 0 0 1 2.5 12.5v7z" fill="#fff"/><path d="M${x + side - 8.5} ${neck - 15.5}h17" stroke="${GOLD}" stroke-width="2"/>` : "")
     + limb(`M${x + side * 3} ${neck + 7}L${x + side * (8 + reach * 5)} ${neck + 19 - reach * 2}L${handX} ${handY}`, suit, 7.5) + `<circle cx="${handX}" cy="${handY}" r="3.9" fill="${SKIN}"/>`;
 }
 
@@ -80,11 +86,26 @@ function board({ logo, ratio, name, main, board: colour }) {
   return box(334, 80, 232, 56, "#ffffff", 'rx="8"') + `<text x="450" y="${108 + size * .35}" text-anchor="middle" font-size="${size}" font-weight="700" fill="${main}">${safe(words)}</text>`;
 }
 
+/** The same sign on both roofs: our logo on ours, their name on theirs, on two lines when it is long. */
+function sign(x, posts, inside) { return `<path d="M${x - 58} 130v26M${x + 58} 130v26" stroke="${posts}" stroke-width="5"/>${box(x - 102, 50, 204, 86, "#ffffff", 'rx="10"')}${inside}`; }
+export function nameLines(name) {
+  const words = name.slice(0, 44).trim().split(/\s+/), all = words.join(" ");
+  if (words.length < 2 || all.length <= 9) return [all];
+  // Split where the two lines come out closest in length.
+  return words.slice(1).map((_, n) => [words.slice(0, n + 1).join(" "), words.slice(n + 1).join(" ")]).sort((a, b) => Math.max(...a.map(l => l.length)) - Math.max(...b.map(l => l.length)))[0];
+}
+function evenSigns(t) {
+  const lines = nameLines(t.name), size = Math.min(lines.length > 1 ? 30 : 36, 320 / Math.max(...lines.map(line => line.length))), gap = size * 1.12;
+  return [sign(150, GOLD, `<image href="${safe(t.ours || "/email/logo-red.png")}" x="109" y="57" width="82" height="72"/>`),
+    sign(450, t.accent, lines.map((line, n) => `<text x="450" y="${(93 + size * .35 + (n - (lines.length - 1) / 2) * gap).toFixed(1)}" text-anchor="middle" font-size="${size.toFixed(1)}" font-weight="700" fill="${t.main}">${safe(line)}</text>`).join(""))];
+}
+
 /** The whole picture, before it is posed. */
 export function sceneMarkup(theme) {
   const t = { ...DEFAULT_THEME, ...theme }, bow = side => `<path d="M${300 - side * 3} 385c${-side * 26}-38${side > 0 ? "" : " "}${-side * 66}-34 ${-side * 62}-6 ${side * 3} 24 ${side * 40} 20 ${side * 62} 6z" fill="#e8214a" stroke="${RED_DARK}" stroke-width="1.5"/><path d="M${300 - side * 4} 392l${-side * 30} 48 ${side * 16}-4 ${side * 9} 6 ${side * 13}-46z" fill="${RED}"/>`;
-  return `<g data-part="left"><path d="M122 128v42M178 128v42" stroke="${GOLD}" stroke-width="4"/><image href="${safe(t.ours || "/email/logo-white.png")}" x="92" y="54" width="116" height="100.5"/>${tower(48, 168, 6, 7, 11, [RED, RED_DARK, GOLD, PALE])}</g>`
-    + `<g data-part="right"><path d="M412 130v26M488 130v26" stroke="${t.accent}" stroke-width="5"/>${board(t)}${tower(348, 152, 6, 8, 5, [t.main, t.dark, t.accent, "#ffffff"])}</g>`
+  const roofs = t.even ? evenSigns(t) : [`<path d="M122 128v42M178 128v42" stroke="${GOLD}" stroke-width="4"/><image href="${safe(t.ours || "/email/logo-white.png")}" x="92" y="54" width="116" height="100.5"/>`, `<path d="M412 130v26M488 130v26" stroke="${t.accent}" stroke-width="5"/>${board(t)}`];
+  return `<g data-part="left">${roofs[0]}${t.even ? tower(48, 152, 6, 8, 11, [RED, RED_DARK, GOLD, PALE]) : tower(48, 168, 6, 7, 11, [RED, RED_DARK, GOLD, PALE])}</g>`
+    + `<g data-part="right">${roofs[1]}${tower(348, 152, 6, 8, 5, [t.main, t.dark, t.accent, t.even ? PALE : "#ffffff"])}</g>`
     + `<g data-part="bridge-left">${box(0, 206, 48, 34, GOLD)}${box(0, 203, 48, 4, "#fff")}${box(0, 239, 48, 4, "#fff")}</g><g data-part="bridge-right">${box(-48, 206, 48, 34, GOLD)}${box(-48, 203, 48, 4, "#fff")}${box(-48, 239, 48, 4, "#fff")}</g>`
     + `<g data-part="bridge-windows">${[0, 1, 2, 3, 4, 5].map(n => box(258 + n * 14.6, 213, 10.5, 19, "#4d0b1c", 'rx="1"')).join("")}</g>`
     + `<g data-part="court-left">${half(24, [44, 148], [89, 193], RED)}</g><g data-part="court-right">${half(300, [362, 466], [407, 511], t.main)}</g>`
@@ -106,7 +127,7 @@ export function pose(svg, at, theme) {
   show("lit", at.lit); show("unlit", 1 - at.lit); show("counters", at.counters); show("plan", 1 - at.counters);
   one("sign").textContent = at.sign; show("sign", at.words); show("crowd", at.crowd);
   const accent = theme?.accent || DEFAULT_THEME.accent, w = 1 - (1 - at.walk) ** 1.6, pace = at.walk > 0 && at.walk < 1 ? at.walk * 6 : 0;
-  one("people").innerHTML = at.walk > 0 ? person(58 + w * 215.5, 1, INK, pace, at.shake) + person(542 - w * 215.5, -1, theme?.main || DEFAULT_THEME.main, pace, at.shake) : "";
+  one("people").innerHTML = at.walk > 0 ? person(58 + w * 215.5, 1, INK, pace, at.shake) + person(542 - w * 215.5, -1, theme?.even ? "#fff" : theme?.main || DEFAULT_THEME.main, pace, at.shake, theme?.even) : "";
   set("people", "transform", `translate(0 ${at.pump * .3})`);
   const gone = at.ribbon * (1 - part(at.cut, .7, 1));
   for (const [side, name] of [[1, "left"], [-1, "right"]]) { set(`ribbon-${name}`, "transform", `rotate(${side * at.cut * 70} ${300 - side * 290} 385) translate(0 ${at.cut * 20})`); show(`ribbon-${name}`, gone); }

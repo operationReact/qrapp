@@ -50,3 +50,6 @@ export function inviteProblem(form) {
 }
 export const linkFor = (token, activate) => `https://broandbro.in/operator-onboarding#mode=${activate ? "activate" : "apply"}&token=${encodeURIComponent(token)}`;
 export const whatsAppLink = (phone, text) => `https://wa.me/${String(phone || "").replace(/\D/g, "").replace(/^([6-9]\d{9})$/, "91$1")}?text=${encodeURIComponent(text)}`;
+
+/** Signed before today's wording, which asks for realistic costs and has realistic examples. */
+export const outdated = terms => Boolean(terms?.signerName) && !/Realistic Making Cost/i.test(terms.body || "");

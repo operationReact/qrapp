@@ -96,7 +96,7 @@ async function fixture(width,height,role="SUPER_ADMIN") {
       assert.deepEqual(route.request().postDataJSON(),{token:"A".repeat(43)});
       return route.fulfill({json:{status:"ACCEPTED"},headers});
     }
-    if(path==="/api/admin/operator-terms") return route.fulfill({json:{version:1,body:"1. Sample\nSample wording",signerName:"Sample Owner",signerTitle:"Director",approvedAt:"2026-12-29T00:00:00Z",company:{name:"Sample Owner",title:"Director"},cc:[]},headers});
+    if(path==="/api/admin/operator-terms") return route.fulfill({json:{version:1,body:"1. Sample\n- Realistic Making Cost: sample wording",signerName:"Sample Owner",signerTitle:"Director",approvedAt:"2026-12-29T00:00:00Z",company:{name:"Sample Owner",title:"Director"},cc:[]},headers});
     if(path==="/api/admin/operator-onboarding"&&route.request().method()==="POST"){
       const data=route.request().postDataJSON();onboardingRows.push({id:31,...data,cc:"",online:true,emailStatus:"EMAIL_ACCEPTED",locationName:locations.find(l=>l.id===data.locationId)?.name,status:"INVITED",inviteExpiresAt:"2027-01-01T00:00:00Z"});return route.fulfill({json:{id:31,token:"A".repeat(43)},headers});
     }

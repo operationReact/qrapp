@@ -19,12 +19,15 @@ export async function themeFrom(blob, name) {
 /** Changes when the logo, the name or the drawing changes, so old pictures are never reused by mistake. */
 export const madeFrom = partner => `v1|${partner.storedLogoUrl || partner.logoUrl || ""}|${partner.displayName}`;
 
+/** The same for an operator, whose building only carries their name. */
+export const operatorMadeFrom = name => `v1|${name.trim()}`;
+
 /**
  * Draws the three email animations. The first frame is the finished picture, for mail apps that show only one.
  * Pixels that didn't change are left out, which keeps each file small.
  */
 export async function drawFilms(theme, onProgress = () => {}) {
-  const ours = await dataUrl(await (await fetch("/email/logo-white.png")).blob()), full = { ...theme, ours };
+  const ours = await dataUrl(await (await fetch(theme.even ? "/email/logo-red.png" : "/email/logo-white.png")).blob()), full = { ...theme, ours };
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("xmlns", "http://www.w3.org/2000/svg"); svg.setAttribute("viewBox", `${VIEW.x} ${VIEW.y} ${VIEW.width} ${VIEW.height}`); svg.setAttribute("width", WIDTH); svg.setAttribute("height", HEIGHT); svg.setAttribute("font-family", FONT);
   svg.innerHTML = sceneMarkup(full);

@@ -14,18 +14,19 @@ const FILTERS = [["all", "All", row => row.group !== "removed"], ["check", "To c
 const many = PropTypes.array.isRequired, action = PropTypes.func.isRequired, one = PropTypes.object.isRequired;
 
 /** Everyone who runs a food court, or is about to. */
-export function People({ rows, onOpen }) {
+export function People({ rows, onOpen, newTerms, onTerms }) {
   const [filter, setFilter] = useState("all"), [words, setWords] = useState(""), waiting = rows.filter(row => row.ours), found = findPeople(rows.filter(FILTERS.find(([key]) => key === filter)[2]), words);
   const options = FILTERS.map(([key, name, test, tone]) => [key, name, rows.filter(test).length, tone]).filter(([key, , count]) => key === "all" || count || key === filter);
   return <>
     {waiting.length > 0 && filter === "all" && !words && <button type="button" className="fco-wait" onClick={() => waiting.length === 1 ? onOpen(waiting[0].key) : setFilter("check")}><b>{waiting.length}</b><span><b>Waiting for you</b><small>{waiting.length > 1 ? waiting.map(row => row.name).join(", ") : waiting[0].signed ? `${waiting[0].name} signed. Check and approve` : `${waiting[0].name}: ${waiting[0].text}`}</small></span><CaretRightIcon weight="bold" aria-hidden="true" /></button>}
+    {newTerms && <button type="button" className="fco-card fco-row" onClick={onTerms}><FileTextIcon className="fco-mark" weight="bold" aria-hidden="true" /><span><b>New agreement wording is ready</b><small>Realistic examples and costs. Read and sign it, so invitations carry it</small></span><CaretRightIcon weight="bold" aria-hidden="true" /></button>}
     <label className="fco-find"><MagnifyingGlassIcon weight="bold" aria-hidden="true" /><input type="search" aria-label="Search operators" placeholder="Name, phone or food court" value={words} onChange={event => setWords(event.target.value)} /></label>
     <Chips label="Show" value={filter} options={options} onChange={setFilter} />
     {!found.length ? <div className="fco-card fco-none"><b>{rows.length ? "Nobody here" : "No operators yet"}</b>{rows.length ? <button type="button" className="fco-link" style={{ alignSelf: "center" }} onClick={() => { setWords(""); setFilter("all"); }}>Show everyone</button> : <p>Invite one. They sign online, and the food court becomes theirs to run.</p>}</div>
       : <div className="fco-card">{found.map(row => <button key={row.key} type="button" className="fco-row" onClick={() => onOpen(row.key)}><Avatar name={row.name} /><span><b>{row.name}</b><small>{row.where}</small></span><i className="fco-pill" data-tone={row.tone}>{row.label}</i>{row.group === "joining" && <span data-tone={row.tone} style={{ flex: "1 0 100%" }}><Steps at={row.step} label={row.label} /></span>}</button>)}</div>}
   </>;
 }
-People.propTypes = { rows: many, onOpen: action };
+People.propTypes = { rows: many, onOpen: action, newTerms: PropTypes.bool, onTerms: action };
 
 /** Every food court, by who runs it. */
 export function Courts({ places, operators, invites, onOpen }) {
@@ -37,10 +38,10 @@ Courts.propTypes = { places: many, operators: many, invites: many, onOpen: actio
 
 /** One operator, or one person joining: everything about them and everything that can be done. */
 export function Person({ person, owed, link, onLink, onSheet }) {
-  const client = useQueryClient(), { papers, invite } = person, live = person.group === "live", joining = person.group === "joining", editable = invite && ["INVITED", "CHANGES_REQUIRED"].includes(invite.status), url = link && linkFor(link.token, link.activation);
+  const client = useQueryClient(), [drawing, setDrawing] = useState(null), { papers, invite } = person, live = person.group === "live", joining = person.group === "joining", editable = invite && ["INVITED", "CHANGES_REQUIRED"].includes(invite.status), url = link && linkFor(link.token, link.activation);
   const copy = async text => { try { await navigator.clipboard.writeText(text); toast.success("Link copied"); } catch { toast.error("Couldn't copy the link. Try again."); } };
   // An invitation that goes out again carries the agreement of today.
-  const again = useMutation({ mutationFn: () => sendOperatorLinkAgain(invite.id, editable ? { locationId: invite.locationId, businessName: invite.businessName, contactName: invite.contactName, email: invite.email, phone: invite.phone, settlementCycle: "DAILY", validityDays: 7, cc: (invite.cc || "").split("\n").filter(Boolean) } : undefined),
+  const again = useMutation({ mutationFn: () => sendOperatorLinkAgain(invite.id, editable ? { locationId: invite.locationId, businessName: invite.businessName, contactName: invite.contactName, email: invite.email, phone: invite.phone, settlementCycle: "DAILY", validityDays: 7, cc: (invite.cc || "").split("\n").filter(Boolean) } : undefined, setDrawing),
     onSuccess: made => { onLink(made); client.invalidateQueries({ queryKey: OPERATORS_KEY }); if (made.sent) toast.success("Link sent again by email"); else toast.error("The email didn't go out. Copy the link or share it on WhatsApp."); }, onError: error => toast.error(inviteError(error, "It wasn't sent. Try again.")) });
   const pdf = useMutation({ mutationFn: () => getOperatorAgreementPdf(papers.id), onSuccess: file => { const at = URL.createObjectURL(file), a = document.createElement("a"); a.href = at; a.download = `${person.name} agreement.pdf`; a.click(); setTimeout(() => URL.revokeObjectURL(at), 10000); }, onError: () => toast.error("The agreement couldn't be downloaded. Try again.") });
   const back = useMutation({ mutationFn: () => restoreOperator(person.id), onSuccess: () => { toast.success(`${person.name} is back. Link a food court`); client.invalidateQueries({ queryKey: OPERATORS_KEY }); }, onError: error => toast.error(workspaceError(error, "It wasn't changed. Try again.")) });
@@ -49,7 +50,7 @@ export function Person({ person, owed, link, onLink, onSheet }) {
     <section className="fco-card fco-who" aria-label={person.name}><div className="fco-row"><Avatar name={person.name} big /><span><b>{person.contact || "No contact person"}</b><small>{person.phone || "No phone number"}</small></span><i className="fco-pill" data-tone={person.tone}>{person.label}</i></div>
       {joining && <div data-tone={person.tone}><Steps at={person.step} label={person.label} /></div>}{invite && <p className="fco-soft">{person.text}</p>}
       {invite?.status === "SUBMITTED" && <button type="button" className="fco-btn" data-go onClick={() => onSheet("review")}><CheckIcon weight="bold" />Check and approve</button>}
-      {joining && invite.status !== "SUBMITTED" && <button type="button" className="fco-btn" data-go disabled={again.isPending} onClick={() => again.mutate()}><PaperPlaneTiltIcon weight="bold" />{again.isPending ? "Sending…" : "Send link again"}</button>}
+      {joining && invite.status !== "SUBMITTED" && <button type="button" className="fco-btn" data-go disabled={again.isPending} onClick={() => again.mutate()}><PaperPlaneTiltIcon weight="bold" />{drawing !== null ? `Drawing their animation, ${drawing}%` : again.isPending ? "Sending…" : "Send link again"}</button>}
       {(person.phone || live) && <div className="fco-three">{person.phone && <><a className="fco-btn" href={`tel:${person.phone}`}><PhoneIcon weight="bold" />Call</a><a className="fco-btn" target="_blank" rel="noopener noreferrer" href={whatsAppLink(person.phone, message)}><WhatsappLogoIcon weight="bold" />WhatsApp</a></>}
         {joining && invite.status !== "SUBMITTED" && <button type="button" className="fco-btn" disabled={again.isPending} onClick={() => url ? copy(url) : again.mutate(undefined, { onSuccess: made => copy(linkFor(made.token, made.activation)) })}><CopyIcon weight="bold" />Link</button>}
         {live && <button type="button" className="fco-btn" onClick={() => onSheet("edit")}><PencilSimpleIcon weight="bold" />Edit</button>}</div>}

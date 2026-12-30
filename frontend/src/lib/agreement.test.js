@@ -21,7 +21,7 @@ test("every word of the agreement is shown", () => {
   }
   const part = title => clausesOf(OPERATOR_TERMS_DRAFT).clauses.find(clause => clause.title === title).text;
   assert.equal(blocksOf(part("Approved Payout")).filter(b => b.type === "sum").length, 1);
-  assert.equal(blocksOf(part("Illustrative Examples"))[0].rows.length, 3);
+  assert.equal(blocksOf(part("Illustrative Examples")).find(b => b.type === "examples").rows.length, 3);
   // Agreements already signed say it the old way.
   assert.equal(blocksOf("- Tea: making cost Rs 20, expected profit 100%. Your profit is Rs 20. The final amount credited to you is Rs 40.")[0].rows[0].to, "you");
 });

@@ -39,6 +39,9 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         try(var in=new ClassPathResource("db/migration/V231__operator_removed.sql").getInputStream()){
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
+        try(var in=new ClassPathResource("db/migration/V232__operator_invitation_pictures.sql").getInputStream()){
+            db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
+        }
         db.execute("CREATE TABLE location_admin_staff(user_id BIGINT PRIMARY KEY REFERENCES users(id),location_id BIGINT NOT NULL,operator_id BIGINT REFERENCES food_court_operator(id))");
         db.execute("ALTER TABLE users ADD COLUMN default_location_id BIGINT, ADD COLUMN role TEXT, ADD COLUMN active BOOLEAN DEFAULT true, ADD COLUMN token TEXT, ADD COLUMN is_admin BOOLEAN DEFAULT false, ADD COLUMN is_super_user BOOLEAN DEFAULT false, ADD COLUMN phone TEXT, ADD COLUMN name TEXT, ADD COLUMN must_change_password BOOLEAN DEFAULT false");
         db.execute("CREATE TABLE IF NOT EXISTS app_settings(key VARCHAR(128) PRIMARY KEY, value VARCHAR(1024) NOT NULL, description VARCHAR(512), updated_at TIMESTAMPTZ DEFAULT now())");
@@ -282,6 +285,29 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
     private OperatorOnlineAgreementController.Token open(String token){return new OperatorOnlineAgreementController.Token(token);}
     private static String text(byte[] pdf) throws Exception {
         try(var document=org.apache.pdfbox.Loader.loadPDF(pdf)){return new org.apache.pdfbox.text.PDFTextStripper().getText(document).replaceAll("\\s+"," ");}
+    }
+    @Test void businessDetailsAreCheckedTogetherAndKeptForTheNextVisit(){
+        var invite=controller.invite(request(),admin);String token=(String)invite.get("token");
+        java.util.function.BiFunction<String,String,org.springframework.http.ResponseEntity<java.util.Map<String,Object>>> send=(pin,gstin)->
+            online.details(new OperatorOnlineAgreementController.Details(token," Fixture   Services ","","LLP","Plot 14, Fixture Road","Hyderabad","Telangana",pin,gstin,"12345678901234"));
+        var refused=send.apply("012345","J77727288W8282");
+        assertEquals(400,refused.getStatusCode().value());assertEquals(java.util.Map.of("pincode","invalid","gstin","invalid"),refused.getBody().get("fields"));
+        assertNull(db.queryForObject("SELECT legal_name FROM operator_onboarding WHERE id=?",String.class,invite.get("id")));
+        assertEquals("Plot 14, Fixture Road, Hyderabad, Telangana 500081",send.apply("500081","36abcde1234f1z5").getBody().get("businessAddress"));
+        var again=(java.util.Map<?,?>)online.open(open(token)).getBody().get("details");
+        assertEquals("Fixture Services",again.get("legalName"));assertEquals("36ABCDE1234F1Z5",again.get("gstin"));assertEquals("500081",again.get("pincode"));assertEquals("Plot 14, Fixture Road",again.get("addressLine"));
+        assertEquals("INVITED",db.queryForObject("SELECT status FROM operator_onboarding WHERE id=?",String.class,invite.get("id")));
+        assertEquals("invitation_invalid_or_expired",reason(()->online.details(new OperatorOnlineAgreementController.Details("A".repeat(43),"A",null,"LLP","B","C","D","500081",null,null))));
+    }
+    @Test void picturesAreKeptForOneInvitationAndPublicOnlyByTheirToken() throws Exception {
+        long id=((Number)controller.invite(request(),admin).get("id")).longValue();var art=new OperatorArtController(db);
+        assertNull(OperatorArtController.latest(db,id));assertEquals("",art.made(id).get("madeFrom"));
+        java.util.function.Function<String,org.springframework.web.multipart.MultipartFile> file=name->new org.springframework.mock.web.MockMultipartFile(name,"GIF89a-fixture-picture".getBytes(StandardCharsets.US_ASCII));
+        art.save(id,"v1|Fixture",file.apply("invite"),file.apply("soon"),file.apply("open"));
+        String at=OperatorArtController.latest(db,id),token=at.substring(OperatorArtController.PUBLIC.length(),at.length()-1);
+        assertEquals("v1|Fixture",art.made(id).get("madeFrom"));assertEquals(200,art.picture(token,"open").getStatusCode().value());
+        assertEquals(404,art.picture(token,"opened").getStatusCode().value());assertEquals(404,art.picture("other","invite").getStatusCode().value());
+        assertEquals("invalid_picture",reason(()->art.save(id,"v1",new org.springframework.mock.web.MockMultipartFile("invite","<svg/>".getBytes()),file.apply("soon"),file.apply("open"))));
     }
     @Test void operatorSignsOnlineAndIsNeverToldOfAPercentage() throws Exception {
         var http=new org.springframework.mock.web.MockHttpServletRequest();

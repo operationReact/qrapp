@@ -100,6 +100,7 @@ public class SecurityConfig {
                                 "/api/public/operator-onboarding/application",
                                 "/api/public/operator-onboarding/submit",
                                 "/api/public/operator-onboarding/open",
+                                "/api/public/operator-onboarding/details",
                                 "/api/public/operator-onboarding/document",
                                 "/api/public/operator-onboarding/code",
                                 "/api/public/operator-onboarding/sign",
@@ -144,7 +145,7 @@ public class SecurityConfig {
                         ).permitAll()
 
                         .requestMatchers("/uploads/**", "/api/public/location-images/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/public/partner-art/*/*").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/public/partner-art/*/*", "/api/public/operator-art/*/*").permitAll()
 
                         // The published customer gallery is intentionally public. Uploads,
                         // customer-owned data, and moderation remain protected by their

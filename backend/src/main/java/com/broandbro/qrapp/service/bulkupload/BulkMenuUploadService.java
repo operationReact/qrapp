@@ -425,6 +425,7 @@ public class BulkMenuUploadService {
                 {"Cost to make (₹) *", "REQUIRED. What one item costs you to make, in rupees. Numbers only, e.g. 50 or 50.50"},
                 {"Profit you expect (%) *", "REQUIRED. Your profit as a % of the cost. For example, a cost of 50 and a profit of 50% means you expect ₹25 profit on each item."},
                 {"You receive (₹)",  "Nothing to fill in. It is your cost plus your profit: a cost of 50 and a profit of 50% give ₹75. This is after all deductions, and is credited to you for each one sold, once Bro & Bro approves the item."},
+                {"Keep it realistic", "Give the real cost of one item and a reasonable profit. Menu prices must stay reasonable for customers, so Bro & Bro returns items that look too high."},
                 {"Selling price",    "Nothing to fill in. Bro & Bro decides the selling price from your cost and profit."},
                 {"Fulfillment Type", "SELF_PREPARED (default) = made in-house  |  OUTSOURCED = from vendor  |  HYBRID = both."},
                 {"Inventory Mode",   "UNLIMITED (default) = no stock tracking  |  LIMITED = track stock quantity."},
