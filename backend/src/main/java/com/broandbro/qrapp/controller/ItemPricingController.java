@@ -136,7 +136,7 @@ public class ItemPricingController {
             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
             """, key, value.toPlainString());
     }
-    static Rates rates(JdbcTemplate db) {
+    public static Rates rates(JdbcTemplate db) {
         return new Rates(rate(db, GATEWAY_FEE, "1.99"), rate(db, GATEWAY_TAX, "18"), rate(db, COMMISSION_TAX, "0"),
                 rate(db, PLATFORM_FEE, "7"), rate(db, REVENUE_SHARE, "10"));
     }

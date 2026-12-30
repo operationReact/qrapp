@@ -51,6 +51,9 @@ class MrpEngineDatabaseTest {
         db.execute("CREATE TABLE invoice_configurations(id BIGINT,gstin TEXT)");
         db.execute("CREATE TABLE location_operating_model_revision(id BIGINT,location_id BIGINT,operating_model TEXT)");
         try(var in=new ClassPathResource("db/migration/V213__mrp_engine_corrections.sql").getInputStream()){db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));}
+        db.execute("ALTER TABLE mrp_purchase_receipt ADD COLUMN expense_id BIGINT");
+        db.execute("CREATE TABLE supplier_payment(id BIGINT,voided_at TIMESTAMPTZ)");
+        db.execute("CREATE TABLE supplier_payment_part(payment_id BIGINT,receipt_id BIGINT)");
         db.execute("INSERT INTO locations VALUES(1),(2)");
         db.execute("INSERT INTO product_master VALUES(1,'Biscuit',1,'1905')");
         db.execute("INSERT INTO location_product VALUES(1,1,1)");

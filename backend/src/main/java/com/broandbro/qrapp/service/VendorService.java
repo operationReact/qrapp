@@ -65,8 +65,13 @@ public class VendorService {
             vendor.setAlternatePhoneNumber(request.getAlternatePhoneNumber());
             vendor.setAddress(request.getAddress());
             vendor = vendorRepository.save(vendor);
-        } else if (vendorLocationRepository.findByVendorIdAndLocationId(vendor.getId(), locationId).isPresent()) {
-            throw new IllegalStateException("vendor_already_linked");
+        } else {
+            var linked = vendorLocationRepository.findByVendorIdAndLocationId(vendor.getId(), locationId);
+            if (linked.isPresent()) {
+                if (!Boolean.TRUE.equals(linked.get().getBroOnly())) throw new IllegalStateException("vendor_already_linked");
+                linked.get().setBroOnly(false); // Until now only Bro & Bro bought from them here.
+                return mapToResponse(vendor, vendorLocationRepository.save(linked.get()));
+            }
         }
         Location location = locationRepository.findById(locationId)
                 .orElseThrow(() -> new NoSuchElementException("location_not_found"));
@@ -144,6 +149,12 @@ public class VendorService {
     public VendorResponse getVendor(Long vendorId, Long locationId) {
         VendorLocation link = findOwnedLink(vendorId, locationId);
         return mapToResponse(link.getVendor(), link);
+    }
+
+    /** Is this one of Bro &amp; Bro's own suppliers here, which an operator doesn't see? */
+    @Transactional(readOnly = true)
+    public boolean broOnly(Long vendorId, Long locationId) {
+        return vendorLocationRepository.findByVendorIdAndLocationId(vendorId, locationId).map(link -> Boolean.TRUE.equals(link.getBroOnly())).orElse(false);
     }
 
     /** Throws if the vendor is not linked to this location (surfaced as 404). */
