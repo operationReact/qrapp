@@ -37,6 +37,7 @@ export const ADMIN_NAVIGATION = [
   ] },
   { section: "Menu management", icon: BowlFoodIcon, items: [
     { to: "/admin/menu", label: "Menu Items", icon: BowlFoodIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
+    { to: "/admin/extra-income", operators: "only", label: "Bro & Bro Exclusive Menu", icon: GiftIcon, roles: [ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/menu-categories", label: "Category Management", icon: TagIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/menu-bulk-upload", label: "Bulk Menu Upload", icon: MicrosoftExcelLogoIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/menu-reviews", label: "Menu Price Review", icon: SealCheckIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
@@ -57,7 +58,6 @@ export const ADMIN_NAVIGATION = [
     { to: "/admin/location-staff", label: "Staff Management", icon: UsersThreeIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
   ] },
   { section: "Finance", icon: WalletIcon, items: [
-    { to: "/admin/extra-income", operators: "only", label: "Extra Income", icon: GiftIcon, roles: [ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/earnings", label: "Revenue & Profit", icon: ChartLineUpIcon, roles: [ROLE.SUPER_ADMIN] },
     { to: "/admin/financial-review", operators: "never", label: "Financial Review", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },
     { to: "/admin/location-expenses", label: "Bills & Expenses", icon: WalletIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN] },

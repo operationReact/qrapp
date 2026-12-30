@@ -34,7 +34,8 @@ export default function MenuImageBatchPanel({locationId,enabled=true,compact=fal
  if(compact)return <><button type="button" className="bb-catalog-secondary bb-catalog-generate" onClick={onOpen}><Sparkles size={15}/>Image studio</button><span className="bb-catalog-progress" role="status">{query.isError?"Queue unavailable":job?`${job.state==="PAUSED"?"Paused":job.state==="COMPLETED"?"Finished":job.state==="CANCELLED"?"Cancelled":"Running"} · ${counts.DONE||0}/${total} generated`:"No active batch"}</span></>;
  if(query.isLoading)return <section className="as-run"><p className="kh-note" role="status">Loading…</p></section>;
  if(query.isError)return <section className="as-run"><p className="kh-error" role="alert">AI photos can't be reached right now. <button type="button" className="kh-link" onClick={()=>query.refetch()}>Try again</button></p></section>;
- const act=action=>{setAsking(null);control.mutate({locationId,batchId:job.id,action});};
+ // job is null until a first batch is made, and the built app reads its id while drawing, not only on a tap.
+ const act=action=>{setAsking(null);control.mutate({locationId,batchId:job?.id,action});};
  const waiting=(counts.PENDING||0)+(counts.WAITING||0);
  // Dishes added after a run began are not part of it, so they need a run of their own.
  const inRun=new Set(items.map(i=>Number(i.menu_item_id)));

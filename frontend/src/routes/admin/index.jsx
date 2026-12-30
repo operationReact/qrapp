@@ -1,6 +1,6 @@
 import { createFileRoute, Link, Navigate, useLocation } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, CalendarDays, ChevronDown, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -11,7 +11,7 @@ import { LocationSelector } from "@/components/LocationSelector";
 import { canUseRootLocationSelector, canUseSectionLocationSelector } from "@/lib/sectionLocation";
 import { canViewOperationalDashboard, canAccessAdmin, hasRole, ROLE } from "@/lib/roles";
 import DeviceAlerts from "@/components/admin/DeviceAlerts";
-import ExtraIncomeCard from "@/components/admin/dashboard/ExtraIncomeCard";
+import OperatorEarningsPanel from "@/components/admin/dashboard/OperatorEarningsPanel";
 import OperatorSettlementPanel from "@/components/admin/dashboard/OperatorSettlementPanel";
 import { useAdminDashboard } from "@/context/AdminDashboardContext";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
@@ -341,6 +341,7 @@ function AdminDashboardPage() {
     dashboardError,
     refetchDashboard,
   } = useAdminDashboard();
+  const queryClient = useQueryClient();
   const [rangeKey, setRangeKey] = useState("today");
   const [metric, setMetric] = useState("revenue");
   const range = useMemo(() => getRange(rangeKey), [rangeKey]);
@@ -374,7 +375,8 @@ function AdminDashboardPage() {
     await refetchDaily();
     await refetchRetailGst();
     if (seesMoney) await refetchMoney();
-  }, [refetchSummary, refetchDaily, refetchRetailGst, refetchMoney, seesMoney]);
+    await queryClient.invalidateQueries({ queryKey: ["extra-income"] });
+  }, [refetchSummary, refetchDaily, refetchRetailGst, refetchMoney, seesMoney, queryClient]);
 
   const lastDashboardUpdateRef = useRef(0);
   useEffect(() => {
@@ -487,6 +489,7 @@ function AdminDashboardPage() {
     <div className="adp-workspace min-h-screen bg-[#F8F6F3]">
       <DashboardHeader key={activeLocationId ?? "all"} rangeKey={rangeKey} onRangeChange={setRangeKey} ownerName={ownerName} notifications={notifications} />
       <main className="adp-main mx-auto w-full max-w-[1200px]">
+        {operatorView && activeLocationId != null && <div className="adp-operator"><OperatorEarningsPanel key={`${activeLocationId}-${rangeKey}`} locationId={activeLocationId} params={params} previousParams={previousParams} periodLabel={selectedLabel} compare={rangeKey !== "today"} /></div>}
         <div className="adp-finance"><KpiStrip moneyShown={seesMoney} operatorView={operatorView} summary={summaryWithLive} comparison={comparisonQuery.data} retailGst={retailGstQuery.data} periodLabel={selectedLabel} loading={summaryLoading || dashboardLoading || retailGstQuery.isLoading} error={summaryError && !summaryData ? summaryError : null} retailError={retailGstQuery.error && !retailGstQuery.data ? retailGstQuery.error : null} onRetry={refreshAnalytics} /></div>
 
         {seesMoney && <div className="adp-money-row"><MoneyPanel query={moneyQuery} previous={previousMoneyQuery.data} periodLabel={selectedLabel} /></div>}
@@ -499,7 +502,7 @@ function AdminDashboardPage() {
           <NeedsAttention operatorView={operatorView} dashboard={live} inventoryQuery={inventoryQuery} liveLoading={dashboardLoading} />
         </div>
 
-        {operatorView && activeLocationId != null && <div className="adp-attention grid gap-3"><DeviceAlerts /><ExtraIncomeCard locationId={activeLocationId} /></div>}
+        {operatorView && activeLocationId != null && <div className="adp-attention grid gap-3"><DeviceAlerts /></div>}
         {activeLocationId != null && hasRole(user, ROLE.ADMIN, activeLocationId) && !hasRole(user, ROLE.SUPER_ADMIN) && <div className="adp-operator-settlements"><OperatorSettlementPanel locationId={activeLocationId} userId={user?.id ?? user?.info?.id}/></div>}
 
         <div className="adp-revenue">

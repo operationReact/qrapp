@@ -1,0 +1,20 @@
+/* The operator's payout, first on their dashboard */
+.oe{--cost:#f3d9c4;--profit:#5fd0a0;--share:#f6c453;--older:#b98a96;overflow:hidden;border-radius:20px;background:#fff;box-shadow:0 0 0 1px #2b1a1414;color:#262321}
+.oe :is(h2,p,ul,figure){margin:0;padding:0;list-style:none}.oe :is(strong,b){font-variant-numeric:tabular-nums}
+.oe-top{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding:18px 16px 16px;background:#4a0c1c;color:#fff}
+.oe-top h2{font-size:15px;font-weight:600;color:#fbe3d6}.oe-top p{font-size:14px;line-height:1.4;color:#f3d5cf}.oe-top p b{display:block;font-weight:600;color:#fff}
+.oe-pay strong{display:block;font-size:clamp(32px,10.4vw,46px);line-height:1.15;letter-spacing:-.04em;overflow-wrap:anywhere}
+.oe-rate{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;padding-top:13px;border-top:1px solid #ffffff2b}.oe-rate strong{grid-row:1/3;grid-column:2;font-size:30px;line-height:1.1;letter-spacing:-.03em;color:#8ee6be}
+.oe-bar{display:flex;gap:3px;height:9px}.oe-bar i{flex-basis:0;min-width:5px;border-radius:5px}
+.oe [data-part=cost]{background:var(--cost)}.oe [data-part=profit]{background:var(--profit)}.oe [data-part=share]{background:var(--share)}.oe :is([data-part=older],[data-part=other]){background:var(--older)}
+.oe-body{display:grid;gap:12px;padding:8px 14px 14px}
+.oe-body li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:11px;padding:10px 2px}.oe-body li+li{border-top:1px solid #eee6e0}
+.oe-body li>i{width:12px;height:12px;border-radius:4px;box-shadow:inset 0 0 0 1px #0000001f}.oe-body :is(li,.oe-gift) span{font-size:15px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}.oe-body small{display:block;font-size:13.5px;font-weight:400;line-height:1.35;color:#5f5450}.oe-body :is(li,.oe-gift)>b{font-size:17px;letter-spacing:-.02em}
+.oe-gift{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:10px;min-height:60px;padding:10px 12px;border-radius:15px;background:#fbe3a9;color:#3f2500}.oe-gift small{color:#5c3c08}.oe-gift>svg:first-child{width:32px;height:32px;color:#7b1730}.oe-gift>svg:last-child{width:14px;height:14px}
+.oe figcaption{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:#5f5450}.oe figcaption b{color:#262321}
+.oe-days{display:flex;height:76px;gap:2px;margin-top:6px;border-bottom:1px solid #e6dcd5}.oe-days button{flex:1 1 0;min-width:0;display:flex;align-items:flex-end;justify-content:center;padding:0;border:0;background:none}.oe-days i{width:100%;max-width:26px;border-radius:4px 4px 0 0;background:#d9b3bb;transition:background .15s}.oe-days button[aria-pressed=true] i,.oe-days button:hover i{background:#8c1c37}
+.oe-note{font-size:13.5px;line-height:1.4;color:#5f5450}.oe-error{padding:12px 16px;font-size:14.5px;color:#a3171f}.oe-error button{min-height:44px;font-weight:650;text-decoration:underline}
+.oe :is(a,button):focus-visible{outline:2px solid #8c1c37;outline-offset:2px}
+@media(min-width:700px){.oe-top{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);padding:22px 24px 20px;gap:18px 26px}.oe-rate{display:block;padding:0 0 0 26px;border:0;border-left:1px solid #ffffff2b}.oe-rate strong{display:block;font-size:46px;line-height:1.15;letter-spacing:-.04em}.oe-bar{grid-column:1/-1}.oe-body{padding:10px 20px 18px}}
+@media(min-width:1100px){.adp-operator{grid-column:1/-1}.adp-main:has(.adp-operator)>:is(.adp-operations,.adp-revenue,.adp-operator-settlements){grid-row:auto}}
+@media(prefers-reduced-motion:reduce){.oe *{transition:none!important}}
