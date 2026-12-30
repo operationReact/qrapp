@@ -52,7 +52,7 @@ function RefundSheet({ row, onClose }) {
 }
 RefundSheet.propTypes = { row: PropTypes.object.isRequired, onClose: PropTypes.func.isRequired };
 
-const MARGIN = [["platformFee", "Platform fee"], ["revenueShare", "Revenue share"]], RATES = [["gatewayFee", "Payment gateway fee", "Of what a customer pays online", 20], ["gatewayTax", "GST on gateway fee", "Of the gateway fee only", 100], ["commissionTax", "GST on our margin", "0 if you don't charge it", 100]];
+const MARGIN = [["platformFee", "Platform fee", "Of the price before food GST"], ["revenueShare", "Revenue share", "Of the price before food GST"]], RATES = [["gatewayFee", "Payment gateway fee", "Of what a customer pays online", 20], ["gatewayTax", "GST on gateway fee", "Of the gateway fee only", 100], ["commissionTax", "GST on our margin", "Of our two fees. 0 if you don't charge it", 100]];
 const percent = value => `${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}%`;
 /** The rates that every suggested price and profit is worked out with. */
 function Charges({ places }) {
@@ -65,7 +65,7 @@ function Charges({ places }) {
   const input = ([key, label, hint]) => <Field key={key} label={label} suffix="%" hint={hint} inputMode="decimal" required value={value(key)} onChange={event => setEdits(old => ({ ...old, [key]: digits(event.target.value) }))} />;
   return <Ready query={rates} what="Charges">{() => <form className="fco-stack" onSubmit={event => { event.preventDefault(); if (ready) save.mutate(); }}>
     <p className="xm-soft fco-say">Used to suggest prices and work out profit. Prices already on the menu don&apos;t change.</p>
-    <fieldset className="fco-margin"><legend className="sr-only">Our margin in the selling price</legend><div><span><b>Our margin in the selling price</b><small>At food courts run by an operator. Only super admins see it.</small></span><strong aria-live="polite">{percent(margin)}</strong></div>
+    <fieldset className="fco-margin"><legend className="sr-only">Our margin in the selling price</legend><div><span><b>Our margin in the selling price</b><small>The usual share, at food courts run by an operator. Any item can have its own, in its price. Only super admins see it.</small></span><strong aria-live="polite">{percent(margin)}</strong></div>
       <div className="xm-grid">{MARGIN.map(input)}</div>{changed && margin > 100 && <p role="alert">Together they can&apos;t be more than 100%.</p>}
       {odd.map(place => <p key={place.id}>{place.name} still uses {percent(place.platformCommission)} + {percent(place.spaceCommission)}.</p>)}
       {odd.length > 0 && (changed ? <p>Save to use the same margin everywhere.</p> : <button type="button" className="fco-btn" onClick={() => setEdits(old => ({ ...old, platformFee: value("platformFee"), revenueShare: value("revenueShare") }))}>Use {percent(rates.data.platformFee)} + {percent(rates.data.revenueShare)} everywhere</button>)}</fieldset>

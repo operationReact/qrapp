@@ -19,6 +19,12 @@ public final class ItemPrice {
             return new Terms("OPERATOR_MANAGED".equals(terms.get("operatingModel")), number(terms, "platformFee"), number(terms, "revenueShare"),
                     number(terms, "gatewayFee"), number(terms, "gatewayTax"), number(terms, "commissionTax"));
         }
+        /** The same location with our share of one dish: the platform fee stays, and the revenue share is the rest. Null is the usual share. */
+        public Terms withShare(BigDecimal share) {
+            if (!operator || share == null) return this;
+            double all = share.doubleValue(), fee = Math.min(platformFee, all);
+            return new Terms(true, fee, all - fee, gatewayFee, gatewayTax, commissionTax);
+        }
         private static double number(Map<String, Object> terms, String key) {
             return terms.get(key) == null ? 0 : ((Number) terms.get(key)).doubleValue();
         }

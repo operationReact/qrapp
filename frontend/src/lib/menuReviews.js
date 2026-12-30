@@ -1,4 +1,4 @@
-import { autoPrice, operatorPaid, profitToSave } from "./itemPricing.js";
+import { autoPrice, operatorPaid, profitToSave, withShare } from "./itemPricing.js";
 
 /** Each item's own status, in our words and in the operator's. */
 export const ITEM_STATUS = {
@@ -17,11 +17,11 @@ export const sheetSummary = sheet => [[sheet.waiting, "to decide"], [sheet.asked
 export const money = value => { const sum = Number(Number(value).toFixed(2)); return `₹${sum.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(sum) ? 0 : 2 })}`; };
 export { operatorPaid };
 
-export const priceOf = (item, terms) => (item.sellingPrice == null ? autoPrice(item.cost, item.profitPercent, item.gstRate, terms) : Number(item.sellingPrice));
+export const priceOf = (item, terms) => (item.sellingPrice == null ? autoPrice(item.cost, item.profitPercent, item.gstRate, withShare(terms, item.sharePercent)) : Number(item.sellingPrice));
 
 /** The item as the pricing dial wants it, from the operator's own numbers. */
 export function pricingForm(item, terms) {
-  return { price: text(priceOf(item, terms)), estimatedCost: text(item.cost), targetProfit: text(item.profitPercent), autoPrice: item.sellingPrice == null };
+  return { price: text(priceOf(item, terms)), estimatedCost: text(item.cost), targetProfit: text(item.profitPercent), autoPrice: item.sellingPrice == null, ...(item.sharePercent != null && { share: text(item.sharePercent) }) };
 }
 /** Did we move one of the two numbers that are the operator's? Then they have to agree first. */
 export const movedNumbers = (form, item) => Number(form.estimatedCost) !== Number(item.cost) || form.targetProfit === "" || Number(form.targetProfit) !== Number(item.profitPercent);

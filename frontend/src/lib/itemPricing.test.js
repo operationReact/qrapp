@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addUp, autoPrice, feeLines, lowestPrice, neatPrice, pricingChange, profitAfterCharges, profitToSave, profitWords, savedPricing, splitPrice } from "./itemPricing.js";
+import { addUp, autoPrice, feeLines, lowestPrice, neatPrice, pricingChange, profitAfterCharges, profitToSave, profitWords, savedPricing, shareProblem, shareToSave, splitPrice, usualShare, withShare } from "./itemPricing.js";
 
 const rates = { gatewayFee: 1.99, gatewayTax: 18, commissionTax: 0 };
 const vendor = { ...rates, operatingModel: "OPERATOR_MANAGED", platformFee: 7, revenueShare: 10 };
@@ -94,11 +94,27 @@ test("the menu shows the profit the owner asked for, not a share of the price", 
   // ₹50 to make with 50% profit needs ₹81. ₹25.24 is 50% of the cost (and 31% of the price, which confused people).
   assert.equal(lowestPrice(50, 50, 5, own), 81);
   assert.deepEqual(profitAfterCharges(81, 50, 5, own), { amount: 25.24, percent: 50 });
-  assert.equal(profitWords(profitAfterCharges(81, 50, 5, own)), "₹25 profit, 50%");
+  assert.equal(profitWords(profitAfterCharges(81, 50, 5, own)), "₹25 profit, 50% of cost");
   assert.equal(profitWords({ amount: -4.6, percent: -9 }), "₹5 loss");
   assert.equal(profitWords(profitAfterCharges(20, 0, 5, own)), "₹19 profit");
   assert.equal(profitWords(null), null);
 });
 test("earnings add up without paisa drift", () => {
   assert.deepEqual([addUp([{ sales: 0.1, broEarns: 1 }, { sales: 0.2, broEarns: null, gatewayEstimated: true }])].map(t => [t.sales, t.broEarns, t.gatewayEstimated]), [[0.3, 1, true]]);
+});
+
+test("our share of one item moves its price, and never what the operator is paid", () => {
+  const terms = { ...vendor, commissionTax: 18 };
+  // The same prices as ItemPriceTest.java.
+  for (const [share, price] of [[0, 45], [5, 45], [17, 55], [20, 59], [25, 60], [40, 85], [60, 159]]) assert.equal(autoPrice(20, 100, 5, withShare(terms, share)), price, `${share}%`);
+  let form = { price: "55", estimatedCost: "20", targetProfit: "100", autoPrice: true };
+  form = pricingChange(form, "share", "20", 5, terms); assert.deepEqual([form.price, form.share, form.autoPrice], ["59", "20", true]);
+  const split = splitPrice(form.price, form.estimatedCost, 5, withShare(terms, form.share), form.targetProfit);
+  assert.deepEqual([split.platformFee, split.revenueShare, split.fees, split.feesTax, split.gst, split.profit], [3.93, 7.3, 11.23, 2.02, 2.81, 20]);
+  assert.equal(Number((split.cost + split.profit + split.fees + split.feesTax + split.gst + split.gateway + split.extra).toFixed(2)), 59);
+  form = pricingChange(form, "price", "70", 5, terms); form = pricingChange(form, "share", "", 5, terms); assert.equal(form.price, "55", "Blank is the usual share, and the price follows again");
+  assert.deepEqual([withShare(terms, "5").platformFee, withShare(terms, "5").revenueShare, withShare(own, "20"), usualShare(terms), usualShare(own)], [5, 0, own, 17, 0]);
+  assert.deepEqual(["17", "", undefined, "25", "17.5"].map(share => shareToSave(share, terms)), [null, null, null, 25, 17.5]); assert.equal(shareToSave("25", own), null);
+  assert.deepEqual(savedPricing({ price: 59, estimatedCost: 20 }, { gstRate: 5, targetProfitPercent: 100, sharePercent: 20 }, terms), { targetProfit: "100", autoPrice: true, share: "20" });
+  assert.ok(shareProblem("61")); assert.equal(shareProblem("60"), null);
 });

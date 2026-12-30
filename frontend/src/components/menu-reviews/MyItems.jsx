@@ -36,7 +36,7 @@ export function MyItems({ locationId, own, adding, onAdding }) {
         {items.length > 6 && <input type="search" className="pa-find" aria-label="Search items" placeholder="Item or category" value={search} onChange={e => setSearch(e.target.value)} />}
         {!shown.length && <p className="kh-empty">No item matches that.</p>}
         {shown.length > 0 && <section className="mr-group"><ul>{shown.map(row => <li key={row.id}><button type="button" onClick={() => setOpened(row.id)}>
-          <span className="mr-main"><b>{row.name}</b><small>Cost {money(row.cost)}, profit {Number(row.profitPercent)}%</small><Status of={row.status} theirs /></span>
+          <span className="mr-main"><b>{row.name}</b><small>Cost {money(row.cost)}, profit {Number(row.profitPercent)}% of cost</small><Status of={row.status} theirs /></span>
           <span className="mr-price"><b>{money(operatorPaid(row.cost, row.profitPercent))}</b><small>{own ? "cost + profit" : "you receive"}</small></span><CaretRightIcon weight="bold" /></button></li>)}</ul></section>}
       </>}
     </section>
@@ -62,7 +62,7 @@ function ItemSheet({ item, own, locationId, onAgain, onClose }) {
     <form id="menu-answer" className="pf-body mr-item" noValidate onSubmit={answer}>
       <div className="mr-sent"><Status of={item.status} theirs /></div>
       <Talk messages={item.messages} mine />
-      {asked && suggested && <section className="mr-suggest"><h3>Bro &amp; Bro suggests {money(theirs.cost)} cost and {theirs.profit}% profit</h3><p>{own ? "That makes" : "You'd receive"} {money(operatorPaid(theirs.cost, theirs.profit))} for each one, instead of {money(operatorPaid(item.cost, item.profitPercent))}.</p>
+      {asked && suggested && <section className="mr-suggest"><h3>Bro &amp; Bro suggests {money(theirs.cost)} cost, profit {theirs.profit}% of cost</h3><p>{own ? "That makes" : "You'd receive"} {money(operatorPaid(theirs.cost, theirs.profit))} for each one, instead of {money(operatorPaid(item.cost, item.profitPercent))}.</p>
         <button type="button" className="kh-btn" disabled={reply.isPending} onClick={() => reply.mutate({ cost: theirs.cost, profitPercent: theirs.profit })}>Accept these</button></section>}
       {asked ? <><h3 className="mr-h">{suggested ? "Or explain your numbers" : "Your answer"}</h3><Numbers cost={cost} profit={profit} onCost={value => { setProblem(""); setCost(value); }} onProfit={value => { setProblem(""); setProfit(value); }} />
         <Payout own={own} cost={cost} profit={profit} />

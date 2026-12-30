@@ -94,8 +94,13 @@ public class BulkMenuUploadService {
                     .flatMap(c -> menuRepository.findByNameIgnoreCaseAndCategoryIdAndLocationId(row.getName(), c.getId(), locationId));
         }
 
-        public BigDecimal price(BulkMenuRowDto row, Long itemId) {
-            BigDecimal price = ItemPrice.selling(row.getCost(), row.getProfitPercent(), gstRate(itemId), terms);
+        /** What to keep for a dish: null when it is the usual share, so that it goes on following it. */
+        public BigDecimal share(BigDecimal percent) {
+            return !operator || percent == null || percent.compareTo(BigDecimal.valueOf(terms.platformFee()).add(BigDecimal.valueOf(terms.revenueShare()))) == 0 ? null : percent;
+        }
+
+        public BigDecimal price(BulkMenuRowDto row, Long itemId, BigDecimal share) {
+            BigDecimal price = ItemPrice.selling(row.getCost(), row.getProfitPercent(), gstRate(itemId), terms.withShare(share));
             if (price == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "No price works for " + row.getName() + ": the charges at this location take all of it.");
             return price;
@@ -116,7 +121,10 @@ public class BulkMenuUploadService {
         if (showPrices) {
             Pricer pricer = pricer(locationId);
             for (BulkMenuRowDto row : rows)
-                if (!row.hasErrors()) row.setPrice(pricer.price(row, pricer.onMenu(row).map(MenuItem::getId).orElse(null)));
+                if (!row.hasErrors()) {
+                    var now = pricer.onMenu(row);
+                    row.setPrice(pricer.price(row, now.map(MenuItem::getId).orElse(null), now.map(MenuItem::getBroSharePercent).orElse(null)));
+                }
         }
 
         long validCount   = rows.stream().filter(r -> !r.hasErrors()).count();
@@ -149,12 +157,13 @@ public class BulkMenuUploadService {
 
     @Transactional
     public BulkMenuUploadSummary commit(BulkMenuCommitRequest request) {
-        return commit(request, Map.of());
+        return commit(request, Map.of(), Map.of());
     }
 
-    /** @param chosenPrices selling prices set by hand, by row number. Every other price is worked out from the cost and profit. */
+    /** @param chosenPrices selling prices set by hand, by row number. Every other price is worked out from the cost and profit.
+     *  @param shares our share of an item, by row number. An item that isn't here keeps the share it has. */
     @Transactional
-    public BulkMenuUploadSummary commit(BulkMenuCommitRequest request, Map<Integer, BigDecimal> chosenPrices) {
+    public BulkMenuUploadSummary commit(BulkMenuCommitRequest request, Map<Integer, BigDecimal> chosenPrices, Map<Integer, BigDecimal> shares) {
         recheck(request.getRows());
         Pricer pricer = pricer(request.getLocationId());
         Location location = locationRepository.findById(request.getLocationId())
@@ -192,6 +201,7 @@ public class BulkMenuUploadService {
                 case "INSERT_ONLY" -> {
                     if (existing.isPresent()) { skipped++; continue; }
                     MenuItem item = buildNewItem(row, category, location);
+                    item.setBroSharePercent(pricer.share(shares.get(row.getRowNumber())));
                     item.agreeOperatorCredit(pricer.operator());
                     toInsert.add(item);
                     insertRowByIndex.put(toInsert.size() - 1, row);
@@ -206,11 +216,13 @@ public class BulkMenuUploadService {
                 case "UPSERT" -> {
                     if (existing.isPresent()) {
                         applyUpdates(existing.get(), row, category);
+                        if (shares.containsKey(row.getRowNumber())) existing.get().setBroSharePercent(pricer.share(shares.get(row.getRowNumber())));
                         existing.get().agreeOperatorCredit(pricer.operator());
                         toUpdate.add(existing.get());
                         updateRowByItemId.put(existing.get().getId(), row);
                     } else {
                         MenuItem item = buildNewItem(row, category, location);
+                        item.setBroSharePercent(pricer.share(shares.get(row.getRowNumber())));
                         item.agreeOperatorCredit(pricer.operator());
                         toInsert.add(item);
                         insertRowByIndex.put(toInsert.size() - 1, row);
@@ -597,7 +609,7 @@ public class BulkMenuUploadService {
     private void setPrice(MenuItem item, BulkMenuRowDto row, Pricer pricer, Map<Integer, BigDecimal> chosenPrices) {
         BigDecimal chosen = chosenPrices.get(row.getRowNumber());
         pricingService.setSellingPrice(new PriceSetRequest(item.getId(),
-                chosen != null ? chosen : pricer.price(row, item.getId()), Instant.now(), "Bulk upload"));
+                chosen != null ? chosen : pricer.price(row, item.getId(), item.getBroSharePercent()), Instant.now(), "Bulk upload"));
     }
 
     private void setInventory(MenuItem item, BulkMenuRowDto row) {

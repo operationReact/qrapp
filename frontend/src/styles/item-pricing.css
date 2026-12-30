@@ -49,3 +49,8 @@
 @media(pointer:coarse){.ip-main:has(.ip-num:focus) :is(.ip-ruler,.ip-auto){display:none}.ip-main:has(.ip-num:focus) .ip-set{padding-bottom:10px}}
 
 .ip-auto button{min-height:44px;margin-left:8px;padding:0 4px;color:#8f1230;font-weight:650;text-decoration:underline;text-underline-offset:3px}
+
+/* Four numbers side by side: two short lines above each. */
+.ip-tiles:has(:nth-child(4)) button{min-height:70px;padding:7px 3px}.ip-tiles:has(:nth-child(4)) span{min-height:32px;display:grid;place-items:center;text-wrap:balance}.ip-tiles:has(:nth-child(4)) strong{font-size:18px}
+.ip-parts{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 10px;padding:6px 12px 0!important;font-size:14px;font-weight:600;text-align:center}.ip-parts button{min-height:44px;color:#8f1230;font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.ip section li:has(small){align-items:flex-start;padding:5px 0}.ip section li:has(small) i{margin-top:5px}.ip section li small{font-size:13px;line-height:17px}

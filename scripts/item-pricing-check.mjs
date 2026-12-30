@@ -84,7 +84,7 @@ try {
     await slide(page, panel, 150); assert.equal(await tile(panel, "Cost to make"), "₹50"); assert.equal(await tile(panel, "Selling price"), "₹100");
     await panel.getByText("₹75.00").waitFor(); await panel.getByText("₹14.98").waitFor(); await panel.getByText("Difference, paid by Bro & Bro").waitFor();
     // Each fee and its own GST, and food GST, are separate lines.
-    for (const text of ["Platform fee, 7%", "Revenue share, 10%", "GST on both fees, 18%", "GST on food, 5%"]) await panel.getByText(text, { exact: true }).waitFor();
+    for (const text of [/^7% of ₹[\d.]+, the price before food GST$/, /^10% of ₹[\d.]+, the price before food GST$/, /^18% of ₹[\d.]+, the two fees above$/, /^5% of ₹[\d.]+, the price before food GST$/, /^1.99% of ₹[\d.]+, the selling price, \+ 18% GST on that fee$/, /^50% of ₹[\d.]+, the cost to make$/]) await panel.getByText(text).waitFor();
     assert.match(await fees.getByRole("row", { name: /^Platform fee/ }).innerText(), /₹6\.67\s*7%\s*₹1\.20\s*1\.26%\s*₹7\.87\s*8\.26%/);
     assert.match(await fees.getByRole("row", { name: /^Revenue share/ }).innerText(), /₹9\.52\s*10%\s*₹1\.71\s*1\.8%\s*₹11\.23\s*11\.8%/);
     assert.equal(await panel.getByText(/vendor/i).count(), 0, "The screen says operator, not vendor");
@@ -98,6 +98,10 @@ try {
     await box(panel, "Selling price").fill("60"); await panel.getByText(/^Bro & Bro loses/).first().waitFor(); await panel.getByText("₹21.01").waitFor(); await panel.getByText("₹75.00").waitFor();
     await page.screenshot({ path: `${out}/${width}-operator-loss.png`, animations: "disabled" });
     await box(panel, "Selling price").blur(); await panel.getByRole("button", { name: "Use ₹100" }).click(); assert.equal(await tile(panel, "Selling price"), "₹100");
+    // Our share of this one item: the price and every charge follow, and the operator is still paid ₹75.
+    await pick(panel, "Our share"); assert.equal(await tile(panel, "Our share"), "17%"); await box(panel, "Our share").fill("25"); assert.equal(await tile(panel, "Selling price"), "₹115"); await panel.getByText("Platform fee 7% + revenue share 18%").waitFor(); await panel.getByText(/^18% of ₹109\.52, the price before food GST$/).waitFor(); await panel.getByText("₹75.00").waitFor();
+    await box(panel, "Our share").blur(); await fits(panel, "Share"); await page.screenshot({ path: `${out}/${width}-operator-share.png`, animations: "disabled" });
+    await box(panel, "Our share").fill("61"); await panel.getByText("Bro & Bro's share can be up to 60%.").waitFor(); await box(panel, "Our share").blur(); await panel.getByRole("button", { name: "Use the usual 17%" }).click(); assert.equal(await tile(panel, "Selling price"), "₹100");
     // A number past the usual range slides from where it is, and a tap leaves paise alone.
     await pick(panel, "Cost to make"); await box(panel, "Cost to make").fill("2500.50"); await box(panel, "Cost to make").blur();
     await slide(page, panel, 2); assert.equal(await tile(panel, "Cost to make"), "₹2500.50");

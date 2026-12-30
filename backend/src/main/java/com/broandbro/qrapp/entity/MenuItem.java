@@ -181,6 +181,11 @@ public class MenuItem {
     @JsonIgnore
     private java.math.BigDecimal operatorCredit;
 
+    /** Our share of this dish, as a % of its price before GST. Null = the usual share. It never changes what the operator is paid. */
+    @Column(name = "bro_share_percent", precision = 5, scale = 2)
+    @JsonIgnore
+    private java.math.BigDecimal broSharePercent;
+
     /** Follows the cost and profit. Only Bro &amp; Bro changes those two at an operator's location, so a change is an approval. */
     public void agreeOperatorCredit(boolean runByOperator) {
         operatorCredit = runByOperator && estimatedCost != null && estimatedCost.signum() > 0 && targetProfitPercent != null

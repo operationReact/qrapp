@@ -31,6 +31,8 @@ public class ItemPricingController {
     static final String GATEWAY_FEE = "pricing_gateway_fee_percent", GATEWAY_TAX = "pricing_gateway_tax_percent",
             COMMISSION_TAX = "pricing_commission_tax_percent",
             PLATFORM_FEE = "pricing_platform_fee_percent", REVENUE_SHARE = "pricing_revenue_share_percent";
+    /** The most we take of one dish, as a % of its price before GST. */
+    static final int MAX_SHARE = 60;
     private final JdbcTemplate db;
     private final UserService users;
     private final LocationAccessService access;
@@ -85,7 +87,7 @@ public class ItemPricingController {
                 .stream().findFirst().orElse(BigDecimal.ZERO);
         terms.put("defaultGstRate", defaultGst);
         var items = db.queryForList("""
-            SELECT m.id, m.target_profit_percent AS "targetProfitPercent", m.operator_credit AS "operatorCredit",
+            SELECT m.id, m.target_profit_percent AS "targetProfitPercent", m.operator_credit AS "operatorCredit", m.bro_share_percent AS "sharePercent",
                    CASE WHEN t.active AND t.gst_rate > 0 THEN t.gst_rate ELSE CAST(? AS NUMERIC) END AS "gstRate"
             FROM menu_item m LEFT JOIN tax_profile t ON t.id = m.tax_profile_id
             WHERE m.location_id = ? AND NOT m.is_deleted ORDER BY m.id
@@ -163,6 +165,7 @@ public class ItemPricingController {
         WITH eligible AS (
           SELECT o.id, o.location_id, o.created_at::date AS day, r.operator_id, coalesce(r.operating_model, 'NOT_SET') AS model,
                  o.grand_total AS sales, o.tax AS gst,
+                 coalesce(r.platform_commission, 0) AS usual_fee,
                  round((o.grand_total - o.tax) * coalesce(r.platform_commission, 0) / 100, 2) AS platform_fee,
                  round((o.grand_total - o.tax) * coalesce(r.space_commission, 0) / 100, 2) AS revenue_share,
                  CASE WHEN o.payment_method IN ('RAZORPAY', 'PHONEPE')
@@ -175,14 +178,21 @@ public class ItemPricingController {
           WHERE o.created_at >= ? AND o.created_at < ? AND (CAST(? AS BIGINT) IS NULL OR o.location_id = ?)
             AND %s
         ), charged AS (
-          SELECT e.*, round((platform_fee + revenue_share) * ? / 100, 2) AS commission_tax FROM eligible e
-        ), lines AS (
+          SELECT e.*, t.rate AS fee_tax, round((platform_fee + revenue_share) * t.rate / 100, 2) AS commission_tax FROM eligible e CROSS JOIN (SELECT CAST(? AS NUMERIC) AS rate) t
+        ), parts AS (
           SELECT c.*, oi.item_id, coalesce(oi.quantity, 0) AS quantity,
                  coalesce(coalesce(oi.total_customer_price, oi.line_total) / nullif(sum(coalesce(oi.total_customer_price, oi.line_total)) OVER (PARTITION BY c.id), 0),
                           1.0 / count(*) OVER (PARTITION BY c.id)) AS part,
                  nullif(coalesce(oi.cost_price_snapshot, mi.estimated_cost), 0) AS unit_cost, mi.name AS item_name,
-                 coalesce(mi.product_type = 'RETAIL_PRODUCT', false) AS packed, oi.total_tax AS line_tax
-          FROM charged c LEFT JOIN order_item oi ON oi.order_id = c.id LEFT JOIN menu_item mi ON mi.id = oi.item_id
+                 coalesce(mi.product_type = 'RETAIL_PRODUCT', false) AS packed, oi.total_tax AS line_tax,
+                 CASE WHEN c.model = 'OPERATOR_MANAGED' THEN k.bro_share_percent END AS own_share
+          FROM charged c LEFT JOIN order_item oi ON oi.order_id = c.id LEFT JOIN menu_item mi ON mi.id = oi.item_id LEFT JOIN operator_item_credit k ON k.order_item_id = oi.id
+        ), lines AS (
+          -- A dish with a share of its own when it was sold uses that. The others share their order's fees.
+          SELECT p.*, CASE WHEN own_share IS NULL THEN platform_fee * part ELSE (sales - gst) * part * least(own_share, usual_fee) / 100 END AS line_platform,
+                 coalesce((sales - gst) * part * (own_share - least(own_share, usual_fee)) / 100, revenue_share * part) AS line_revenue,
+                 coalesce((sales - gst) * part * own_share / 100 * fee_tax / 100, commission_tax * part) AS line_fee_tax
+          FROM parts p
         )
         """;
     private static final String FINISHED = """
@@ -191,8 +201,8 @@ public class ItemPricingController {
           AND coalesce(o.refund_amount, 0) = 0 AND NOT EXISTS (SELECT 1 FROM order_refunds rf WHERE rf.order_id = o.id))""";
     private static final String SUMS = """
         round(sum(x.sales * x.part), 2) AS "sales", round(sum(x.gst * x.part), 2) AS "gst",
-        round(sum(x.platform_fee * x.part), 2) AS "platformFee", round(sum(x.revenue_share * x.part), 2) AS "revenueShare",
-        round(sum(x.commission_tax * x.part), 2) AS "commissionTax", round(sum(x.gateway * x.part), 2) AS "gateway",
+        round(sum(x.line_platform), 2) AS "platformFee", round(sum(x.line_revenue), 2) AS "revenueShare",
+        round(sum(x.line_fee_tax), 2) AS "commissionTax", round(sum(x.gateway * x.part), 2) AS "gateway",
         round(coalesce(sum(x.sales * x.part) FILTER (WHERE x.packed), 0), 2) AS "packedSales",
         round(coalesce(sum(coalesce(x.line_tax, x.gst * x.part)) FILTER (WHERE x.packed), 0), 2) AS "packedGst",
         round(sum(x.quantity * coalesce(x.unit_cost, 0)), 2) AS "foodCost",
