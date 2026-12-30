@@ -109,6 +109,19 @@ public class BulkMenuUploadService {
 
     public Pricer pricer(Long locationId) { return new Pricer(locationId); }
 
+    /** The same as deleting it in the menu: customers no longer see it, and past orders keep it. */
+    public void takeOffMenu(MenuItem item) {
+        item.setIsDeleted(true);
+        menuRepository.save(item);
+    }
+
+    public void putBackOnMenu(Long itemId, Long locationId) {
+        menuRepository.findByIdAndLocationId(itemId, locationId).ifPresent(item -> {
+            item.setIsDeleted(false);
+            menuRepository.save(item);
+        });
+    }
+
     // =========================================================================
     // VALIDATE — parse + validate only, no DB writes
     // =========================================================================
