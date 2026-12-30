@@ -126,14 +126,14 @@ try {
     for (const need of ["making cost Rs 20, expected profit 100%. Your profit is Rs 20. The final amount credited to you is Rs 40", "Bro & Bro has the final say on the menu", "only we can change it", "An item is not on the menu until we approve it", "Once you accept, you must prepare the full order and deliver it on time", "This is extra income for you"]) assert.ok(words.includes(need), need);
     assert.doesNotMatch(words, /₹|[‘’“”–—]/, "The PDF can only print plain letters"); await look("2-text");
     await sheet.getByRole("button", { name: /^Next/ }).click(); await sheet.getByRole("checkbox").check(); await look("3-sign"); await sheet.getByRole("button", { name: "Save and sign" }).click();
-    await area.getByText("Signed by Sample Director").waitFor(); assert.equal(sent.at(-1)[1].useCompanySignature, true); await look("4-list");
+    await area.getByText(/^Signed by Sample Director/).waitFor(); assert.equal(sent.at(-1)[1].useCompanySignature, true); await look("4-list");
     for (const label of ["Invited", "Opened", "Signed", "Correcting", "Approved", "Live"]) await area.locator(".pa-stage", { hasText: label }).first().waitFor();
     assert.equal(await area.getByText("Food Business 9").count(), 0); await area.getByRole("button", { name: "Show cancelled (1)" }).click(); await area.getByText("Food Business 9").waitFor();
     if (width !== 320) await page.screenshot({ path: `${out}/admin-${width}-4-all.png`, fullPage: true, animations: "disabled" });
     // A new invitation.
     await page.getByRole("button", { name: "Invite operator" }).first().click(); sheet = page.getByRole("dialog"); await sheet.getByRole("button", { name: "Send invitation" }).click(); await sheet.getByText("Choose the food court.").waitFor();
-    assert.equal(await sheet.getByLabel("Food court").locator("option").count(), 2, "Only food courts without an operator");
-    await sheet.getByLabel("Food court").selectOption("1"); await sheet.getByLabel("Business name").fill("Sample Food Services"); await sheet.getByLabel("Contact person").fill("Ravi Sample"); await sheet.getByLabel("WhatsApp number").fill("98765 43210"); await sheet.getByLabel("Email address").fill("ravi@example.invalid"); await sheet.getByRole("button", { name: "Daily" }).click(); await look("5-invite");
+    assert.ok(await sheet.getByRole("radio", { name: /Sample Towers 7.*Already run by Sample/ }).isDisabled(), "One with an operator says why it can't be chosen");
+    await sheet.getByRole("radio", { name: /Sample Towers 1/ }).check(); await sheet.getByLabel("Business name").fill("Sample Food Services"); await sheet.getByLabel("Contact person").fill("Ravi Sample"); await sheet.getByLabel("WhatsApp number").fill("98765 43210"); await sheet.getByLabel("Email address").fill("ravi@example.invalid"); await sheet.getByRole("button", { name: "Daily" }).click(); await look("5-invite");
     await sheet.getByRole("button", { name: "Send invitation" }).click(); await page.getByText("Emailed to ravi@example.invalid").first().waitFor();
     const [invite, mail] = sent.slice(-2); assert.deepEqual([invite[0], invite[1].locationId, invite[1].settlementCycle, "platformCommission" in invite[1], "spaceCommission" in invite[1], invite[1].cc, mail], ["operator-onboarding", 1, "DAILY", false, false, ["accounts@example.invalid"], ["operator-onboarding/1/email", { token }]]);
     await area.getByRole("button", { name: "Copy link" }).waitFor();

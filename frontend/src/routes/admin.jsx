@@ -67,6 +67,7 @@ function AdminLayoutContent() {
   const isFoodCourt = pathname.startsWith("/admin/food-court");
   const isCostExpenses = pathname === "/admin/cost-expenses" || pathname === "/admin/cost-expenses/";
   const isHallOfHappiness = pathname === "/admin/hall-of-happiness" || pathname === "/admin/hall-of-happiness/";
+  const everyFoodCourt = isPartnerManagement || isCostExpenses || pathname.startsWith("/admin/operators"); // Screens about all food courts at once: nothing to choose at the top.
   const hideGenericHeader = isDashboard || hasControlCenterShell || isGlobalProducts || isHallOfHappiness || isPartnerManagement;
   const pageTitle = isKitchenQueue ? "Kitchen Queue" : isFoodCourt ? "Food Court Management" : undefined;
   const { user } = useAuth();
@@ -87,7 +88,7 @@ function AdminLayoutContent() {
                   </>
                 )}
               </nav>
-              {!isPartnerManagement && !isCostExpenses && <div className="w-64 shrink-0">
+              {!everyFoodCourt && <div className="w-64 shrink-0">
                 <AdminLocationSelector variant="flat" />
               </div>}
             </header>
@@ -98,7 +99,7 @@ function AdminLayoutContent() {
               caption={showTopBar && trail && trail.section !== trail.label ? (SECTION_LABELS[trail.section] ?? trail.section) : undefined}
               mobileOnly={isPartnerManagement}
               menuCatalog={isMenuCatalog}
-              trailing={showTopBar && !isPartnerManagement && !isCostExpenses ? <AdminLocationSelector variant="flat" /> : undefined}
+              trailing={showTopBar && !everyFoodCourt ? <AdminLocationSelector variant="flat" /> : undefined}
             />
           )}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">{operatorView && hiddenFromOperator(recommendationWorkspacePath(pathname)) ? TO_DASHBOARD : <Outlet />}</div>
