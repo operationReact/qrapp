@@ -436,6 +436,8 @@ public class ExclusiveMenuService {
         total = total.add(other);
         String name = (String) supplier.get("vendor_name"), number = clean(bill.billNumber()) == null ? "No number " + bill.billDate() + "-" + Long.toString(System.currentTimeMillis() / 1000 % 1_000_000, 36) : clean(bill.billNumber());
         if (number.length() > 80) throw bad("Check the bill's number.");
+        var before = new HashMap<Long, BigDecimal>();
+        for (var line : bill.lines()) for (var row : db.queryForList("SELECT cost_price FROM location_product WHERE product_id = ? AND location_id = ?", line.productId(), location)) before.put(line.productId(), (BigDecimal) row.get("cost_price"));
         Long id;
         try {
             id = ((Number) purchases.receive(auth, location, new MrpPurchaseService.Receipt(name.length() > 120 ? name.substring(0, 120) : name, (String) supplier.get("gstin"), gst && Boolean.TRUE.equals(bill.ourGstin()) ? purchases.companyGstin() : null, number, bill.billDate(), total, lines, other, BigDecimal.ZERO, Boolean.TRUE.equals(bill.alreadyInStock())), file).get("id")).longValue();
@@ -450,6 +452,7 @@ public class ExclusiveMenuService {
         Long expense = db.queryForObject("INSERT INTO food_court_operating_expense (location_id, operator_id, expense_date, category, amount, description, created_by) VALUES (?, NULL, ?, 'STOCK', ?, ?, ?) RETURNING id", Long.class, location, bill.billDate(), total, text.length() > 240 ? text.substring(0, 240) : text, user.getId());
         db.update("UPDATE mrp_purchase_receipt SET supplier_id = ?, due_date = ?, expense_id = ? WHERE id = ?", bill.supplierId(), bill.dueDate() != null ? bill.dueDate() : days == null ? null : bill.billDate().plusDays(days), expense, id);
         for (var line : bill.lines()) db.update("UPDATE location_product SET supplier_id = coalesce(supplier_id, ?) WHERE product_id = ? AND location_id = ?", bill.supplierId(), line.productId(), location);
+        before.forEach((product, cost) -> db.update("UPDATE mrp_purchase_batch SET cost_before = ? WHERE receipt_id = ? AND location_product_id = (SELECT id FROM location_product WHERE product_id = ? AND location_id = ?)", cost, id, product, location));
         if (bill.payment() != null) pay(auth, location, new Payment(bill.supplierId(), id, bill.payment().amount(), bill.payment().paidOn() == null ? bill.billDate() : bill.payment().paidOn(), bill.payment().method(), bill.payment().reference()));
         return Map.of("id", id);
     }
@@ -465,6 +468,13 @@ public class ExclusiveMenuService {
                 default -> e;
             };
         }
+        // Each item goes back to what it cost before, unless its cost has changed again since.
+        for (var row : db.queryForList("""
+                SELECT lp.product_id, b.cost_before FROM mrp_purchase_batch b JOIN location_product lp ON lp.id = b.location_product_id
+                WHERE b.receipt_id = ? AND b.cost_before IS NOT NULL AND b.id = (SELECT max(x.id) FROM mrp_purchase_batch x WHERE x.receipt_id = b.receipt_id AND x.location_product_id = b.location_product_id)
+                  AND lp.cost_price = round((b.gross_cost - CASE WHEN b.itc_status = 'INELIGIBLE' THEN 0 ELSE b.input_tax END) / b.quantity, 2)
+                """, id)) catalog.applyPurchase(((Number) row.get("product_id")).longValue(), location, (BigDecimal) row.get("cost_before"), null, null, auth);
+        em.flush();
     }
 
     /** Settles one bill, or the supplier's oldest bills first. */

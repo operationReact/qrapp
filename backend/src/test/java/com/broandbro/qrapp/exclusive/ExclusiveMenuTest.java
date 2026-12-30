@@ -109,7 +109,7 @@ class ExclusiveMenuTest {
         money("8.76", db.queryForObject("SELECT operator_product_share(id) FROM location_product WHERE product_id = ?", BigDecimal.class, id));
         money("130", split.gst().add(split.gateway()).add(split.operator()).add(split.ours()).add(new BigDecimal("80")));
 
-        assertEquals("Mango is already on this menu. Open it to change it.", refused(() -> menu.save(auth, place, item("mango", "80", null, null))));
+        assertEquals("mango is already on this menu. Open it to change it.", refused(() -> menu.save(auth, place, item("mango", "80", null, null))));
         assertTrue(refused(() -> menu.save(auth, place, item("Lime", "80", new BigDecimal("130"), "120"))).contains("printed on the pack"));
         money("120", row("items", "productId", id(menu.save(auth, place, item("Lime", "80", null, "120")))).get("price"));
         assertEquals("Enter the profit you want, from 0 to 1000%. Type 50 for 50%, not 0.5.", refused(() -> menu.save(auth, place, new ExclusiveMenuService.Item(null, "X", null, null, "Y", null, true, null, FIFTY, new BigDecimal("0.5"), null, null, null, null, null, true, null, null))));
@@ -149,7 +149,9 @@ class ExclusiveMenuTest {
         assertEquals("Undo its payment first.", refused(() -> menu.undoBill(auth, place, second)));
         menu.undoPayment(auth, place, paid);
         assertEquals("This payment is already undone.", refused(() -> menu.undoPayment(auth, place, paid)));
+        money("80", row("items", "productId", id).get("cost"));
         menu.undoBill(auth, place, second);
+        money("84", row("items", "productId", id).get("cost")); // What it cost before the undone bill.
         assertEquals(24L, row("items", "productId", id).get("stock"));
         assertEquals("The stock bill was undone", db.queryForObject("SELECT e.void_reason FROM food_court_operating_expense e JOIN mrp_purchase_receipt r ON r.expense_id = e.id WHERE r.id = ?", String.class, second));
         money("2000", row("suppliers", "id", supplier).get("due"));
