@@ -590,9 +590,9 @@ public class BulkMenuUploadService {
     private void applyUpdates(MenuItem item, BulkMenuRowDto row, Category category) {
         if (row.getName() != null)           item.setName(row.getName().trim());
         if (row.getDescription() != null)     item.setDescription(row.getDescription());
-        if (row.getIsVeg() != null)           item.setIsVeg(parseBoolean(row.getIsVeg(), item.getIsVeg()));
+        if (row.getIsVeg() != null)           item.setIsVeg(parseBoolean(row.getIsVeg(), Boolean.TRUE.equals(item.getIsVeg())));
         if (row.getRecommended() != null)     item.setRecommended(parseBoolean(row.getRecommended(), item.isRecommended()));
-        if (row.getIsHidden() != null)        item.setIsHidden(parseBoolean(row.getIsHidden(), item.getIsHidden()));
+        if (row.getIsHidden() != null)        item.setIsHidden(parseBoolean(row.getIsHidden(), Boolean.TRUE.equals(item.getIsHidden())));
         if (row.getFulfillmentType() != null) item.setFulfillmentType(parseFulfillmentType(row.getFulfillmentType()));
         if (row.getInventoryMode() != null)   item.setInventoryMode(parseInventoryMode(row.getInventoryMode()));
         if (row.getProductType() != null)     item.setProductType(parseProductType(row.getProductType()));
