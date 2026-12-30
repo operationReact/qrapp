@@ -18,14 +18,16 @@ async function drawn(id, name, onProgress = () => {}) {
   } catch { /* The usual animation is used. */ } finally { onProgress(null); }
 }
 /** Every step that makes a new link also emails it. When only the email fails the link still works, so it is handed back to share another way. */
-async function emailed(made, { name, onProgress } = {}) {
+async function emailed(made, { name, onProgress, reply } = {}) {
   const { data: { id, token, activation } } = await made;
   if (name) await drawn(id, name, onProgress);
-  try { await apiClient.post(`${path}/${id}/email`, { token }, slow); return { id, token, activation: Boolean(activation), sent: true }; } catch { return { id, token, activation: Boolean(activation), sent: false }; }
+  try { await apiClient.post(`${path}/${id}/email`, reply ? { token, reply } : { token }, slow); return { id, token, activation: Boolean(activation), sent: true }; } catch { return { id, token, activation: Boolean(activation), sent: false }; }
 }
 /** onProgress: how much of the animation is drawn, as a percentage, then null. */
 export const inviteOperator = (payload, onProgress) => emailed(apiClient.post(path, payload), { name: payload.businessName, onProgress });
 export const sendOperatorLinkAgain = (id, payload, onProgress) => emailed(apiClient.post(`${path}/${id}/reissue`, payload), { name: payload?.businessName, onProgress });
+export const getOperatorSuggestions = id => apiClient.get(`${path}/${id}/suggestions`).then(data);
+export const answerOperatorSuggestions = (id, payload) => emailed(apiClient.post(`${path}/${id}/suggestions`, payload), { reply: true });
 export const askOperatorToCorrect = (id, note) => emailed(apiClient.post(`${path}/${id}/request-changes`, { note }));
 export const approveOperator = (id, payload) => emailed(apiClient.post(`${path}/${id}/approve`, payload));
 export const getOperatorBank = id => apiClient.get(`${path}/${id}/bank`).then(data);

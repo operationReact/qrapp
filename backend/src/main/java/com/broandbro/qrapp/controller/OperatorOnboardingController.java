@@ -125,7 +125,7 @@ public class OperatorOnboardingController {
               a.platform_commission AS "platformCommission",a.space_commission AS "spaceCommission",a.settlement_cycle AS "settlementCycle",
               a.agreement_reference AS "agreementReference",a.agreement_required AS "agreementRequired",g.id AS "currentAgreementId",g.state AS "currentAgreementState",g.platform_commission AS "agreementPlatformCommission",g.space_commission AS "agreementSpaceCommission",g.settlement_cycle AS "agreementSettlementCycle",a.operator_id AS "operatorId",a.created_at AS "createdAt",
               a.approved_at AS "approvedAt",a.activated_at AS "activatedAt",
-              a.terms_id IS NOT NULL AS online,a.opened_at AS "openedAt",a.cc,sa.signer_name AS "signerName",sa.signer_title AS "signerTitle",sa.signed_at AS "signedAt",
+              a.terms_id IS NOT NULL AS online,a.opened_at AS "openedAt",a.suggestions_at AS "suggestionsAt",a.answered_at AS "answeredAt",a.offer_text IS NOT NULL AS tailored,a.cc,sa.signer_name AS "signerName",sa.signer_title AS "signerTitle",sa.signed_at AS "signedAt",
               mail.event AS "emailStatus",mail.created_at AS "emailAttemptAt",
               b.account_holder AS "accountHolder",b.bank_name AS "bankName",right(b.account_number,4) AS "bankLast4",b.ifsc,b.verified_at AS "bankVerifiedAt"
             FROM operator_onboarding a JOIN locations l ON l.id=a.location_id
@@ -165,17 +165,18 @@ public class OperatorOnboardingController {
     @Transactional
     public Map<String,Object> reissue(@PathVariable long id,@RequestBody(required=false) Invitation request,Authentication auth){
         var a=lockAdmin(id);String status=(String)a.get("status");
+        if(a.get("suggestions_at")!=null)throw conflict("answer_suggestions_first");
         String token=issueToken();boolean activation="APPROVED".equals(status);
         if(activation)db.update("UPDATE operator_onboarding SET activation_hash=?,activation_expires_at=now()+interval '7 days',updated_at=now() WHERE id=?",digest(token),id);
         else if(Set.of("INVITED","CHANGES_REQUIRED").contains(status)&&request!=null){
-            // Sent again with today's wording, and with any detail that was corrected.
+            // Sent again with today's wording, or what was agreed with this operator, and with any detail that was corrected.
             if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM operator_agreement WHERE onboarding_id=? AND state IN ('ISSUED','EXECUTION_RECORDED'))",Boolean.class,id)))throw conflict("cancel_unsigned_agreement_before_changing_application");
             String email=email(request.email()),phone=phone(request.phone());
             assertPhoneAvailable(phone);cycle(request);
             List<String> cc=PartnerOnboardingController.copies(request.cc(),email);
             db.update("""
                 UPDATE operator_onboarding SET invited_business=?,contact_name=?,email=?,phone=?,cc=?,platform_commission=coalesce(platform_commission,?),space_commission=coalesce(space_commission,?),settlement_cycle=?,
-                  terms_id=?,offered_at=now(),opened_at=NULL,agreement_required=false,invite_hash=?,invite_expires_at=now()+make_interval(days => ?),updated_at=now() WHERE id=?
+                  terms_id=CASE WHEN offer_text IS NULL THEN ? ELSE terms_id END,offered_at=now(),opened_at=NULL,agreement_required=false,invite_hash=?,invite_expires_at=now()+make_interval(days => ?),updated_at=now() WHERE id=?
                 """,required(request.businessName(),200),required(request.contactName(),160),email,phone,String.join("\n",cc),PLATFORM_FEE,REVENUE_SHARE,request.settlementCycle(),
                 latestTerms(),digest(token),days(request),id);
             remember(request,cc);
@@ -201,7 +202,7 @@ public class OperatorOnboardingController {
         String token=issueToken();
         // They sign again after a correction, so the link carries the wording of today. Applications from before online signing get the usual rates. Payouts are made for each business day.
         db.update("""
-            UPDATE operator_onboarding SET terms_id=?,offered_at=now(),opened_at=NULL,agreement_required=false,platform_commission=coalesce(platform_commission,7),
+            UPDATE operator_onboarding SET terms_id=CASE WHEN offer_text IS NULL THEN ? ELSE terms_id END,offered_at=now(),opened_at=NULL,agreement_required=false,platform_commission=coalesce(platform_commission,7),
               space_commission=coalesce(space_commission,10),settlement_cycle='DAILY' WHERE id=?
             """,latestTerms(),id);
         db.update("UPDATE operator_onboarding SET status='CHANGES_REQUIRED',review_note=?,invite_hash=?,invite_expires_at=now()+interval '7 days',updated_at=now() WHERE id=?",required(request.note(),1000),digest(token),id);

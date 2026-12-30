@@ -19,7 +19,8 @@ public class OperatorEmailController {
     private final JdbcTemplate db;
     private final OperatorEmailService email;
     public OperatorEmailController(JdbcTemplate db,OperatorEmailService email){this.db=db;this.email=email;}
-    public record SendRequest(String token){}
+    /** reply: the link carries our answer to what they suggested. */
+    public record SendRequest(String token,boolean reply){}
     @PostMapping("/{id}/email")
     @Transactional
     public ResponseEntity<Map<String,Object>> send(@PathVariable long id,@RequestBody SendRequest request,Authentication auth){
@@ -45,7 +46,8 @@ public class OperatorEmailController {
         String link="https://broandbro.in/operator-onboarding#mode="+(activation?"activate":"apply")+"&token="+request.token();
         audit(id,"EMAIL_ATTEMPTED",auth.getName());
         try {
-            email.send(new OperatorEmailService.InvitationMail((String)a.get("email"),(String)a.get("location_name"),(String)a.get("contact_name"),link,activation,
+            if(request.reply()&&!activation)sendReply(id,a,link);
+            else email.send(new OperatorEmailService.InvitationMail((String)a.get("email"),(String)a.get("location_name"),(String)a.get("contact_name"),link,activation,
                 activation?java.util.List.of():PartnerOnboardingController.list((String)a.get("cc")),(String)a.get("invited_business"),
                 PartnerOnboardingController.day(((java.sql.Timestamp)a.get("until")).toInstant().atZone(com.broandbro.qrapp.time.BusinessTime.ZONE)),
                 "CHANGES_REQUIRED".equals(a.get("status"))?(String)a.get("review_note"):null,
@@ -62,6 +64,16 @@ public class OperatorEmailController {
         }
         audit(id,"EMAIL_ACCEPTED",auth.getName());
         return ResponseEntity.ok(Map.of("status","ACCEPTED","provider",email.provider(),"message","Email accepted by the email provider. Inbox delivery is not yet confirmed."));
+    }
+    private void sendReply(long id,Map<String,Object> a,String link){
+        var counts=db.queryForMap("""
+            SELECT count(*) FILTER(WHERE status='AGREED') AS agreed,count(*) FILTER(WHERE status='KEPT') AS kept FROM operator_suggestion
+            WHERE onboarding_id=? AND round=(SELECT max(round) FROM operator_suggestion WHERE onboarding_id=? AND status IN ('AGREED','KEPT'))
+            """,id,id);
+        String pictures=OperatorArtController.latest(db,id);
+        email.sendAnswer(new OperatorEmailService.AnswerMail((String)a.get("email"),PartnerOnboardingController.list((String)a.get("cc")),(String)a.get("contact_name"),(String)a.get("invited_business"),link,
+            PartnerOnboardingController.day(((java.sql.Timestamp)a.get("until")).toInstant().atZone(com.broandbro.qrapp.time.BusinessTime.ZONE)),((Number)counts.get("agreed")).intValue(),((Number)counts.get("kept")).intValue(),
+            new OperatorEmailService.Look(pictures==null?OperatorEmailService.OPERATOR_PICTURES:pictures,(String)a.get("signer_name"),(String)a.get("signer_title"))));
     }
     private void audit(long id,String event,String actor){
         db.update("INSERT INTO operator_onboarding_audit(onboarding_id,event,actor) VALUES (?,?,?)",id,event,actor);

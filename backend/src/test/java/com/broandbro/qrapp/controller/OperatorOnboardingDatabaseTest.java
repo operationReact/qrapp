@@ -42,6 +42,9 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         try(var in=new ClassPathResource("db/migration/V232__operator_invitation_pictures.sql").getInputStream()){
             db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
         }
+        try(var in=new ClassPathResource("db/migration/V233__operator_agreement_suggestions.sql").getInputStream()){
+            db.execute(new String(in.readAllBytes(),StandardCharsets.UTF_8));
+        }
         db.execute("CREATE TABLE location_admin_staff(user_id BIGINT PRIMARY KEY REFERENCES users(id),location_id BIGINT NOT NULL,operator_id BIGINT REFERENCES food_court_operator(id))");
         db.execute("ALTER TABLE users ADD COLUMN default_location_id BIGINT, ADD COLUMN role TEXT, ADD COLUMN active BOOLEAN DEFAULT true, ADD COLUMN token TEXT, ADD COLUMN is_admin BOOLEAN DEFAULT false, ADD COLUMN is_super_user BOOLEAN DEFAULT false, ADD COLUMN phone TEXT, ADD COLUMN name TEXT, ADD COLUMN must_change_password BOOLEAN DEFAULT false");
         db.execute("CREATE TABLE IF NOT EXISTS app_settings(key VARCHAR(128) PRIMARY KEY, value VARCHAR(1024) NOT NULL, description VARCHAR(512), updated_at TIMESTAMPTZ DEFAULT now())");
@@ -285,6 +288,60 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
     private OperatorOnlineAgreementController.Token open(String token){return new OperatorOnlineAgreementController.Token(token);}
     private static String text(byte[] pdf) throws Exception {
         try(var document=org.apache.pdfbox.Loader.loadPDF(pdf)){return new org.apache.pdfbox.text.PDFTextStripper().getText(document).replaceAll("\\s+"," ");}
+    }
+    private OperatorSuggestionController suggesting(){return new OperatorSuggestionController(db,email,online);}
+    private static OperatorSuggestionController.Suggestion want(Integer part,String want){return new OperatorSuggestionController.Suggestion(part,want,"Why not");}
+    @SuppressWarnings("unchecked") private static java.util.List<java.util.Map<String,Object>> suggestions(java.util.Map<String,Object> page){return (java.util.List<java.util.Map<String,Object>>)page.get("suggestions");}
+    @Test void anOperatorSuggestsChangesAndSignsWhatWasAgreed() throws Exception {
+        var http=new org.springframework.mock.web.MockHttpServletRequest();var suggest=suggesting();
+        var invite=controller.invite(request(),admin);long id=((Number)invite.get("id")).longValue();String token=(String)invite.get("token"),hash=(String)online.open(open(token)).getBody().get("offerHash");
+        java.util.function.BiFunction<String,java.util.List<OperatorSuggestionController.Suggestion>,java.util.Map<String,Object>> send=(at,items)->suggest.suggest(new OperatorSuggestionController.Suggestions(token,at,items)).getBody();
+        assertEquals("terms_changed_reload",reason(()->send.apply("other",java.util.List.of(want(0,"x")))));
+        assertEquals("suggestions_required",reason(()->send.apply(hash,java.util.List.of())));
+        assertEquals("invalid_suggestion",reason(()->send.apply(hash,java.util.List.of(want(2,"x")))));
+        var waiting=send.apply(hash,java.util.List.of(want(0,"Let us propose dishes"),want(1,"Pay more"),want(null,"Close on Sundays")));
+        assertEquals(true,waiting.get("waiting"));assertEquals("1. Menu",suggestions(waiting).get(0).get("heading"));
+        verify(email).sendSuggestions(argThat(mail->mail.partner().equals("Fixture Services")&&mail.changes().size()==3&&mail.link().endsWith("/admin/operators?who=i"+id)));
+        // Nobody signs, and nothing else goes out, before we answer.
+        assertEquals("suggestions_waiting",reason(()->online.code(open(token))));
+        assertEquals("suggestions_waiting",reason(()->online.sign(signing(token,hash,"123456","000000123456"),http)));
+        assertEquals("answer_suggestions_first",reason(()->controller.reissue(id,request(),admin)));
+        assertNotNull(controller.list().get(0).get("suggestionsAt"));
+
+        var ids=suggest.list(id).stream().map(item->((Number)item.get("id")).longValue()).toList();
+        var yes=new OperatorSuggestionController.Answer(ids.get(0),true,null,"Bro & Bro decides the menu. The operator may propose dishes.",null);
+        var no=new OperatorSuggestionController.Answer(ids.get(1),false,null,null,"The payout is the same for everyone.");
+        var add=new OperatorSuggestionController.Answer(ids.get(2),true,"Sundays.","The food court is closed on Sundays.",null);
+        assertEquals("answer_every_suggestion",reason(()->suggest.answer(id,new OperatorSuggestionController.Answers(java.util.List.of(yes,no),true),admin)));
+        String again=(String)suggest.answer(id,new OperatorSuggestionController.Answers(java.util.List.of(yes,no,add),true),admin).get("token");
+        assertEquals("nothing_to_answer",reason(()->suggest.answer(id,new OperatorSuggestionController.Answers(java.util.List.of(),true),admin)));
+        assertEquals("invitation_invalid_or_expired",reason(()->online.open(open(token))));
+        var page=online.open(open(again)).getBody();
+        assertEquals("1. Menu\nBro & Bro decides the menu. The operator may propose dishes.\n\n2. What you receive\nMaking cost Rs 20, expected profit 100%, credited Rs 40.\n\n3. Sundays\nThe food court is closed on Sundays.",page.get("terms"));
+        assertEquals(java.util.List.of("AGREED","KEPT","AGREED"),suggestions(page).stream().map(item->item.get("status")).toList());assertNotEquals(hash,page.get("offerHash"));
+        assertEquals(TERMS,online.terms().get("body")); // Everyone else's agreement stays the same.
+
+        // Our answer goes out as an answer, and sending the link again keeps what was agreed.
+        when(email.enabled()).thenReturn(true);when(email.provider()).thenReturn("resend");
+        new OperatorEmailController(db,email).send(id,new OperatorEmailController.SendRequest(again,true),admin);
+        verify(email).sendAnswer(argThat(mail->mail.agreed()==2&&mail.kept()==1&&mail.link().endsWith(again)&&mail.look().pictures().endsWith("/email/operator-")));
+        online.approveTerms(new OperatorOnlineAgreementController.Terms("1. Other\nNewer wording.",true,"Fixture Director","Director",picture(),false),admin);
+        String last=(String)controller.reissue(id,request(),admin).get("token");var kept=online.open(open(last)).getBody();
+        assertEquals(page.get("terms"),kept.get("terms"));
+        online.sign(signing(last,(String)kept.get("offerHash"),"123456","000000123456"),http);
+        String signed=text(online.signed(id).getBody());assertTrue(signed.contains("closed on Sundays")&&signed.contains("changes the operator asked for"),signed);
+    }
+    @Test void suggestionsCanBeTakenBackAndKeepingOursChangesNothing(){
+        var suggest=suggesting();var invite=controller.invite(request(),admin);long id=((Number)invite.get("id")).longValue();String token=(String)invite.get("token"),hash=(String)online.open(open(token)).getBody().get("offerHash");
+        suggest.suggest(new OperatorSuggestionController.Suggestions(token,hash,java.util.List.of(want(0,"x"))));
+        var back=suggest.withdraw(open(token)).getBody();assertEquals(false,back.get("waiting"));assertTrue(suggestions(back).isEmpty());
+        assertEquals("suggestions_answered",reason(()->suggest.withdraw(open(token))));
+        suggest.suggest(new OperatorSuggestionController.Suggestions(token,hash,java.util.List.of(want(0,"y"))));
+        long asked=((Number)suggest.list(id).get(0).get("id")).longValue();
+        assertEquals("numbered_line_in_wording",reason(()->suggest.answer(id,new OperatorSuggestionController.Answers(java.util.List.of(new OperatorSuggestionController.Answer(asked,true,null,"First\n2. Second",null)),true),admin)));
+        db.update("UPDATE operator_suggestion SET status='SENT',new_text=NULL WHERE id=?",asked); // Undone by the transaction outside this test.
+        String again=(String)suggest.answer(id,new OperatorSuggestionController.Answers(java.util.List.of(new OperatorSuggestionController.Answer(asked,false,null,null,"We need this.")),false),admin).get("token");
+        var page=online.open(open(again)).getBody();assertEquals(hash,page.get("offerHash"));assertEquals("We need this.",suggestions(page).get(0).get("reply"));
     }
     @Test void businessDetailsAreCheckedTogetherAndKeptForTheNextVisit(){
         var invite=controller.invite(request(),admin);String token=(String)invite.get("token");

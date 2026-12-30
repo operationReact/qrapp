@@ -4,8 +4,8 @@ import { CaretDownIcon, PencilSimpleIcon, PlusIcon } from "@phosphor-icons/react
 import { blocksOf, bodyOf, clausesOf, titleProblem } from "@/lib/agreement";
 import "@/styles/agreement.css";
 
-/** An agreement as a document: a cover, a bar that says where you are, and its parts. With onChange, each part can be edited in place. */
-export function AgreementPaper({ title, between, status, body, onChange, onEditing, children }) {
+/** An agreement as a document: a cover, a bar that says where you are, and its parts. With onChange, each part can be edited in place. below: what to show under a part. */
+export function AgreementPaper({ title, between, status, body, onChange, onEditing, below, children }) {
   const { intro, clauses } = useMemo(() => clausesOf(body), [body]);
   const root = useRef(null), [at, setAt] = useState(0), [editing, setEditing] = useState(null);
   const parts = () => [...root.current.querySelectorAll("[data-part]")];
@@ -32,7 +32,7 @@ export function AgreementPaper({ title, between, status, body, onChange, onEditi
       {clauses.map((clause, n) => <section key={n} data-part={n} tabIndex={-1} className="ag-part">
         <span className="ag-number" aria-hidden="true">{n + 1}</span>
         {editing === n ? <EditPart clause={clause} onSave={next => save(n, next)} onCancel={() => setEditing(null)} onRemove={clauses.length > 1 ? () => save(n, null) : undefined} />
-          : <><h3>{clause.title}</h3>{onChange && editing === null && <button type="button" className="ag-edit" aria-label={`Edit ${clause.title}`} onClick={() => setEditing(n)}><PencilSimpleIcon weight="bold" /></button>}<Words text={clause.text} /></>}
+          : <><h3>{clause.title}</h3>{onChange && editing === null && <button type="button" className="ag-edit" aria-label={`Edit ${clause.title}`} onClick={() => setEditing(n)}><PencilSimpleIcon weight="bold" /></button>}<Words text={clause.text} />{below?.(n)}</>}
       </section>)}
       {onChange && clauses.length > 0 && (editing === clauses.length ? <section className="ag-part"><span className="ag-number" aria-hidden="true">{clauses.length + 1}</span><EditPart clause={{ title: "", text: "" }} onSave={next => save(clauses.length, next)} onCancel={() => setEditing(null)} /></section>
         : editing === null && <button type="button" className="ag-add" onClick={() => setEditing(clauses.length)}><PlusIcon weight="bold" />Add a part</button>)}
@@ -40,7 +40,7 @@ export function AgreementPaper({ title, between, status, body, onChange, onEditi
     </div>
   </article>;
 }
-AgreementPaper.propTypes = { title: PropTypes.string.isRequired, between: PropTypes.node, status: PropTypes.string, body: PropTypes.string.isRequired, onChange: PropTypes.func, onEditing: PropTypes.func, children: PropTypes.node };
+AgreementPaper.propTypes = { title: PropTypes.string.isRequired, between: PropTypes.node, status: PropTypes.string, body: PropTypes.string.isRequired, onChange: PropTypes.func, onEditing: PropTypes.func, below: PropTypes.func, children: PropTypes.node };
 
 function Words({ text }) {
   return blocksOf(text).map((block, n) => block.type === "points" ? <ul key={n}>{block.items.map((item, i) => <li key={i}>{item}</li>)}</ul>

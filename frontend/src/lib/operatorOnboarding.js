@@ -1,3 +1,4 @@
+import { clausesOf } from "./agreement.js";
 import { onboardingError } from "./partnerOnboarding.js";
 
 /** The page a food court operator opens from the invitation email. The server repeats every check. */
@@ -76,6 +77,9 @@ export function formFrom(details, contactName) {
 const DRAFT = ["legalName", "tradeName", "businessType", "addressLine", "city", "state", "pincode", "hasFssai", "fssai", "hasGst", "gstin"];
 /** What may be kept on this phone while they type: business details only, never bank details or a signature. */
 export const draftOf = form => Object.fromEntries(DRAFT.map(key => [key, form[key]]));
+
+/** The parts of the agreement that a change can be asked for, numbered as they are read. The server cuts it the same way. */
+export const suggestionParts = terms => clausesOf(terms).clauses.map(({ title, text }, index) => ({ index, heading: `${index + 1}. ${title}`, text }));
 
 /** An agreement of today covers more than the operator's own items. Older ones don't. */
 export const hasExtras = terms => /^\d+\. Party orders/im.test(terms || "") && /^\d+\. (Extra income from Bro & Bro products|Bro & Bro Exclusive Products)/m.test(terms || "");

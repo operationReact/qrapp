@@ -17,7 +17,7 @@ export function Agreement({ parts, items, changed, onOpen, onRemove, onAdd }) {
 }
 Agreement.propTypes = { parts: PropTypes.array.isRequired, items: PropTypes.arrayOf(item).isRequired, changed: PropTypes.arrayOf(PropTypes.string).isRequired, onOpen: PropTypes.func.isRequired, onRemove: PropTypes.func.isRequired, onAdd: PropTypes.func.isRequired };
 
-function Mine({ entry, title = "Your suggestion", onEdit, onRemove }) {
+export function Mine({ entry, title = "Your suggestion", onEdit, onRemove }) {
   return <div className="po-mine"><b>{title}</b><p>{entry.want}</p><div><button type="button" className="po-link" onClick={onEdit}>Edit</button><button type="button" className="po-link" onClick={onRemove}>Remove</button></div></div>;
 }
 Mine.propTypes = { entry: item.isRequired, title: PropTypes.string, onEdit: PropTypes.func.isRequired, onRemove: PropTypes.func.isRequired };

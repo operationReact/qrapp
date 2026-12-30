@@ -163,6 +163,12 @@ public class OperatorOnlineAgreementController {
             details.put("gstin", row.get("gstin"));
             details.put("fssai", row.get("fssai"));
             result.put("details", details);
+            result.put("waiting", row.get("suggestions_at") != null);
+            // Their last suggestions: what they wait for, or what we answered. Nothing when they took them back.
+            result.put("suggestions", db.queryForList("""
+                    SELECT id, part, heading, old_text AS "oldText", want, why, status, new_text AS "newText", reply FROM operator_suggestion
+                    WHERE onboarding_id = ? AND status <> 'WITHDRAWN' AND round = (SELECT max(round) FROM operator_suggestion WHERE onboarding_id = ?) ORDER BY id
+                    """, row.get("id"), row.get("id")));
             result.put("bankEnding", bankEnding(row));
         }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result);
@@ -220,6 +226,7 @@ public class OperatorOnlineAgreementController {
     public Map<String, Object> code(@RequestBody Token request) {
         var row = byToken(request.token(), false);
         if ("SUBMITTED".equals(row.get("status"))) throw conflict("already_accepted");
+        if (row.get("suggestions_at") != null) throw conflict("suggestions_waiting");
         try {
             codes.requestPartnerSigningOtp((String) row.get("phone"));
         } catch (WhatsAppDeliveryException ex) {
@@ -235,6 +242,7 @@ public class OperatorOnlineAgreementController {
         var row = byToken(request.token(), true);
         long id = number(row, "id");
         if ("SUBMITTED".equals(row.get("status"))) throw conflict("already_accepted");
+        if (row.get("suggestions_at") != null) throw conflict("suggestions_waiting");
         if (!request.accepted()) throw bad("acceptance_required");
         if (!Objects.equals(request.offerHash(), offer(row))) throw conflict("terms_changed_reload");
         String signer = required(request.acceptedName(), 160), title = required(request.acceptedTitle(), 120);
@@ -264,7 +272,7 @@ public class OperatorOnlineAgreementController {
         facts.add(new PartnerAgreementPdf.Fact("Bank account", saved.get("bank_name") + ", ending " + saved.get("ending") + ", " + saved.get("ifsc")));
         offered(row, facts);
         byte[] file = PartnerAgreementPdf.write(TITLE, "For the operator", true, facts, (String) row.get("body"), company(row), new PartnerAgreementSignatures.Party(legalName, signer, title, signature, when),
-                List.of("The operator signed through the private link sent for " + row.get("email") + (ip == null ? "." : ", from internet address " + ip + "."),
+                record(row.get("offer_text") != null, "The operator signed through the private link sent for " + row.get("email") + (ip == null ? "." : ", from internet address " + ip + "."),
                         "Confirmed with a one-time code sent on WhatsApp to the number ending " + phone.substring(phone.length() - 4) + "."));
         db.update("INSERT INTO operator_signed_agreement(onboarding_id, terms_id, signer_name, signer_title, signature, signed_ip, pdf, pdf_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 id, row.get("terms_id"), signer, title, signature, ip, file, OperatorAgreementController.hash(file));
@@ -277,12 +285,12 @@ public class OperatorOnlineAgreementController {
     }
 
     /** Sent only once everything is saved. A failed email never undoes a signature; the PDF stays downloadable. */
-    private void afterCommit(long id, Runnable mail) {
+    void afterCommit(long id, Runnable mail) {
         Runnable send = () -> {
             try {
                 mail.run();
             } catch (RuntimeException ex) {
-                log.warn("Signed operator agreement {} was not emailed: {}", id, ex.getClass().getSimpleName());
+                log.warn("An email about operator agreement {} was not sent: {}", id, ex.getClass().getSimpleName());
             }
         };
         if (!TransactionSynchronizationManager.isSynchronizationActive()) { send.run(); return; }
@@ -303,9 +311,9 @@ public class OperatorOnlineAgreementController {
         return ResponseEntity.badRequest().body(Map.of("message", String.valueOf(ex.getMessage())));
     }
 
-    private Map<String, Object> byToken(String token, boolean lock) {
+    Map<String, Object> byToken(String token, boolean lock) {
         var rows = db.queryForList("""
-                SELECT a.*, l.name AS location_name, t.body, t.signer_name AS company_signer, t.signer_title AS company_title, t.signature AS company_signature
+                SELECT a.*, l.name AS location_name, coalesce(a.offer_text, t.body) AS body, t.signer_name AS company_signer, t.signer_title AS company_title, t.signature AS company_signature
                 FROM operator_onboarding a JOIN locations l ON l.id = a.location_id LEFT JOIN operator_terms t ON t.id = a.terms_id
                 WHERE a.invite_hash = ? AND a.invite_expires_at > now() AND a.status IN ('INVITED', 'CHANGES_REQUIRED', 'SUBMITTED')
                 """ + (lock ? " FOR UPDATE OF a" : ""), OperatorOnboardingController.digest(token));
@@ -320,7 +328,7 @@ public class OperatorOnlineAgreementController {
     }
 
     /** What the operator read: the same words, food court and payment days, sent at the same moment. */
-    private static String offer(Map<String, Object> row) {
+    static String offer(Map<String, Object> row) {
         return OperatorAgreementController.hash((row.get("location_name") + "\n" + row.get("settlement_cycle") + "\n" + row.get("offered_at") + "\n" + row.get("body")).getBytes(StandardCharsets.UTF_8));
     }
 
@@ -339,6 +347,11 @@ public class OperatorOnlineAgreementController {
                 PartnerOnboardingController.moment(((java.sql.Timestamp) row.get("offered_at")).toInstant().atZone(BusinessTime.ZONE)));
     }
 
+    private static List<String> record(boolean tailored, String... lines) {
+        var record = new ArrayList<>(List.of(lines));
+        if (tailored) record.add("The wording includes changes the operator asked for and Bro & Bro agreed to before signing.");
+        return record;
+    }
     private static long number(Map<String, Object> row, String field) { return ((Number) row.get(field)).longValue(); }
     private static String required(String value, int max) {
         if (value == null || value.isBlank()) throw bad("required_information_missing");
