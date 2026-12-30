@@ -1,7 +1,7 @@
 import { useState } from "react";
 import PropTypes from "prop-types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckIcon, CopyIcon, DownloadSimpleIcon, PaperPlaneTiltIcon, SignatureIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
+import { CheckIcon, CopyIcon, DownloadSimpleIcon, PaperPlaneTiltIcon, PlusIcon, SignatureIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { TermsSheet } from "@/components/partner-admin/PartnerInvite";
 import { OPERATOR_TERMS_DRAFT } from "@/content/operatorTermsDraft";
@@ -23,7 +23,7 @@ const AGREEMENT = { queryKey: ["operator-terms"], draft: OPERATOR_TERMS_DRAFT, s
 const day = value => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(value));
 
 /** Food court operators on their way in: the agreement they sign, who was invited, and what waits for us. */
-export function OperatorInvites({ locations, open, onOpen, onClose }) {
+export function OperatorInvites({ locations, open, onOpen, onClose, onPlace }) {
   const queryClient = useQueryClient(), rows = useQuery({ queryKey, queryFn: getOperatorInvites }), terms = useQuery({ queryKey: AGREEMENT.queryKey, queryFn: getOperatorTerms });
   const [editing, setEditing] = useState(false), [again, setAgain] = useState(null), [reviewing, setReviewing] = useState(null), [links, setLinks] = useState({}), [showOff, setShowOff] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
@@ -39,16 +39,16 @@ export function OperatorInvites({ locations, open, onOpen, onClose }) {
       <div><h2>Operator agreement</h2><p>{terms.isPending ? "Loading…" : terms.isError ? "It couldn't be loaded." : signed ? `Signed by ${terms.data.signerName}, ${day(terms.data.approvedAt)}` : "Read and sign it once. After that you can invite operators."}</p></div>
       <button type="button" className={`kh-btn ${signed || !terms.isSuccess ? "" : "oa-go"}`} disabled={terms.isPending} onClick={() => terms.isError ? terms.refetch() : setEditing(true)}>{terms.isError ? "Try again" : signed ? "Read or edit" : "Read and sign"}</button>
     </div>
-    <div className="oa-head"><h2>Invitations</h2>{off.length > 0 && <button type="button" className="kh-link" aria-pressed={showOff} onClick={() => setShowOff(!showOff)}>{showOff ? "Hide cancelled" : `Show cancelled (${off.length})`}</button>}</div>
+    <div className="oa-head">{off.length > 0 ? <button type="button" className="kh-link" aria-pressed={showOff} onClick={() => setShowOff(!showOff)}>{showOff ? "Hide cancelled" : `Show cancelled (${off.length})`}</button> : <h2>Invitations</h2>}{shown.length > 0 && <button type="button" className="fco-btn" data-go onClick={onOpen}><PlusIcon weight="bold" aria-hidden="true" />Invite operator</button>}</div>
     {rows.isPending ? <p role="status" className="kh-note">Loading…</p> : rows.isError ? <p role="alert" className="kh-error">Invitations couldn&apos;t be loaded. <button type="button" className="kh-link" onClick={() => rows.refetch()}>Try again</button></p>
       : !shown.length ? <div className="oa-empty"><b>No invitations yet</b><p>Send one link. The operator reads the agreement, adds business and bank details, and signs with a WhatsApp code.</p><button type="button" className="kh-btn oa-go" onClick={onOpen}><PaperPlaneTiltIcon weight="fill" />Invite operator</button></div>
         : <ul className="oa-cards">{shown.map(row => <Card key={row.id} row={row} link={links[row.id]} onSent={sent} onAgain={() => setAgain(row)} onReview={() => setReviewing(row.id)} onChanged={refresh} />)}</ul>}
-    {(open || again) && <InviteSheet key={again?.id || "new"} locations={locations} previous={again} terms={terms} onSign={() => setEditing(true)} onSent={sent} onClose={() => { setAgain(null); onClose(); }} />}
+    {(open || again) && <InviteSheet key={again?.id || "new"} locations={locations} invites={all} previous={again} onAgain={setAgain} onPlace={onPlace} terms={terms} onSign={() => setEditing(true)} onSent={sent} onClose={() => { setAgain(null); onClose(); }} />}
     {current && <ReviewSheet row={current} onSent={sent} onChanged={refresh} onClose={() => setReviewing(null)} />}
     {editing && terms.isSuccess && <TermsSheet agreement={AGREEMENT} terms={terms.data} paid onClose={() => setEditing(false)} />}
   </section>;
 }
-OperatorInvites.propTypes = { locations: PropTypes.array.isRequired, open: PropTypes.bool, onOpen: PropTypes.func.isRequired, onClose: PropTypes.func.isRequired };
+OperatorInvites.propTypes = { locations: PropTypes.array.isRequired, open: PropTypes.bool, onOpen: PropTypes.func.isRequired, onClose: PropTypes.func.isRequired, onPlace: PropTypes.func.isRequired };
 
 function Card({ row, link, onSent, onAgain, onReview, onChanged }) {
   const [cancelling, setCancelling] = useState(false), state = operatorState(row), at = stepOf(state.stage), who = row.legalName || row.businessName, url = link && linkFor(link.token, link.activation);
@@ -61,7 +61,7 @@ function Card({ row, link, onSent, onAgain, onReview, onChanged }) {
     <div className="oa-top"><div><b>{who}</b><span>{row.locationName}</span></div><span className="pa-stage">{state.label}</span></div>
     <p className="oa-text">{state.text}</p>
     {at >= 0 && <ol className="pa-line" aria-label={`Step ${at + 1} of 5, ${state.label}`}>{Object.keys(STAGES).map((name, n) => <li key={name}><i className={n <= at ? "on" : ""} /></li>)}</ol>}
-    <p className="oa-who">{row.contactName}<br />{row.email}<br />{row.phone}</p>
+    <p className="oa-who">{row.contactName}, <a href={`tel:${row.phone}`}>{row.phone}</a><br />{row.email}</p>
     {!["REVOKED"].includes(row.status) && <div className="oa-acts">
       {row.status === "SUBMITTED" && <button type="button" className="kh-btn oa-go" onClick={onReview}><CheckIcon weight="bold" />Check and approve</button>}
       {invited && <button type="button" className={`kh-btn ${state.ours ? "oa-go" : ""}`} onClick={onAgain}><PaperPlaneTiltIcon weight="fill" />Send again</button>}

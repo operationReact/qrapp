@@ -1,241 +1,39 @@
-import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { CaretRightIcon, CheckCircleIcon, EnvelopeSimpleIcon, MapPinIcon, PlusIcon, StorefrontIcon, WalletIcon } from "@phosphor-icons/react";
 import { RoleGuard } from "@/components/RoleGuard";
-import { ROLE } from "@/lib/roles";
-import { apiClient } from "@/services";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Directory } from "@/components/operator-admin/Directory";
+import { FoodCourts, FoodCourtSheet } from "@/components/operator-admin/FoodCourts";
+import { Money } from "@/components/operator-admin/Money";
 import { OperatorInvites } from "@/components/operator-admin/OperatorInvites";
-import { BankDetailsReveal } from "@/components/operator-admin/BankReview";
-import { StorefrontIcon, EnvelopeSimpleIcon, MapPinIcon, WalletIcon, PlusIcon, ArrowLeftIcon, CaretRightIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { operatorState } from "@/lib/operatorAdmin";
+import { KINDS, kindOf, settlementState } from "@/lib/operatorWorkspace";
+import { ROLE } from "@/lib/roles";
+import { foodCourtsOptions, OPERATORS_KEY, operatorsOptions, settlementsOptions } from "@/services/operating-model-service";
+import { getOperatorInvites } from "@/services/operator-onboarding-service";
+import "@/styles/exclusive-menu.css";
+import "@/styles/operators.css";
 
-export const Route = createFileRoute("/admin/operators")({
-  component: () => <RoleGuard roles={[ROLE.SUPER_ADMIN]}><OperatorsPage /></RoleGuard>,
-});
-const base = "/api/admin/operating-models";
-const key = ["admin", "operating-models"];
-const field = "w-full min-w-0 h-10 rounded-lg border border-stone-300 bg-white px-3 text-sm";
-const card = "rounded-xl border border-stone-200 bg-white p-3 sm:p-5 min-w-0";
-const empty = { legalName: "", contactName: "", contactPhone: "" };
-function message(error) {
-  const data = error?.response?.data;
-  return typeof data === "string" ? data : data?.message || "Unable to save. Refresh and try again.";
-}
-const tabs=[["operators","Operators",StorefrontIcon],["invitations","Invitations",EnvelopeSimpleIcon],["locations","Locations",MapPinIcon],["finance","Finance",WalletIcon]];
-const financeTabs=[["revenue","Revenue & commissions"],["settlements","Settlements"],["refunds","Refund adjustments"],["charges","Price charges"]];
-function CompactDialog({open,onClose,title,description,children}){
- return <Dialog open={open} onOpenChange={v=>{if(!v)onClose();}}><DialogContent className="max-h-[85dvh] overflow-y-auto gap-4 p-4 sm:max-w-xl sm:p-5" overlayClassName="bg-black/35"><DialogHeader className="pr-8"><DialogTitle className="text-lg font-semibold">{title}</DialogTitle><DialogDescription className="text-xs">{description}</DialogDescription></DialogHeader>{children}</DialogContent></Dialog>;
-}
-function EmptyState({Icon=StorefrontIcon,title,description,action}){
- return <div className="flex flex-col items-center justify-center gap-2 px-4 py-9 text-center"><div className="grid size-12 place-items-center rounded-full bg-stone-100 text-stone-500"><Icon size={24}/></div><h3 className="text-base font-semibold text-stone-900">{title}</h3><p className="max-w-xs text-sm text-stone-500">{description}</p>{action}</div>;
-}
+export const Route = createFileRoute("/admin/operators")({ component: () => <RoleGuard roles={[ROLE.SUPER_ADMIN]}><OperatorsPage /></RoleGuard> });
+const TABS = [{ key: "operators", name: "Operators", Icon: StorefrontIcon }, { key: "invitations", name: "Invitations", Icon: EnvelopeSimpleIcon }, { key: "places", name: "Food courts", Icon: MapPinIcon }, { key: "money", name: "Money", Icon: WalletIcon }];
+
 function OperatorsPage() {
-  const qc=useQueryClient();
-  const operators=useQuery({queryKey:[...key,"operators"],queryFn:async()=> (await apiClient.get(base+"/operators")).data});
-  const locations=useQuery({queryKey:[...key,"locations"],queryFn:async()=> (await apiClient.get(base+"/locations")).data});
-  const invitations=useQuery({queryKey:[...key,"onboarding"],queryFn:async()=> (await apiClient.get("/api/admin/operator-onboarding")).data});
-  const [tab,setTab]=useState("operators"),[financeTab,setFinanceTab]=useState("revenue"),[financeOperator,setFinanceOperator]=useState("");
-  const [form,setForm]=useState(empty),[selected,setSelected]=useState(null),[operatorId,setOperatorId]=useState(null);
-  const [inviteOpen,setInviteOpen]=useState(false),[registerOpen,setRegisterOpen]=useState(false),[search,setSearch]=useState("");
-  const create=useMutation({mutationFn:()=>apiClient.post(base+"/operators",form),onSuccess:()=>{setForm(empty);setRegisterOpen(false);qc.invalidateQueries({queryKey:key});}});
-  const rows=locations.data||[], businesses=operators.data||[], apps=invitations.data||[];
-  const location=rows.find(l=>String(l.id)===selected), business=businesses.find(o=>String(o.id)===operatorId);
-  const assigned=rows.filter(l=>l.active&&l.operatingModel==="OPERATOR_MANAGED");
-  const activeOperators=new Set(assigned.map(l=>String(l.operatorId)).filter(x=>x!=="null"&&x!=="undefined")).size;
-  const pending=apps.filter(a=>["INVITED","SUBMITTED","CHANGES_REQUIRED","APPROVED"].includes(a.status)).length;
-  const visible=businesses.filter(o=>[o.legalName,o.contactName,o.contactPhone].some(x=>String(x||"").toLowerCase().includes(search.trim().toLowerCase())));
-  const invite=()=>{setTab("invitations");setInviteOpen(true);};
-  const go=(next)=>{setTab(next);setOperatorId(null);setSelected(null);setFinanceOperator("");};
-  const openLocation=(id)=>{setTab("locations");setSelected(String(id));};
-  const metric=(label,value,Icon)=> <div key={label} className="min-w-0 rounded-xl border border-stone-200 bg-white px-3 py-3 sm:p-4"><div className="flex items-center gap-1.5 text-stone-500"><Icon size={15} className="shrink-0"/><span className="text-[11px] font-medium leading-tight sm:text-xs">{label}</span></div><p className="mt-1.5 text-xl font-semibold tabular-nums text-stone-900 sm:text-2xl">{value}</p></div>;
-  return <main className="mx-auto w-full max-w-6xl space-y-3 p-3 text-sm sm:space-y-4 sm:p-6" data-testid="operator-workspace">
-    <header className="flex flex-wrap items-center justify-between gap-2"><div><h1 className="text-lg font-semibold text-stone-900 sm:text-xl">Overview</h1><p className="text-xs text-stone-500">Manage operators across food courts.</p></div><Button size="lg" className="h-10 gap-1.5" onClick={invite}><PlusIcon size={17}/> Invite operator</Button></header>
-    <div className="grid grid-cols-3 gap-2 sm:gap-3">
-      {metric("Operators",operators.isSuccess?businesses.length:"—",StorefrontIcon)}
-      {metric("Pending invites",invitations.isSuccess?pending:"—",EnvelopeSimpleIcon)}
-      {metric("Assigned operators",locations.isSuccess?activeOperators:"—",MapPinIcon)}
-    </div>
-    <nav aria-label="Operator management sections" className="grid grid-cols-4 gap-1 rounded-xl border border-stone-200 bg-white p-1">
-      {tabs.map(([id,label,Icon])=><button key={id} type="button" aria-current={tab===id?"page":undefined} onClick={()=>go(id)} className={"flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 py-2 text-[11px] font-medium leading-tight transition-colors sm:flex-row sm:gap-2 sm:px-3 sm:py-3 sm:text-sm "+(tab===id?"bg-red-50 text-red-800":"text-stone-600 hover:bg-stone-50")}><Icon size={17} className="shrink-0"/>{label}</button>)}
-    </nav>
-    {tab==="operators"&&<section className={card}>
-      {business?<><div className="mb-3 flex items-center justify-between gap-2"><Button variant="ghost" size="sm" onClick={()=>setOperatorId(null)}><ArrowLeftIcon size={16}/> All operators</Button><span className="text-xs text-stone-500">Operator #{business.id}</span></div><div className="flex items-start gap-3"><div className="grid size-11 shrink-0 place-items-center rounded-xl bg-red-50 text-red-800"><StorefrontIcon size={22}/></div><div className="min-w-0"><h2 className="break-words text-lg font-semibold">{business.legalName}</h2><p className="break-words text-sm text-stone-500">{[business.contactName,business.contactPhone].filter(Boolean).join(" · ")||"No contact details"}</p></div></div>
-      <div className="mt-4 border-t pt-3"><h3 className="mb-2 font-semibold">Assigned food courts &amp; agreements</h3>{rows.filter(l=>String(l.operatorId)===String(business.id)).length?rows.filter(l=>String(l.operatorId)===String(business.id)).map(l=><button type="button" key={l.id} onClick={()=>openLocation(l.id)} className="mb-2 flex w-full items-center gap-2 rounded-lg border p-3 text-left hover:bg-stone-50"><MapPinIcon size={18} className="shrink-0 text-red-800"/><span className="min-w-0 flex-1"><strong className="block break-words">{l.name}</strong><span className="block text-xs text-stone-500">{l.settlementCycle?`Paid ${l.settlementCycle.toLowerCase()}`:"Payment days not set"}</span></span><CaretRightIcon size={16}/></button>):<p className="text-sm text-stone-500">No current location assignments.</p>}<Button variant="outline" size="sm" className="mt-2" onClick={()=>go("locations")}>Manage assignments</Button></div>
-      <div className="mt-4 border-t pt-3"><OperatorAccounts key={business.id} operators={[business]} selectedId={String(business.id)} /></div>
-      <div className="mt-3 border-t pt-3"><Button variant="outline" size="sm" onClick={()=>{go("finance");setFinanceOperator(String(business.id));setFinanceTab("settlements");}}>View settlements</Button></div></>:<>
-      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Operator directory</h2><Button variant="ghost" size="sm" onClick={()=>{setRegisterOpen(true);create.reset();}}>Register manually</Button></div>
-      {operators.isError?<p role="alert" className="mt-3 text-sm text-red-700">Unable to load operators. <Button variant="outline" size="sm" onClick={()=>operators.refetch()}>Retry</Button></p>:operators.isLoading?<p role="status" className="py-5 text-sm text-stone-500">Loading operators…</p>:businesses.length===0?<EmptyState title="No operators yet" description="Invite your first food court operator to get started." action={<Button variant="outline" size="sm" onClick={invite}><PlusIcon size={15}/> Invite operator</Button>}/>:<>
-      <div className="relative my-3"><MagnifyingGlassIcon size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400"/><Input aria-label="Search operators" placeholder="Search operators" className="h-10 pl-9" value={search} onChange={e=>setSearch(e.target.value)}/></div>
-      <div className="divide-y divide-stone-100">{visible.length===0?<p className="py-5 text-sm text-stone-500">No matching operators.</p>:visible.map(o=>{const count=rows.filter(l=>String(l.operatorId)===String(o.id)).length;return <button key={o.id} type="button" onClick={()=>setOperatorId(String(o.id))} className="flex w-full items-center gap-3 py-3 text-left hover:bg-stone-50"><span className="grid size-10 shrink-0 place-items-center rounded-lg bg-stone-100 text-stone-600"><StorefrontIcon size={20}/></span><span className="min-w-0 flex-1"><strong className="block break-words">{o.legalName}</strong><span className="block break-words text-xs text-stone-500">{[o.contactName,o.contactPhone].filter(Boolean).join(" · ")||"No contact details"}</span><span className="text-xs text-stone-500">{count} {count===1?"location":"locations"}</span></span><CaretRightIcon size={17} className="shrink-0 text-stone-400"/></button>})}</div></>}
-      </>}
-    </section>}
-    <div hidden={tab!=="invitations"}><OperatorInvites locations={rows} open={inviteOpen} onOpen={()=>setInviteOpen(true)} onClose={()=>setInviteOpen(false)} /></div>
-    {tab==="locations"&&<section className={card}>
-      <h2 className="font-semibold">Food court assignments</h2><p className="mt-1 text-xs text-stone-500">Choose a location to manage its operating model.</p>
-      {locations.isError?<p role="alert" className="py-3 text-sm text-red-700">Unable to load food courts. <Button variant="outline" size="sm" onClick={()=>locations.refetch()}>Retry</Button></p>:locations.isLoading?<p className="py-4">Loading food courts…</p>:rows.length===0?<EmptyState Icon={MapPinIcon} title="No food courts" description="Create a food court before assigning an operator."/>:<div className="mt-3 grid gap-2 sm:grid-cols-2">{rows.map(l=><button key={l.id} type="button" onClick={()=>setSelected(String(l.id))} className="flex min-w-0 items-center gap-3 rounded-lg border border-stone-200 p-3 text-left hover:bg-stone-50"><MapPinIcon size={20} className="shrink-0 text-red-800"/><span className="min-w-0 flex-1"><strong className="block break-words">{l.name}</strong><span className="block text-xs text-stone-500">{l.operatingModel==="SELF_OPERATED"?"Self-operated":l.operatingModel==="OPERATOR_MANAGED"?"Vendor operated":"Not configured"}{!l.active?" · Inactive":""}</span>{l.operatorName&&<span className="block break-words text-xs text-stone-500">{l.operatorName}</span>}</span><CaretRightIcon size={16} className="shrink-0"/></button>)}</div>}
-    </section>}
-    {tab==="finance"&&<section className="space-y-3">
-      <nav aria-label="Finance sections" className="grid grid-cols-2 gap-1 sm:grid-cols-4 rounded-xl border border-stone-200 bg-white p-1">{financeTabs.map(([id,label])=><button key={id} type="button" aria-current={financeTab===id?"page":undefined} onClick={()=>setFinanceTab(id)} className={"rounded-lg px-1 py-2.5 text-xs font-medium leading-tight sm:text-sm "+(financeTab===id?"bg-red-50 text-red-800":"text-stone-600 hover:bg-stone-50")}>{label}</button>)}</nav>
-      {financeTab==="revenue"&&<CommissionReview />}
-      {financeTab==="settlements"&&<SettlementDrafts key={financeOperator} operators={businesses} locations={rows} selectedOperator={financeOperator} onClearFilter={()=>setFinanceOperator("")}/>}
-      {financeTab==="refunds"&&<RefundAdjustments />}
-      {financeTab==="charges"&&<PricingRates locations={rows}/>}
-    </section>}
-    <CompactDialog open={registerOpen} onClose={()=>setRegisterOpen(false)} title="Register operator" description="Manual registration is for an existing, verified business.">
-      <form className="space-y-3" onSubmit={e=>{e.preventDefault();create.mutate();}}>
-        <label className="block text-sm">Legal business name<Input required maxLength={200} value={form.legalName} onChange={e=>setForm({...form,legalName:e.target.value})}/></label>
-        <label className="block text-sm">Contact name<Input maxLength={160} value={form.contactName} onChange={e=>setForm({...form,contactName:e.target.value})}/></label>
-        <label className="block text-sm">Contact phone<Input type="tel" maxLength={40} value={form.contactPhone} onChange={e=>setForm({...form,contactPhone:e.target.value})}/></label>
-        {create.isError&&<p role="alert" className="text-sm text-red-700">{message(create.error)}</p>}
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={()=>setRegisterOpen(false)}>Cancel</Button><Button type="submit" disabled={!form.legalName.trim()||create.isPending||operators.isError}>Register operator</Button></div>
-      </form>
-    </CompactDialog>
-    <CompactDialog open={Boolean(location)} onClose={()=>setSelected(null)} title={location?.name||"Food court"} description="Who runs this food court.">
-      {location&&<ModelForm key={location.id+":"+location.revisionId} location={location} operators={businesses} onSaved={()=>{qc.invalidateQueries({queryKey:key});qc.invalidateQueries({queryKey:["item-pricing"]});setSelected(null);}}/>}
-    </CompactDialog>
+  const operators = useQuery(operatorsOptions()), foodCourts = useQuery(foodCourtsOptions()), invitations = useQuery({ queryKey: [...OPERATORS_KEY, "onboarding"], queryFn: getOperatorInvites }), settlements = useQuery(settlementsOptions());
+  const [tab, setTab] = useState("operators"), [selected, setSelected] = useState(null), [inviting, setInviting] = useState(false), [placeId, setPlaceId] = useState(null), [moneyTab, setMoneyTab] = useState("settlements"), [payee, setPayee] = useState("");
+  const places = foodCourts.data || [], invites = invitations.data || [], place = places.find(row => row.id === placeId), open = places.filter(row => row.active), theirs = open.filter(row => kindOf(row) === "operator").length;
+  const waiting = invites.map(row => ({ row, state: operatorState(row) })).filter(({ state }) => state.ours), owed = (settlements.data || []).map(draft => ({ draft, state: settlementState(draft) })).filter(({ state }) => state.next);
+  const go = next => { setTab(next); setSelected(null); setPayee(""); }, invite = () => { setPlaceId(null); setTab("invitations"); setInviting(true); }, openPlace = id => { setInviting(false); setPlaceId(id); };
+  const todo = [...waiting.map(({ row, state }) => ({ key: `i${row.id}`, title: row.legalName || row.businessName, text: state.text, run: () => go("invitations") })), ...owed.map(({ draft, state }) => ({ key: `s${draft.id}`, title: `${draft.operatorName}, settlement ${draft.id}`, text: state.next, run: () => { go("money"); setMoneyTab("settlements"); } }))], badge = { invitations: waiting.length, money: owed.length };
+  return <main className="xm xm-page fco" data-testid="operator-workspace">
+    <nav className="fco-tabs" aria-label="Operator management sections">{TABS.map(item => { const { key, name } = item; return <button key={key} type="button" aria-current={tab === key ? "page" : undefined} onClick={() => go(key)}><item.Icon weight={tab === key ? "fill" : "regular"} aria-hidden="true" />{name}{badge[key] > 0 && <em aria-hidden="true">{badge[key]}</em>}</button>; })}</nav>
+    {tab === "operators" && !selected && <section className="xm-hero fco-hero"><div className="fco-head"><h2>{foodCourts.isSuccess ? open.length ? `${theirs} of ${open.length} open food ${open.length === 1 ? "court" : "courts"} run by operators` : "No open food courts" : "Food courts"}</h2><button type="button" className="fco-invite" onClick={invite}><PlusIcon weight="bold" aria-hidden="true" />Invite operator</button></div>
+      {open.length > 0 && <button type="button" className="fco-map" aria-label="See every food court" onClick={() => go("places")}><span>{[...open].sort((a, b) => Object.keys(KINDS).indexOf(kindOf(a)) - Object.keys(KINDS).indexOf(kindOf(b))).map(row => <i key={row.id} data-kind={kindOf(row)} />)}</span><span>{Object.entries(KINDS).map(([kind, name]) => { const count = open.filter(row => kindOf(row) === kind).length; return count > 0 && <small key={kind} data-kind={kind}>{count} {name.toLowerCase().replace("bro & bro", "Bro & Bro")}</small>; })}</span></button>}
+      {invitations.isSuccess && (todo.length ? <ul className="fco-todo" aria-label="Waiting for you">{todo.slice(0, 3).map(row => <li key={row.key}><button type="button" onClick={row.run}><span><b>{row.title}</b><small>{row.text}</small></span><CaretRightIcon weight="bold" aria-hidden="true" /></button></li>)}{todo.length > 3 && <li><small>And {todo.length - 3} more</small></li>}</ul> : <p className="fco-clear"><CheckCircleIcon weight="fill" aria-hidden="true" />Nothing is waiting for you</p>)}</section>}
+    {tab === "operators" && <Directory operators={operators} places={places} selected={selected} onSelect={setSelected} onInvite={invite} onPlace={openPlace} onSettlements={id => { setTab("money"); setMoneyTab("settlements"); setPayee(id); }} />}
+    <div hidden={tab !== "invitations"}><OperatorInvites locations={places} open={inviting} onOpen={() => setInviting(true)} onClose={() => setInviting(false)} onPlace={openPlace} /></div>
+    {tab === "places" && <FoodCourts query={foodCourts} invites={invites} onOpen={openPlace} />}
+    {tab === "money" && <Money tab={moneyTab} onTab={setMoneyTab} operators={operators.data || []} places={places} operator={payee} onOperator={setPayee} />}
+    {place && <FoodCourtSheet key={`${place.id}-${place.revisionId}`} place={place} operators={operators.data || []} invites={invites} onInvite={invite} onClose={() => setPlaceId(null)} />}
   </main>;
-}
-function ModelForm({location,operators,onSaved}) {
-  const [model,setModel]=useState(location.operatingModel||"");
-  const [operatorId,setOperatorId]=useState(location.operatorId?String(location.operatorId):"");
-  const [cycle,setCycle]=useState(location.settlementCycle||"");
-  const external=model==="OPERATOR_MANAGED";
-  const valid=model==="SELF_OPERATED"||(external&&operatorId&&cycle);
-  const save=useMutation({mutationFn:()=>apiClient.put(base+"/locations/"+location.id,{operatingModel:model,operatorId:external?Number(operatorId):null,settlementCycle:external?cycle:null,expectedRevisionId:location.revisionId??null}),onSuccess:onSaved});
-  return <form className="mt-3 space-y-3" onSubmit={e=>{e.preventDefault();if(valid)save.mutate();}}>
-    <label className="block text-sm">Operating model<select required className={field} value={model} onChange={e=>setModel(e.target.value)}><option value="">Select operating model</option><option value="SELF_OPERATED">Self-operated by Bro & Bro</option><option value="OPERATOR_MANAGED">Vendor operated</option></select></label>
-    {external&&<><label className="block text-sm">Food Court Operator<select required className={field} value={operatorId} onChange={e=>setOperatorId(e.target.value)}><option value="">Select registered operator</option>{operators.map(o=><option key={o.id} value={o.id}>{o.legalName}</option>)}</select></label>
-      <label className="block text-sm">Settlement cycle<select required className={field} value={cycle} onChange={e=>setCycle(e.target.value)}><option value="">Select cycle</option><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option><option value="MONTHLY">Monthly</option></select></label></>}
-    {model==="SELF_OPERATED"&&<p className="rounded-lg bg-stone-100 p-3 text-sm">Bro & Bro operates this location directly. Bro & Bro keeps the profit.</p>}
-    <p className="text-xs text-stone-500">Configuration only. Saving does not change existing orders, tax treatment, access rights or trigger settlements.</p>
-    {save.isError&&<p role="alert" className="text-sm text-red-700">{message(save.error)} <span className="block text-xs">Close and reopen this location to refresh its current configuration.</span></p>}
-    <Button type="submit" disabled={!valid||save.isPending}>Save operating model</Button>
-  </form>;
-}
-
-const marginFields=[["platformFee","Platform fee (%)"],["revenueShare","Revenue share (%)"]];
-const rateFields=[["gatewayFee","Payment gateway fee (%)","Of the amount a customer pays online",20],["gatewayTax","GST on gateway fee (%)","Of the gateway fee only",100],["commissionTax","GST on our margin (%)","0 if you do not charge it",100]];
-const percent=n=>Number(n||0).toLocaleString("en-IN",{maximumFractionDigits:2})+"%";
-function PricingRates({locations}){
-  const qc=useQueryClient();
-  const rates=useQuery({queryKey:[...key,"pricing-rates"],queryFn:async()=> (await apiClient.get("/api/admin/item-pricing/rates")).data});
-  const [edits,setEdits]=useState({});
-  const value=k=>edits[k]??String(rates.data?.[k]??"");
-  const inRange=(k,max)=>value(k)!==""&&Number(value(k))>=0&&Number(value(k))<=max;
-  const margin=Number(value("platformFee"))+Number(value("revenueShare")),marginEdited=marginFields.some(([k])=>k in edits);
-  const valid=rateFields.every(([k,,,max])=>inRange(k,max))&&(!marginEdited||marginFields.every(([k])=>inRange(k,100))&&margin<=100);
-  // Set for one food court before the margin became a single setting.
-  const odd=rates.data?.platformFee==null?[]:locations.filter(l=>l.operatingModel==="OPERATOR_MANAGED"&&l.platformCommission!=null&&(Number(l.platformCommission)!==Number(rates.data.platformFee)||Number(l.spaceCommission)!==Number(rates.data.revenueShare)));
-  const numbers=fields=>Object.fromEntries(fields.map(([k])=>[k,Number(value(k))]));
-  const save=useMutation({mutationFn:()=>apiClient.put("/api/admin/item-pricing/rates",{...numbers(rateFields),...(marginEdited?numbers(marginFields):{})}),onSuccess:r=>{qc.setQueryData([...key,"pricing-rates"],r.data);setEdits({});for(const queryKey of [[...key,"locations"],["item-pricing"],["item-pricing-earnings"]])qc.invalidateQueries({queryKey});}});
-  const input=([k,label,hint,max=100])=><label key={k} className="block text-sm">{label}<Input type="number" min="0" max={max} step=".01" required value={value(k)} onChange={e=>setEdits(s=>({...s,[k]:e.target.value}))}/>{hint&&<span className="text-xs text-stone-500">{hint}</span>}</label>;
-  return <section className={card}><h2 className="font-semibold">Price charges</h2><p className="mt-1 text-xs text-stone-500">Used to suggest selling prices and work out profit. Prices already on the menu don&apos;t change.</p>
-    {rates.isError?<p role="alert" className="py-3 text-sm text-red-700">Unable to load charges. <Button variant="outline" size="sm" onClick={()=>rates.refetch()}>Retry</Button></p>:rates.isPending?<p className="py-3">Loading charges…</p>:<form className="mt-3 space-y-4" onSubmit={e=>{e.preventDefault();if(valid)save.mutate();}}>
-      <fieldset className="rounded-xl bg-red-50 p-3"><legend className="sr-only">Our margin in the selling price</legend>
-        <div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold text-red-950" aria-hidden="true">Our margin in the selling price</h3><p className="mt-0.5 text-xs text-red-950/80">At food courts run by an operator. Only super admins see it.</p></div><strong className="text-2xl font-semibold tabular-nums text-red-800" aria-live="polite">{percent(margin)}</strong></div>
-        <div className="mt-3 grid grid-cols-2 gap-3 [&_input]:bg-white">{marginFields.map(input)}</div>
-        {marginEdited&&margin>100&&<p role="alert" className="mt-2 text-sm text-red-700">Together they can&apos;t be more than 100%.</p>}
-        {odd.map(l=><p key={l.id} className="mt-2 text-sm text-red-950">{l.name} still uses {percent(l.platformCommission)} + {percent(l.spaceCommission)}.</p>)}
-        {odd.length>0&&!marginEdited&&<Button type="button" size="sm" variant="outline" className="mt-2" onClick={()=>setEdits(s=>({...s,platformFee:value("platformFee"),revenueShare:value("revenueShare")}))}>Use {percent(rates.data.platformFee)} + {percent(rates.data.revenueShare)} everywhere</Button>}
-        {odd.length>0&&marginEdited&&<p className="mt-1 text-xs text-red-950/80">Save to use the same margin everywhere.</p>}</fieldset>
-      <div className="grid gap-3 sm:grid-cols-3 sm:items-start">{rateFields.map(input)}</div>
-      {save.isError&&<p role="alert" className="text-sm text-red-700">{message(save.error)}</p>}
-      <Button type="submit" disabled={!valid||save.isPending||!Object.keys(edits).length}>{save.isPending?"Saving…":save.isSuccess&&!Object.keys(edits).length?"Saved":"Save charges"}</Button></form>}
-  </section>;
-}
-
-const accountEmpty = {name:"",phone:"",password:"",role:"OPERATOR_ADMIN"};
-function OperatorAccounts({operators,selectedId=""}) {
-  const qc=useQueryClient();
-  const [id,setId]=useState(selectedId);
-  const [accountOpen,setAccountOpen]=useState(false);
-  const [form,setForm]=useState(accountEmpty);
-  const accounts=useQuery({queryKey:[...key,"accounts",id],enabled:!!id,queryFn:async()=> (await apiClient.get(base+"/operators/"+id+"/accounts")).data});
-  const create=useMutation({mutationFn:()=>apiClient.post(base+"/operators/"+id+"/accounts",form),onSuccess:()=>{setForm(accountEmpty);setAccountOpen(false);qc.invalidateQueries({queryKey:[...key,"accounts",id]});}});
-  const status=useMutation({mutationFn:({userId,active})=>apiClient.patch(base+"/operators/"+id+"/accounts/"+userId,null,{params:{active}}),onSuccess:()=>qc.invalidateQueries({queryKey:[...key,"accounts",id]})});
-  return <section><div className="flex items-center justify-between gap-2"><h2 className="font-semibold">Operator accounts</h2>{id&&<Button size="sm" variant="outline" onClick={()=>{setAccountOpen(true);create.reset();}}><PlusIcon size={15}/> Add account</Button>}</div><p className="mb-3 mt-1 text-xs text-stone-500">Manage admin and staff access.</p>
-    {!selectedId&&<label className="block text-sm">Operator<select className={field} value={id} onChange={e=>{setId(e.target.value);setForm(accountEmpty);create.reset();status.reset();}}><option value="">Select registered operator</option>{operators.map(o=><option key={o.id} value={o.id}>{o.legalName}</option>)}</select></label>}
-    {id&&<div className="mt-3 space-y-2"><div className="space-y-2">{accounts.isLoading?<p>Loading…</p>:accounts.isError?<p role="alert">Unable to load operator accounts.</p>:(accounts.data||[]).length===0?<p className="text-sm text-stone-500">No accounts yet.</p>:(accounts.data||[]).map(a=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"><div className="min-w-0"><p className="break-words font-medium">{a.name}</p><p className="text-xs text-stone-500">{a.phone} · {a.role==="ADMIN"?"Location Admin":a.role==="OPERATOR_ADMIN"?"Legacy Operator Admin":"Staff"} · {a.active?"Active":"Disabled"}</p></div><Button variant="outline" disabled={status.isPending} onClick={()=>status.mutate({userId:a.id,active:!a.active})}>{a.active?"Disable":"Enable"}</Button></div>)}{status.isError&&<p role="alert">{message(status.error)}</p>}</div>
-    <CompactDialog open={accountOpen} onClose={()=>{setAccountOpen(false);setForm(accountEmpty);}} title="Add operator account" description="Temporary passwords must be changed at first sign-in."><form className="space-y-3" onSubmit={e=>{e.preventDefault();create.mutate();}}><label className="block text-sm">Name<Input required maxLength={160} value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label><label className="block text-sm">WhatsApp number<Input type="tel" required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label><label className="block text-sm">Temporary password<Input type="password" autoComplete="new-password" minLength={12} maxLength={72} required value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label><label className="block text-sm">Role<select className={field} value={form.role} onChange={e=>setForm({...form,role:e.target.value})}><option value="OPERATOR_ADMIN">Operator Admin</option><option value="OPERATOR_STAFF">Operator Staff</option></select></label>{create.isError&&<p role="alert" className="text-sm text-red-700">{message(create.error)}</p>}{create.isSuccess&&<p role="status" className="text-sm text-green-700">Account registered.</p>}<Button disabled={create.isPending} type="submit">Create operator account</Button></form></CompactDialog></div>}
-  </section>;
-}
-const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Kolkata",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-const rupee=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(Number(n||0));
-function CommissionReview(){
- const [from,setFrom]=useState(()=>today().slice(0,7)+"-01");
- const [to,setTo]=useState(today);
- const [period,setPeriod]=useState(null);
- const review=useQuery({queryKey:[...key,"commission-review",period],enabled:!!period,queryFn:async()=> (await apiClient.get(base+"/commission-review",{params:period})).data});
- return <section className={card}><h2 className="font-semibold">Revenue and commission review</h2><p className="mb-3 mt-1 text-xs text-stone-500">Review eligible revenue and commission amounts.</p><details className="mb-3 text-xs text-stone-500"><summary className="cursor-pointer">Eligibility and reconciliation rules</summary><p className="mt-1">Only orders attributed after operating-model configuration qualify: paid, delivered or completed, non-refunded orders with recorded tax. Other orders require reconciliation. Not a final settlement or complete accounting statement.</p></details><form className="flex flex-wrap items-end gap-3" onSubmit={e=>{e.preventDefault();setPeriod({from,to});}}><label className="text-sm">From<Input type="date" required value={from} onChange={e=>setFrom(e.target.value)}/></label><label className="text-sm">To<Input type="date" required min={from} value={to} onChange={e=>setTo(e.target.value)}/></label><Button type="submit">Review revenue</Button></form>{review.isFetching?<p className="mt-3">Loading…</p>:review.isError?<p role="alert" className="mt-3">Unable to load report. Select a valid period of up to 93 days.</p>:period&&<div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{(review.data||[]).length===0?<p className="text-sm">No attributed orders in this period.</p>:(review.data||[]).map(r=><article key={r.locationId+":"+r.operatingModel+":"+r.operatorId} className="rounded-lg border p-3"><h3 className="font-semibold">{r.locationName}</h3><p className="text-xs text-stone-500">{r.operatorName||"Self-operated"}</p><p className="mt-2 text-sm">Eligible sales <strong>{rupee(r.eligibleSales)}</strong></p><p className="text-sm">App commission {rupee(r.appCommission)}</p><p className="text-sm">Space commission {rupee(r.spaceCommission)}</p><p className="mt-2 text-xs text-stone-500">{r.eligibleOrders} eligible · {r.excludedOrders} excluded for review</p></article>)}</div>}</section>;
-}
-
-function SettlementDrafts({operators,locations,selectedOperator="",onClearFilter}){
- const qc=useQueryClient();
- const [form,setForm]=useState(()=>({operatorId:selectedOperator,locationId:"",from:today().slice(0,7)+"-01",to:today(),gatewayCharges:"",commissionTax:"",withholding:"",reconciliationReference:""}));
- const [detail,setDetail]=useState(null);
- const [draftOpen,setDraftOpen]=useState(false);
- const drafts=useQuery({queryKey:[...key,"settlement-drafts"],queryFn:async()=> (await apiClient.get(base+"/settlement-drafts")).data});
- const lines=useQuery({queryKey:[...key,"settlement-drafts",detail,"lines"],enabled:!!detail,queryFn:async()=> (await apiClient.get(base+"/settlement-drafts/"+detail+"/lines")).data});
- const create=useMutation({mutationFn:()=>apiClient.post(base+"/settlement-drafts",{...form,operatorId:Number(form.operatorId),locationId:Number(form.locationId)}),onSuccess:r=>{setDraftOpen(false);setDetail(r.data.id);setForm(f=>({...f,gatewayCharges:"",commissionTax:"",withholding:"",reconciliationReference:""}));qc.invalidateQueries({queryKey:[...key,"settlement-drafts"]});}});
- const voidDraft=useMutation({mutationFn:id=>apiClient.post(base+"/settlement-drafts/"+id+"/void"),onSuccess:()=>qc.invalidateQueries({queryKey:[...key,"settlement-drafts"]})});
- const change=(name,value)=>setForm(f=>({...f,[name]:value}));
- const visibleDrafts=(drafts.data||[]).filter(d=>!selectedOperator||String(d.operatorId)===selectedOperator);
- return <section className={card}><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Settlements</h2>{operators.length>0&&<Button size="sm" onClick={()=>{setDraftOpen(true);create.reset();}}><PlusIcon size={15}/> New draft</Button>}</div><p className="mt-1 text-xs text-stone-500">Review, approve and track operator payouts.</p>{selectedOperator&&<div className="mt-2 flex flex-wrap items-center gap-2 text-xs"><span>{operators.find(o=>String(o.id)===selectedOperator)?.legalName||"Selected operator"}</span><Button variant="ghost" size="sm" onClick={onClearFilter}>Show all operators</Button></div>}
- <CompactDialog open={draftOpen} onClose={()=>setDraftOpen(false)} title="Create settlement draft" description="Enter reconciled deductions for eligible orders. No funds are transferred."><form className="grid gap-3 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();if(window.confirm("Create an immutable settlement review draft? This does not initiate a payout."))create.mutate();}}>
- <label className="block text-sm">Operator<select required className={field} value={form.operatorId} onChange={e=>change("operatorId",e.target.value)}><option value="">Choose operator</option>{operators.filter(o=>!selectedOperator||String(o.id)===selectedOperator).map(o=><option key={o.id} value={o.id}>{o.legalName}</option>)}</select></label>
- <label className="block text-sm">Food court<select required className={field} value={form.locationId} onChange={e=>change("locationId",e.target.value)}><option value="">Choose food court</option>{locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
- <label className="block text-sm">From<Input type="date" required value={form.from} onChange={e=>change("from",e.target.value)}/></label>
- <label className="block text-sm">To<Input type="date" required min={form.from} value={form.to} onChange={e=>change("to",e.target.value)}/></label>
- { [["gatewayCharges","Actual gateway charges incl. tax (₹)"],["commissionTax","Actual tax on commissions (₹)"],["withholding","Applicable withholding (₹)"]].map(([name,label])=><label key={name} className="block text-sm">{label}<Input type="number" min="0" step=".01" required value={form[name]} onChange={e=>change(name,e.target.value)}/></label>)}
- <label className="block text-sm sm:col-span-2">Reconciliation reference<Input required maxLength={200} value={form.reconciliationReference} onChange={e=>change("reconciliationReference",e.target.value)}/></label>
- <p className="text-xs text-stone-500 sm:col-span-2">Orders with only approved items pay the operator the approved cost and profit. Payment fees and commission tax entered here are taken only from other orders.</p><div className="sm:col-span-2">{create.isError&&<p role="alert" className="mb-2 text-sm text-red-700">{message(create.error)}</p>}<Button type="submit" disabled={create.isPending}>Create review draft</Button></div></form></CompactDialog>
- <div className="mt-3 grid gap-3 sm:grid-cols-2">{drafts.isLoading?<p>Loading drafts…</p>:drafts.isError?<p role="alert">Unable to load settlement drafts.</p>:visibleDrafts.length===0?<div className="sm:col-span-2"><EmptyState Icon={WalletIcon} title="No settlement drafts" description={operators.length?"Create a draft when eligible orders are ready for review.":"Register an operator before creating settlements."}/></div> :visibleDrafts.map(d=><article key={d.id} className="rounded-lg border p-3 space-y-1"><h3 className="font-semibold">{d.locationName} · {d.operatorName}</h3><p className="text-xs text-stone-500">Draft #{d.id} · {d.periodFrom} to {d.periodTo} · {d.voidedAt?"Voided":d.payoutState|| (d.approvedAt?"Approved":"Review draft")}</p><p className="text-sm">Eligible sales {rupee(d.eligibleSales)} · {d.orders} orders</p><p className="text-sm">Customer tax {rupee(d.customerTax)}</p>{d.approvedPayoutOrders>0&&<p className="text-sm font-medium text-emerald-800">Approved payouts {rupee(d.approvedPayout)} for {d.approvedPayoutOrders} of {d.orders} orders. The app fee here is what Bro & Bro keeps after paying them.</p>}<p className="text-sm">App fee {rupee(d.appCommission)} · Space fee {rupee(d.spaceCommission)}</p><p className="text-sm">Gateway {rupee(d.gatewayCharges)} · Commission tax {rupee(d.commissionTax)} · Withholding {rupee(d.withholding)}</p><p className="font-semibold">{d.approvedAt?"Approved amount":"Review amount"} {rupee(d.approvedAt?d.approvedAmount:d.reviewAmount)}</p><p className="break-words text-xs text-stone-500">Ref: {d.reconciliationReference}</p><div className="flex flex-wrap gap-2 pt-2"><Button variant="outline" onClick={()=>setDetail(d.id)}>Inspect orders</Button>{!d.voidedAt&&!d.approvedAt&&<Button variant="outline" disabled={voidDraft.isPending} onClick={()=>{if(window.confirm("Void this draft and release its orders for a new review?"))voidDraft.mutate(d.id);}}>Void draft</Button>}</div></article>)}</div>
- {voidDraft.isError&&<p role="alert" className="text-sm text-red-700">{message(voidDraft.error)}</p>}
- {detail&&<div className="mt-4 rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Draft #{detail} · order reconciliation</h3><Button variant="outline" onClick={()=>setDetail(null)}>Close</Button></div><FinalSettlementControls key={detail} draft={(drafts.data||[]).find(d=>d.id===detail)} />{lines.isLoading?<p>Loading orders…</p>:lines.isError?<p role="alert">Unable to load order lines.</p>:<div className="divide-y">{(lines.data||[]).map(l=><div key={l.orderId} className="py-2 text-sm"><strong>{l.orderNumber||"Order "+l.orderId}</strong><p>Net sales {rupee(l.eligibleSales)} · App {rupee(l.appCommission)} · Space {rupee(l.spaceCommission)} · Revision {l.revisionId}</p>{l.operatorCredit!=null&&<p className="text-emerald-800">Approved payout {rupee(l.operatorCredit)}</p>}{l.requiresReconciliation&&<p role="alert" className="font-semibold text-red-700">Order changed since snapshot — reconcile before payment.</p>}</div>)}</div>}</div>}
- </section>;
-}
-
-const financeBase="/api/admin/operator-finance";
-function FinalSettlementControls({draft}){
- const qc=useQueryClient(),id=draft?.id;
- const [ref,setRef]=useState(""),[collection,setCollection]=useState("0"),[confirmed,setConfirmed]=useState(false),[actual,setActual]=useState("");
- const detail=useQuery({queryKey:[...key,"finance",id],enabled:!!id,queryFn:async()=> (await apiClient.get(financeBase+"/drafts/"+id)).data,refetchInterval:15000});
- const action=useMutation({mutationFn:({name,payload})=>apiClient.post(financeBase+"/drafts/"+id+"/"+name,payload),onSuccess:()=>{setRef("");setConfirmed(false);setActual("");qc.invalidateQueries({queryKey:key});}});
- if(!draft)return null;
- const g=detail.data?.gateway,p=detail.data?.payout?.[0],state=p?.state,beneficiary=detail.data?.beneficiary?.[0];
- const run=(name,payload)=>action.mutate({name,payload});
- const okRef=ref.trim().length>0;
- return <div className="my-3 space-y-3 rounded-lg border bg-stone-50 p-3">
- <h4 className="font-semibold">Settlement finalization</h4>
- <p className="text-xs text-stone-600">Bank transfers are made externally by finance. Record the actual UTR and bank-statement evidence here; an approval does not send money.</p>
- {detail.isError?<p role="alert">Unable to load finance status.</p>:g&&<div className="grid gap-2 sm:grid-cols-3 text-sm"><div>Matched gateway payments <strong>{g.matchedOrders}/{g.gatewayOrders}</strong></div><div>Verified fee (incl. GST) <strong>{rupee(g.gatewayFees)}</strong></div><div>Wallet / stall orders <strong>{g.otherOrders}</strong></div></div>}
- {!draft.voidedAt&&!draft.approvedAt&&<>
- <Button variant="outline" disabled={action.isPending} onClick={()=>run("reconcile")}>Refresh gateway reconciliation</Button>
- <p className="text-xs text-stone-600">Gateway checks run automatically in bounded batches. Mixed or operator-held collections and non-gateway deductions must be reconciled against records.</p>
- <label className="block text-sm">Operator-held collections / other verified collection deduction (₹)<Input type="number" min="0" step=".01" value={collection} onChange={e=>setCollection(e.target.value)}/></label>
- <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)} className="mt-1"/>I have reconciled actual bank receipts, collection custody, tax, withholding and fees for these orders.</label></>}
- {!draft.voidedAt&&((!draft.approvedAt)||state==="REQUESTED"||state==="RECORDED"||state==="CANCELLED"||!state)&&<label className="block text-sm">{state==="REQUESTED"?"Bank transfer UTR (or cancellation evidence)":state==="RECORDED"?"Bank statement confirmation reference":draft.approvedAt?"Reason / evidence reference":"Finance approval reference"}<Input maxLength={200} value={ref} onChange={e=>setRef(e.target.value)}/></label>}
- {draft.approvedAt&&<div className="text-sm"><strong>Approved amount: {rupee(draft.approvedAmount)}</strong><p>Verified / reconciled gateway charges: {rupee(draft.approvedGatewayCharges)} · Refund deductions: {rupee(draft.refundDeduction)} · Collection deductions: {rupee(draft.collectionAdjustment)}</p><p className="text-xs">Approved by {draft.approvedBy} · {state||"APPROVED"}{p?.bankReference?" · UTR "+p.bankReference:""}</p></div>}
- {!draft.voidedAt&&(state==="REQUESTED"||state==="RECORDED")&&<label className="block text-sm">Actual bank transfer amount (₹)<Input type="number" min="0" step=".01" value={actual} onChange={e=>setActual(e.target.value)}/></label>}
- {!draft.voidedAt&&<div className="flex flex-wrap gap-2">
- {!draft.approvedAt&&<Button disabled={action.isPending||!confirmed||!okRef||!g||Number(g.gatewayOrders)!==Number(g.matchedOrders)||collection===""||Number(collection)<0} onClick={()=>{if(window.confirm("Approve and freeze the reconciled settlement?"))run("approve",{collectionAdjustment:collection,reference:ref,collectionsReconciled:confirmed});}}>Approve settlement</Button>}
- {draft.approvedAt&&<div className="rounded-lg border p-3 text-sm"><strong>Payout beneficiary</strong>{beneficiary?<><p>{beneficiary.accountHolder} · {beneficiary.bankName} · •••• {beneficiary.bankLast4} · {beneficiary.ifsc}</p><p>{beneficiary.verifiedAt?"Verified by Super Admin":"Verification required"}</p>{beneficiary.verifiedAt&&<BankDetailsReveal id={beneficiary.onboardingId}/>}</>:<p>Bank account missing. Add and verify it in operator onboarding before requesting a payout.</p>}</div>}
- {draft.approvedAt&&!state&&<Button disabled={action.isPending||!beneficiary?.verifiedAt} onClick={()=>{if(window.confirm("Create an external payout request? No funds will be transferred."))run("request-payout");}}>Request payout</Button>}
- {draft.approvedAt&&(!state||state==="CANCELLED")&&<Button variant="outline" disabled={action.isPending||!okRef} onClick={()=>{if(window.confirm("Revoke and void this unpaid settlement?"))run("revoke",{reference:ref});}}>Revoke approval</Button>}
- {state==="REQUESTED"&&<><Button disabled={action.isPending||!okRef||actual===""||Number(actual)!==Number(draft.approvedAmount)} onClick={()=>{if(window.confirm("Record a transfer already executed outside Bro & Bro?"))run("record-payout",{reference:ref,amount:actual});}}>Record actual payout</Button><Button variant="outline" disabled={action.isPending||!okRef} onClick={()=>{if(window.confirm("Confirm no external transfer has occurred and cancel?"))run("cancel-request",{reference:ref});}}>Cancel unexecuted request</Button></>}
- {state==="RECORDED"&&<Button disabled={action.isPending||!okRef||actual===""||Number(actual)!==Number(draft.approvedAmount)} onClick={()=>{if(window.confirm("Confirm bank evidence and credited payout?"))run("confirm-payout",{reference:ref,amount:actual});}}>Confirm payout</Button>}
- </div>}
- {action.isError&&<p role="alert" className="text-sm text-red-700">{message(action.error)}</p>}
- {action.isSuccess&&<p role="status" className="text-sm text-green-700">Action recorded.</p>}
- {(detail.data?.audit||[]).length>0&&<details className="text-xs"><summary className="cursor-pointer font-medium">Audit history</summary>{detail.data.audit.map((a,i)=><p key={i} className="mt-1 break-words">{a.action} · {a.actor} · {a.createdAt} {a.reference||""}</p>)}</details>}
- </div>;
-}
-function RefundAdjustments(){
- const qc=useQueryClient(),[selected,setSelected]=useState(null),[tax,setTax]=useState(""),[ref,setRef]=useState(""),[funded,setFunded]=useState(false);
- const refunds=useQuery({queryKey:[...key,"refund-adjustments"],queryFn:async()=> (await apiClient.get(financeBase+"/refunds")).data});
- const save=useMutation({mutationFn:()=>apiClient.post(financeBase+"/refunds/"+selected+"/adjust",{taxReversal:tax,reference:ref,platformFundedRefund:funded}),onSuccess:()=>{setSelected(null);setTax("");setRef("");setFunded(false);qc.invalidateQueries({queryKey:key});}});
- return <section className={card}><h2 className="font-semibold">Post-settlement refund adjustments</h2><p className="mb-3 mt-1 text-xs text-stone-500">Review refunds against confirmed payouts.</p><details className="mb-3 text-xs text-stone-500"><summary className="cursor-pointer">How recovery works</summary><p className="mt-1">Verify tax reversal and refund funding before recording a credit. Approved recovery is deducted once from a future eligible settlement for the same operator and location.</p></details>
- {refunds.isLoading?<p>Loading refunds…</p>:refunds.isError?<p role="alert">Unable to load refunds.</p>:!(refunds.data||[]).length?<EmptyState Icon={WalletIcon} title="No refund adjustments" description="Confirmed post-settlement refunds will appear here."/>:(refunds.data||[]).map(r=><article key={r.refundId} className="mb-2 rounded-lg border p-3"><strong className="text-sm">{r.operatorName} · {r.locationName}</strong><p className="text-xs text-stone-500">Refund #{r.refundId} · Order #{r.orderId} · Settlement #{r.draftId}</p><p className="text-sm">Refund {rupee(r.refundAmount)} · Original order tax {rupee(r.originalTax)}</p>{r.deduction!==null?<p className="text-sm">Recovery {rupee(r.deduction)} · {r.appliedDraftId?"Applied to #"+r.appliedDraftId:"Carried forward"}</p>:<Button className="mt-2" variant="outline" onClick={()=>{setSelected(r.refundId);setTax("");setRef("");setFunded(false);save.reset();}}>Review refund</Button>}{selected===r.refundId&&<form className="mt-3 space-y-2" onSubmit={e=>{e.preventDefault();if(window.confirm("Record this verified refund adjustment?"))save.mutate();}}><label className="block text-sm">Actual tax reversal (₹)<Input type="number" min="0" max={r.refundAmount} step=".01" required value={tax} onChange={e=>setTax(e.target.value)}/></label><label className="block text-sm">Credit note / bank evidence reference<Input required maxLength={200} value={ref} onChange={e=>setRef(e.target.value)}/></label><label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={funded} onChange={e=>setFunded(e.target.checked)}/>Confirm refund funded by Bro & Bro and recovery is owed by this operator.</label><Button disabled={save.isPending||!funded||!ref.trim()||tax===""}>Record adjustment</Button>{save.isError&&<p role="alert" className="text-sm text-red-700">{message(save.error)}</p>}</form>}</article>)}</section>;
 }
