@@ -30,6 +30,10 @@ test("each business day is paid one day after the gateway settles, on approved c
   assert.match(OPERATOR_TERMS_DRAFT, /They are not held for a weekly or monthly cycle/); assert.match(OPERATOR_TERMS_DRAFT, /Timely payout is the responsibility of Bro & Bro/); assert.match(OPERATOR_TERMS_DRAFT, /"Making Cost" means the estimated cost/);
   assert.match(OPERATOR_TERMS_DRAFT, /through the QR code approved by Bro & Bro/); assert.match(OPERATOR_TERMS_DRAFT, /They are examples only and are not the actual products/); assert.equal(EMPTY_INVITE.settlementCycle, "DAILY");
 });
+test("service, dress, hygiene and branding are mandatory", () => {
+  const part = OPERATOR_TERMS_DRAFT.split(/\n\n(?=\d+\. )/).find(text => /^\d+\. Service, Staff Conduct and Brand Standards\n/.test(text));
+  for (const need of [/shall be strictly followed at all times/, /respect and courtesy/, /speak politely/, /proper and presentable attire/, /wear a head cap/, /personal hygiene/, /proper Bro & Bro branding/]) assert.match(part, need);
+});
 test("the agreement is written formally: no conversation, and every point starts with a capital and ends with a full stop", () => {
   assert.doesNotMatch(OPERATOR_TERMS_DRAFT.replace("What You See Is What You Get", ""), /\b(you|your|we|us|our|ours)\b/i);
   for (const [, point] of OPERATOR_TERMS_DRAFT.matchAll(/^- (.+)$/gm)) assert.match(point, /^["A-Z].*\.$/, point);
