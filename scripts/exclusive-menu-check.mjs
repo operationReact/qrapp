@@ -35,7 +35,7 @@ async function open(width, height, path, state, role = "SUPER_ADMIN") {
     if (p === "/api/admin/exclusive-menu") return give(state.menu);
     if (p.startsWith("/api/admin/exclusive-menu")) return request.method() === "GET" ? route.fulfill({ headers, body: "sheet" }) : give({ id: 1 });
     if (p === "/menu/item-pricing") return give(role === "SUPER_ADMIN" ? { terms: { operatingModel: "OPERATOR_MANAGED", platformFee: 7, revenueShare: 10, gatewayFee: 1.99, gatewayTax: 18, commissionTax: 18, defaultGstRate: 5 }, items: [] } : { operatorView: true, items: [] });
-    if (p === "/api/admin/operator-extra-income") return give({ products: [], from: day(0) });
+    if (p === "/api/admin/operator-extra-income") return give({ products: state.shares || [], from: day(0) });
     if (/auth\/me|\/users?\/me|\/me$/.test(p)) return give(user);
     if (/locations/.test(p)) return give(/locations\/\d+$/.test(p) ? place : [place]);
     return give(/count|summary|visibility|settings/.test(p) ? {} : []);
@@ -89,7 +89,11 @@ for (const [width, height] of [[320, 640], [390, 844], [820, 1180], [1280, 860]]
 
   // The same link: a super admin manages the menu, an operator sees their share. Neither lands on the dashboard.
   const old = await open(width, height, "/admin/extra-income", { menu: full() }); await old.page.waitForURL("**/admin/exclusive-menu"); await old.page.getByText("You earned this month").waitFor(); await old.context.close();
-  const operator = await open(width, height, "/admin/extra-income", { menu: full() }, "ADMIN"); await operator.page.getByText("You earned", { exact: true }).waitFor(); assert.match(operator.page.url(), /extra-income/); await operator.context.close();
+  const operator = await open(width, height, "/admin/extra-income", { menu: full() }, "ADMIN"); await operator.page.getByText("You earned", { exact: true }).waitFor(); assert.match(operator.page.url(), /extra-income/);
+  await operator.page.getByText("No products yet").waitFor(); assert.equal(await operator.page.locator(".ex-hero").evaluate(node => getComputedStyle(node).backgroundColor), "rgb(216, 29, 49)"); await look(operator.page, `${width}-13-operator-empty`); assert.deepEqual(operator.errors, []); await operator.context.close();
+  const share = (id, name, more) => ({ id, name, brand: "Amma's Kitchen", pack: "250 g", price: 130, amount: 8.76, before: null, changedAt: `${day(-1)}T06:00:00Z`, sharePercent: 20, profit: 43.81, sold: 12, earned: 105.12, ...more });
+  const selling = await open(width, height, "/admin/extra-income", { menu: full(), shares: [share(1, "Mango Pickle", { before: 6 }), share(2, "Avakaya with a much longer name than usual", { before: 10, sold: 0, earned: 0 }), share(3, "Garlic Podi", { amount: null, sharePercent: null, profit: null, sold: 0, earned: 0 })] }, "ADMIN");
+  await selling.page.getByText("Mango Pickle").first().waitFor(); await selling.page.getByText("Not decided yet").waitFor(); await look(selling.page, `${width}-14-operator-products`); assert.deepEqual(selling.errors, []); await selling.context.close();
   console.log(`Exclusive menu passed: ${width}`);
 }
 await browser.close();

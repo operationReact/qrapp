@@ -1,7 +1,7 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import PropTypes from "prop-types";
 import { useQuery } from "@tanstack/react-query";
-import { GiftIcon } from "@phosphor-icons/react";
+import { GiftIcon, PackageIcon } from "@phosphor-icons/react";
 import { RoleGuard } from "@/components/RoleGuard";
 import { ProductThumb } from "@/components/mrp/ProductPhoto";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
@@ -32,7 +32,7 @@ function ExtraIncome({ locationId }) {
     <p className="ex-how">Bro &amp; Bro buys, stocks and sells these products. You spend nothing on them, and a part of the profit is yours. It comes with your regular payment.</p>
     {saved.isPending && <p className="kh-empty" role="status">Loading…</p>}
     {saved.isError && <p className="kh-empty" role="alert"><b>This couldn&apos;t be loaded</b><button type="button" className="kh-link" onClick={() => saved.refetch()}>Try again</button></p>}
-    {saved.isSuccess && !products.length && <p className="kh-empty"><b>No products yet</b>When Bro &amp; Bro adds a product here, you see your share before customers can buy it.</p>}
+    {saved.isSuccess && !products.length && <p className="kh-empty"><PackageIcon weight="duotone" aria-hidden="true" /><b>No products yet</b>When Bro &amp; Bro adds a product here, you see your share before customers can buy it.</p>}
     {products.length > 0 && <ul className="ex-list">{products.map(product => { const amount = product.amount == null ? null : Number(product.amount), before = product.before == null ? null : Number(product.before); return <li key={product.id}>
       <ProductThumb product={product} />
       <div><b>{product.name}</b><small>{[product.brand, product.pack, exact(product.price)].filter(Boolean).join(", ")}</small></div>
