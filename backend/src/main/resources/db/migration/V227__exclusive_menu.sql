@@ -48,3 +48,6 @@ CREATE TABLE supplier_payment_part (
     PRIMARY KEY (payment_id, receipt_id)
 );
 CREATE INDEX idx_supplier_payment_part_receipt ON supplier_payment_part (receipt_id);
+
+-- An early migration added a supplier with a fixed id. New ones must start after the highest.
+SELECT setval(pg_get_serial_sequence('vendor', 'id'), greatest((SELECT coalesce(max(id), 1) FROM vendor), nextval(pg_get_serial_sequence('vendor', 'id'))));

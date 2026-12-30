@@ -1,4 +1,6 @@
 export const EXPENSE_CATEGORIES = { INGREDIENTS: "Ingredients", PACKAGING: "Packaging", SALARIES: "Salaries", UTILITIES: "Utilities", RENT: "Rent", MAINTENANCE: "Maintenance", TRANSPORT: "Transport", COMMISSION: "Commission", OTHER: "Other" };
+/** STOCK comes only with a bill of the exclusive menu, so it can't be chosen by hand. */
+export const categoryName = category => (category === "STOCK" ? "Exclusive menu stock" : EXPENSE_CATEGORIES[category] || category);
 export const BILL_ACCEPT = "image/jpeg,image/png,image/webp,application/pdf";
 const MAX_BYTES = 8 * 1024 * 1024;
 

@@ -37,6 +37,7 @@ export const ADMIN_NAVIGATION = [
   ] },
   { section: "Menu management", icon: BowlFoodIcon, items: [
     { to: "/admin/menu", label: "Menu Items", icon: BowlFoodIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
+    { to: "/admin/exclusive-menu", label: "Bro & Bro Exclusive Menu", icon: GiftIcon, roles: [ROLE.SUPER_ADMIN] },
     { to: "/admin/extra-income", operators: "only", label: "Bro & Bro Exclusive Menu", icon: GiftIcon, roles: [ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/menu-categories", label: "Category Management", icon: TagIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
     { to: "/admin/menu-bulk-upload", label: "Bulk Menu Upload", icon: MicrosoftExcelLogoIcon, roles: [ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER] },
@@ -110,6 +111,8 @@ export function applyOperatorNavigation(groups, operatorView) {
   const shown = item => item.operators === undefined || item.operators === (operatorView ? "only" : "never");
   return groups.map(group => ({ ...group, items: group.items.filter(shown) })).filter(group => group.items.length);
 }
+/** For a super admin: everything but the pages made for an operator, who sees our side of them differently. */
+export const withoutOperatorPages = groups => groups.map(group => ({ ...group, items: group.items.filter(item => item.operators !== "only") })).filter(group => group.items.length);
 /** Is this address one of the pages an operator doesn't have? */
 export const hiddenFromOperator = pathname => ADMIN_NAVIGATION.some(group => group.items.some(item => item.operators === "never" && (pathname === item.to || pathname.startsWith(`${item.to}/`))));
 

@@ -4,11 +4,11 @@ import { ArrowDownIcon, ArrowUpIcon, BasketIcon, CaretDownIcon, CaretLeftIcon, C
 import { apiClient } from "@/services";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { BillThumb, BillViewer, ItemList, shortDate, today } from "@/components/admin/ExpenseBills";
-import { EXPENSE_CATEGORIES, PERIODS, comparisonRange, comparisonText, groupByDate, periodLabel, periodRange, priceChange, quantityText, rupees, shiftMonth } from "@/lib/expenseBills";
+import { PERIODS, categoryName, comparisonRange, comparisonText, groupByDate, periodLabel, periodRange, priceChange, quantityText, rupees, shiftMonth } from "@/lib/expenseBills";
 
 const ledger = "/api/admin/location-expenses", bills = "/api/admin/expense-bills";
 const get = async (url, params) => (await apiClient.get(url, { params })).data;
-const ICONS = { INGREDIENTS: BasketIcon, PACKAGING: PackageIcon, SALARIES: UsersIcon, UTILITIES: LightningIcon, RENT: HouseLineIcon, MAINTENANCE: WrenchIcon, TRANSPORT: TruckIcon, COMMISSION: PercentIcon };
+const ICONS = { INGREDIENTS: BasketIcon, PACKAGING: PackageIcon, SALARIES: UsersIcon, UTILITIES: LightningIcon, RENT: HouseLineIcon, MAINTENANCE: WrenchIcon, TRANSPORT: TruckIcon, COMMISSION: PercentIcon, STOCK: PackageIcon };
 function CategoryIcon({ category }) { const Icon = ICONS[category] || ReceiptIcon; return <Icon weight="duotone" aria-hidden="true" />; }
 const count = (n, one, many) => `${n} ${Number(n) === 1 ? one : many}`;
 function Sheet({ onClose, children }) {
@@ -56,7 +56,7 @@ export default function ExpenseHistory({ locationId, baseKey, range, onChanged }
 
   return <>
     {categories.length > 0 && <div className="kh-cats" role="group" aria-label="Filter by category">{categories.map(c => <button type="button" key={c.category} className="kh-cat" aria-pressed={category === c.category} onClick={() => { setCategory(v => v === c.category ? null : c.category); show("expenses"); }}>
-      <CategoryIcon category={c.category} />{EXPENSE_CATEGORIES[c.category] || c.category} <b>{rupees(c.amount)}</b>{category === c.category && <XIcon aria-label="Remove filter" />}</button>)}</div>}
+      <CategoryIcon category={c.category} />{categoryName(c.category)} <b>{rupees(c.amount)}</b>{category === c.category && <XIcon aria-label="Remove filter" />}</button>)}</div>}
     <section data-testid="expense-history">
       <div role="tablist" aria-label="View" className="kh-tabs">{[["expenses", "Expenses"], ["items", "Items"], ["suppliers", "Suppliers"]].map(([k, v]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => show(k)}>{v}</button>)}</div>
       <div className="kh-search"><MagnifyingGlassIcon aria-hidden="true" />
@@ -94,7 +94,7 @@ function Expenses({ locationId, baseKey, range, q, category, onOpen }) {
       <h3 className="kh-day">{shortDate(g.date)}</h3>
       <ul className="kh-rows">{g.rows.map(x => <li key={x.id}><button type="button" className={`kh-row ${x.voided ? "kh-void" : ""}`} onClick={() => onOpen(x)}>
         <span className="kh-mark"><CategoryIcon category={x.category} /></span>
-        <span className="kh-main"><span className="kh-name">{x.vendorName || x.description}</span><span className="kh-sub">{x.voided ? "Voided" : x.matchedItems ? `Bought ${x.matchedItems}` : x.vendorName && x.summary || EXPENSE_CATEGORIES[x.category] || x.category}</span></span>
+        <span className="kh-main"><span className="kh-name">{x.vendorName || x.description}</span><span className="kh-sub">{x.voided ? "Voided" : x.matchedItems ? `Bought ${x.matchedItems}` : x.vendorName && x.summary || categoryName(x.category)}</span></span>
         <span className="kh-end"><span className="kh-amount">{rupees(x.amount)}</span>{x.itemCount > 0 && <span className="kh-sub">{count(x.itemCount, "item", "items")}</span>}</span>
       </button></li>)}</ul>
     </div>)}
@@ -139,7 +139,7 @@ function ExpenseReceipt({ expense: x, locationId, baseKey, onItem, onClose, onVo
   const cancel = useMutation({ mutationFn: () => apiClient.post(`${ledger}/${x.id}/void`, { reason: reason.trim() }, { params: { locationId } }), onSuccess: onVoided });
   const b = bill.data;
   return <Sheet onClose={onClose}>
-    <p className="kh-h pr-10">{EXPENSE_CATEGORIES[x.category] || x.category}</p>
+    <p className="kh-h pr-10">{categoryName(x.category)}</p>
     <div className="kh-receipt">
       <header><DialogTitle className="kh-title">{x.vendorName || x.description}</DialogTitle>
         <p>{b?.billNumber && `Bill ${b.billNumber}, `}{shortDate(x.expenseDate)}</p>{b?.vendorGstin && <p>GSTIN {b.vendorGstin}</p>}</header>
@@ -149,7 +149,8 @@ function ExpenseReceipt({ expense: x, locationId, baseKey, onItem, onClose, onVo
     </div>
     {x.voided && <p className="kh-note">Voided because: {x.voidReason}</p>}
     {b && <div className="flex items-center gap-3"><BillThumb bill={b} locationId={locationId} onOpen={() => setViewing(true)} /><div><p className="kh-name m-0">Original bill</p>{b.items.length > 0 && <p className="kh-note">Tap any item above to see what you paid before.</p>}</div></div>}
-    {!x.voided && (voiding ? <form onSubmit={e => { e.preventDefault(); cancel.mutate(); }}>
+    {x.category === "STOCK" && !x.voided && <p className="kh-note">This is a stock bill of the exclusive menu. To undo it, open Bro &amp; Bro Exclusive Menu, then Stock bills.</p>}
+    {!x.voided && x.category !== "STOCK" && (voiding ? <form onSubmit={e => { e.preventDefault(); cancel.mutate(); }}>
       <label className="kh-field">Why is this entry wrong?<input required maxLength={240} value={reason} onChange={e => setReason(e.target.value)} /></label>
       {cancel.isError && <p role="alert" className="kh-error kh-gap">Unable to void this expense. Please try again.</p>}
       <div className="kh-actions"><button type="submit" className="kh-btn kh-danger flex-1" disabled={cancel.isPending || !reason.trim()}>Void expense</button><button type="button" className="kh-btn flex-1" onClick={() => setVoiding(false)}>Keep it</button></div>
