@@ -78,7 +78,7 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
     }
     private static String reason(org.junit.jupiter.api.function.Executable action){return assertThrows(ResponseStatusException.class,action).getReason();}
     private OperatorOnboardingController.Invitation request(){
-        return new OperatorOnboardingController.Invitation(1L,"Fixture Services","Fixture Contact","test@example.invalid","9876543210",7,java.util.List.of("Accounts@example.invalid"),true,"WEEKLY");
+        return new OperatorOnboardingController.Invitation(1L,"Fixture Services","Fixture Contact","test@example.invalid","9876543210",7,java.util.List.of("Accounts@example.invalid"),true,"DAILY");
     }
     private OperatorOnboardingController.Application form(String token){
         return new OperatorOnboardingController.Application(token,"Fixture Services","Fixture","LLP","Fixture address",null,"12345678901234",true,"Fixture Services","Fixture Bank","000000123456","000000123456","TEST0123456");
@@ -222,11 +222,11 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         var invite=controller.invite(request(),admin);long id=((Number)invite.get("id")).longValue();String token=(String)invite.get("token");
         assertEquals(java.util.List.of("accounts@example.invalid"),online.terms().get("cc"));
         var page=online.open(open(token)).getBody();String hash=(String)page.get("offerHash");
-        assertEquals(TERMS,page.get("terms"));assertEquals("WEEKLY",page.get("settlementCycle"));
+        assertEquals(TERMS,page.get("terms"));assertEquals("DAILY",page.get("settlementCycle"));
         // Our own fees are never told to the operator, on the page or in the document.
         assertFalse(page.toString().toLowerCase().contains("commission"));
         String review=text(online.document(open(token)).getBody());
-        assertTrue(review.contains("Every week")&&review.contains("credited Rs 40")&&review.contains("Not signed by you yet"),review);
+        assertTrue(review.contains("For each business day")&&review.contains("credited Rs 40")&&review.contains("Awaiting signature"),review);
         assertFalse(review.contains("7%")||review.contains("10%")&&!review.contains("100%"),review);
         assertEquals("sign_agreement_to_submit",reason(()->controller.submit(form(token))));
         assertEquals("terms_changed_reload",reason(()->online.sign(signing(token,"other","123456","000000123456"),http)));
@@ -241,7 +241,7 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         assertEquals(true,online.open(open(token)).getBody().get("signed"));
         assertEquals("already_accepted",reason(()->online.sign(signing(token,hash,"123456","000000123456"),http)));
         String signed=text(online.signed(id).getBody());
-        assertTrue(signed.contains("Signed by both sides")&&signed.contains("ending 3456")&&signed.contains("Fixture Director")&&signed.contains("For the operator"),signed);
+        assertTrue(signed.contains("Signed by both parties")&&signed.contains("ending 3456")&&signed.contains("Fixture Director")&&signed.contains("For the operator"),signed);
         assertFalse(signed.contains("000000123456"));
 
         // A correction keeps the bank account and needs a new signature.
@@ -262,7 +262,7 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         var model=db.queryForMap("SELECT platform_commission,space_commission,settlement_cycle FROM location_operating_model_revision WHERE location_id=1");
         assertEquals(0,new BigDecimal("8").compareTo((BigDecimal)model.get("platform_commission")));
         assertEquals(0,new BigDecimal("10").compareTo((BigDecimal)model.get("space_commission")));
-        assertEquals("WEEKLY",model.get("settlement_cycle"));
+        assertEquals("DAILY",model.get("settlement_cycle"));
         Authentication operator=mock(Authentication.class);when(operator.getName()).thenReturn("+919876543210");
         var mine=online.mine(1L,operator);assertEquals(1,mine.size());assertTrue(online.mine(2L,operator).isEmpty());
         long copy=((Number)mine.get(0).get("id")).longValue();

@@ -286,11 +286,11 @@ public class OperatorOnlineAgreementController {
 
     private static void offered(Map<String, Object> row, List<PartnerAgreementPdf.Fact> facts) {
         facts.add(new PartnerAgreementPdf.Fact("Food court", (String) row.get("location_name")));
-        facts.add(new PartnerAgreementPdf.Fact("You receive", "Your making cost plus the profit you expect, as explained in this agreement"));
-        facts.add(new PartnerAgreementPdf.Fact("Paid to you", switch ((String) row.get("settlement_cycle")) {
-            case "DAILY" -> "Every day";
-            case "MONTHLY" -> "Every month";
-            default -> "Every week";
+        facts.add(new PartnerAgreementPdf.Fact("Payout", "Making cost plus profit, as set out in this agreement"));
+        facts.add(new PartnerAgreementPdf.Fact("Payment", switch ((String) row.get("settlement_cycle")) {
+            case "DAILY" -> "For each business day, one day after the payment gateway settles";
+            case "MONTHLY" -> "Monthly";
+            default -> "Weekly";
         }));
     }
 

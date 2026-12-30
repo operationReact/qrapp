@@ -199,10 +199,10 @@ public class OperatorOnboardingController {
         var a=lockAdmin(id);if(!"SUBMITTED".equals(a.get("status")))throw conflict("application_not_submitted");
         if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM operator_agreement WHERE onboarding_id=? AND state IN ('ISSUED','EXECUTION_RECORDED'))",Boolean.class,id)))throw conflict("cancel_unsigned_agreement_before_changing_application");
         String token=issueToken();
-        // They sign again after a correction, so the link carries the wording of today. Applications from before online signing get the usual rates.
+        // They sign again after a correction, so the link carries the wording of today. Applications from before online signing get the usual rates. Payouts are made for each business day.
         db.update("""
             UPDATE operator_onboarding SET terms_id=?,offered_at=now(),opened_at=NULL,agreement_required=false,platform_commission=coalesce(platform_commission,7),
-              space_commission=coalesce(space_commission,10),settlement_cycle=coalesce(settlement_cycle,'WEEKLY') WHERE id=?
+              space_commission=coalesce(space_commission,10),settlement_cycle='DAILY' WHERE id=?
             """,latestTerms(),id);
         db.update("UPDATE operator_onboarding SET status='CHANGES_REQUIRED',review_note=?,invite_hash=?,invite_expires_at=now()+interval '7 days',updated_at=now() WHERE id=?",required(request.note(),1000),digest(token),id);
         audit(id,"CHANGES_REQUIRED",auth.getName());return Map.of("id",id,"token",token);
