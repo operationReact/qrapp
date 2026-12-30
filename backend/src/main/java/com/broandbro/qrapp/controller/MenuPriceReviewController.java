@@ -60,7 +60,7 @@ public class MenuPriceReviewController {
 
     // ---- For the operator ----
 
-    /** Sends items for approval. What is already approved with the same numbers is left out, and an older request for the same item is replaced. */
+    /** Sends items for approval. An older request for the same item is replaced. What is already approved with the same numbers is left out, which takes such a request back. */
     @PostMapping
     @PreAuthorize(SENDERS)
     @Transactional
@@ -74,18 +74,24 @@ public class MenuPriceReviewController {
             throw bad(rows.stream().filter(BulkMenuRowDto::hasErrors).findFirst().map(row -> row.getErrors().get(0)).map(error -> error.column() + ": " + error.message()).orElseThrow());
         var pricer = uploads.pricer(request.locationId());
         var changed = rows.stream().filter(row -> !pricer.onMenu(row).map(item -> approved(item, row, pricer.operator())).orElse(false)).toList();
+        int takenBack = 0;
+        for (BulkMenuRowDto row : rows) takenBack += replaceOpen(request.locationId(), row);
+        if (changed.isEmpty() && takenBack > 0) return Map.of("items", 0, "alreadyApproved", rows.size());
         if (changed.isEmpty()) throw bad(rows.size() == 1 ? "This item is already approved with these numbers." : "Every item here is already approved with these numbers.");
         String note = text(request.note(), false), file = request.fileName() == null || request.fileName().isBlank() ? "Menu" : request.fileName().trim();
         Long id = db.queryForObject("INSERT INTO menu_price_review(location_id, file_name, created_by) VALUES (?, ?, ?) RETURNING id",
                 Long.class, request.locationId(), file.substring(0, Math.min(200, file.length())), auth.getName());
         for (BulkMenuRowDto row : changed) {
-            db.update("UPDATE menu_price_review_item i SET status = 'REPLACED', decided_at = now() FROM menu_price_review r WHERE r.id = i.review_id AND r.location_id = ? AND i.status IN " + OPEN
-                    + " AND lower(i.name) = lower(?) AND lower(i.category) = lower(?)", request.locationId(), row.getName(), row.getCategoryName());
             Long item = db.queryForObject("INSERT INTO menu_price_review_item(review_id, row_number, name, category, details, cost, profit_percent) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
                     Long.class, id, row.getRowNumber(), row.getName(), row.getCategoryName(), write(row), row.getCost(), row.getProfitPercent());
             if (note != null) say(item, true, note, row.getCost(), row.getProfitPercent(), auth);
         }
         return Map.of("id", id, "items", changed.size(), "alreadyApproved", rows.size() - changed.size());
+    }
+
+    private int replaceOpen(Long locationId, BulkMenuRowDto row) {
+        return db.update("UPDATE menu_price_review_item i SET status = 'REPLACED', decided_at = now() FROM menu_price_review r WHERE r.id = i.review_id AND r.location_id = ? AND i.status IN " + OPEN
+                + " AND lower(i.name) = lower(?) AND lower(i.category) = lower(?)", locationId, row.getName(), row.getCategoryName());
     }
 
     /** Everything still open, and what was decided in the last 60 days. */

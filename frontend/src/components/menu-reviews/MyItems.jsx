@@ -41,7 +41,7 @@ export function MyItems({ locationId, own, adding, onAdding }) {
       </>}
     </section>
     {item && <ItemSheet key={item.id} item={item} own={own} locationId={locationId} onAgain={() => { setOpened(null); setAgain(item); }} onClose={() => setOpened(null)} />}
-    {again && <RequestSheet item={{ name: again.name, category: { name: again.category }, estimatedCost: again.cost, sent: { description: again.description, isVeg: again.isVeg } }} profit={Number(again.profitPercent)} own={own} locationId={locationId} onClose={() => setAgain(null)} />}
+    {again && <RequestSheet item={{ name: again.name, category: { name: again.category }, estimatedCost: again.cost, waiting: again.status === "WAITING", onMenu: Boolean(again.onMenu), sent: { description: again.description, isVeg: again.isVeg } }} profit={Number(again.profitPercent)} own={own} locationId={locationId} onClose={() => setAgain(null)} />}
     {adding && <RequestSheet own={own} locationId={locationId} onClose={() => onAdding(false)} />}
   </main>;
 }
@@ -72,7 +72,7 @@ function ItemSheet({ item, own, locationId, onAgain, onClose }) {
     </form>
     {(problem || reply.isError) && <p role="alert" className="iv-alert">{problem || reviewError(reply.error, "It wasn't sent. Try again.")}</p>}
     {asked ? <footer className="iv-foot"><button type="submit" form="menu-answer" className="kh-btn kh-go" disabled={reply.isPending}>{reply.isPending ? "Sending…" : "Send answer"}</button></footer>
-      : item.status !== "WAITING" && <footer className="iv-foot"><button type="button" className="kh-btn" onClick={onAgain}>{item.status === "APPROVED" ? "Ask to change the cost or profit" : "Send again with changes"}</button></footer>}
+      : <footer className="iv-foot"><button type="button" className="kh-btn" onClick={onAgain}>{item.status === "WAITING" ? "Edit cost or profit" : item.status === "APPROVED" ? "Ask to change the cost or profit" : "Send again with changes"}</button></footer>}
   </Sheet>;
 }
 ItemSheet.propTypes = { own: PropTypes.bool, item: PropTypes.object.isRequired, locationId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]).isRequired, onAgain: PropTypes.func.isRequired, onClose: PropTypes.func.isRequired };
