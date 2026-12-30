@@ -54,11 +54,16 @@ class OperatorEmailServiceTest {
     }
     private static final OperatorEmailService.Look LOOK=new OperatorEmailService.Look("https://api.example.invalid/art/abc/","Fixture <Owner>","Designated Partner");
     @Test void suggestionsComeToUsAndTheAnswerGoesBackWithALink(){
-        var ours=OperatorEmailService.message(new OperatorEmailService.SuggestionsMail("Fixture\nSpaces","Asha Rao","asha@example.invalid",java.util.List.<String[]>of(new String[]{"1. Notice","60 days please"})));
+        var notice=new OperatorEmailService.Change("1. Notice","60 days <please>","We meet monthly","Thirty days. "+"More words here. ".repeat(30));
+        var ours=OperatorEmailService.message(new OperatorEmailService.SuggestionsMail("Fixture\nSpaces","Asha Rao","asha@example.invalid","the partner agreement",java.util.List.of(notice,new OperatorEmailService.Change(null,"Close on Sundays",null,null)),"https://broandbro.in/admin/partners"));
         assertEquals("admin@broandbro.in",ours.recipient());
         assertEquals("asha@example.invalid",ours.replyTo());
-        assertFalse(ours.subject().contains("\n"));
-        assertTrue(ours.text().contains("1. Notice\n60 days please"));
+        assertEquals("Your reply needed: Fixture Spaces asked for 2 changes to the agreement",ours.subject());
+        assertTrue(ours.text().contains("Suggestion 1 of 2\nPart 1. Notice\nAsha wrote: 60 days <please>\nWhy: We meet monthly\nThe agreement says now: Thirty days."),ours.text());
+        assertTrue(ours.text().contains("Suggestion 2 of 2\nA new point\nAsha wrote: Close on Sundays\n\nReply to both suggestions:\nhttps://broandbro.in/admin/partners"),ours.text());
+        assertTrue(ours.html().contains("60 days &lt;please&gt;")&&ours.html().contains("\u2026")&&ours.html().contains("href=\"https://broandbro.in/admin/partners\""));
+        // A reply to the email would reach them, not us, so it must not be invited.
+        assertFalse(ours.html().contains("Just reply to this email"));assertTrue(ours.html().contains("isn&#39;t counted as your answer"));
         var answer=OperatorEmailService.message(new OperatorEmailService.AnswerMail("asha@example.invalid",java.util.List.of("legal@example.invalid"),"Asha <Rao>","Fixture","https://broandbro.in/partner-onboarding#token=abc","4 January",1,1,LOOK));
         assertTrue(answer.text().contains("We agreed to 1")&&answer.text().contains("#token=abc")&&answer.html().contains("#token=abc"));
         assertTrue(answer.text().contains("We've signed the new wording."));

@@ -500,7 +500,7 @@ class PartnerOnboardingDatabaseTest {
         var waiting = ask(token, new Suggestion(0, " Make it 60 days ", "We meet monthly"), new Suggestion(1, "You arrange it", null), new Suggestion(null, "Close on Sundays", null)).body();
         assertEquals(true, waiting.get("waiting"));
         assertEquals(List.of("SENT", "SENT", "SENT"), suggestions(waiting).stream().map(item -> item.get("status")).toList());
-        verify(email).sendSuggestions(argThat(mail -> mail.partner().equals("Fixture Spaces") && mail.changes().size() == 3 && mail.changes().get(0)[0].equals("1. Notice") && mail.changes().get(0)[1].equals("Make it 60 days")));
+        verify(email).sendSuggestions(argThat(mail -> mail.partner().equals("Fixture Spaces") && mail.changes().size() == 3 && mail.changes().get(0).part().equals("1. Notice") && mail.changes().get(0).want().equals("Make it 60 days")));
         assertTrue(db.queryForObject("SELECT expires_at > now() + interval '50 days' FROM partner_onboarding", Boolean.class), "the link stays open while they wait");
 
         // Nothing can be signed, sent again or invited over while we owe an answer.
