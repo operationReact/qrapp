@@ -205,7 +205,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET,  "/api/recommendations/cart").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/recommendations/cart").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/recommendations/interactions").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/cart/suggestions").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/cart/suggestions", "/orders/cart-check").permitAll()
 
                         .requestMatchers(
                                 HttpMethod.POST,

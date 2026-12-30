@@ -114,4 +114,13 @@ class RazorpayWebhookServiceTest {
                 .isEqualTo(RazorpayWebhookService.ProcessingResult.IGNORED);
         verify(orderService, never()).markOrderPaidByRazorpayOrderId("order_x", "pay_x");
     }
+
+    @Test
+    void heldMoneyDoesNotSendAnOrderToTheKitchen() {
+        when(eventRepository.claimEvent("evt_8", "payment.authorized", "order_1", "pay_1")).thenReturn(1);
+        RazorpayWebhookService service = new RazorpayWebhookService(eventRepository, orderService, refundService, walletService, orders);
+        assertThat(service.process("evt_8", "payment.authorized", "pay_1", "order_1"))
+                .isEqualTo(RazorpayWebhookService.ProcessingResult.IGNORED);
+        verify(orderService, never()).markOrderPaidByRazorpayOrderId("order_1", "pay_1");
+    }
 }

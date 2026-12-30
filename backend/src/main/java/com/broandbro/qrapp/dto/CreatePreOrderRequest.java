@@ -26,6 +26,9 @@ public class CreatePreOrderRequest {
     @Valid
     private List<Item> items;
 
+    /** The total the customer was shown, in rupees. The order is refused when it would cost more. */
+    private java.math.BigDecimal expectedTotal;
+
     /** Optional promotion code to apply */
     private String promotionCode;
 

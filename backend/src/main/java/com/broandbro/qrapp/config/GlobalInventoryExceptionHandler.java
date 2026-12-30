@@ -118,6 +118,12 @@ public class GlobalInventoryExceptionHandler {
         return new ResponseEntity<>(body, HttpStatus.BAD_REQUEST);
     }
 
+    /** Without this, the catch-all below can answer 500 for an order the customer only needs to look at again. */
+    @ExceptionHandler(com.broandbro.qrapp.exception.OrderValidationException.class)
+    public ResponseEntity<?> handleOrderValidation(com.broandbro.qrapp.exception.OrderValidationException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("code", ex.getErrorCode(), "message", ex.getMessage()));
+    }
+
     /** Without this, the catch-all below answers 500 for an ordinary low balance. */
     @ExceptionHandler(com.broandbro.qrapp.exception.InsufficientBalanceException.class)
     public ResponseEntity<?> handleLowBalance(com.broandbro.qrapp.exception.InsufficientBalanceException ex) {

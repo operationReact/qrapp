@@ -23,7 +23,8 @@ import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { useCart } from "@/context/CartContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
-import { createOrder } from "@/services/order-service";
+import { cancelMyOrder, checkCart, createOrder } from "@/services/order-service";
+import { cartCheckLines, chargesMoreThanShown, isCartOutdated } from "@/lib/cartCheck";
 import { paymentConfigOptions } from "@/query/options/orders";
 import { formatCurrency } from "@/lib/utils";
 import { getCurrentUser } from "@/services/auth-service";
@@ -84,6 +85,7 @@ function CartPage() {
     removeItem,
     closeDrawer,
     clearCart,
+    refreshPrices,
     appliedPromotion,
     applyPromotion,
     removePromotion,
@@ -114,8 +116,29 @@ function CartPage() {
       ].filter(Boolean)
     : [];
 
+  // The saved cart can be older than today's menu, so the server prices it again each time this page is opened or returned to.
+  const [priceChanges, setPriceChanges] = useState([]);
+  const checkedLines = cartCheckLines(cart);
+  const { refetch: recheckCart } = useQuery({
+    queryKey: ["cart-check", activeLocationId, checkedLines],
+    queryFn: async () => {
+      const checked = await checkCart(activeLocationId, checkedLines);
+      const changes = refreshPrices(cart, checked);
+      if (changes.length) setPriceChanges((shown) => [...shown.filter((old) => !changes.some((now) => now.key === old.key)), ...changes]);
+      return checked;
+    },
+    enabled: Boolean(activeLocationId) && cart.length > 0,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
+    retry: 1,
+  });
+  const shownChanges = priceChanges.filter((change) => cart.some((line) => String(line.lineKey ?? line.id) === change.key && !line.unavailable));
+  const unavailableLines = cart.filter((line) => line.unavailable);
+
   // Compute directly from cart so it updates on every cart state change
-  const total = cart.reduce((sum, i) => sum + Number(i.price) * i.quantity, 0);
+  const total = cart.reduce((sum, i) => sum + (i.unavailable ? 0 : Number(i.price) * i.quantity), 0);
 
   // ── Promotion engine ────────────────────────────────────────────────────
   const {
@@ -275,6 +298,8 @@ function CartPage() {
       return;
     }
 
+    if (unavailableLines.length > 0) return;
+
     // Guard: PreOrderOnly items cannot go through regular checkout
     const preOrderItems = cart.filter(isPreOrderOnly);
     if (preOrderItems.length > 0) {
@@ -316,6 +341,7 @@ function CartPage() {
         items,
         phone,
         paymentMethod: selectedPaymentMethod,
+        expectedTotal: Number(totalAfterDiscount.toFixed(2)),
         promotionCode: appliedPromotion?.code ?? undefined,
         byocCampaignId:
           !appliedPromotion && byocDiscount?.campaignId
@@ -358,6 +384,12 @@ function CartPage() {
       }
 
       const { payment } = res;
+      if (chargesMoreThanShown(payment?.amount, totalAfterDiscount)) {
+        cancelMyOrder(res.orderId).catch(() => {});
+        recheckCart();
+        alert("The price of your order has changed, so nothing was charged. Check the new total and place your order again.");
+        return;
+      }
       if (responsePaymentMethod === "PHONEPE") {
         // The cart stays until PhonePe confirms the payment on /payment-return.
         openPhonePe(payment, { kind: "CART", awardedCoupons: res?.awardedCoupons ?? [] });
@@ -419,6 +451,10 @@ function CartPage() {
         typeof err?.response?.data === "string"
           ? err.response.data
           : err?.response?.data?.message || err?.message || "Payment Failed";
+      if (isCartOutdated(err)) {
+        recheckCart();
+        queryClient.invalidateQueries({ queryKey: ["checkout-promotions"] });
+      }
       if (selectedPaymentMethod === "WALLET") walletGetBalance().then((r) => setWalletBalance(Number(r?.balance ?? 0))).catch(() => {});
       alert("Your order wasn't placed.\n" + message);
     } finally {
@@ -484,6 +520,23 @@ function CartPage() {
                 ))}
               </section>
             </div>
+          )}
+
+          {(shownChanges.length > 0 || unavailableLines.length > 0) && (
+            <section role="status" data-testid="cart-changes" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+              <h2 className="font-semibold">Your cart was updated</h2>
+              <ul className="mt-1 space-y-1">
+                {shownChanges.map((change) => (
+                  <li key={change.key}>{change.name} is now <strong>{formatCurrency(change.to)}</strong> (was {formatCurrency(change.from)})</li>
+                ))}
+                {unavailableLines.map((line) => <li key={line.lineKey ?? line.id}>{line.name} isn&apos;t on the menu now</li>)}
+              </ul>
+              {unavailableLines.length > 0 && (
+                <Button size="sm" variant="outline" className="mt-2.5 min-h-11 bg-white" onClick={() => unavailableLines.forEach((line) => removeItem(line.lineKey ?? line.id))}>
+                  Remove {unavailableLines.length === 1 ? "it" : "them"} to continue
+                </Button>
+              )}
+            </section>
           )}
 
           {cart.length > 0 && <CartRecommendations />}
@@ -747,7 +800,7 @@ function CartPage() {
                   <Button
                     size="lg"
                     onClick={needsTopUp ? () => navigate({ to: "/wallet", search: { need: walletShortBy, from: "cart" } }) : handleCheckout}
-                    disabled={submitting || (!!user?.token && (paymentConfigLoading || (!selectedPaymentMethod && !needsTopUp)))}
+                    disabled={submitting || unavailableLines.length > 0 || (!!user?.token && (paymentConfigLoading || (!selectedPaymentMethod && !needsTopUp)))}
                     className="sm:w-1/2 h-full max-w-2xs font-medium!"
                   >
                     {!user?.token ? (pendingSocial ? "Complete profile & continue" : "Sign in to continue") : needsTopUp ? "Add money to wallet" : <>Place Order{" "}{formatCurrency(discount > 0 ? totalAfterDiscount : total)}</>}
