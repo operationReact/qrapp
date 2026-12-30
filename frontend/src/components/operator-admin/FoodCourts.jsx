@@ -21,7 +21,7 @@ FoodCourts.propTypes = { query: PropTypes.object.isRequired, invites: PropTypes.
 
 /** Who runs one food court, and how often they are paid. */
 export function FoodCourtSheet({ place, operators, invites, onInvite, onClose }) {
-  const client = useQueryClient(), [model, setModel] = useState(place.operatingModel || ""), [operatorId, setOperatorId] = useState(place.operatorId ? String(place.operatorId) : ""), [cycle, setCycle] = useState(place.settlementCycle || "WEEKLY");
+  const client = useQueryClient(), [model, setModel] = useState(place.operatingModel || ""), [operatorId, setOperatorId] = useState(place.operatorId ? String(place.operatorId) : ""), [cycle, setCycle] = useState(place.settlementCycle || "DAILY");
   const theirs = model === "OPERATOR_MANAGED", ready = model === "SELF_OPERATED" || (theirs && operatorId && cycle), wasTheirs = place.operatingModel === "OPERATOR_MANAGED", leaves = wasTheirs && (!theirs || operatorId !== String(place.operatorId)), invite = openInvite(place, invites);
   const same = model === place.operatingModel && (!theirs || (operatorId === String(place.operatorId) && cycle === place.settlementCycle));
   const save = useMutation({ mutationFn: () => saveFoodCourt(place.id, { operatingModel: model, operatorId: theirs ? Number(operatorId) : null, settlementCycle: theirs ? cycle : null, expectedRevisionId: place.revisionId ?? null }), onSuccess: () => { toast.success("Saved"); client.invalidateQueries({ queryKey: OPERATORS_KEY }); client.invalidateQueries({ queryKey: ["item-pricing"] }); onClose(); } });

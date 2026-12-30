@@ -19,7 +19,7 @@ import "@/styles/signature-pad.css";
 import "@/styles/operator-admin.css";
 
 const key = ["admin", "operating-models"], queryKey = [...key, "onboarding"];
-const AGREEMENT = { queryKey: ["operator-terms"], draft: OPERATOR_TERMS_DRAFT, save: approveOperatorTerms, title: "Your agreement, for every operator", paper: "Food court operator agreement", other: "operator", check: "Check the examples, payment, cash and notice parts, and have a lawyer and your CA read it.", newer: "There's a newer draft. It says who pays for offers and milestone rewards." };
+const AGREEMENT = { queryKey: ["operator-terms"], draft: OPERATOR_TERMS_DRAFT, save: approveOperatorTerms, title: "Your agreement, for every operator", paper: "Food court operator agreement", other: "operator", check: "Check the examples, payment, cash and notice parts, and have a lawyer and your CA read it.", newer: "There's a newer draft. It is written formally, and covers offers, our exclusive products and the priority of the operator's menu." };
 const day = value => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }).format(new Date(value));
 
 /** Food court operators on their way in: the agreement they sign, who was invited, and what waits for us. */

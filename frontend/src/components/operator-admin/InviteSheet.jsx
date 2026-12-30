@@ -5,7 +5,7 @@ import { CaretDownIcon } from "@phosphor-icons/react";
 import { Choice, Field, Sheet } from "@/components/exclusive/Parts";
 import { CopyList } from "@/components/partner-admin/PartnerInvite";
 import { goodEmail } from "@/lib/partnerAdmin";
-import { CYCLES, EMPTY_INVITE, inviteError, inviteProblem } from "@/lib/operatorAdmin";
+import { EMPTY_INVITE, inviteError, inviteProblem } from "@/lib/operatorAdmin";
 import { invitePlaces } from "@/lib/operatorWorkspace";
 import { inviteOperator, sendOperatorLinkAgain } from "@/services/operator-onboarding-service";
 
@@ -13,7 +13,7 @@ const DAYS = [["1", "1 day"], ["3", "3 days"], ["7", "7 days"]];
 
 /** Everything one invitation needs. Sending again can also correct a wrong email or number. */
 export function InviteSheet({ locations, invites, previous, terms, onSign, onAgain, onPlace, onSent, onClose }) {
-  const [form, setForm] = useState(() => previous ? { ...EMPTY_INVITE, locationId: String(previous.locationId), businessName: previous.businessName || "", contactName: previous.contactName || "", email: previous.email || "", phone: previous.phone || "", settlementCycle: previous.settlementCycle || "WEEKLY" } : EMPTY_INVITE);
+  const [form, setForm] = useState(() => previous ? { ...EMPTY_INVITE, locationId: String(previous.locationId), businessName: previous.businessName || "", contactName: previous.contactName || "", email: previous.email || "", phone: previous.phone || "" } : EMPTY_INVITE);
   const [typedCc, setCc] = useState(null), [always, setAlways] = useState(false), [tried, setTried] = useState(false);
   const cc = typedCc ?? [...new Set([...(terms.data?.cc || []), ...(previous?.cc || "").split("\n").filter(Boolean)])];
   const signed = Boolean(terms.data?.signerName), places = invitePlaces(locations, invites), off = locations.filter(place => !place.active), badCc = cc.some(email => !goodEmail(email)) || cc.length > 10, problem = inviteProblem(form);
@@ -33,7 +33,7 @@ export function InviteSheet({ locations, invites, previous, terms, onSign, onAga
       {field("businessName", "Business name", { maxLength: 200 })}
       <div className="xm-grid">{field("contactName", "Contact person", { maxLength: 160 })}{field("phone", "WhatsApp number", { type: "tel", inputMode: "tel", maxLength: 20 })}</div>
       {field("email", "Email address", { type: "email", inputMode: "email", autoCapitalize: "none", maxLength: 254 })}
-      <div className="xm-field"><span>They are paid</span><Choice label="They are paid" value={form.settlementCycle} options={Object.entries(CYCLES)} onChange={value => change("settlementCycle", value)} /></div>
+      <p className="xm-soft">Paid for each business day, one day after the payment gateway settles.</p>
       <details className="xm-more fco-card" open={badCc || undefined}><summary><span>Copies and link time<small>{cc.length ? `Copy to ${cc.length}` : "No copies"}, works for {DAYS.find(([key]) => key === form.validityDays)[1]}</small></span><CaretDownIcon weight="bold" aria-hidden="true" /></summary><div className="fco-stack">
         <div className="xm-field"><span>Link works for</span><Choice label="Link works for" value={form.validityDays} options={DAYS} onChange={value => change("validityDays", value)} /></div>
         <div className="kh pa fco-cc"><span>Copy to</span><CopyList value={cc} onChange={setCc} />{badCc && <span className="xm-wrong" role="alert">{cc.length > 10 ? "Copy up to 10 people." : "Check the email in red."}</span>}{cc.length > 0 && <label className="pa-check"><input type="checkbox" checked={always} onChange={event => setAlways(event.target.checked)} />Copy these people every time</label>}</div></div></details>

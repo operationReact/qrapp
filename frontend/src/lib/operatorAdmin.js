@@ -19,7 +19,7 @@ export const inviteError = (error, fallback) => { const code = error?.response?.
 
 export const STAGES = { invited: "Invited", opened: "Opened", signed: "Signed", approved: "Approved", live: "Live" };
 export const CYCLES = { DAILY: "Daily", WEEKLY: "Weekly", MONTHLY: "Monthly" };
-export const EMPTY_INVITE = { locationId: "", businessName: "", contactName: "", email: "", phone: "", settlementCycle: "WEEKLY", validityDays: "7" };
+export const EMPTY_INVITE = { locationId: "", businessName: "", contactName: "", email: "", phone: "", settlementCycle: "DAILY", validityDays: "7" };
 const moment = value => new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" }).format(new Date(value));
 
 /** Where one operator stands: a stage with its own colour, one line, and whether it is our turn. */

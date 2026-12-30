@@ -78,7 +78,7 @@ final class PartnerAgreementPdf implements AutoCloseable {
             }
         }
         line(bold, 25, LEFT, 732, Color.WHITE, title);
-        line(plain, 11, LEFT, 711, new Color(0xF0, 0xC9, 0x7A), signed ? "Signed by both sides" : "For you to read. Not signed by you yet.");
+        line(plain, 11, LEFT, 711, new Color(0xF0, 0xC9, 0x7A), signed ? "Signed by both parties" : "For review. Awaiting signature.");
         y = 662;
     }
 
@@ -147,7 +147,7 @@ final class PartnerAgreementPdf implements AutoCloseable {
         room(250 + record.size() * 13); // Both signatures stay together.
         line(bold, 17, LEFT, y, WINE, "Signatures");
         y -= 18;
-        line(plain, 10.5f, LEFT, y, SOFT, "Both sides sign this agreement electronically.");
+        line(plain, 10.5f, LEFT, y, SOFT, "This agreement is signed electronically by both parties.");
         float top = y - 26, half = (WIDTH - 28) / 2;
         y = Math.min(party(LEFT, half, top, "For Bro & Bro", us), party(LEFT + half + 28, half, top, other, them)) - 16;
         for (String text : record) for (String part : wrap(plain, 8.5f, WIDTH, text)) { line(plain, 8.5f, LEFT, y, SOFT, part); y -= 12; }
