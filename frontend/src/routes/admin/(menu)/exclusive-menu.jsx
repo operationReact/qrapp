@@ -33,9 +33,8 @@ function Menu({ locationId }) {
   if (sheet?.kind === "upload") return <main className="xm-page"><Upload locationId={locationId} operatorRun={menu.operatorRun} onClose={close} /></main>;
   const owed = menu.suppliers.reduce((sum, supplier) => sum + Number(supplier.due), 0), item = sheet?.productId && menu.items.find(row => row.productId === sheet.productId);
   return <main className="xm xm-page">
-    <Month menu={menu} onAdd={() => setSheet({ kind: "item" })} onUpload={() => setSheet({ kind: "upload" })} onCopy={menu.others.length ? () => setSheet({ kind: "copy" }) : null} />
     <nav className="xm-tabs" aria-label="Exclusive menu">{[["items", "Items", shown(menu).length], ["bills", "Stock bills", menu.bills.length], ["suppliers", "Suppliers", owed > 0 ? money(owed) : menu.suppliers.length]].map(([key, name, count]) => <button key={key} type="button" aria-current={tab === key ? "page" : undefined} onClick={() => setTab(key)}>{name}<small data-owed={(key === "suppliers" && owed > 0) || undefined}>{count}</small></button>)}</nav>
-    {tab === "items" ? <Items menu={menu} onOpen={productId => setSheet({ kind: "item", productId })} onStock={productId => setSheet({ kind: "stock", productId })} />
+    {tab === "items" ? <><Month menu={menu} onAdd={() => setSheet({ kind: "item" })} onUpload={() => setSheet({ kind: "upload" })} onCopy={menu.others.length ? () => setSheet({ kind: "copy" }) : null} /><Items menu={menu} onOpen={productId => setSheet({ kind: "item", productId })} onStock={productId => setSheet({ kind: "stock", productId })} /></>
       : tab === "bills" ? <Bills menu={menu} locationId={locationId} onAdd={() => setSheet({ kind: "stock" })} onPay={(supplier, bill) => setSheet({ kind: "pay", supplier, bill })} />
         : <Suppliers menu={menu} locationId={locationId} onAdd={() => setSheet({ kind: "supplier" })} onEdit={supplier => setSheet({ kind: "supplier", supplier })} onPay={supplier => setSheet({ kind: "pay", supplier })} onStock={supplierId => setSheet({ kind: "stock", supplierId })} />}
     {sheet?.kind === "item" && <ItemSheet key={sheet.productId || "new"} menu={menu} item={item || null} locationId={locationId} onClose={close} onStock={() => setSheet({ kind: "stock", productId: sheet.productId })} />}
@@ -54,7 +53,7 @@ function Month({ menu, onAdd, onUpload, onCopy }) {
   return <section className="xm-hero" data-empty={empty || undefined}>
     {empty ? <div className="xm-hello"><h2>Your own menu, made to earn</h2><p>Buy it, price it, and share a little with the operator. The app does the sums.</p><Shelf /></div>
       : <div className="xm-month"><h2>You earned this month</h2><strong>{money(month.ours)}</strong><p>{sales > 0 ? `From ${money(sales)} of sales, ${month.sold} sold` : "Nothing sold yet this month"}</p>{split && <Split split={split} />}</div>}
-    <div className="xm-actions"><button type="button" onClick={onAdd}><PlusIcon weight="bold" aria-hidden="true" />Add item</button><button type="button" onClick={onUpload}><MicrosoftExcelLogoIcon weight="fill" aria-hidden="true" />Upload Excel</button>{onCopy && <button type="button" onClick={onCopy}><CopyIcon weight="bold" aria-hidden="true" />{empty ? "Copy from another food court" : "Copy"}</button>}</div>
+    <div className="xm-actions"><button type="button" onClick={onAdd}><PlusIcon weight="bold" aria-hidden="true" />Add item</button><button type="button" onClick={onUpload}><MicrosoftExcelLogoIcon weight="fill" aria-hidden="true" />Upload Excel</button>{onCopy && <button type="button" onClick={onCopy} aria-label={empty ? undefined : "Copy from another food court"}><CopyIcon weight="bold" aria-hidden="true" />{empty && "Copy from another food court"}</button>}</div>
   </section>;
 }
 Month.propTypes = { menu: whole, onAdd: action, onUpload: action, onCopy: PropTypes.func };
