@@ -178,20 +178,23 @@ public class ItemPricingController {
           WHERE o.created_at >= ? AND o.created_at < ? AND (CAST(? AS BIGINT) IS NULL OR o.location_id = ?)
             AND %s
         ), charged AS (
-          SELECT e.*, t.rate AS fee_tax, round((platform_fee + revenue_share) * t.rate / 100, 2) AS commission_tax FROM eligible e CROSS JOIN (SELECT CAST(? AS NUMERIC) AS rate) t
+          SELECT e.*, t.rate AS fee_tax, round((platform_fee + revenue_share) * t.rate / 100, 2) AS commission_tax,
+                 (e.model = 'OPERATOR_MANAGED' AND EXISTS (SELECT 1 FROM operator_order_credit k WHERE k.order_id = e.id)) AS agreed FROM eligible e CROSS JOIN (SELECT CAST(? AS NUMERIC) AS rate) t
         ), parts AS (
           SELECT c.*, oi.item_id, coalesce(oi.quantity, 0) AS quantity,
                  coalesce(coalesce(oi.total_customer_price, oi.line_total) / nullif(sum(coalesce(oi.total_customer_price, oi.line_total)) OVER (PARTITION BY c.id), 0),
                           1.0 / count(*) OVER (PARTITION BY c.id)) AS part,
                  nullif(coalesce(oi.cost_price_snapshot, mi.estimated_cost), 0) AS unit_cost, mi.name AS item_name,
                  coalesce(mi.product_type = 'RETAIL_PRODUCT', false) AS packed, oi.total_tax AS line_tax,
+                 coalesce(k.unit_amount, pc.unit_amount, 0) * coalesce(oi.quantity, 0) AS credit,
                  CASE WHEN c.model = 'OPERATOR_MANAGED' THEN k.bro_share_percent END AS own_share
           FROM charged c LEFT JOIN order_item oi ON oi.order_id = c.id LEFT JOIN menu_item mi ON mi.id = oi.item_id LEFT JOIN operator_item_credit k ON k.order_item_id = oi.id
+          LEFT JOIN operator_product_credit pc ON pc.order_item_id = oi.id
         ), lines AS (
-          -- A dish with a share of its own when it was sold uses that. The others share their order's fees.
-          SELECT p.*, CASE WHEN own_share IS NULL THEN platform_fee * part ELSE (sales - gst) * part * least(own_share, usual_fee) / 100 END AS line_platform,
-                 coalesce((sales - gst) * part * (own_share - least(own_share, usual_fee)) / 100, revenue_share * part) AS line_revenue,
-                 coalesce((sales - gst) * part * own_share / 100 * fee_tax / 100, commission_tax * part) AS line_fee_tax
+          -- A dish with a share of its own when it was sold uses that. The others share their order's fees. We sell our own products ourselves, so they carry no fee.
+          SELECT p.*, CASE WHEN agreed AND packed THEN 0 WHEN own_share IS NULL THEN platform_fee * part ELSE (sales - gst) * part * least(own_share, usual_fee) / 100 END AS line_platform,
+                 CASE WHEN agreed AND packed THEN 0 ELSE coalesce((sales - gst) * part * (own_share - least(own_share, usual_fee)) / 100, revenue_share * part) END AS line_revenue,
+                 CASE WHEN agreed AND packed THEN 0 ELSE coalesce((sales - gst) * part * own_share / 100 * fee_tax / 100, commission_tax * part) END AS line_fee_tax
           FROM parts p
         )
         """;
@@ -206,6 +209,10 @@ public class ItemPricingController {
         round(coalesce(sum(x.sales * x.part) FILTER (WHERE x.packed), 0), 2) AS "packedSales",
         round(coalesce(sum(coalesce(x.line_tax, x.gst * x.part)) FILTER (WHERE x.packed), 0), 2) AS "packedGst",
         round(sum(x.quantity * coalesce(x.unit_cost, 0)), 2) AS "foodCost",
+        -- Orders that pay the operator the approved cost and profit, whatever was left after our fees.
+        round(coalesce(sum((x.sales - x.gst - x.gateway) * x.part - x.line_platform - x.line_revenue - x.line_fee_tax) FILTER (WHERE x.agreed), 0), 2) AS "agreedLeft",
+        round(coalesce(sum(x.credit) FILTER (WHERE x.agreed), 0), 2) AS "agreedPaid",
+        round(coalesce(sum(x.quantity * coalesce(x.unit_cost, 0)) FILTER (WHERE x.agreed AND x.packed), 0), 2) AS "ownProducts",
         sum(x.quantity) AS "quantity", count(DISTINCT x.id) AS "orders",
         coalesce(sum(x.quantity) FILTER (WHERE x.unit_cost IS NULL), 0) AS "quantityWithoutCost",
         coalesce(bool_or(x.gateway_estimated), false) AS "gatewayEstimated"
@@ -254,10 +261,19 @@ public class ItemPricingController {
             BigDecimal fees = money(r, "platformFee").add(money(r, "revenueShare"));
             BigDecimal left = money(r, "sales").subtract(money(r, "gst")).subtract(money(r, "gateway"))
                     .subtract(fees).subtract(money(r, "commissionTax"));
-            BigDecimal profit = left.subtract(money(r, "foodCost"));
-            r.put("vendorReceives", vendor ? left : zero());
-            r.put("vendorProfit", vendor ? profit : zero());
-            r.put("broEarns", vendor ? fees : profit);
+            // Where a payout was approved the operator gets exactly that. What is left over, or missing, is ours, and so is the cost of our own products.
+            BigDecimal agreedLeft = money(r, "agreedLeft"), agreedPaid = money(r, "agreedPaid"), ours = money(r, "ownProducts");
+            r.remove("agreedLeft");
+            if (vendor) {
+                BigDecimal receives = left.subtract(agreedLeft).add(agreedPaid);
+                r.put("vendorReceives", receives);
+                r.put("vendorProfit", receives.subtract(money(r, "foodCost").subtract(ours)));
+                r.put("broEarns", fees.add(agreedLeft).subtract(agreedPaid).subtract(ours));
+            } else {
+                r.put("vendorReceives", zero());
+                r.put("vendorProfit", zero());
+                r.put("broEarns", left.subtract(money(r, "foodCost")));
+            }
             out.add(r);
         }
         return out;

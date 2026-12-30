@@ -74,6 +74,7 @@ class OperatorSettlementDatabaseTest extends OperatingModelDatabaseTest {
         assertThrows(ResponseStatusException.class,()->finance.approve(11,approval(),auth));
         assertThrows(ResponseStatusException.class,()->finance.requestPayout(11,auth));
         db.update("UPDATE operator_onboarding_bank SET verified_at=now(),verified_by='fixture',verification_reference='fixture' WHERE onboarding_id=99");
+        db.update("UPDATE operator_onboarding SET location_id=2 WHERE id=99"); // Their one bank account also pays for another food court.
         finance.requestPayout(11,auth);
         assertEquals("3456",db.queryForObject("SELECT beneficiary_last4 FROM operator_payout WHERE draft_id=11",String.class));
         assertThrows(ResponseStatusException.class,()->finance.requestPayout(11,auth));

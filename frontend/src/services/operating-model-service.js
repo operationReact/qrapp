@@ -12,9 +12,11 @@ export const settlementLinesOptions = id => read(["settlement-drafts", id, "line
 export const settlementFinanceOptions = id => read(["finance", id], `${finance}/drafts/${id}`, { refetchInterval: 15000 });
 export const refundsOptions = () => read("refund-adjustments", `${finance}/refunds`);
 export const ratesOptions = () => read("pricing-rates", "/api/admin/item-pricing/rates");
-export const revenueOptions = period => ({ queryKey: [...OPERATORS_KEY, "commission-review", period], queryFn: () => apiClient.get(`${base}/commission-review`, { params: period }).then(data) });
 
 export const registerOperator = body => apiClient.post(`${base}/operators`, body).then(data);
+export const editOperator = (id, body) => apiClient.patch(`${base}/operators/${id}`, body).then(data);
+export const removeOperator = (id, next) => apiClient.post(`${base}/operators/${id}/remove`, { next }).then(data);
+export const restoreOperator = id => apiClient.post(`${base}/operators/${id}/restore`).then(data);
 export const saveFoodCourt = (id, body) => apiClient.put(`${base}/locations/${id}`, body).then(data);
 export const addAccount = (id, body) => apiClient.post(`${base}/operators/${id}/accounts`, body).then(data);
 export const switchAccount = (id, userId, active) => apiClient.patch(`${base}/operators/${id}/accounts/${userId}`, null, { params: { active } }).then(data);

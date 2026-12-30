@@ -1,10 +1,12 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ArrowsClockwiseIcon, BankIcon, CaretDownIcon, DownloadSimpleIcon, HourglassMediumIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { RoleGuard } from "@/components/RoleGuard";
 import { today } from "@/components/admin/ExpenseBills";
+import { Tabs, Top } from "@/components/operator-admin/Parts";
+import { Payouts } from "@/components/operator-admin/Payouts";
 import { PayoutDetails, Steps } from "@/components/settlements/PayoutDetails";
 import { PERIODS, periodRange, rupees } from "@/lib/expenseBills";
 import { downloadBlob } from "@/lib/partnerReports";
@@ -13,7 +15,19 @@ import { FILTERS, addUp, bars, payoutsCsv, pick, stateOf } from "@/lib/settlemen
 import { checkSettlements, getSettlements } from "@/services/settlements-service";
 import "@/styles/settlements.css";
 
-export const Route = createFileRoute("/admin/settlements")({ component: () => <RoleGuard roles={[ROLE.SUPER_ADMIN]}><Settlements /></RoleGuard> });
+export const Route = createFileRoute("/admin/settlements")({
+  validateSearch: search => search.to === "operators" ? { to: "operators", ...(Number(search.operator) > 0 ? { operator: Number(search.operator) } : {}) } : {},
+  component: () => <RoleGuard roles={[ROLE.SUPER_ADMIN]}><SettlementsPage /></RoleGuard>,
+});
+
+/** Money coming in from Razorpay, and money going out to the food court operators. */
+function SettlementsPage() {
+  const { to, operator } = Route.useSearch(), navigate = useNavigate(), go = search => navigate({ to: "/admin/settlements", search });
+  return <div className="fco-page">
+    <div className="fco" style={{ display: "contents" }}><Top crumb="Finance" title="Settlements" /><div className="fco-body" style={{ paddingBottom: to ? undefined : 0 }}><Tabs label="Money in or out" value={to || "razorpay"} options={[["razorpay", "From Razorpay"], ["operators", "To operators"]]} onChange={key => go(key === "operators" ? { to: key } : {})} />{to && <Payouts operator={operator} onEveryone={() => go({ to })} />}</div></div>
+    {!to && <Settlements />}
+  </div>;
+}
 
 const zone = { timeZone: "Asia/Kolkata" };
 const dayText = new Intl.DateTimeFormat("en-IN", { ...zone, weekday: "short", day: "numeric", month: "short", year: "numeric" });
@@ -30,7 +44,7 @@ function Settlements() {
   const inAccount = pick(all, { account: both ? account : "all" }), rows = pick(inAccount, { state, search }), total = addUp(inAccount);
   const failed = inAccount.filter(row => row.status === "failed").length;
   return <main className="stl" data-testid="settlements-page">
-    <header><div><h1>Settlements</h1><p>Money Razorpay has paid into your bank account.</p></div>
+    <header><div><p>Money Razorpay has paid into your bank account.</p></div>
       <button type="button" className="stl-tool" onClick={() => check.mutate()} disabled={check.isPending}><ArrowsClockwiseIcon size={18} className={check.isPending ? "stl-spin" : undefined} />{check.isPending ? "Checking" : "Check now"}</button></header>
     <div className="stl-tabs" role="group" aria-label="Period">{Object.entries(PERIODS).map(([key, label]) => { const r = periodRange(key, today()); return <button key={key} type="button" aria-pressed={r.from === range.from && r.to === range.to} onClick={() => setRange(r)}>{label}</button>; })}</div>
     <div className="stl-dates"><label>From<input type="date" value={range.from} max={range.to} onChange={event => setRange({ ...range, from: event.target.value })} /></label><label>To<input type="date" value={range.to} min={range.from} max={today()} onChange={event => setRange({ ...range, to: event.target.value })} /></label></div>

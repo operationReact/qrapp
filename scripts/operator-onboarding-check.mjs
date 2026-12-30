@@ -94,7 +94,7 @@ try {
   for (const [width, height] of [[320, 640], [390, 844], [1280, 900]]) {
     const context = await browser.newContext({ viewport: { width, height }, hasTouch: width < 700, isMobile: width < 700, reducedMotion: "reduce", locale: "en-IN", serviceWorkers: "block" }), sent = [];
     let agreement = { company: { name: "Sample Director", title: "Director", signature: inked }, cc: ["accounts@example.invalid"] };
-    const rows = [row(2, "INVITED"), row(3, "INVITED", { openedAt: "2026-12-29T08:00:00Z" }), row(4, "SUBMITTED", signed), row(5, "CHANGES_REQUIRED", { reviewNote: "Correct the address" }), row(6, "APPROVED", { ...signed, bankVerifiedAt: soon }), row(7, "ACTIVE", { ...signed, bankVerifiedAt: soon, activatedAt: "2026-12-28T08:00:00Z" }), row(8, "INVITED", { emailStatus: "EMAIL_REJECTED" }), row(9, "REVOKED")];
+    const rows = [row(2, "INVITED"), row(3, "INVITED", { openedAt: "2026-12-29T08:00:00Z" }), row(4, "SUBMITTED", signed), row(5, "CHANGES_REQUIRED", { reviewNote: "Correct the address" }), row(6, "APPROVED", { ...signed, bankVerifiedAt: soon }), row(7, "ACTIVE", { ...signed, operatorId: 1, bankVerifiedAt: soon, activatedAt: "2026-12-28T08:00:00Z" }), row(8, "INVITED", { emailStatus: "EMAIL_REJECTED" }), row(9, "REVOKED")];
     await context.addInitScript(user => { localStorage.setItem("user", JSON.stringify({ ...user, token: "fixture-not-a-real-token", info: user })); }, person);
     await context.route("https://api.broandbro.in/**", route => {
       const request = route.request(), path = new URL(request.url()).pathname, give = (json, status = 200) => route.fulfill({ json, status, headers }), post = request.method() === "POST";
@@ -103,6 +103,7 @@ try {
       if (path === "/auth/me") return give(person);
       if (path === "/api/admin/operator-terms") { if (post) { const body = request.postDataJSON(); agreement = { ...agreement, version: 1, body: body.body, signerName: "Sample Director", signerTitle: "Director", signature: inked, approvedAt: "2026-12-29T09:00:00Z" }; } return give(agreement); }
       if (path === "/api/admin/operating-models/locations") return give([{ id: 1, name: "Sample Towers 1", active: true, operatingModel: "SELF_OPERATED" }, { id: 7, name: "Sample Towers 7", active: true, operatingModel: "OPERATOR_MANAGED", operatorId: 1, operatorName: "Sample" }]);
+      if (path === "/api/admin/operating-models/operators") return give([{ id: 1, legalName: "Live Kitchen", contactName: "Ravi Sample", contactPhone: "+919876543210", hasRecords: true }]);
       if (path === "/api/admin/operator-onboarding") { if (post) { rows.unshift(row(1, "INVITED")); return give({ id: 1, token }); } return give(rows); }
       if (path === "/api/admin/operator-onboarding/4/bank/verify") { rows.find(item => item.id === 4).bankVerifiedAt = soon; return give({}); }
       if (path === "/api/admin/operator-onboarding/8/email") return give({ message: "Email provider rejected the send." }, 503);
@@ -111,12 +112,11 @@ try {
     });
     const page = await context.newPage(); page.on("pageerror", error => { console.error(error); process.exitCode = 1; });
     const look = async name => { await page.waitForTimeout(500); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} ${name}: sideways scrolling`); await page.screenshot({ path: `${out}/admin-${width}-${name}.png`, animations: "disabled" }); };
-    await page.goto(`${origin}/admin/operators`); await page.getByRole("button", { name: "Invitations", exact: true }).click();
-    const area = page.getByLabel("Operator onboarding", { exact: true }); await area.getByText("Read and sign it once.").waitFor(); await look("1-start");
+    await page.goto(`${origin}/admin/operators`); let sheet = page.getByRole("dialog");
+    const people = page.getByTestId("operator-workspace"), invite = () => page.getByRole("button", { name: "Invite", exact: true }).click(), back = () => page.getByRole("button", { name: "Back", exact: true }).click(); await people.getByText("Live Kitchen").waitFor(); await look("1-start");
     // Nothing can go out before the agreement is signed.
-    await page.getByRole("button", { name: "Invite operator" }).first().click(); let sheet = page.getByRole("dialog"); await sheet.getByText("Read and sign the operator agreement first.").waitFor(); assert.ok(await sheet.getByRole("button", { name: "Send invitation" }).isDisabled());
-    await sheet.getByRole("button", { name: "Close" }).last().click(); await area.getByRole("button", { name: "Read and sign" }).click();
-    sheet = page.getByRole("dialog"); await sheet.getByRole("heading", { name: "Food court operator agreement" }).waitFor(); await look("2-agreement");
+    await invite(); await sheet.getByText("Sign the operator agreement first").waitFor(); assert.ok(await sheet.getByRole("button", { name: "Send invitation" }).isDisabled()); await sheet.getByRole("button", { name: "Read and sign" }).click();
+    await sheet.getByRole("heading", { name: "Food court operator agreement" }).waitFor(); await look("2-agreement");
     // Go to a part, change it in place, and add and remove one. The numbers stay in order.
     await sheet.getByLabel("Go to a part").selectOption({ label: "Promotional Offers and Milestone Rewards" }); await sheet.getByText("11 of 25").waitFor(); await sheet.getByText("The Operator bears no part of the cost of any promotion run by Bro & Bro and has no role in its management.").waitFor(); await look("2-offers");
     await sheet.getByLabel("Go to a part").selectOption({ label: "Approved Payout" }); await look("2-pay");
@@ -126,24 +126,25 @@ try {
     for (const need of ["making cost Rs 20, expected profit 100%. The Operator's profit is Rs 20. The final amount credited to the Operator is Rs 40", "Bro & Bro holds the final authority to approve", "Selling prices are determined and revised solely by Bro & Bro", "An item shall be listed for sale only after Bro & Bro has approved it", "No further deduction shall be made from it", "decided, managed and funded in full by Bro & Bro", "The Operator's Menu takes the highest priority", "The Operator has the right to flag any Exclusive Product", "necessary organisational support", "They are not held for a weekly or monthly cycle", "Timely payout is the responsibility of Bro & Bro", "shall be strictly followed at all times"]) assert.ok(words.includes(need), need);
     assert.doesNotMatch(words, /₹|[‘’“”–—]/, "The PDF can only print plain letters"); await look("2-text");
     await sheet.getByRole("button", { name: /^Next/ }).click(); await sheet.getByRole("checkbox").check(); await look("3-sign"); await sheet.getByRole("button", { name: "Save and sign" }).click();
-    await area.getByText(/^Signed by Sample Director/).waitFor(); assert.equal(sent.at(-1)[1].useCompanySignature, true); await look("4-list");
-    for (const label of ["Invited", "Opened", "Signed", "Correcting", "Approved", "Live"]) await area.locator(".pa-stage", { hasText: label }).first().waitFor();
-    assert.equal(await area.getByText("Food Business 9").count(), 0); await area.getByRole("button", { name: "Show cancelled (1)" }).click(); await area.getByText("Food Business 9").waitFor();
+    await sheet.waitFor({ state: "detached" }); assert.equal(sent.at(-1)[1].useCompanySignature, true);
+    await page.getByRole("button", { name: "Agreement and charges" }).click(); await sheet.getByText("Signed. Read, edit or sign again").waitFor(); await page.keyboard.press("Escape"); await sheet.waitFor({ state: "detached" }); await look("4-list");
+    for (const label of ["Invited", "Opened", "To check", "Correcting", "Approved", "Live"]) await people.locator(".fco-pill", { hasText: label }).first().waitFor();
+    assert.equal(await people.getByText("Food Business 9").count(), 0); await page.getByRole("button", { name: /^Removed/ }).click(); await people.getByText("Food Business 9").waitFor(); await people.locator(".fco-pill", { hasText: "Cancelled" }).waitFor(); await page.getByRole("button", { name: /^All/ }).click();
     if (width !== 320) await page.screenshot({ path: `${out}/admin-${width}-4-all.png`, fullPage: true, animations: "disabled" });
-    // A new invitation.
-    await page.getByRole("button", { name: "Invite operator" }).first().click(); sheet = page.getByRole("dialog"); await sheet.getByRole("button", { name: "Send invitation" }).click(); await sheet.getByText("Choose the food court.").waitFor();
-    assert.ok(await sheet.getByRole("radio", { name: /Sample Towers 7.*Already run by Sample/ }).isDisabled(), "One with an operator says why it can't be chosen");
-    await sheet.getByRole("radio", { name: /Sample Towers 1/ }).check(); await sheet.getByLabel("Business name").fill("Sample Food Services"); await sheet.getByLabel("Contact person").fill("Ravi Sample"); await sheet.getByLabel("WhatsApp number").fill("98765 43210"); await sheet.getByLabel("Email address").fill("ravi@example.invalid"); await sheet.getByText("one day after the payment gateway settles").waitFor(); await look("5-invite");
-    await sheet.getByRole("button", { name: "Send invitation" }).click(); await page.getByText("Emailed to ravi@example.invalid").first().waitFor();
-    const [invite, mail] = sent.slice(-2); assert.deepEqual([invite[0], invite[1].locationId, invite[1].settlementCycle, "platformCommission" in invite[1], "spaceCommission" in invite[1], invite[1].cc, mail], ["operator-onboarding", 1, "DAILY", false, false, ["accounts@example.invalid"], ["operator-onboarding/1/email", { token }]]);
-    await area.getByRole("button", { name: "Copy link" }).waitFor();
+    // A new invitation. Only a food court nobody runs can be chosen.
+    await invite(); assert.equal(await sheet.getByRole("radio", { name: /Sample Towers 7/ }).count(), 0); assert.ok(await sheet.getByRole("button", { name: "Send invitation" }).isDisabled());
+    await sheet.getByRole("radio", { name: /Sample Towers 1/ }).click(); await sheet.getByLabel("Business name").fill("Sample Food Services"); await sheet.getByLabel("Contact person").fill("Ravi Sample"); await sheet.getByLabel("WhatsApp number").fill("98765 43210"); await sheet.getByLabel("Email address").fill("ravi@example"); await sheet.getByRole("button", { name: "Send invitation" }).click(); await sheet.getByRole("alert").waitFor(); await sheet.getByLabel("Email address").fill("ravi@example.invalid"); await look("5-invite");
+    await sheet.getByRole("button", { name: "Send invitation" }).click(); await page.getByText("Invitation sent to ravi@example.invalid").first().waitFor();
+    const [made, mail] = sent.slice(-2); assert.deepEqual([made[0], made[1].locationId, made[1].settlementCycle, "platformCommission" in made[1], "spaceCommission" in made[1], made[1].cc, mail], ["operator-onboarding", 1, "DAILY", false, false, ["accounts@example.invalid"], ["operator-onboarding/1/email", { token }]]);
+    await page.mouse.move(1, 1); await page.getByText("Invitation sent to ravi@example.invalid").first().waitFor({ state: "detached" });
     // An email that fails still leaves a link to share.
-    const card = area.locator(".oa-cards > li", { hasText: "Food Business 8" }); await card.getByRole("button", { name: "Send again" }).click(); await page.getByRole("dialog").getByRole("button", { name: "Send invitation" }).click(); await page.getByText("The email didn't go out. Copy the link").waitFor(); await card.getByRole("link", { name: "WhatsApp" }).waitFor();
+    await people.locator("button.fco-row", { hasText: "Food Business 8" }).click(); await page.getByRole("button", { name: "Send link again" }).click(); await page.getByText("The email didn't go out. Copy the link").waitFor(); assert.equal(sent.at(-2)[0], "operator-onboarding/8/reissue"); assert.deepEqual(sent.at(-2)[1].cc, ["accounts@example.invalid"]);
+    assert.match(decodeURIComponent(await page.getByRole("link", { name: "WhatsApp" }).getAttribute("href")), new RegExp(token)); await look("5-failed");
+    await page.getByRole("button", { name: "Correct their email or number" }).click(); assert.equal(await sheet.getByLabel("Business name").inputValue(), "Food Business 8"); await page.keyboard.press("Escape"); await sheet.waitFor({ state: "detached" }); await back();
     // Check and approve.
-    await area.getByRole("button", { name: "Check and approve" }).click(); sheet = page.getByRole("dialog"); await sheet.getByText("Sample Food Services LLP").first().waitFor(); await look("6-check"); assert.ok(await sheet.getByRole("button", { name: "Approve" }).isDisabled());
-    page.once("dialog", dialog => dialog.accept()); await sheet.getByLabel("Bank verification evidence reference").fill("Cheque seen"); await sheet.getByRole("button", { name: "Verify bank account" }).click();
-    await sheet.getByRole("checkbox").check(); await sheet.getByRole("button", { name: "Approve" }).scrollIntoViewIfNeeded(); await look("7-approve"); await sheet.getByRole("button", { name: "Approve" }).click();
-    await sheet.waitFor({ state: "detached" }); assert.deepEqual(sent.slice(-2), [["operator-onboarding/4/approve", { verified: true }], ["operator-onboarding/4/email", { token }]]);
+    await people.locator("button.fco-row", { hasText: "Sample Towers 4" }).click(); await page.getByRole("button", { name: "Check and approve" }).click(); await sheet.getByText("Sample Food Services LLP").first().waitFor(); await look("6-check"); assert.ok(await sheet.getByRole("button", { name: "Approve", exact: true }).isDisabled());
+    await sheet.getByRole("checkbox", { name: "The bank account is theirs" }).click(); await sheet.getByRole("checkbox", { name: /I checked the papers/ }).click(); await look("7-approve"); await sheet.getByRole("button", { name: "Approve", exact: true }).click();
+    await sheet.waitFor({ state: "detached" }); assert.deepEqual(sent.slice(-3).map(item => item[0]), ["operator-onboarding/4/bank/verify", "operator-onboarding/4/approve", "operator-onboarding/4/email"]); assert.deepEqual(sent.at(-2)[1], { verified: true });
     await context.close();
   }
   console.log("Operator onboarding passed");

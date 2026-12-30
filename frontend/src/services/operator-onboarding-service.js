@@ -16,3 +16,6 @@ export const inviteOperator = payload => emailed(apiClient.post(path, payload));
 export const sendOperatorLinkAgain = (id, payload) => emailed(apiClient.post(`${path}/${id}/reissue`, payload));
 export const askOperatorToCorrect = (id, note) => emailed(apiClient.post(`${path}/${id}/request-changes`, { note }));
 export const approveOperator = (id, payload) => emailed(apiClient.post(`${path}/${id}/approve`, payload));
+export const getOperatorBank = id => apiClient.get(`${path}/${id}/bank`).then(data);
+export const saveOperatorBank = (id, bank) => apiClient.post(`${path}/${id}/bank`, bank).then(data);
+export const verifyOperatorBank = id => apiClient.post(`${path}/${id}/bank/verify`, { reference: "Checked in the app before approval" }).then(data);

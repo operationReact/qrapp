@@ -37,10 +37,11 @@ class ItemPricingDatabaseTest {
         db.execute("CREATE TABLE order_item_addon(order_item_id BIGINT, price_delta NUMERIC(10,2))");
         db.execute("CREATE TABLE operator_gateway_reconciliation(order_id BIGINT PRIMARY KEY, fee_including_tax NUMERIC(19,2))");
         db.execute("CREATE TABLE app_settings(key VARCHAR(128) PRIMARY KEY, value VARCHAR(1024) NOT NULL, description VARCHAR(512), updated_at TIMESTAMPTZ DEFAULT now())");
-        for (String file : List.of("V178__food_court_operating_models.sql", "V207__item_pricing.sql", "V220__operator_fixed_payout.sql", "V226__operator_item_cost_snapshot.sql", "V229__item_share.sql"))
+        for (String file : List.of("V178__food_court_operating_models.sql", "V207__item_pricing.sql", "V220__operator_fixed_payout.sql", "V226__operator_item_cost_snapshot.sql", "V229__item_share.sql", "V231__operator_removed.sql"))
             try (var in = new ClassPathResource("db/migration/" + file).getInputStream()) {
                 db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             }
+        db.execute("CREATE TABLE operator_product_credit(order_item_id BIGINT PRIMARY KEY, share_percent NUMERIC(5,2), unit_amount NUMERIC(10,2))");
         db.execute("INSERT INTO locations VALUES (1,'Vendor court',true),(2,'Own court',true),(3,'New court',true)");
         db.execute("INSERT INTO tax_profile VALUES (1,'GST_5_INTRA',true,5),(2,'NO_GST',true,0),(3,'GST_18',true,18)");
         db.execute("INSERT INTO food_court_operator(id,legal_name,created_by) VALUES (1,'Spicy Kitchen','test')");
@@ -116,6 +117,20 @@ class ItemPricingDatabaseTest {
         is("11", row, "platformFee"); is("10", row, "revenueShare");
     }
 
+    @Test void anApprovedPayoutIsWhatTheOperatorGets() {
+        db.execute("UPDATE menu_item SET operator_credit = 52.50 WHERE id = 11");
+        order(1, 1, "RAZORPAY", "105", "5"); line(1, 11, 1, "105");
+        var row = rows("locations").get(0); // ₹100 without GST, less ₹2.47 for the gateway: ₹52.50 is theirs and the rest is ours.
+        is("52.50", row, "vendorReceives"); is("17.50", row, "vendorProfit"); is("45.03", row, "broEarns");
+        // Our own product in the same order: they get their share, and its cost is ours.
+        db.execute("INSERT INTO menu_item(id,location_id,name,product_type,estimated_cost) VALUES (13,1,'Pickle','RETAIL_PRODUCT',60)");
+        order(3, 1, "PAY_AT_STALL", "210", "10"); line(3, 11, 1, "105"); line(3, 13, 1, "105");
+        db.execute("INSERT INTO operator_product_credit SELECT id, 20, 8 FROM order_item WHERE order_id = 3 AND item_id = 13");
+        db.execute("DELETE FROM orders WHERE id = 1");
+        row = rows("locations").get(0);
+        is("60.50", row, "vendorReceives"); is("25.50", row, "vendorProfit"); is("60", row, "ownProducts"); is("79.50", row, "broEarns"); is("7", row, "platformFee");
+    }
+
     @Test void packedProductsAndDaysAreSplitOut() {
         db.execute("INSERT INTO menu_item(id,location_id,name,product_type) VALUES (13,1,'Cola','RETAIL_PRODUCT')");
         order(1, 1, "RAZORPAY", "145", "14.76"); line(1, 11, 1, "105"); line(1, 13, 1, "40");
@@ -163,9 +178,10 @@ class ItemPricingDatabaseTest {
             assertThrows(ResponseStatusException.class, () -> controller.saveRates(bad, owner));
 
         // Giving a food court to an operator asks for no percentages.
-        db.execute("CREATE TABLE operator_onboarding(location_id BIGINT, status TEXT, user_id BIGINT, operator_id BIGINT)");
-        db.execute("ALTER TABLE users ADD COLUMN role TEXT, ADD COLUMN active BOOLEAN, ADD COLUMN token TEXT");
-        db.execute("CREATE TABLE user_location_access(user_id BIGINT, location_id BIGINT, active BOOLEAN)");
+        db.execute("CREATE TABLE operator_onboarding(id BIGINT, location_id BIGINT, status TEXT, user_id BIGINT, operator_id BIGINT)");
+        db.execute("CREATE TABLE location_admin_staff(user_id BIGINT, location_id BIGINT, operator_id BIGINT)");
+        db.execute("ALTER TABLE users ADD COLUMN role TEXT, ADD COLUMN active BOOLEAN, ADD COLUMN token TEXT, ADD COLUMN default_location_id BIGINT");
+        db.execute("CREATE TABLE user_location_access(user_id BIGINT, location_id BIGINT, role TEXT, active BOOLEAN, UNIQUE(user_id, location_id))");
         db.execute("CREATE TABLE IF NOT EXISTS food_court_operator_user(user_id BIGINT, operator_id BIGINT, active BOOLEAN)");
         var models = new OperatingModelController(db, null, null);
         models.configure(3L, new OperatingModelController.ModelRequest("OPERATOR_MANAGED", 1L, null, null, "WEEKLY", null), owner);
