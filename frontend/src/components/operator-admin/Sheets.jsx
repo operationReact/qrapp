@@ -13,10 +13,10 @@ import { approveOperator, askOperatorToCorrect, cancelOperatorInvite, getOperato
 import { Check, Chips, Effects, Field, Go, Picks, Ready, Sheet } from "./Parts";
 
 const digits = value => value.replace(/[^\d.]/g, ""), action = PropTypes.func.isRequired, one = PropTypes.object.isRequired;
-const Wrong = ({ change, say = workspaceError, text }) => change.isError && <p role="alert" className="fco-wrong">{say(change.error, text)}</p>;
+export const Wrong = ({ change, say = workspaceError, text }) => change.isError && <p role="alert" className="fco-wrong">{say(change.error, text)}</p>;
 Wrong.propTypes = { change: one, say: PropTypes.func, text: PropTypes.string.isRequired };
 /** Saves, reads everything about operators again, says so and closes. */
-function useSave(run, { said, after, onClose }) {
+export function useSave(run, { said, after, onClose }) {
   const client = useQueryClient();
   return useMutation({ mutationFn: run, onSuccess: async result => { for (const queryKey of [OPERATORS_KEY, ["item-pricing"]]) client.invalidateQueries({ queryKey }); if (said) toast.success(typeof said === "function" ? said(result) : said); onClose(); after?.(result); } });
 }

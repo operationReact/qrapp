@@ -5,6 +5,7 @@ import { PlusIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
 import { RoleGuard } from "@/components/RoleGuard";
 import { Ready, Tabs, Top } from "@/components/operator-admin/Parts";
 import { Courts, People, Person } from "@/components/operator-admin/People";
+import { AnswerSheet, AnsweredSheet } from "@/components/operator-admin/Suggestions";
 import { BankSheet, CancelSheet, ChargesSheet, CourtSheet, DetailsSheet, EditSheet, FixSheet, HandSheet, InviteSheet, LinkSheet, LoginSheet, RemoveSheet, ReviewSheet, SettingsSheet } from "@/components/operator-admin/Sheets";
 import { TermsSheet } from "@/components/partner-admin/PartnerInvite";
 import { OPERATOR_TERMS_DRAFT } from "@/content/operatorTermsDraft";
@@ -45,6 +46,8 @@ function OperatorsPage() {
     edit: () => person && <EditSheet person={person} onClose={close} />,
     cancel: () => person?.invite && <CancelSheet person={person} onDone={home} onClose={close} />,
     review: () => row && <ReviewSheet row={row} onFix={() => show("fix")} onBank={() => show("bank")} onMade={keep} onClose={close} />,
+    answer: () => person?.invite && <AnswerSheet person={person} onMade={keep} onClose={close} />,
+    answered: () => row && <AnsweredSheet row={row} onClose={close} />,
     fix: () => row && <FixSheet row={row} onMade={result => result?.id && keep(result)} onClose={close} />,
     details: () => person && <DetailsSheet person={person} onBank={() => show("bank")} onClose={close} />,
     bank: () => row && <BankSheet row={row} onClose={close} />,

@@ -24,6 +24,8 @@ public class OperatorEmailService {
     private static final String PARTNER_FROM="Bro & Bro <onboarding@broandbro.in>";
     private static final String PARTNER_REPLY_TO="admin@broandbro.in";
     private static final String PICTURES="https://broandbro.in/email/";
+    /** Our usual animations for an operator, when none were drawn with their name. */
+    public static final String OPERATOR_PICTURES=PICTURES+"operator-";
     private static final String KEY_PARAMETER="/broandbro/prod/email/resend-api-key";
     private final Environment environment;
     private final ObjectMapper json=new ObjectMapper();
@@ -45,7 +47,9 @@ public class OperatorEmailService {
     /** Something in the details needs the partner's attention. Only for the partner, never copied. */
     public record FixMail(String recipient,String contact,String note,Look look){}
     /** For us: a partner wants something changed before signing. Each change is a part of the agreement and what they want. */
-    public record SuggestionsMail(String partner,String contact,String partnerEmail,List<String[]> changes){}
+    public record SuggestionsMail(String partner,String contact,String partnerEmail,List<String[]> changes,String link){
+        public SuggestionsMail(String partner,String contact,String partnerEmail,List<String[]> changes){this(partner,contact,partnerEmail,changes,"https://broandbro.in/admin/partners");}
+    }
     /** Our answer to a partner's suggestions, with a new link to read and sign. */
     public record AnswerMail(String recipient,List<String> cc,String contact,String partner,String link,String openUntil,int agreed,int kept,Look look){}
     /** A party order for an operator. facts: a name and a value each. */
@@ -199,7 +203,7 @@ public class OperatorEmailService {
         String changes=count==1?"a change":count+" changes";
         var list=new StringBuilder();
         for(String[] change:mail.changes())list.append("\n\n").append(change[0]).append("\n").append(change[1]);
-        String text=mail.contact()+" from "+mail.partner()+" suggested "+changes+" to the agreement. They can sign after you reply."+list+"\n\nReply here:\nhttps://broandbro.in/admin/partners";
+        String text=mail.contact()+" from "+mail.partner()+" suggested "+changes+" to the agreement. They can sign after you reply."+list+"\n\nReply here:\n"+mail.link();
         return new Message(FROM,mail.partnerEmail(),PARTNER_REPLY_TO,List.of(),(mail.partner()+" suggested "+changes+" to the agreement").replaceAll("[\\r\\n]"," "),text,null,null,null);
     }
     static Message message(AnswerMail mail){
@@ -240,7 +244,7 @@ public class OperatorEmailService {
     }
     private static String picture(Look look,String own,String usual){return look==null||look.pictures()==null?PICTURES+usual+".png":look.pictures()+own+".gif";}
     /** The usual animation when none was drawn with their name. */
-    private static String operatorPicture(Look look,String film){return (look==null||look.pictures()==null?PICTURES+"operator-":look.pictures())+film+".gif";}
+    private static String operatorPicture(Look look,String film){return (look==null||look.pictures()==null?OPERATOR_PICTURES:look.pictures())+film+".gif";}
     private static String section(String colour,String html){return "<tr><td bgcolor=\""+colour+"\" style=\"padding:30px 28px 14px;background:"+colour+"\">"+html+"</td></tr>";}
     /** Short promises, two in a row where there's room and stacked on a phone. An odd last one takes the whole row. */
     private static String gets(String name,String[][] gets){return points("What "+name+" gets",gets);}

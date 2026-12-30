@@ -47,6 +47,11 @@
 .oj-next li::before{content:counter(next);position:absolute;left:0;top:0;z-index:1;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#fbe9c8;color:#7a4b00;font-size:14px;font-weight:600}
 .oj-next li:not(:last-child)::after{content:"";position:absolute;left:13px;top:28px;bottom:0;width:2px;background:var(--line)}
 .oj-next span{font-size:15px;color:var(--soft);overflow-wrap:anywhere}
+/* Asking for a change, under each part of the agreement */
+.oj-suggest{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:6px}
+.oj-suggest .po-mine{flex:1 0 100%}
+.oj .ag .po-mine p{font-size:15px;line-height:1.45}
+.oj .oj-new{width:100%;margin-top:10px}
 /* Each step comes in part by part */
 .oj .po-title h1,.oj .po-title p{animation:oj-rise .5s ease both}
 .oj .po-body>*{flex:none;animation:oj-rise .5s cubic-bezier(.2,.7,.3,1) backwards}

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import PropTypes from "prop-types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowsLeftRightIcon, CaretRightIcon, CheckIcon, CopyIcon, FileTextIcon, LinkBreakIcon, MagnifyingGlassIcon, PaperPlaneTiltIcon, PencilSimpleIcon, PhoneIcon, PlusIcon, TrashIcon, WalletIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
+import { ArrowsLeftRightIcon, CaretRightIcon, ChatCircleTextIcon, CheckIcon, CopyIcon, FileTextIcon, LinkBreakIcon, MagnifyingGlassIcon, PaperPlaneTiltIcon, PencilSimpleIcon, PhoneIcon, PlusIcon, TrashIcon, WalletIcon, WhatsappLogoIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { inviteError, linkFor, whatsAppLink } from "@/lib/operatorAdmin";
@@ -38,7 +38,7 @@ Courts.propTypes = { places: many, operators: many, invites: many, onOpen: actio
 
 /** One operator, or one person joining: everything about them and everything that can be done. */
 export function Person({ person, owed, link, onLink, onSheet }) {
-  const client = useQueryClient(), [drawing, setDrawing] = useState(null), { papers, invite } = person, live = person.group === "live", joining = person.group === "joining", editable = invite && ["INVITED", "CHANGES_REQUIRED"].includes(invite.status), url = link && linkFor(link.token, link.activation);
+  const client = useQueryClient(), [drawing, setDrawing] = useState(null), { papers, invite } = person, live = person.group === "live", joining = person.group === "joining", asked = Boolean(invite?.suggestionsAt) && joining, editable = invite && !asked && ["INVITED", "CHANGES_REQUIRED"].includes(invite.status), url = link && linkFor(link.token, link.activation);
   const copy = async text => { try { await navigator.clipboard.writeText(text); toast.success("Link copied"); } catch { toast.error("Couldn't copy the link. Try again."); } };
   // An invitation that goes out again carries the agreement of today.
   const again = useMutation({ mutationFn: () => sendOperatorLinkAgain(invite.id, editable ? { locationId: invite.locationId, businessName: invite.businessName, contactName: invite.contactName, email: invite.email, phone: invite.phone, settlementCycle: "DAILY", validityDays: 7, cc: (invite.cc || "").split("\n").filter(Boolean) } : undefined, setDrawing),
@@ -50,11 +50,14 @@ export function Person({ person, owed, link, onLink, onSheet }) {
     <section className="fco-card fco-who" aria-label={person.name}><div className="fco-row"><Avatar name={person.name} big /><span><b>{person.contact || "No contact person"}</b><small>{person.phone || "No phone number"}</small></span><i className="fco-pill" data-tone={person.tone}>{person.label}</i></div>
       {joining && <div data-tone={person.tone}><Steps at={person.step} label={person.label} /></div>}{invite && <p className="fco-soft">{person.text}</p>}
       {invite?.status === "SUBMITTED" && <button type="button" className="fco-btn" data-go onClick={() => onSheet("review")}><CheckIcon weight="bold" />Check and approve</button>}
-      {joining && invite.status !== "SUBMITTED" && <button type="button" className="fco-btn" data-go disabled={again.isPending} onClick={() => again.mutate()}><PaperPlaneTiltIcon weight="bold" />{drawing !== null ? `Drawing their animation, ${drawing}%` : again.isPending ? "Sending…" : "Send link again"}</button>}
+      {asked && <button type="button" className="fco-btn" data-go onClick={() => onSheet("answer")}><ChatCircleTextIcon weight="bold" />Reply to suggestions</button>}
+      {joining && !asked && invite.status !== "SUBMITTED" && <button type="button" className="fco-btn" data-go disabled={again.isPending} onClick={() => again.mutate()}><PaperPlaneTiltIcon weight="bold" />{drawing !== null ? `Drawing their animation, ${drawing}%` : again.isPending ? "Sending…" : "Send link again"}</button>}
       {(person.phone || live) && <div className="fco-three">{person.phone && <><a className="fco-btn" href={`tel:${person.phone}`}><PhoneIcon weight="bold" />Call</a><a className="fco-btn" target="_blank" rel="noopener noreferrer" href={whatsAppLink(person.phone, message)}><WhatsappLogoIcon weight="bold" />WhatsApp</a></>}
-        {joining && invite.status !== "SUBMITTED" && <button type="button" className="fco-btn" disabled={again.isPending} onClick={() => url ? copy(url) : again.mutate(undefined, { onSuccess: made => copy(linkFor(made.token, made.activation)) })}><CopyIcon weight="bold" />Link</button>}
+        {joining && !asked && invite.status !== "SUBMITTED" && <button type="button" className="fco-btn" disabled={again.isPending} onClick={() => url ? copy(url) : again.mutate(undefined, { onSuccess: made => copy(linkFor(made.token, made.activation)) })}><CopyIcon weight="bold" />Link</button>}
         {live && <button type="button" className="fco-btn" onClick={() => onSheet("edit")}><PencilSimpleIcon weight="bold" />Edit</button>}</div>}
       {editable && <button type="button" className="fco-link" onClick={() => onSheet("correct")}>Correct their email or number</button>}</section>
+
+    {papers?.answeredAt && !asked && <button type="button" className="fco-card fco-row" onClick={() => onSheet("answered")}><ChatCircleTextIcon className="fco-mark" weight="bold" aria-hidden="true" /><span><b>Suggestions and replies</b><small>{papers.tailored ? "Their agreement has wording agreed with them" : "You kept the wording as it was"}</small></span><CaretRightIcon weight="bold" aria-hidden="true" /></button>}
 
     {owed > 0 && <Link to="/admin/settlements" search={{ to: "operators", operator: person.id }} className="fco-card fco-row"><WalletIcon className="fco-mark" weight="bold" aria-hidden="true" /><span><b>{rupees(owed)} to pay</b><small>Opens Settlements in Finance</small></span><CaretRightIcon weight="bold" aria-hidden="true" /></Link>}
 

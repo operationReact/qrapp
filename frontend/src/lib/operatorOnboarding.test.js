@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addressOf, bankOf, detailsOf, draftOf, EMPTY_SIGNING, formFrom, gstFacts, passwordProblem, problemsOf, serverProblems, signingOf, typeFrom } from "./operatorOnboarding.js";
+import { addressOf, bankOf, detailsOf, draftOf, EMPTY_SIGNING, formFrom, gstFacts, passwordProblem, problemsOf, serverProblems, signingOf, suggestionParts, typeFrom } from "./operatorOnboarding.js";
 import { EMPTY_INVITE, inviteProblem, operatorState, whatsAppLink } from "./operatorAdmin.js";
 import { OPERATOR_TERMS_DRAFT } from "../content/operatorTermsDraft.js";
 
@@ -58,6 +58,12 @@ test("where an operator stands and whose turn it is", () => {
   const at = more => { const state = operatorState({ ...row, ...more }, now); return [state.stage, state.ours]; };
   assert.deepEqual([at({}), at({ openedAt: "2026-12-28T00:00:00Z" }), at({ status: "SUBMITTED" }), at({ status: "APPROVED" }), at({ status: "ACTIVE" })], [["invited", false], ["opened", false], ["signed", true], ["approved", false], ["live", false]]);
   assert.deepEqual([at({ inviteExpiresAt: "2026-12-01T00:00:00Z" }), at({ emailStatus: "EMAIL_REJECTED" }), at({ online: false }), at({ status: "CHANGES_REQUIRED", reviewNote: "x" })], [["expired", true], ["invited", true], ["expired", true], ["fix", false]]);
+});
+test("a suggestion is our turn until we reply, and points at a numbered part", () => {
+  const now = Date.parse("2026-12-30T00:00:00Z"), row = { status: "INVITED", online: true, contactName: "Ravi S", inviteExpiresAt: "2027-02-28T00:00:00Z", openedAt: "2026-12-29T00:00:00Z" };
+  assert.deepEqual([operatorState({ ...row, suggestionsAt: "2026-12-29T01:00:00Z" }, now), operatorState({ ...row, openedAt: null, answeredAt: "2026-12-29T02:00:00Z" }, now)].map(state => [state.stage, state.label, state.ours]), [["asked", "Suggestions", true], ["invited", "Replied", false]]);
+  assert.equal(operatorState({ ...row, status: "REVOKED", suggestionsAt: "x" }, now).stage, "off");
+  const parts = suggestionParts(OPERATOR_TERMS_DRAFT); assert.equal(parts.length, 25); assert.equal(parts[7].heading, "8. Approved Payout"); assert.ok(OPERATOR_TERMS_DRAFT.includes(`${parts[7].heading}\n${parts[7].text}`));
 });
 test("an invitation needs a food court, and a person, and no percentage", () => {
   const form = { ...EMPTY_INVITE, locationId: "1", businessName: "A", contactName: "B", email: "a@b.in", phone: "+91 98765 43210" };
