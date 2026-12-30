@@ -16,10 +16,12 @@ test("parts stay numbered in order when one is removed", () => {
 test("every word of the agreement is shown", () => {
   const words = text => text.replace(/[^A-Za-z0-9]+/g, " ").trim().split(" ");
   for (const { text } of clausesOf(OPERATOR_TERMS_DRAFT).clauses) {
-    const shown = blocksOf(text).map(b => b.type === "points" ? b.items.join(" ") : b.type === "examples" ? b.rows.map(r => `${r.name}: making cost ${r.making}, expected profit ${r.percent}. Your profit is ${r.profit}. The final amount credited to you is ${r.credited}.`).join(" ") : b.text).join(" ");
+    const shown = blocksOf(text).map(b => b.type === "points" ? b.items.join(" ") : b.type === "examples" ? b.rows.map(r => `${r.name}: making cost ${r.making}, expected profit ${r.percent}. The ${r.whose} profit is ${r.profit}. The final amount credited to ${r.to} is ${r.credited}.`).join(" ") : b.text).join(" ");
     assert.deepEqual(words(shown), words(text));
   }
   const pay = clausesOf(OPERATOR_TERMS_DRAFT).clauses;
-  assert.equal(blocksOf(pay[5].text).filter(b => b.type === "sum").length, 1);
-  assert.equal(blocksOf(pay[6].text)[0].rows.length, 3);
+  assert.equal(blocksOf(pay[6].text).filter(b => b.type === "sum").length, 1);
+  assert.equal(blocksOf(pay[7].text)[0].rows.length, 3);
+  // Agreements already signed say it the old way.
+  assert.equal(blocksOf("- Tea: making cost Rs 20, expected profit 100%. Your profit is Rs 20. The final amount credited to you is Rs 40.")[0].rows[0].to, "you");
 });

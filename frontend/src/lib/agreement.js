@@ -16,7 +16,7 @@ export const bodyOf = ({ intro, clauses }) => [intro, ...clauses.map((clause, n)
 /** A name the heading rule can read again: one line, short, and without a full stop at the end. */
 export const titleProblem = title => { const name = title.trim(); return !name ? "Give this part a name." : name.length > 90 ? "Use a shorter name." : name.endsWith(".") ? "Leave out the full stop at the end." : ""; };
 
-const EXAMPLE = /^- (.+?): making cost (Rs [\d,.]+), expected profit (\d+%)\. Your profit is (Rs [\d,.]+)\. The final amount credited to you is (Rs [\d,.]+)\.$/;
+const EXAMPLE = /^- (.+?): making cost (Rs [\d,.]+), expected profit (\d+%)\. (Your|The Operator's) profit is (Rs [\d,.]+)\. The final amount credited to (you|the Operator) is (Rs [\d,.]+)\.$/;
 /** What each line is, so it can be shown as what it is. No word is left out. */
 export function blocksOf(text) {
   const blocks = [];
@@ -24,7 +24,7 @@ export function blocksOf(text) {
     const line = raw.trim(), last = blocks.at(-1);
     if (!line) continue;
     const example = line.match(EXAMPLE);
-    if (example) { const [, name, making, percent, profit, credited] = example, row = { name, making, percent, profit, credited }; if (last?.type === "examples") last.rows.push(row); else blocks.push({ type: "examples", rows: [row] }); }
+    if (example) { const [, name, making, percent, whose, profit, to, credited] = example, row = { name, making, percent, whose: whose.replace("The ", ""), profit, to, credited }; if (last?.type === "examples") last.rows.push(row); else blocks.push({ type: "examples", rows: [row] }); }
     else if (line.startsWith("- ")) { if (last?.type === "points") last.items.push(line.slice(2)); else blocks.push({ type: "points", items: [line.slice(2)] }); }
     else blocks.push({ type: line.includes(" + ") && line.length < 70 && !/[.:;,]$/.test(line) ? "sum" : "words", text: line });
   }

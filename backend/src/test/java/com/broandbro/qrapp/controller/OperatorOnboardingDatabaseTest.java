@@ -226,7 +226,7 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         // Our own fees are never told to the operator, on the page or in the document.
         assertFalse(page.toString().toLowerCase().contains("commission"));
         String review=text(online.document(open(token)).getBody());
-        assertTrue(review.contains("Every week")&&review.contains("credited Rs 40")&&review.contains("Not signed by you yet"),review);
+        assertTrue(review.contains("Weekly")&&review.contains("credited Rs 40")&&review.contains("Awaiting signature"),review);
         assertFalse(review.contains("7%")||review.contains("10%")&&!review.contains("100%"),review);
         assertEquals("sign_agreement_to_submit",reason(()->controller.submit(form(token))));
         assertEquals("terms_changed_reload",reason(()->online.sign(signing(token,"other","123456","000000123456"),http)));
@@ -241,7 +241,7 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         assertEquals(true,online.open(open(token)).getBody().get("signed"));
         assertEquals("already_accepted",reason(()->online.sign(signing(token,hash,"123456","000000123456"),http)));
         String signed=text(online.signed(id).getBody());
-        assertTrue(signed.contains("Signed by both sides")&&signed.contains("ending 3456")&&signed.contains("Fixture Director")&&signed.contains("For the operator"),signed);
+        assertTrue(signed.contains("Signed by both parties")&&signed.contains("ending 3456")&&signed.contains("Fixture Director")&&signed.contains("For the operator"),signed);
         assertFalse(signed.contains("000000123456"));
 
         // A correction keeps the bank account and needs a new signature.
