@@ -1,32 +1,37 @@
 import { useState } from "react";
 import PropTypes from "prop-types";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react";
+import { Link } from "@tanstack/react-router";
+import { CaretLeftIcon, ListIcon, MagnifyingGlassIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import { AdminLocationSelector } from "@/components/admin/AdminSidebar";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useSidebar } from "@/components/ui/sidebar";
+import { usePageColor } from "@/hooks/usePageColor";
 import { dayText, ITEM_STATUS, money, operatorPaid, sliderEnd, statusText } from "@/lib/menuReviews";
-import { Art } from "./Art";
 
 const text = PropTypes.oneOfType([PropTypes.number, PropTypes.string]);
 
-/** The red card on top: what needs doing, and the ways to add items. `done` draws how far along it is. */
-export function Hero({ title, note, done, total, children }) {
-  return <section className="mr-hero">
-    <h1>{title}</h1><p>{note}</p>
-    {total > 0 && <div className="mr-done"><span><i style={{ width: `${done / total * 100}%` }} /></span><b>{done} of {total} done</b></div>}
-    {children && <div className="mr-hero-acts">{children}</div>}
-    <Art />
-  </section>;
+/** The page's one header: where you are, the location, the ways to add items, and the filters (`children`). It takes the place of the admin header. */
+export function Head({ title, note, onBack, actions, children }) {
+  const { toggleSidebar } = useSidebar();
+  usePageColor("#b81838");
+  return <header className="mr-head"><div className="mr-head-row">
+    {onBack ? <button type="button" className="mr-ib" aria-label="All menus" onClick={onBack}><CaretLeftIcon weight="bold" /></button> : <button type="button" className="mr-ib mr-nav" aria-label="Toggle navigation" onClick={toggleSidebar}><ListIcon weight="bold" /></button>}
+    <div className="mr-name" data-note={note ? true : undefined}><h1>{title}</h1>{note && <p>{note}</p>}<AdminLocationSelector variant="flat" /></div>{actions}
+  </div>{children}</header>;
 }
-Hero.propTypes = { title: PropTypes.string.isRequired, note: PropTypes.string, done: PropTypes.number, total: PropTypes.number, children: PropTypes.node };
+Head.propTypes = { title: PropTypes.string.isRequired, note: PropTypes.string, onBack: PropTypes.func, actions: PropTypes.node, children: PropTypes.node };
+
+export const Upload = () => <Link to="/admin/menu-bulk-upload" className="mr-ib" aria-label="Upload Excel" title="Upload Excel"><UploadSimpleIcon weight="bold" /></Link>;
 
 /** Filters by status. One with nothing in it is left out, unless it is the one being looked at. */
 export function Tabs({ items, status, onPick, theirs, first = "ALL" }) {
-  const count = key => (key === "ALL" ? items.length : items.filter(item => item.status === key).length), keys = first === "ALL" ? ["ALL", ...Object.keys(ITEM_STATUS)] : [...Object.keys(ITEM_STATUS), "ALL"];
-  return <div className="mr-tabs" role="group" aria-label="Show" data-side={theirs ? "theirs" : "ours"}>{keys.filter(key => key === "ALL" || key === status || count(key)).map(key => <button key={key} type="button" data-status={key} aria-pressed={status === key} onClick={() => onPick(key)}>
-    <i aria-hidden="true" />{key === "ALL" ? "All" : ITEM_STATUS[key][theirs ? "theirs" : "ours"]}<b>{count(key)}</b></button>)}</div>;
+  const count = key => (key === "ALL" ? items.length : items.filter(item => item.status === key).length), all = Object.keys(ITEM_STATUS), order = theirs ? ["ASKED", ...all.filter(key => key !== "ASKED")] : all, keys = first === "ALL" ? ["ALL", ...order] : [...order, "ALL"];
+  return <div className="mr-tabs" role="group" aria-label="Show">{keys.filter(key => key === "ALL" || key === status || count(key)).map(key => <button key={key} type="button" aria-pressed={status === key} onClick={() => onPick(key)}>
+    {key === "ALL" ? "All" : ITEM_STATUS[key][theirs ? "theirs" : "ours"]} {count(key)}</button>)}</div>;
 }
 Tabs.propTypes = { items: PropTypes.array.isRequired, status: PropTypes.string.isRequired, onPick: PropTypes.func.isRequired, theirs: PropTypes.bool, first: PropTypes.string };
 
-export const Find = ({ value, onChange }) => <div className="mr-find"><MagnifyingGlassIcon weight="bold" aria-hidden="true" /><input type="search" aria-label="Search items" placeholder="Item or category" value={value} onChange={e => onChange(e.target.value)} /></div>;
+export const Find = ({ value, onChange }) => <div className="mr-find"><MagnifyingGlassIcon weight="bold" aria-hidden="true" /><input type="search" aria-label="Search items" placeholder="Search" value={value} onChange={e => onChange(e.target.value)} /></div>;
 Find.propTypes = { value: PropTypes.string.isRequired, onChange: PropTypes.func.isRequired };
 
 /** The square every Indian menu uses: green for veg, brown for non-veg. */
@@ -37,21 +42,21 @@ export function Veg({ is }) {
 }
 Veg.propTypes = { is: PropTypes.oneOfType([PropTypes.string, PropTypes.bool]) };
 
-export function Sheet({ title, busy, onClose, children }) {
+export function Sheet({ title, note, action, busy, onClose, children }) {
   return <Dialog open onOpenChange={o => { if (!o && !busy) onClose(); }}>
     <DialogContent className="kh kh-sheet pf mr-sheet sm:max-w-md" initialFocus={false}>
-      <header className="iv-head"><DialogTitle className="kh-title">{title}</DialogTitle></header>{children}
+      <header className="iv-head"><div><DialogTitle className="kh-title">{title}</DialogTitle>{note && <p>{note}</p>}</div>{action}</header>{children}
     </DialogContent>
   </Dialog>;
 }
-Sheet.propTypes = { title: PropTypes.string.isRequired, busy: PropTypes.bool, onClose: PropTypes.func.isRequired, children: PropTypes.node };
+Sheet.propTypes = { title: PropTypes.string.isRequired, note: PropTypes.node, action: PropTypes.node, busy: PropTypes.bool, onClose: PropTypes.func.isRequired, children: PropTypes.node };
 
 /** What an item costs to make, and the profit on it, as one bar. */
 export function CostBar({ cost, profit, own }) {
   const paid = operatorPaid(cost, profit), gain = paid === null ? 0 : paid - Number(cost);
   return <div className="mr-cost">
     <div className="mr-bar" aria-hidden="true"><i style={{ flexGrow: paid ? Number(cost) : 1, background: "#4a4340" }} /><i style={{ flexGrow: gain, background: "#f0b94a" }} /></div>
-    <dl><div><dt>{own ? "Cost to make" : "Your cost"}</dt><dd>{paid === null ? "₹0" : money(cost)}</dd></div><div><dt>{own ? "Profit" : "Your profit"}{paid !== null && `, ${Number(profit)}% of cost`}</dt><dd>{money(gain)}</dd></div></dl>
+    <dl><div><dt>{own ? "Cost" : "Your cost"}</dt><dd>{paid === null ? "₹0" : money(cost)}</dd></div><div><dt>{own ? "Profit" : "Your profit"}{paid !== null && `, ${Number(profit)}% of cost`}</dt><dd>{money(gain)}</dd></div></dl>
   </div>;
 }
 CostBar.propTypes = { cost: text, profit: text, own: PropTypes.bool };
@@ -60,7 +65,7 @@ CostBar.propTypes = { cost: text, profit: text, own: PropTypes.bool };
 export function Payout({ cost, profit, approved, own }) {
   const paid = operatorPaid(cost, profit), sum = paid === null ? "₹0" : money(paid);
   return <div className="mr-pay" aria-live="polite">
-    <p>{own ? "Cost and profit together" : approved ? "You receive" : "You'll receive"}</p><strong key={sum}>{sum}</strong><span>for each one sold{!own && ", after all deductions"}</span>
+    <p>{own ? "Cost and profit together" : approved ? "You receive" : "You'll receive"}<span>for each one sold{!own && ", after all deductions"}</span></p><strong key={sum}>{sum}</strong>
     <CostBar cost={cost} profit={profit} own={own} />
     {!own && <small>Bro &amp; Bro pays all other charges and fees.</small>}
   </div>;
@@ -81,12 +86,13 @@ export function Talk({ messages, mine, them = "Operator" }) {
 }
 Talk.propTypes = { messages: PropTypes.array.isRequired, mine: PropTypes.bool, them: PropTypes.string };
 
-/** One number to slide, or to tap and type. `label` names it for a screen reader. */
+/** One number to slide, or to tap and type, on one line. `label` names it for a screen reader. */
 export function Slide({ name, note, label, unit, value, least, max, tone, onChange, children }) {
   const [end] = useState(() => max ?? sliderEnd(value, least)), top = Math.max(end, Math.ceil(Number(value) || 0)), at = Math.max(0, Number(value) || 0);
   return <div className="mr-slide" data-tone={tone} style={{ "--p": `${at / top * 100}%` }}>
-    <label><span>{name}{note && <small>{note}</small>}</span><b>{unit === "₹" && "₹"}<input type="number" inputMode="decimal" min="0" step="any" aria-label={label} placeholder="0" value={value} style={{ width: `${Math.max(2, value.length) + 1.6}ch` }} onChange={e => onChange(e.target.value)} onFocus={e => e.target.select()} />{unit === "%" && "%"}</b></label>
+    <span>{name}{note && <small>{note}</small>}</span>
     <input type="range" min="0" max={top} step="1" aria-label={`Slide ${name.toLowerCase()}`} value={at} onChange={e => onChange(e.target.value)} />
+    <label>{unit === "₹" && "₹"}<input type="number" inputMode="decimal" min="0" step="any" aria-label={label} placeholder="0" value={value} style={{ width: `${Math.max(1, value.length) + .4}ch` }} onChange={e => onChange(e.target.value)} onFocus={e => e.target.select()} />{unit === "%" && "%"}</label>
     {children}
   </div>;
 }
@@ -95,7 +101,7 @@ Slide.propTypes = { name: PropTypes.string.isRequired, note: PropTypes.string, l
 export function Numbers({ cost, profit, onCost, onProfit }) {
   return <div className="mr-slides">
     <Slide name="Cost to make" label="Cost to make (₹)" unit="₹" value={cost} least={100} tone="cost" onChange={onCost} />
-    <Slide name="Profit you expect" note="% of cost" label="Profit you expect (% of cost)" unit="%" value={profit} least={150} tone="profit" onChange={onProfit} />
+    <Slide name="Profit" note="% of cost" label="Profit you expect (% of cost)" unit="%" value={profit} least={150} tone="profit" onChange={onProfit} />
   </div>;
 }
 Numbers.propTypes = { cost: PropTypes.string.isRequired, profit: PropTypes.string.isRequired, onCost: PropTypes.func.isRequired, onProfit: PropTypes.func.isRequired };

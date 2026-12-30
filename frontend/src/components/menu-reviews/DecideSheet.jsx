@@ -1,7 +1,7 @@
 import { useState } from "react";
 import PropTypes from "prop-types";
 import { useMutation } from "@tanstack/react-query";
-import { ArrowCounterClockwiseIcon, SealCheckIcon, TrashIcon } from "@phosphor-icons/react";
+import { SealCheckIcon, TrashIcon } from "@phosphor-icons/react";
 import { isVendor, pricingChange, shareProblem, usualShare } from "@/lib/itemPricing";
 import { isOpen, money, movedNumbers, pricingForm, readNumbers, reviewError } from "@/lib/menuReviews";
 import { approveItems, askAboutItem, rejectItem } from "@/services/menu-review-service";
@@ -33,11 +33,11 @@ export function DecideSheet({ review, item, onDone, onDelete, onClose }) {
     act.mutate({ said: `Sent to the ${who}`, run: () => askAboutItem(review.id, item.id, { message: message.trim(), ...numbers }) });
   };
   const write = kind => { setProblem(""); act.reset(); setWriting(kind); };
-  return <Sheet title={item.name} busy={busy} onClose={onClose}>
+  const changed = open && !writing && (moved || form.price !== start.price || (form.share ?? "") !== (start.share ?? ""));
+  return <Sheet title={item.name} busy={busy} onClose={onClose} note={<>{!open && <Status item={item} />}{open ? "They sent" : ""} {money(item.cost)} cost + {Number(item.profitPercent)}% profit</>}
+    action={changed && <button type="button" className="mr-reset" onClick={() => { setProblem(""); setForm(pricingForm(item, terms)); }}>{moved ? "Use theirs" : "Reset"}</button>}>
     {stamped && <div className="mr-stamp" role="status"><span><SealCheckIcon weight="fill" aria-hidden="true" />Approved</span></div>}
     <div className="pf-body mr-item">
-      <div className="mr-sent"><Status item={item} /><span>They sent {money(item.cost)} + {Number(item.profitPercent)}% of cost</span>
-        {open && (moved || form.price !== start.price || (form.share ?? "") !== (start.share ?? "")) && <button type="button" onClick={() => { setProblem(""); setForm(pricingForm(item, terms)); }}><ArrowCounterClockwiseIcon weight="bold" />{moved ? "Use theirs" : "Reset"}</button>}</div>
       {item.description && <p className="mr-about">{item.description}</p>}
       <Talk messages={item.messages} them={who === "admin" ? "Admin" : "Operator"} />
       {writing ? <div className="mr-write">

@@ -67,9 +67,10 @@ function AdminLayoutContent() {
   const isFoodCourt = pathname.startsWith("/admin/food-court");
   const isCostExpenses = pathname === "/admin/cost-expenses" || pathname === "/admin/cost-expenses/";
   const isHallOfHappiness = pathname === "/admin/hall-of-happiness" || pathname === "/admin/hall-of-happiness/";
+  const isMenuReview = pathname === "/admin/menu-reviews" || pathname === "/admin/menu-reviews/"; // Its own header holds the title and the location.
   const everyFoodCourt = isPartnerManagement || isCostExpenses || pathname.startsWith("/admin/operators"); // Screens about all food courts at once: nothing to choose at the top.
   const drawsOwnTop = pathname.startsWith("/admin/operators") || pathname === "/admin/settlements"; // Their heading has the menu button, at every size.
-  const hideGenericHeader = drawsOwnTop || isDashboard || hasControlCenterShell || isGlobalProducts || isHallOfHappiness || isPartnerManagement;
+  const hideGenericHeader = drawsOwnTop || isDashboard || hasControlCenterShell || isGlobalProducts || isHallOfHappiness || isPartnerManagement || isMenuReview;
   const pageTitle = isKitchenQueue ? "Kitchen Queue" : isFoodCourt ? "Food Court Management" : undefined;
   const { user } = useAuth();
   const showTopBar = canAccessAdmin(user) && !isDashboard && !drawsOwnTop && !hasControlCenterShell && !isInvoiceManagement && !pageTitle && !isHallOfHappiness;

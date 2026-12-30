@@ -5,7 +5,7 @@ import { CheckIcon, TrashIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { deleteWords, reviewError } from "@/lib/menuReviews";
 import { deleteItems, MENU_REVIEW_KEYS, restoreItems } from "@/services/menu-review-service";
-import { Sheet } from "./ReviewParts";
+import { Find, Sheet } from "./ReviewParts";
 
 const LEAVING = 320; // the row folds away before the list is read again
 
@@ -37,11 +37,15 @@ export function DeleteSheet({ deletion, them }) {
 }
 DeleteSheet.propTypes = { deletion: PropTypes.object.isRequired, them: PropTypes.string.isRequired };
 
-export const SelectButton = ({ deletion }) => <button type="button" className="mr-select" aria-pressed={deletion.choosing} onClick={() => deletion.choose(!deletion.choosing)}>{deletion.choosing ? "Done" : "Select"}</button>;
+const SelectButton = ({ deletion }) => <button type="button" className="mr-select" aria-pressed={deletion.choosing} onClick={() => deletion.choose(!deletion.choosing)}>{deletion.choosing ? "Done" : "Select"}</button>;
 SelectButton.propTypes = { deletion: PropTypes.object.isRequired };
 
 export const Box = ({ on }) => <span className="mr-box" data-on={on || undefined} aria-hidden="true"><CheckIcon weight="bold" /></span>;
 Box.propTypes = { on: PropTypes.bool };
+
+/** Above the list: search, choosing, and what the sums on the right are. */
+export const Line = ({ search, onSearch, deletion, sums }) => <div className="mr-line"><Find value={search} onChange={onSearch} /><SelectButton deletion={deletion} /><span>{sums}</span></div>;
+Line.propTypes = { search: PropTypes.string.isRequired, onSearch: PropTypes.func.isRequired, deletion: PropTypes.object.isRequired, sums: PropTypes.string.isRequired };
 
 /** At the bottom while choosing. `shown` is what the filter and the search leave. */
 export function SelectDock({ deletion, shown }) {
