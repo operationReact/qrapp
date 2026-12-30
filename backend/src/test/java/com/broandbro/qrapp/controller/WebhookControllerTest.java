@@ -35,6 +35,19 @@ class WebhookControllerTest {
     @Mock
     private RazorpayWebhookService webhookService;
 
+    @Mock
+    private com.broandbro.qrapp.service.RazorpaySettlementService settlements;
+
+    @Test
+    void settlementEventIsSavedAndNotTreatedAsAPayment() throws Exception {
+        postSigned("""
+                {"event":"settlement.processed","payload":{"settlement":{"entity":{"id":"setl_1","amount":9764,"status":"processed"}}}}
+                """).andExpect(status().isOk());
+
+        verify(settlements).received(org.mockito.ArgumentMatchers.argThat(entity -> "setl_1".equals(entity.path("id").asText())));
+        org.mockito.Mockito.verifyNoInteractions(webhookService);
+    }
+
     @BeforeEach
     void setUp() {
         RazorpayProperties properties = new RazorpayProperties();
@@ -42,7 +55,7 @@ class WebhookControllerTest {
         lenient().when(webhookService.process(any(), any(), any(), any()))
                 .thenReturn(RazorpayWebhookService.ProcessingResult.IGNORED);
         mockMvc = MockMvcBuilders.standaloneSetup(
-                new WebhookController(properties, webhookService, new ObjectMapper())
+                new WebhookController(properties, webhookService, new ObjectMapper(), settlements)
         ).build();
     }
 
@@ -114,7 +127,7 @@ class WebhookControllerTest {
     void missingWebhookSecretIsServiceUnavailable() throws Exception {
         RazorpayProperties properties = new RazorpayProperties();
         MockMvc controller = MockMvcBuilders.standaloneSetup(
-                new WebhookController(properties, webhookService, new ObjectMapper())
+                new WebhookController(properties, webhookService, new ObjectMapper(), settlements)
         ).build();
 
         controller.perform(post("/webhook/razorpay")

@@ -1,6 +1,7 @@
 package com.broandbro.qrapp.controller;
 
 import com.broandbro.qrapp.config.RazorpayProperties;
+import com.broandbro.qrapp.service.RazorpaySettlementService;
 import com.broandbro.qrapp.service.RazorpayWebhookService;
 import com.broandbro.qrapp.service.RefundService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -30,6 +31,7 @@ public class WebhookController {
     private final RazorpayProperties razorpayProperties;
     private final RazorpayWebhookService webhookService;
     private final ObjectMapper objectMapper;
+    private final RazorpaySettlementService settlements;
 
     @PostMapping("/razorpay")
     public ResponseEntity<Void> handleWebhook(
@@ -88,6 +90,11 @@ public class WebhookController {
                 RazorpayWebhookService.ProcessingResult result =
                         webhookService.processRefundEvent(razorpayEventId, event, update);
                 log.info("[Webhook] processing={} response=200", result);
+                return ResponseEntity.ok().build();
+            }
+            if (event.startsWith("settlement.")) {
+                boolean saved = settlements.received(root.at("/payload/settlement/entity"));
+                log.info("[Webhook] settlement event={} saved={} response=200", event, saved);
                 return ResponseEntity.ok().build();
             }
             RazorpayWebhookService.ProcessingResult result =
