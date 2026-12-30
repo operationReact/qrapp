@@ -26,10 +26,10 @@ export function PayExample() {
 
 const COVERED = ["Bro & Bro’s charges", "GST on the food", "Online payment charges"];
 /** What an agreement offers beyond the operator's own items. Older agreements don't have it. */
-export const hasExtras = terms => /^\d+\. Party orders/m.test(terms || "") && /^\d+\. Extra income from Bro & Bro products/m.test(terms || "");
+export const hasExtras = terms => /^\d+\. Party orders/im.test(terms || "") && /^\d+\. (Extra income from Bro & Bro products|Bro & Bro Exclusive Products)/m.test(terms || "");
 export function ExtraIncome() {
   return <section className="oj-extra"><h2>Two more ways to earn</h2>
-    <div className="is-main"><GiftIcon weight="duotone" /><div><h3>Bro &amp; Bro products</h3><p>We sell our own products at your food court and share a part of the profit with you. The app shows your share of each product before it goes on sale.</p><b>Nothing to buy, stock or do.</b></div></div>
+    <div className="is-main"><GiftIcon weight="duotone" /><div><h3>Bro &amp; Bro products</h3><p>We sell our own products at your food court and share a part of the profit with you. The app shows your share of each product before it goes on sale.</p><b>Nothing to buy or manage. You only hand them to the customer.</b></div></div>
     <div><ConfettiIcon weight="duotone" /><div><h3>Party orders</h3><p>We ask you for a price on large orders for events. You&apos;re free to say no.</p></div></div>
   </section>;
 }

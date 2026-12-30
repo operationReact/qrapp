@@ -4,7 +4,7 @@ import { onboardingError } from "./partnerOnboarding.js";
 export const EMPTY_SIGNING = { legalName: "", tradeName: "", businessType: "", businessAddress: "", gstin: "", fssai: "", accountHolder: "", bankName: "", accountNumber: "", confirmAccountNumber: "", ifsc: "", acceptedName: "", acceptedTitle: "", signature: "", code: "", accepted: false };
 export const STEPS = ["pay", "terms", "business", "bank", "accept"];
 export const BUSINESS_TYPES = { SOLE_PROPRIETOR: "Sole proprietor", PARTNERSHIP: "Partnership", LLP: "LLP", PRIVATE_LIMITED: "Private limited", OTHER: "Other" };
-export const PAID = { DAILY: "every day", WEEKLY: "every week", MONTHLY: "every month" };
+export const PAID = { DAILY: "for each business day, one day after the payment gateway settles", WEEKLY: "every week", MONTHLY: "every month" };
 
 /** What an operator is credited: the making cost and the profit they expect on it. Our own charges are in the selling price, never in this. */
 export function operatorPay(cost, percent) {

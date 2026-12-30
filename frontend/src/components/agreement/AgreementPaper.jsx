@@ -45,8 +45,8 @@ AgreementPaper.propTypes = { title: PropTypes.string.isRequired, between: PropTy
 function Words({ text }) {
   return blocksOf(text).map((block, n) => block.type === "points" ? <ul key={n}>{block.items.map((item, i) => <li key={i}>{item}</li>)}</ul>
     : block.type === "sum" ? <p key={n} className="ag-sum">{block.text}</p>
-      : block.type === "examples" ? <div key={n} className="ag-examples">{block.rows.map(row => <dl key={row.name}><div className="ag-dish"><dt>{row.name}</dt><dd>{row.credited}<small>final amount credited to you</small></dd></div>
-        <div><dt>Making cost</dt><dd>{row.making}</dd></div><div><dt>Expected profit</dt><dd>{row.percent}</dd></div><div><dt>Your profit</dt><dd>{row.profit}</dd></div></dl>)}</div>
+      : block.type === "examples" ? <div key={n} className="ag-examples">{block.rows.map(row => <dl key={row.name}><div className="ag-dish"><dt>{row.name}</dt><dd>{row.credited}<small>final amount credited to {row.to}</small></dd></div>
+        <div><dt>Making cost</dt><dd>{row.making}</dd></div><div><dt>Expected profit</dt><dd>{row.percent}</dd></div><div><dt>{row.whose} profit</dt><dd>{row.profit}</dd></div></dl>)}</div>
         : <p key={n}>{block.text}</p>);
 }
 Words.propTypes = { text: PropTypes.string.isRequired };

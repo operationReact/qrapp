@@ -4,13 +4,13 @@ import { useMutation } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { CopyList } from "@/components/partner-admin/PartnerInvite";
 import { goodEmail } from "@/lib/partnerAdmin";
-import { CYCLES, EMPTY_INVITE, inviteError, inviteProblem } from "@/lib/operatorAdmin";
+import { EMPTY_INVITE, inviteError, inviteProblem } from "@/lib/operatorAdmin";
 import { inviteOperator, sendOperatorLinkAgain } from "@/services/operator-onboarding-service";
 
 
 /** Everything one invitation needs. Sending again can also correct a wrong email or number. */
 export function InviteSheet({ locations, previous, terms, onSign, onSent, onClose }) {
-  const [form, setForm] = useState(() => previous ? { ...EMPTY_INVITE, locationId: String(previous.locationId), businessName: previous.businessName || "", contactName: previous.contactName || "", email: previous.email || "", phone: previous.phone || "", settlementCycle: previous.settlementCycle || "WEEKLY" } : EMPTY_INVITE);
+  const [form, setForm] = useState(() => previous ? { ...EMPTY_INVITE, locationId: String(previous.locationId), businessName: previous.businessName || "", contactName: previous.contactName || "", email: previous.email || "", phone: previous.phone || "" } : EMPTY_INVITE);
   const [typedCc, setCc] = useState(null), [always, setAlways] = useState(false), [tried, setTried] = useState(false);
   const cc = typedCc ?? [...new Set([...(terms.data?.cc || []), ...(previous?.cc || "").split("\n").filter(Boolean)])];
   const signed = Boolean(terms.data?.signerName), free = locations.filter(place => place.active && place.operatingModel !== "OPERATOR_MANAGED"), badCc = cc.some(email => !goodEmail(email)) || cc.length > 10, problem = inviteProblem(form);
@@ -32,7 +32,7 @@ export function InviteSheet({ locations, previous, terms, onSign, onSent, onClos
         {field("contactName", "Contact person", { maxLength: 160 })}
         {field("phone", "WhatsApp number", { type: "tel", inputMode: "tel", maxLength: 20 })}
         {field("email", "Email address", { full: true, type: "email", inputMode: "email", autoCapitalize: "none", maxLength: 254 })}
-        {segments("settlementCycle", "They are paid", CYCLES)}
+        <p className="kh-note oa-full">Paid for each business day, one day after the payment gateway settles.</p>
         <div className="oa-full oa-cc"><span className="oa-label">Copy to</span><CopyList value={cc} onChange={setCc} />{badCc && <span className="pf-bad" role="alert">{cc.length > 10 ? "Copy up to 10 people." : "Check the email in red."}</span>}{cc.length > 0 && <label className="pa-check"><input type="checkbox" checked={always} onChange={event => setAlways(event.target.checked)} />Copy these people every time</label>}</div>
         {segments("validityDays", "Link works for", { 1: "1 day", 3: "3 days", 7: "7 days" })}
         {send.isError && <p role="alert" className="kh-error oa-full">{inviteError(send.error, "It wasn't sent. Try again.")}</p>}
