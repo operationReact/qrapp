@@ -47,9 +47,10 @@ public class OperatorEmailService {
     /** Something in the details needs the partner's attention. Only for the partner, never copied. */
     public record FixMail(String recipient,String contact,String note,Look look){}
     /** For us: a partner wants something changed before signing. Each change is a part of the agreement and what they want. */
-    public record SuggestionsMail(String partner,String contact,String partnerEmail,List<String[]> changes,String link){
-        public SuggestionsMail(String partner,String contact,String partnerEmail,List<String[]> changes){this(partner,contact,partnerEmail,changes,"https://broandbro.in/admin/partners");}
-    }
+    /** One thing they want changed. part: the part's number and title, null for a new point. now: what it says today. */
+    public record Change(String part,String want,String why,String now){}
+    /** To us. about: which agreement, such as the one for a food court. */
+    public record SuggestionsMail(String partner,String contact,String partnerEmail,String about,List<Change> changes,String link){}
     /** Our answer to a partner's suggestions, with a new link to read and sign. */
     public record AnswerMail(String recipient,List<String> cc,String contact,String partner,String link,String openUntil,int agreed,int kept,Look look){}
     /** A party order for an operator. facts: a name and a value each. */
@@ -198,13 +199,37 @@ public class OperatorEmailService {
         return partner(mail.recipient(),List.of(),"One thing to check, "+first,"Dear "+first+",\n\n"+ask+"\n\n"+mail.note()+"\n\nPlease reply to this email. Never send a PIN, OTP or password.\n\nBro & Bro",
             layout(picture(mail.look(),"soon","partner-start"),BUILDINGS,"One thing to check.",body,"Only you received this email."),null,null);
     }
+    /** Ours to act on: who wrote, their words beside what the agreement says now, and the one place to answer. */
     static Message message(SuggestionsMail mail){
         int count=mail.changes().size();
-        String changes=count==1?"a change":count+" changes";
-        var list=new StringBuilder();
-        for(String[] change:mail.changes())list.append("\n\n").append(change[0]).append("\n").append(change[1]);
-        String text=mail.contact()+" from "+mail.partner()+" suggested "+changes+" to the agreement. They can sign after you reply."+list+"\n\nReply here:\n"+mail.link();
-        return new Message(FROM,mail.partnerEmail(),PARTNER_REPLY_TO,List.of(),(mail.partner()+" suggested "+changes+" to the agreement").replaceAll("[\\r\\n]"," "),text,null,null,null);
+        String first=first(mail.contact()),changes=count==1?"1 change":count+" changes",action=count==1?"Reply to this suggestion":count==2?"Reply to both suggestions":"Reply to all "+count+" suggestions";
+        String intro=mail.contact()+" from "+mail.partner()+" read "+mail.about()+" and asked for "+changes+". "+first+" can't sign until you reply.";
+        String todo=(count==1?"Choose":"For each one, choose")+" Agree and change the wording, or Keep ours and say why. "+first+" then gets your reply by email, with a link to sign.";
+        String foot="Please answer with the button, in the app. A reply to this email goes to "+first+" and isn't counted as your answer.";
+        var list=new StringBuilder();var cards=new StringBuilder();int n=0;
+        for(Change change:mail.changes()){
+            String number="Suggestion "+(++n)+" of "+count,name=change.part()==null?"A new point":(Character.isDigit(change.part().charAt(0))?"Part ":"")+change.part(),now=brief(change.now());
+            list.append("\n\n").append(count==1?"":number+"\n").append(name).append("\n").append(first).append(" wrote: ").append(change.want());
+            if(change.why()!=null)list.append("\nWhy: ").append(change.why());
+            if(now!=null)list.append("\nThe agreement says now: ").append(now);
+            cards.append("<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"margin:0 0 18px;border:1px solid #ead9dc;border-radius:16px;border-collapse:separate\"><tr><td style=\"padding:18px\">")
+                .append(count==1?"":"<div style=\"font-size:14px;line-height:1.4;color:#5f5255\">"+number+"</div>")
+                .append("<div style=\"margin:0 0 12px;font-size:18px;line-height:1.3;font-weight:bold;color:#241a1c\">").append(escape(name)).append("</div>")
+                .append(said(first+" wrote",change.want(),"#fbe9c8","#4a2d00",true)).append(change.why()==null?"":said("Why",change.why(),"#fbe9c8","#4a2d00",false))
+                .append(now==null?"":said("The agreement says now",now,"#f6f1f2","#43363a",false)).append("</td></tr></table>");
+        }
+        String text=intro+list+"\n\n"+action+":\n"+mail.link()+"\n\n"+todo+"\n\n"+foot;
+        String body=section("#ffffff",paragraph(bold(intro,mail.partner()))+button(mail.link(),action)+cards+paragraph("<b>What to do</b><br>"+escape(todo))+button(mail.link(),action));
+        return new Message(FROM,mail.partnerEmail(),PARTNER_REPLY_TO,List.of(),("Your reply needed: "+mail.partner()+" asked for "+changes+" to the agreement").replaceAll("[\\r\\n]+"," "),text,layout(null,"",first+" asked for "+changes+".",body,foot,false,false),null,null);
+    }
+    private static String said(String label,String words,String colour,String ink,boolean strong){
+        return "<div style=\"margin:0 0 8px;padding:12px 14px;border-radius:12px;background:"+colour+";font-size:16px;line-height:1.45;color:"+ink+"\"><span style=\"font-size:14px\">"+escape(label)+"</span><br>"+(strong?"<b>":"")+escape(words).replace("\n","<br>")+(strong?"</b>":"")+"</div>";
+    }
+    /** The start of a long part, cut between words. The app shows all of it. */
+    static String brief(String words){
+        if(words==null||words.length()<=260)return words;
+        int end=words.lastIndexOf(' ',260);
+        return words.substring(0,end<200?260:end).stripTrailing()+"\u2026";
     }
     static Message message(AnswerMail mail){
         String first=first(mail.contact()),name=mail.partner();
@@ -274,14 +299,16 @@ public class OperatorEmailService {
     /** Mail apps ignore most page styling, so this is a plain table with everything written on each element. */
     private static String layout(String picture,String description,String title,String rows,String foot){return layout(picture,description,title,rows,foot,false);}
     /** logo: our own logo above the picture, for the first email somebody gets from us. */
-    private static String layout(String picture,String description,String title,String rows,String foot,boolean logo){
+    private static String layout(String picture,String description,String title,String rows,String foot,boolean logo){return layout(picture,description,title,rows,foot,logo,true);}
+    /** answered: whether a reply to the email reaches somebody who can help. */
+    private static String layout(String picture,String description,String title,String rows,String foot,boolean logo,boolean answered){
         return "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" bgcolor=\"#f1e9ea\" style=\"background:#f1e9ea\"><tr><td align=\"center\" style=\"padding:16px 8px\">"
             +"<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" style=\"max-width:640px;font-family:'Instrument Sans',Arial,Helvetica,sans-serif;color:#241a1c\">"
             +(logo?"<tr><td align=\"center\" bgcolor=\"#4d0b1c\" style=\"padding:26px 28px 6px;background:#4d0b1c;border-radius:20px 20px 0 0\"><img src=\""+PICTURES+"logo-white.png\" width=\"92\" alt=\"Bro &amp; Bro\" style=\"display:block;width:92px;height:auto;border:0;font-size:20px;color:#ffffff\"></td></tr>":"")
             +(picture==null?"":"<tr><td bgcolor=\"#4d0b1c\" style=\"background:#4d0b1c;border-radius:"+(logo?"0":"20px 20px 0 0")+";font-size:0;line-height:0\"><img src=\""+escape(picture)+"\" width=\"640\" alt=\""+escape(description)+"\" style=\"display:block;width:100%;height:auto;border:0;border-radius:"+(logo?"0":"20px 20px 0 0")+";font-size:15px;line-height:1.4;color:#ffffff\"></td></tr>")
             +"<tr><td bgcolor=\"#4d0b1c\" style=\"padding:24px 28px 32px;background:#4d0b1c"+(picture==null?";border-radius:20px 20px 0 0":"")+"\"><h1 style=\"margin:0;font-size:34px;line-height:1.1;letter-spacing:-1px;font-weight:bold;color:#ffffff\">"+escape(title)+"</h1></td></tr>"
             +rows
-            +"<tr><td bgcolor=\"#4d0b1c\" style=\"padding:22px 28px 26px;background:#4d0b1c;border-top:5px solid #f0c97a;border-radius:0 0 20px 20px;font-size:14px;line-height:1.55;color:#f6dde2\">"+escape(foot)+"<br><br>BRO&amp;BRO HOSPITALITY LLP, Hyderabad<br>Questions? Just reply to this email.</td></tr></table></td></tr></table>";
+            +"<tr><td bgcolor=\"#4d0b1c\" style=\"padding:22px 28px 26px;background:#4d0b1c;border-top:5px solid #f0c97a;border-radius:0 0 20px 20px;font-size:14px;line-height:1.55;color:#f6dde2\">"+escape(foot)+"<br><br>BRO&amp;BRO HOSPITALITY LLP, Hyderabad"+(answered?"<br>Questions? Just reply to this email.":"")+"</td></tr></table></td></tr></table>";
     }
     private static String escape(String value){return org.springframework.web.util.HtmlUtils.htmlEscape(value,"UTF-8");}
     static SendEmailRequest request(Message mail){

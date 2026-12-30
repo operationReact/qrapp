@@ -90,18 +90,18 @@ public class OperatorSuggestionController {
         var parts = Wording.of((String) row.get("body")).parts();
         int round = db.queryForObject("SELECT coalesce(max(round), 0) + 1 FROM operator_suggestion WHERE onboarding_id = ?", Integer.class, row.get("id"));
         var used = new HashSet<Integer>();
-        var changes = new ArrayList<String[]>();
+        var changes = new ArrayList<OperatorEmailService.Change>();
         for (var item : items) {
             if (item == null || item.part() != null && (item.part() < 0 || item.part() >= parts.size() || !used.add(item.part()))) throw bad("invalid_suggestion");
             var part = item.part() == null ? null : parts.get(item.part());
-            String want = text(item.want(), 1000, true), name = part == null ? null : (item.part() + 1) + ". " + part.title();
+            String want = text(item.want(), 1000, true), why = text(item.why(), 500, false), name = part == null ? null : (item.part() + 1) + ". " + part.title();
             db.update("INSERT INTO operator_suggestion(onboarding_id, round, part, heading, old_text, want, why) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    row.get("id"), round, item.part(), name, part == null ? null : part.text(), want, text(item.why(), 500, false));
-            changes.add(new String[]{name == null ? "A new point" : name, want});
+                    row.get("id"), round, item.part(), name, part == null ? null : part.text(), want, why);
+            changes.add(new OperatorEmailService.Change(name, want, why, part == null ? null : part.text()));
         }
         db.update("UPDATE operator_onboarding SET suggestions_at = now(), invite_expires_at = now() + make_interval(days => ?), updated_at = now() WHERE id = ?", WAITING_DAYS, row.get("id"));
         audit(row.get("id"), "SUGGESTIONS_SENT", "invite-holder");
-        var mail = new OperatorEmailService.SuggestionsMail((String) row.get("invited_business"), (String) row.get("contact_name"), (String) row.get("email"), changes,
+        var mail = new OperatorEmailService.SuggestionsMail((String) row.get("invited_business"), (String) row.get("contact_name"), (String) row.get("email"), "the agreement for " + ((String) row.get("location_name")).strip().replaceAll("\\s+", " "), changes,
                 "https://broandbro.in/admin/operators?who=i" + row.get("id"));
         agreement.afterCommit(number(row.get("id")), () -> email.sendSuggestions(mail));
         return agreement.open(new OperatorOnlineAgreementController.Token(request.token()));

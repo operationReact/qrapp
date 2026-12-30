@@ -301,7 +301,7 @@ class OperatorOnboardingDatabaseTest extends OperatingModelDatabaseTest {
         assertEquals("invalid_suggestion",reason(()->send.apply(hash,java.util.List.of(want(2,"x")))));
         var waiting=send.apply(hash,java.util.List.of(want(0,"Let us propose dishes"),want(1,"Pay more"),want(null,"Close on Sundays")));
         assertEquals(true,waiting.get("waiting"));assertEquals("1. Menu",suggestions(waiting).get(0).get("heading"));
-        verify(email).sendSuggestions(argThat(mail->mail.partner().equals("Fixture Services")&&mail.changes().size()==3&&mail.link().endsWith("/admin/operators?who=i"+id)));
+        verify(email).sendSuggestions(argThat(mail->mail.partner().equals("Fixture Services")&&mail.changes().size()==3&&mail.changes().get(0).now().equals("Bro & Bro decides the menu.")&&mail.changes().get(2).part()==null&&mail.about().startsWith("the agreement for ")&&mail.link().endsWith("/admin/operators?who=i"+id)));
         // Nobody signs, and nothing else goes out, before we answer.
         assertEquals("suggestions_waiting",reason(()->online.code(open(token))));
         assertEquals("suggestions_waiting",reason(()->online.sign(signing(token,hash,"123456","000000123456"),http)));

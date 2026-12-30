@@ -499,17 +499,17 @@ public class PartnerOnboardingController {
         var parts = PartnerTerms.parts(wording(row));
         int round = db.queryForObject("SELECT coalesce(max(round), 0) + 1 FROM partner_suggestion WHERE onboarding_id = ?", Integer.class, row.get("id"));
         var used = new java.util.HashSet<Integer>();
-        var changes = new ArrayList<String[]>();
+        var changes = new ArrayList<OperatorEmailService.Change>();
         for (var item : items) {
             if (item == null || item.part() != null && (item.part() < 0 || item.part() >= parts.size() || !used.add(item.part()))) throw bad("invalid_suggestion");
             var part = item.part() == null ? null : parts.get(item.part());
-            String want = required(item.want(), 1000), name = part == null ? null : part.name();
+            String want = required(item.want(), 1000), why = optional(item.why(), 500), name = part == null ? null : part.name();
             db.update("INSERT INTO partner_suggestion(onboarding_id, round, part, heading, old_text, want, why) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    row.get("id"), round, item.part(), name, part == null ? null : part.text(), want, optional(item.why(), 500));
-            changes.add(new String[]{name == null ? "A new point" : name, want});
+                    row.get("id"), round, item.part(), name, part == null ? null : part.text(), want, why);
+            changes.add(new OperatorEmailService.Change(name, want, why, part == null ? null : part.text()));
         }
         db.update("UPDATE partner_onboarding SET suggestions_at = now(), expires_at = now() + make_interval(days => ?) WHERE id = ?", WAITING_DAYS, row.get("id"));
-        var mail = new OperatorEmailService.SuggestionsMail((String) row.get("display_name"), (String) row.get("contact_name"), (String) row.get("email"), changes);
+        var mail = new OperatorEmailService.SuggestionsMail((String) row.get("display_name"), (String) row.get("contact_name"), (String) row.get("email"), "the partner agreement", changes, "https://broandbro.in/admin/partners");
         afterCommit("Suggestions for invitation " + row.get("id"), () -> email.sendSuggestions(mail));
         return open(new Token(request.token()));
     }
