@@ -78,7 +78,7 @@ function AdminLayoutContent() {
         <AdminSidebar />
         <SidebarInset className={cn("admin-workspace flex min-h-svh min-w-0 flex-1 flex-col overflow-x-clip bg-[#f7f5f2]")}>
           {showTopBar && (
-            <header className="hidden md:flex sticky top-0 z-30 h-14 shrink-0 items-center justify-between gap-6 border-b border-stone-200/80 bg-white px-6">
+            <header className="hidden md:flex sticky top-0 z-40 h-14 shrink-0 items-center justify-between gap-6 border-b border-stone-200/80 bg-white px-6">
               <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
                 {trail && (
                   <>

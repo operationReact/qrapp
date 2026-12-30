@@ -10,6 +10,9 @@ export const ITEM_STATUS = {
 export const isOpen = item => item.status === "WAITING" || item.status === "ASKED";
 /** What a sheet still needs, from its counts. */
 export const sheetStatus = sheet => (sheet.waiting > 0 ? "WAITING" : sheet.asked > 0 ? "ASKED" : sheet.approved > 0 ? "APPROVED" : "REJECTED");
+/** Only the chosen location's sheets. No location means all of them. */
+export const reviewsAt = (sheets, locationId) => (locationId == null ? sheets : sheets.filter(sheet => String(sheet.locationId) === String(locationId)));
+export const toDecide = sheets => sheets.reduce((sum, sheet) => sum + Number(sheet.waiting), 0);
 
 const text = value => (value === null || value === undefined ? "" : String(Number(value)));
 const things = (count, words) => `${count} ${words}`;
