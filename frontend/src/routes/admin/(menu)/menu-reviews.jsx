@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftIcon, CaretRightIcon, ListIcon, MicrosoftExcelLogoIcon, UploadSimpleIcon } from "@phosphor-icons/react";
@@ -13,7 +13,7 @@ import { Status } from "@/components/menu-reviews/ReviewParts";
 import { useAuth } from "@/context/AuthContext";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { useItemPricing } from "@/hooks/useItemPricing";
-import { dayText, ITEM_STATUS, money, operatorPaid, priceOf, reviewError, sheetStatus, sheetSummary } from "@/lib/menuReviews";
+import { dayText, ITEM_STATUS, money, operatorPaid, priceOf, reviewError, reviewsAt, sheetStatus, sheetSummary, toDecide } from "@/lib/menuReviews";
 import { isVendor } from "@/lib/itemPricing";
 import { hasRole, ROLE } from "@/lib/roles";
 import { getMenuReview, getMenuReviews, MENU_REVIEW_KEYS } from "@/services/menu-review-service";
@@ -30,9 +30,10 @@ export const Route = createFileRoute("/admin/(menu)/menu-reviews")({
 });
 /** A super admin decides here. The admin of a food court, who may be its operator, sends items and answers here. */
 function MenuReviewsPage() {
-  const { review, add } = Route.useSearch(), { user } = useAuth(), { activeLocationId } = useActiveLocation(), navigate = useNavigate();
+  const { review, add } = Route.useSearch(), { user } = useAuth(), { activeLocation, activeLocationId, isLoading } = useActiveLocation(), navigate = useNavigate();
   const ours = hasRole(user, ROLE.SUPER_ADMIN) || user?.isSuperUser, pricing = useItemPricing(ours ? null : activeLocationId);
-  if (ours) return review ? <Review key={review} id={review} /> : <Reviews />;
+  if (ours && !review && !activeLocation && isLoading) return <p className="p-6" role="status">Loading…</p>; // Never another location's menus first.
+  if (ours) return review ? <Review key={review} id={review} /> : <Reviews key={activeLocationId ?? "all"} locationId={activeLocationId} locationName={activeLocationId ? activeLocation?.name : null} />;
   if (!activeLocationId) return <p className="p-6">Choose your food court first.</p>;
   if (pricing.isError) return <p className="p-6" role="alert">This page couldn&apos;t be loaded. Refresh to try again.</p>;
   if (!pricing.isSuccess) return <p className="p-6" role="status">Loading…</p>;
@@ -43,10 +44,11 @@ const Failed = ({ what, retry }) => <p className="kh-empty" role="alert"><b>{wha
 Failed.propTypes = { what: PropTypes.string.isRequired, retry: PropTypes.func.isRequired };
 const things = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
 
-function Reviews() {
+/** The menus of the chosen food court, or of every one when All Locations is chosen. */
+function Reviews({ locationId, locationName }) {
   const { toggleSidebar } = useSidebar(), [status, setStatus] = useState("ALL");
-  const saved = useQuery({ queryKey: ["menu-reviews"], queryFn: getMenuReviews }), all = (saved.data || []).map(sheet => ({ ...sheet, status: sheetStatus(sheet) }));
-  const count = key => all.filter(sheet => sheet.status === key).length, shown = all.filter(sheet => status === "ALL" || sheet.status === status), waiting = all.reduce((sum, sheet) => sum + Number(sheet.waiting), 0);
+  const saved = useQuery({ queryKey: ["menu-reviews"], queryFn: getMenuReviews }), every = (saved.data || []).map(sheet => ({ ...sheet, status: sheetStatus(sheet) })), all = reviewsAt(every, locationId), elsewhere = toDecide(every) - toDecide(all);
+  const count = key => all.filter(sheet => sheet.status === key).length, shown = all.filter(sheet => status === "ALL" || sheet.status === status), waiting = toDecide(all);
   return <main className="kh pa pa-screen mr">
     <section className="ptn-hero is-list">
       <div className="pa-bar"><button type="button" className="pa-glass pa-menu" aria-label="Open admin menu" onClick={toggleSidebar}><ListIcon weight="bold" /></button></div>
@@ -57,7 +59,7 @@ function Reviews() {
     <section className="pa-body">
       {saved.isPending && <p className="kh-empty" role="status">Loading…</p>}
       {saved.isError && <Failed what="The menus" retry={() => saved.refetch()} />}
-      {saved.isSuccess && !all.length && <p className="kh-empty"><b>No menus to check yet</b>When a food court sends an item or an Excel sheet, it shows up here.</p>}
+      {saved.isSuccess && !all.length && <p className="kh-empty"><b>{locationName ? `No menus from ${locationName}` : "No menus to check yet"}</b>When {locationName ? "it" : "a food court"} sends an item or an Excel sheet, it shows up here.{elsewhere > 0 && <small>{things(elsewhere, "item")} to decide at other locations. Choose All Locations above to see them.</small>}</p>}
       {all.length > 0 && <>
         <div className="mr-filters" role="group" aria-label="Show">{["ALL", ...Object.keys(ITEM_STATUS)].filter(key => key === "ALL" || key === status || count(key)).map(key => <button key={key} type="button" data-status={key} aria-pressed={status === key} onClick={() => setStatus(key)}>{key === "ALL" ? "All" : ITEM_STATUS[key].ours}<b>{key === "ALL" ? all.length : count(key)}</b></button>)}</div>
         <ul className="mr-cards">{shown.map(sheet => <li key={sheet.id}><Link to="/admin/menu-reviews" search={{ review: sheet.id }} data-status={sheet.status}>
@@ -69,13 +71,17 @@ function Reviews() {
     </section>
   </main>;
 }
+Reviews.propTypes = { locationId: PropTypes.oneOfType([PropTypes.number, PropTypes.string]), locationName: PropTypes.string };
 
 function Review({ id }) {
+  const { activeLocation } = useActiveLocation(), chosen = activeLocation?.id ?? null, before = useRef(chosen);
   const queryClient = useQueryClient(), navigate = useNavigate(), [tab, setTab] = useState("ALL"), [search, setSearch] = useState(""), [sheet, setSheet] = useState(null); // an item's id, or "all"
   const saved = useQuery({ queryKey: ["menu-review", id], queryFn: () => getMenuReview(id) }), review = saved.data;
   const items = review?.items || [], waiting = items.filter(item => item.status === "WAITING"), ready = waiting.filter(item => priceOf(item, review.terms) !== null), find = search.trim().toLowerCase();
   const count = key => items.filter(item => item.status === key).length;
   const shown = items.filter(item => (tab === "ALL" || item.status === tab) && `${item.name} ${item.category}`.toLowerCase().includes(find)), groups = [...new Set(shown.map(({ category }) => category))], item = items.find(row => row.id === sheet);
+  // Choosing another location leaves this menu. A link straight to a menu still opens it, whichever location was chosen before.
+  useEffect(() => { if (before.current !== null && chosen !== before.current) navigate({ to: "/admin/menu-reviews" }); before.current = chosen; }, [chosen, navigate]);
   const done = message => { MENU_REVIEW_KEYS.forEach(key => queryClient.invalidateQueries({ queryKey: [key] })); setSheet(null); toast.success(message, { position: "top-center" }); }; // The buttons are at the bottom.
   return <main className="kh pa pa-screen mr">
     <section className="ptn-hero">

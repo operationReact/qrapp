@@ -14,13 +14,13 @@ const browser = await chromium.launch();
 async function look(page, name) { await page.waitForTimeout(350); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: no sideways scrolling`); await page.screenshot({ path: `${out}/${name}.png` }); }
 async function open(role, width, height, path, state) {
   const context = await browser.newContext({ viewport: { width, height }, locale: "en-IN", timezoneId: "Asia/Kolkata", reducedMotion: "reduce", serviceWorkers: "block", hasTouch: width < 900, isMobile: width < 700 }), sent = [], ours = role === "SUPER_ADMIN";
-  const user = { id: 1, name: "Sample Person", role, isAdmin: !ours, locations: [location], defaultLocation: location };
+  const user = { id: 1, name: "Sample Person", role, isAdmin: !ours, locations: state.places || [location], defaultLocation: location };
   await context.addInitScript(([user, location]) => { localStorage.setItem("user", JSON.stringify({ ...user, info: user, token: "fixture-not-a-real-token" })); localStorage.setItem("active-location", JSON.stringify(location)); }, [user, location]);
   await context.route("https://api.broandbro.in/**", route => {
     const request = route.request(), path = new URL(request.url()).pathname, method = request.method(), give = (json, status = 200) => route.fulfill({ json, status, headers });
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
     if (path === "/auth/me") return give(user);
-    if (path.startsWith("/api/locations")) return give([location]);
+    if (path.startsWith("/api/locations")) return give(state.places || [location]);
     if (path === "/menu") return give(state.empty ? [] : ours ? [menuItem] : [{ ...menuItem, price: 137 }, { ...menuItem, id: 102, name: "Lime Juice", price: 1137, estimatedCost: null, category: { id: 2, name: "Drinks" } }]);
     if (path === "/categories") return give([{ id: 1, name: "Rice" }, { id: 2, name: "Drinks" }]);
     if (path === "/menu/item-pricing") return give(ours ? { terms, items: [{ id: 101, gstRate: 5, targetProfitPercent: 50, operatorCredit: 75 }] } : { operatorView: !state.own, items: [{ id: 101, targetProfitPercent: 50, operatorCredit: state.own ? null : 75 }, { id: 102, targetProfitPercent: null, operatorCredit: null }] });
@@ -33,7 +33,7 @@ async function open(role, width, height, path, state) {
     if (method === "POST" && !rest) return give({ id: 9, items: body.rows.length, alreadyApproved: body.rows.length === 2 ? 1 : 0 });
     if (rest === "/waiting") return give({ count: count(ours ? "WAITING" : "ASKED") });
     if (rest === "/mine") return give(state.items.map(({ priceNow, ...item }) => { for (const key of ["sellingPrice", "gstRate"]) delete item[key]; return { ...item, onMenu: priceNow != null }; }));
-    if (!rest) return give([{ id: 9, locationName: location.name, createdAt: at, items: state.items.length, waiting: count("WAITING"), asked: count("ASKED"), approved: count("APPROVED"), rejected: count("REJECTED") }, { id: 8, locationName: "Sample Heights", createdAt: at, items: 24, waiting: 0, asked: 3, approved: 21, rejected: 0 }, { id: 7, locationName: "Sample Towers", createdAt: at, items: 31, waiting: 0, asked: 0, approved: 31, rejected: 0 }]);
+    if (!rest) return give([{ id: 9, locationId: 1, locationName: location.name, createdAt: at, items: state.items.length, waiting: count("WAITING"), asked: count("ASKED"), approved: count("APPROVED"), rejected: count("REJECTED") }, { id: 8, locationId: 2, locationName: "Sample Heights", createdAt: at, items: 24, waiting: 0, asked: 3, approved: 21, rejected: 0 }, { id: 7, locationId: 3, locationName: "Sample Towers", createdAt: at, items: 31, waiting: 0, asked: 0, approved: 31, rejected: 0 }]);
     if (method === "GET") return give({ id: 9, locationId: 1, locationName: location.name, createdAt: at, terms, items: state.items });
     if (rest.endsWith("/ask")) Object.assign(item, { status: "ASKED", suggestedCost: body.cost ?? null, suggestedProfitPercent: body.profitPercent ?? null, messages: [...item.messages, said(false, body.message, body.cost ?? null, body.profitPercent ?? null)] });
     if (rest.endsWith("/reject")) Object.assign(item, { status: "REJECTED", messages: [...item.messages, said(false, body.message)] });
@@ -79,6 +79,16 @@ try {
     await page.getByRole("button", { name: "Send", exact: true }).click(); await row(/Masala Chai.*Waiting for reply/).waitFor(); assert.deepEqual(sent.at(-1), ["/9/items/4/ask", { message: "The profit looks high for this item.", cost: 10, profitPercent: 60 }]);
     await row(/Paneer/).click(); await page.getByRole("button", { name: "Ask why" }).click(); await page.getByLabel("Your question").fill("Why 80%?"); await page.getByRole("button", { name: "Send", exact: true }).click(); await page.getByRole("dialog").waitFor({ state: "hidden" }); assert.deepEqual(sent.at(-1)[1], { message: "Why 80%?" });
     await page.getByRole("button", { name: "Approve the 1 to decide" }).click(); await look(page, `${width}-8-all`); assert.equal(sent.length, 4, "Asks first"); await page.getByRole("dialog").getByRole("button", { name: "Approve" }).click(); await row(/Fresh Lime Soda.*Approved/).waitFor(); await ours.context.close();
+
+    // The location dropdown decides whose menus are listed, and changing it leaves an open menu.
+    const many = await open("SUPER_ADMIN", width, height, "/admin/menu-reviews", { items: [dish(1, "Rice", "Veg Biryani", 50, 50)], places: [location, { id: 2, name: "Sample Heights", active: true }, { id: 4, name: "Sample Plaza", active: true }] }), list = many.page, cards = list.locator(".mr-cards li");
+    const choose = async (from, to) => { await list.getByRole("button", { name: `Select location, currently ${from}` }).click(); await list.getByRole("button", { name: to, exact: true }).click(); };
+    await cards.first().waitFor(); assert.equal(await cards.count(), 1); await cards.getByText("Sample Tech Park").waitFor(); await list.getByText("1 item to decide").waitFor();
+    await choose("Sample Tech Park", "Sample Heights"); await cards.getByText("Sample Heights").waitFor(); assert.equal(await cards.count(), 1); assert.equal(await list.getByText("to decide").count(), 0); await look(list, `${width}-3b-other`);
+    await choose("Sample Heights", "Sample Plaza"); await list.getByText("No menus from Sample Plaza").waitFor(); await list.getByText("1 item to decide at other locations").waitFor(); await look(list, `${width}-3c-none`);
+    await choose("Sample Plaza", "All Locations"); await cards.nth(2).waitFor(); assert.equal(await cards.count(), 3);
+    await list.getByRole("link", { name: /Sample Tech Park/ }).click(); await list.getByRole("button", { name: /Veg Biryani/ }).waitFor(); await choose("All Locations", "Sample Heights"); await cards.getByText("Sample Heights").waitFor(); assert.equal(await cards.count(), 1);
+    await list.goto(`${origin}/admin/menu-reviews?review=9`); await list.getByRole("button", { name: /Veg Biryani/ }).waitFor(); await list.waitForTimeout(500); assert.ok(list.url().includes("review=9"), "A direct link still opens its menu"); await many.context.close();
 
     // A super admin's own upload: check the prices first, or put them on the menu at once.
     const boss = await open("SUPER_ADMIN", width, height, "/admin/menu", state), top = boss.page; await top.getByRole("link", { name: /Upload Excel/ }).click(); await top.locator("input[type=file]").setInputFiles(file); await top.getByRole("button", { name: "Put on menu" }).waitFor(); await top.getByRole("radio", { name: "Only add new" }).check(); await top.getByText("selling price").first().waitFor(); await look(top, `${width}-8b-ours`); await boss.context.close();

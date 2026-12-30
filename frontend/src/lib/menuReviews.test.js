@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { movedNumbers, operatorPaid, pricingForm, readNumbers, sheetStatus, sheetSummary } from "./menuReviews.js";
+import { movedNumbers, operatorPaid, pricingForm, readNumbers, sheetStatus, sheetSummary, reviewsAt, toDecide } from "./menuReviews.js";
 import { pricingChange, splitPrice } from "./itemPricing.js";
 
 const terms = { operatingModel: "OPERATOR_MANAGED", platformFee: 7, revenueShare: 10, gatewayFee: 1.99, gatewayTax: 18, commissionTax: 18 };
@@ -44,4 +44,11 @@ test("a whole menu is sent at once: only what changed, and only when both number
   const profitOf = id => (id === 2 ? null : 50);
   assert.deepEqual(askNumbers(items[1], null), { cost: "", profit: "" });
   assert.deepEqual(askRows(items, profitOf, { 1: { cost: "20.00" }, 2: { cost: "15" }, 3: { profit: "60" } }), { rows: [{ name: "Vada", categoryName: "Tiffin", cost: 10, profitPercent: 60 }], wrong: [2] });
+});
+
+test("a chosen location shows only its own menus", () => {
+  const sheets = [{ id: 1, locationId: 1, waiting: 12 }, { id: 2, locationId: 2, waiting: "3" }];
+  assert.deepEqual(reviewsAt(sheets, "2").map(({ id }) => id), [2]);
+  assert.deepEqual(reviewsAt(sheets, 3), []);
+  assert.equal(toDecide(reviewsAt(sheets, null)), 15);
 });
