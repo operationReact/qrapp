@@ -26,6 +26,10 @@ test("the agreement covers party orders and the share of our products, and its p
   assert.match(OPERATOR_TERMS_DRAFT, /decided, managed and funded in full by Bro & Bro\.\n- The Operator bears no part of the cost/);
   for (const title of [/^Promotional Offers and Milestone Rewards$/, /^Party Orders$/, /^Bro & Bro Exclusive Products$/, /^Priority of the Operator's Menu$/, /^What You See Is What You Get/]) assert.ok(parts.some(part => title.test(part[2])));
 });
+test("each business day is paid one day after the gateway settles, on approved channels only", () => {
+  assert.match(OPERATOR_TERMS_DRAFT, /They are not held for a weekly or monthly cycle/); assert.match(OPERATOR_TERMS_DRAFT, /Timely payout is the responsibility of Bro & Bro/); assert.match(OPERATOR_TERMS_DRAFT, /"Making Cost" means the estimated cost/);
+  assert.match(OPERATOR_TERMS_DRAFT, /through the QR code approved by Bro & Bro/); assert.match(OPERATOR_TERMS_DRAFT, /They are examples only and are not the actual products/); assert.equal(EMPTY_INVITE.settlementCycle, "DAILY");
+});
 test("the agreement is written formally: no conversation, and every point starts with a capital and ends with a full stop", () => {
   assert.doesNotMatch(OPERATOR_TERMS_DRAFT.replace("What You See Is What You Get", ""), /\b(you|your|we|us|our|ours)\b/i);
   for (const [, point] of OPERATOR_TERMS_DRAFT.matchAll(/^- (.+)$/gm)) assert.match(point, /^["A-Z].*\.$/, point);

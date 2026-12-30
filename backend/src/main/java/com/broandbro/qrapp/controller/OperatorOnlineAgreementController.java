@@ -288,7 +288,7 @@ public class OperatorOnlineAgreementController {
         facts.add(new PartnerAgreementPdf.Fact("Food court", (String) row.get("location_name")));
         facts.add(new PartnerAgreementPdf.Fact("Payout", "Making cost plus profit, as set out in this agreement"));
         facts.add(new PartnerAgreementPdf.Fact("Payment", switch ((String) row.get("settlement_cycle")) {
-            case "DAILY" -> "Daily";
+            case "DAILY" -> "For each business day, one day after the payment gateway settles";
             case "MONTHLY" -> "Monthly";
             default -> "Weekly";
         }));
