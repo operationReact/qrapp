@@ -14,7 +14,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-/** Operators cannot set a price by another route: combos, add-ons, offers and Bro &amp; Bro's own products are ours to change. */
+/** Operators cannot set a price by another route: combos, add-ons, offers and Bro &amp; Bro's own products are ours to change. What we buy them for is ours to read. */
 @Configuration
 public class OperatorLimits implements WebMvcConfigurer {
     private static final Set<String> READS = Set.of("GET", "HEAD", "OPTIONS");
@@ -26,7 +26,8 @@ public class OperatorLimits implements WebMvcConfigurer {
     @Override public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new HandlerInterceptor() {
             @Override public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-                if (!READS.contains(request.getMethod()) && limited(request))
+                boolean ourBooks = request.getRequestURI().startsWith(request.getContextPath() + "/api/mrp-product/engine") || request.getRequestURI().startsWith(request.getContextPath() + "/api/mrp-product/admin/products");
+                if ((ourBooks || !READS.contains(request.getMethod())) && limited(request))
                     throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only Bro & Bro can change this at your food court.");
                 return true;
             }

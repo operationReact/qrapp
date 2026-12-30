@@ -24,6 +24,8 @@ public class VendorController {
     private final VendorService vendorService;
     private final UserService userService;
     private final LocationAccessService locationAccessService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.broandbro.qrapp.service.OperatorAccess operators;
 
     public VendorController(VendorService vendorService, UserService userService, LocationAccessService locationAccessService) {
         this.vendorService = vendorService;
@@ -66,7 +68,8 @@ public class VendorController {
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN', 'MANAGER', 'SUPERUSER')")
     public ResponseEntity<List<VendorResponse>> listVendors(@RequestParam Long locationId, Authentication authentication) {
         requireAccess(locationId, authentication);
-        return ResponseEntity.ok(vendorService.listVendors(locationId));
+        boolean limited = limited(locationId, authentication);
+        return ResponseEntity.ok(vendorService.listVendors(locationId).stream().filter(vendor -> !limited || !vendorService.broOnly(vendor.getId(), locationId)).toList());
     }
 
     @PutMapping("/{vendorId}")
@@ -77,6 +80,7 @@ public class VendorController {
                                                Authentication authentication) {
         requireAccess(locationId, authentication);
         try {
+            if (limited(locationId, authentication) && vendorService.broOnly(vendorId, locationId)) return ResponseEntity.notFound().build();
             return ResponseEntity.ok(vendorService.updateVendor(vendorId, request, locationId));
         } catch (NoSuchElementException e) {
             return ResponseEntity.notFound().build();
@@ -98,6 +102,7 @@ public class VendorController {
                                                     Authentication authentication) {
         requireAccess(locationId, authentication);
         try {
+            if (limited(locationId, authentication) && vendorService.broOnly(vendorId, locationId)) return ResponseEntity.notFound().build();
             return ResponseEntity.ok(vendorService.setActive(vendorId, request.active, locationId));
         } catch (NoSuchElementException e) {
             return ResponseEntity.notFound().build();
@@ -111,6 +116,7 @@ public class VendorController {
                                                     Authentication authentication) {
         requireAccess(locationId, authentication);
         try {
+            if (limited(locationId, authentication) && vendorService.broOnly(vendorId, locationId)) return ResponseEntity.notFound().build();
             return ResponseEntity.ok(vendorService.getVendor(vendorId, locationId));
         } catch (NoSuchElementException e) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
@@ -119,6 +125,10 @@ public class VendorController {
 
     private ResponseEntity<Object> error(HttpStatus status, String code) {
         return ResponseEntity.status(status).body(Map.of("error", code == null ? "vendor_error" : code));
+    }
+
+    private boolean limited(Long locationId, Authentication authentication) {
+        return operators != null && operators.limited(userService.findByPhone(authentication.getName()).orElseThrow(), locationId);
     }
 
     private void requireAccess(Long locationId, Authentication authentication) {

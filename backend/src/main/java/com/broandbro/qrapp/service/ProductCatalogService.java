@@ -66,7 +66,12 @@ public class ProductCatalogService {
     @Transactional(readOnly = true)
     public List<ProductResponse> publicProducts(Long locationId) {
         requireActiveLocation(locationId);
-        return locationProductRepository.findPublicByLocationId(locationId).stream().map(this::toResponse).toList();
+        return locationProductRepository.findPublicByLocationId(locationId).stream().map(this::toResponse).peek(product -> {
+            // Anyone can read this list. What we pay, and what we share, is ours.
+            product.setCostPrice(null);
+            product.setProfitMarginPercent(null);
+            product.setOperatorSharePercent(null);
+        }).toList();
     }
 
     @Transactional(readOnly = true)
@@ -868,7 +873,7 @@ public class ProductCatalogService {
                 .imageKey(product.getImageKey())
                 .isVeg(product.getIsVeg())
                 .updatedAt(product.getUpdatedAt())
-                .visible(assignment.getVisible()).available(assignment.getAvailable())
+                .visible(assignment.getVisible()).available(assignment.getAvailable()).exclusive(Boolean.TRUE.equals(assignment.getExclusive()))
                 .availableQuantity(inventory == null ? null : inventory.getAvailableQuantity())
                 .lowStockThreshold(inventory == null ? null : inventory.getLowStockThreshold())
                 .assignments(List.of(ProductAssignmentResponse.builder()

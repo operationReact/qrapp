@@ -58,22 +58,25 @@ public class LocationOperatingExpenseController {
           || request.description()==null || request.description().isBlank() || request.description().length()>240)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"invalid_expense");
     }
+    /** A ledger, and for a super admin also what Bro &amp; Bro spent on stock for its own menu there. An operator never sees that. */
+    public static final String OWN="(operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT) OR (category='STOCK' AND operator_id IS NULL AND CAST(? AS BOOLEAN)))";
+    public static boolean superAdmin(Authentication auth){return auth.getAuthorities()!=null&&auth.getAuthorities().stream().anyMatch(a->"ROLE_SUPER_ADMIN".equals(a.getAuthority()));}
     @GetMapping
     public Map<String,Object> list(Authentication auth,@RequestParam Long locationId,@RequestParam LocalDate from,@RequestParam LocalDate to) {
         validateRange(from,to); Scope s=scope(auth,locationId);
         var summary=jdbc.queryForList("""
             SELECT category,sum(amount) AS amount,count(*) AS count FROM food_court_operating_expense
-            WHERE location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
+            WHERE location_id=? AND """+OWN+"""
               AND expense_date BETWEEN ? AND ? AND voided_at IS NULL GROUP BY category ORDER BY category
-            """,locationId,s.operatorId(),from,to);
+            """,locationId,s.operatorId(),superAdmin(auth),from,to);
         var rows=jdbc.queryForList("""
             SELECT id,expense_date AS "expenseDate",category,amount,description,created_at AS "createdAt",
                    voided_at AS "voidedAt",void_reason AS "voidReason",
                    (SELECT b.id FROM expense_bill b WHERE b.expense_id=food_court_operating_expense.id) AS "billId",
                    (SELECT b.page_count FROM expense_bill b WHERE b.expense_id=food_court_operating_expense.id) AS "billPages"
-            FROM food_court_operating_expense WHERE location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
+            FROM food_court_operating_expense WHERE location_id=? AND """+OWN+"""
               AND expense_date BETWEEN ? AND ? ORDER BY expense_date DESC,id DESC LIMIT 200
-            """,locationId,s.operatorId(),from,to);
+            """,locationId,s.operatorId(),superAdmin(auth),from,to);
         BigDecimal total=summary.stream().map(r->(BigDecimal)r.get("amount")).reduce(BigDecimal.ZERO,BigDecimal::add);
         return Map.of("expenses",rows,"categories",summary,"total",total,"listLimit",200);
     }
@@ -106,8 +109,8 @@ public class LocationOperatingExpenseController {
             FROM scoped s LEFT JOIN items i ON i.order_id=s.order_id
             """,locationId,s.operatorId(),from.atStartOfDay(),to.plusDays(1).atStartOfDay());
         var expense=jdbc.queryForMap("""
-            SELECT coalesce(sum(amount) FILTER(WHERE category NOT IN ('INGREDIENTS','PACKAGING','COMMISSION')),0) AS "recordedOverhead",
-                   coalesce(sum(amount) FILTER(WHERE category IN ('INGREDIENTS','PACKAGING','COMMISSION')),0) AS "potentiallyOverlappingExpenses"
+            SELECT coalesce(sum(amount) FILTER(WHERE category NOT IN ('INGREDIENTS','PACKAGING','COMMISSION','STOCK')),0) AS "recordedOverhead",
+                   coalesce(sum(amount) FILTER(WHERE category IN ('INGREDIENTS','PACKAGING','COMMISSION','STOCK')),0) AS "potentiallyOverlappingExpenses"
             FROM food_court_operating_expense
             WHERE location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
               AND expense_date BETWEEN ? AND ? AND voided_at IS NULL
@@ -180,7 +183,7 @@ public class LocationOperatingExpenseController {
         var overhead=jdbc.queryForObject("""
             SELECT coalesce(sum(amount),0) FROM food_court_operating_expense
             WHERE location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT) AND expense_date BETWEEN ? AND ?
-              AND voided_at IS NULL AND category NOT IN ('INGREDIENTS','PACKAGING','COMMISSION')
+              AND voided_at IS NULL AND category NOT IN ('INGREDIENTS','PACKAGING','COMMISSION','STOCK')
             """,BigDecimal.class,locationId,s.operatorId(),from,to);
         var result=new java.util.LinkedHashMap<String,Object>(settled);
         result.putAll(costs);result.putAll(gaps);result.putAll(coverage);result.put("recordedOverhead",overhead);
@@ -240,6 +243,8 @@ public class LocationOperatingExpenseController {
         if(request==null || request.reason()==null || request.reason().isBlank() || request.reason().length()>240)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"void_reason_required");
         Scope s=scope(auth,locationId);
+        if(jdbc.queryForObject("SELECT count(*) FROM food_court_operating_expense WHERE id=? AND category='STOCK'",Integer.class,id)>0)
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"stock_expense_follows_its_bill");
         if(jdbc.update("""
             UPDATE food_court_operating_expense SET voided_at=now(),voided_by=?,void_reason=?
             WHERE id=? AND location_id=? AND operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT) AND voided_at IS NULL

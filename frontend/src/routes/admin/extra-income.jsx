@@ -7,16 +7,18 @@ import { ProductThumb } from "@/components/mrp/ProductPhoto";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { useItemPricing } from "@/hooks/useItemPricing";
 import { exact } from "@/lib/mrpGst";
-import { ROLE } from "@/lib/roles";
+import { useAuth } from "@/context/AuthContext";
+import { hasRole, ROLE } from "@/lib/roles";
 import { earnedOf, extraIncomeOptions } from "@/services/extra-income-service";
 import "@/styles/expense-khata.css";
 import "@/styles/extra-income.css";
 
-export const Route = createFileRoute("/admin/extra-income")({ component: () => <RoleGuard roles={[ROLE.ADMIN, ROLE.MANAGER]}><ExtraIncomePage /></RoleGuard> });
-const TO_DASHBOARD = <Navigate to="/admin" replace />; // One element, so that it moves once.
+export const Route = createFileRoute("/admin/extra-income")({ component: () => <RoleGuard roles={[ROLE.SUPER_ADMIN, ROLE.ADMIN, ROLE.MANAGER]}><ExtraIncomePage /></RoleGuard> });
+const TO_OURS = <Navigate to="/admin/exclusive-menu" replace />, TO_DASHBOARD = <Navigate to="/admin" replace />; // One element, so that it moves once.
 
 function ExtraIncomePage() {
-  const { activeLocationId } = useActiveLocation(), pricing = useItemPricing(activeLocationId);
+  const { activeLocationId } = useActiveLocation(), { user } = useAuth(), pricing = useItemPricing(activeLocationId);
+  if (hasRole(user, ROLE.SUPER_ADMIN)) return TO_OURS; // A super admin manages the menu that an operator reads here.
   if (!activeLocationId) return <p className="p-6">Choose your food court first.</p>;
   if (pricing.isSuccess && !pricing.operatorView) return TO_DASHBOARD;
   return <ExtraIncome key={activeLocationId} locationId={activeLocationId} />;

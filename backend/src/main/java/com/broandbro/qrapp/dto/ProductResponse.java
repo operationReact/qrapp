@@ -30,6 +30,8 @@ public class ProductResponse {
     private String imageUrl;
     private String imageKey;
     private Boolean active;
+    /** One of Bro &amp; Bro's own products. */
+    private Boolean exclusive;
     private Boolean visible;
     private Boolean available;
     private Long availableQuantity;

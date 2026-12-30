@@ -10,7 +10,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useLocation as useActiveLocation } from "@/context/LocationContext";
 import { cn } from "@/lib/utils";
 import { canAccessAdmin, hasRole } from "@/lib/roles";
-import { ADMIN_NAVIGATION, EMPTY_NAVIGATION_VISIBILITY, applyNavigationVisibility, applyOperatorNavigation, recommendationWorkspacePath } from "@/lib/adminNavigation";
+import { ADMIN_NAVIGATION, EMPTY_NAVIGATION_VISIBILITY, applyNavigationVisibility, applyOperatorNavigation, recommendationWorkspacePath, withoutOperatorPages } from "@/lib/adminNavigation";
 import { ALL_LOCATIONS } from "@/lib/allLocations";
 import { useOperatorView } from "@/hooks/useOperatorView";
 import { menuWaitingOptions } from "@/services/menu-review-service";
@@ -120,7 +120,7 @@ export function AdminSidebar() {
   const hiddenSections = new Set(visibility.hiddenSections || []);
   const hiddenPages = new Set(visibility.hiddenPages || []);
   const operatorView = useOperatorView();
-  const visibleGroups = isSuperAdmin ? roleGroups : applyNavigationVisibility(applyOperatorNavigation(roleGroups, operatorView), visibility);
+  const visibleGroups = isSuperAdmin ? withoutOperatorPages(roleGroups) : applyNavigationVisibility(applyOperatorNavigation(roleGroups, operatorView), visibility);
   // Party bookings waiting for a price, a payment check or a call.
   const partiesOpen = visibleGroups.some(group => group.items.some(item => item.to === "/admin/party-orders"));
   const partiesQuery = useQuery({ ...partyOrdersOptions, enabled: partiesOpen && !operatorView, refetchInterval: 120_000 });

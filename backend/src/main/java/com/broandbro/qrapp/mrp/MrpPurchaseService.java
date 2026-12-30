@@ -56,6 +56,7 @@ public class MrpPurchaseService {
         if(!v.matches("[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][A-Z0-9]Z[A-Z0-9]"))throw bad("invalid_gstin");
         return v;
     }
+    private static String hsn(Line l){return l.hsn()==null?"":l.hsn().trim();}
     static BigDecimal amount(BigDecimal n, boolean positive) {
         if(n==null||n.signum()<0||(positive&&n.signum()==0)||n.stripTrailingZeros().scale()>2||n.compareTo(new BigDecimal("999999999999.99"))>0)throw bad("invalid_amount");
         return n.setScale(2);
@@ -67,8 +68,9 @@ public class MrpPurchaseService {
         for(Line l:r.lines()) {
             if(l==null||l.productId()==null||l.quantity()==null||l.quantity()<=0||l.quantity()>1000000||l.expiryDate()!=null&&l.expiryDate().isBefore(BusinessTime.today()))throw bad("invalid_purchase_line");
             if(l.batchCode()!=null&&l.batchCode().trim().length()>80)throw bad("invalid_purchase_line");
-            if(!required(l.hsn(),20).matches("[0-9]{4,8}"))throw bad("invalid_hsn");
             BigDecimal gross=amount(l.grossCost(),true), tax=amount(l.inputTax(),false);
+            // A small supplier's bill without GST has no HSN either.
+            if(!(tax.signum()==0&&hsn(l).isEmpty())&&!hsn(l).matches("[0-9]{4,8}"))throw bad("invalid_hsn");
             if(tax.compareTo(gross)>=0)throw bad("tax_exceeds_cost");
             total=total.add(gross);
         }
@@ -100,14 +102,14 @@ public class MrpPurchaseService {
             if(assignment.size()!=1)throw bad("product_not_assigned_to_location");
             BigDecimal usable=refusal==null?l.inputTax():BigDecimal.ZERO;
             catalog.applyPurchase(l.productId(),location,l.grossCost().subtract(usable).divide(BigDecimal.valueOf(l.quantity()),2,RoundingMode.HALF_UP),
-                l.hsn().trim(),l.gstRate(),auth);
+                hsn(l).isEmpty()?null:hsn(l),l.gstRate(),auth);
             if(shelf)requireUncosted(assignment.get(0),l.quantity());
             else move(auth,location,l.productId(),"ADD_STOCK",l.quantity(),"Purchase invoice "+r.invoiceNumber().trim(),id);
             boolean none=l.inputTax().signum()==0;
             db.update("""
                 INSERT INTO mrp_purchase_batch(receipt_id,location_product_id,batch_code,expiry_date,quantity,remaining,gross_cost,input_tax,hsn,itc_status,itc_evidence)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?)
-                """,id,assignment.get(0),l.batchCode()==null||l.batchCode().isBlank()?"Not on the bill":l.batchCode().trim(),l.expiryDate(),l.quantity(),l.quantity(),l.grossCost(),l.inputTax(),l.hsn().trim(),
+                """,id,assignment.get(0),l.batchCode()==null||l.batchCode().isBlank()?"Not on the bill":l.batchCode().trim(),l.expiryDate(),l.quantity(),l.quantity(),l.grossCost(),l.inputTax(),hsn(l),
                 none||refusal!=null?"INELIGIBLE":"PENDING",none?"No GST on this item":refusal);
         }
         return Map.of("id",id);
@@ -141,8 +143,9 @@ public class MrpPurchaseService {
     @CacheEvict(cacheNames={"menu","menuRecommended"},allEntries=true)
     public void cancel(Authentication auth,Long location,Long id) {
         User user=actor(auth,location);access.requireSuperAdmin(user);
-        var receipt=db.queryForList("SELECT invoice_number,added_stock FROM mrp_purchase_receipt WHERE id=? AND location_id=? AND cancelled_at IS NULL FOR UPDATE",id,location);
+        var receipt=db.queryForList("SELECT invoice_number,added_stock,expense_id FROM mrp_purchase_receipt WHERE id=? AND location_id=? AND cancelled_at IS NULL FOR UPDATE",id,location);
         if(receipt.isEmpty())throw conflict("purchase_not_available");
+        if(db.queryForObject("SELECT count(*) FROM supplier_payment_part x JOIN supplier_payment y ON y.id=x.payment_id WHERE x.receipt_id=? AND y.voided_at IS NULL",Integer.class,id)>0)throw conflict("purchase_already_paid");
         boolean added=(Boolean)receipt.get(0).get("added_stock");
         var lines=db.queryForList("""
             SELECT b.id,b.quantity,lp.product_id,lp.id AS assignment FROM mrp_purchase_batch b JOIN location_product lp ON lp.id=b.location_product_id
@@ -156,6 +159,8 @@ public class MrpPurchaseService {
             if(added)move(auth,location,((Number)l.get("product_id")).longValue(),"REDUCE_STOCK",quantity,"Undo purchase invoice "+receipt.get(0).get("invoice_number"),id);
         }
         db.update("UPDATE mrp_purchase_receipt SET cancelled_at=now(),cancelled_by=? WHERE id=?",user.getId(),id);
+        // The expense it was entered as goes with it.
+        if(receipt.get(0).get("expense_id")!=null)db.update("UPDATE food_court_operating_expense SET voided_at=now(),voided_by=?,void_reason='The stock bill was undone' WHERE id=? AND voided_at IS NULL",user.getId(),receipt.get(0).get("expense_id"));
     }
     public record StoredFile(String name,String type,byte[] bytes) {}
     @Transactional(readOnly=true)

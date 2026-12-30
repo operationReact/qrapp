@@ -24,7 +24,7 @@ public interface LocationProductRepository extends JpaRepository<LocationProduct
             from LocationProduct lp
             join lp.product p
             left join ProductInventory i on i.locationProduct = lp
-            where lp.location.id = :locationId
+            where lp.location.id = :locationId and lp.exclusive = false
             """)
     ProductCatalogSummaryResponse summarizeByLocationId(@Param("locationId") Long locationId);
 
@@ -33,7 +33,7 @@ public interface LocationProductRepository extends JpaRepository<LocationProduct
             select lp from LocationProduct lp
             join lp.product p
             left join ProductInventory i on i.locationProduct = lp
-            where lp.location.id = :locationId
+            where lp.location.id = :locationId and lp.exclusive = false
               and (:search = '' or lower(p.name) like lower(concat('%', :search, '%'))
                    or lower(coalesce(p.brand, '')) like lower(concat('%', :search, '%'))
                    or lower(coalesce(p.variantIdentity, '')) like lower(concat('%', :search, '%')))

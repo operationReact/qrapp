@@ -8,9 +8,9 @@ const visible = role => ADMIN_NAVIGATION.map(group => ({
   ...group, items: group.items.filter(item => hasRole({role}, item.roles))
 })).filter(group => group.items.length);
 
-test("all 56 existing admin routes are unique and assigned to a section", () => {
-  assert.equal(all.length, 56);
-  assert.equal(new Set(all.map(item => item.to)).size, 56);
+test("all 57 existing admin routes are unique and assigned to a section", () => {
+  assert.equal(all.length, 57);
+  assert.equal(new Set(all.map(item => item.to)).size, 57);
   assert.equal(ADMIN_NAVIGATION.length, 10);
   assert.equal(recommendationWorkspacePath("/admin/cart-rules"), "/admin/recommendations");
 });
@@ -67,7 +67,7 @@ test("Menu Visibility is Super Admin only and can't be hidden", () => {
   assert.ok(!applyNavigationVisibility(visible(ROLE.ADMIN), { hiddenSections: ["Administration"], hiddenPages: [] }).some(g => g.section === "Administration"));
 });
 
-import { applyOperatorNavigation, hiddenFromOperator } from "./adminNavigation.js";
+import { applyOperatorNavigation, withoutOperatorPages, hiddenFromOperator } from "./adminNavigation.js";
 test("admins and operators send items for approval; pages made of prices are the super admin's, and an operator also loses what only Bro & Bro decides", () => {
   const paths = operator => applyOperatorNavigation(visible(ROLE.ADMIN), operator).flatMap(g => g.items.map(i => i.to));
   assert.ok(paths(true).includes("/admin/extra-income")); assert.ok(!paths(false).includes("/admin/extra-income"));
@@ -78,4 +78,12 @@ test("admins and operators send items for approval; pages made of prices are the
     assert.ok(!paths(true).includes(p), p); assert.ok(paths(false).includes(p), p); assert.ok(hiddenFromOperator(p), p);
   }
   for (const p of ["/admin", "/admin/menu", "/admin/kitchen-queue", "/admin/my-agreements", "/admin/party-orders"]) { assert.ok(paths(true).includes(p), p); assert.ok(!hiddenFromOperator(p), p); }
+});
+
+test("the exclusive menu is one link: a super admin manages it, an operator sees their share", () => {
+  const links = groups => groups.flatMap(group => group.items).filter(item => item.label === "Bro & Bro Exclusive Menu").map(item => item.to);
+  assert.deepEqual(links(withoutOperatorPages(ADMIN_NAVIGATION)), ["/admin/exclusive-menu"]);
+  const admin = ADMIN_NAVIGATION.map(group => ({ ...group, items: group.items.filter(item => item.roles.includes("ADMIN")) }));
+  assert.deepEqual(links(applyOperatorNavigation(admin, true)), ["/admin/extra-income"]);
+  assert.deepEqual(links(applyOperatorNavigation(admin, false)), []);
 });

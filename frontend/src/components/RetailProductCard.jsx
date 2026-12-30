@@ -45,6 +45,7 @@ export default function RetailProductCard({ item }) {
       <RetailProductMedia item={item} sources={sources} failed={failed} onFail={url=>setFailed(previous=>[...previous,url])}/>
     </button>
     <div className="bb-retail-product-body">
+      {item.exclusive && <span className="bb-retail-exclusive">Only at Bro &amp; Bro</span>}
       <button type="button" className="bb-retail-product-title" onClick={()=>setDetailOpen(true)}><h3>{item.name}</h3></button>
       <div className="bb-retail-product-actions">
         <strong>{formatCurrency(item.price)}</strong>

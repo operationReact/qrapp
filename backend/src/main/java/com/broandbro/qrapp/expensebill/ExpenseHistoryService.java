@@ -44,13 +44,13 @@ public class ExpenseHistoryService {
               (SELECT string_agg(i.name,', ' ORDER BY i.position) FROM expense_bill_item i WHERE i.bill_id=b.id
                  AND CAST(? AS TEXT) IS NOT NULL AND position(lower(CAST(? AS TEXT)) IN lower(i.name))>0) AS "matchedItems"
             FROM food_court_operating_expense e LEFT JOIN expense_bill b ON b.expense_id=e.id
-            WHERE e.location_id=? AND e.operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT)
+            WHERE e.location_id=? AND (e.operator_id IS NOT DISTINCT FROM CAST(? AS BIGINT) OR (e.category='STOCK' AND e.operator_id IS NULL AND CAST(? AS BOOLEAN)))
               AND (CAST(? AS TEXT) IS NULL OR e.category=CAST(? AS TEXT))
               AND CASE WHEN CAST(? AS TEXT) IS NULL THEN e.expense_date BETWEEN ? AND ? ELSE
                 position(lower(CAST(? AS TEXT)) IN lower(concat_ws(' ',e.description,b.vendor_name,b.bill_number,b.vendor_gstin)))>0
                 OR EXISTS(SELECT 1 FROM expense_bill_item i WHERE i.bill_id=b.id AND position(lower(CAST(? AS TEXT)) IN lower(i.name))>0) END
             ORDER BY e.expense_date DESC,e.id DESC LIMIT ? OFFSET ?
-            """, search, search, locationId, operator, only, only, search, from, to, search, search, PAGE + 1, start));
+            """, search, search, locationId, operator, LocationOperatingExpenseController.superAdmin(auth), only, only, search, from, to, search, search, PAGE + 1, start));
         boolean more = rows.size() > PAGE;
         return Map.of("expenses", more ? rows.subList(0, PAGE) : rows, "more", more);
     }

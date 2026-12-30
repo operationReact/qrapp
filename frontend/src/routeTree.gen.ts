@@ -134,6 +134,7 @@ import { Route as AdminmenuMenuRouteImport } from './routes/admin/(menu)/menu'
 import { Route as AdminmenuMealRolesRouteImport } from './routes/admin/(menu)/meal-roles'
 import { Route as AdminmenuManageMenuRouteImport } from './routes/admin/(menu)/manage-menu'
 import { Route as AdminmenuGlobalProductsRouteImport } from './routes/admin/(menu)/global-products'
+import { Route as AdminmenuExclusiveMenuRouteImport } from './routes/admin/(menu)/exclusive-menu'
 import { Route as AdminmenuCuratedCombosRouteImport } from './routes/admin/(menu)/curated-combos'
 import { Route as AdminmenuClassificationRouteImport } from './routes/admin/(menu)/classification'
 import { Route as AdmingrowthRecommendationsRouteImport } from './routes/admin/(growth)/recommendations'
@@ -791,6 +792,11 @@ const AdminmenuGlobalProductsRoute = AdminmenuGlobalProductsRouteImport.update({
   path: '/global-products',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminmenuExclusiveMenuRoute = AdminmenuExclusiveMenuRouteImport.update({
+  id: '/(menu)/exclusive-menu',
+  path: '/exclusive-menu',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminmenuCuratedCombosRoute = AdminmenuCuratedCombosRouteImport.update({
   id: '/(menu)/curated-combos',
   path: '/curated-combos',
@@ -955,6 +961,7 @@ export interface FileRoutesByFullPath {
   '/admin/recommendations': typeof AdmingrowthRecommendationsRoute
   '/admin/classification': typeof AdminmenuClassificationRoute
   '/admin/curated-combos': typeof AdminmenuCuratedCombosRoute
+  '/admin/exclusive-menu': typeof AdminmenuExclusiveMenuRoute
   '/admin/global-products': typeof AdminmenuGlobalProductsRoute
   '/admin/manage-menu': typeof AdminmenuManageMenuRoute
   '/admin/meal-roles': typeof AdminmenuMealRolesRoute
@@ -1092,6 +1099,7 @@ export interface FileRoutesByTo {
   '/admin/recommendations': typeof AdmingrowthRecommendationsRoute
   '/admin/classification': typeof AdminmenuClassificationRoute
   '/admin/curated-combos': typeof AdminmenuCuratedCombosRoute
+  '/admin/exclusive-menu': typeof AdminmenuExclusiveMenuRoute
   '/admin/global-products': typeof AdminmenuGlobalProductsRoute
   '/admin/manage-menu': typeof AdminmenuManageMenuRoute
   '/admin/meal-roles': typeof AdminmenuMealRolesRoute
@@ -1233,6 +1241,7 @@ export interface FileRoutesById {
   '/admin/(growth)/recommendations': typeof AdmingrowthRecommendationsRoute
   '/admin/(menu)/classification': typeof AdminmenuClassificationRoute
   '/admin/(menu)/curated-combos': typeof AdminmenuCuratedCombosRoute
+  '/admin/(menu)/exclusive-menu': typeof AdminmenuExclusiveMenuRoute
   '/admin/(menu)/global-products': typeof AdminmenuGlobalProductsRoute
   '/admin/(menu)/manage-menu': typeof AdminmenuManageMenuRoute
   '/admin/(menu)/meal-roles': typeof AdminmenuMealRolesRoute
@@ -1375,6 +1384,7 @@ export interface FileRouteTypes {
     | '/admin/recommendations'
     | '/admin/classification'
     | '/admin/curated-combos'
+    | '/admin/exclusive-menu'
     | '/admin/global-products'
     | '/admin/manage-menu'
     | '/admin/meal-roles'
@@ -1512,6 +1522,7 @@ export interface FileRouteTypes {
     | '/admin/recommendations'
     | '/admin/classification'
     | '/admin/curated-combos'
+    | '/admin/exclusive-menu'
     | '/admin/global-products'
     | '/admin/manage-menu'
     | '/admin/meal-roles'
@@ -1652,6 +1663,7 @@ export interface FileRouteTypes {
     | '/admin/(growth)/recommendations'
     | '/admin/(menu)/classification'
     | '/admin/(menu)/curated-combos'
+    | '/admin/(menu)/exclusive-menu'
     | '/admin/(menu)/global-products'
     | '/admin/(menu)/manage-menu'
     | '/admin/(menu)/meal-roles'
@@ -2625,6 +2637,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminmenuGlobalProductsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/(menu)/exclusive-menu': {
+      id: '/admin/(menu)/exclusive-menu'
+      path: '/exclusive-menu'
+      fullPath: '/admin/exclusive-menu'
+      preLoaderRoute: typeof AdminmenuExclusiveMenuRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/(menu)/curated-combos': {
       id: '/admin/(menu)/curated-combos'
       path: '/curated-combos'
@@ -2754,6 +2773,7 @@ interface AdminRouteChildren {
   AdmingrowthRecommendationsRoute: typeof AdmingrowthRecommendationsRoute
   AdminmenuClassificationRoute: typeof AdminmenuClassificationRoute
   AdminmenuCuratedCombosRoute: typeof AdminmenuCuratedCombosRoute
+  AdminmenuExclusiveMenuRoute: typeof AdminmenuExclusiveMenuRoute
   AdminmenuGlobalProductsRoute: typeof AdminmenuGlobalProductsRoute
   AdminmenuManageMenuRoute: typeof AdminmenuManageMenuRoute
   AdminmenuMealRolesRoute: typeof AdminmenuMealRolesRoute
@@ -2834,6 +2854,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdmingrowthRecommendationsRoute: AdmingrowthRecommendationsRoute,
   AdminmenuClassificationRoute: AdminmenuClassificationRoute,
   AdminmenuCuratedCombosRoute: AdminmenuCuratedCombosRoute,
+  AdminmenuExclusiveMenuRoute: AdminmenuExclusiveMenuRoute,
   AdminmenuGlobalProductsRoute: AdminmenuGlobalProductsRoute,
   AdminmenuManageMenuRoute: AdminmenuManageMenuRoute,
   AdminmenuMealRolesRoute: AdminmenuMealRolesRoute,

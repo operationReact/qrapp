@@ -42,6 +42,10 @@ public class LocationProduct {
     @Column(name = "operator_share_percent", precision = 5, scale = 2)
     private BigDecimal operatorSharePercent;
 
+    /** On Bro &amp; Bro's own menu. Only the exclusive menu writes this. */
+    @Column(name = "exclusive", insertable = false, updatable = false)
+    private Boolean exclusive;
+
     @Column(name = "is_visible", nullable = false)
     private Boolean visible = true;
 

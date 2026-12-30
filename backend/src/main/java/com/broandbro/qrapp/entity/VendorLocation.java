@@ -27,6 +27,11 @@ public class VendorLocation {
     @Builder.Default
     private Boolean isActive = true;
 
+    /** Bro &amp; Bro buys its own products from them; an operator at this food court doesn't see them. */
+    @Column(name = "bro_only", nullable = false)
+    @Builder.Default
+    private Boolean broOnly = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

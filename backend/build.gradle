@@ -105,6 +105,7 @@ tasks.withType(JavaCompile) {
 
 tasks.named('test') {
     useJUnitPlatform()
+    testLogging { events "failed"; exceptionFormat "full" }
 }
 
 // Keep the jar produced by bootJar as the runnable artifact
