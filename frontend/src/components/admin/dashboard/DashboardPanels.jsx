@@ -130,7 +130,7 @@ export function KpiStrip({ summary, comparison, retailGst, periodLabel = "Today"
   });
 
   return (
-    <section className="adp-kpi">
+    <section className={cn("adp-kpi", operatorView && "adp-kpi--operator")}>
       <div className="adp-kpi-head">
         <div>
           <h2 className="adp-kpi-heading">Business performance</h2>
