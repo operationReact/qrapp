@@ -67,6 +67,7 @@ import { Route as AdminVendorsRouteImport } from './routes/admin/vendors'
 import { Route as AdminVendorBillsRouteImport } from './routes/admin/vendor-bills'
 import { Route as AdminStockManagementRouteImport } from './routes/admin/stock-management'
 import { Route as AdminStaffAttendanceRouteImport } from './routes/admin/staff-attendance'
+import { Route as AdminSettlementsRouteImport } from './routes/admin/settlements'
 import { Route as AdminPartyMenusRouteImport } from './routes/admin/party-menus'
 import { Route as AdminPartnersRouteImport } from './routes/admin/partners'
 import { Route as AdminOpsCenterRouteImport } from './routes/admin/ops-center'
@@ -438,6 +439,11 @@ const AdminStockManagementRoute = AdminStockManagementRouteImport.update({
 const AdminStaffAttendanceRoute = AdminStaffAttendanceRouteImport.update({
   id: '/staff-attendance',
   path: '/staff-attendance',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettlementsRoute = AdminSettlementsRouteImport.update({
+  id: '/settlements',
+  path: '/settlements',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminPartyMenusRoute = AdminPartyMenusRouteImport.update({
@@ -929,6 +935,7 @@ export interface FileRoutesByFullPath {
   '/admin/ops-center': typeof AdminOpsCenterRoute
   '/admin/partners': typeof AdminPartnersRoute
   '/admin/party-menus': typeof AdminPartyMenusRoute
+  '/admin/settlements': typeof AdminSettlementsRoute
   '/admin/staff-attendance': typeof AdminStaffAttendanceRoute
   '/admin/stock-management': typeof AdminStockManagementRoute
   '/admin/vendor-bills': typeof AdminVendorBillsRoute
@@ -1067,6 +1074,7 @@ export interface FileRoutesByTo {
   '/admin/ops-center': typeof AdminOpsCenterRoute
   '/admin/partners': typeof AdminPartnersRoute
   '/admin/party-menus': typeof AdminPartyMenusRoute
+  '/admin/settlements': typeof AdminSettlementsRoute
   '/admin/staff-attendance': typeof AdminStaffAttendanceRoute
   '/admin/stock-management': typeof AdminStockManagementRoute
   '/admin/vendor-bills': typeof AdminVendorBillsRoute
@@ -1209,6 +1217,7 @@ export interface FileRoutesById {
   '/admin/ops-center': typeof AdminOpsCenterRoute
   '/admin/partners': typeof AdminPartnersRoute
   '/admin/party-menus': typeof AdminPartyMenusRoute
+  '/admin/settlements': typeof AdminSettlementsRoute
   '/admin/staff-attendance': typeof AdminStaffAttendanceRoute
   '/admin/stock-management': typeof AdminStockManagementRoute
   '/admin/vendor-bills': typeof AdminVendorBillsRoute
@@ -1352,6 +1361,7 @@ export interface FileRouteTypes {
     | '/admin/ops-center'
     | '/admin/partners'
     | '/admin/party-menus'
+    | '/admin/settlements'
     | '/admin/staff-attendance'
     | '/admin/stock-management'
     | '/admin/vendor-bills'
@@ -1490,6 +1500,7 @@ export interface FileRouteTypes {
     | '/admin/ops-center'
     | '/admin/partners'
     | '/admin/party-menus'
+    | '/admin/settlements'
     | '/admin/staff-attendance'
     | '/admin/stock-management'
     | '/admin/vendor-bills'
@@ -1631,6 +1642,7 @@ export interface FileRouteTypes {
     | '/admin/ops-center'
     | '/admin/partners'
     | '/admin/party-menus'
+    | '/admin/settlements'
     | '/admin/staff-attendance'
     | '/admin/stock-management'
     | '/admin/vendor-bills'
@@ -2166,6 +2178,13 @@ declare module '@tanstack/react-router' {
       path: '/staff-attendance'
       fullPath: '/admin/staff-attendance'
       preLoaderRoute: typeof AdminStaffAttendanceRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/settlements': {
+      id: '/admin/settlements'
+      path: '/settlements'
+      fullPath: '/admin/settlements'
+      preLoaderRoute: typeof AdminSettlementsRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/party-menus': {
@@ -2758,6 +2777,7 @@ interface AdminRouteChildren {
   AdminOpsCenterRoute: typeof AdminOpsCenterRoute
   AdminPartnersRoute: typeof AdminPartnersRoute
   AdminPartyMenusRoute: typeof AdminPartyMenusRoute
+  AdminSettlementsRoute: typeof AdminSettlementsRoute
   AdminStaffAttendanceRoute: typeof AdminStaffAttendanceRoute
   AdminStockManagementRoute: typeof AdminStockManagementRoute
   AdminVendorBillsRoute: typeof AdminVendorBillsRoute
@@ -2839,6 +2859,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminOpsCenterRoute: AdminOpsCenterRoute,
   AdminPartnersRoute: AdminPartnersRoute,
   AdminPartyMenusRoute: AdminPartyMenusRoute,
+  AdminSettlementsRoute: AdminSettlementsRoute,
   AdminStaffAttendanceRoute: AdminStaffAttendanceRoute,
   AdminStockManagementRoute: AdminStockManagementRoute,
   AdminVendorBillsRoute: AdminVendorBillsRoute,

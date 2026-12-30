@@ -2,9 +2,11 @@ package com.broandbro.qrapp.service;
 
 import com.broandbro.qrapp.config.RazorpayProperties;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.env.Environment;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -21,6 +23,9 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,14 +35,29 @@ import java.util.Optional;
 public class RazorpayService {
     private static final Logger log = LoggerFactory.getLogger(RazorpayService.class);
     private static final String RAZORPAY_API_BASE = "https://api.razorpay.com/v1";
+    private static final int PAGE = 100;
+
+    /** One Razorpay account. Payments, orders and settlements are known only to the account that took them. */
+    private record Account(String keyId, String secret) {}
+
+    private record Found(Account account, JsonNode body) {}
 
     private final String keyId;
     private final String keySecret;
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
     private final boolean enabled;
+    private final String apiBase;
+    /** The account in use first, then the one used before it, when there is one. */
+    private final List<Account> accounts;
 
+    @Autowired
     public RazorpayService(RazorpayProperties razorpayProperties, Environment environment) {
+        this(razorpayProperties, environment, RAZORPAY_API_BASE);
+    }
+
+    RazorpayService(RazorpayProperties razorpayProperties, Environment environment, String apiBase) {
+        this.apiBase = apiBase;
         String configuredKey = razorpayProperties.getKey();
         String configuredSecret = razorpayProperties.getSecret();
         this.keyId = configuredKey == null ? "" : configuredKey.trim();
@@ -48,14 +68,20 @@ public class RazorpayService {
         requestFactory.setReadTimeout(Duration.ofSeconds(20));
         this.restTemplate = new RestTemplate(requestFactory);
         this.objectMapper = new ObjectMapper();
+        Account current = new Account(this.keyId, this.keySecret);
+        String previousKey = razorpayProperties.getPreviousKey() == null ? "" : razorpayProperties.getPreviousKey().trim();
+        String previousSecret = razorpayProperties.getPreviousSecret() == null ? "" : razorpayProperties.getPreviousSecret().trim();
+        boolean hasPrevious = this.enabled && isUsableCredential(previousKey) && isUsableCredential(previousSecret) && !previousKey.equals(this.keyId);
+        this.accounts = hasPrevious ? List.of(current, new Account(previousKey, previousSecret)) : List.of(current);
 
         String[] activeProfiles = environment.getActiveProfiles();
         String profileSummary = activeProfiles.length == 0 ? "(default)" : String.join(",", activeProfiles);
-        log.info("RazorpayService initialized. activeProfiles={} key={} secretSet={} enabled={}",
+        log.info("RazorpayService initialized. activeProfiles={} key={} secretSet={} enabled={} previousAccount={}",
                 profileSummary,
                 maskKey(this.keyId),
                 StringUtils.hasText(this.keySecret),
-                this.enabled);
+                this.enabled,
+                hasPrevious ? maskKey(previousKey) : "none");
     }
 
     /**
@@ -88,11 +114,14 @@ public class RazorpayService {
         }
         try {
             String payload = orderId.trim() + "|" + paymentId.trim();
-            byte[] hmac = hmacSha256(payload.getBytes(StandardCharsets.UTF_8), keySecret.getBytes(StandardCharsets.UTF_8));
-            String computed = bytesToHex(hmac);
             // Razorpay signature is hex string (lowercase), compare case-insensitive just in case
-            return java.security.MessageDigest.isEqual(computed.getBytes(StandardCharsets.US_ASCII),
-                    signature.trim().toLowerCase(java.util.Locale.ROOT).getBytes(StandardCharsets.US_ASCII));
+            byte[] given = signature.trim().toLowerCase(java.util.Locale.ROOT).getBytes(StandardCharsets.US_ASCII);
+            // A checkout opened just before an account switch is signed by the account it was opened with.
+            for (Account account : accounts) {
+                byte[] hmac = hmacSha256(payload.getBytes(StandardCharsets.UTF_8), account.secret().getBytes(StandardCharsets.UTF_8));
+                if (java.security.MessageDigest.isEqual(bytesToHex(hmac).getBytes(StandardCharsets.US_ASCII), given)) return true;
+            }
+            return false;
         } catch (Exception e) {
             log.warn("Failed to verify Razorpay signature for orderId={} paymentId={}", orderId, paymentId, e);
             return false;
@@ -124,11 +153,18 @@ public class RazorpayService {
         body.put("speed", "normal");
         body.put("notes", Map.of("refund_key", refundKey));
 
-        String url = RAZORPAY_API_BASE + "/payments/" + paymentId + "/refund";
+        Account account;
+        try {
+            account = accountOf(paymentId);
+        } catch (RuntimeException e) {
+            // Only the lookup failed. No refund was asked for, so trying again is safe.
+            throw new RefundException("Razorpay could not be reached to find the payment: " + e.getMessage(), true, e);
+        }
+        String url = apiBase + "/payments/" + paymentId + "/refund";
         log.info("[Razorpay] Refunding payment — paymentId={} amountPaise={} refundKey={}", paymentId, amountPaise, refundKey);
         try {
             String payload = objectMapper.writeValueAsString(body);
-            ResponseEntity<String> resp = restTemplate.postForEntity(url, new HttpEntity<>(payload, jsonAuthHeaders()), String.class);
+            ResponseEntity<String> resp = restTemplate.postForEntity(url, new HttpEntity<>(payload, authHeaders(account)), String.class);
             if (!resp.getStatusCode().is2xxSuccessful() || resp.getBody() == null) {
                 throw new RefundException("Razorpay refund failed: status=" + resp.getStatusCode().value(), false, null);
             }
@@ -161,10 +197,11 @@ public class RazorpayService {
         if (!enabled) {
             throw new IllegalStateException("Razorpay is not configured; cannot look up refunds for " + paymentId);
         }
-        String url = RAZORPAY_API_BASE + "/payments/" + paymentId + "/refunds?count=100";
+        String url = apiBase + "/payments/" + paymentId + "/refunds?count=100";
         try {
+            Account account = accountOf(paymentId);
             ResponseEntity<String> resp = restTemplate.exchange(url, HttpMethod.GET,
-                    new HttpEntity<>(jsonAuthHeaders()), String.class);
+                    new HttpEntity<>(authHeaders(account)), String.class);
             if (!resp.getStatusCode().is2xxSuccessful() || resp.getBody() == null) {
                 throw new IllegalStateException("Razorpay refund lookup failed: status=" + resp.getStatusCode().value());
             }
@@ -198,18 +235,24 @@ public class RazorpayService {
             throw new IllegalStateException("Razorpay payments cannot be read for this order");
         }
         try {
-            var response = restTemplate.exchange(RAZORPAY_API_BASE + "/orders/" + providerOrderId + "/payments", HttpMethod.GET,
-                    new HttpEntity<>(jsonAuthHeaders()), String.class);
-            var items = objectMapper.readTree(response.getBody()).path("items");
-            if (!items.isArray()) throw new IllegalStateException("unexpected_response");
-            List<OrderPayment> payments = new java.util.ArrayList<>();
-            items.forEach(item -> payments.add(new OrderPayment(item.path("id").asText(), item.path("status").asText(),
-                    item.path("amount").asLong(), item.path("amount_refunded").asLong())));
-            return payments;
+            // Every account is asked before an order counts as unpaid, or a payment to the previous account would be missed.
+            for (Account account : accounts) {
+                JsonNode items;
+                try {
+                    items = get(account, "/orders/" + providerOrderId + "/payments").path("items");
+                } catch (RestClientResponseException ex) {
+                    if (unknown(ex)) continue;
+                    throw ex;
+                }
+                if (!items.isArray()) throw new IllegalStateException("unexpected_response");
+                List<OrderPayment> payments = new ArrayList<>();
+                items.forEach(item -> payments.add(new OrderPayment(item.path("id").asText(), item.path("status").asText(),
+                        item.path("amount").asLong(), item.path("amount_refunded").asLong())));
+                if (!payments.isEmpty()) return payments;
+            }
+            return List.of();
         } catch (RestClientResponseException ex) {
-            int status = ex.getStatusCode().value();
-            if (status == 400 || status == 404) return List.of();
-            throw new IllegalStateException("Razorpay payment lookup failed: status=" + status, ex);
+            throw new IllegalStateException("Razorpay payment lookup failed: status=" + ex.getStatusCode().value(), ex);
         } catch (Exception ex) {
             throw new IllegalStateException("Razorpay payment lookup failed: " + ex.getMessage(), ex);
         }
@@ -223,9 +266,7 @@ public class RazorpayService {
         if (!enabled || paymentId == null || !paymentId.matches("pay_[A-Za-z0-9]+"))
             throw new IllegalStateException("gateway_payment_unavailable");
         try {
-            var response = restTemplate.exchange(RAZORPAY_API_BASE + "/payments/" + paymentId, HttpMethod.GET,
-                    new HttpEntity<>(jsonAuthHeaders()), String.class);
-            var node = objectMapper.readTree(response.getBody());
+            var node = find("/payments/" + paymentId).body();
             if (!paymentId.equals(node.path("id").asText()) || !"INR".equals(node.path("currency").asText())
                     || !node.path("captured").asBoolean(false) || !"captured".equals(node.path("status").asText())
                     || !node.path("order_id").isTextual())
@@ -249,10 +290,84 @@ public class RazorpayService {
         return new java.math.BigDecimal(value.bigIntegerValue(),2);
     }
 
-    private HttpHeaders jsonAuthHeaders() {
+    /** Key ids (public identifiers) of the accounts whose settlements can be read; the account in use comes first. */
+    public List<String> accountKeys() {
+        return enabled ? accounts.stream().map(Account::keyId).toList() : List.of();
+    }
+
+    /** Every settlement an account created since then. */
+    public List<JsonNode> settlements(String accountKey, Instant from) {
+        return pages(accountKey, "/settlements?from=" + from.getEpochSecond() + "&", PAGE);
+    }
+
+    /** Every payment, refund and adjustment in the settlements of one day. */
+    public List<JsonNode> settlementLines(String accountKey, LocalDate day) {
+        return pages(accountKey, "/settlements/recon/combined?year=" + day.getYear() + "&month=" + day.getMonthValue()
+                + "&day=" + day.getDayOfMonth() + "&", 1000);
+    }
+
+    private List<JsonNode> pages(String accountKey, String path, int size) {
+        Account account = accounts.stream().filter(item -> item.keyId().equals(accountKey)).findFirst()
+                .orElseThrow(() -> new IllegalStateException("Razorpay account is not configured"));
+        List<JsonNode> all = new ArrayList<>();
+        try {
+            for (int skip = 0; ; skip += size) {
+                JsonNode items = get(account, path + "count=" + size + "&skip=" + skip).path("items");
+                if (!items.isArray()) throw new IllegalStateException("unexpected_response");
+                items.forEach(all::add);
+                if (items.size() < size) return all;
+            }
+        } catch (RestClientResponseException ex) {
+            throw new IllegalStateException("Razorpay settlements could not be read: status=" + ex.getStatusCode().value(), ex);
+        } catch (IllegalStateException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new IllegalStateException("Razorpay settlements could not be read", ex);
+        }
+    }
+
+    private JsonNode get(Account account, String path) throws Exception {
+        var response = restTemplate.exchange(java.net.URI.create(apiBase + path), HttpMethod.GET, new HttpEntity<>(authHeaders(account)), String.class);
+        return objectMapper.readTree(response.getBody());
+    }
+
+    /** Razorpay answers 400 for an id that belongs to another account. */
+    private static boolean unknown(RestClientResponseException ex) {
+        int status = ex.getStatusCode().value();
+        return status == 400 || status == 404;
+    }
+
+    /** Reads something by its id from the account that knows it. */
+    private Found find(String path) throws Exception {
+        RestClientResponseException missing = null;
+        for (Account account : accounts) {
+            try {
+                return new Found(account, get(account, path));
+            } catch (RestClientResponseException ex) {
+                if (!unknown(ex)) throw ex;
+                missing = ex;
+            }
+        }
+        throw missing;
+    }
+
+    /** The account that took a payment. With a single account there is nothing to look up. */
+    private Account accountOf(String paymentId) {
+        if (accounts.size() == 1) return accounts.get(0);
+        try {
+            return find("/payments/" + paymentId).account();
+        } catch (RestClientResponseException ex) {
+            if (unknown(ex)) return accounts.get(0); // No account knows it: let the real call report the reason.
+            throw new IllegalStateException("status=" + ex.getStatusCode().value(), ex);
+        } catch (Exception ex) {
+            throw new IllegalStateException("payment lookup failed", ex);
+        }
+    }
+
+    private static HttpHeaders authHeaders(Account account) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.setBasicAuth(keyId, keySecret);
+        headers.setBasicAuth(account.keyId(), account.secret());
         return headers;
     }
 
@@ -283,7 +398,7 @@ public class RazorpayService {
 
         String payload = objectMapper.writeValueAsString(body);
         HttpEntity<String> entity = new HttpEntity<>(payload, headers);
-        String ordersApiUrl = "https://api.razorpay.com/v1/orders";
+        String ordersApiUrl = apiBase + "/orders";
 
         log.info("[Razorpay] Creating order — amount={} paise currency={} receipt={}", amount, currency, receipt);
 

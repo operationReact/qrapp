@@ -57,6 +57,11 @@ def main():
     password = secret["password"]
     if not password:
         raise RuntimeError("RDS managed credential is empty")
+    # The Razorpay account used until 30 Dec 2026, still needed to refund and check the payments it took.
+    # Its key and secret are version 2 of the parameters that now hold the new account's.
+    previous_razorpay = (get("razorpay/key:2"), get("razorpay/secret:2")) if env == "prod" else ("", "")
+    if env == "prod" and not all(previous_razorpay):
+        raise RuntimeError("The previous Razorpay account's credentials could not be read; old orders could not be refunded")
     values = {
         "SPRING_PROFILES_ACTIVE": env,
         "SERVER_PORT": "8080",
@@ -74,6 +79,8 @@ def main():
         "RAZORPAY_KEY": get("razorpay/key"),
         "RAZORPAY_SECRET": get("razorpay/secret"),
         "RAZORPAY_WEBHOOK_SECRET": get("razorpay/webhookSecret"),
+        "RAZORPAY_PREVIOUS_KEY": previous_razorpay[0],
+        "RAZORPAY_PREVIOUS_SECRET": previous_razorpay[1],
         # Optional: PhonePe stays hidden until its account is verified and these are set.
         "PHONEPE_CLIENT_ID": get("phonepe/clientId"),
         "PHONEPE_CLIENT_SECRET": get("phonepe/clientSecret"),

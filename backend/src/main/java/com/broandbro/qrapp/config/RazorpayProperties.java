@@ -9,6 +9,25 @@ public class RazorpayProperties {
     private String key;
     private String secret;
     private String webhookSecret;
+    /** The account used before a switch. Only for refunds and checks of payments it took; it never takes new ones. */
+    private String previousKey;
+    private String previousSecret;
+
+    public String getPreviousKey() {
+        return previousKey;
+    }
+
+    public void setPreviousKey(String previousKey) {
+        this.previousKey = previousKey;
+    }
+
+    public String getPreviousSecret() {
+        return previousSecret;
+    }
+
+    public void setPreviousSecret(String previousSecret) {
+        this.previousSecret = previousSecret;
+    }
 
     public String getKey() {
         return key;
