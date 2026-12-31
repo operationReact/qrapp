@@ -9,6 +9,7 @@ on:
       - 'frontend/src/components/admin/OwnerAccounting.jsx'
       - 'frontend/src/routes/admin/location-expenses.jsx'
       - 'frontend/src/styles/owner-accounting.css'
+      - 'scripts/owner-accounting-check.mjs'
       - '.github/workflows/owner-accounting-validation.yml'
 permissions:
   contents: read
@@ -49,4 +50,18 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm run build
+      - name: Build candidate and verify browser flows
+        env:
+          VITE_API_URL: https://api.broandbro.in
+          VITE_ENV: prod
+        run: |
+          set -euo pipefail
+          npm run build
+          mkdir -p "$RUNNER_TEMP/accounting-browser"
+          npm install --prefix "$RUNNER_TEMP/accounting-browser" --no-audit --no-fund --save-exact playwright@1.56.1
+          cp ../scripts/owner-accounting-check.mjs "$RUNNER_TEMP/accounting-browser/"
+          "$RUNNER_TEMP/accounting-browser/node_modules/.bin/playwright" install --with-deps chromium
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/accounting-preview.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:4173/admin >/dev/null && break; sleep 1; done
+          node "$RUNNER_TEMP/accounting-browser/owner-accounting-check.mjs"
