@@ -36,6 +36,9 @@ class OwnerAccountingDatabaseTest {
   db.execute("CREATE TABLE invoice(id bigint primary key, order_id bigint, invoice_date date, taxable_amount numeric,total_tax numeric)");
   db.execute("CREATE TABLE operating_order_attribution(order_id bigint primary key,revision_id bigint)");
   db.execute("CREATE TABLE location_operating_model_revision(id bigint primary key,operating_model text)");
+  db.execute("CREATE TABLE razorpay_settlement(id text primary key,created_at timestamptz,lines_complete boolean,status text)");
+  db.execute("CREATE TABLE razorpay_settlement_line(settlement_id text,type text,amount numeric,credit numeric,tax numeric)");
+  db.execute("CREATE TABLE location_staff_payroll_review(id bigint primary key,location_id bigint,operator_id bigint,user_id bigint,pay_month date,gross numeric,net numeric)");
   db.execute("CREATE TABLE location_financial_review(id bigint primary key,location_id bigint,operator_id bigint,period_from date,period_to date,net_sales numeric,profit numeric)");
   for(String file:List.of("V183__food_court_operating_expenses.sql","V193__expense_bills.sql","V234__owner_accounting.sql")){
    try(var in=new ClassPathResource("db/migration/"+file).getInputStream()){db.execute(new String(in.readAllBytes(), StandardCharsets.UTF_8));}
@@ -47,6 +50,8 @@ class OwnerAccountingDatabaseTest {
   db.execute("INSERT INTO location_operating_model_revision VALUES(1,'SELF_OPERATED'),(2,'OPERATOR_MANAGED')");
   db.execute("INSERT INTO operating_order_attribution VALUES(1,1),(2,2)");
   db.update("INSERT INTO invoice VALUES(1,1,?,100,5),(2,2,?,200,10)",day,day);
+  db.execute("INSERT INTO razorpay_settlement VALUES('S1',now(),true,'processed'),('S2',now(),false,'processed')");
+  db.execute("INSERT INTO razorpay_settlement_line VALUES('S1','payment',100,97.64,0.36),('S2','payment',200,0,0)");
   owner=mock(Authentication.class);when(owner.getName()).thenReturn("owner");staff=mock(Authentication.class);when(staff.getName()).thenReturn("staff");
   api=new OwnerAccountingController(db);
  }
@@ -60,6 +65,7 @@ class OwnerAccountingDatabaseTest {
   assertArrayEquals(file.getBytes(),api.attachment(owner,id).getBody());
   var overview=api.overview(owner,day,day);
   assertEquals(2,((List<?>)overview.get("invoices")).size());
+  assertEquals(0,new BigDecimal("2.00").compareTo((BigDecimal)((Map<?,?>)overview.get("gatewayEvidence")).get("charges")));
   assertEquals(2,((List<?>)overview.get("locationExpenses")).size());
   assertEquals(1,((List<?>)overview.get("centralExpenses")).size());
   @SuppressWarnings("unchecked") var rows=(List<Map<String,Object>>)api.ledger(owner,day,day,0,"CENTRAL","hosting").get("rows");
