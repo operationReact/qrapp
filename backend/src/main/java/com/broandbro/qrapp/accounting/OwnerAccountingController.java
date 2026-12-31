@@ -83,9 +83,28 @@ public class OwnerAccountingController {
            ORDER BY r.location_id,r.operator_id,r.period_from,r.period_to,r.id DESC
            LIMIT 201
            """,from,to);
+        // Actual paid-to-bank settlement evidence. Same fee formula as the settlements module.
+        var gateway=db.queryForMap("""
+           SELECT coalesce(sum(l.amount-l.credit-l.tax) FILTER(WHERE l.type='payment' AND s.lines_complete AND s.status='processed'),0) AS "charges",
+             coalesce(sum(l.tax) FILTER(WHERE l.type='payment' AND s.lines_complete AND s.status='processed'),0) AS "chargesGst",
+             count(DISTINCT s.id) FILTER(WHERE NOT s.lines_complete) AS "incompleteSettlements"
+           FROM razorpay_settlement s LEFT JOIN razorpay_settlement_line l ON l.settlement_id=s.id
+           WHERE (s.created_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN ? AND ?
+           """,from,to);
+        // Latest reviewed version per employee/location/owner/month; full months only, no duplicate snapshots.
+        var payroll=db.queryForList("""
+           WITH latest AS (
+             SELECT DISTINCT ON (location_id,operator_id,user_id,pay_month) operator_id,gross,net
+             FROM location_staff_payroll_review WHERE pay_month>=? AND (pay_month+interval '1 month'-interval '1 day')::date<=?
+             ORDER BY location_id,operator_id,user_id,pay_month,id DESC
+           )
+           SELECT CASE WHEN operator_id IS NULL THEN 'COMPANY' ELSE 'OPERATOR_REVIEW' END AS "scope",
+             count(*) AS "count",coalesce(sum(gross),0) AS gross,coalesce(sum(net),0) AS net
+           FROM latest GROUP BY operator_id IS NULL
+           """,from,to);
         return Map.of("invoices",invoices,"locationExpenses",expenses,"centralExpenses",central,
             "pendingBills",pending,"reviewedCloses",reviews.size()>200?reviews.subList(0,200):reviews,
-            "reviewsTruncated",reviews.size()>200);
+            "reviewsTruncated",reviews.size()>200,"gatewayEvidence",gateway,"payrollEvidence",payroll);
     }
 
     @GetMapping("/ledger")
