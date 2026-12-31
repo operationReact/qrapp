@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RoleGuard } from "@/components/RoleGuard";
-import { ROLE } from "@/lib/roles";
+import { ROLE, hasRole } from "@/lib/roles";
+import OwnerAccounting from "@/components/admin/OwnerAccounting";
 import { useLocation } from "@/context/LocationContext";
 import { useAuth } from "@/context/AuthContext";
 import { apiClient } from "@/services";
@@ -20,9 +21,10 @@ export const Route=createFileRoute("/admin/location-expenses")({component:()=> <
 const empty=()=>({expenseDate:today(),category:"INGREDIENTS",amount:"",description:""});
 const endpoint="/api/admin/location-expenses";
 function LocationExpenses(){
- const {activeLocationId,activeLocation,isLoading}=useLocation();
+ const {activeLocationId,activeLocation,isLoading,availableLocations,setActiveLocation}=useLocation();
  const {user}=useAuth();
  if(isLoading)return <p role="status" className="p-4">Loading food courts…</p>;
+ if(hasRole(user,ROLE.SUPER_ADMIN))return <OwnerAccounting key={user?.id??user?.info?.id} userId={user?.id??user?.info?.id} locationId={activeLocationId} locations={availableLocations||[]} onLocation={setActiveLocation} locationLedger={activeLocationId!=null?<ExpenseLedger key={String(activeLocationId)} locationId={activeLocationId} name={activeLocation?.name} userId={user?.id??user?.info?.id}/>:null}/>;
  if(activeLocationId==null)return <p className="p-4">Select a specific food court to manage its operating expenses.</p>;
  return <ExpenseLedger key={String(activeLocationId)} locationId={activeLocationId} name={activeLocation?.name} userId={user?.id??user?.info?.id}/>;
 }
@@ -36,6 +38,7 @@ function ExpenseLedger({locationId,name,userId}){
  // A bill can be dated outside the period on screen, so say where it went.
  const added=({amount,date})=>{
   qc.invalidateQueries({queryKey:key});
+  qc.invalidateQueries({queryKey:["owner-accounting",userId]});
   const outside=date<range.from||date>range.to;
   toast.success(`${money(amount)} added to expenses`,outside?{description:`Dated ${shortDate(date)}`,duration:8000,action:{label:"Show",onClick:()=>setRange(monthRange(date,today()))}}:undefined);
  };
@@ -44,7 +47,7 @@ function ExpenseLedger({locationId,name,userId}){
   <h1 className="sr-only">Bills &amp; Expenses for {name}</h1>
   <ExpenseCover locationId={locationId} baseKey={key} range={range} onRange={setRange}/>
   <ExpenseBills locationId={locationId} userId={userId} onApproved={added} onManual={()=>setShowForm(true)}/>
-  <ExpenseHistory locationId={locationId} baseKey={key} range={range} onChanged={()=>qc.invalidateQueries({queryKey:key})}/>
+  <ExpenseHistory locationId={locationId} baseKey={key} range={range} onChanged={()=>{qc.invalidateQueries({queryKey:key});qc.invalidateQueries({queryKey:["owner-accounting",userId]});}}/>
   {!operatorView&&<details className="kh-more" onToggle={e=>setShowContribution(e.currentTarget.open)}><summary>Estimated operating contribution<CaretRightIcon weight="bold"/></summary>{showContribution&&<ProfitabilitySummary query={profitability}/>}</details>}
   {showForm&&<Dialog open onOpenChange={o=>{if(!o)setShowForm(false);}}><DialogContent className="kh kh-sheet sm:max-w-md"><DialogTitle className="kh-title">Type an expense</DialogTitle>
   <form className="kh-fields" style={{marginTop:0}} onSubmit={e=>{e.preventDefault();save.mutate();}}>
