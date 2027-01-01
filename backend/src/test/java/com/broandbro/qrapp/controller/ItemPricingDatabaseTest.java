@@ -74,9 +74,10 @@ class ItemPricingDatabaseTest {
         is("5", items.get(1), "gstRate");
         var own = ItemPricingController.pricing(db, 2L);
         assertEquals("SELF_OPERATED", ((Map<String, Object>) own.get("terms")).get("operatingModel"));
-        is("0", (Map<String, Object>) own.get("terms"), "platformFee");
+        // Bro & Bro is the operator wherever there is no other one, with the same share.
+        for (long location : new long[]{2, 3}) { is("7", terms(location), "platformFee"); is("10", terms(location), "revenueShare"); assertEquals("Bro & Bro", terms(location).get("operatorName")); }
         is("18", ((List<Map<String, Object>>) own.get("items")).get(0), "gstRate");
-        assertNull(((Map<String, Object>) ItemPricingController.pricing(db, 3L).get("terms")).get("operatingModel"));
+        assertEquals("SELF_OPERATED", terms(3).get("operatingModel"));
     }
 
     @Test void vendorLocationSplitsEveryRupee() {
@@ -173,7 +174,7 @@ class ItemPricingDatabaseTest {
         controller.saveRates(margin("8", "12"), owner);
         is("8", terms(1), "platformFee"); is("12", terms(1), "revenueShare"); assertEquals("Spicy Kitchen", terms(1).get("operatorName"));
         assertEquals(2, revisions(1)); assertEquals(1, revisions(2)); assertEquals(0, revisions(3));
-        is("0", terms(2), "platformFee");
+        is("8", terms(2), "platformFee"); is("12", terms(2), "revenueShare");
         for (var bad : List.of(margin("8", null), margin(null, "8"), margin("60", "41"), margin("-1", "10"), margin("7.001", "10")))
             assertThrows(ResponseStatusException.class, () -> controller.saveRates(bad, owner));
 
@@ -188,7 +189,8 @@ class ItemPricingDatabaseTest {
         is("8", terms(3), "platformFee"); is("12", terms(3), "revenueShare");
         Long latest = db.queryForObject("SELECT max(id) FROM location_operating_model_revision WHERE location_id = 3", Long.class);
         models.configure(3L, new OperatingModelController.ModelRequest("SELF_OPERATED", null, null, null, null, latest), owner);
-        is("0", terms(3), "platformFee");
+        is("8", terms(3), "platformFee"); assertEquals("Bro & Bro", terms(3).get("operatorName"), "Back to the default operator, with the same share");
+        assertThrows(ResponseStatusException.class, () -> models.createOperator(new OperatingModelController.OperatorRequest(" bro & bro ", null, null), owner), "The default operator is built in");
     }
 
     @Test void ratesAreCheckedAndSaved() {

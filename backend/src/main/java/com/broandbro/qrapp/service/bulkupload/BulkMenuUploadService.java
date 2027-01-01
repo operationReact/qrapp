@@ -79,12 +79,13 @@ public class BulkMenuUploadService {
             var found = (Map<String, Object>) pricing.get("terms");
             this.locationId = locationId;
             this.terms = ItemPrice.Terms.from(found);
-            this.operator = terms.operator();
+            this.operator = "OPERATOR_MANAGED".equals(found.get("operatingModel"));
             this.defaultGst = (BigDecimal) found.get("defaultGstRate");
             for (var item : (List<Map<String, Object>>) pricing.get("items"))
                 gstByItem.put(((Number) item.get("id")).longValue(), (BigDecimal) item.get("gstRate"));
         }
 
+        /** Does somebody other than Bro & Bro run this food court, and get paid for each dish? */
         public boolean operator() { return operator; }
         public BigDecimal gstRate(Long itemId) { return itemId == null ? defaultGst : gstByItem.getOrDefault(itemId, defaultGst); }
 
@@ -96,7 +97,7 @@ public class BulkMenuUploadService {
 
         /** What to keep for a dish: null when it is the usual share, so that it goes on following it. */
         public BigDecimal share(BigDecimal percent) {
-            return !operator || percent == null || percent.compareTo(BigDecimal.valueOf(terms.platformFee()).add(BigDecimal.valueOf(terms.revenueShare()))) == 0 ? null : percent;
+            return percent == null || percent.compareTo(BigDecimal.valueOf(terms.platformFee()).add(BigDecimal.valueOf(terms.revenueShare()))) == 0 ? null : percent;
         }
 
         public BigDecimal price(BulkMenuRowDto row, Long itemId, BigDecimal share) {

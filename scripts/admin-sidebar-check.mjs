@@ -98,7 +98,7 @@ async function fixture(width,height,role="SUPER_ADMIN") {
     }
     if(path==="/api/admin/operator-terms") return route.fulfill({json:{version:1,body:"1. Sample\n- Realistic Making Cost: sample wording",signerName:"Sample Owner",signerTitle:"Director",approvedAt:"2026-12-29T00:00:00Z",company:{name:"Sample Owner",title:"Director"},cc:[]},headers});
     if(path==="/api/admin/operator-onboarding"&&route.request().method()==="POST"){
-      const data=route.request().postDataJSON();onboardingRows.push({id:31,...data,cc:"",online:true,emailStatus:"EMAIL_ACCEPTED",locationName:locations.find(l=>l.id===data.locationId)?.name,status:"INVITED",inviteExpiresAt:"2027-01-01T00:00:00Z"});return route.fulfill({json:{id:31,token:"A".repeat(43)},headers});
+      const data=route.request().postDataJSON();onboardingRows.push({id:31,...data,cc:"",online:true,emailStatus:"EMAIL_ACCEPTED",locationName:locations.find(l=>l.id===data.locationId)?.name,status:"INVITED",inviteExpiresAt:"2099-01-01T00:00:00Z"});return route.fulfill({json:{id:31,token:"A".repeat(43)},headers});
     }
     if(path.startsWith("/api/admin/expense-bills")) return route.fulfill({json:path.endsWith("/history")?{expenses:[],more:false}:[],headers});
     if(path.startsWith("/api/admin/location-ingredients")||path.startsWith("/api/admin/location-expenses")||path.startsWith("/api/admin/location-staff")){
@@ -344,7 +344,7 @@ try {
         const page=await context.newPage();
         await page.goto(origin+"/admin/operators");
         const workspace=page.getByTestId("operator-workspace");
-        await workspace.getByText("No operators yet").waitFor();
+        await workspace.getByText("Default",{exact:true}).waitFor();
         assert.equal(await page.getByTestId("operator-workspace").getByText("Sales, without GST").count(),0);
         assert.equal(await page.getByRole("dialog").count(),0);
         assert(await workspace.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Operator workspace overflows");
@@ -368,7 +368,7 @@ try {
         await workspace.getByRole("button",{name:/^Food courts/}).click();
         await workspace.getByRole("button",{name:/^Meenakshi Towers/}).click();
         const location=page.getByRole("dialog",{name:"Meenakshi Towers"});
-        await location.waitFor();await location.getByRole("radio",{name:/^Bro & Bro/}).click();await location.getByText("and keeps the profit").waitFor();
+        await location.waitFor();assert(await location.getByRole("radio",{name:/^Bro & Bro Default operator, runs it now/}).isChecked());
         await location.getByRole("button",{name:"Close",exact:true}).click();await location.waitFor({state:"hidden"});
         await workspace.getByRole("button",{name:"Agreement and charges"}).click();
         await page.getByRole("button",{name:/^Add an operator by hand/}).click();

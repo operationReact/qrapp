@@ -6,7 +6,10 @@ const paise = value => Math.round((value + Number.EPSILON) * 100) / 100;
 const share = (value, percent) => paise(value * Number(percent || 0) / 100);
 
 export const VENDOR = "OPERATOR_MANAGED", OWN = "SELF_OPERATED";
-export const isVendor = terms => terms?.operatingModel === VENDOR;
+/** Our share is in every price: at another operator's food court, and where Bro & Bro is the operator itself. */
+export const isVendor = terms => terms?.operatingModel === VENDOR || terms?.operatingModel === OWN;
+/** Bro & Bro, the default operator, runs this one, so nobody else is paid. */
+export const isOurs = terms => terms?.operatingModel === OWN;
 export const percentText = value => `${Number(Number(value || 0).toFixed(2))}%`;
 
 /** The most Bro & Bro takes of one item, as a % of its price before food GST. */
@@ -85,7 +88,7 @@ function actualProfit(form, gstRate, terms) {
   return percent == null ? "" : String(percent);
 }
 
-/** One edit to the price form. Setting a profit % moves the price. At our own counter, setting a price moves the profit %, and from then on a new cost does too. An operator's profit % only changes when it is typed. Our share of an operator's item moves the price too. */
+/** One edit to the price form. Setting a profit % moves the price. The operator's profit % only changes when it is typed. Our share of an item moves the price too. */
 export function pricingChange(form, key, value, gstRate, usual) {
   const next = { ...form, [key]: value }, terms = withShare(usual, next.share);
   if (key === "price") next.autoPrice = false;
