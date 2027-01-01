@@ -344,7 +344,7 @@ try {
         const page=await context.newPage();
         await page.goto(origin+"/admin/operators");
         const workspace=page.getByTestId("operator-workspace");
-        await workspace.getByText("No operators yet").waitFor();
+        await workspace.getByText("Default",{exact:true}).waitFor();
         assert.equal(await page.getByTestId("operator-workspace").getByText("Sales, without GST").count(),0);
         assert.equal(await page.getByRole("dialog").count(),0);
         assert(await workspace.evaluate(el=>el.scrollWidth<=el.clientWidth+1),"Operator workspace overflows");
