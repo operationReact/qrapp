@@ -22,8 +22,9 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * What is taken out of a dish's price, and what is left for whom.
  *
- * <p>Vendor-operated (OPERATOR_MANAGED): Bro &amp; Bro earns its margin, a platform fee and a revenue share. It is
- * one setting for every vendor-operated location, and each location's history keeps what applied when; the vendor keeps the rest. Self-operated: there are no such fees, and Bro &amp; Bro keeps the rest.
+ * <p>Every price has our margin in it, a platform fee and a revenue share. It is one setting for every location.
+ * Where another operator runs the food court (OPERATOR_MANAGED) its history keeps what applied when. Everywhere else (SELF_OPERATED) Bro &amp; Bro is
+ * the operator: prices are worked out the same way, but nobody is paid out, so earnings count all of what is left as ours.
  * Menu prices include GST, so both fees are worked out on the price before GST, as settlements do.
  */
 @RestController
@@ -31,6 +32,9 @@ public class ItemPricingController {
     static final String GATEWAY_FEE = "pricing_gateway_fee_percent", GATEWAY_TAX = "pricing_gateway_tax_percent",
             COMMISSION_TAX = "pricing_commission_tax_percent",
             PLATFORM_FEE = "pricing_platform_fee_percent", REVENUE_SHARE = "pricing_revenue_share_percent";
+    /** Runs every food court that has no other operator. It is built in, so it can't be missing, renamed or removed. */
+    static final String DEFAULT_OPERATOR = "Bro & Bro";
+    private static final String OPERATOR_RUN = "OPERATOR_MANAGED";
     /** The most we take of one dish, as a % of its price before GST. */
     static final int MAX_SHARE = 60;
     private final JdbcTemplate db;
@@ -72,13 +76,15 @@ public class ItemPricingController {
             FROM location_operating_model_revision r LEFT JOIN food_court_operator o ON o.id = r.operator_id
             WHERE r.location_id = ? ORDER BY r.id DESC LIMIT 1
             """, locationId);
-        if (model.isEmpty()) {
-            terms.put("operatingModel", null);
-            terms.put("operatorName", null);
-            terms.put("platformFee", BigDecimal.ZERO);
-            terms.put("revenueShare", BigDecimal.ZERO);
-        } else terms.putAll(model.get(0));
         Rates rates = rates(db);
+        if (!model.isEmpty() && OPERATOR_RUN.equals(model.get(0).get("operatingModel"))) terms.putAll(model.get(0));
+        else {
+            // Every food court has an operator. Without another one it is Bro & Bro, priced with the same share.
+            terms.put("operatingModel", "SELF_OPERATED");
+            terms.put("operatorName", DEFAULT_OPERATOR);
+            terms.put("platformFee", rates.platformFee());
+            terms.put("revenueShare", rates.revenueShare());
+        }
         terms.put("gatewayFee", rates.gatewayFee());
         terms.put("gatewayTax", rates.gatewayTax());
         terms.put("commissionTax", rates.commissionTax());

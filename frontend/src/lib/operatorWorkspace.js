@@ -2,14 +2,19 @@
 import { operatorState, stepOf } from "./operatorAdmin.js";
 
 const OPEN = ["INVITED", "SUBMITTED", "CHANGES_REQUIRED", "APPROVED"];
-export const KINDS = { operator: "Run by an operator", ours: "Run by Bro & Bro", unset: "Not set up yet", off: "Turned off" };
-export const DOTS = { operator: "#1f55a8", ours: "#d81d31", unset: "#c98a12", off: "#a59a95" };
+export const KINDS = { ours: "Bro & Bro, the default operator", operator: "Other operators", off: "Turned off" };
+export const DOTS = { operator: "#1f55a8", ours: "#d81d31", off: "#a59a95" };
+/** Bro & Bro runs every food court that has no other operator. It is always there and can't be removed. */
+export const DEFAULT_OPERATOR = { key: "o0", id: "ours", name: "Bro & Bro" };
+const given = place => place.operatingModel === "OPERATOR_MANAGED";
+/** Who runs a food court: an operator's id, or "ours". */
+export const runnerOf = place => given(place) ? place.operatorId : DEFAULT_OPERATOR.id;
 
-export const kindOf = place => !place.active ? "off" : place.operatingModel === "OPERATOR_MANAGED" ? "operator" : place.operatingModel === "SELF_OPERATED" ? "ours" : "unset";
+export const kindOf = place => !place.active ? "off" : given(place) ? "operator" : "ours";
 export const openInvite = (place, invites) => invites.find(row => row.locationId === place.id && OPEN.includes(row.status)) || null;
 
 /** The food courts that can be offered to someone new: open, run by nobody else, and not in another invitation. */
-export const freePlaces = (places, invites) => places.filter(place => ["ours", "unset"].includes(kindOf(place)) && !openInvite(place, invites));
+export const freePlaces = (places, invites) => places.filter(place => kindOf(place) === "ours" && !openInvite(place, invites));
 
 const nameOf = row => row.legalName || row.businessName, TONES = { signed: "check", off: "removed" };
 /** One list of everyone: operators, people on their way in, and the ones who left. */
@@ -23,7 +28,8 @@ export function everyone(operators, places, invites, now) {
     const state = operatorState(row, now), gone = row.status === "REVOKED";
     return { key: `i${row.id}`, invite: row, papers: row, name: nameOf(row), contact: row.contactName, phone: row.phone, courts: [], group: gone ? "removed" : "joining", tone: TONES[state.stage] || state.stage, label: state.stage === "signed" ? "To check" : state.label, step: stepOf(state.stage) + 1, text: state.text, ours: state.ours, signed: state.stage === "signed", where: row.locationName };
   });
-  return [...theirs, ...joining];
+  const courts = places.filter(place => !given(place));
+  return [{ ...DEFAULT_OPERATOR, isDefault: true, courts, papers: null, group: "live", tone: "live", label: "Default", ours: false, where: courts.map(place => place.name).join(", ") || "Every food court has another operator" }, ...theirs, ...joining];
 }
 export const findPeople = (rows, words) => { const text = words.trim().toLowerCase(); return rows.filter(row => [row.name, row.contact, row.phone, row.where].some(value => String(value || "").toLowerCase().includes(text))); };
 
@@ -31,7 +37,7 @@ export const findPeople = (rows, words) => { const text = words.trim().toLowerCa
 export function handOver(place, to, { operators, places, invites, owed }) {
   const old = place.operatingModel === "OPERATOR_MANAGED" && operators.find(row => row.id === place.operatorId), next = operators.find(row => row.id === to), invite = openInvite(place, invites), out = [];
   if (next) out.push(`${next.legalName} can sign in and run ${place.name}.`);
-  if (to === "ours") out.push(`Bro & Bro runs ${place.name} and keeps the profit.`);
+  if (to === "ours") out.push(`Bro & Bro is the operator of ${place.name} again.`);
   if (old) {
     const others = places.some(row => row.id !== place.id && row.operatingModel === "OPERATOR_MANAGED" && row.operatorId === old.id), left = owed(old.id);
     out.push(others ? `${old.legalName} loses this food court only. Their others stay.` : `${old.legalName} can't sign in to it any more, but stays in your list.`);

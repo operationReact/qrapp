@@ -11,8 +11,8 @@ import "@/styles/earnings.css";
 
 export const Route = createFileRoute("/admin/earnings")({ component: () => <RoleGuard roles={[ROLE.SUPER_ADMIN]}><Earnings /></RoleGuard> });
 
-const TYPES = { OPERATOR_MANAGED: "Vendor operated", SELF_OPERATED: "Self-operated", NOT_SET: "Type not set" };
-const VIEWS = [["ALL", "All"], ["OPERATOR_MANAGED", "Vendor operated"], ["SELF_OPERATED", "Self-operated"]];
+const TYPES = { OPERATOR_MANAGED: null, SELF_OPERATED: "Bro & Bro", NOT_SET: "No operator then" };
+const VIEWS = [["ALL", "All"], ["SELF_OPERATED", "Bro & Bro"], ["OPERATOR_MANAGED", "Other operators"]];
 const known = rows => rows.filter(row => row.operatingModel !== "NOT_SET");
 
 function Earnings() {
@@ -25,13 +25,13 @@ function Earnings() {
   return <main className="ern" data-testid="earnings-page">
     <header><h1>Revenue &amp; Profit</h1><p>What Bro &amp; Bro earns from each location and dish.</p></header>
     <div className="ern-tabs" role="group" aria-label="Period">{Object.entries(PERIODS).map(([key, label]) => { const r = periodRange(key, today()); return <button key={key} type="button" aria-pressed={r.from === range.from && r.to === range.to} onClick={() => setRange(r)}>{label}</button>; })}</div>
-    <div className="ern-tabs" role="group" aria-label="Location type">{VIEWS.map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{label}</button>)}</div>
+    <div className="ern-tabs" role="group" aria-label="Operator">{VIEWS.map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{label}</button>)}</div>
     {query.isPending ? <p role="status">Loading earnings…</p> : query.isError ? <p role="alert">Earnings could not be loaded. <button type="button" className="ern-link" onClick={() => query.refetch()}>Try again</button></p> : <>
-      {unset.orders > 0 && <p className="ern-note"><strong>{unset.orders} {unset.orders === 1 ? "order" : "orders"} worth {rupees(unset.sales)} not counted.</strong> They were placed before the location was set as self-operated or vendor operated. <Link to="/admin/operators" search={{ tab: "courts" }}>Set location types</Link></p>}
+      {unset.orders > 0 && <p className="ern-note"><strong>{unset.orders} {unset.orders === 1 ? "order" : "orders"} worth {rupees(unset.sales)} not counted.</strong> They were placed before the food court had an operator.</p>}
       {counted.length === 0 ? <p className="ern-card">No paid, finished orders in this period.</p> : <>
         <section className="ern-hero" aria-label="Bro & Bro earnings"><span>Bro &amp; Bro earns</span><strong>{rupees(total.broEarns)}</strong>
           <dl>{fees.orders > 0 && <><div><dt>Platform fees</dt><dd>{rupees(fees.platformFee)}</dd></div><div><dt>Revenue share</dt><dd>{rupees(fees.revenueShare)}</dd></div>{Math.abs(over) >= 0.01 && <div><dt>{over > 0 ? "Left after approved payouts" : "Our fees given up for approved payouts"}</dt><dd>{rupees(over)}</dd></div>}</>}
-            {own.orders > 0 && <div><dt>Profit at self-operated locations</dt><dd>{rupees(own.broEarns)}</dd></div>}</dl></section>
+            {own.orders > 0 && <div><dt>Profit where Bro &amp; Bro is the operator</dt><dd>{rupees(own.broEarns)}</dd></div>}</dl></section>
         <section className="ern-card"><h2>Total sales <span>{rupees(total.sales)}</span></h2>
           <Bar total={total} own={own} />
           <p className="ern-small">{total.orders} orders. Before rent, salaries and other expenses.{total.gatewayEstimated && " Some gateway fees are estimated until the payment company confirms them."}</p>
@@ -45,7 +45,7 @@ function Earnings() {
 }
 
 function Bar({ total, own }) {
-  const parts = [["Bro & Bro earns", total.broEarns, "#9f1b32"], ["Paid to operators", total.vendorReceives, "#1d6f5c"], ["Food cost at self-operated locations", own.foodCost, "#a8a29e"], ["Cost of our own products", total.ownProducts, "#b97a56"],
+  const parts = [["Bro & Bro earns", total.broEarns, "#9f1b32"], ["Paid to operators", total.vendorReceives, "#1d6f5c"], ["Food cost where Bro & Bro is the operator", own.foodCost, "#a8a29e"], ["Cost of our own products", total.ownProducts, "#b97a56"],
     ["GST to government", total.gst + total.commissionTax, "#e3a63a"], ["Payment gateway, with GST", total.gateway, "#7c8fb0"]].filter(([, value]) => Math.abs(value) >= 0.005);
   return <><div className="ern-bar" aria-hidden="true">{parts.map(([name, value, color]) => <i key={name} style={{ width: `${Math.max(0, value) / total.sales * 100}%`, background: color }} />)}</div>
     <ul className="ern-parts">{parts.map(([name, value, color]) => <li key={name}><i aria-hidden="true" style={{ background: color }} /><span>{name}</span><b>{rupees(value)}</b></li>)}</ul></>;

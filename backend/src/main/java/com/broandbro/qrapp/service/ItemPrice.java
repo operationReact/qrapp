@@ -12,16 +12,16 @@ import java.util.Map;
 public final class ItemPrice {
     private ItemPrice() {}
 
-    /** What is taken out of a price at one location. A location with no operator has no platform fee or revenue share. */
-    public record Terms(boolean operator, double platformFee, double revenueShare, double gatewayFee, double gatewayTax, double commissionTax) {
+    /** What is taken out of a price at one location. `shared` is whether our share is in the price, as it is at every food court. */
+    public record Terms(boolean shared, double platformFee, double revenueShare, double gatewayFee, double gatewayTax, double commissionTax) {
         /** From the terms that the pricing screen reads. */
         public static Terms from(Map<String, Object> terms) {
-            return new Terms("OPERATOR_MANAGED".equals(terms.get("operatingModel")), number(terms, "platformFee"), number(terms, "revenueShare"),
+            return new Terms(terms.get("operatingModel") != null, number(terms, "platformFee"), number(terms, "revenueShare"),
                     number(terms, "gatewayFee"), number(terms, "gatewayTax"), number(terms, "commissionTax"));
         }
         /** The same location with our share of one dish: the platform fee stays, and the revenue share is the rest. Null is the usual share. */
         public Terms withShare(BigDecimal share) {
-            if (!operator || share == null) return this;
+            if (!shared || share == null) return this;
             double all = share.doubleValue(), fee = Math.min(platformFee, all);
             return new Terms(true, fee, all - fee, gatewayFee, gatewayTax, commissionTax);
         }
@@ -39,7 +39,7 @@ public final class ItemPrice {
     /** The lowest whole-rupee price that leaves the cost and the profit after every charge. */
     static Long lowest(double cost, double percent, double gst, Terms t) {
         if (!(cost > 0) || !(percent >= 0)) return null;
-        double fees = t.operator() ? (t.platformFee() + t.revenueShare()) / 100 * (1 + t.commissionTax() / 100) : 0;
+        double fees = t.shared() ? (t.platformFee() + t.revenueShare()) / 100 * (1 + t.commissionTax() / 100) : 0;
         double kept = (1 - fees) / (1 + gst / 100) - t.gatewayFee() / 100 * (1 + t.gatewayTax() / 100);
         if (kept <= 0.01) return null;
         double wanted = paise(cost * (1 + percent / 100));
@@ -59,7 +59,7 @@ public final class ItemPrice {
     /** What stays with whoever runs the counter, before the cost of the dish. */
     static double left(double paid, double gst, Terms t) {
         double beforeGst = paise(paid / (1 + gst / 100));
-        double fees = paise((t.operator() ? share(beforeGst, t.platformFee()) : 0) + (t.operator() ? share(beforeGst, t.revenueShare()) : 0));
+        double fees = paise((t.shared() ? share(beforeGst, t.platformFee()) : 0) + (t.shared() ? share(beforeGst, t.revenueShare()) : 0));
         double feesTax = share(fees, t.commissionTax()), gatewayFee = share(paid, t.gatewayFee());
         double gateway = paise(gatewayFee + share(gatewayFee, t.gatewayTax()));
         return paise(beforeGst - fees - feesTax - gateway);

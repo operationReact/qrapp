@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 import assert from "node:assert/strict";
-// Prices a dish at a vendor-operated and a self-operated location, then opens the earnings page. No real API is called.
+// Prices a dish at another operator's food court and one that Bro & Bro runs, then opens the earnings page. No real API is called.
 const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:4173", out = process.env.SCREENSHOT_DIR;
 await mkdir(out, { recursive: true });
 const locations = [{ id: 1, name: "Meenakshi Towers", active: true }, { id: 2, name: "Pragati Nagar", active: true }];
@@ -9,7 +9,7 @@ const sentRates = [];
 const rates = { gatewayFee: 1.99, gatewayTax: 18, commissionTax: 18 };
 const terms = {
   1: { ...rates, operatingModel: "OPERATOR_MANAGED", operatorName: "Spicy Kitchen", platformFee: 7, revenueShare: 10, defaultGstRate: 5 },
-  2: { ...rates, operatingModel: "SELF_OPERATED", operatorName: null, platformFee: 0, revenueShare: 0, defaultGstRate: 5 },
+  2: { ...rates, operatingModel: "SELF_OPERATED", operatorName: "Bro & Bro", platformFee: 7, revenueShare: 10, defaultGstRate: 5 },
 };
 const dish = { id: 101, name: "Veg Cheese Sandwich", price: 69, estimatedCost: 35, available: true, isVeg: true, category: { id: 1, name: "Sandwiches" }, orderingAvailability: "REGULAR_ONLY", productType: "PREPARED_FOOD" };
 const row = { gst: 329, gateway: 162, commissionTax: 0, packedSales: 600, packedGst: 29, foodCost: 3500, sales: 6900, quantity: 100, orders: 80, quantityWithoutCost: 0, gatewayEstimated: true, itemId: 101, itemName: dish.name };
@@ -112,15 +112,14 @@ try {
     assert.deepEqual([saved[0].price, saved[0].estimatedCost, saved[0].targetProfitPercent], [price, 40, 50]);
     await context.close();
     const own = await open(2, width, "/admin/menu"), ownPanel = await editor(own.page);
-    await ownPanel.getByText(/^Self-operated by/).waitFor(); await ownPanel.getByText("₹29.09").first().waitFor();
-    assert.equal(await ownPanel.getByText(/Bro & Bro (fees|earns)|Platform fee/).count(), 0, "Self-operated has no fees");
+    await ownPanel.getByText("Operated by Bro & Bro").waitFor(); await ownPanel.getByText(/^Platform fee/).first().waitFor(); assert.equal(await tile(ownPanel, "Our share"), "17%", "The default operator carries the same share");
     // The figure on the menu list is the one the owner typed: profit compared with cost.
-    await inView(own.page, ownPanel, width); await own.page.getByText("₹29 profit, 83%").waitFor({ state: "attached" });
+    await inView(own.page, ownPanel, width); await own.page.getByText(/^₹18 profit, 50%/).waitFor({ state: "attached" });
     await own.page.screenshot({ path: `${out}/${width}-own.png`, animations: "disabled" }); await own.context.close();
     const report = await open(1, width, "/admin/earnings"), main = report.page.getByTestId("earnings-page");
     await main.getByText("₹4,026").first().waitFor(); await fits(main, "Earnings");
     await report.page.screenshot({ path: `${out}/${width}-earnings.png`, fullPage: true, animations: "disabled" });
-    await main.getByRole("button", { name: "Vendor operated" }).click(); await main.getByText("₹1,117").first().waitFor(); await report.context.close();
+    await main.getByRole("button", { name: "Other operators" }).click(); await main.getByText("₹1,117").first().waitFor(); await report.context.close();
     const add = await open(1, width, "/admin/manage-menu"), form = add.page.getByTestId("item-pricing");
     await box(form, "Cost to make").fill("50"); await pick(form, "Operator profit"); await box(form, "Operator profit").fill("50");
     assert.equal(await tile(form, "Selling price"), "₹100");

@@ -22,7 +22,7 @@ export function People({ rows, onOpen, newTerms, onTerms }) {
     {newTerms && <button type="button" className="fco-card fco-row" onClick={onTerms}><FileTextIcon className="fco-mark" weight="bold" aria-hidden="true" /><span><b>New agreement wording is ready</b><small>Realistic examples and costs. Read and sign it, so invitations carry it</small></span><CaretRightIcon weight="bold" aria-hidden="true" /></button>}
     <label className="fco-find"><MagnifyingGlassIcon weight="bold" aria-hidden="true" /><input type="search" aria-label="Search operators" placeholder="Name, phone or food court" value={words} onChange={event => setWords(event.target.value)} /></label>
     <Chips label="Show" value={filter} options={options} onChange={setFilter} />
-    {!found.length ? <div className="fco-card fco-none"><b>{rows.length ? "Nobody here" : "No operators yet"}</b>{rows.length ? <button type="button" className="fco-link" style={{ alignSelf: "center" }} onClick={() => { setWords(""); setFilter("all"); }}>Show everyone</button> : <p>Invite one. They sign online, and the food court becomes theirs to run.</p>}</div>
+    {!found.length ? <div className="fco-card fco-none"><b>Nobody here</b><button type="button" className="fco-link" style={{ alignSelf: "center" }} onClick={() => { setWords(""); setFilter("all"); }}>Show everyone</button></div>
       : <div className="fco-card">{found.map(row => <button key={row.key} type="button" className="fco-row" onClick={() => onOpen(row.key)}><Avatar name={row.name} /><span><b>{row.name}</b><small>{row.where}</small></span><i className="fco-pill" data-tone={row.tone}>{row.label}</i>{row.group === "joining" && <span data-tone={row.tone} style={{ flex: "1 0 100%" }}><Steps at={row.step} label={row.label} /></span>}</button>)}</div>}
   </>;
 }
@@ -31,10 +31,21 @@ People.propTypes = { rows: many, onOpen: action, newTerms: PropTypes.bool, onTer
 /** Every food court, by who runs it. */
 export function Courts({ places, operators, invites, onOpen }) {
   if (!places.length) return <div className="fco-card fco-none"><b>No food courts yet</b><p>Add one in Locations first.</p></div>;
-  const say = (place, kind) => { const invite = openInvite(place, invites); return kind === "off" ? "Customers can't order here" : invite ? `${invite.legalName || invite.businessName} is joining` : kind === "operator" ? operators.find(row => row.id === place.operatorId)?.legalName || place.operatorName : kind === "ours" ? "We keep the profit" : "Choose who runs it"; };
-  return Object.entries(KINDS).map(([kind, name]) => { const rows = places.filter(place => kindOf(place) === kind); return rows.length > 0 && <section key={kind} style={{ display: "contents" }}><h2>{name} <span>{rows.length}</span></h2><div className="fco-card">{rows.map(place => <button key={place.id} type="button" className="fco-row" onClick={() => onOpen(place)}><i className="fco-dot" style={{ "--dot": DOTS[kind] }} aria-hidden="true" /><span><b>{place.name}</b><small>{say(place, kind)}</small></span><em>{place.operatingModel ? "Change" : "Choose"}</em></button>)}</div></section>; });
+  const say = (place, kind) => { const invite = openInvite(place, invites); return kind === "off" ? "Customers can't order here" : invite ? `${invite.legalName || invite.businessName} is joining` : kind === "operator" ? operators.find(row => row.id === place.operatorId)?.legalName || place.operatorName : "Our usual share is in every price"; };
+  return Object.entries(KINDS).map(([kind, name]) => { const rows = places.filter(place => kindOf(place) === kind); return rows.length > 0 && <section key={kind} style={{ display: "contents" }}><h2>{name} <span>{rows.length}</span></h2><div className="fco-card">{rows.map(place => <button key={place.id} type="button" className="fco-row" onClick={() => onOpen(place)}><i className="fco-dot" style={{ "--dot": DOTS[kind] }} aria-hidden="true" /><span><b>{place.name}</b><small>{say(place, kind)}</small></span><em>Change</em></button>)}</div></section>; });
 }
 Courts.propTypes = { places: many, operators: many, invites: many, onOpen: action };
+
+/** Bro & Bro itself. It has no papers, payouts or logins to look after, only the food courts it runs. */
+export function DefaultOperator({ person, invites, onSheet }) {
+  return <>
+    <section className="fco-card fco-who" aria-label="Bro & Bro"><div className="fco-row"><Avatar name={person.name} big /><span><b>Bro &amp; Bro</b><small>Runs every food court without another operator</small></span><i className="fco-pill" data-tone={person.tone}>{person.label}</i></div>
+      <p className="fco-soft">Always here. Prices carry the same share as with any operator, and nobody needs to be paid out.</p></section>
+    <h2>Food courts <span>{person.courts.length}</span></h2>
+    <div className="fco-card">{!person.courts.length && <p className="fco-soft fco-pad">Every food court has another operator.</p>}{person.courts.map(place => { const invite = openInvite(place, invites); return <button key={place.id} type="button" className="fco-row" onClick={() => onSheet("court", { place })}><span><b>{place.name}</b><small>{!place.active ? "Customers can't order here" : invite ? `${invite.legalName || invite.businessName} is joining` : "Open"}</small></span><em>Change</em></button>; })}</div>
+  </>;
+}
+DefaultOperator.propTypes = { person: one, invites: many, onSheet: action };
 
 /** One operator, or one person joining: everything about them and everything that can be done. */
 export function Person({ person, owed, link, onLink, onSheet }) {

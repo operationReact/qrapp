@@ -106,6 +106,7 @@ public class OperatingModelController {
     public Map<String,Object> createOperator(@RequestBody OperatorRequest request, Authentication auth) {
         String name = clean(request.legalName(), 200);
         if (name == null) throw bad("operator_name_required");
+        if (name.equalsIgnoreCase(ItemPricingController.DEFAULT_OPERATOR)) throw new ResponseStatusException(HttpStatus.CONFLICT, "operator_name_exists");
         try {
             Long id = jdbc.queryForObject("INSERT INTO food_court_operator(legal_name, contact_name, contact_phone, created_by) VALUES (?, ?, ?, ?) RETURNING id",
                 Long.class, name, clean(request.contactName(), 160), clean(request.contactPhone(), 40), auth.getName());
@@ -120,6 +121,7 @@ public class OperatingModelController {
     public Map<String,Object> editOperator(@PathVariable Long id, @RequestBody OperatorRequest request) {
         String name = clean(request.legalName(), 200);
         if (name == null) throw bad("operator_name_required");
+        if (name.equalsIgnoreCase(ItemPricingController.DEFAULT_OPERATOR)) throw new ResponseStatusException(HttpStatus.CONFLICT, "operator_name_exists");
         try {
             if (jdbc.update("UPDATE food_court_operator SET legal_name = ?, contact_name = ?, contact_phone = ? WHERE id = ? AND removed_at IS NULL",
                     name, clean(request.contactName(), 160), clean(request.contactPhone(), 40), id) != 1) throw bad("operator_not_found");

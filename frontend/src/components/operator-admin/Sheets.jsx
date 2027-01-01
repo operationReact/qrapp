@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { BUSINESS_TYPES } from "@/lib/operatorOnboarding";
 import { EMPTY_INVITE, inviteError, inviteProblem } from "@/lib/operatorAdmin";
 import { outdated } from "@/lib/operatorAdmin";
-import { freePlaces, handOver, kindOf, KINDS, openInvite, removal, workspaceError } from "@/lib/operatorWorkspace";
+import { freePlaces, handOver, kindOf, openInvite, removal, runnerOf, workspaceError } from "@/lib/operatorWorkspace";
 import { goodEmail } from "@/lib/partnerAdmin";
 import { addAccount, editOperator, OPERATORS_KEY, ratesOptions, registerOperator, removeOperator, saveFoodCourt, saveRates } from "@/services/operating-model-service";
 import { approveOperator, askOperatorToCorrect, cancelOperatorInvite, getOperatorBank, inviteOperator, saveOperatorBank, sendOperatorLinkAgain, verifyOperatorBank } from "@/services/operator-onboarding-service";
@@ -21,23 +21,23 @@ export function useSave(run, { said, after, onClose }) {
   return useMutation({ mutationFn: run, onSuccess: async result => { for (const queryKey of [OPERATORS_KEY, ["item-pricing"]]) client.invalidateQueries({ queryKey }); if (said) toast.success(typeof said === "function" ? said(result) : said); onClose(); after?.(result); } });
 }
 const give = (place, to) => saveFoodCourt(place.id, { operatingModel: to === "ours" ? "SELF_OPERATED" : "OPERATOR_MANAGED", operatorId: to === "ours" ? null : to, settlementCycle: to === "ours" ? null : "DAILY", expectedRevisionId: place.revisionId ?? null });
-const runner = place => place.operatingModel === "SELF_OPERATED" ? "ours" : place.operatingModel === "OPERATOR_MANAGED" ? place.operatorId : null;
 
-/** Who runs one food court. Unlinking is the same choice, with Bro & Bro picked. */
+/** Who runs one food court. Unlinking gives it back to Bro & Bro, the default operator. */
 export function CourtSheet({ place, pick: first, people, all, onInvite, onClose }) {
-  const now = runner(place), [pick, setPick] = useState(first ?? now), old = all.operators.find(row => row.id === now), next = all.operators.find(row => row.id === pick), changed = pick !== null && pick !== now;
-  const save = useSave(() => give(place, pick), { said: pick === "ours" ? "Bro & Bro runs it now" : `${next?.legalName} runs it now`, onClose });
+  const invite = openInvite(place, all.invites), now = runnerOf(place), [pick, setPick] = useState(first ?? now), old = all.operators.find(row => row.id === now), next = all.operators.find(row => row.id === pick), changed = pick !== null && pick !== now;
+  const save = useSave(() => give(place, pick), { said: pick === "ours" ? "Bro & Bro is the operator now" : `${next?.legalName} runs it now`, onClose });
   return <Sheet title={place.name} note={place.active ? "Who runs this food court" : "Turned off now. You can still choose who will run it."} onClose={onClose} busy={save.isPending} onSubmit={() => changed && save.mutate()} footer={<Go disabled={!changed} pending={save.isPending}>{pick === "ours" && old ? `Unlink ${old.legalName}` : "Save"}</Go>}>
-    <Picks label="Who runs it" value={pick} onChange={setPick} options={[{ id: "ours", name: "Bro & Bro", text: "We run it and keep the profit" }, ...people.filter(row => row.group === "live").map(row => ({ id: row.id, name: row.name, text: row.id === now ? "Runs it now" : row.where }))]} />
-    {place.active && !old && !openInvite(place, all.invites) && <button type="button" className="fco-link" onClick={() => onInvite(place)}>Invite someone new</button>}
+    <Picks label="Who runs it" value={pick} onChange={setPick} options={people.filter(row => row.group === "live").map(row => ({ id: row.id, name: row.name, text: [row.isDefault && "Default operator", row.id === now && "runs it now"].filter(Boolean).join(", ").replace(/^r/, "R") || row.where }))} />
+    {invite && pick === now && <p className="fco-note"><b>{invite.legalName || invite.businessName} is joining</b>They become the operator here once they finish and set their password. Until then it stays as it is.</p>}
+    {place.active && !old && !invite && <button type="button" className="fco-link" onClick={() => onInvite(place)}>Invite someone new</button>}
     {changed && <Effects rows={handOver(place, pick, all)} />}<Wrong change={save} text="It wasn't saved. Try again." /></Sheet>;
 }
 CourtSheet.propTypes = { place: one, pick: PropTypes.any, people: PropTypes.array.isRequired, all: one, onInvite: action, onClose: action };
 
 /** One more food court for an operator who is already with us. */
 export function LinkSheet({ person, all, onClose }) {
-  const [pick, setPick] = useState(null), place = all.places.find(row => row.id === pick), free = all.places.filter(row => runner(row) !== person.id);
-  const say = row => { const invite = openInvite(row, all.invites), kind = kindOf(row); return kind === "off" ? "Turned off" : invite ? `${invite.legalName || invite.businessName} is joining` : kind === "operator" ? `Run by ${row.operatorName}` : KINDS[kind]; };
+  const [pick, setPick] = useState(null), place = all.places.find(row => row.id === pick), free = all.places.filter(row => runnerOf(row) !== person.id);
+  const say = row => { const invite = openInvite(row, all.invites), kind = kindOf(row); return kind === "off" ? "Turned off" : invite ? `${invite.legalName || invite.businessName} is joining` : `Run by ${kind === "operator" ? row.operatorName : "Bro & Bro"}`; };
   const save = useSave(() => give(place, person.id), { said: `Linked to ${person.name}`, onClose });
   return <Sheet title="Link a food court" note={`For ${person.name}`} onClose={onClose} busy={save.isPending} onSubmit={() => place && save.mutate()} footer={<Go disabled={!place} pending={save.isPending}>Link food court</Go>}>
     {free.length ? <Picks label="Food court" value={pick} onChange={setPick} options={free.map(row => ({ id: row.id, name: row.name, text: say(row) }))} /> : <p className="fco-soft">They already run every food court.</p>}
@@ -49,7 +49,7 @@ export function RemoveSheet({ person, people, all, owed, onDone, onClose }) {
   const [next, setNext] = useState({}), [sure, setSure] = useState(false), others = people.filter(row => row.group === "live" && row.id !== person.id), ready = sure && person.courts.every(place => next[place.id] !== undefined);
   const save = useSave(() => removeOperator(person.id, person.courts.map(place => ({ locationId: place.id, operatorId: next[place.id] === "ours" ? null : next[place.id] }))), { said: result => `${person.name} ${result.deleted ? "deleted" : "removed"}`, after: onDone, onClose });
   return <Sheet title={`Remove ${person.name}`} onClose={onClose} busy={save.isPending} onSubmit={() => ready && save.mutate()} footer={<Go disabled={!ready} pending={save.isPending}>{person.hasRecords ? "Remove operator" : "Delete completely"}</Go>}>
-    {person.courts.map(place => <div key={place.id} className="fco-picks"><b>Who runs {place.name} next?</b><Picks label={`Who runs ${place.name} next`} value={next[place.id]} onChange={id => setNext(old => ({ ...old, [place.id]: id }))} options={[{ id: "ours", name: "Bro & Bro" }, ...others.map(row => ({ id: row.id, name: row.name }))]} /></div>)}
+    {person.courts.map(place => <div key={place.id} className="fco-picks"><b>Who runs {place.name} next?</b><Picks label={`Who runs ${place.name} next`} value={next[place.id]} onChange={id => setNext(old => ({ ...old, [place.id]: id }))} options={others.map(row => ({ id: row.id, name: row.name }))} /></div>)}
     <Effects title="" rows={[...removal(person, owed), ...person.courts.filter(place => openInvite(place, all.invites)).map(place => `The open invitation for ${place.name} is cancelled.`)]} />
     <Check checked={sure} onChange={setSure}>{person.hasRecords ? `Yes, remove ${person.name}` : `Yes, delete ${person.name} for good`}</Check><Wrong change={save} text="Nothing was removed. Try again." /></Sheet>;
 }
@@ -67,7 +67,7 @@ export function InviteSheet({ all, terms, place, previous, onSign, onMade, onClo
   return <Sheet title={previous ? "Correct and send again" : "Invite operator"} note={previous ? `For ${previous.locationName}. The earlier link stops working.` : "They sign online with one private link"} onClose={onClose} busy={send.isPending} onSubmit={() => { setTried(true); if (badCc) setMore(true); else if (!problem && signed) send.mutate(); }} footer={<Go disabled={!signed || !filled} pending={send.isPending} wait={drawing === null ? undefined : `Drawing their animation, ${drawing}%`}>Send invitation</Go>}>
     {signed && outdated(terms.data) && <div className="fco-note"><b>Your signed agreement is the earlier wording</b>The new one has realistic examples and asks operators for realistic costs. <button type="button" className="fco-link" onClick={onSign}>Read and sign the new one</button></div>}
     {!signed && terms.isSuccess && <div className="fco-note"><b>Sign the operator agreement first</b>It goes with every invitation. <button type="button" className="fco-link" onClick={onSign}>Read and sign</button></div>}
-    {!previous && <div className="fco-picks"><b>Food court</b>{free.length ? <Picks label="Food court" value={form.locationId} onChange={id => change("locationId", id)} options={free.map(row => ({ id: row.id, name: row.name, text: kindOf(row) === "ours" ? "Run by Bro & Bro now" : KINDS.unset }))} /> : <p className="fco-note"><b>No food court is free</b>Unlink one, or cancel an open invitation.</p>}</div>}
+    {!previous && <div className="fco-picks"><b>Food court</b>{free.length ? <Picks label="Food court" value={form.locationId} onChange={id => change("locationId", id)} options={free.map(row => ({ id: row.id, name: row.name, text: "Run by Bro & Bro now" }))} /> : <p className="fco-note"><b>No food court is free</b>Unlink one, or cancel an open invitation.</p>}</div>}
     {field("businessName", "Business name", { maxLength: 200 })}{field("contactName", "Contact person", { maxLength: 160 })}{field("phone", "WhatsApp number", { type: "tel", inputMode: "tel", maxLength: 20, placeholder: "10 digits" })}{field("email", "Email address", { type: "email", inputMode: "email", autoCapitalize: "none", maxLength: 254 })}
     <button type="button" className="fco-link" aria-expanded={more} onClick={() => setMore(!more)}>Link time and copies</button>
     {more && <><Chips label="Link works for" value={form.validityDays} onChange={value => change("validityDays", value)} options={[["1", "1 day"], ["3", "3 days"], ["7", "7 days"]]} /><Field label="Copy to" placeholder="Emails, separated by commas" autoCapitalize="none" value={typed ?? usual.join(", ")} error={badCc || undefined} onChange={event => setTyped(event.target.value)} />{cc.length > 0 && <Check checked={always} onChange={setAlways}>Copy these people every time</Check>}</>}

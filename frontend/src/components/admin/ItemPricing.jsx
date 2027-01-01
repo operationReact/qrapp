@@ -2,7 +2,7 @@ import PropTypes from "prop-types";
 import { useState } from "react";
 import FeesTable from "@/components/admin/FeesTable";
 import ValueDial from "@/components/admin/ValueDial";
-import { autoPrice, MAX_SHARE, isVendor, lowestForBro, lowestPrice, operatorPaid, percentText, profitOnCost, shareProblem, splitPrice, usualShare, withShare } from "@/lib/itemPricing";
+import { autoPrice, isOurs, MAX_SHARE, isVendor, lowestForBro, lowestPrice, operatorPaid, percentText, profitOnCost, shareProblem, splitPrice, usualShare, withShare } from "@/lib/itemPricing";
 import { priceRows, rupee } from "@/lib/priceRows";
 import "@/styles/item-pricing.css";
 
@@ -23,9 +23,8 @@ export default function ItemPricing({ form, onPrice, onCost, onProfit, onShare, 
   ].filter(Boolean);
   const now = numbers.find(number => number.key === picked) || numbers[0];
   return <div className="ip" data-testid="item-pricing">
-    {terms && <p className="ip-who">{!terms.operatingModel ? "Location type not set" : operator ? <>Operated by <strong>{terms.operatorName}</strong></> : <>Self-operated by <strong>Bro &amp; Bro</strong></>}</p>}
+    {operator && <p className="ip-who">Operated by <strong>{terms.operatorName}</strong></p>}
     {failed && <p className="ip-note" role="status">The charges could not be loaded, so the price can't be worked out for you. You can still set it.</p>}
-    {terms && !terms.operatingModel && <p className="ip-note" role="status">Choose self-operated or vendor operated for this location in Food Court Operators, Locations. Until then, no platform fee or revenue share is counted.</p>}
     <div className="ip-card ip-main">
       <div className="ip-tiles" role="group" aria-label="Number to change">{numbers.map(({ key, name, unit, value }) => <button key={key} type="button" aria-pressed={key === now.key} onClick={() => setPicked(key)}>
         <span>{name}</span><strong>{value === "" ? "Set" : unit === "₹" ? `₹${value}` : `${value}%`}</strong></button>)}</div>
@@ -38,7 +37,7 @@ export default function ItemPricing({ form, onPrice, onCost, onProfit, onShare, 
           : operator ? "You set the price. The operator's profit stays the same" : "You set the price, so the profit follows it"}
         {operator && !form.autoPrice && suggested !== null && suggested !== Number(form.price) && <button type="button" onClick={() => onProfit({ target: { value: form.targetProfit } })}>Use ₹{suggested}</button>}</p>}
       {split && <div className="ip-earn" aria-live="polite">
-        {paid !== null ? <p>Operator is paid<strong>{rupee(paid)}</strong><span>cost + {percentText(form.targetProfit)} of cost</span></p>
+        {paid !== null ? <p>{isOurs(terms) ? "Operator, us" : "Operator is paid"}<strong>{rupee(paid)}</strong><span>cost + {percentText(form.targetProfit)} of cost</span></p>
           : <p data-loss={loss || undefined}>{operator ? (loss ? "Operator loses" : "Operator profit") : (loss ? "You lose" : "Your profit")}<strong>{split.profit === null ? "Set the cost" : rupee(split.profit)}</strong>{percent !== null && <span>{Math.abs(percent)}% of cost</span>}</p>}
         {operator && <p data-loss={split.broEarns < 0 || undefined}>{split.broEarns < 0 ? "Bro & Bro loses" : "Bro & Bro earns"}<strong>{rupee(split.broEarns)}</strong><span>{percentText(share)} of {rupee(split.paid - split.gst)}{split.extra !== 0 && `, ${split.extra > 0 ? "plus" : "less"} ${rupee(split.extra)}`}</span></p>}
       </div>}

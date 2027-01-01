@@ -1,5 +1,11 @@
 import { isVendor, percentText, profitOnCost } from "./itemPricing.js";
 
+const SIDE = { cost: "operator", profit: "operator", platform: "ours", revenue: "ours", extra: "ours" };
+/** The same rows, by who ends up with the money. Each group adds up to its `sum`, and the groups to the price. */
+export function priceGroups(rows) {
+  return [["operator", "Operator gets"], ["ours", "Bro & Bro earns"], ["taxes", "Taxes and charges"]].map(([key, name]) => { const own = rows.filter(row => (SIDE[row.key] || "taxes") === key), sum = Math.round(own.reduce((total, row) => total + row.value, 0) * 100) / 100; return { key, name: key === "ours" && sum < 0 ? "Bro & Bro loses" : name, rows: own, sum }; }).filter(group => group.rows.length);
+}
+
 export const rupee = value => `₹${Math.abs(Number(value)).toFixed(2)}`;
 
 /** Where every rupee of the price goes, one charge to a row, and what each % is taken on. The rows add up to the price. `short` says it in a few words, where * stands for the price before food GST. */

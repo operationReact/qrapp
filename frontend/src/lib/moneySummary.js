@@ -19,7 +19,7 @@ export function moneySummary(report) {
         operated.length > 0 && { key: "platform", name: "Platform fee", note: "for the software", value: fees.platformFee },
         operated.length > 0 && { key: "revenue", name: "Revenue share", note: "from operators' sales", value: fees.revenueShare },
         operated.length > 0 && Math.abs(over) >= 0.01 && { key: "over", name: over > 0 ? "Left after approved payouts" : "Fees given up", note: over > 0 ? "sales less what operators are paid" : "to pay operators the approved amount", value: over },
-        own.length > 0 && { key: "own", name: "Profit at our own counters", note: "after food cost, GST and payment fees", value: ours.broEarns },
+        own.length > 0 && { key: "own", name: "Profit where Bro & Bro is the operator", note: "after food cost, GST and payment fees", value: ours.broEarns },
       ].filter(Boolean) },
     { key: "gst", name: "GST to pay", value: gstOf(total), days: daily(gstOf), empty: "No GST in this period yet.",
       note: rows.length ? "As recorded on orders, before any credit for GST on your purchases." : null,
@@ -41,9 +41,9 @@ export function moneySummary(report) {
       { name: "Online payment fees", value: total.gateway }, { name: "MRP product sales", value: total.packedSales },
     ],
     warnings: [
-      unset.orders > 0 && `${plural(unset.orders, "order", "orders")} not counted: the location was not yet set as self-operated or operator run.`,
+      unset.orders > 0 && `${plural(unset.orders, "order", "orders")} not counted: they were placed before the food court had an operator.`,
       report.ordersLeftOut > 0 && `${plural(report.ordersLeftOut, "paid order", "paid orders")} not counted: pre-order, refunded or not finished yet.`,
-      total.quantityWithoutCost > 0 && ours.quantityWithoutCost > 0 && `${plural(ours.quantityWithoutCost, "item", "items")} sold at our own counters have no food cost, so real profit is lower.`,
+      total.quantityWithoutCost > 0 && ours.quantityWithoutCost > 0 && `${plural(ours.quantityWithoutCost, "item", "items")} sold where Bro & Bro is the operator have no food cost, so real profit is lower.`,
     ].filter(Boolean),
   };
 }

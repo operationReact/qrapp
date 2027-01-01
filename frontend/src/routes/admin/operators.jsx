@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PlusIcon, SlidersHorizontalIcon } from "@phosphor-icons/react";
 import { RoleGuard } from "@/components/RoleGuard";
 import { Ready, Tabs, Top } from "@/components/operator-admin/Parts";
-import { Courts, People, Person } from "@/components/operator-admin/People";
+import { Courts, DefaultOperator, People, Person } from "@/components/operator-admin/People";
 import { AnswerSheet, AnsweredSheet } from "@/components/operator-admin/Suggestions";
 import { BankSheet, CancelSheet, ChargesSheet, CourtSheet, DetailsSheet, EditSheet, FixSheet, HandSheet, InviteSheet, LinkSheet, LoginSheet, RemoveSheet, ReviewSheet, SettingsSheet } from "@/components/operator-admin/Sheets";
 import { TermsSheet } from "@/components/partner-admin/PartnerInvite";
@@ -58,7 +58,7 @@ function OperatorsPage() {
   };
   return <main className="fco fco-page" data-testid="operator-workspace">
     {person ? <Top crumb="Operators" title={person.name} onBack={home} /> : <Top crumb="Business operations" title="Operators"><button type="button" className="fco-ico" aria-label="Agreement and charges" onClick={() => show("settings")}><SlidersHorizontalIcon weight="bold" /></button><button type="button" className="fco-btn" data-go disabled={query.isPending || query.isError} onClick={() => show("invite")}><PlusIcon weight="bold" aria-hidden="true" />Invite</button></Top>}
-    <div className="fco-body"><Ready query={query} what="Operators">{() => person ? <Person key={person.key} person={person} owed={owed} link={person.invite && links[person.invite.id]} onLink={keep} onSheet={show} /> : <>
+    <div className="fco-body"><Ready query={query} what="Operators">{() => person ? person.isDefault ? <DefaultOperator person={person} invites={all.invites} onSheet={show} /> : <Person key={person.key} person={person} owed={owed} link={person.invite && links[person.invite.id]} onLink={keep} onSheet={show} /> : <>
       <Tabs label="Operators or food courts" value={tab || "operators"} options={[["operators", "Operators", people.filter(item => item.group !== "removed").length], ["courts", "Food courts", all.places.length]]} onChange={key => go(key === "courts" ? { tab: "courts" } : {})} />
       {tab === "courts" ? <Courts {...all} onOpen={place => show("court", { place })} /> : <People rows={people} newTerms={outdated(terms.data)} onTerms={() => show("agreement")} onOpen={key => go({ who: key })} />}</>}</Ready></div>
     {sheet && SHEETS[sheet.name]()}
