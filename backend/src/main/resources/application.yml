@@ -153,6 +153,12 @@ openai:
   read-timeout-seconds: ${OPENAI_READ_TIMEOUT_SECONDS:60}
   max-retries: ${OPENAI_MAX_RETRIES:1}
 
+# Off: a new or approved menu item gets no AI picture by itself. Admins create pictures
+# from the item editor or the bulk image studio. Set MENU_AUTO_IMAGE_ENABLED=true to bring it back.
+menu:
+  auto-image:
+    enabled: ${MENU_AUTO_IMAGE_ENABLED:false}
+
 product:
   ai-image:
     enabled: ${PRODUCT_AI_IMAGE_ENABLED:false}
