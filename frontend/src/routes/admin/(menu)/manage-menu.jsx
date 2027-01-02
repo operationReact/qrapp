@@ -278,7 +278,7 @@ function AdminCreateMenuPage() {
     }
   };
 
-  // Step 3: Finish — apply selected image or just complete with auto-generated
+  // Step 3: Finish — apply selected image or just complete without one
   const handleAiFinish = async () => {
     if (!createdItemId) return;
     setAiPhase("applying");
@@ -707,7 +707,7 @@ function AdminCreateMenuPage() {
                 {aiPhase === "options"
                   ? "Select an AI image above, then click "
                   : "Click "}
-                <strong>Apply AI Image &amp; Finish</strong> to complete, or just <strong>Finish</strong> — auto-generated image will appear shortly.
+                <strong>Apply AI Image &amp; Finish</strong> to complete, or just <strong>Finish</strong> and add a photo later.
               </span>
             </div>
           )}
